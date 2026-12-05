@@ -1,0 +1,83 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Spec 0001 summary</title><style>
+@page { size: A4 landscape; margin: 9mm 11mm; }
+* { box-sizing: border-box; }
+body { font-family: 'Segoe UI', 'Nirmala UI', Arial, sans-serif; font-size: 9.8pt; color: #0F1B2A; margin: 0; line-height: 1.36; }
+.bn { font-family: 'Hind Siliguri', 'Nirmala UI', sans-serif; font-size: 10.5pt; line-height: 1.55; }
+h1 { font-size: 19pt; margin: 0 0 2px; color: #0E7C74; } h2 { font-size: 12.5pt; margin: 0 0 5px; color: #0E7C74; }
+h3 { font-size: 10.5pt; margin: 6px 0 3px; color: #0E7C74; }
+.sub { color: #52606d; margin-bottom: 6px; }
+.page { page-break-after: always; } .page:last-child { page-break-after: auto; }
+.tiles { display: flex; gap: 7px; margin: 6px 0 8px; }
+.tile { flex: 1; background: #EEF7F6; border-radius: 6px; padding: 7px 9px; }
+.tile b { display: block; font-size: 18pt; line-height: 1.15; color: #0E7C74; } .tile span { font-size: 8.7pt; color: #52606d; }
+.tile.ai { background: #F1EEFD; } .tile.ai b { color: #5B47D6; }
+.tile.warn { background: #FFF7E6; } .tile.warn b { color: #B45309; }
+.cols { display: flex; gap: 9px; margin-bottom: 7px; }
+.box { flex: 1; border: 1px solid #d5dde3; border-radius: 6px; padding: 6px 10px; }
+.box.good { border-color: #a7d7b3; background: #f3fbf5; } .box.need { border-color: #9fc5e8; background: #f3f8fd; }
+.box.warn { border-color: #f3c677; background: #fffaf0; }
+.box ul { margin: 0; padding-left: 16px; } .box li { margin: 2px 0; }
+table { border-collapse: collapse; width: 100%; font-size: 8.7pt; margin-bottom: 6px; table-layout: fixed; }
+th { text-align: left; background: #eef2f4; padding: 3px 6px; border-bottom: 1px solid #cbd5dc; }
+td { padding: 3px 6px; border-bottom: 1px solid #edf0f2; vertical-align: top; }
+.foot { color: #52606d; font-size: 8.3pt; margin-top: 4px; }
+a { color: #0E7C74; }
+</style></head><body><div class="page bn">
+<h1>বায়োহেলথ (কাজের নাম): ডিজাইন সারাংশ</h1>
+<div class="sub">স্পেক ০০০১ · ধাপ ২ ডিজাইন · ৫ ডিসেম্বর ২০২৬ · শুধু পরীক্ষার ডেটা, কোনো আসল রোগী বা ডাক্তার নয়</div>
+<div class="tiles"><div class="tile "><b>294</b><span>স্ক্রিন আঁকা হয়েছে</span></div><div class="tile "><b>54</b><span>ফিচার ফ্লো, প্রতিটি ধাপসহ</span></div><div class="tile "><b>165</b><span>চাহিদা, সবগুলো ডিজাইনে আছে</span></div><div class="tile "><b>167</b><span>ডেটাবেস টেবিল</span></div><div class="tile warn"><b>14</b><span>জয়ের সিদ্ধান্ত বাকি</span></div></div>
+<div class="cols">
+<div class="box good"><h3>কী তৈরি হবে</h3><ul>
+<li>রোগীর অ্যাপ (Android + iPhone, বাংলা আগে): সাইন আপ, পরিবার, ডাক্তার খোঁজা, তাৎক্ষণিক GP লাইন, ভিডিও/অডিও কনসাল্ট, প্রেসক্রিপশন, ওষুধের রিমাইন্ডার, হেলথ ভল্ট।</li>
+<li>ডাক্তারের আলাদা অ্যাপ ও ওয়েব কনসোল: লাইন, কল, প্রেসক্রিপশন লেখা ও সই।</li>
+<li>ওয়েবসাইট, অ্যাডমিন প্যানেল (অপারেশন, ফাইন্যান্স, মেডিকেল লিড, কনটেন্ট, রিপোর্ট)।</li>
+<li>Bionic পার্ক, ফার্মেসি/ল্যাব/নার্সিং (নমুনা পার্টনার), SSLCommerz স্যান্ডবক্স পেমেন্ট।</li></ul></div>
+<div class="box need"><h3>এআই, নিরাপত্তার নিয়ম</h3><ul>
+<li>ডাক্তারের সহকারী এআই চুপচাপ শোনে, নোট খসড়া করে; কখনো ওষুধ লেখে না। সম্মতি রেজিস্ট্রেশনে একবার (D1)।</li>
+<li>বিপদের লক্ষণ শুনলে আগে জরুরি সাহায্য (৯৯৯, হাসপাতাল) দেখায়।</li>
+<li>প্রতিটি এআই কাজের আলাদা সুইচ; প্রতিটি দাম, ফি, সময়সীমা অ্যাডমিন সেটিং।</li>
+<li>সব কাজের অডিট লগ; টাকা পূর্ণ টাকায়, ডাবল-এন্ট্রি হিসাবে।</li></ul></div>
+</div>
+<div class="cols">
+<div class="box warn"><h3>ড. মঈন স্যারের কাছে প্রশ্ন (আসল রোগীর আগে, এখন নয়)</h3><ul>
+<li>ক্লিনিক্যাল রেকর্ড কত বছর রাখা হবে (ডিফল্ট ৫ বছর)।</li>
+<li>লাইভ কনসাল্টে সুপারভাইজার চুপচাপ ঢুকবে না: ঠিক আছে কি না।</li>
+<li>জরুরি অ্যাক্সেস সীমিত (৩০ মিনিট, শুধু ডিউটি ডাক্তার): ঠিক আছে কি না।</li>
+<li>আসল ব্যবহারের আগে একজন নামধারী মেডিকেল লিড ও দ্বিতীয় চিকিৎসক লাগবে।</li></ul></div>
+<div class="box"><h3>এরপর কী</h3><ul>
+<li>জয় রিভিউ ফর্মে ১৪টি সিদ্ধান্ত দেবেন, তারপর "accept spec"।</li>
+<li>তারপর বিল্ড প্রস্তুতি (ধাপ ৩ক), তারপর কোড: আগে রোগীর অ্যাপ, তারপর ডাক্তারের অ্যাপ।</li>
+<li>Figma ফাইলে সব স্ক্রিন, ফ্লো, ডিজাইন সিস্টেম ও কেস স্টাডি দেখা যাবে।</li></ul></div>
+</div>
+<div class="foot">ছবি: Unsplash / Pexels; ছবির মানুষেরা মডেল, ব্যবহারকারী নন। নাম "বায়োহেলথ" চূড়ান্ত নয়, সেটিং থেকে বদলানো যায়।</div>
+</div><div class="page">
+<h1>Spec 0001: the design in one page</h1>
+<div class="sub">SDLC T2 · Stage 2 Design · 5 Dec 2026 · waiting for Joy's "accept spec" · test data only</div>
+<div class="tiles"><div class="tile "><b>294</b><span>screens drawn</span></div><div class="tile "><b>54</b><span>feature flows, every action</span></div><div class="tile "><b>365</b><span>API endpoints</span></div><div class="tile "><b>167</b><span>database tables</span></div><div class="tile "><b>182</b><span>admin settings</span></div><div class="tile "><b>165/165</b><span>requirements covered</span></div></div>
+<div class="cols">
+<div class="box good"><h3>Surfaces</h3><table><colgroup><col style="width:50%"><col style="width:15%"><col style="width:35%"></colgroup><tr><th>Surface</th><th>Screens</th><th>Built with</th></tr><tr><td>Patient app (Android + iPhone)</td><td>104</td><td>Flutter, Bangla first</td></tr><tr><td>Doctor app (Android + iPhone)</td><td>57</td><td>Flutter, English first</td></tr><tr><td>Website and patient web</td><td>29</td><td>React via Inertia</td></tr><tr><td>Doctor console</td><td>32</td><td>React via Inertia</td></tr><tr><td>Admin (all staff roles)</td><td>66</td><td>React via Inertia</td></tr><tr><td>Documents (prescription, receipt...)</td><td>6</td><td>server PDF + QR verify</td></tr></table></div>
+<div class="box need"><h3>Decisions fixed in the design</h3><ul>
+<li>One Laravel + PostgreSQL server; LiveKit (self-hosted) for calls and recordings; small Python AI service, fake AI first.</li>
+<li>Money in whole taka, double-entry ledger; refunds are new entries; one payout path (doctor asks, finance pays).</li>
+<li>Instant queue: each patient offered to one free duty doctor at a time; auto refund after the max wait.</li>
+<li>Sign-in: phone code, then PIN or biometric (staff: authenticator or PIN). No passwords.</li>
+<li>Append-only audit log with daily seal; consent kept per purpose and version.</li>
+<li>Emergency access: duty doctor or supervisor, own case, 30 minutes, reviewed in 1 day.</li></ul></div>
+</div>
+<div class="cols">
+<div class="box"><h3>How it was checked</h3><ul>
+<li>165 FR; in a spec part 165/165; with a screen 162 + server only 3 = 165/165; in a flow 165/165; in the API 165/165; in the data model 165/165.</li>
+<li>Fresh-context red team, 3 rounds: 42 findings, each fixed or listed as a concern with an owner.</li></ul></div>
+<div class="box warn"><h3>Not in this design</h3><ul>
+<li>Deployment and hosting (team, by hand), real patients and doctors, licences, store accounts, prices, the final name.</li></ul></div>
+</div>
+</div><div class="page">
+<h2>14 decisions waiting for Joy (on the review form; my recommendation is the default)</h2>
+<table><colgroup><col style="width:6%"><col style="width:42%"><col style="width:40%"><col style="width:12%"></colgroup><tr><th>Id</th><th>Question</th><th>My recommendation</th><th>CR?</th></tr><tr><td>JQ-01</td><td>May staff roles (doctor, duty doctor, supervisor, medical lead, admin, finance, operations, health worker, partner) turn two-step sign-in off?</td><td>No. Only patients and family adults may turn it off. Staff sign prescriptions, see many records or move money; one SIM swap would be enough.</td><td>Yes, small: FR-FND-04 acceptance line</td></tr><tr><td>JQ-02</td><td>A new device always asks the account PIN (staff: second step), even when two-step is off.</td><td>Yes. Keeps FR-ACC-13 whole. Two-step off then means "phone code only on a device I already used".</td><td>No (keeps FR-ACC-13)</td></tr><tr><td>JQ-03</td><td>Medicine explainer (FR-AIP-04, a Must). BMDC 7.4 may count explaining a patient's own medicine as advice.</td><td>(a) Ship it as "refuse with a doctor link" now; a limited explainer only after the adviser and the medical lead approve the content. The switch stays off.</td><td>Yes: FR-AIP-04 acceptance line</td></tr><tr><td>JQ-04</td><td>May a patient withdraw AI listening alone and keep using the service? (D1 stays locked: consent at registration, silent listening.)</td><td>Yes, as a per-person switch with its own consent purpose. The doctor then works without AI for that patient.</td><td>Yes: G4 wording in requirements</td></tr><tr><td>JQ-05</td><td>Doctor app lock (PIN or biometric), the same as the patient app.</td><td>Yes. Screens DA-53 and DA-54 are drawn.</td><td>Yes: CR-03</td></tr><tr><td>JQ-06</td><td>Invite reward: when the friend signs up (requirements) or after the friend's first paid purchase?</td><td>After the first paid purchase. A sign-up reward invites fake accounts.</td><td>Yes: CR-04</td></tr><tr><td>JQ-07</td><td>Patient web scope: booking, instant queue, calls, consults, health vault, prescriptions, account, notifications. AI helper, services and perks stay app only.</td><td>Yes, as listed.</td><td>No</td></tr><tr><td>JQ-08</td><td>Doctor feedback to the company: an internal note about a consult or service, seen by admin; nothing public.</td><td>Yes.</td><td>No</td></tr><tr><td>JQ-09</td><td>Test logins: 14 logins (one per role) plus one dependant profile inside a sample family, because a dependant has no login by definition.</td><td>Yes, this meets FR-FND-15.</td><td>No</td></tr><tr><td>JQ-10</td><td>Doctor fees: a fee per speciality, consult type and mode, plus an optional fee for one doctor that overrides it.</td><td>Yes, allow the per-doctor override (admin sets it).</td><td>No</td></tr><tr><td>JQ-11</td><td>A doctor passes a consult to a doctor with a higher fee. Who pays the difference?</td><td>The patient never pays more; the difference is a platform cost. A lower fee refunds the difference.</td><td>No</td></tr><tr><td>JQ-12</td><td>Reward tokens worth part of a taka: redeem rounds the amount DOWN to whole taka and spends only the tokens needed.</td><td>Yes.</td><td>No</td></tr><tr><td>JQ-13</td><td>Full video recording for every speciality (his word DR-08). Skin and women's health might be preset to audio only.</td><td>Keep video as the default. Ship the per-speciality setting with skin and women's health preset to audio; admin can change it.</td><td>No</td></tr><tr><td>JQ-14</td><td>Signing a consult after a long session: ask a fresh sign-in after 12 hours?</td><td>Yes, as a setting (0 = off).</td><td>No</td></tr></table>
+</div><div class="page">
+<h2>Questions for the legal adviser and Dr. Moin (before real patients; the build follows the default)</h2>
+<table><colgroup><col style="width:8%"><col style="width:40%"><col style="width:38%"><col style="width:14%"></colgroup><tr><th>Id</th><th>Concern</th><th>Default in the build</th><th>Owner</th></tr><tr><td>C-02</td><td>Tick 1 bundles terms, privacy, recording and AI; data law may want "specific" consent for health data</td><td>Two ticks (DR-02); tick 1 shows the four items as separate lines with "read more"</td><td>Joy + adviser</td></tr><tr><td>C-03</td><td>How long to keep clinical records (BMDC gives no period)</td><td>5 years from last activity (setting)</td><td>Adviser + Dr. Moin</td></tr><tr><td>C-04</td><td>Foreign processors (push services, AI vendor, crash reports, hosting) and cross-border rules</td><td>No clinical text in pushes; processor list kept; hosting moves by config</td><td>Joy + adviser</td></tr><tr><td>C-05, C-19</td><td>AI vendor may keep or train on audio and text; call audio is identifiable health data</td><td>Fake AI until a vendor signs no-retention and no-training terms and a data processing agreement</td><td>Joy + adviser</td></tr><tr><td>C-06</td><td>Own account at 16 (DR-05) vs the data law's child under 18</td><td>16 as the setting default; adviser confirms</td><td>Joy + adviser</td></tr><tr><td>C-09</td><td>Legal weight of a session signature on a prescription</td><td>Fine for test data; adviser answers before real use</td><td>Adviser</td></tr><tr><td>C-10</td><td>A supervisor joining a live consult silently would break the consent model</td><td>Not built; supervisor can reassign, or open after the call with a reason</td><td>Dr. Moin</td></tr><tr><td>C-12</td><td>Admin holds the medical lead role now (CR-02), so one person writes and publishes clinical rules</td><td>One-person publish only in sample mode, flagged on every version; a named medical lead plus a second clinician before real use</td><td>Joy + Dr. Moin</td></tr><tr><td>C-21</td><td>Emergency access is narrow: a patient not in the shift's queue, consults or alerts gets no in-app record access</td><td>Accept for this build (30 minutes, duty doctor or supervisor, own shift's case, review within 1 day)</td><td>Dr. Moin</td></tr><tr><td>Gap 12</td><td>Platform collects the money: may need a payment licence under the draft payment rules</td><td>Both money models behind a setting; doctor service and platform fee kept as separate ledger lines</td><td>Adviser</td></tr><tr><td>Gap 16</td><td>NID and date of birth may be "restricted" data with an in-country copy rule</td><td>NID in its own table; date of birth stays on the person (age rules need it)</td><td>Adviser</td></tr></table>
+<h3>The Figma file</h3>
+<div>https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp<br>11 pages: 00 Cover · 01 Case Study · 02 Brand &amp; Logo · 03 Design System · 04 Patient App · 05 Doctor App · 06 Website · 07 Doctor Console · 08 Admin · 09 Documents · 10 Feature Flows.</div>
+<div class="foot">Sources: spec.md, spec/01-09, RED-TEAM-0001.md in the private repo rhjoyofficial/azmion-health-app (branch design/0001-spec).</div>
+</div></body></html>
