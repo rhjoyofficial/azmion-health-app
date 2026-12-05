@@ -720,4 +720,5 @@ Open for the lead (not decided by me): RT-17 (one phone with several roles, for 
 | RT-25 / RT-35 | Critical alert: `/duty/critical-alerts/{id}/call` (free follow-up consult, patient consents on the ring screen) and `/outcome` (called in app, phoned outside, not reached, advised emergency, booked doctor); not reached keeps it open and escalates | DA-35, DC-16, FL-44 |
 | RT-10 | Payout batches on `/admin/payout-batches`: second-person approval, per-item paid or failed | AD-44, FL-27 |
 | RT-13 | "This call is recorded" note for everyone at call start; invitees tick the call terms | PA-43, PA-50 |
-| RT-39 | List of items cached offline (enc
+| RT-39 | List of items cached offline (encrypted) | PA-19 |
+

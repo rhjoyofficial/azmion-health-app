@@ -1591,4 +1591,4 @@ Built by script from each flow's FR line.
 
 Flows: 54. FR ids touched by at least one flow: 163 of 165.
 
-Not in any flow, by design: FR-FND-03 (encryption in transit and at rest) and FR-FND-13 (versioned REST API with OpenAPI) are server-only and run under every flow; see `spec/03` and 
+Not in any flow, by design: FR-FND-03 (encryption in transit and at rest) and FR-FND-13 (versioned REST API with OpenAPI) are server-only and run under every flow; see `spec/03` and `spec/05`.
