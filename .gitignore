@@ -15,3 +15,6 @@ build/outputs/
 *.log
 .DS_Store
 Thumbs.db
+
+# people contacts never in git
+CONTACTS*.md
