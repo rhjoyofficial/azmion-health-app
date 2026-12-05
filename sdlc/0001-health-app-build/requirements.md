@@ -24,7 +24,7 @@ Apps: patient app and a SEPARATE doctor app (DR-16), each for Android and iPhone
 | Operations staff | Azmion support | complaints, support chat, recording requests, doctor approval (if granted) |
 | Finance staff | Azmion finance | reconciliation, refunds, doctor payouts, reports |
 | Content editor | Azmion marketing | website CMS, blog, message templates (never patient data) |
-| Medical lead | Dr. Newton or named doctor | medicine rule data, danger-sign list, AI rule text, quality review |
+| Medical lead | a named doctor, appointed later (none needed now, CR-02); until then Admin holds this role on sample data | medicine rule data, danger-sign list, AI rule text, quality review |
 | Admin (super) | Joy / named admin | everything incl. roles, settings, AI settings, brand |
 | Approver (read) | management (Dr. Moin) | dashboards and reports, read only |
 
@@ -358,6 +358,7 @@ Read as (Joy corrects at the intent review if wrong): his note on "FR-FND-12" is
 | CR | Date | Change | Asked by / OK | Affects |
 |---|---|---|---|---|
 | CR-01 | 5 Dec 2026 | Build iPhone (iOS) versions of BOTH apps now, not later: a Mac and an iPhone are available; patient app first, then doctor app | Joy, intent review form 14:47 (his words: "I wanna build for Android + IOS both. i have both device no problem") | section 1, FR-WEB-05, FR-WEB-08, NFR-06 |
+| CR-02 | 5 Dec 2026 | No named medical lead now (Dr. Newton dropped from the project for now); the role stays in the system, Admin holds it on sample data | Joy, chat 5 Dec ("no need dr. newton now") | section 2 roles |
 
 ## Traceability check
 Features F1-F144: every number appears in a Source column above. Audit-added A1-A18: every number appears. Checked by script `build/check_requirements_trace.py`: FR 165, BR 14, DR 25, NFR 12. Features covered 144 of 144 (missing none); audit-added covered 18 of 18 (missing none); duplicate ids: none.

@@ -51,7 +51,7 @@ button { background:var(--brand); color:#fff; border:0; border-radius:10px; padd
 <section id="s1">
   <h2>1. Purpose and scope <span class="cnt"></span></h2>
   <div class="body"><p>A telemedicine system for Bangladesh (first area Barguna) run by Azmion: patients and families book and hold video/audio consultations with registered doctors, receive signed e-prescriptions, keep a family health record, use services (lab, medicine, nursing, packages) and Bionic / Bor de Guna perks; doctors get an AI co-pilot, patients an AI helper. This change builds EVERY feature below on test data and tests it. Deployment, real users, legal and prices are out of scope (section 11).
-Apps: patient Android app and a SEPARATE doctor Android app (DR-16; both from one Flutter codebase with shared packages; iPhone later, same code), website (public + patient web), doctor console (web, also works on a phone browser), admin panel (web), AI service, call server.</p></div>
+Apps: patient app and a SEPARATE doctor app (DR-16), each for Android and iPhone (CR-01), both from one Flutter codebase with shared packages, website (public + patient web), doctor console (web, also works on a phone browser), admin panel (web), AI service, call server.</p></div>
   <div class="opts">
     <label><input type="radio" name="s1" value="ok"> OK as written</label>
     <label><input type="radio" name="s1" value="change"> Change</label>
@@ -131,7 +131,7 @@ Apps: patient Android app and a SEPARATE doctor Android app (DR-16; both from on
 </tr>
 <tr>
 <td>Medical lead</td>
-<td>Dr. Newton or named doctor</td>
+<td>a named doctor, appointed later (none needed now, CR-02); until then Admin holds this role on sample data</td>
 <td>medicine rule data, danger-sign list, AI rule text, quality review</td>
 </tr>
 <tr>
@@ -1589,10 +1589,10 @@ Apps: patient Android app and a SEPARATE doctor Android app (DR-16; both from on
 </tr>
 <tr>
 <td>FR-WEB-05</td>
-<td>deliver the patient app for Android (iOS build from the same code when a Mac exists)</td>
+<td>deliver the patient app for Android AND iOS from the same Flutter code (CR-01)</td>
 <td>M</td>
-<td>F140, K5</td>
-<td>APK installs and runs the journey</td>
+<td>F140, K5, CR-01</td>
+<td>APK and iOS build install and run the journey on a real phone each</td>
 </tr>
 <tr>
 <td>FR-WEB-06</td>
@@ -1610,10 +1610,10 @@ Apps: patient Android app and a SEPARATE doctor Android app (DR-16; both from on
 </tr>
 <tr>
 <td>FR-WEB-08</td>
-<td>deliver a SEPARATE doctor Android app (queue, calls, chat, prescription and sign, earnings), built from the same Flutter codebase and shared packages as the patient app</td>
+<td>deliver a SEPARATE doctor app for Android AND iOS (CR-01) (queue, calls, chat, prescription and sign, earnings), built from the same Flutter codebase and shared packages as the patient app</td>
 <td>M</td>
 <td>JR DR-16</td>
-<td>doctor APK installs beside the patient APK and runs a full consult; a patient login is refused in the doctor app</td>
+<td>doctor app installs beside the patient app (Android and iPhone) and runs a full consult; a patient login is refused in the doctor app</td>
 </tr>
 </tbody>
 </table></div>
@@ -1759,7 +1759,7 @@ Apps: patient Android app and a SEPARATE doctor Android app (DR-16; both from on
 </tr>
 <tr>
 <td>NFR-06 Devices</td>
-<td>Android 10+ phones (API 29) with 3 GB RAM (DR-24; Flutter itself supports API 24 and up, checked 5 Dec); Chrome, Edge, Firefox, Safari latest two versions; doctor console from 360 px wide</td>
+<td>Android 10+ phones (API 29) with 3 GB RAM (DR-24; Flutter itself supports API 24 and up, checked 5 Dec); iPhone on iOS 15+ (Flutter's supported floor, checked 5 Dec; CR-01); Chrome, Edge, Firefox, Safari latest two versions; doctor console from 360 px wide</td>
 </tr>
 <tr>
 <td>NFR-07 Language</td>
