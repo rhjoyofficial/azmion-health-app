@@ -1,0 +1,425 @@
+# 01 Architecture: Azmion health app (working name BioHealth)
+
+- Change: `sdlc/0001-health-app-build/` · Tier T2 · Stage 2 Design · owner of this file: A1 spec-core
+- Inputs: `requirements.md` (165 FR, accepted 5 Dec 2026), `intent.md` (accepted 5 Dec 2026), `DESIGN-PLAN-0001.md` section 3 (fixed decisions), research R2, R4 and audit A2.
+- Companion files: `02-data-model.md` (every table), `08-settings-rules.md` (settings and rule data). Security detail, the API list and the AI design live in A2's files (`03-permissions-security.md`, `05-api.md`, `07-ai.md`); this file only names where they plug in.
+- Exact versions are NOT fixed here (that is build readiness, Stage 3a). This file names the technology and the capability.
+
+## 0. Facts checked in current docs (5 Dec 2026, context7)
+
+| # | Fact used in this design | Source read | Checked |
+|---|---|---|---|
+| F1 | Laravel's `HasUuids` trait generates UUIDv7 ids by default (time-ordered, good for B-tree indexes); `Str::uuid7()` exists | Laravel 13.x docs, eloquent.md + strings.md | checked 5 Dec 2026 |
+| F2 | Laravel `encrypted` cast encrypts a column with the app key; the column must be TEXT; encrypted values cannot be searched; `APP_PREVIOUS_KEYS` allows key rotation | Laravel 13.x eloquent-mutators.md, encryption.md | checked 5 Dec 2026 |
+| F3 | Laravel queued jobs support `tries`, `backoff` (array = stepped backoff), `retryUntil` / `RetryFor`, `ShouldBeUnique` (needs an atomic-lock cache such as Redis); Horizon supervises Redis queues | Laravel 13.x queues.md, horizon.md | checked 5 Dec 2026 |
+| F4 | Laravel Reverb scales horizontally through Redis pub/sub (`REVERB_SCALING_ENABLED=true`); private channels are authorised by `Broadcast::channel` callbacks; events implement `ShouldBroadcast` | Laravel 13.x reverb.md, broadcasting.md | checked 5 Dec 2026 |
+| F5 | PostgreSQL has a native `uuidv7()` function and `uuid_extract_timestamp()` | PostgreSQL current docs, functions-uuid | checked 5 Dec 2026 |
+| F6 | PostgreSQL exclusion constraints with `btree_gist` reject overlapping ranges for the same key (`EXCLUDE USING gist (doctor_id WITH =, during WITH &&)`); temporal `UNIQUE (... WITHOUT OVERLAPS)` behaves the same way | PostgreSQL current docs, rangetypes, ddl-temporal-tables | checked 5 Dec 2026 |
+| F7 | PostgreSQL declarative partitioning (`PARTITION BY RANGE`); a primary key or unique constraint on a partitioned table must include every partition-key column | PostgreSQL current docs, ddl-partitioning | checked 5 Dec 2026 |
+| F8 | PostgreSQL row level security: `ALTER TABLE ... ENABLE ROW LEVEL SECURITY` + `CREATE POLICY`; with RLS on and no policy, default deny | PostgreSQL current docs, sql-createpolicy, ddl-rowsecurity | checked 5 Dec 2026 |
+| F9 | `pg_trgm` GIN/GiST indexes serve `LIKE`/`ILIKE` searches that are not left-anchored; `jsonb` GIN indexes serve `@>` containment | PostgreSQL current docs, pgtrgm, datatype-json | checked 5 Dec 2026 |
+| F10 | LiveKit Egress: `StartTrackEgress` is DEPRECATED; the replacement is `StartEgress` with a `MediaSource` and the `PASSTHROUGH` preset (one track to one file; video keeps its codec, audio becomes Opus in OGG). Composite recording uses `StartEgress` with a `TemplateSource` | docs.livekit.io egress API reference | checked 5 Dec 2026 |
+| F11 | LiveKit Egress uploads to any S3-compatible store (`endpoint`, `force_path_style`), has a backup storage used after a failed upload, needs the same Redis as the LiveKit server, and runs as a Docker image | livekit/egress README + pkg/config | checked 5 Dec 2026 |
+| F12 | LiveKit webhooks include `room_started`, `room_finished`, `participant_joined`, `participant_left`, `participant_connection_aborted`, `track_published`, `egress_started`, `egress_updated`, `egress_ended` | docs.livekit.io webhooks-events | checked 5 Dec 2026 |
+| F13 | Dart pub workspaces: a root pubspec lists the packages; members carry `resolution: workspace`; one shared dependency resolution. Melos 7 relies on pub workspaces and keeps its config under `melos:` in the root pubspec (no `melos.yaml`) | Flutter 3.27 release notes; invertase/melos 7.8.2 docs | checked 5 Dec 2026 |
+
+Facts taken from research without a fresh check are marked "(R2)", "(R4)" or "(A2)" where used. Anything not checked is written as ASSUMPTION.
+
+## 1. System context
+
+```mermaid
+flowchart LR
+  subgraph People
+    P[Patient / family adult / caregiver]
+    HW[Health worker]
+    D[Doctor / duty doctor / duty supervisor]
+    PU[Partner user: lab, pharmacy, nursing, clinic]
+    ST[Azmion staff: operations, finance, content editor, medical lead, admin]
+    AP[Approver: management, read only]
+  end
+  BH((BioHealth system))
+  P -- patient app, website --> BH
+  HW -- patient app / web, assisted mode --> BH
+  D -- doctor app, doctor console --> BH
+  PU -- partner screens in admin web --> BH
+  ST -- admin panel --> BH
+  AP -- dashboards, reports --> BH
+  BH -- hosted checkout, IPN, refund API --> SSL[SSLCommerz sandbox]
+  BH -- push --> FCM[Firebase Cloud Messaging]
+  BH -- VoIP push for ringing on iPhone --> APNS[Apple Push Notification service]
+  BH -- SMS text written to a log screen, no gateway now --> SMS[(SMS log)]
+  BH -- email --> MC[Local mail catcher]
+  BH -- prompts, transcripts: fake AI now, test vendor later --> AIV[AI vendor adapter]
+  BSH[Sample Bionic shop data] -- perks flow IN only --> BH
+```
+
+Rules shown by the diagram: health data never flows to the Bionic side (FR-BNC-03, BR-09); there is no ad pixel or analytics vendor anywhere (BR-09); the SMS gateway is a log table until a real gateway is chosen (K6); every external system sits behind one adapter interface so it can be swapped by configuration.
+
+## 2. Containers
+
+```mermaid
+flowchart TB
+  subgraph Clients
+    PA[patient_app - Flutter, Android + iOS]
+    DA[doctor_app - Flutter, Android + iOS]
+    WEB[Website + patient web - React via Inertia]
+    DC[Doctor console - React via Inertia, works from 360 px]
+    ADM[Admin panel - React via Inertia, all staff + partner screens]
+  end
+  subgraph Server[apps/server - Laravel]
+    API[REST API /api/v1 - OpenAPI described]
+    INR[Inertia web routes]
+    WK[Queue workers - Horizon]
+    SCH[Scheduler - cron jobs]
+    RV[Reverb - WebSocket server]
+  end
+  PG[(PostgreSQL - all relational data)]
+  RD[(Redis - queues, cache, locks, Reverb + LiveKit bus)]
+  S3[(S3-compatible object storage - files, recordings, exports, backups)]
+  subgraph Media
+    LK[LiveKit server - SFU + embedded TURN]
+    EG[LiveKit Egress - per-track recorder]
+  end
+  AI[services/ai - Python: AI service + LiveKit agent for silent transcription + egress control]
+  PA & DA --> API
+  WEB & DC & ADM --> INR
+  PA & DA & WEB & DC --> RV
+  PA & DA & WEB & DC -- WebRTC media --> LK
+  API & INR --> PG
+  API & INR --> RD
+  WK --> PG & RD & S3
+  SCH --> RD
+  RV --> RD
+  API -- room tokens --> LK
+  LK -- webhooks --> API
+  AI -- joins room as hidden participant --> LK
+  AI -- start/stop egress --> EG
+  EG --> S3
+  EG -- shares Redis with LiveKit --> RD
+  EG -- egress webhooks --> API
+  WK -- jobs over HTTP, signed --> AI
+  AI -- results callback, signed --> API
+  WK --> FCM2[FCM / APNs]
+  WK --> SSL2[SSLCommerz sandbox]
+  WK --> MAIL[Mail catcher]
+```
+
+| Container | Technology (capability) | Holds state? | Talks to |
+|---|---|---|---|
+| patient_app | Flutter, one codebase for Android 10+ and iOS 15+ (NFR-06); LiveKit Flutter client; CallKit / Android full-screen call notification done in the app (A2: the LiveKit Flutter SDK does not do it) | local cache only (encrypted, FR-VLT-05) | API, Reverb, LiveKit |
+| doctor_app | same Flutter workspace, separate app id and icon (FR-WEB-08); refuses a patient login | local cache only | API, Reverb, LiveKit |
+| Website, patient web, doctor console, admin | React pages served by Laravel through Inertia; one Laravel app, separate route groups and layouts per audience | none | Laravel (same origin), Reverb, LiveKit (browser calls) |
+| Partner portal + health-worker pages (lead decision G9) | live INSIDE the admin web app, each with its own small menu and layout that is responsive down to phone width; the menu shows only what the role's permissions allow (partner user: own partner's orders and uploads; health worker: assisted booking and join) | none | same as admin |
+| REST API | Laravel controllers under `/api/v1`, JSON, OpenAPI file (FR-FND-13) | stateless | PostgreSQL, Redis, S3 |
+| Queue workers | Laravel queues on Redis, supervised by Horizon (F3) | stateless | all back-end stores, external adapters |
+| Scheduler | Laravel scheduler (one runner, `onOneServer` lock in Redis) | stateless | dispatches jobs |
+| Reverb | Laravel Reverb WebSocket server; private channels authorised by Laravel (F4) | connections only | Redis pub/sub |
+| PostgreSQL | primary store; extensions `btree_gist` (slot overlap), `pg_trgm` (medicine and doctor search) | yes | |
+| Redis | queues, cache, atomic locks, rate-limit counters, Reverb scaling bus, LiveKit + Egress bus | volatile (queues persisted with AOF) | |
+| Object storage | S3-compatible; buckets per data class (section 9); TLS endpoint (A2: Egress needs `https://`) | yes | |
+| LiveKit server | self-hosted SFU, embedded TURN (TLS 443 for mobile networks, A2) | rooms in memory | Redis |
+| LiveKit Egress | Docker image, per-track recording with `StartEgress` + `MediaSource` + `PASSTHROUGH` (F10) | none | LiveKit, Redis, S3 |
+| services/ai | Python; HTTP API for AI jobs; LiveKit agent that joins a room silently and transcribes each participant's own audio track (A2: one session per participant); egress control client; vendor adapter (fake, self-hosted, external) | none (results go back to Laravel) | LiveKit, Egress, S3 (read audio), Laravel callback |
+| FCM / APNs | push; APNs VoIP push for the iPhone ringing screen (R2: PushKit requires CallKit) | | |
+| SSLCommerz sandbox | hosted checkout, IPN, validation, refund API (R4, A2: refund API needs a registered public IP on live, sandbox first) | | |
+| SMS log, mail catcher | `message_logs` table + a log screen; local SMTP catcher | | |
+
+## 3. Repository layout
+
+```
+healthcare-app/                       git repo (private, rhjoyofficial)
+  apps/
+    server/                           Laravel app: API + Inertia web + jobs + Reverb
+      app/
+        Core/                         shared building blocks (section 6): Money, Settings, Audit, Ids, Files, Rules, Ledger, Pagination, Policies base
+        Modules/
+          Foundation/                 M01  roles, permissions, audit, 2FA, OTP, devices, backups, retention, fraud, sample data
+          Accounts/                   M02  users, persons, family, caregivers, consent, privacy, data rights
+          Doctors/                    M03  doctors, credentials, specialities, schedules, slots, roster
+          Booking/                    M04  search, bookings, queue, intake, danger check, referrals, no-show
+          Calls/                      M05  consults, call sessions, LiveKit tokens + webhooks, recordings, quality
+          Prescriptions/              M06  prescriptions, versions, items, rule checks, PDF, QR
+          Vault/                      M07  vault items, uploads, timeline, observations, critical alerts
+          Payments/                   M08  checkout, SSLCommerz, ledger postings, refunds, invoices, payouts, recon
+          Notifications/              M09  templates, notifications, reminders, complaints, support, reviews, helplines
+          DoctorPortal/               M10  queue views, templates, favourites, doctor chats, earnings, stats
+          Admin/                      M11  settings, rule data editing, areas, recording requests, quality, CMS, incidents, reports
+          AI/                         M12  AI jobs, drafts, diffs, patient helper chat, switches, vendor client
+          Services/                   M13  partners, orders, packages, plans, insurance claims
+          Perks/                      M14  Bionic link, perk tiers, coupons, invites, customer types, tokens
+          Web/                        M15  public site controllers, app version endpoint
+        Each module folder:  Http/Controllers, Http/Requests, Http/Resources, Actions, Services, Models, Policies, Events, Listeners, Jobs, Data (DTOs), routes.php
+      resources/js/                   React (Inertia): Pages/{Website,PatientWeb,Console,Admin,Admin/Partner,Admin/HealthWorker}, Components (shared UI), Layouts (Admin, PartnerLite, HealthWorkerLite: small menus, phone-width responsive, G9), lib (api, money, dates, i18n)
+      lang/{bn,en}/                   translation files (FR-ACC-09), one key set shared with mobile via export
+      database/migrations, seeders/   seeders = sample data mode (FR-FND-11, FR-FND-15)
+      openapi/                        openapi.yaml (FR-FND-13), contract tests
+      tests/                          Pest: Unit, Feature (per module), Architecture tests (layer rules)
+    mobile/                           Dart pub workspace (F13), Melos scripts in the root pubspec
+      pubspec.yaml                    workspace: [patient_app, doctor_app, packages/core, packages/ui]
+      patient_app/                    app shell, routes, screens PA-xx, flavour config, CallKit/Android call setup
+      doctor_app/                     app shell, routes, screens DA-xx
+      packages/core/                  API client (generated from openapi), models, auth + token store, repositories, sync + offline cache, i18n loader, money + date helpers, realtime client, LiveKit call engine
+      packages/ui/                    design tokens (from Figma 03 Design System), widgets: buttons, inputs, forms, lists, states (empty/loading/error/partial), call screen parts, Bangla text helpers
+  services/
+    ai/                               Python: app (HTTP API), agent (LiveKit silent transcriber), egress (recording control), vendors (fake, self_hosted, external), tests
+  infra/
+    local/                            Docker compose for local: postgres, redis, object storage, livekit, egress, mail catcher, ai; env examples; TLS for local object storage; seed + reset scripts
+  design/                             brand + photo assets (A4), Figma exports
+  sdlc/                               SDLC records (this folder)
+```
+
+Module boundary rule (NFR-11): a module may call another module only through that module's public Actions or Events, never its Models directly; enforced by architecture tests in `tests/Architecture`.
+
+## 4. Layers
+
+### 4.1 Server (Laravel)
+
+| Layer | Folder | Holds | May call |
+|---|---|---|---|
+| Http | `Http/Controllers`, `Http/Requests`, `Http/Resources` | routing, input validation (Form Requests), authorisation call (`$this->authorize` with a Policy), JSON shaping (Resources) | Actions only |
+| Actions / Services | `Actions`, `Services` | one business operation per Action (`BookSlot`, `SignPrescription`); rules, transactions, events; Services hold reusable logic (pricing, rule checks) | Domain models, Core, other modules' Actions |
+| Domain models | `Models`, `Data` | Eloquent models with casts (encrypted, money), state rules, scopes; DTOs | Repositories / Eloquent |
+| Repositories / Eloquent | query builders, scopes, raw SQL for reports | data access | PostgreSQL |
+
+### 4.2 Mobile (Flutter)
+
+| Layer | Package | Holds | May call |
+|---|---|---|---|
+| Presentation | `patient_app` / `doctor_app` `screens/`, shared `ui` widgets | screens, widgets, navigation | state |
+| State | app `state/` (one controller per screen or flow) | screen state, loading/error/partial, form state | domain use cases |
+| Domain | `core/domain` | entities, use cases (`BookSlot`, `JoinCall`), validation shared with the server rules where safe | data repositories |
+| Data | `core/data` | repositories, generated API client, offline cache, realtime client | REST API, Reverb, local storage |
+
+### 4.3 One feature through every layer: "book a scheduled slot" (FR-BKG-02, FR-PAY-01)
+
+```mermaid
+sequenceDiagram
+  participant UI as PA-xx Doctor profile screen (presentation)
+  participant ST as BookingController (state)
+  participant UC as BookSlot use case (domain)
+  participant RP as BookingRepository (data)
+  participant API as POST /api/v1/bookings (Http: controller + StoreBookingRequest + BookingPolicy)
+  participant AC as BookSlotAction (Actions)
+  participant SV as PricingService + DangerCheckGate (Services)
+  participant DB as PostgreSQL
+  UI->>ST: tap slot, confirm
+  ST->>UC: book(slotId, personId, mode)
+  UC->>UC: check person + consent locally (fast feedback)
+  UC->>RP: createBooking(dto, idempotencyKey)
+  RP->>API: JSON + Idempotency-Key header
+  API->>API: validate input, authorize (acting for person? coverage area?)
+  API->>AC: handle(data)
+  AC->>SV: danger check done? price snapshot (Money helper, whole taka)
+  AC->>DB: BEGIN; UPDATE slots SET status='held' WHERE id=? AND status='open'
+  AC->>DB: INSERT bookings (partial unique index on slot_id = second guard)
+  AC->>DB: INSERT checkout + lines; audit_logs row; COMMIT
+  AC-->>API: Booking (pending_payment) + checkout id
+  API-->>RP: 201 + BookingResource
+  RP-->>UC: Booking entity
+  UC-->>ST: success, go to payment
+  ST-->>UI: payment screen (SSLCommerz hosted page in web view)
+  Note over DB,AC: IPN later: ValidatePaymentJob -> ConfirmBookingAction -> ledger entry -> BookingConfirmed event -> reminders scheduled + doctor queue updated on Reverb
+```
+
+If two people tap the same slot at the same moment, the `UPDATE ... WHERE status='open'` lets one transaction through; the loser updates 0 rows and gets "This time was just taken" with the next free times. The partial unique index on `bookings.slot_id` is the second guard if any code path skips the hold (02-data-model.md, M04).
+
+## 5. Cross-module flows (summary; full flows with every action are A3's `04-flows.md`)
+
+| Flow | Main path through containers |
+|---|---|
+| Sign up | app -> API OTP send (rate limit) -> `message_logs` (code visible on the test log screen) -> verify -> user + person + consent rows (max 2 ticks) -> 2FA on by default (FR-FND-04) |
+| Instant GP | app -> danger check -> booking kind instant -> payment FIRST (lead decision G5) -> `queue_entries` -> AssignInstantQueueJob picks the first available duty doctor in the current shift (row lock `FOR UPDATE SKIP LOCKED`) -> Reverb event to both -> identity card shown -> call |
+| Call | API issues LiveKit token (room = call session id) -> both join -> LiveKit webhook `participant_joined` -> API asks services/ai to start per-track egress + silent agent (switches permitting) -> transcript segments posted back -> `room_finished` -> post-call workspace |
+| Prescription | doctor console/app -> draft version (AI draft optional) -> rule checks (active medicine rule set) -> sign (session, optional biometric on phone) -> version frozen, content hash -> RenderPrescriptionPdfJob -> vault item + notification + QR verify page |
+| Payment | checkout -> SSLCommerz hosted page -> IPN -> validation call -> ledger entry -> booking confirmed; refund rule -> RefundJob -> SSLCommerz refund API -> ledger reversal |
+| Doctor payout | ledger doctor payable balance -> withdrawal request (min amount setting) -> finance payout run -> mark paid -> ledger entry |
+
+## 6. Shared and global components (build once, reuse first)
+
+### 6.1 Server (`app/Core`)
+
+| Component | What it does | Used by |
+|---|---|---|
+| `Money` value object + `MoneyHelper` | whole-taka bigint arithmetic; percent in basis points; ONE rounding rule (half up, FR-PAY-08); `split(total, feeBp)` returns fee and remainder so parts always add up; formats "BDT 1,250" with Latin digits by default | Payments, Perks, Services, Booking, Doctor earnings |
+| `SettingsService` | typed get with scope fallback (doctor > speciality > global), cache with invalidation on change, validation against `setting_definitions`, writes `setting_changes`; `effective_from` support | every module |
+| `RuleSetService` | returns the active version of a rule set kind (medicine, danger signs, critical values, helplines, hospitals) and pins its id on the record that used it | Prescriptions, Booking, Vault, AI, Notifications |
+| `AuditLogger` | one call `audit(action, subject, before, after, reason)`; redacts encrypted fields to "changed"; adds actor, acting-for, device, request id | every write Action (FR-FND-02) |
+| `AccessLogger` | read access to sensitive records (vault item opened, recording played) with reason when required | Vault, Calls, emergency access |
+| `BasePolicy` | deny by default; helpers `actingFor()`, `hasConsultWith()`, `hasShare()`, `isEmergencyAccess()`; ownership scoping so no id guessing (FR-FND-01, A16) | all Policies |
+| `HasPublicUuid` + route binding | UUIDv7 ids (F1), route model binding only through scoped queries | all models |
+| `Paginated` resource + query trait | cursor pagination on `(created_at, id)` for big lists, page/size for admin tables; max page size setting; standard envelope `{data, meta, links}` | every list endpoint |
+| `Idempotency` middleware | `Idempotency-Key` header stored in `idempotency_keys`; same key returns the first response | bookings, payments, prescriptions sign, withdrawals |
+| `FileStore` | upload to the right bucket, content hash, type check, size check, app-level encryption for sensitive files, signed short-lived URLs, stream-only for recordings | Vault, Calls, Prescriptions, CMS, Exports |
+| `LedgerPoster` | builds a balanced journal entry (debit = credit) in one transaction; refuses unbalanced; books: `money_bdt`, `reward_tokens` | Payments, Perks |
+| `StateMachine` trait | allowed status transitions per model + history row | bookings, consults, orders, complaints, incidents, recording requests |
+| `Notifier` | renders a template by key + locale + version, chooses channels, writes `notifications`, queues delivery | every module |
+| `SampleMode` guard | marks data `is_sample`, blocks real-looking BMDC numbers, shows "Sample" badges, enables the OTP log screen only in sample mode | Foundation, Doctors, Accounts |
+| `Clock` | injectable clock with a test clock (acceptance tests use "test clock": FR-ACC-05, FR-BKG-12, FR-FND-09, FR-CALL-09) | all time rules |
+| `DhakaTime` + `DateFormat` | store UTC, show Asia/Dhaka, DD/MM/YYYY, Latin digits default, Bangla digits by setting (BR-12) | API resources, PDFs, web |
+
+### 6.2 Web (React via Inertia, `resources/js`)
+
+Shared: `DataTable` (server pagination, filters, CSV/XLSX export button), `FormField` family (text, phone, money input in whole taka, date DD/MM/YYYY, select, file upload with reduce-preview-confirm), `StateBlock` (empty, loading, error, partial), `ConfirmDialog` (reason required variant for emergency access, amend, cancel), `AuditTrail` panel, `SettingEditor` (renders a control from a setting definition), `RuleSetEditor` (draft, diff, publish), `MoneyText`, `DateText`, `StatusBadge`, `SampleBadge`, `ActingForBar`, `CallPanel` (LiveKit web client), `i18n` hook using the same keys as mobile.
+
+### 6.3 Mobile (`packages/core`, `packages/ui`)
+
+Shared: `AppLock` (PIN + optional fingerprint/face, used by BOTH apps: the doctor app gets the same app lock as the patient app, proposed CR-03; the PIN is the account PIN checked against `users.pin_hash` at new-device login), `ApiClient` (generated from OpenAPI, auth headers, idempotency keys, retry with backoff on network errors only, error mapping to typed failures), `AuthStore` (secure storage, several accounts on one phone with quick switch behind the app lock, FR-ACC-16), `RealtimeClient` (Reverb private channels), `CallEngine` (LiveKit connect, audio fallback, reconnect, CallKit / full-screen intent bridge), `OfflineCache` (encrypted, recent vault items, FR-VLT-05), `Translations` (bn/en keys, FR-ACC-09), `MoneyText`, `DateText`, form widgets with validation, `AsyncStateView` (loading/empty/error/partial/offline), `PaginatedListView`, `ActingForBar`, `EmergencyScreen` (helplines + hospitals, works offline from cached rule data), `UploadReducer` (image compression to the setting target before upload, FR-VLT-01).
+
+## 7. Background jobs
+
+All jobs run on Redis queues under Horizon (F3). Queues by priority: `critical` (call ringing, instant queue, payment validation), `default`, `ai`, `media`, `reports`, `maintenance`. Retry column: tries / backoff in seconds. "Unique" = `ShouldBeUnique` keyed by subject id. Every job is idempotent: it re-reads state and exits if already done. A job that exhausts retries lands in `failed_jobs` and raises an ops alert.
+
+| Job | Trigger | What it does | Retry |
+|---|---|---|---|
+| SendOtpJob | OTP request | renders OTP template, writes `message_logs` (SMS log screen in sample mode) | 3 / [5,30,60] |
+| ExpireOtpCodesJob | every 15 min | deletes used or expired OTP rows | 1 |
+| ReleaseExpiredSlotHoldsJob | every minute | sets held slots whose `hold_expires_at` passed back to open; expires unpaid bookings | 3 / [10,30,60], unique |
+| GenerateSlotsJob | nightly 01:00 Dhaka + on schedule change | creates slot rows for the next N days (setting) from schedule templates minus exceptions and leave | 3 / [60,300,900], unique per doctor |
+| AssignInstantQueueJob | queue entry created, doctor became available, every 15 s while queue not empty | picks first available duty doctor in the active shift (FR-BKG-03, DR-13); broadcasts | 5 / [2,5,10,20,30], unique per entry |
+| InstantOfferExpiryJob | every 5 s while offers are open | an offer not accepted within `queue.instant.accept_seconds` goes back to waiting and is offered to the next free duty doctor (the declining doctor is skipped) | 3 / [1,2,5], unique per entry |
+| InstantQueueTimeoutJob | every minute | an entry past `queue.instant.max_wait_minutes` times out; the booking is cancelled and the auto refund runs to the original method (G5) | 5 / [10,30,60,300,900], unique per entry |
+| RecomputeWaitTimesJob | every 30 s while queue active | updates live waiting time shown to patients (FR-BKG-04) | 1 |
+| ScheduleRemindersJob | booking confirmed, prescription signed | creates `scheduled_notifications` at setting times (FR-BKG-06, FR-RX-10) | 3 / [10,60,300] |
+| DispatchDueNotificationsJob | every minute | sends due scheduled notifications | 3 / [10,60,300] |
+| SendNotificationJob | notification created | push (FCM / APNs), SMS log, email; writes status | 5 / [10,30,120,600,1800] |
+| RingDoctorOrPatientJob | call ready | high-priority push / VoIP push to ring the other party (FR-CALL-05) | 3 / [2,5,10] (critical queue) |
+| CallDropWatchJob | LiveKit `participant_left` / `participant_connection_aborted` | starts hold timer (slot hold after doctor drop setting), offers call-back, opens service-outcome prompt (FR-CALL-04) | 3 / [5,10,30] |
+| StartRecordingJob | `participant_joined` with both parties present and recording mode not off | asks services/ai to start one egress per published track (F10) | 5 / [2,5,10,30,60] |
+| FinalizeRecordingJob | `egress_ended` webhook | marks track ready, stores file ref, size, duration; sets `patient_replay_until`, `retention_until` | 5 / [30,60,300,900,1800] |
+| ComposeReplayJob | first patient replay or approved recording request | builds a viewable HLS composite from the tracks into the `replay-cache` bucket (expires with the replay window) | 3 / [60,300,900] (media queue) |
+| NoShowCheckJob | slot start + grace (setting) | marks patient or doctor no-show, applies fee/refund rule (FR-BKG-12) | 3 / [30,60,300], unique per booking |
+| RenderPrescriptionPdfJob | prescription version signed | renders A4 PDF (Bangla fonts embedded, only filled sections, FR-RX-14), stores file, adds vault item | 5 / [10,30,60,300,600] |
+| ValidatePaymentJob | SSLCommerz IPN received / return URL | calls the validation API, posts the ledger entry, confirms the purpose | 6 / [5,15,60,300,900,3600] |
+| PaymentTimeoutJob | 30 min after initiation | queries transaction status; expires stale | 3 / [60,300,900] |
+| RefundJob | refund rule fired or staff approved | SSLCommerz refund initiate + status poll; ledger reversal on success (FR-PAY-03) | 6 / [60,300,900,1800,3600,7200] |
+| GenerateInvoiceJob | payment paid / refund done | receipt PDF for every paid payment; invoice PDF in addition for packages, plans and service orders; credit note for every refund (FR-PAY-05, lead decision G17) | 3 / [30,120,600] |
+| ReconcileGatewayJob | settlement file imported, nightly 03:00 | matches rows to payments; mismatches to the recon queue (FR-PAY-06) | 2 / [600,1800] |
+| PayoutRunJob | finance starts a run (payout schedule setting) | computes doctor payable balances, creates payout items (FR-PAY-07) | 2 / [300,900] |
+| CredentialExpiryJob | daily 08:00 Dhaka | warns doctors N days before expiry; hides expired doctors from booking (FR-DOC-03, FR-DOC-08) | 3 / [300,900,1800] |
+| ConsentVersionCheck | at login (inline, not a job) + PublishConsentVersionJob | publishing a new consent version flags users for re-consent at next login (FR-ACC-08) | 3 / [60,300,900] |
+| OwnAccountAgeJob | daily | finds dependants reaching the own-account age (setting 16) and offers the move (FR-ACC-05) | 3 / [300,900,1800] |
+| ExportDataJob | data-rights export, admin report export, FHIR export | builds the file (JSON + PDF for patients, CSV/XLSX for admin, FHIR R4 bundle) into `exports` bucket with expiry (FR-ACC-11, FR-ADM-08, FR-FND-08) | 3 / [60,300,900] (reports queue) |
+| RetentionSweepJob | nightly 02:00 Dhaka | deletes records and files past their retention setting, aggregate by aggregate, writes `deletion_logs` (FR-FND-09) | 3 / [600,1800,3600], unique |
+| PartitionMaintenanceJob | daily | creates next 3 months of partitions; detaches and drops partitions past retention (maintenance DB role) | 3 / [600,1800,3600] |
+| AuditSealJob | daily 00:10 Dhaka | hashes the previous day's audit rows into `audit_seals` (tamper evidence, NFR-09) | 5 / [60,300,900,1800,3600] |
+| BackupJob + RestoreDrillJob | nightly backup; weekly restore drill into a scratch DB | dumps DB, syncs buckets to the backup target, records checksums; drill compares row counts (FR-FND-06) | 3 / [600,1800,3600] |
+| HealthProbeJob | every minute | probes web, API, Reverb, LiveKit, Egress, AI service health endpoints; alert after 5 min down (FR-FND-07, NFR-05) | 1 |
+| FraudScanJob | hourly | device-to-account counts excluding family-group members on one phone, refund frequency, coupon abuse (FR-FND-12) | 2 / [300,900] |
+| AiJob family (PreVisitBrief, LiveTranscript control, SoapDraft, RxDraft, CarePlanDraft, Ocr, VoiceNoteSummary, PatientChatAnswer, Triage) | domain events, switches on | sends work to services/ai, stores drafts; on failure marks "AI unavailable" so the doctor works manually | 3 / [5,30,120] (ai queue); live work has no retry, it degrades |
+| CriticalValueCheckJob | observation saved | compares against the active critical-value rule set; raises a duty-doctor alert (FR-VLT-09) | 3 / [5,30,60] (critical queue) |
+| TokenEarnJob / TokenExpiryJob | purchase paid / daily | posts reward tokens; expires lots past expiry (FR-BNC-06) | 3 / [60,300,900] |
+| InviteRewardJob | invitee's first paid purchase | credits the inviter (FR-BNC-05) | 3 / [60,300,900], unique per invitee |
+| DailyStatsJob | nightly 01:30 Dhaka | fills `daily_metrics` and `doctor_daily_stats` (FR-ADM-01, FR-DPT-06) | 2 / [600,1800] |
+| QualitySampleJob | weekly | picks consults for quality review (FR-ADM-06) | 2 / [600,1800] |
+| SampleDataSeed / Reset (artisan command, not a queue job) | one command | seeds or resets the full test data set incl. one login per role (FR-FND-11, FR-FND-15) | n/a |
+
+## 8. Realtime events (Reverb, private channels)
+
+Channel names use UUIDs; every private channel is authorised server-side by a `Broadcast::channel` callback that runs the same Policy as the API (F4).
+
+| Channel | Event | Who listens | Purpose |
+|---|---|---|---|
+| `private-user.{userId}` | `notification.created`, `session.revoked`, `consent.required` | the user's apps | notification centre, forced logout, re-consent prompt |
+| `private-booking.{bookingId}` | `booking.status_changed`, `queue.position_changed`, `queue.doctor_assigned` (doctor name + BMDC no. before the call, FR-BKG-03) | patient, acting adults, caregiver | live booking and queue status |
+| `private-consult.{consultId}` | `call.ready`, `call.participant_joined`, `call.participant_dropped`, `call.reconnected`, `call.ended`, `chat.message`, `file.shared` | consult participants | in-call state outside the media plane, chat (FR-CALL-07), shared docs (FR-CALL-06) |
+| `private-consult.{consultId}.doctor` | `transcript.segment`, `ai.prompt`, `ai.draft_ready` | the consult's doctor only | live transcript (FR-AID-02), doctor-only prompts (FR-AID-03), drafts (FR-AID-04) |
+| `private-doctor.{doctorId}` | `queue.updated`, `booking.assigned`, `booking.passed_in`, `chat.waiting`, `critical_alert.raised` | doctor app + console | live queue (FR-DPT-01), passed consults (FR-DPT-09), doctor-reviewed chats, critical alerts |
+| `private-shift.{shiftId}` | `queue.updated`, `doctor.status_changed` | duty doctors + supervisor | shift queue oversight (FR-DOC-05, A17) |
+| `private-partner.{partnerId}` | `order.created`, `order.updated` | partner users | partner order queue (FR-SVC-09) |
+| `private-staff.{queue}` (support, complaints, recon, fraud, recording-requests, reviews, incidents) | `item.created`, `item.updated` | staff with that permission | admin work queues |
+| `private-ai-chat.{sessionId}` | `ai.reply`, `ai.triage_danger` | the patient | patient AI helper (FR-AIP-01..06); danger shows the emergency screen first |
+
+Fallback: when Reverb is down the apps poll the same resources every 15 s (shown as "partial" state); call ringing never depends on Reverb (push + VoIP push).
+
+## 9. Files, recordings, storage paths and encryption
+
+### 9.1 Buckets and paths
+
+| Bucket | Path pattern | Content | Encryption at rest | Access |
+|---|---|---|---|---|
+| `vault` | `persons/{personId}/{yyyy}/{mm}/{fileId}` | uploads, partner lab reports, consult-shared files | app-level envelope encryption (per-file data key, key wrapped by the app key; F2 rotation applies) + bucket encryption | signed URL 5 min, after Policy + access log |
+| `clinical-docs` | `prescriptions/{prescriptionId}/v{n}/{fileId}.pdf`, `invoices/{yyyy}/{mm}/{fileId}.pdf` | generated PDFs | bucket encryption; PDFs re-renderable from the immutable version | signed URL 5 min |
+| `recordings` | `consults/{consultId}/{callSessionId}/{participantId}/{trackKind}-{egressId}.{ogg or webm or mp4}` | per-track egress output (F10) | bucket server-side encryption (store must support it; confirm in build readiness) | never a download URL; stream only via the replay proxy |
+| `replay-cache` | `consults/{consultId}/hls/{replayId}/` | composed HLS for patient replay and approved requests | bucket encryption; objects expire with the replay window | short-lived signed playlist URLs, proxy checks `patient_replay_until` |
+| `staging` | `uploads/{userId}/{uploadSessionId}/` | large PDFs waiting for reduce + preview + confirm (FR-VLT-01) | bucket encryption | owner only; lifecycle delete after 24 h |
+| `exports` | `exports/{exportJobId}/{file}` | data-rights exports, admin reports, FHIR bundles | app-level encryption for patient exports | signed URL, expires (setting) |
+| `public-media` | `cms/{entryId}/{fileId}`, `brand/{fileId}` | website images, logos | none (public content only, never health data) | public CDN-able |
+| `backups` | `db/{yyyy}/{mm}/{dd}/`, `buckets/{bucket}/{date}/` | DB dumps, bucket sync | encrypted dump files (key outside the bucket) | maintenance role only |
+
+Database: sensitive text columns use the Laravel `encrypted` cast (F2) and are TEXT; equality lookups use a blind index column (HMAC-SHA256 with a separate key) such as `phone_hash`. Searchable fields (doctor name, medicine name) are not sensitive and use `pg_trgm` (F9).
+
+### 9.2 Recording design (FR-CALL-09, DR-08, DR-23)
+
+- Per-track recording, never composite at call time (A2: composite = one room per Egress instance, 4+ CPUs; track passthrough is cheap). One `StartEgress` + `MediaSource` + `PASSTHROUGH` per published track (F10). Mode per speciality setting: `audio_video` (default) or `audio_only`; video bitrate cap is a setting that the apps apply when publishing.
+- Patient replay (7 days, stream only): the first replay request runs ComposeReplayJob, which builds one HLS composite into `replay-cache`, expiring at `patient_replay_until`. The proxy refuses on day 8.
+- Quality review by admin / operations: same composite path, reason required, one row per view in `recording_access_logs`.
+- Retention: `retention.recordings.years` (default 5, BR-07) by RetentionSweepJob; video can carry its own `retention.recordings_video.years` (A2 advice) so video can be dropped earlier if the company decides.
+- E2EE stays off: the media server is our own; server-side recording and the silent AI agent need the media (R2: Egress behaviour under E2EE not documented).
+
+## 10. Environments
+
+| Environment | Now? | What runs | Notes |
+|---|---|---|---|
+| local (this PC + the Mac) | yes | `infra/local` compose: PostgreSQL, Redis, S3-compatible store with a local TLS cert, LiveKit server, Egress, mail catcher, services/ai; Laravel via `php artisan serve` + Vite; Horizon; Reverb | phones on the same Wi-Fi reach the PC by LAN IP; sample data mode on |
+| test (CI) | at build | PostgreSQL + Redis service containers; fake AI; fake SSLCommerz; no LiveKit (call tests use a LiveKit test double, plus a scripted manual two-phone check) | |
+| staging / production | NOT now (out of scope, intent) | same containers | the team decides hosting by hand |
+
+Configuration-only move to a Bangladesh server (FR-FND-10): every endpoint and credential is an environment variable (DB host, Redis, S3 endpoint + bucket names + path style, LiveKit URL + keys, Egress storage, AI service URL, mail, push keys, SSLCommerz store id); no host name, bucket or region is written in code; file references in the DB store bucket key + object key only (never a full URL), so a copy of DB + buckets moves as-is; LiveKit room names and egress paths carry no host. The move is "copy DB, copy buckets, change .env". Restricted personal data (NID) sits in its own table `person_identities` so a later in-country real-time copy rule (R4) can be met for that table alone.
+
+## 11. How each NFR is met
+
+| NFR | How the design meets it | Proof planned |
+|---|---|---|
+| NFR-01 Security | Policies on every action and record (deny by default, scoped queries, UUIDv7 ids), Form Request validation, rate limits per route group, signed webhooks (SSLCommerz validation call, LiveKit webhook signature, AI callback HMAC), secrets only in `.env`, staff session timeout setting, 2FA on by default | A2's `03-permissions-security.md` + ASVS L2 checklist test |
+| NFR-02 Privacy | sensitive flag per table (02), retention setting per data type, access logs on sensitive reads, partners see only their orders, no health data in notifications beyond "you have a new message" style text (setting), health data never to Perks side | permission matrix tests; Perks API contract test |
+| NFR-03 Performance | indexes named per real query (02), cursor pagination, no N+1 (eager loading checked by `Model::preventLazyLoading` in non-production), settings and rule sets cached with invalidation on change, slow work on queues | seeded-data load test: p95 < 500 ms on the 20 busiest endpoints |
+| NFR-04 Calls | LiveKit adaptive stream + dynacast + simulcast on (A2), audio fallback, TURN over TLS 443, reconnect handled by the SDK, token issue < 100 ms | two-phone test: join < 5 s, throttled network keeps audio at 32 kbps, 20 s cut reconnects |
+| NFR-05 Availability | stateless app servers, health endpoint on every service, HealthProbeJob alerts, queues retry, Reverb fallback to polling | stop-a-service drill |
+| NFR-06 Devices | Flutter app for Android 10+ / iOS 15+; React web for current browsers; console layouts from 360 px | device matrix run |
+| NFR-07 Language | translation keys shared web + mobile, Bangla fonts embedded in PDFs (Hind Siliguri), drug names in English capitals | missing-key test, PDF render test |
+| NFR-08 Accessibility | `ui` tokens with AA contrast, 44 px targets, text scale 130% layouts | widget tests at 1.3 scale, contrast check |
+| NFR-09 Audit | `audit_logs` and `consent_records` append-only (DB role without UPDATE/DELETE + trigger), daily seals | test: UPDATE as app role fails; seal verify job |
+| NFR-10 Scalability | stateless servers, Redis queues, S3 storage, partitioned high-volume tables, growth path below | load test numbers recorded per release |
+| NFR-11 Maintainability | modules + layers + architecture tests, Core components reused, tests on every money and clinical rule | architecture test suite |
+| NFR-12 Testability | Clock with test clock, sample data mode covers every FR, fake adapters for every external service | FR -> test map in verify.md |
+
+## 12. Growth path
+
+Baseline (B) = Barguna pilot assumption: 5,000 patients, 20 doctors, 100 consults a day. 10x = 1,000 consults a day; 100x = 10,000 consults a day (about 150 concurrent calls at peak, ESTIMATE from A2's 12 busy hours).
+
+| Part | What breaks at 10x | Fix at 10x | What breaks at 100x | Fix at 100x |
+|---|---|---|---|---|
+| Recording storage (audio + video per track, 720p cap, A2 maths ~390 MB per 15-min call) | ~390 GB/day, ~710 TB at the 5-year plateau | video bitrate cap setting to 540p (~190 MB/call), separate video retention, lifecycle tiering to cheaper disks | ~3.9 TB/day | default `audio_only` for most specialities (~7 MB/call), video only where the medical lead requires it; second storage site |
+| Egress CPU | fine with per-track egress (A2: hundreds of tracks per instance) | 2 egress instances | composite replays pile up | compose on demand only, replay-cache with expiry, dedicated media worker pool |
+| LiveKit SFU | one node ~ fine for ~20 concurrent calls | 2 nodes behind the LiveKit multi-node setup with Redis | ~150 concurrent calls | node pool sized by load test; TURN on its own nodes |
+| PostgreSQL | `audit_logs`, `transcript_segments`, `notifications`, `call_quality_stats` grow to 100M+ rows | monthly partitions already in place; read replica for reports and exports | write volume on audit + transcripts | move transcripts to their own DB or object storage (JSON per consult) after the consult closes; partition `journal_lines` by year; connection pooler |
+| Slots | 20 doctors x 30 slots/day = 220k rows/year; at 10x 2.2M | delete unbooked past slots after 90 days | 22M/year | generate slots only 14 days ahead (setting), archive past |
+| Queue workers | instant queue assignment contention | `FOR UPDATE SKIP LOCKED`, one assigner per shift | many shifts | shard the assigner by shift / speciality |
+| Reverb | ~1,000 open connections per process limit (A2 `stream_select`) | `ext-uv` event loop, 2 Reverb nodes with `REVERB_SCALING_ENABLED` (F4) | tens of thousands of connections | Reverb node pool behind a load balancer, dedicated Redis for pub/sub |
+| AI service | fake / small vendor fine | separate GPU host when self-hosted STT starts (A2: one 48 GB GPU ~10-20 concurrent calls) | 150 concurrent calls | GPU pool, after-call drafts only by default, live transcript only where the switch is on |
+| Notifications | FCM fine | batch sends | SMS cost and delivery | SMS only for OTP and reminders, push first, per-operator delivery monitor (R4) |
+| Exports and reports | reports scan big tables | `daily_metrics` pre-aggregation, read replica | | warehouse copy (out of scope now) |
+
+## 13. Gaps for the lead
+
+Found while designing; requirements.md was NOT edited. Each needs a decision or a CR.
+
+1. **15 roles vs "one test login per role" (FR-FND-15).** Section 2 lists 15 roles, but "Dependant profile" has no login by definition (FR-ACC-03, DR-01). Design: seed 14 logins plus one dependant profile inside a seeded family. Needs Joy's OK that this meets his gate note.
+2. **Data rights deletion vs append-only records (FR-ACC-11 vs NFR-09, FR-PAY-08, BR-07).** A deletion request cannot remove ledger lines, audit rows, consent rows or recordings under their retention. Design default: delete what has no other purpose, pseudonymise the person in kept records (name and phone replaced, link kept by id), keep the legally needed rest until its retention ends, and tell the patient what was kept and why. Needs a policy line (legal adviser later; out of scope now, but the build needs the default).
+3. **Retention of the audit log and consent log is not stated.** BR-07 covers recordings only; FR-FND-09 says "per data type". Design default: setting `retention.audit_logs.years` = 7 and `retention.consent_records.years_after_close` = 7 after account closure (ASSUMPTION), dropped by whole monthly partition by the maintenance role, itself logged. NFR-09 ("cannot be edited by any role") is kept: no role can UPDATE or DELETE a row; only partition drop after retention.
+4. **App lock PIN vs new-device PIN (FR-ACC-12 vs FR-ACC-13).** FR-ACC-13 needs the server to check a PIN on a new device, so the PIN cannot be device-only. Design: one account PIN, hashed on the server (`users.pin_hash`), the app lock checks it locally from a stored verifier and the server checks it at new-device login. Confirm one PIN serves both.
+5. **Child turns 16 (FR-ACC-05).** Not stated what the family adults may still see of the history once the profile moves to its own account. Design default: their access ends at the move except items the new owner shares; earlier bookings and payments stay visible to the adult who paid (money records only).
+6. **Doctor fee source (FR-DOC-07 vs BR-08).** Fees are a setting "per speciality"; the profile shows a fee per doctor. Design: fee schedule per speciality, consult type and mode, with an optional per-doctor override row (`fee_schedules.doctor_id`). Confirm per-doctor fees are allowed.
+7. **Passed consult with a different fee (FR-DPT-09).** If the doctor passes the consult to a doctor with a higher fee, who pays the difference? Design default: the patient never pays more; the difference is a platform cost line in the ledger; a lower fee refunds the difference. Confirm.
+8. **Reward token value and whole taka (FR-BNC-06 vs BR-11).** If one token is worth a fraction of a taka, redemption must round. Design: the redeemable amount is rounded DOWN to whole taka and only the tokens needed for that amount are spent; the rest stay. Confirm (the shared half-up rule would over-credit by up to 0.5 taka).
+9. **Recording replay format.** Per-track recording (needed for cost, A2) means the patient's 7-day replay and quality review need a composed file. Design: compose on first replay into an expiring cache (section 9.2). This adds a media job not named in the FRs; no requirement change, noted for the record.
+10. **Local infrastructure needs Docker.** LiveKit Egress runs as a Docker image and needs Redis shared with LiveKit (F11). This PC had BIOS virtualization off and no WSL (memory, Oct 2026), the same blocker as the Android emulator in the intent. Recording and the AI agent therefore need either virtualization switched on here or the infra stack on the Mac. Joy's action before Module M05 build.
+11. **LiveKit server-side SDK in PHP.** `StartTrackEgress` is deprecated (F10) and the community PHP SDK lagged the protocol (A2: last tag Mar 2026). Design: Laravel uses PHP only for access tokens and webhook verification; egress and the agent are driven from services/ai (Python, first-party SDK). Fixed in this design; listed so build readiness checks the Python SDK's `StartEgress` support.
+12. **Platform-collects money model may need a payment licence (R4: draft PSO regulation).** Not a build blocker (sandbox only, both models behind a setting, FR-PAY-02), but the ledger must keep doctor service and platform fee as separate lines (R4 VAT note). Done in 02; listed so the legal adviser sees it later.
+13. **Push text and privacy.** No FR says what a push may show on a locked screen. Design default: generic text ("You have a new message from BioHealth"), detail only inside the app; a setting can allow more. A2 to confirm in `03-permissions-security.md`.
+14. **Doctor app lock (proposed CR-03 from the lead).** FR-ACC-12 names only the patient app. The design gives the doctor app the same `AppLock` component and the same account PIN. Needs Joy's word to become CR-03 in requirements.md.
+15. **Instant queue paid up front (G5) vs FR-BKG-05 refund rules.** The automatic refund on queue timeout is a new refund reason (`instant_queue_timeout`) that does not appear in the settings catalogue of requirements section 8; added in `08-settings-rules.md` as `queue.instant.max_wait_minutes`. The lead's decision covers it; listed so the requirements trace picks it up.
+16. **NID and date of birth may be "restricted" personal data (R4).** Design keeps NID in `person_identities`; date of birth stays on `persons` because age rules need it on every booking. If the law later needs an in-country real-time copy of restricted data, `persons` is affected too. Noted for FR-FND-10.
+17. **Setting names differ between spec files.** `03-permissions-security.md` uses `retention.audit_years`, `retention.recordings_years`, `retention.ai_transcripts_days` and `retention.helper_chats_days`; the canonical names are in `08-settings-rules.md` section 6. Owner of 03 (A2) aligns them; the seed uses only the 08 names.
+18. **Helplines and hospitals are "settings" in requirements but rule sets in this design** (FR-NTF-07, FR-NTF-08). Design: versioned rule data with a second-person publish, so the emergency screen always shows an approved, traceable list (08 section 3.1). No requirement changes; listed so the trace reads them as covered.
+19. **Two-person publish of rule data with one human (CR-02).** Admin holds the medical lead role now, but a rule version must be published by a different user than its author (08 section 3.2). Test data seeds a second admin login as reviewer. Before real use the company names a second reviewer, or Joy accepts single-person publish (a setting is NOT offered for this on purpose).

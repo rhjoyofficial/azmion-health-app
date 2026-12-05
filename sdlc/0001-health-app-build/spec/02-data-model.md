@@ -1,0 +1,1398 @@
+# 02 Data model (database first)
+
+- Change: `sdlc/0001-health-app-build/` · Tier T2 · Stage 2 Design · owner: A1 spec-core
+- Database: PostgreSQL (one database, schema `public`); extensions `btree_gist` (no overlapping slots), `pg_trgm` (name search). Versions are fixed at build readiness.
+- Facts checked in docs on 5 Dec 2026 are listed in `01-architecture.md` section 0 (F1 to F13) and cited here by number.
+- Every FR (165 of 165) is mapped to tables in section 17.
+
+## 1. Conventions (apply to every table unless the table says otherwise)
+
+| Topic | Rule |
+|---|---|
+| Primary key | `id uuid` NOT NULL PRIMARY KEY. Generated in the app by Laravel `HasUuids`, which produces UUIDv7 by default (F1); DB default `uuidv7()` (F5) as a safety net for seeds and raw SQL. The same id is the public id in URLs and the API. Why one key and no bigint: UUIDv7 is time-ordered, so B-tree inserts stay at the right edge; one key means no mapping table and no guessable numbers. Cost accepted: 16 bytes per key instead of 8. |
+| Partitioned tables | primary key `(id, <partition column>)` because the key must include the partition key (F7). Marked "PARTITIONED monthly". |
+| Common columns | `created_at timestamptz NOT NULL DEFAULT now()`, `updated_at timestamptz NOT NULL DEFAULT now()`. Append-only tables (marked APPEND-ONLY) have no `updated_at`. These columns are not repeated in the tables below. |
+| Time | `timestamptz`, stored UTC, shown Asia/Dhaka. Calendar dates (birth date, report date) are `date`. |
+| Money | `*_taka bigint` whole taka, `CHECK (*_taka >= 0)` unless the column is a signed balance. Never float, never numeric for money. Percent and rates as basis points `*_bp integer` (750 = 7.5%). Rounding in one place, `MoneyHelper` (half up, FR-PAY-08). |
+| Status and kinds | `text` with a `CHECK (col IN (...))` list (easier to change than PostgreSQL enum types; the migration edits the check). |
+| Sensitive text | `*_enc text`, Laravel `encrypted` cast (F2); not searchable. Equality lookup through a blind index `*_hash bytea` = HMAC-SHA256 with a key separate from the app key. |
+| Foreign keys | default `ON DELETE RESTRICT` (health and money rows are never removed by a cascade by accident). `CASCADE` only inside one aggregate whose parent is removed by the retention job (for example lines of a draft). `SET NULL` only for optional references, for example a staff user who is pseudonymised. Every FK column has an index. |
+| Soft delete | none by default. Records leave by the retention job (hard delete + `deletion_logs`). Tables where the user can hide or remove an item without destroying evidence carry `deleted_at`. |
+| Sample data | tables that hold people, doctors, partners or medicines carry `is_sample boolean NOT NULL DEFAULT false` (FR-FND-11); BMDC numbers of sample doctors start with `SAMPLE-`. |
+| Sensitive flag | S = health or other sensitive personal data (reads are logged, retention applies, never to marketing); P = personal, not health; M = money; - = none. |
+| Retention | each table names its retention setting key (catalogue in `08-settings-rules.md`). "-" = kept while the parent lives. |
+| FHIR | each clinical table names the FHIR R4 resource it maps to on export (FR-FND-08); data is stored relationally, the FHIR JSON is built at export time (A2: the Bangladesh Core IG is v0.5.0 and still changing, so it is not hard-coded). |
+| Naming | tables snake_case plural; FK `<thing>_id`; booleans `is_` / `has_`; times `*_at`; dates `*_on`. |
+
+Index notes name the real query they serve, written "Q: ...".
+
+## 2. Module M01 Foundation and security
+
+```mermaid
+erDiagram
+  users ||--o{ user_roles : has
+  roles ||--o{ user_roles : grants
+  roles ||--o{ role_permissions : has
+  permissions ||--o{ role_permissions : in
+  users ||--o| user_two_factor : uses
+  users ||--o{ device_sessions : signs_in_on
+  users ||--o{ audit_logs : acts
+  audit_logs }o--|| audit_seals : sealed_by_day
+  users ||--o{ access_logs : reads
+  users ||--o{ emergency_accesses : opens
+  users ||--o{ export_jobs : requests
+  files ||--o{ export_jobs : output
+  users ||--o{ idempotency_keys : sends
+  device_sessions ||--o{ fraud_signals : flagged
+```
+
+### `users` · FHIR: none (login identity; the person is in `persons`, the doctor in `doctors`) · Sensitive: P · Retention: `retention.accounts.years_after_close`
+Every login: patient, family adult, caregiver, doctor, partner user, staff.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| kind | text | NOT NULL | CHECK IN ('patient','doctor','partner','staff'); decides which app may log in (doctor app refuses `patient`, FR-WEB-08) |
+| phone_enc | text | NULL | E.164 phone, encrypted |
+| phone_hash | bytea | NULL | blind index of the phone |
+| email | citext | NULL | staff and doctors; patients optional |
+| password_hash | text | NULL | staff, doctors, partner users; patients sign in by OTP |
+| pin_hash | text | NULL | account PIN (app lock + new device, FR-ACC-12, FR-ACC-13); argon2id; used by the patient app AND the doctor app (same app lock, proposed CR-03) |
+| locale | text | NOT NULL | CHECK IN ('bn','en'); default from app (DR-22) |
+| digits | text | NOT NULL | CHECK IN ('latin','bangla'); default 'latin' (BR-12) |
+| low_data_mode | boolean | NOT NULL | default false (FR-WEB-06) |
+| large_text | boolean | NOT NULL | default false (FR-WEB-07) |
+| two_factor_required | boolean | NOT NULL | default true (FR-FND-04) |
+| status | text | NOT NULL | CHECK IN ('active','locked','closed','pseudonymised') |
+| consent_check_due | boolean | NOT NULL | true when a consent version changed (FR-ACC-08) |
+| last_login_at | timestamptz | NULL | |
+| closed_at | timestamptz | NULL | |
+| is_sample | boolean | NOT NULL | |
+Constraints: UNIQUE (phone_hash) WHERE phone_hash IS NOT NULL; UNIQUE (email) WHERE email IS NOT NULL; CHECK (phone_hash IS NOT NULL OR email IS NOT NULL).
+Indexes: unique ones above (Q: OTP login by phone; staff login by email).
+
+### `roles` · FHIR: none · Sensitive: - · Retention: -
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| key | text | NOT NULL | UNIQUE; the 15 roles of requirements section 2 (patient, family_adult, dependant, caregiver, doctor, duty_doctor, duty_supervisor, health_worker, partner_user, operations, finance, content_editor, medical_lead, admin, approver) plus custom roles (FR-FND-01, F106) |
+| name_en, name_bn | text | NOT NULL | |
+| is_system | boolean | NOT NULL | system roles cannot be deleted |
+| has_login | boolean | NOT NULL | false only for `dependant` (see gap 1 in 01) |
+
+### `permissions` · FHIR: none · Sensitive: - · Retention: -
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| key | text | NOT NULL | UNIQUE, e.g. `booking.create.for_person`, `recording.view.quality` |
+| module | text | NOT NULL | M01..M15 |
+| description | text | NOT NULL | |
+| touches_health_data | boolean | NOT NULL | content editor and marketing roles may never hold these (F83); enforced by a check in the role editor + test |
+
+### `role_permissions` · Sensitive: - · Retention: -
+Columns: role_id uuid NOT NULL FK roles CASCADE, permission_id uuid NOT NULL FK permissions RESTRICT. PK (role_id, permission_id) (no `id`). Index (permission_id).
+
+### `user_roles` · Sensitive: P · Retention: -
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| user_id | uuid | NOT NULL | FK users CASCADE |
+| role_id | uuid | NOT NULL | FK roles RESTRICT |
+| scope_type | text | NULL | CHECK IN ('partner','speciality','area') for scoped roles (partner user sees only their partner, FR-SVC-09) |
+| scope_id | uuid | NULL | |
+| granted_by | uuid | NULL | FK users SET NULL |
+| revoked_at | timestamptz | NULL | |
+Constraints: UNIQUE NULLS NOT DISTINCT (user_id, role_id, scope_type, scope_id) WHERE revoked_at IS NULL.
+Indexes: (user_id) WHERE revoked_at IS NULL (Q: load a user's roles at login).
+
+### `user_two_factor` · Sensitive: P · Retention: -
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| user_id | uuid | NOT NULL | FK users CASCADE; UNIQUE |
+| method | text | NOT NULL | CHECK IN ('totp','sms_code') |
+| secret_enc | text | NULL | TOTP secret |
+| recovery_codes_enc | text | NULL | hashed codes, encrypted list |
+| enabled | boolean | NOT NULL | default true (FR-FND-04) |
+| disabled_at, disabled_reason | timestamptz, text | NULL | turning off needs the current second step; the change is also in `audit_logs` |
+| last_used_at | timestamptz | NULL | |
+
+### `otp_codes` · Sensitive: P · Retention: deleted 24 h after expiry (ExpireOtpCodesJob)
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| phone_hash | bytea | NOT NULL | |
+| purpose | text | NOT NULL | CHECK IN ('sign_in','sign_up','new_device','phone_change_old','phone_change_new','second_step','caregiver_invite') |
+| code_hash | text | NOT NULL | never plain |
+| attempts | smallint | NOT NULL | CHECK (attempts <= 10) |
+| expires_at | timestamptz | NOT NULL | |
+| consumed_at | timestamptz | NULL | |
+Indexes: (phone_hash, purpose, created_at DESC) (Q: latest code to verify; count sends in the window for FR-FND-05, also counted in Redis).
+
+### `device_sessions` · Sensitive: P · Retention: `retention.device_sessions.days_after_revoke`
+One row per signed-in app install or browser (FR-ACC-13); several accounts on one phone share `device_fingerprint_hash` (FR-ACC-16).
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| user_id | uuid | NOT NULL | FK users CASCADE |
+| app | text | NOT NULL | CHECK IN ('patient_app','doctor_app','web') |
+| platform | text | NOT NULL | CHECK IN ('android','ios','web') |
+| device_fingerprint_hash | bytea | NULL | install id hash; used by fraud scan |
+| device_name | text | NULL | "Samsung A15" |
+| push_token_enc | text | NULL | FCM token |
+| voip_token_enc | text | NULL | APNs VoIP token (iPhone ringing, FR-CALL-05) |
+| trusted_at | timestamptz | NULL | after code + PIN on a new device |
+| last_seen_at | timestamptz | NOT NULL | |
+| ip_last | inet | NULL | |
+| revoked_at, revoked_by | timestamptz, uuid | NULL | revoked_by FK users SET NULL |
+Indexes: (user_id) WHERE revoked_at IS NULL (Q: "devices logged in" list); (device_fingerprint_hash) (Q: accounts per device, fraud scan).
+Framework tokens: the API token table of the auth package (Laravel's personal access tokens or the method A2 picks in `03-permissions-security.md`) gets a `device_session_id` column so revoking a device revokes its tokens.
+
+### `audit_logs` · FHIR: AuditEvent · Sensitive: S · Retention: `retention.audit_logs.years` · APPEND-ONLY · PARTITIONED monthly on `occurred_at`
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| occurred_at | timestamptz | NOT NULL | partition key; PK (id, occurred_at) |
+| actor_user_id | uuid | NULL | NULL = system job; no FK (rows outlive users) |
+| actor_role | text | NULL | role used for the action |
+| acting_for_person_id | uuid | NULL | caregiver / family adult / health worker "acting for" (FR-ACC-04) |
+| device_session_id | uuid | NULL | |
+| action | text | NOT NULL | `booking.created`, `prescription.signed`, `setting.changed`, `role.granted`, `consent.withdrawn` |
+| subject_type | text | NOT NULL | table name |
+| subject_id | uuid | NOT NULL | |
+| before | jsonb | NULL | changed fields only; encrypted fields shown as `"<changed>"` |
+| after | jsonb | NULL | same rule |
+| reason | text | NULL | required for amend, cancel, emergency access, recording view |
+| request_id | uuid | NULL | ties rows of one request |
+| ip | inet | NULL | |
+| row_hash | bytea | NOT NULL | SHA-256 of the row content, input to the daily seal |
+Append-only enforcement (NFR-09): the app DB role has INSERT and SELECT only (no UPDATE, DELETE, TRUNCATE); a `BEFORE UPDATE OR DELETE` trigger raises an error for every role; old months leave only by partition detach + drop run by the maintenance role, written to `deletion_logs`.
+Indexes: (subject_type, subject_id, occurred_at DESC) (Q: history panel of one record); (actor_user_id, occurred_at DESC) (Q: what did this staff member do); BRIN (occurred_at) per partition (Q: date range export).
+
+### `audit_seals` · Sensitive: - · Retention: same as audit_logs · APPEND-ONLY
+Columns: day date NOT NULL UNIQUE, row_count bigint NOT NULL, seal_hash bytea NOT NULL (hash over that day's `row_hash` values in id order), previous_seal_hash bytea NULL. Lets a check prove no audit row was changed or removed.
+
+### `access_logs` · FHIR: AuditEvent (read) · Sensitive: S · Retention: `retention.access_logs.years` · APPEND-ONLY · PARTITIONED monthly on `occurred_at`
+Reads of sensitive records (vault item opened, history viewed, recording played is in `recording_access_logs`).
+Columns: occurred_at timestamptz NOT NULL (PK with id), user_id uuid NOT NULL, role text NOT NULL, person_id uuid NOT NULL (whose data), subject_type text NOT NULL, subject_id uuid NOT NULL, basis text NOT NULL CHECK IN ('own','acting_for','consult','share','emergency','partner_order','staff_permission'), emergency_access_id uuid NULL, ip inet NULL.
+Indexes: (person_id, occurred_at DESC) (Q: "who saw my data" for the patient and for audits).
+
+### `emergency_accesses` · Sensitive: S · Retention: `retention.audit_logs.years` · APPEND-ONLY except review columns
+FR-FND-14, A16.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| user_id | uuid | NOT NULL | FK users RESTRICT |
+| person_id | uuid | NOT NULL | FK persons RESTRICT |
+| reason | text | NOT NULL | CHECK (char_length(reason) >= 20) |
+| opened_at | timestamptz | NOT NULL | |
+| expires_at | timestamptz | NOT NULL | opened_at + setting `access.emergency_minutes` |
+| reviewed_by | uuid | NULL | FK users SET NULL |
+| reviewed_at | timestamptz | NULL | |
+| review_outcome | text | NULL | CHECK IN ('justified','not_justified','needs_followup') |
+Indexes: (person_id, opened_at DESC); (reviewed_at) WHERE reviewed_at IS NULL (Q: review queue).
+
+### `deletion_logs` · Sensitive: - · Retention: `retention.deletion_logs.years` · APPEND-ONLY
+FR-FND-09. Columns: data_type text NOT NULL, record_id uuid NOT NULL, person_id uuid NULL, rule_key text NOT NULL (setting key), rule_value text NOT NULL, files_deleted integer NOT NULL, job_run_id uuid NOT NULL, deleted_at timestamptz NOT NULL. No content of the deleted record is kept.
+Indexes: (data_type, deleted_at DESC); (person_id).
+
+### `backup_runs` · Sensitive: - · Retention: `retention.backup_runs.days`
+FR-FND-06. Columns: kind text NOT NULL CHECK IN ('db_dump','bucket_sync','restore_drill'), started_at timestamptz NOT NULL, finished_at timestamptz NULL, status text NOT NULL CHECK IN ('running','ok','failed'), target text NOT NULL, size_bytes bigint NULL, checksum text NULL, restored_into text NULL, row_counts jsonb NULL (restore drill: table -> count vs source), error text NULL.
+Indexes: (kind, started_at DESC).
+
+### `service_checks` · Sensitive: - · Retention: 30 days
+FR-FND-07. Columns: service text NOT NULL CHECK IN ('web','api','reverb','livekit','egress','ai','postgres','redis','storage','queue'), checked_at timestamptz NOT NULL, ok boolean NOT NULL, latency_ms integer NULL, detail text NULL, alert_sent_at timestamptz NULL.
+Indexes: (service, checked_at DESC).
+
+### `fraud_signals` · Sensitive: P · Retention: `retention.fraud_signals.years`
+FR-FND-12. Columns: signal text NOT NULL CHECK IN ('many_accounts_one_device','repeated_refunds','coupon_abuse','otp_flood','other'), subject_type text NOT NULL, subject_id uuid NOT NULL, device_fingerprint_hash bytea NULL, score smallint NOT NULL CHECK (score BETWEEN 0 AND 100), details jsonb NOT NULL, status text NOT NULL CHECK IN ('open','dismissed','confirmed'), reviewed_by uuid NULL FK users SET NULL, reviewed_at timestamptz NULL.
+Rule: accounts that are active members of the same `family_groups` row are excluded before counting accounts per device (FR-FND-12, FR-ACC-16).
+Indexes: (status, created_at DESC) (Q: fraud queue).
+
+### `idempotency_keys` · Sensitive: - · Retention: 48 h
+Columns: user_id uuid NOT NULL FK users CASCADE, key text NOT NULL, route text NOT NULL, request_hash bytea NOT NULL, response_status smallint NULL, response_body jsonb NULL, locked_until timestamptz NULL, expires_at timestamptz NOT NULL. UNIQUE (user_id, key).
+
+### `files` · FHIR: Attachment (inside DocumentReference / Media) · Sensitive: S when `bucket` is vault, recordings, clinical-docs, exports · Retention: follows the owning record
+One row per stored object; DB keeps bucket + key, never a URL (FR-FND-10).
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| bucket | text | NOT NULL | CHECK IN ('vault','clinical-docs','recordings','replay-cache','staging','exports','public-media','backups') |
+| object_key | text | NOT NULL | path patterns in 01 section 9 |
+| mime | text | NOT NULL | checked against allowed types setting |
+| size_bytes | bigint | NOT NULL | CHECK (size_bytes >= 0) |
+| sha256 | bytea | NOT NULL | |
+| encryption | text | NOT NULL | CHECK IN ('envelope','bucket','none'); 'none' only for public-media |
+| wrapped_data_key | text | NULL | envelope key, encrypted with the app key |
+| original_name_enc | text | NULL | |
+| owner_person_id | uuid | NULL | FK persons RESTRICT |
+| uploaded_by | uuid | NULL | FK users SET NULL |
+| deleted_at | timestamptz | NULL | object removed from storage |
+Constraints: UNIQUE (bucket, object_key).
+Indexes: (owner_person_id); (sha256) (Q: duplicate upload check).
+
+### `export_jobs` · Sensitive: S · Retention: `retention.exports.days`
+FR-ACC-11, FR-ADM-08, FR-FND-08. Columns: kind text NOT NULL CHECK IN ('my_data','admin_report','fhir_bundle'), requested_by uuid NOT NULL FK users RESTRICT, person_id uuid NULL FK persons RESTRICT, params jsonb NOT NULL, status text NOT NULL CHECK IN ('queued','running','ready','failed','expired'), file_id uuid NULL FK files RESTRICT, row_count integer NULL, fhir_validation jsonb NULL, expires_at timestamptz NULL.
+Indexes: (requested_by, created_at DESC).
+
+### `sample_data_runs` · Sensitive: - · Retention: -
+FR-FND-11, FR-FND-15. Columns: action text NOT NULL CHECK IN ('seed','reset'), seed_version text NOT NULL, started_at timestamptz NOT NULL, finished_at timestamptz NULL, status text NOT NULL, counts jsonb NULL (table -> rows), logins_file text NULL (path of the seed file listing test logins; never shown in chat).
+
+## 3. Module M02 Accounts, family and consent
+
+```mermaid
+erDiagram
+  users ||--o| persons : "is (adult with login)"
+  persons ||--o| person_identities : has
+  persons ||--o{ person_allergies : has
+  persons ||--o{ person_conditions : has
+  family_groups ||--o{ family_members : has
+  persons ||--o{ family_members : "member of"
+  persons ||--o{ caregiver_links : "cared for"
+  users ||--o{ caregiver_links : "caregiver"
+  persons ||--o{ access_grants : grants
+  persons ||--o{ privacy_rules : sets
+  consent_documents ||--o{ consent_records : "agreed as"
+  persons ||--o{ consent_records : gives
+  users ||--o{ phone_change_requests : asks
+  persons ||--o{ data_rights_requests : asks
+```
+
+### `persons` · FHIR: Patient · Sensitive: S · Retention: `retention.health_records.years_after_last_activity`
+Every patient profile: adults with a login and dependants without one (DR-01).
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| user_id | uuid | NULL | FK users RESTRICT; UNIQUE WHERE NOT NULL; NULL = dependant |
+| display_name | text | NOT NULL | not encrypted: needed on screens, call header, prescription; table is access-controlled |
+| birth_date | date | NOT NULL | age rules (FR-ACC-05) |
+| sex | text | NOT NULL | CHECK IN ('female','male','other','unknown') |
+| upazila_id | uuid | NULL | FK areas RESTRICT; district derived from the area tree |
+| preferred_language | text | NOT NULL | CHECK IN ('bn','en') |
+| blood_group | text | NULL | CHECK IN ('A+','A-','B+','B-','AB+','AB-','O+','O-') |
+| completeness_pct | smallint | NOT NULL | CHECK BETWEEN 0 AND 100; recomputed on save (FR-ACC-17) |
+| own_account_offer_at | timestamptz | NULL | when the 16th birthday offer was made (FR-ACC-05) |
+| own_account_moved_at | timestamptz | NULL | |
+| created_by | uuid | NOT NULL | FK users RESTRICT |
+| is_sample | boolean | NOT NULL | |
+| deleted_at | timestamptz | NULL | profile removed by the holder (records kept per retention) |
+Indexes: (upazila_id) (Q: coverage and area reports); (birth_date) WHERE user_id IS NULL (Q: daily own-account age job).
+
+### `person_identities` · FHIR: Patient.identifier · Sensitive: S (restricted class, R4) · Retention: same as persons
+Kept apart so it can be mirrored in-country alone (01 section 10). Columns: person_id uuid NOT NULL FK persons CASCADE UNIQUE, nid_number_enc text NULL, nid_hash bytea NULL, address_enc text NULL, verified_at timestamptz NULL, verified_by uuid NULL FK users SET NULL. UNIQUE (nid_hash) WHERE nid_hash IS NOT NULL.
+
+### `person_allergies` · FHIR: AllergyIntolerance · Sensitive: S · Retention: health records
+Columns: person_id uuid NOT NULL FK persons CASCADE, substance text NOT NULL, substance_generic text NULL (for the allergy check against medicine generics, FR-RX-05), reaction text NULL, severity text NULL CHECK IN ('mild','moderate','severe','unknown'), recorded_by uuid NOT NULL FK users RESTRICT, source text NOT NULL CHECK IN ('patient','doctor','import'). Index (person_id).
+
+### `person_conditions` · FHIR: Condition · Sensitive: S · Retention: health records
+Columns: person_id uuid NOT NULL FK persons CASCADE, code text NULL (ICD-11 when known), text text NOT NULL, onset_on date NULL, status text NOT NULL CHECK IN ('active','resolved','unknown'), recorded_by uuid NOT NULL FK users RESTRICT, consult_id uuid NULL FK consults SET NULL. Index (person_id, status).
+
+### `family_groups` · FHIR: Group · Sensitive: P · Retention: -
+Columns: name text NOT NULL, holder_user_id uuid NOT NULL FK users RESTRICT, max_members_snapshot smallint NOT NULL (setting at creation; changes apply to new groups only).
+
+### `family_members` · FHIR: RelatedPerson + Group.member · Sensitive: P · Retention: -
+FR-ACC-03, FR-ACC-16.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| family_group_id | uuid | NOT NULL | FK family_groups CASCADE |
+| person_id | uuid | NOT NULL | FK persons RESTRICT |
+| member_role | text | NOT NULL | CHECK IN ('holder','adult','dependant') |
+| relationship | text | NULL | 'mother', 'son' ... (for the call checklist "adult present") |
+| can_manage_dependants | boolean | NOT NULL | adults true by default |
+| joined_at | timestamptz | NOT NULL | |
+| left_at | timestamptz | NULL | |
+Constraints: UNIQUE (person_id) WHERE left_at IS NULL (one active family per person); UNIQUE (family_group_id, person_id) WHERE left_at IS NULL; CHECK (member_role = 'dependant' OR can_manage_dependants OR member_role = 'adult'). Member count against `family.max_members` checked in the Action with a row lock on the group.
+Last-adult rule (lead decision G12): the last active adult or holder cannot leave while active dependants remain. Enforced twice: the LeaveFamily Action checks under a row lock on the group, and a `BEFORE UPDATE OF left_at` constraint trigger refuses setting `left_at` on an adult/holder row when, after the change, the group would have 0 active adults and at least 1 active dependant. The way out is to add another adult first, or move each dependant out (to another family or to their own account at the own-account age).
+Indexes: (family_group_id) WHERE left_at IS NULL (Q: family list).
+
+### `caregiver_links` · FHIR: RelatedPerson · Sensitive: P · Retention: -
+FR-ACC-03, FR-ACC-04, P1. Columns: person_id uuid NOT NULL FK persons RESTRICT, caregiver_user_id uuid NOT NULL FK users RESTRICT, status text NOT NULL CHECK IN ('invited','active','revoked','expired'), invite_code_hash text NULL, invited_by uuid NOT NULL FK users RESTRICT, accepted_at, revoked_at timestamptz NULL. UNIQUE (person_id, caregiver_user_id) WHERE status IN ('invited','active'). Index (caregiver_user_id) WHERE status='active' (Q: "people I care for" list). What the caregiver may see = rows in `access_grants` with grantee = the caregiver.
+
+### `access_grants` · FHIR: Consent (provision) · Sensitive: S · Retention: health records
+One table for every "who may see what": family sharing, caregiver scope, time-limited share with a doctor (FR-ACC-10, FR-VLT-04, FR-DPT-02).
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| person_id | uuid | NOT NULL | whose data; FK persons RESTRICT |
+| grantee_type | text | NOT NULL | CHECK IN ('user','doctor') |
+| grantee_id | uuid | NOT NULL | users.id or doctors.id |
+| scope | text | NOT NULL | CHECK IN ('profile','bookings','consults','prescriptions','vault_all','vault_item','payments','act_for') |
+| item_type, item_id | text, uuid | NULL | set when scope = 'vault_item' |
+| valid_from | timestamptz | NOT NULL | |
+| valid_until | timestamptz | NULL | required for doctor shares (CHECK (grantee_type <> 'doctor' OR valid_until IS NOT NULL)); the patient picks from the presets in setting `vault.share_window_presets` |
+| granted_by | uuid | NOT NULL | FK users RESTRICT |
+| revoked_at | timestamptz | NULL | |
+Indexes: (grantee_type, grantee_id, person_id) WHERE revoked_at IS NULL (Q: Policy check "may this doctor see this item"); (person_id) (Q: "who can see my data" screen).
+
+### `privacy_rules` · Sensitive: S · Retention: health records
+Hidden items inside a family (FR-ACC-10). Columns: person_id uuid NOT NULL FK persons CASCADE, item_type text NOT NULL, item_id uuid NOT NULL, hidden_from_user_id uuid NULL (NULL = hidden from every other family adult) FK users CASCADE. UNIQUE NULLS NOT DISTINCT (person_id, item_type, item_id, hidden_from_user_id). Index (item_type, item_id).
+
+### `consent_documents` · FHIR: Contract / Consent.policy · Sensitive: - · Retention: never deleted (evidence)
+Consent texts as data, so the two-tick screen can be split later without code (FR-ACC-06).
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| key | text | NOT NULL | 'terms','privacy','recording_ai','improvement','offers','consult','pharmacy_share','referral_share','bionic_link','caregiver_link' |
+| version | integer | NOT NULL | |
+| locale | text | NOT NULL | CHECK IN ('bn','en') |
+| title, body | text | NOT NULL | |
+| signup_tick | smallint | NULL | CHECK IN (1,2); tick 1 = required bundle, tick 2 = optional bundle; NULL = not on the sign-up screen |
+| is_required | boolean | NOT NULL | |
+| status | text | NOT NULL | CHECK IN ('draft','published','retired') |
+| published_at, published_by | timestamptz, uuid | NULL | |
+Constraints: UNIQUE (key, version, locale); a trigger blocks UPDATE of title/body/version once status = 'published'; at most 2 distinct `signup_tick` values among published rows (checked in the publish Action; the screen shows at most two ticks, DR-02).
+
+### `consent_records` · FHIR: Consent · Sensitive: S · Retention: `retention.consent_records.years_after_close` · APPEND-ONLY
+FR-ACC-06, 07, 08, 13 (pharmacy), 15.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| person_id | uuid | NOT NULL | FK persons RESTRICT |
+| given_by_user_id | uuid | NOT NULL | the person or the guardian/caregiver |
+| consent_document_id | uuid | NOT NULL | FK consent_documents RESTRICT (pins key + version + locale) |
+| action | text | NOT NULL | CHECK IN ('given','withdrawn') |
+| context | text | NOT NULL | CHECK IN ('signup','reconsent','consult','pharmacy_send','referral','bionic_link','caregiver_link','settings') |
+| consult_id | uuid | NULL | FK consults RESTRICT (consult consent, FR-ACC-07) |
+| target_type, target_id | text, uuid | NULL | e.g. the pharmacy partner for a pharmacy send |
+| device_session_id | uuid | NULL | |
+| recorded_at | timestamptz | NOT NULL | |
+Append-only as `audit_logs` (no UPDATE/DELETE grant + trigger).
+Indexes: (person_id, consent_document_id, recorded_at DESC) (Q: current state of each consent = latest row); (consult_id) (Q: call start check "consult consent exists").
+Current state view `consent_current` = DISTINCT ON (person_id, key) latest row, joined to the document.
+
+### `phone_change_requests` · Sensitive: P · Retention: `retention.accounts.years_after_close`
+FR-ACC-14. Columns: user_id uuid NOT NULL FK users RESTRICT, old_phone_hash bytea NOT NULL, new_phone_hash bytea NOT NULL, method text NOT NULL CHECK IN ('old_and_new_codes','support_check'), status text NOT NULL CHECK IN ('pending','verified','rejected','completed'), checked_by uuid NULL FK users SET NULL, check_note text NULL, completed_at timestamptz NULL. Index (status) WHERE status='pending' (Q: support queue).
+
+### `data_rights_requests` · FHIR: Task · Sensitive: S · Retention: `retention.data_rights.years`
+FR-ACC-11. Columns: person_id uuid NOT NULL FK persons RESTRICT, requested_by uuid NOT NULL FK users RESTRICT, type text NOT NULL CHECK IN ('export','correction','deletion'), details_enc text NULL, status text NOT NULL CHECK IN ('received','in_progress','waiting_patient','done','refused'), assigned_to uuid NULL FK users SET NULL, due_at timestamptz NOT NULL (setting `data_rights.response_days`), outcome_enc text NULL (what was deleted, pseudonymised or kept and why; see gap 2 in 01), export_job_id uuid NULL FK export_jobs SET NULL, closed_at timestamptz NULL. Index (status, due_at) (Q: ops queue sorted by due date).
+
+## 4. Module M03 Doctors and schedules
+
+```mermaid
+erDiagram
+  users ||--o| doctors : "is"
+  doctors ||--o{ doctor_qualifications : has
+  doctors ||--o{ doctor_credentials : holds
+  doctors ||--o{ doctor_approval_reviews : reviewed_in
+  departments ||--o{ specialities : groups
+  doctors ||--o{ doctor_specialities : practises
+  specialities ||--o{ doctor_specialities : in
+  doctors ||--o{ schedule_templates : sets
+  doctors ||--o{ schedule_exceptions : takes
+  doctors ||--o{ slots : offers
+  duty_shifts ||--o{ duty_shift_members : staffed_by
+  doctors ||--o{ duty_shift_members : works
+```
+
+### `doctors` · FHIR: Practitioner · Sensitive: P · Retention: `retention.doctors.years_after_leave`
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| user_id | uuid | NOT NULL | FK users RESTRICT; UNIQUE |
+| full_name | text | NOT NULL | shown on profile, call header, prescription (FR-DOC-07, BMDC 7.2) |
+| title | text | NULL | 'Dr.' / 'Prof. Dr.' |
+| bmdc_number | text | NOT NULL | UNIQUE; sample doctors CHECK (NOT is_sample OR bmdc_number LIKE 'SAMPLE-%') |
+| sex | text | NOT NULL | CHECK IN ('female','male','other') (filter, FR-BKG-01) |
+| languages | text[] | NOT NULL | e.g. {bn,en} |
+| bio_en, bio_bn | text | NULL | |
+| contact_phone | text | NULL | printed on the prescription (FR-RX-07) |
+| photo_file_id | uuid | NULL | FK files SET NULL |
+| status | text | NOT NULL | CHECK IN ('applied','under_review','approved','rejected','suspended','left') |
+| is_bookable | boolean | NOT NULL | maintained by Actions: approved AND credentials in date AND not suspended (BR-03); indexed for search |
+| approved_at, approved_by | timestamptz, uuid | NULL | |
+| payout_account_enc | text | NULL | bank or MFS account for payouts |
+| is_sample | boolean | NOT NULL | |
+Indexes: GIN (full_name gin_trgm_ops) (Q: search by name, F9); (is_bookable) WHERE is_bookable (Q: directory list).
+
+### `doctor_qualifications` · FHIR: Practitioner.qualification · Sensitive: P · Retention: doctors
+Columns: doctor_id uuid NOT NULL FK doctors CASCADE, degree text NOT NULL, institute text NULL, year smallint NULL CHECK (year BETWEEN 1950 AND 2100), sort smallint NOT NULL.
+
+### `doctor_credentials` · FHIR: Practitioner.qualification (identifier + period) · Sensitive: P · Retention: doctors
+FR-DOC-01, 03, 08.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| doctor_id | uuid | NOT NULL | FK doctors RESTRICT |
+| type | text | NOT NULL | CHECK IN ('bmdc_registration','degree_certificate','nid','specialist_certificate','other') |
+| number | text | NULL | |
+| issued_on, expires_on | date | NULL | |
+| file_id | uuid | NOT NULL | FK files RESTRICT |
+| status | text | NOT NULL | CHECK IN ('pending','verified','rejected','expired','superseded') |
+| verified_by, verified_at | uuid, timestamptz | NULL | manual BMDC look-up (R4) |
+| check_note | text | NULL | |
+| replaces_id | uuid | NULL | FK doctor_credentials (renewal, FR-DOC-08) |
+Indexes: (expires_on) WHERE status='verified' (Q: daily expiry job); (doctor_id, type).
+
+### `doctor_approval_reviews` · Sensitive: P · Retention: doctors · APPEND-ONLY
+FR-DOC-02. Columns: doctor_id uuid NOT NULL FK doctors RESTRICT, reviewer_id uuid NOT NULL FK users RESTRICT, checklist jsonb NOT NULL (item key -> {checked, note}; items from setting `doctors.approval_checklist`), decision text NOT NULL CHECK IN ('approve','reject','request_changes'), reason text NULL CHECK (decision='approve' OR reason IS NOT NULL), decided_at timestamptz NOT NULL. Index (doctor_id, decided_at DESC).
+
+### `departments` · FHIR: Organization (department) · Sensitive: - · Retention: -
+Columns: name_en, name_bn text NOT NULL, sort smallint NOT NULL, is_active boolean NOT NULL. UNIQUE (name_en).
+
+### `specialities` · FHIR: PractitionerRole.specialty (code) · Sensitive: - · Retention: -
+FR-DOC-06. Columns: department_id uuid NOT NULL FK departments RESTRICT, slug text NOT NULL UNIQUE, name_en, name_bn text NOT NULL, is_gp boolean NOT NULL (instant queue), sort smallint NOT NULL, is_active boolean NOT NULL.
+
+### `doctor_specialities` · FHIR: PractitionerRole · Sensitive: - · Retention: doctors
+Columns: doctor_id uuid NOT NULL FK doctors CASCADE, speciality_id uuid NOT NULL FK specialities RESTRICT, is_primary boolean NOT NULL. PK (doctor_id, speciality_id). UNIQUE (doctor_id) WHERE is_primary. Index (speciality_id, doctor_id) (Q: directory filter by speciality).
+
+### `schedule_templates` · FHIR: Schedule · Sensitive: - · Retention: doctors
+FR-DOC-04. Columns: doctor_id uuid NOT NULL FK doctors CASCADE, weekday smallint NOT NULL CHECK (weekday BETWEEN 1 AND 7) (ISO: 1 = Monday, 7 = Sunday), start_time time NOT NULL, end_time time NOT NULL CHECK (end_time > start_time), slot_minutes smallint NOT NULL CHECK (slot_minutes BETWEEN 5 AND 120), modes text[] NOT NULL (subset of {video,audio}), speciality_id uuid NULL FK specialities, valid_from date NOT NULL, valid_to date NULL CHECK (valid_to IS NULL OR valid_to >= valid_from). Times are Asia/Dhaka wall-clock; slot generation converts to UTC. Index (doctor_id, weekday).
+
+### `schedule_exceptions` · Sensitive: - · Retention: 1 year after `ends_at`
+FR-DOC-04 breaks and leave, FR-BKG-04. Columns: doctor_id uuid NOT NULL FK doctors CASCADE, kind text NOT NULL CHECK IN ('leave','break','extra_hours','blocked'), starts_at, ends_at timestamptz NOT NULL CHECK (ends_at > starts_at), note text NULL. Index (doctor_id, starts_at). Creating a leave cancels open slots in the window and routes booked ones to FR-DPT-09 handling.
+
+### `slots` · FHIR: Slot · Sensitive: - · Retention: unbooked past slots deleted after `slots.keep_past_days` (default 90)
+FR-BKG-02, FR-BKG-04.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| doctor_id | uuid | NOT NULL | FK doctors RESTRICT |
+| starts_at, ends_at | timestamptz | NOT NULL | CHECK (ends_at > starts_at) |
+| during | tstzrange | NOT NULL | GENERATED ALWAYS AS (tstzrange(starts_at, ends_at, '[)')) STORED |
+| modes | text[] | NOT NULL | |
+| status | text | NOT NULL | CHECK IN ('open','held','booked','blocked','void') |
+| hold_expires_at | timestamptz | NULL | CHECK (status <> 'held' OR hold_expires_at IS NOT NULL) |
+| booking_id | uuid | NULL | FK bookings SET NULL (set when booked) |
+| generated_from_template_id | uuid | NULL | FK schedule_templates SET NULL |
+**No double booking, two guards:** (1) `EXCLUDE USING gist (doctor_id WITH =, during WITH &&) WHERE (status <> 'void')`: one doctor can never have overlapping live slots (btree_gist, F6). (2) On `bookings`: `UNIQUE (slot_id) WHERE status IN ('pending_payment','confirmed','in_call','completed')` so one slot carries at most one live booking even under parallel requests; the hold `UPDATE slots SET status='held' ... WHERE id = $1 AND status = 'open'` lets exactly one transaction through first.
+Indexes: (doctor_id, starts_at) WHERE status = 'open' (Q: next free time per doctor, directory sort by soonest, FR-BKG-01); (hold_expires_at) WHERE status = 'held' (Q: release job).
+
+### `duty_shifts` · FHIR: Schedule (roster) · Sensitive: - · Retention: `retention.operations.years`
+FR-DOC-05, A17. Columns: kind text NOT NULL CHECK IN ('instant_gp','speciality','chat_review'), speciality_id uuid NULL FK specialities, starts_at, ends_at timestamptz NOT NULL CHECK (ends_at > starts_at), rate_setting_key text NOT NULL (shift pay comes from settings), status text NOT NULL CHECK IN ('planned','active','closed'), created_by uuid NOT NULL FK users. Index (status, starts_at) (Q: current active shift).
+
+### `duty_shift_members` · FHIR: PractitionerRole (availableTime) · Sensitive: - · Retention: duty_shifts
+Columns: duty_shift_id uuid NOT NULL FK duty_shifts CASCADE, doctor_id uuid NOT NULL FK doctors RESTRICT, role text NOT NULL CHECK IN ('duty_doctor','supervisor'), availability text NOT NULL CHECK IN ('off','available','busy','away'), checked_in_at, checked_out_at timestamptz NULL, last_assigned_at timestamptz NULL (fair rotation). UNIQUE (duty_shift_id, doctor_id); UNIQUE (duty_shift_id) WHERE role = 'supervisor'.
+Indexes: (duty_shift_id, availability, last_assigned_at) (Q: first free duty doctor, `FOR UPDATE SKIP LOCKED`, FR-BKG-03).
+
+## 5. Module M04 Find and book
+
+```mermaid
+erDiagram
+  persons ||--o{ bookings : "booked for"
+  doctors ||--o{ bookings : with
+  slots ||--o| bookings : fills
+  bookings ||--o{ booking_status_history : moves
+  bookings ||--o| queue_entries : waits_in
+  bookings ||--o| intake_forms : has
+  intake_form_templates ||--o{ intake_forms : shapes
+  bookings ||--o{ voice_notes : has
+  persons ||--o{ danger_sign_checks : answers
+  bookings ||--o| danger_sign_checks : starts_with
+  consults ||--o{ referrals : "refers from"
+  referrals ||--o| bookings : results_in
+  bookings ||--o{ no_show_records : may_have
+  bookings ||--o| checkouts : paid_by
+```
+
+### `bookings` · FHIR: Appointment · Sensitive: S · Retention: health records
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| number | text | NOT NULL | UNIQUE human number `BK-2026-000123` |
+| person_id | uuid | NOT NULL | patient; FK persons RESTRICT |
+| booked_by_user_id | uuid | NOT NULL | FK users RESTRICT; may be a family adult, caregiver or health worker |
+| acting_for | boolean | NOT NULL | true when booked_by is not the person's own login |
+| assisted_by_user_id | uuid | NULL | health worker (FR-BKG-14) FK users RESTRICT |
+| kind | text | NOT NULL | CHECK IN ('scheduled','instant','follow_up','referral','report_followup') |
+| mode | text | NOT NULL | CHECK IN ('video','audio') |
+| label | text | NOT NULL | CHECK IN ('first','follow_up','bmdc_follow_up') (FR-BKG-13) |
+| speciality_id | uuid | NOT NULL | FK specialities RESTRICT |
+| doctor_id | uuid | NULL | NULL while an instant booking waits; FK doctors RESTRICT |
+| slot_id | uuid | NULL | FK slots RESTRICT; CHECK (kind <> 'scheduled' OR slot_id IS NOT NULL) |
+| scheduled_start | timestamptz | NULL | copy of slot start (fast sorting) |
+| status | text | NOT NULL | CHECK IN ('pending_payment','confirmed','in_queue','assigned','in_call','completed','cancelled','no_show_patient','no_show_doctor','expired','rescheduled') |
+| fee_taka | bigint | NOT NULL | price snapshot at booking, CHECK >= 0 |
+| checkout_id | uuid | NULL | FK checkouts RESTRICT |
+| parent_consult_id | uuid | NULL | follow-up / report follow-up of; FK consults RESTRICT |
+| rescheduled_from_id | uuid | NULL | FK bookings RESTRICT |
+| danger_check_id | uuid | NULL | FK danger_sign_checks RESTRICT; NOT NULL for patient-created bookings (checked in Action) |
+| entitlement_usage_id | uuid | NULL | package / plan benefit used (M13) |
+| upazila_id | uuid | NULL | coverage check at booking (FR-ADM-04) |
+| cancelled_at, cancelled_by | timestamptz, uuid | NULL | |
+| cancel_reason | text | NULL | |
+Constraints: partial unique on slot_id described under `slots`.
+Indexes: (person_id, scheduled_start DESC) (Q: my bookings); (doctor_id, scheduled_start) WHERE status IN ('confirmed','assigned','in_call') (Q: doctor today queue, FR-DPT-01); (status, created_at) WHERE status = 'pending_payment' (Q: expiry job); (booked_by_user_id, created_at DESC) (Q: bookings I made for others).
+
+### `booking_status_history` · Sensitive: S · Retention: bookings · APPEND-ONLY
+Columns: booking_id uuid NOT NULL FK bookings CASCADE, from_status text NULL, to_status text NOT NULL, changed_by uuid NULL, reason text NULL, changed_at timestamptz NOT NULL. Index (booking_id, changed_at).
+
+### `queue_entries` · Sensitive: S · Retention: 1 year
+FR-BKG-03, FR-BKG-04, lead decision G5 (the patient pays BEFORE joining; an entry exists only for a booking whose checkout is paid or free). Columns: booking_id uuid NOT NULL FK bookings CASCADE UNIQUE, duty_shift_id uuid NULL FK duty_shifts, speciality_id uuid NOT NULL FK specialities, entered_at timestamptz NOT NULL, priority smallint NOT NULL default 0, status text NOT NULL CHECK IN ('waiting','offered','assigned','left','timed_out'), offered_doctor_id uuid NULL FK doctors, offer_expires_at timestamptz NULL (setting `queue.instant.accept_seconds`; CHECK (status <> 'offered' OR offer_expires_at IS NOT NULL)), declined_doctor_ids uuid[] NOT NULL default '{}' (not offered again to the same doctor), assigned_doctor_id uuid NULL FK doctors, assigned_at timestamptz NULL, max_wait_until timestamptz NOT NULL (entered_at + setting `queue.instant.max_wait_minutes`; past it the entry times out and the auto refund runs), refund_id uuid NULL FK refunds, estimated_wait_s integer NULL. Indexes: (speciality_id, status, priority DESC, entered_at) WHERE status = 'waiting' (Q: next patient in line); (max_wait_until) WHERE status IN ('waiting','offered') (Q: timeout + auto refund job); (offer_expires_at) WHERE status = 'offered' (Q: re-offer job).
+
+### `intake_form_templates` · FHIR: Questionnaire · Sensitive: - · Retention: -
+Columns: speciality_id uuid NULL FK specialities, version integer NOT NULL, status text NOT NULL CHECK IN ('draft','published','retired'), questions jsonb NOT NULL (id, type, label_bn, label_en, required, options). UNIQUE NULLS NOT DISTINCT (speciality_id, version).
+
+### `intake_forms` · FHIR: QuestionnaireResponse · Sensitive: S · Retention: health records
+FR-BKG-07. Columns: booking_id uuid NOT NULL FK bookings CASCADE UNIQUE, template_id uuid NOT NULL FK intake_form_templates RESTRICT, answers_enc text NOT NULL (JSON, encrypted), submitted_by uuid NOT NULL FK users, submitted_at timestamptz NOT NULL.
+
+### `voice_notes` · FHIR: Media (R4) · Sensitive: S · Retention: health records
+FR-BKG-08. Columns: booking_id uuid NOT NULL FK bookings CASCADE, file_id uuid NOT NULL FK files RESTRICT, duration_s integer NOT NULL CHECK (duration_s BETWEEN 1 AND 600) (600 s = hard ceiling; the working limit is the setting `intake.voice_note.max_seconds`, checked in the request), summary_draft_id uuid NULL FK ai_drafts SET NULL (FR-AID-01). Index (booking_id).
+
+### `danger_sign_checks` · FHIR: QuestionnaireResponse + Flag · Sensitive: S · Retention: health records
+FR-BKG-11, FR-AIP-05. Columns: person_id uuid NOT NULL FK persons RESTRICT, checked_by_user_id uuid NOT NULL FK users, context text NOT NULL CHECK IN ('booking','ai_chat','instant'), rule_set_id uuid NOT NULL FK rule_sets RESTRICT (version used), ticked_sign_ids uuid[] NOT NULL, outcome text NOT NULL CHECK IN ('clear','emergency_shown'), emergency_shown_at timestamptz NULL, continued_to text NULL CHECK IN ('booking','duty_doctor','left'). Index (person_id, created_at DESC).
+
+### `referrals` · FHIR: ServiceRequest (referral) · Sensitive: S · Retention: health records
+FR-BKG-09. Columns: from_consult_id uuid NOT NULL FK consults RESTRICT, from_doctor_id uuid NOT NULL FK doctors, kind text NOT NULL CHECK IN ('referral','second_opinion'), to_doctor_id uuid NULL FK doctors, to_speciality_id uuid NULL FK specialities, CHECK (to_doctor_id IS NOT NULL OR to_speciality_id IS NOT NULL), reason_enc text NOT NULL, consent_record_id uuid NULL FK consent_records RESTRICT (required before the receiver sees records), status text NOT NULL CHECK IN ('proposed','patient_consented','booked','declined','expired'), booking_id uuid NULL FK bookings. Index (to_doctor_id, status).
+
+### `no_show_records` · Sensitive: M · Retention: `retention.finance.years`
+FR-BKG-12. Columns: booking_id uuid NOT NULL FK bookings RESTRICT, party text NOT NULL CHECK IN ('patient','doctor'), detected_at timestamptz NOT NULL, rule_snapshot jsonb NOT NULL (setting values used), fee_taka bigint NOT NULL CHECK >= 0, refund_id uuid NULL FK refunds, journal_entry_id uuid NULL FK journal_entries. UNIQUE (booking_id, party).
+
+## 6. Module M05 Calls
+
+```mermaid
+erDiagram
+  bookings ||--o| consults : becomes
+  consults ||--o{ consult_checklist_items : needs
+  consults ||--o{ call_sessions : "held in"
+  call_sessions ||--o{ call_participants : joined_by
+  consults ||--o{ call_invites : invites
+  call_sessions ||--o{ call_drops : suffers
+  call_participants ||--o{ call_quality_stats : measured
+  consults ||--o{ call_messages : chat
+  consults ||--o| recordings : recorded_as
+  recordings ||--o{ recording_tracks : has
+  recordings ||--o{ recording_access_logs : viewed
+  recordings ||--o{ recording_replays : composed_into
+```
+
+### `consults` · FHIR: Encounter · Sensitive: S · Retention: health records
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| booking_id | uuid | NOT NULL | FK bookings RESTRICT; UNIQUE |
+| person_id | uuid | NOT NULL | FK persons RESTRICT |
+| doctor_id | uuid | NOT NULL | FK doctors RESTRICT |
+| mode | text | NOT NULL | CHECK IN ('video','audio'); may change to audio during the call (FR-CALL-03) |
+| label | text | NOT NULL | copy of booking label (FR-BKG-13) |
+| assisted_by_user_id | uuid | NULL | health worker (FR-BKG-14) |
+| duty_shift_id | uuid | NULL | FK duty_shifts |
+| consent_record_id | uuid | NULL | FK consent_records RESTRICT; CHECK (status IN ('waiting','cancelled') OR consent_record_id IS NOT NULL): a call cannot start without it (FR-ACC-07) |
+| status | text | NOT NULL | CHECK IN ('waiting','in_progress','interrupted','ended','closed','cancelled') |
+| started_at, ended_at, closed_at | timestamptz | NULL | |
+| close_kind | text | NULL | CHECK IN ('signed','no_prescription') (FR-DPT-03) |
+| checklist_done_at | timestamptz | NULL | CHECK (status <> 'closed' OR checklist_done_at IS NOT NULL) (FR-CALL-11) |
+| service_outcome | text | NULL | CHECK IN ('enough','not_enough') after any drop (FR-CALL-04) |
+| service_outcome_note | text | NULL | |
+| followup_window_until | timestamptz | NULL | closed_at + setting days (FR-RX-12) |
+| quality_summary | jsonb | NULL | avg bitrate, drops, audio fallback seconds (FR-CALL-10) |
+| recording_mode | text | NOT NULL | CHECK IN ('off','audio_only','audio_video') snapshot of the speciality setting |
+Indexes: (doctor_id, started_at DESC) (Q: doctor's past consults, own-patient history); (person_id, started_at DESC) (Q: patient's consult list); (status) WHERE status IN ('waiting','in_progress','interrupted') (Q: live ops board).
+
+### `consult_checklist_items` · Sensitive: S · Retention: consults
+FR-CALL-11. Columns: consult_id uuid NOT NULL FK consults CASCADE, item_key text NOT NULL CHECK IN ('said_name_degree','confirmed_age_identity','adult_present_for_child'), done_at timestamptz NULL, not_applicable boolean NOT NULL default false. UNIQUE (consult_id, item_key).
+
+### `call_sessions` · FHIR: Encounter (part) · Sensitive: S · Retention: consults
+One LiveKit room; a reconnect inside the room keeps the session; a call-back after a drop opens a new session.
+Columns: consult_id uuid NOT NULL FK consults RESTRICT, attempt_no smallint NOT NULL CHECK (attempt_no >= 1), livekit_room text NOT NULL UNIQUE (= session id), started_at, ended_at timestamptz NULL, end_reason text NULL CHECK IN ('normal','patient_dropped','doctor_dropped','network','timeout','service_down'). UNIQUE (consult_id, attempt_no).
+
+### `call_participants` · Sensitive: S · Retention: consults
+FR-CALL-01, 08. Columns: call_session_id uuid NOT NULL FK call_sessions CASCADE, user_id uuid NULL FK users RESTRICT (NULL only for the AI agent), role text NOT NULL CHECK IN ('patient','guardian','caregiver','family_adult','invitee','health_worker','doctor','ai_agent'), livekit_identity text NOT NULL, joined_at, left_at timestamptz NULL, drop_count smallint NOT NULL default 0, audio_fallback_seconds integer NOT NULL default 0. UNIQUE (call_session_id, livekit_identity).
+
+### `call_invites` · Sensitive: P · Retention: consults
+FR-CALL-08 (registered users with a code only, DR-03). Columns: consult_id uuid NOT NULL FK consults CASCADE, invited_user_id uuid NOT NULL FK users RESTRICT, invited_by uuid NOT NULL FK users, code_hash text NOT NULL, expires_at timestamptz NOT NULL (created_at + setting `calls.invite_code.expiry_minutes`), accepted_at timestamptz NULL, revoked_at timestamptz NULL. UNIQUE (consult_id, invited_user_id) WHERE revoked_at IS NULL.
+
+### `call_drops` · Sensitive: S · Retention: consults
+FR-CALL-04, DR-07. Columns: call_session_id uuid NOT NULL FK call_sessions CASCADE, party text NOT NULL CHECK IN ('patient','doctor'), dropped_at timestamptz NOT NULL, reconnected_at timestamptz NULL, hold_until timestamptz NULL (slot hold after a doctor drop, setting), outcome text NULL CHECK IN ('reconnected','call_back','refund','closed_enough'), support_task_id uuid NULL FK support_tasks, refund_id uuid NULL FK refunds. Index (call_session_id).
+
+### `call_quality_stats` · Sensitive: - · Retention: `retention.call_quality.days` · PARTITIONED monthly on `minute`
+FR-CALL-10. One row per participant per minute (not per sample; keeps volume down). Columns: minute timestamptz NOT NULL (PK with id), call_participant_id uuid NOT NULL, consult_id uuid NOT NULL, bitrate_kbps integer NULL, packet_loss_pm smallint NULL (per mille), rtt_ms integer NULL, quality text NULL CHECK IN ('excellent','good','poor','lost'), video_on boolean NOT NULL. Index (consult_id, minute).
+
+### `call_messages` · FHIR: Communication · Sensitive: S · Retention: health records
+FR-CALL-06, 07. Columns: consult_id uuid NOT NULL FK consults RESTRICT, sender_user_id uuid NOT NULL FK users, body_enc text NULL, file_id uuid NULL FK files RESTRICT, CHECK (body_enc IS NOT NULL OR file_id IS NOT NULL), sent_at timestamptz NOT NULL. Index (consult_id, sent_at). APPEND-ONLY.
+
+### `recordings` · FHIR: Media (R4) / DocumentReference · Sensitive: S · Retention: `retention.recordings.years` (default 5, BR-07); video part `retention.recordings_video.years`
+FR-CALL-09. Columns: consult_id uuid NOT NULL FK consults RESTRICT UNIQUE, mode text NOT NULL CHECK IN ('audio_only','audio_video'), status text NOT NULL CHECK IN ('recording','processing','ready','partial','failed','deleted'), started_at, ended_at timestamptz NULL, patient_replay_until timestamptz NULL (ended_at + `recordings.patient_replay_days`, 7), retention_until timestamptz NOT NULL, video_retention_until timestamptz NULL, deleted_at timestamptz NULL. Index (retention_until) WHERE deleted_at IS NULL (Q: retention sweep).
+
+### `recording_tracks` · Sensitive: S · Retention: recordings
+Columns: recording_id uuid NOT NULL FK recordings CASCADE, call_session_id uuid NOT NULL FK call_sessions, call_participant_id uuid NOT NULL FK call_participants, kind text NOT NULL CHECK IN ('audio','video'), egress_id text NOT NULL UNIQUE (LiveKit egress id, F10), file_id uuid NULL FK files RESTRICT, status text NOT NULL CHECK IN ('active','complete','failed'), duration_ms bigint NULL, size_bytes bigint NULL, codec text NULL. Index (recording_id).
+
+### `recording_access_logs` · FHIR: AuditEvent · Sensitive: S · Retention: `retention.audit_logs.years` · APPEND-ONLY
+DR-23. Columns: recording_id uuid NOT NULL (no FK: survives recording deletion), user_id uuid NOT NULL, role text NOT NULL, purpose text NOT NULL CHECK IN ('patient_replay','consult_doctor','medical_lead','quality_review','request_delivery'), reason text NULL CHECK (purpose IN ('patient_replay','consult_doctor') OR char_length(reason) >= 10), started_at timestamptz NOT NULL, ended_at timestamptz NULL, ip inet NULL. Index (recording_id, started_at DESC); (user_id, started_at DESC).
+
+### `recording_replays` · Sensitive: S · Retention: until `expires_at`
+Composed HLS copy for stream-only viewing (01 section 9.2). Columns: recording_id uuid NOT NULL FK recordings CASCADE, purpose text NOT NULL CHECK IN ('patient_replay','quality_review','request_delivery'), status text NOT NULL CHECK IN ('queued','composing','ready','failed','expired'), hls_prefix text NULL (replay-cache bucket), expires_at timestamptz NOT NULL. Index (expires_at) WHERE status = 'ready'.
+
+## 7. Module M06 Prescription
+
+```mermaid
+erDiagram
+  consults ||--o{ prescriptions : produces
+  prescriptions ||--o{ prescription_versions : versions
+  prescription_versions ||--o{ prescription_items : lists
+  prescription_versions ||--o{ prescription_tests : orders
+  prescription_versions ||--o{ prescription_warnings : flags
+  prescription_versions ||--o{ prescription_shares : "sent to pharmacy"
+  prescription_versions ||--o{ follow_up_plans : plans
+  prescription_items ||--o{ medication_reminders : remind
+  medicines ||--o{ prescription_items : chosen
+  medicine_import_batches ||--o{ medicines : loads
+  rule_sets ||--o{ medicine_rules : contains
+  rule_sets ||--o{ prescription_versions : "checked against"
+```
+
+### `prescriptions` · FHIR: (grouping) RequestGroup / Composition · Sensitive: S · Retention: health records
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| consult_id | uuid | NOT NULL | FK consults RESTRICT |
+| person_id | uuid | NOT NULL | FK persons RESTRICT |
+| doctor_id | uuid | NOT NULL | FK doctors RESTRICT |
+| number | text | NOT NULL | UNIQUE `RX-2026-000456` |
+| status | text | NOT NULL | CHECK IN ('draft','signed','amended','cancelled') (status of the latest version) |
+| current_version_id | uuid | NULL | FK prescription_versions (DEFERRABLE) |
+| qr_token | text | NOT NULL | UNIQUE; 128-bit random, base32; the QR verify URL carries only this (FR-RX-06) |
+Indexes: (person_id, created_at DESC) (Q: my prescriptions); (consult_id).
+
+### `prescription_versions` · FHIR: Composition (+ Provenance for the signature) · Sensitive: S · Retention: health records
+FR-RX-01, 02, 06, 07, 08, 14; BR-13.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| prescription_id | uuid | NOT NULL | FK prescriptions RESTRICT |
+| version_no | smallint | NOT NULL | UNIQUE (prescription_id, version_no) |
+| status | text | NOT NULL | CHECK IN ('draft','signed','superseded','cancelled') |
+| diagnosis | text | NULL | CHECK (status = 'draft' OR diagnosis IS NOT NULL AND char_length(trim(diagnosis)) > 0) (FR-RX-02) |
+| chief_complaint, findings | text | NULL | optional (FR-RX-14) |
+| advice_bn, advice_en | text | NULL | Bangla advice (DR-22) |
+| follow_up_after_days | smallint | NULL | |
+| rule_set_id | uuid | NOT NULL | FK rule_sets RESTRICT: the medicine rule version checked (FR-RX-03, FR-ADM-03) |
+| mode_at_sign | text | NULL | 'video' / 'audio' (list A needs video) |
+| signed_at | timestamptz | NULL | |
+| signed_by_doctor_id | uuid | NULL | FK doctors RESTRICT |
+| signed_device_session_id | uuid | NULL | logged-in session that signed (DR-11) |
+| signature_method | text | NULL | CHECK IN ('session','session_plus_biometric') |
+| content_hash | bytea | NULL | SHA-256 of the canonical signed content |
+| pdf_file_id | uuid | NULL | FK files RESTRICT |
+| paper_size | text | NOT NULL | snapshot of setting (A4 default) |
+| amend_reason | text | NULL | CHECK (version_no = 1 OR amend_reason IS NOT NULL) |
+| cancel_reason | text | NULL | CHECK (status <> 'cancelled' OR cancel_reason IS NOT NULL) |
+| ai_draft_id | uuid | NULL | FK ai_drafts SET NULL (FR-AID-04) |
+Immutability: a `BEFORE UPDATE` trigger refuses any change to a row whose OLD.signed_at IS NOT NULL except the status move 'signed' -> 'superseded' or 'cancelled' (with cancel_reason) and `pdf_file_id` set once; `BEFORE DELETE` refuses signed rows. Child tables (items, tests) refuse INSERT/UPDATE/DELETE when the parent version is signed (trigger). Amend = new version row (version_no + 1).
+Indexes: (prescription_id, version_no DESC).
+
+### `prescription_items` · FHIR: MedicationRequest · Sensitive: S · Retention: prescription_versions
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| version_id | uuid | NOT NULL | FK prescription_versions CASCADE (cascade only reaches drafts; signed are protected by trigger) |
+| medicine_id | uuid | NULL | FK medicines RESTRICT; NULL = free text by doctor (still rule-checked by generic) |
+| name_snapshot | text | NOT NULL | CHECK (name_snapshot = upper(name_snapshot)) (BMDC capitals, FR-RX-01) |
+| generic_snapshot | text | NULL | |
+| strength | text | NULL | |
+| dose | text | NOT NULL | "1+0+1" |
+| route | text | NOT NULL | CHECK IN ('oral','topical','inhaled','injection','eye','ear','nasal','rectal','other') |
+| duration_days | smallint | NULL | CHECK (duration_days > 0) |
+| instructions_bn | text | NULL | |
+| list_tag_snapshot | text | NOT NULL | CHECK IN ('O','A','B1','B2') (blocked can never be saved) |
+| sort | smallint | NOT NULL | |
+Index (version_id, sort).
+
+### `prescription_tests` · FHIR: ServiceRequest · Sensitive: S · Retention: prescription_versions
+Columns: version_id uuid NOT NULL FK prescription_versions CASCADE, test_code text NULL, test_name text NOT NULL, note text NULL, sort smallint NOT NULL.
+
+### `prescription_warnings` · FHIR: DetectedIssue · Sensitive: S · Retention: prescription_versions
+FR-RX-05. Columns: version_id uuid NOT NULL FK prescription_versions CASCADE, kind text NOT NULL CHECK IN ('interaction','allergy','rule','dose'), item_id uuid NULL FK prescription_items CASCADE, detail text NOT NULL, severity text NOT NULL CHECK IN ('info','warning','serious'), acknowledged_by_doctor boolean NOT NULL, override_reason text NULL CHECK (severity <> 'serious' OR override_reason IS NOT NULL).
+
+### `prescription_shares` · FHIR: Communication (to pharmacy) · Sensitive: S · Retention: health records
+FR-RX-13, BR-05. Columns: version_id uuid NOT NULL FK prescription_versions RESTRICT, partner_id uuid NOT NULL FK partners RESTRICT (pharmacy the patient chose), consent_record_id uuid NOT NULL FK consent_records RESTRICT, shared_by uuid NOT NULL FK users, shared_at timestamptz NOT NULL, service_order_id uuid NULL FK service_orders. Index (partner_id, shared_at DESC).
+
+### `follow_up_plans` · FHIR: CarePlan.activity / ServiceRequest · Sensitive: S · Retention: health records
+FR-RX-11. Columns: version_id uuid NOT NULL FK prescription_versions RESTRICT, due_on date NOT NULL, mode text NOT NULL CHECK IN ('video','audio','in_person'), booking_id uuid NULL FK bookings, status text NOT NULL CHECK IN ('planned','booked','done','skipped').
+
+### `medication_reminders` · FHIR: MedicationRequest.dosageInstruction.timing · Sensitive: S · Retention: health records
+FR-RX-10. Columns: person_id uuid NOT NULL FK persons RESTRICT, prescription_item_id uuid NOT NULL FK prescription_items RESTRICT, times_local time[] NOT NULL, starts_on date NOT NULL, ends_on date NOT NULL CHECK (ends_on >= starts_on), is_active boolean NOT NULL, paused_by uuid NULL. Index (person_id) WHERE is_active.
+
+### `medicines` · FHIR: Medication · Sensitive: - · Retention: -
+FR-RX-04, DR-19. Columns: brand_name text NOT NULL, generic_name text NOT NULL, strength text NULL, form text NOT NULL, manufacturer text NULL, dar_number text NULL (DGDA code later, R2), import_batch_id uuid NOT NULL FK medicine_import_batches RESTRICT, is_active boolean NOT NULL, is_sample boolean NOT NULL. Indexes: GIN (brand_name gin_trgm_ops), GIN (generic_name gin_trgm_ops) (Q: medicine search as the doctor types, F9); (generic_name) (Q: rule and interaction lookups).
+
+### `medicine_import_batches` · Sensitive: - · Retention: -
+Columns: source text NOT NULL ('sample','dgda','licensed_db'), file_id uuid NULL FK files, row_count integer NOT NULL, imported_by uuid NOT NULL FK users, status text NOT NULL CHECK IN ('loaded','active','replaced'). One import replaces the active list (old rows set inactive, never deleted, because signed prescriptions point at them).
+
+### `medicine_interactions` · FHIR: (knowledge, not exported) · Sensitive: - · Retention: -
+FR-RX-05. Columns: generic_a text NOT NULL, generic_b text NOT NULL, CHECK (generic_a < generic_b) (one row per pair), severity text NOT NULL CHECK IN ('minor','moderate','major'), text_en text NOT NULL, is_sample boolean NOT NULL. UNIQUE (generic_a, generic_b).
+
+### `medicine_rules` (rule data) · Sensitive: - · Retention: never deleted (signed prescriptions pin the version)
+FR-RX-03, FR-ADM-03, lead decision G19 (behaviour comes from the rule row, not from code).
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| rule_set_id | uuid | NOT NULL | FK rule_sets RESTRICT |
+| match_type | text | NOT NULL | CHECK IN ('generic','medicine') |
+| generic_name | text | NULL | |
+| medicine_id | uuid | NULL | FK medicines RESTRICT; CHECK (num_nonnulls(generic_name, medicine_id) = 1) |
+| list_tag | text | NOT NULL | CHECK IN ('O','A','B1','B2','blocked') |
+| applies_when | jsonb | NOT NULL | default '{}'; conditions under which the rule fires, e.g. {"mode":"audio"}, {"label_not":"bmdc_follow_up"}, {"requires_prior_in_person_days":180} |
+| on_violation | text | NOT NULL | CHECK IN ('allow','warn','refuse'); what the prescription screen does when the conditions match (B-1 / B-2 rows say warn or refuse; 'blocked' rows must be refuse: CHECK (list_tag <> 'blocked' OR on_violation = 'refuse')) |
+| reason_en | text | NULL | shown to the doctor; CHECK (on_violation = 'allow' OR reason_en IS NOT NULL) |
+| reason_bn | text | NULL | |
+| note | text | NULL | medical lead's internal note |
+Constraints: UNIQUE NULLS NOT DISTINCT (rule_set_id, generic_name, medicine_id, list_tag). Rows are immutable once the set is published (trigger). A 'warn' outcome is stored as a `prescription_warnings` row of kind 'rule' (the doctor acknowledges it); a 'refuse' outcome stops the item from being saved. Meaning of the tags: `08-settings-rules.md` section 3.
+
+## 8. Module M07 Health record vault
+
+```mermaid
+erDiagram
+  persons ||--o{ vault_items : owns
+  files ||--o| vault_items : stores
+  users ||--o{ upload_sessions : uploads
+  upload_sessions ||--o| vault_items : confirms_into
+  persons ||--o{ timeline_entries : shows
+  persons ||--o{ observations : has
+  vault_items ||--o{ observations : "read from"
+  rule_sets ||--o{ critical_value_rules : contains
+  observations ||--o{ critical_alerts : raises
+```
+
+### `vault_items` · FHIR: DocumentReference · Sensitive: S · Retention: health records
+FR-VLT-02, 04, 06; FR-SVC-02.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| person_id | uuid | NOT NULL | FK persons RESTRICT |
+| kind | text | NOT NULL | CHECK IN ('report','image','prescription','consult_note','lab_result','discharge','other') |
+| title | text | NOT NULL | |
+| source | text | NOT NULL | CHECK IN ('upload','consult','partner_lab','ocr','system') |
+| file_id | uuid | NULL | FK files RESTRICT |
+| consult_id | uuid | NULL | FK consults RESTRICT |
+| prescription_version_id | uuid | NULL | FK prescription_versions RESTRICT |
+| service_order_id | uuid | NULL | FK service_orders RESTRICT |
+| occurred_on | date | NOT NULL | report date, for the timeline |
+| uploaded_by | uuid | NOT NULL | FK users RESTRICT |
+| status | text | NOT NULL | CHECK IN ('active','hidden','deleted') |
+| deleted_at | timestamptz | NULL | user removal; file kept until retention unless the item was a user upload |
+Indexes: (person_id, occurred_on DESC) WHERE status = 'active' (Q: vault list grouped by person, newest first); (service_order_id).
+
+### `upload_sessions` · Sensitive: S · Retention: 24 h after expiry
+FR-VLT-01 reduce, preview, confirm. Images are reduced on the device / in the browser; large PDFs go to `staging` and are reduced on the server. Columns: user_id uuid NOT NULL FK users CASCADE, person_id uuid NOT NULL FK persons, original_size_bytes bigint NOT NULL, reduced_file_id uuid NULL FK files, target_bytes bigint NOT NULL (setting snapshot), status text NOT NULL CHECK IN ('received','reduced','confirmed','refused','abandoned','expired'), refuse_reason text NULL, expires_at timestamptz NOT NULL, vault_item_id uuid NULL FK vault_items. Index (expires_at) WHERE status IN ('received','reduced').
+
+### `timeline_entries` · FHIR: (view over Encounter, Composition, DocumentReference, Observation) · Sensitive: S · Retention: follows the source record
+FR-VLT-03. Written by domain event listeners so the timeline pages fast. Columns: person_id uuid NOT NULL FK persons CASCADE, occurred_at timestamptz NOT NULL, kind text NOT NULL CHECK IN ('consult','prescription','report','lab_order','observation','vaccination','note'), ref_type text NOT NULL, ref_id uuid NOT NULL, title text NOT NULL, UNIQUE (ref_type, ref_id). Index (person_id, occurred_at DESC, id) (Q: cursor-paginated timeline).
+
+### `observations` · FHIR: Observation · Sensitive: S · Retention: health records
+FR-VLT-07, 08, 09; FR-AIP-03. Columns: person_id uuid NOT NULL FK persons RESTRICT, code text NOT NULL (local code list, LOINC later), label text NOT NULL, value_num numeric(14,4) NULL (a lab value, not money), value_text text NULL, CHECK (value_num IS NOT NULL OR value_text IS NOT NULL), unit text NULL, ref_low, ref_high numeric(14,4) NULL (the report's own range, ans D3), source text NOT NULL CHECK IN ('report','wellness','partner_lab','ocr','doctor'), vault_item_id uuid NULL FK vault_items, observed_at timestamptz NOT NULL, entered_by uuid NOT NULL FK users, is_critical boolean NOT NULL default false. Index (person_id, code, observed_at) (Q: chart of one value over time).
+
+### `critical_value_rules` (rule data) · Sensitive: - · Retention: never deleted
+FR-VLT-09. Entries of a rule set of kind `critical_values`. Columns: rule_set_id uuid NOT NULL FK rule_sets RESTRICT, code text NOT NULL, unit text NOT NULL, low_critical, high_critical numeric(14,4) NULL, CHECK (low_critical IS NOT NULL OR high_critical IS NOT NULL), message_bn, message_en text NOT NULL. UNIQUE (rule_set_id, code, unit).
+
+### `critical_alerts` · FHIR: Flag · Sensitive: S · Retention: health records
+Columns: observation_id uuid NOT NULL FK observations RESTRICT UNIQUE, rule_id uuid NOT NULL FK critical_value_rules RESTRICT, raised_at timestamptz NOT NULL, duty_shift_id uuid NULL FK duty_shifts, assigned_doctor_id uuid NULL FK doctors, acknowledged_at timestamptz NULL, outcome text NULL CHECK IN ('contacted_patient','advised_emergency','false_alarm','other'), outcome_note_enc text NULL, doctor_chat_id uuid NULL FK doctor_chats. Index (acknowledged_at) WHERE acknowledged_at IS NULL (Q: duty doctor alert list).
+
+## 9. Module M08 Payments, ledger and payouts
+
+### 9.1 Ledger decision
+
+- One double-entry engine with two **books**: `money_bdt` (unit = whole taka) and `reward_tokens` (unit = whole tokens).
+- Why one engine and not a separate token table: one balancing rule, one test suite and one balance cache for every movement (NFR-11), and the token movements get the same audit, reversal and reconciliation for free. Why two books and not one: a token is not money; the book column on every entry and every account (with a check that both match) makes it impossible to add tokens to taka in a sum or a report.
+- A redemption that turns tokens into a discount writes TWO entries sharing one `business_ref`: a token-book entry (user token account -> tokens redeemed) and a money-book entry (discount expense -> checkout). Expiry needs lots, so `token_lots` tracks earned amounts and remaining balance (FIFO spend).
+- Entries are never updated or deleted; a mistake is corrected by a reversing entry (`reverses_entry_id`).
+
+```mermaid
+erDiagram
+  checkouts ||--o{ checkout_lines : has
+  checkouts ||--o{ payments : "paid by"
+  payments ||--o{ payment_events : logs
+  payments ||--o{ refunds : refunded_by
+  payments ||--o| invoices : documented_by
+  invoices ||--o{ invoice_lines : has
+  ledger_accounts ||--o{ journal_lines : posted_to
+  journal_entries ||--o{ journal_lines : contains
+  ledger_accounts ||--|| ledger_balances : cached_in
+  doctors ||--o{ withdrawal_requests : asks
+  payout_runs ||--o{ payout_items : pays
+  withdrawal_requests ||--o| payout_items : paid_in
+  settlement_imports ||--o{ settlement_rows : has
+  settlement_rows }o--o| payments : matches
+```
+
+### `fee_schedules` · Sensitive: M · Retention: never deleted (bookings snapshot the fee, the schedule is history)
+BR-08, FR-DOC-07. Columns: speciality_id uuid NOT NULL FK specialities, booking_kind text NOT NULL CHECK IN ('scheduled','instant','follow_up','report_followup'), mode text NOT NULL CHECK IN ('video','audio'), doctor_id uuid NULL FK doctors (per-doctor override, gap 6 in 01), fee_taka bigint NOT NULL CHECK (fee_taka >= 0), platform_fee_bp integer NULL CHECK (platform_fee_bp BETWEEN 0 AND 10000) (NULL = global setting), valid_from timestamptz NOT NULL, valid_to timestamptz NULL, created_by uuid NOT NULL FK users. EXCLUDE USING gist (speciality_id WITH =, booking_kind WITH =, mode WITH =, (coalesce(doctor_id, '00000000-0000-0000-0000-000000000000'::uuid)) WITH =, tstzrange(valid_from, valid_to) WITH &&) (no two prices for the same thing at the same time, F6). Index (speciality_id, booking_kind, mode, valid_from DESC).
+
+### `checkouts` · FHIR: ChargeItem (grouped) · Sensitive: M · Retention: `retention.finance.years`
+One priced basket for anything a patient pays: booking, package, plan, service order. Discounts are applied here once, through `MoneyHelper`.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| person_id | uuid | NOT NULL | FK persons RESTRICT |
+| payer_user_id | uuid | NOT NULL | FK users RESTRICT |
+| purpose_type | text | NOT NULL | CHECK IN ('booking','doctor_chat','package','plan','service_order','wallet_topup') |
+| purpose_id | uuid | NOT NULL | |
+| subtotal_taka | bigint | NOT NULL | CHECK >= 0 |
+| perk_discount_taka, coupon_discount_taka, token_discount_taka, wallet_used_taka, entitlement_discount_taka | bigint | NOT NULL | each CHECK >= 0, default 0 |
+| total_taka | bigint | NOT NULL | CHECK (total_taka = subtotal_taka - perk_discount_taka - coupon_discount_taka - token_discount_taka - entitlement_discount_taka - wallet_used_taka AND total_taka >= 0) |
+| money_model | text | NOT NULL | CHECK IN ('platform_collects','pass_through') snapshot of FR-PAY-02 setting |
+| status | text | NOT NULL | CHECK IN ('open','awaiting_payment','paid','free','expired','cancelled','refunded','partially_refunded') |
+| expires_at | timestamptz | NOT NULL | |
+Indexes: (purpose_type, purpose_id) (Q: checkout of this booking); (person_id, created_at DESC).
+
+### `checkout_lines` · FHIR: ChargeItem · Sensitive: M · Retention: checkouts
+Columns: checkout_id uuid NOT NULL FK checkouts CASCADE, kind text NOT NULL CHECK IN ('doctor_service','platform_fee','service_item','package','plan','perk_discount','coupon_discount','token_discount','entitlement','wallet'), description text NOT NULL, amount_taka bigint NOT NULL (positive charge, negative discount), vat_class text NOT NULL CHECK IN ('exempt','taxable','none') (doctor service and platform fee on separate lines, R4), payee_type text NULL CHECK IN ('doctor','partner','platform'), payee_id uuid NULL. Index (checkout_id).
+
+### `payments` · FHIR: PaymentNotice · Sensitive: M · Retention: `retention.finance.years`
+FR-PAY-01, 09. Columns: checkout_id uuid NOT NULL FK checkouts RESTRICT, amount_taka bigint NOT NULL CHECK (amount_taka > 0), currency char(3) NOT NULL CHECK (currency = 'BDT'), gateway text NOT NULL CHECK IN ('sslcommerz','bkash','nagad','wallet','free'), tran_id text NOT NULL UNIQUE (our id sent to the gateway), gateway_val_id text NULL, gateway_bank_tran_id text NULL, card_brand text NULL, status text NOT NULL CHECK IN ('initiated','pending','paid','failed','cancelled','expired','refunded','partially_refunded'), paid_at timestamptz NULL, validated_at timestamptz NULL, gateway_fee_taka bigint NULL, journal_entry_id uuid NULL FK journal_entries. No card numbers are ever stored (hosted checkout). Indexes: (checkout_id); (status, created_at) WHERE status IN ('initiated','pending') (Q: timeout job).
+
+### `payment_events` · Sensitive: M · Retention: payments · APPEND-ONLY
+Columns: payment_id uuid NULL FK payments RESTRICT (NULL if the IPN cannot be matched), source text NOT NULL CHECK IN ('ipn','return_url','validation','status_query','refund_api'), payload jsonb NOT NULL (gateway fields; no card data), signature_ok boolean NULL, received_at timestamptz NOT NULL. Index (payment_id, received_at).
+
+### `refunds` · FHIR: PaymentReconciliation (negative) · Sensitive: M · Retention: `retention.finance.years`
+FR-PAY-03. Columns: payment_id uuid NOT NULL FK payments RESTRICT, amount_taka bigint NOT NULL CHECK (amount_taka > 0), destination text NOT NULL CHECK IN ('original_method','wallet'), reason_code text NOT NULL CHECK IN ('doctor_no_show','patient_cancel','reschedule_rule','call_not_enough','fee_difference','instant_queue_timeout','complaint','admin'), rule_snapshot jsonb NOT NULL, status text NOT NULL CHECK IN ('requested','approved','initiated','succeeded','failed','rejected'), requested_by uuid NULL (NULL = system rule), approved_by uuid NULL, gateway_refund_ref text NULL, journal_entry_id uuid NULL FK journal_entries, completed_at timestamptz NULL. A sum check in the Action (row lock on the payment) keeps total refunds <= amount_taka. Index (status) WHERE status IN ('requested','approved','initiated').
+
+### `invoices` · FHIR: Invoice · Sensitive: M · Retention: `retention.finance.years`
+FR-PAY-05, lead decision G17: a **receipt** for every paid payment (any purpose); an **invoice** in addition for packages, plans and service orders (checkout purpose IN ('package','plan','service_order')); a **credit note** for every refund. Number series per kind and year (`RCT-`, `INV-`, `CRN-`). Columns: number text NOT NULL UNIQUE (gap-free per kind and year through a counter row locked at issue), kind text NOT NULL CHECK IN ('invoice','receipt','credit_note'), checkout_id uuid NOT NULL FK checkouts RESTRICT, payment_id uuid NULL FK payments, refund_id uuid NULL FK refunds, person_id uuid NOT NULL FK persons, total_taka bigint NOT NULL, issued_at timestamptz NOT NULL, pdf_file_id uuid NULL FK files. UNIQUE (payment_id, kind) WHERE kind IN ('receipt','invoice') (one receipt and at most one invoice per payment); UNIQUE (refund_id) WHERE kind = 'credit_note'; CHECK (kind <> 'credit_note' OR refund_id IS NOT NULL). Index (person_id, issued_at DESC).
+
+### `invoice_lines` · Sensitive: M · Retention: invoices
+Columns: invoice_id uuid NOT NULL FK invoices CASCADE, description text NOT NULL, amount_taka bigint NOT NULL, vat_class text NOT NULL, sort smallint NOT NULL.
+
+### `ledger_accounts` · Sensitive: M · Retention: never deleted
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| book | text | NOT NULL | CHECK IN ('money_bdt','reward_tokens') |
+| code | text | NOT NULL | e.g. `1100-gateway-clearing`, `2100-doctor-payable-pending`, `2110-doctor-payable-available`, `2200-patient-wallet`, `2300-partner-payable`, `4100-platform-fee-revenue`, `4110-consult-revenue`, `4120-no-show-fee-revenue`, `5100-discount-expense`, `5110-gateway-fee-expense`, `5120-fee-difference-expense`, tokens: `T1000-tokens-issued`, `T2000-user-tokens`, `T3000-tokens-redeemed`, `T3100-tokens-expired` |
+| name | text | NOT NULL | |
+| type | text | NOT NULL | CHECK IN ('asset','liability','equity','revenue','expense') |
+| owner_type | text | NULL | CHECK IN ('user','doctor','partner') for sub-ledgers (one account per wallet, doctor, partner) |
+| owner_id | uuid | NULL | |
+| is_active | boolean | NOT NULL | |
+Constraints: UNIQUE NULLS NOT DISTINCT (book, code, owner_type, owner_id).
+
+### `journal_entries` · Sensitive: M · Retention: never deleted while finance retention runs · APPEND-ONLY
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| book | text | NOT NULL | CHECK IN ('money_bdt','reward_tokens') |
+| seq | bigint | NOT NULL | GENERATED ALWAYS AS IDENTITY, UNIQUE (human entry number) |
+| kind | text | NOT NULL | 'payment_received','fee_split','consult_earned','earnings_available','refund','wallet_topup','wallet_spend','coupon_discount','perk_discount','no_show_fee','fee_difference','payout_requested','payout_paid','token_earn','token_redeem','token_expire','invite_reward','reversal' |
+| business_ref | uuid | NULL | ties entries of one business event (token redemption = 2 entries) |
+| source_type, source_id | text, uuid | NOT NULL | payment, refund, payout item, checkout |
+| occurred_at | timestamptz | NOT NULL | |
+| memo | text | NULL | |
+| reverses_entry_id | uuid | NULL | FK journal_entries RESTRICT; UNIQUE WHERE NOT NULL (an entry is reversed at most once) |
+| created_by | uuid | NULL | NULL = system |
+Indexes: (source_type, source_id); (occurred_at).
+
+### `journal_lines` · Sensitive: M · Retention: journal_entries · APPEND-ONLY
+Columns: entry_id uuid NOT NULL FK journal_entries RESTRICT, account_id uuid NOT NULL FK ledger_accounts RESTRICT, debit_amount bigint NOT NULL default 0 CHECK (debit_amount >= 0), credit_amount bigint NOT NULL default 0 CHECK (credit_amount >= 0), CHECK ((debit_amount > 0) <> (credit_amount > 0)) (exactly one side). Unit = the book's unit (whole taka or whole tokens).
+Balance rule: a `CONSTRAINT TRIGGER ... DEFERRABLE INITIALLY DEFERRED` checks at commit that, per entry, sum(debit) = sum(credit) and every line's account is in the entry's book. App role has no UPDATE/DELETE.
+Indexes: (account_id, entry_id) (Q: account statement, doctor earnings history); (entry_id).
+
+### `ledger_balances` · Sensitive: M · Retention: ledger_accounts
+Columns: account_id uuid NOT NULL PRIMARY KEY FK ledger_accounts RESTRICT (no `id`), balance bigint NOT NULL (signed, positive on the account's normal side), last_entry_id uuid NOT NULL, updated_at. Updated in the same transaction as the lines by `LedgerPoster` (rows locked in account-id order to avoid deadlocks); a nightly job recomputes from lines and alerts on any difference. Wallet balance (FR-PAY-04) = the user's `2200` account; doctor available balance (FR-PAY-10) = the doctor's `2110` account.
+
+### Posting map (examples; amounts whole taka, fee via `MoneyHelper.split`)
+
+| Event | Model | Debit | Credit |
+|---|---|---|---|
+| Consult paid, fee 500, platform fee 7.5% = 38 (half up of 37.5) | platform_collects | 1100 gateway clearing 500 | 4110 consult revenue 500; then fee_split: 4110 consult revenue 462 / 2100 doctor payable pending 462 |
+| Same | pass_through (doctor fee 500 + service charge 38 as its own line) | 1100 gateway clearing 538 | 2100 doctor payable pending 500; 4100 platform fee revenue 38 |
+| Consult closed + hold days passed | both | 2100 pending 462 or 500 | 2110 available |
+| Refund 500 (doctor no-show) | both | reverse of the payment entries (reversal entry) | |
+| Coupon 50 off | both | 5100 discount expense 50 | (reduces what is charged; checkout line negative) |
+| Withdrawal paid 3,000 | both | 2110 doctor available 3,000 | 1000 bank 3,000 |
+| Tokens earned 25 | tokens book | T1000 tokens issued 25 | T2000 user tokens (user) 25 |
+| Tokens redeemed for BDT 20 | tokens book + money book | T2000 user tokens N / T3000 redeemed N; and 5100 discount expense 20 / checkout reduction 20 | |
+Gross amounts and VAT class sit on `checkout_lines`; the ledger is the money truth. The 7.5% of BDT 499 example of FR-PAY-08 gives 37 (37.425 rounded half up).
+
+### `withdrawal_requests` · Sensitive: M · Retention: `retention.finance.years`
+FR-PAY-10. Columns: doctor_id uuid NOT NULL FK doctors RESTRICT, amount_taka bigint NOT NULL CHECK (amount_taka > 0), available_at_request_taka bigint NOT NULL, minimum_taka_snapshot bigint NOT NULL, CHECK (amount_taka >= minimum_taka_snapshot AND amount_taka <= available_at_request_taka), status text NOT NULL CHECK IN ('requested','approved','in_payout','paid','rejected','cancelled'), decided_by uuid NULL, reject_reason text NULL, payout_item_id uuid NULL FK payout_items. UNIQUE (doctor_id) WHERE status IN ('requested','approved','in_payout') (one open request per doctor). Index (status, created_at).
+
+### `payout_runs` · Sensitive: M · Retention: `retention.finance.years`
+FR-PAY-07. Columns: period_start, period_end date NOT NULL, status text NOT NULL CHECK IN ('draft','approved','paid','cancelled'), created_by uuid NOT NULL, approved_by uuid NULL, CHECK (approved_by IS NULL OR approved_by <> created_by) (two people), paid_at timestamptz NULL, total_taka bigint NOT NULL CHECK >= 0.
+
+### `payout_items` · Sensitive: M · Retention: payout_runs
+Columns: payout_run_id uuid NOT NULL FK payout_runs RESTRICT, doctor_id uuid NOT NULL FK doctors RESTRICT, amount_taka bigint NOT NULL CHECK (amount_taka > 0), method text NOT NULL CHECK IN ('bank','mfs'), reference text NULL, status text NOT NULL CHECK IN ('pending','paid','failed'), journal_entry_id uuid NULL FK journal_entries. UNIQUE (payout_run_id, doctor_id).
+
+### `settlement_imports` · Sensitive: M · Retention: `retention.finance.years`
+FR-PAY-06. Columns: gateway text NOT NULL, period_start, period_end date NOT NULL, file_id uuid NOT NULL FK files, imported_by uuid NOT NULL, row_count integer NOT NULL, matched_count, mismatch_count integer NOT NULL.
+
+### `settlement_rows` · Sensitive: M · Retention: settlement_imports
+Columns: import_id uuid NOT NULL FK settlement_imports CASCADE, tran_id text NOT NULL, amount_taka bigint NOT NULL, fee_taka bigint NOT NULL, settled_on date NULL, payment_id uuid NULL FK payments, match_status text NOT NULL CHECK IN ('matched','amount_mismatch','missing_payment','missing_in_gateway','duplicate'), resolved_by uuid NULL, resolution_note text NULL. Index (match_status) WHERE match_status <> 'matched' (Q: recon queue); (tran_id).
+
+## 10. Module M09 Notifications, trust and support
+
+```mermaid
+erDiagram
+  notification_templates ||--o{ notifications : renders
+  users ||--o{ notifications : receives
+  users ||--o{ scheduled_notifications : due
+  scheduled_notifications ||--o| notifications : becomes
+  notifications ||--o{ message_logs : delivered_as
+  persons ||--o{ complaints : raises
+  complaints ||--o{ complaint_events : moves
+  users ||--o{ support_threads : opens
+  support_threads ||--o{ support_messages : has
+  support_tasks }o--o| bookings : about
+  consults ||--o{ reviews : reviewed_in
+  rule_sets ||--o{ helplines : lists
+  rule_sets ||--o{ hospitals : lists
+  rule_sets ||--o{ danger_signs : lists
+  areas ||--o{ hospitals : located_in
+```
+
+### `notification_templates` · Sensitive: - · Retention: never deleted (sent rows pin the version)
+FR-NTF-03. Columns: key text NOT NULL ('booking.confirmed','call.incoming','rx.signed','reminder.medicine','otp.code' ...), channel text NOT NULL CHECK IN ('push','sms','email','in_app'), locale text NOT NULL CHECK IN ('bn','en'), version integer NOT NULL, title text NULL, body text NOT NULL (placeholders `{{doctor_name}}`), status text NOT NULL CHECK IN ('draft','published','retired'), edited_by uuid NOT NULL. UNIQUE (key, channel, locale, version); UNIQUE (key, channel, locale) WHERE status = 'published'. Editable by content editor: templates never carry health data placeholders that the editor can see filled.
+
+### `notifications` · FHIR: Communication · Sensitive: S (body may name a doctor or a medicine) · Retention: `retention.notifications.days` · PARTITIONED monthly on `created_at`
+FR-NTF-01, 02. Columns: created_at (PK with id), user_id uuid NOT NULL, person_id uuid NULL (about whom), template_key text NOT NULL, template_version integer NOT NULL, channels text[] NOT NULL, title text NULL, body_enc text NOT NULL, data jsonb NOT NULL (deep link: type + id only), push_status text NULL CHECK IN ('queued','sent','failed','skipped'), read_at timestamptz NULL. Index (user_id, created_at DESC) (Q: notification centre list); (user_id) WHERE read_at IS NULL (Q: unread badge).
+
+### `scheduled_notifications` · Sensitive: S · Retention: 30 days after fire
+FR-BKG-06, FR-RX-10, lead decision G7 (snooze). Columns: user_id uuid NOT NULL FK users CASCADE, template_key text NOT NULL, ref_type text NOT NULL, ref_id uuid NOT NULL, fire_at timestamptz NOT NULL, status text NOT NULL CHECK IN ('pending','sent','snoozed','taken','cancelled','failed'), snooze_count smallint NOT NULL default 0 CHECK (snooze_count <= 10), snoozed_from_id uuid NULL FK scheduled_notifications (a snooze creates a new row at now + setting `reminders.snooze_minutes`), notification_id uuid NULL. UNIQUE (ref_type, ref_id, template_key, fire_at). Index (fire_at) WHERE status = 'pending' (Q: dispatch job every minute).
+
+### `message_logs` · Sensitive: P (OTP body) · Retention: `retention.message_logs.days` · PARTITIONED monthly on `created_at`
+SMS log screen (K6, FR-ACC-01) and email log (FR-NTF-03). Columns: created_at (PK with id), channel text NOT NULL CHECK IN ('sms','email'), to_hash bytea NOT NULL, to_masked text NOT NULL ('01XXXXXX789'), template_key text NOT NULL, body_enc text NOT NULL, provider text NOT NULL CHECK IN ('log_only','mail_catcher','sms_gateway','smtp'), status text NOT NULL CHECK IN ('logged','sent','failed'), provider_ref text NULL. Index (to_hash, created_at DESC) (Q: support looks up what was sent to a number). OTP bodies are viewable on the log screen only in sample mode.
+
+### `complaints` · FHIR: Task (grievance) · Sensitive: S · Retention: `retention.complaints.years`
+FR-NTF-04 (BMDC 7.5). Columns: number text NOT NULL UNIQUE (`CMP-2026-000012`), person_id uuid NULL FK persons, raised_by uuid NOT NULL FK users, category text NOT NULL CHECK IN ('doctor_conduct','no_show','payment','refund','technical','privacy','prescription','other'), consult_id uuid NULL FK consults, booking_id uuid NULL FK bookings, description_enc text NOT NULL, status text NOT NULL CHECK IN ('open','acknowledged','investigating','resolved','closed','escalated'), assigned_to uuid NULL FK users SET NULL, due_at timestamptz NOT NULL (SLA setting), resolution_enc text NULL, closed_at timestamptz NULL. Index (status, due_at) (Q: ops queue); (raised_by, created_at DESC) (Q: my complaints).
+
+### `complaint_events` · Sensitive: S · Retention: complaints · APPEND-ONLY
+Columns: complaint_id uuid NOT NULL FK complaints CASCADE, from_status, to_status text, note_enc text NULL, by_user_id uuid NOT NULL, visible_to_patient boolean NOT NULL, at timestamptz NOT NULL.
+
+### `support_threads` · Sensitive: S · Retention: `retention.support.years`
+FR-NTF-05. Columns: user_id uuid NOT NULL FK users, person_id uuid NULL FK persons, kind text NOT NULL CHECK IN ('chat','call_back'), subject text NULL, preferred_call_at timestamptz NULL, status text NOT NULL CHECK IN ('open','waiting_user','closed'), assigned_to uuid NULL FK users SET NULL, closed_at timestamptz NULL. Index (status, created_at) (Q: support inbox).
+
+### `support_messages` · Sensitive: S · Retention: support threads · APPEND-ONLY
+Columns: thread_id uuid NOT NULL FK support_threads CASCADE, sender_user_id uuid NOT NULL, sender_side text NOT NULL CHECK IN ('user','staff'), body_enc text NULL, file_id uuid NULL FK files, sent_at timestamptz NOT NULL. Index (thread_id, sent_at).
+
+### `support_tasks` · FHIR: Task · Sensitive: S · Retention: `retention.support.years`
+Care calls after a doctor emergency action (FR-DPT-09) and call-backs after drops (FR-CALL-04). Columns: kind text NOT NULL CHECK IN ('care_call','call_back','refund_follow_up','data_request_follow_up'), booking_id uuid NULL FK bookings, consult_id uuid NULL FK consults, person_id uuid NOT NULL FK persons, status text NOT NULL CHECK IN ('open','in_progress','done','unreachable','cancelled'), assigned_to uuid NULL, due_at timestamptz NOT NULL, outcome_note_enc text NULL. Index (status, due_at).
+
+### `reviews` · Sensitive: P · Retention: `retention.reviews.years`
+FR-NTF-06, DR-17. Columns: consult_id uuid NOT NULL FK consults RESTRICT, author_user_id uuid NOT NULL FK users, author_side text NOT NULL CHECK IN ('patient','doctor'), rating smallint NULL CHECK (rating BETWEEN 1 AND 5), CHECK (author_side = 'patient' OR rating IS NULL), comment text NULL, status text NOT NULL CHECK IN ('pending','approved','rejected'), moderated_by uuid NULL, moderated_at timestamptz NULL, reject_reason text NULL. UNIQUE (consult_id, author_side). Public display also needs the setting `reviews.ratings_enabled` = on; the same single switch decides whether ratings show in the doctor's own performance view (lead decision G14). Indexes: (status, created_at) WHERE status = 'pending' (Q: approval queue); doctor rating average comes from `doctor_daily_stats`.
+
+### `helplines` (rule data) · Sensitive: - · Retention: never deleted
+FR-NTF-07. Entries of a rule set of kind `helplines`. Columns: rule_set_id uuid NOT NULL FK rule_sets RESTRICT, name_en, name_bn text NOT NULL, number text NOT NULL, scope text NOT NULL CHECK IN ('national','district','upazila'), area_id uuid NULL FK areas, available text NULL ('24/7'), sort smallint NOT NULL.
+
+### `hospitals` (rule data) · FHIR: Location + Organization · Sensitive: - · Retention: never deleted
+FR-NTF-08, A15. Columns: rule_set_id uuid NOT NULL FK rule_sets RESTRICT, upazila_id uuid NOT NULL FK areas, name_en, name_bn text NOT NULL, kind text NOT NULL CHECK IN ('upazila_health_complex','district_hospital','medical_college','private','clinic'), phone text NULL, address text NULL, has_emergency boolean NOT NULL, lat, lng numeric(9,6) NULL, partner_id uuid NULL FK partners, sort smallint NOT NULL. Index (rule_set_id, upazila_id, sort) (Q: emergency screen list for the patient's upazila).
+
+### `danger_signs` (rule data) · Sensitive: - · Retention: never deleted
+FR-BKG-11, BR-10, FR-AIP-05. Columns: rule_set_id uuid NOT NULL FK rule_sets RESTRICT, code text NOT NULL, label_bn, label_en text NOT NULL, applies_to text NOT NULL CHECK IN ('all','child','adult','pregnancy','elderly'), ai_trigger_phrases_bn text[] NOT NULL default '{}', ai_trigger_phrases_en text[] NOT NULL default '{}', action text NOT NULL CHECK IN ('emergency_first','duty_doctor_now'), sort smallint NOT NULL. UNIQUE (rule_set_id, code).
+
+## 11. Module M10 Doctor portal
+
+```mermaid
+erDiagram
+  doctors ||--o{ doctor_templates : keeps
+  doctors ||--o{ doctor_favourites : keeps
+  medicines ||--o{ doctor_favourites : in
+  persons ||--o{ doctor_chats : asks
+  doctor_chats ||--o{ doctor_chat_messages : has
+  consults ||--o{ consult_notes : documents
+  bookings ||--o{ booking_interventions : changed_by
+  doctors ||--o{ doctor_daily_stats : measured
+```
+
+### `doctor_templates` · Sensitive: - · Retention: doctors
+FR-DPT-04. Columns: doctor_id uuid NOT NULL FK doctors CASCADE, kind text NOT NULL CHECK IN ('prescription','advice','test_set','note'), name text NOT NULL, body jsonb NOT NULL, use_count integer NOT NULL default 0. UNIQUE (doctor_id, kind, name).
+
+### `doctor_favourites` · Sensitive: - · Retention: doctors
+Columns: doctor_id uuid NOT NULL FK doctors CASCADE, medicine_id uuid NOT NULL FK medicines RESTRICT, default_dose text NULL, default_duration_days smallint NULL, default_instructions_bn text NULL. UNIQUE (doctor_id, medicine_id).
+
+### `doctor_chats` · FHIR: Communication (thread) · Sensitive: S · Retention: health records
+FR-DPT-07, FR-AIP-06, FR-RX-12 (report follow-up in the free window), DR-14 (no open chat). Columns: person_id uuid NOT NULL FK persons RESTRICT, origin text NOT NULL CHECK IN ('ai_helper','report_followup','critical_alert'), consult_id uuid NULL FK consults (required for report_followup: CHECK (origin <> 'report_followup' OR consult_id IS NOT NULL)), status text NOT NULL CHECK IN ('waiting','assigned','answered','closed','expired'), assigned_doctor_id uuid NULL FK doctors, assigned_at, answered_at timestamptz NULL, sla_due_at timestamptz NOT NULL, ai_chat_session_id uuid NULL FK ai_chat_sessions, fee_taka bigint NOT NULL default 0 CHECK (fee_taka >= 0) (snapshot of setting `doctor_chat.fee_taka`, lead decision G6; may be 0; report follow-ups inside the free window are always 0), checkout_id uuid NULL FK checkouts (CHECK (fee_taka = 0 OR checkout_id IS NOT NULL)). Indexes: (status, sla_due_at) WHERE status IN ('waiting','assigned') (Q: doctor-reviewed chat inbox); (assigned_doctor_id, status).
+
+### `doctor_chat_messages` · Sensitive: S · Retention: doctor_chats · APPEND-ONLY
+Columns: chat_id uuid NOT NULL FK doctor_chats CASCADE, sender_side text NOT NULL CHECK IN ('patient','doctor','system'), sender_user_id uuid NULL, doctor_name_snapshot text NULL, bmdc_snapshot text NULL, CHECK (sender_side <> 'doctor' OR (doctor_name_snapshot IS NOT NULL AND bmdc_snapshot IS NOT NULL)) (reply in own name with BMDC no., BMDC 7.4), body_enc text NULL, file_id uuid NULL FK files, sent_at timestamptz NOT NULL. Index (chat_id, sent_at).
+
+### `consult_notes` · FHIR: Composition (clinical note, SOAP) · Sensitive: S · Retention: health records
+FR-DPT-03, FR-AID-04. Columns: consult_id uuid NOT NULL FK consults RESTRICT, version_no smallint NOT NULL, subjective_enc, objective_enc, assessment_enc, plan_enc text NULL, signed_at timestamptz NULL, signed_by_doctor_id uuid NULL FK doctors, ai_draft_id uuid NULL FK ai_drafts SET NULL, amend_reason text NULL CHECK (version_no = 1 OR amend_reason IS NOT NULL). UNIQUE (consult_id, version_no). Same immutability trigger as prescription versions.
+
+### `booking_interventions` · Sensitive: S · Retention: health records
+FR-DPT-09. Columns: booking_id uuid NOT NULL FK bookings RESTRICT, doctor_id uuid NOT NULL FK doctors, action text NOT NULL CHECK IN ('cancel','pass','reschedule'), reason text NOT NULL CHECK (char_length(reason) >= 5), new_doctor_id uuid NULL FK doctors, CHECK (action <> 'pass' OR new_doctor_id IS NOT NULL), new_slot_id uuid NULL FK slots, CHECK (action <> 'reschedule' OR new_slot_id IS NOT NULL), new_booking_id uuid NULL FK bookings, fee_difference_taka bigint NULL (gap 7 in 01), notification_id uuid NULL, support_task_id uuid NOT NULL FK support_tasks. Index (booking_id).
+
+### `doctor_daily_stats` · Sensitive: - · Retention: `retention.stats.years`
+FR-DPT-06, FR-ADM-01. Columns: doctor_id uuid NOT NULL FK doctors CASCADE, day date NOT NULL, consults integer NOT NULL, avg_wait_s integer NULL, avg_duration_s integer NULL, no_shows integer NOT NULL, rating_count integer NOT NULL, rating_sum integer NOT NULL (average = sum / count, shown only if `reviews.ratings_enabled` is on, G14), earnings_taka bigint NOT NULL. PK (doctor_id, day) (no `id`).
+
+## 12. Module M11 Admin, settings and rule data
+
+```mermaid
+erDiagram
+  setting_definitions ||--o{ settings : "valued as"
+  settings ||--o{ setting_changes : history
+  rule_sets ||--o{ medicine_rules : kind_medicine
+  rule_sets ||--o{ danger_signs : kind_danger
+  rule_sets ||--o{ critical_value_rules : kind_critical
+  rule_sets ||--o{ helplines : kind_helplines
+  rule_sets ||--o{ hospitals : kind_hospitals
+  areas ||--o{ areas : contains
+  recordings ||--o{ recording_requests : requested
+  consults ||--o{ quality_reviews : sampled
+  cms_entries ||--o{ cms_entry_versions : versions
+  incidents ||--o{ incident_events : moves
+```
+
+### `setting_definitions` · Sensitive: - · Retention: -
+Columns: key text NOT NULL PRIMARY KEY (no `id`), group text NOT NULL, type text NOT NULL CHECK IN ('bool','int','money_taka','bp','text','text_list','enum','json','file','duration'), default_value jsonb NOT NULL, min_value, max_value jsonb NULL, allowed jsonb NULL, scope_types text[] NOT NULL (subset of {global,speciality,doctor,area,role}), edit_permission text NOT NULL (permission key), takes_effect text NOT NULL CHECK IN ('now','new_records'), is_sensitive boolean NOT NULL, description_en text NOT NULL. Seeded from `08-settings-rules.md`.
+
+### `settings` · Sensitive: per definition · Retention: -
+FR-ADM-02. Columns: key text NOT NULL FK setting_definitions RESTRICT, scope_type text NOT NULL CHECK IN ('global','speciality','doctor','area','role'), scope_id uuid NULL, CHECK ((scope_type = 'global') = (scope_id IS NULL)), value jsonb NOT NULL, version integer NOT NULL, updated_by uuid NOT NULL. UNIQUE NULLS NOT DISTINCT (key, scope_type, scope_id). Validation of `value` against the definition happens in `SettingsService` (types, range, allowed) and again by a check trigger for the money and bp types (non-negative integers).
+
+### `setting_changes` · Sensitive: per definition · Retention: never deleted · APPEND-ONLY
+Columns: key text NOT NULL, scope_type text NOT NULL, scope_id uuid NULL, old_value jsonb NULL, new_value jsonb NOT NULL, version integer NOT NULL, changed_by uuid NOT NULL, reason text NULL, effective_from timestamptz NOT NULL, changed_at timestamptz NOT NULL. Index (key, changed_at DESC). (Also mirrored in `audit_logs`.)
+
+### `rule_sets` · FHIR: (knowledge artefact, PlanDefinition-like; not exported) · Sensitive: - · Retention: never deleted
+FR-ADM-03. Columns: kind text NOT NULL CHECK IN ('medicine_rules','danger_signs','critical_values','helplines','hospitals'), version_no integer NOT NULL, status text NOT NULL CHECK IN ('draft','in_review','active','retired'), title text NOT NULL, change_note text NOT NULL, created_by uuid NOT NULL, reviewed_by uuid NULL, published_by uuid NULL, published_at timestamptz NULL, copied_from_id uuid NULL FK rule_sets. UNIQUE (kind, version_no); UNIQUE (kind) WHERE status = 'active' (exactly one active version per kind). Publishing flips the old active to 'retired' and the new to 'active' in one transaction; records pin the version id they used, so a new version applies to new prescriptions only (detail in 08 section 3).
+
+### `areas` · FHIR: Location · Sensitive: - · Retention: -
+FR-ADM-04, BR-14. Columns: parent_id uuid NULL FK areas RESTRICT, level text NOT NULL CHECK IN ('country','division','district','upazila','union'), code text NOT NULL UNIQUE (BBS geo code), name_en, name_bn text NOT NULL, in_coverage boolean NOT NULL default false, sort smallint NOT NULL. Index (parent_id); (level, in_coverage).
+
+### `recording_requests` · FHIR: Task · Sensitive: S · Retention: `retention.recordings.years`
+FR-ADM-05. Columns: recording_id uuid NOT NULL FK recordings RESTRICT, requested_by uuid NOT NULL FK users, requester_kind text NOT NULL CHECK IN ('patient','doctor','authority','internal'), reason text NOT NULL, status text NOT NULL CHECK IN ('requested','approved','rejected','delivered','closed'), approved_by uuid NULL, CHECK (approved_by IS NULL OR approved_by <> requested_by), decision_reason text NULL, delivery_method text NULL CHECK IN ('stream_link','secure_copy'), replay_id uuid NULL FK recording_replays, delivered_at, closed_at timestamptz NULL. Index (status, created_at).
+
+### `quality_reviews` · Sensitive: S · Retention: `retention.quality.years`
+FR-ADM-06. Columns: consult_id uuid NOT NULL FK consults RESTRICT, sample_batch text NOT NULL, reviewer_id uuid NOT NULL FK users, scores jsonb NOT NULL (criterion -> 0..5, criteria from setting), total_score smallint NOT NULL CHECK (total_score BETWEEN 0 AND 100), comments_enc text NULL, status text NOT NULL CHECK IN ('assigned','done'), done_at timestamptz NULL. UNIQUE (consult_id, reviewer_id).
+
+### `cms_entries` · Sensitive: - · Retention: -
+FR-ADM-07, FR-WEB-01, 02, 03. Columns: kind text NOT NULL CHECK IN ('page','post','legal','faq','service'), slug text NOT NULL, locale text NOT NULL CHECK IN ('bn','en'), is_legal_draft boolean NOT NULL default false (shows the "draft" mark, FR-WEB-03), status text NOT NULL CHECK IN ('draft','published','archived'), published_version_id uuid NULL, published_at timestamptz NULL. UNIQUE (kind, slug, locale). Index (kind, status, published_at DESC) (Q: blog list).
+
+### `cms_entry_versions` · Sensitive: - · Retention: last 50 versions per entry
+Columns: entry_id uuid NOT NULL FK cms_entries CASCADE, version integer NOT NULL, title text NOT NULL, summary text NULL, blocks jsonb NOT NULL (content blocks, images as file ids in public-media), seo jsonb NULL, edited_by uuid NOT NULL. UNIQUE (entry_id, version). No tracking or ad pixel block types exist (BR-09).
+
+### `incidents` · FHIR: (AdverseEvent) · Sensitive: S · Retention: `retention.incidents.years`
+FR-ADM-10. Columns: number text NOT NULL UNIQUE, reported_by uuid NOT NULL FK users, consult_id uuid NULL FK consults, person_id uuid NULL FK persons, severity text NOT NULL CHECK IN ('near_miss','low','moderate','severe','death'), category text NOT NULL, description_enc text NOT NULL, status text NOT NULL CHECK IN ('reported','investigating','action_taken','closed'), investigator_id uuid NULL, root_cause_enc, actions_enc text NULL, closed_at timestamptz NULL. Index (status, severity).
+
+### `incident_events` · Sensitive: S · Retention: incidents · APPEND-ONLY
+Columns: incident_id uuid NOT NULL FK incidents CASCADE, from_status, to_status text, note_enc text NULL, by_user_id uuid NOT NULL, at timestamptz NOT NULL.
+
+### `daily_metrics` · Sensitive: - · Retention: `retention.stats.years`
+FR-ADM-01. Columns: day date NOT NULL, metric text NOT NULL ('consults_done','revenue_taka','refunds_taka','queue_avg_wait_s','complaints_open', ...), dimension text NOT NULL default '' (speciality slug, upazila code), value bigint NOT NULL. PK (day, metric, dimension) (no `id`).
+
+## 13. Module M12 The two AIs
+
+```mermaid
+erDiagram
+  ai_vendors ||--o{ ai_jobs : runs
+  consults ||--o{ ai_jobs : about
+  consults ||--o{ transcript_segments : transcribed
+  ai_jobs ||--o{ ai_drafts : produces
+  ai_drafts ||--o{ ai_draft_items : has
+  ai_drafts ||--o{ ai_draft_diffs : "compared in"
+  consults ||--o{ ai_live_prompts : shows
+  users ||--o{ ai_chat_sessions : chats
+  ai_chat_sessions ||--o{ ai_chat_messages : has
+  ai_chat_messages }o--o| doctor_chats : "sent to doctor"
+```
+
+### `ai_vendors` · Sensitive: - · Retention: -
+FR-AID-08. Columns: key text NOT NULL UNIQUE ('fake','self_hosted_stt','test_vendor'), kind text NOT NULL CHECK IN ('fake','self_hosted','external'), capabilities text[] NOT NULL, endpoint_env_key text NOT NULL (name of the env var, never the secret), model text NULL, is_active boolean NOT NULL. Which vendor serves which capability = settings `ai.adapter.<stt_batch|stt_live|llm|ocr>` and `ai.vendor_mode` (08 section 2.12).
+
+### `ai_jobs` · Sensitive: S · Retention: `retention.ai_jobs.days`
+Columns: kind text NOT NULL CHECK IN ('pre_visit_brief','live_transcript','soap_draft','rx_draft','care_plan_draft','ocr','voice_note_summary','patient_chat_answer','doctor_finder','report_readback','triage'), vendor_id uuid NOT NULL FK ai_vendors, model text NULL, consult_id uuid NULL FK consults, subject_type text NULL, subject_id uuid NULL, status text NOT NULL CHECK IN ('queued','running','succeeded','failed','unavailable','switched_off'), started_at, finished_at timestamptz NULL, input_tokens, output_tokens integer NULL, audio_seconds integer NULL, error text NULL. Index (consult_id, kind); (status, created_at) WHERE status IN ('queued','running').
+
+### `transcript_segments` · FHIR: (DocumentReference content on export) · Sensitive: S · Retention: `retention.transcripts.years` · PARTITIONED monthly on `created_at`
+FR-AID-02, FR-AID-06. Columns: created_at (PK with id), consult_id uuid NOT NULL, call_session_id uuid NOT NULL, call_participant_id uuid NOT NULL, speaker_side text NOT NULL CHECK IN ('patient','doctor','other'), seq integer NOT NULL, start_ms, end_ms bigint NOT NULL, text_enc text NOT NULL, confidence smallint NULL CHECK (confidence BETWEEN 0 AND 100), language text NULL. UNIQUE (consult_id, call_session_id, call_participant_id, seq, created_at). Index (consult_id, start_ms) (Q: transcript view and source-line lookup).
+
+### `ai_drafts` · Sensitive: S · Retention: health records
+FR-AID-01, 04, 05; FR-VLT-06 (OCR result). Columns: consult_id uuid NULL FK consults, person_id uuid NOT NULL FK persons, kind text NOT NULL CHECK IN ('pre_visit_brief','soap','prescription','care_plan','ocr_extract','voice_note_summary'), ai_job_id uuid NOT NULL FK ai_jobs, status text NOT NULL CHECK IN ('ready','accepted','partly_accepted','discarded','unavailable'), content_enc text NOT NULL (full draft JSON), reviewed_by_doctor_id uuid NULL, reviewed_at timestamptz NULL. Rule: nothing from a draft reaches the patient until a doctor signs the final record (FR-AID-04). Index (consult_id, kind).
+
+### `ai_draft_items` · Sensitive: S · Retention: ai_drafts
+FR-AID-06. Columns: draft_id uuid NOT NULL FK ai_drafts CASCADE, section text NOT NULL ('subjective','medicine','test','advice', ...), item_key text NOT NULL, text_enc text NOT NULL, confidence smallint NOT NULL CHECK (confidence BETWEEN 0 AND 100), source_segment_ids uuid[] NOT NULL default '{}' (transcript lines behind the item), decision text NULL CHECK IN ('kept','edited','removed'), sort smallint NOT NULL. UNIQUE (draft_id, item_key).
+
+### `ai_draft_diffs` · Sensitive: S · Retention: ai_drafts
+FR-AID-07. Columns: draft_id uuid NOT NULL FK ai_drafts CASCADE, final_type text NOT NULL CHECK IN ('prescription_version','consult_note','care_plan'), final_id uuid NOT NULL, diff jsonb NOT NULL (per item: kept / edited with before-after / removed / added by doctor), kept_count, edited_count, removed_count, added_count integer NOT NULL, computed_at timestamptz NOT NULL. UNIQUE (draft_id, final_type, final_id).
+
+### `ai_live_prompts` · Sensitive: S · Retention: ai_drafts
+FR-AID-03. Columns: consult_id uuid NOT NULL FK consults RESTRICT, ai_job_id uuid NOT NULL FK ai_jobs, kind text NOT NULL CHECK IN ('ask_about','check_danger_sign','missing_info'), text_enc text NOT NULL, source_segment_ids uuid[] NOT NULL, shown_at timestamptz NOT NULL, dismissed_at timestamptz NULL, used boolean NULL. Index (consult_id, shown_at).
+
+### `ai_chat_sessions` · Sensitive: S · Retention: `retention.ai_chat.days`
+FR-AIP-01..06. Columns: user_id uuid NOT NULL FK users, person_id uuid NOT NULL FK persons (about whom), started_at timestamptz NOT NULL, last_message_at timestamptz NOT NULL, highest_triage text NOT NULL CHECK IN ('normal','beyond_normal','danger'), closed_at timestamptz NULL. Index (user_id, last_message_at DESC).
+
+### `ai_chat_messages` · Sensitive: S · Retention: ai_chat_sessions · APPEND-ONLY
+Columns: session_id uuid NOT NULL FK ai_chat_sessions CASCADE, role text NOT NULL CHECK IN ('user','assistant','system'), capability text NULL CHECK IN ('health_info','doctor_finder','report_readback','medicine_explain'), body_enc text NOT NULL, triage_class text NULL CHECK IN ('normal','beyond_normal','danger') (FR-AIP-05), refused boolean NOT NULL default false, refusal_reason text NULL CHECK IN ('switch_off','dose_change','diagnosis_request','out_of_scope'), ai_job_id uuid NULL FK ai_jobs, danger_check_id uuid NULL FK danger_sign_checks, doctor_chat_id uuid NULL FK doctor_chats (sent to duty doctor, FR-AIP-06), sent_at timestamptz NOT NULL. Index (session_id, sent_at).
+
+## 14. Module M13 Services (sample partners)
+
+```mermaid
+erDiagram
+  partners ||--o{ partner_users : employs
+  partners ||--o{ partner_services : offers
+  persons ||--o{ service_orders : orders
+  partners ||--o{ service_orders : fulfils
+  service_orders ||--o{ service_order_items : has
+  service_orders ||--o{ service_order_events : moves
+  packages ||--o{ package_purchases : sold_as
+  plans ||--o{ plan_subscriptions : sold_as
+  corporate_accounts ||--o{ plan_subscriptions : buys
+  plan_subscriptions ||--o{ plan_members : covers
+  persons ||--o{ entitlement_usages : uses
+  persons ||--o{ insurance_claims : claims
+```
+
+### `partners` · FHIR: Organization · Sensitive: P · Retention: -
+FR-SVC-05, 09. Columns: kind text NOT NULL CHECK IN ('lab','pharmacy','nursing','physio','clinic','hospital','insurer'), name text NOT NULL, upazila_id uuid NULL FK areas, areas_served uuid[] NOT NULL default '{}', phone text NULL, address text NULL, status text NOT NULL CHECK IN ('active','paused','ended'), is_sample boolean NOT NULL. Index (kind, status); GIN (areas_served) (Q: partners serving my upazila).
+
+### `partner_users` · Sensitive: P · Retention: -
+Columns: partner_id uuid NOT NULL FK partners RESTRICT, user_id uuid NOT NULL FK users RESTRICT, role text NOT NULL CHECK IN ('staff','manager'), revoked_at timestamptz NULL. UNIQUE (partner_id, user_id). Mirrored as a scoped `user_roles` row (scope_type 'partner'), which is what Policies check.
+
+### `partner_services` · FHIR: ActivityDefinition / ChargeItemDefinition · Sensitive: M · Retention: -
+Columns: partner_id uuid NOT NULL FK partners CASCADE, kind text NOT NULL CHECK IN ('lab_test','home_collection_fee','nursing_visit','physio_session','delivery_fee','clinic_visit'), code text NOT NULL, name_en, name_bn text NOT NULL, price_taka bigint NOT NULL CHECK >= 0, is_active boolean NOT NULL. UNIQUE (partner_id, code).
+
+### `service_orders` · FHIR: ServiceRequest (lab, nursing) / MedicationRequest dispatch (pharmacy) / Appointment (clinic visit) · Sensitive: S · Retention: health records
+FR-SVC-01, 03, 04, 10; FR-RX-09; FR-BKG-10.
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| number | text | NOT NULL | UNIQUE `SO-2026-000045` |
+| kind | text | NOT NULL | CHECK IN ('lab_home_collection','lab_walk_in','medicine','nursing','physio','clinic_visit') |
+| person_id | uuid | NOT NULL | FK persons RESTRICT |
+| ordered_by | uuid | NOT NULL | FK users RESTRICT |
+| partner_id | uuid | NOT NULL | FK partners RESTRICT |
+| prescription_version_id | uuid | NULL | FK prescription_versions RESTRICT |
+| consent_record_id | uuid | NULL | FK consent_records RESTRICT; CHECK (kind <> 'medicine' OR consent_record_id IS NOT NULL) (BR-05) |
+| status | text | NOT NULL | CHECK IN ('requested','accepted','scheduled','in_progress','completed','cancelled','rejected') |
+| scheduled_for | timestamptz | NULL | |
+| address_enc | text | NULL | home visits |
+| checkout_id | uuid | NULL | FK checkouts |
+| total_taka | bigint | NOT NULL | CHECK >= 0 |
+Indexes: (partner_id, status, created_at DESC) (Q: partner order queue, partner sees only own); (person_id, created_at DESC) (Q: my orders); (status) (Q: admin order tracking).
+
+### `service_order_items` · Sensitive: S · Retention: service_orders
+Columns: order_id uuid NOT NULL FK service_orders CASCADE, partner_service_id uuid NULL FK partner_services, medicine_id uuid NULL FK medicines, CHECK (num_nonnulls(partner_service_id, medicine_id) = 1), name_snapshot text NOT NULL, quantity integer NOT NULL CHECK (quantity > 0), unit_price_taka bigint NOT NULL CHECK >= 0, line_total_taka bigint NOT NULL CHECK (line_total_taka = quantity * unit_price_taka).
+
+### `service_order_events` · Sensitive: S · Retention: service_orders · APPEND-ONLY
+Columns: order_id uuid NOT NULL FK service_orders CASCADE, from_status, to_status text, by_user_id uuid NULL, note text NULL, at timestamptz NOT NULL.
+
+### `packages` · Sensitive: M · Retention: -
+FR-SVC-06. Columns: code text NOT NULL UNIQUE, name_en, name_bn text NOT NULL, price_taka bigint NOT NULL CHECK >= 0, validity_days smallint NOT NULL CHECK > 0, benefits jsonb NOT NULL (benefit key -> count, e.g. {"gp_consult":3,"lab_discount_bp":1000}), is_active boolean NOT NULL.
+
+### `package_purchases` · FHIR: Coverage-like · Sensitive: M · Retention: `retention.finance.years`
+Columns: person_id uuid NOT NULL FK persons, package_id uuid NOT NULL FK packages RESTRICT, checkout_id uuid NOT NULL FK checkouts, benefits_snapshot jsonb NOT NULL, starts_on, ends_on date NOT NULL, status text NOT NULL CHECK IN ('active','expired','refunded'). Index (person_id, status).
+
+### `plans` · Sensitive: M · Retention: -
+FR-SVC-07. Columns: kind text NOT NULL CHECK IN ('family','corporate'), code text NOT NULL UNIQUE, name_en, name_bn text NOT NULL, price_taka bigint NOT NULL CHECK >= 0, period_days smallint NOT NULL, max_members smallint NOT NULL CHECK > 0, benefits jsonb NOT NULL, is_active boolean NOT NULL.
+
+### `corporate_accounts` · Sensitive: P · Retention: -
+Columns: name text NOT NULL, contact_name, contact_phone text NULL, billing_note text NULL, is_sample boolean NOT NULL.
+
+### `plan_subscriptions` · FHIR: Coverage · Sensitive: M · Retention: `retention.finance.years`
+Columns: plan_id uuid NOT NULL FK plans RESTRICT, holder_user_id uuid NULL FK users, corporate_account_id uuid NULL FK corporate_accounts, CHECK (num_nonnulls(holder_user_id, corporate_account_id) = 1), checkout_id uuid NULL FK checkouts, benefits_snapshot jsonb NOT NULL, starts_on, ends_on date NOT NULL, status text NOT NULL CHECK IN ('active','expired','cancelled').
+
+### `plan_members` · Sensitive: P · Retention: plan_subscriptions
+Columns: subscription_id uuid NOT NULL FK plan_subscriptions CASCADE, person_id uuid NOT NULL FK persons, added_at timestamptz NOT NULL, removed_at timestamptz NULL. UNIQUE (subscription_id, person_id) WHERE removed_at IS NULL.
+
+### `entitlement_usages` · Sensitive: M · Retention: `retention.finance.years`
+Columns: source_type text NOT NULL CHECK IN ('package','plan'), source_id uuid NOT NULL, person_id uuid NOT NULL FK persons, benefit_key text NOT NULL, booking_id uuid NULL FK bookings, service_order_id uuid NULL FK service_orders, used_at timestamptz NOT NULL, reversed_at timestamptz NULL. Remaining count = snapshot count minus live usages, checked under a row lock on the purchase or subscription. Index (source_type, source_id, benefit_key).
+
+### `insurance_claims` · FHIR: Claim · Sensitive: S · Retention: `retention.finance.years`
+FR-SVC-08. Columns: person_id uuid NOT NULL FK persons, insurer_partner_id uuid NOT NULL FK partners, booking_id uuid NULL, service_order_id uuid NULL, claimed_taka bigint NOT NULL CHECK > 0, approved_taka bigint NULL CHECK >= 0, status text NOT NULL CHECK IN ('draft','submitted','approved','partly_approved','rejected','paid'), document_file_ids uuid[] NOT NULL default '{}', submitted_at, decided_at timestamptz NULL, decision_note text NULL.
+
+## 15. Module M14 Bionic perks (sample shop)
+
+```mermaid
+erDiagram
+  bionic_customers ||--o{ bionic_links : linked_by
+  users ||--o{ bionic_links : links
+  perk_tiers ||--o{ bionic_customers : tier
+  customer_types ||--o{ bionic_customers : type
+  coupons ||--o{ coupon_redemptions : used
+  users ||--o| invite_codes : owns
+  invite_codes ||--o{ invite_redemptions : used
+  users ||--o{ token_lots : earns
+```
+
+Data direction rule (FR-BNC-03, BR-09): these tables hold shop-side facts coming IN (tier, type). No table in this module stores a health record, and no API under the Perks module reads M02 to M07 clinical tables; an architecture test enforces it.
+
+### `bionic_customers` · Sensitive: P · Retention: `retention.perks.years`
+Columns: shop_customer_ref text NOT NULL UNIQUE, phone_hash bytea NOT NULL, perk_tier_key text NOT NULL, customer_type_key text NOT NULL, is_sample boolean NOT NULL, imported_at timestamptz NOT NULL. Index (phone_hash) (Q: link by phone).
+
+### `bionic_links` · Sensitive: P · Retention: `retention.perks.years`
+FR-BNC-01. Columns: user_id uuid NOT NULL FK users RESTRICT, bionic_customer_id uuid NOT NULL FK bionic_customers RESTRICT, consent_record_id uuid NOT NULL FK consent_records RESTRICT, linked_at timestamptz NOT NULL, unlinked_at timestamptz NULL. UNIQUE (user_id) WHERE unlinked_at IS NULL; UNIQUE (bionic_customer_id) WHERE unlinked_at IS NULL.
+
+### `perk_tiers` · Sensitive: - · Retention: -
+FR-BNC-02. Columns: key text NOT NULL UNIQUE, name_en, name_bn text NOT NULL, discount_bp integer NOT NULL CHECK (discount_bp BETWEEN 0 AND 10000), max_discount_taka bigint NULL, applies_to text[] NOT NULL (purpose types), is_active boolean NOT NULL. Changes logged in `audit_logs`.
+
+### `customer_types` · Sensitive: - · Retention: -
+FR-BNC-06. Columns: key text NOT NULL UNIQUE, name_en, name_bn text NOT NULL, token_earn_bp integer NOT NULL CHECK (token_earn_bp BETWEEN 0 AND 10000) (tokens per 100 taka spent, as basis points), is_default boolean NOT NULL, rules jsonb NOT NULL default '{}' (how a customer falls into the type). UNIQUE (is_default) WHERE is_default.
+
+### `coupons` · Sensitive: M · Retention: `retention.finance.years`
+FR-BNC-04. Columns: code citext NOT NULL UNIQUE, kind text NOT NULL CHECK IN ('percent','fixed'), value_bp integer NULL, value_taka bigint NULL, CHECK ((kind = 'percent' AND value_bp BETWEEN 1 AND 10000 AND value_taka IS NULL) OR (kind = 'fixed' AND value_taka > 0 AND value_bp IS NULL)), max_discount_taka bigint NULL, min_spend_taka bigint NOT NULL default 0, applies_to text[] NOT NULL, valid_from, valid_to timestamptz NOT NULL CHECK (valid_to > valid_from), max_uses integer NULL, max_uses_per_user integer NOT NULL default 1, is_active boolean NOT NULL, created_by uuid NOT NULL.
+
+### `coupon_redemptions` · Sensitive: M · Retention: coupons
+Columns: coupon_id uuid NOT NULL FK coupons RESTRICT, user_id uuid NOT NULL FK users, checkout_id uuid NOT NULL FK checkouts, discount_taka bigint NOT NULL CHECK > 0, redeemed_at timestamptz NOT NULL, reversed_at timestamptz NULL. UNIQUE (coupon_id, checkout_id). Use counts checked under a row lock on the coupon. Index (coupon_id, user_id) (Q: per-user use limit, fraud scan).
+
+### `invite_codes` · Sensitive: P · Retention: -
+FR-BNC-05. Columns: user_id uuid NOT NULL FK users UNIQUE, code text NOT NULL UNIQUE.
+
+### `invite_redemptions` · Sensitive: M · Retention: `retention.finance.years`
+Columns: invite_code_id uuid NOT NULL FK invite_codes RESTRICT, invitee_user_id uuid NOT NULL FK users UNIQUE (one inviter per new user), qualified_at timestamptz NULL (first paid purchase), reward_entry_id uuid NULL FK journal_entries, CHECK (invitee_user_id is not the code owner: enforced in the Action).
+
+### `token_lots` · Sensitive: M · Retention: `retention.finance.years`
+FR-BNC-06. Columns: user_id uuid NOT NULL FK users, earned_entry_id uuid NOT NULL FK journal_entries UNIQUE, amount bigint NOT NULL CHECK (amount > 0), remaining bigint NOT NULL CHECK (remaining BETWEEN 0 AND amount), expires_at timestamptz NOT NULL. Index (user_id, expires_at) WHERE remaining > 0 (Q: FIFO spend, expiry job). Sum of `remaining` per user = that user's T2000 balance (nightly check).
+
+## 16. Module M15 Website and apps
+
+### `app_versions` · Sensitive: - · Retention: -
+FR-WEB-05, FR-WEB-08. Columns: app text NOT NULL CHECK IN ('patient_app','doctor_app'), platform text NOT NULL CHECK IN ('android','ios'), latest_version text NOT NULL, min_supported_version text NOT NULL, store_url text NULL, notes_en, notes_bn text NULL. UNIQUE (app, platform). Apps call it at start; below the minimum shows "please update".
+
+Website pages, blog and legal pages use `cms_entries` (M11). Patient web booking and calls (FR-WEB-04) use the same M04/M05 tables as the app. Low-data mode and large text are user columns (`users.low_data_mode`, `users.large_text`) plus settings.
+
+Laravel framework tables (not counted below, not designed here): `jobs`/`failed_jobs`, `job_batches`, `cache`, `cache_locks`, `sessions` (web), the API token table of the chosen auth package (with `device_session_id`, see `device_sessions`), `migrations`.
+
+## 17. FR to tables (all 165)
+
+"no data" = the FR is met by code, configuration or the device, with no table of its own.
+
+| FR | Tables |
+|---|---|
+| FR-FND-01 | roles, permissions, role_permissions, user_roles |
+| FR-FND-02 | audit_logs, audit_seals |
+| FR-FND-03 | files (encryption, wrapped_data_key), every `*_enc` column, `*_hash` blind indexes |
+| FR-FND-04 | user_two_factor, users.two_factor_required, settings (`two_step.roles_may_disable`), audit_logs |
+| FR-FND-05 | otp_codes (plus Redis counters) |
+| FR-FND-06 | backup_runs |
+| FR-FND-07 | service_checks |
+| FR-FND-08 | export_jobs (kind fhir_bundle) + FHIR mapping of every clinical table |
+| FR-FND-09 | deletion_logs, settings (`retention.*`), retention columns (recordings.retention_until, etc.) |
+| FR-FND-10 | files (bucket + object key only, no URLs), person_identities |
+| FR-FND-11 | sample_data_runs, `is_sample` columns |
+| FR-FND-12 | fraud_signals, device_sessions, family_members |
+| FR-FND-13 | no data (OpenAPI file); idempotency_keys supports the API |
+| FR-FND-14 | emergency_accesses, access_logs |
+| FR-FND-15 | sample_data_runs, users, user_roles, roles |
+| FR-ACC-01 | users, otp_codes, message_logs |
+| FR-ACC-02 | persons, person_identities, person_allergies, person_conditions, areas |
+| FR-ACC-03 | persons, family_groups, family_members, caregiver_links, access_grants |
+| FR-ACC-04 | caregiver_links, access_grants (scope act_for), audit_logs.acting_for_person_id |
+| FR-ACC-05 | persons (birth_date, own_account_offer_at, own_account_moved_at), family_members, settings |
+| FR-ACC-06 | consent_documents, consent_records |
+| FR-ACC-07 | consent_records (context consult), consults.consent_record_id |
+| FR-ACC-08 | consent_documents, consent_records, users.consent_check_due |
+| FR-ACC-09 | users.locale (strings are translation files: no table) |
+| FR-ACC-10 | privacy_rules, access_grants |
+| FR-ACC-11 | data_rights_requests, export_jobs |
+| FR-ACC-12 | users.pin_hash |
+| FR-ACC-13 | device_sessions, users.pin_hash, otp_codes |
+| FR-ACC-14 | phone_change_requests, otp_codes |
+| FR-ACC-15 | consent_records |
+| FR-ACC-16 | family_groups, family_members, device_sessions |
+| FR-ACC-17 | persons.completeness_pct |
+| FR-DOC-01 | doctors, doctor_qualifications, doctor_credentials, doctor_specialities, files |
+| FR-DOC-02 | doctor_approval_reviews, doctors.status |
+| FR-DOC-03 | doctor_credentials, doctors.is_bookable |
+| FR-DOC-04 | schedule_templates, schedule_exceptions, slots |
+| FR-DOC-05 | duty_shifts, duty_shift_members |
+| FR-DOC-06 | departments, specialities |
+| FR-DOC-07 | doctors, doctor_qualifications, doctor_specialities, fee_schedules, slots |
+| FR-DOC-08 | doctor_credentials (replaces_id), notifications |
+| FR-BKG-01 | doctors, doctor_specialities, slots, fee_schedules |
+| FR-BKG-02 | slots, bookings, checkouts |
+| FR-BKG-03 | queue_entries, duty_shift_members, bookings |
+| FR-BKG-04 | slots, schedule_exceptions, queue_entries.estimated_wait_s |
+| FR-BKG-05 | bookings, booking_status_history, refunds, settings |
+| FR-BKG-06 | scheduled_notifications, notifications |
+| FR-BKG-07 | intake_form_templates, intake_forms |
+| FR-BKG-08 | voice_notes, files |
+| FR-BKG-09 | referrals, consent_records, bookings |
+| FR-BKG-10 | service_orders (kind clinic_visit), partners |
+| FR-BKG-11 | danger_sign_checks, danger_signs, helplines, hospitals, rule_sets |
+| FR-BKG-12 | no_show_records, refunds, journal_entries |
+| FR-BKG-13 | bookings.label, consults.label |
+| FR-BKG-14 | bookings.assisted_by_user_id, consults.assisted_by_user_id |
+| FR-CALL-01 | consults, call_sessions, call_participants |
+| FR-CALL-02 | consults.mode, call_sessions |
+| FR-CALL-03 | call_participants.audio_fallback_seconds, call_quality_stats.video_on |
+| FR-CALL-04 | call_drops, consults.service_outcome, support_tasks, refunds |
+| FR-CALL-05 | device_sessions (push_token_enc, voip_token_enc), notifications |
+| FR-CALL-06 | call_messages.file_id, files |
+| FR-CALL-07 | call_messages |
+| FR-CALL-08 | call_invites, call_participants |
+| FR-CALL-09 | recordings, recording_tracks, recording_access_logs, recording_replays, files |
+| FR-CALL-10 | call_quality_stats, consults.quality_summary |
+| FR-CALL-11 | consult_checklist_items, consults.checklist_done_at |
+| FR-CALL-12 | settings (`ai.indicator`) only |
+| FR-RX-01 | prescriptions, prescription_versions, prescription_items, prescription_tests |
+| FR-RX-02 | prescription_versions (diagnosis check) |
+| FR-RX-03 | rule_sets, medicine_rules, prescription_versions.rule_set_id, prescription_warnings |
+| FR-RX-04 | medicines, medicine_import_batches |
+| FR-RX-05 | medicine_interactions, person_allergies, prescription_warnings |
+| FR-RX-06 | prescription_versions (signed_device_session_id, signature_method, content_hash), prescriptions.qr_token |
+| FR-RX-07 | prescription_versions.pdf_file_id, doctors, files |
+| FR-RX-08 | prescription_versions (amend_reason, cancel_reason, version_no) |
+| FR-RX-09 | service_orders.prescription_version_id, service_order_items |
+| FR-RX-10 | medication_reminders, scheduled_notifications |
+| FR-RX-11 | follow_up_plans, bookings |
+| FR-RX-12 | consults.followup_window_until, doctor_chats (origin report_followup), bookings (kind report_followup) |
+| FR-RX-13 | prescription_shares, consent_records |
+| FR-RX-14 | prescription_versions (optional fields, paper_size), settings |
+| FR-VLT-01 | upload_sessions, files, vault_items |
+| FR-VLT-02 | vault_items |
+| FR-VLT-03 | timeline_entries |
+| FR-VLT-04 | access_grants (scope vault_item, valid_until) |
+| FR-VLT-05 | no data (encrypted cache on the device) |
+| FR-VLT-06 | ai_jobs (kind ocr), ai_drafts (kind ocr_extract), vault_items |
+| FR-VLT-07 | observations |
+| FR-VLT-08 | observations (source wellness) |
+| FR-VLT-09 | critical_value_rules, critical_alerts, observations |
+| FR-PAY-01 | checkouts, checkout_lines, payments, payment_events |
+| FR-PAY-02 | settings (`payments.money_model`), checkouts.money_model, journal_lines |
+| FR-PAY-03 | refunds, journal_entries (reversal) |
+| FR-PAY-04 | ledger_accounts (wallet sub-ledger), journal_lines, ledger_balances |
+| FR-PAY-05 | invoices, invoice_lines |
+| FR-PAY-06 | settlement_imports, settlement_rows |
+| FR-PAY-07 | payout_runs, payout_items |
+| FR-PAY-08 | journal_entries, journal_lines, ledger_balances, checkout_lines (all `*_taka` bigint) |
+| FR-PAY-09 | payments.gateway (bkash, nagad); no extra table |
+| FR-PAY-10 | withdrawal_requests, ledger_balances |
+| FR-NTF-01 | device_sessions, notifications |
+| FR-NTF-02 | notifications |
+| FR-NTF-03 | notification_templates, message_logs |
+| FR-NTF-04 | complaints, complaint_events |
+| FR-NTF-05 | support_threads, support_messages |
+| FR-NTF-06 | reviews |
+| FR-NTF-07 | helplines, rule_sets |
+| FR-NTF-08 | hospitals, areas, rule_sets |
+| FR-DPT-01 | bookings, queue_entries, consults |
+| FR-DPT-02 | access_grants, consults, vault_items, access_logs |
+| FR-DPT-03 | consult_notes, prescriptions, consults.close_kind |
+| FR-DPT-04 | doctor_templates, doctor_favourites |
+| FR-DPT-05 | ledger_balances, journal_lines, payout_items, withdrawal_requests |
+| FR-DPT-06 | doctor_daily_stats |
+| FR-DPT-07 | doctor_chats, doctor_chat_messages |
+| FR-DPT-08 | no data (responsive console) |
+| FR-DPT-09 | booking_interventions, support_tasks, notifications |
+| FR-ADM-01 | daily_metrics, doctor_daily_stats |
+| FR-ADM-02 | setting_definitions, settings, setting_changes |
+| FR-ADM-03 | rule_sets, medicine_rules, danger_signs (+ critical_value_rules, helplines, hospitals) |
+| FR-ADM-04 | areas |
+| FR-ADM-05 | recording_requests, recording_replays |
+| FR-ADM-06 | quality_reviews |
+| FR-ADM-07 | cms_entries, cms_entry_versions |
+| FR-ADM-08 | export_jobs (kind admin_report) |
+| FR-ADM-09 | settings (`brand.*`), files |
+| FR-ADM-10 | incidents, incident_events |
+| FR-AID-01 | ai_jobs, ai_drafts (kind pre_visit_brief), voice_notes, intake_forms |
+| FR-AID-02 | transcript_segments, ai_jobs |
+| FR-AID-03 | ai_live_prompts |
+| FR-AID-04 | ai_drafts, ai_draft_items, consult_notes.ai_draft_id, prescription_versions.ai_draft_id |
+| FR-AID-05 | ai_drafts (kind care_plan), prescription_versions.advice_bn |
+| FR-AID-06 | ai_draft_items (confidence, source_segment_ids), transcript_segments |
+| FR-AID-07 | ai_draft_diffs |
+| FR-AID-08 | ai_vendors, settings (`ai.adapter.*`, `ai.vendor_mode`) |
+| FR-AIP-01 | ai_chat_sessions, ai_chat_messages |
+| FR-AIP-02 | ai_chat_messages (capability doctor_finder), doctors, doctor_specialities |
+| FR-AIP-03 | ai_chat_messages, observations, settings |
+| FR-AIP-04 | ai_chat_messages (refusal_reason dose_change) |
+| FR-AIP-05 | ai_chat_messages.triage_class, danger_sign_checks, danger_signs |
+| FR-AIP-06 | doctor_chats, doctor_chat_messages, ai_chat_messages.doctor_chat_id |
+| FR-AIP-07 | settings (capability switches `helper.*`, `doctor.*`, `vault.ocr`), setting_changes |
+| FR-SVC-01 | partners, partner_services, service_orders, service_order_items |
+| FR-SVC-02 | vault_items.service_order_id, service_orders |
+| FR-SVC-03 | service_orders (consent check), consent_records, prescription_shares |
+| FR-SVC-04 | service_orders (kind nursing, physio) |
+| FR-SVC-05 | partners, areas |
+| FR-SVC-06 | packages, package_purchases, entitlement_usages |
+| FR-SVC-07 | plans, corporate_accounts, plan_subscriptions, plan_members, entitlement_usages |
+| FR-SVC-08 | insurance_claims |
+| FR-SVC-09 | partners, partner_users, user_roles (scope partner) |
+| FR-SVC-10 | service_orders, service_order_events |
+| FR-BNC-01 | bionic_customers, bionic_links, consent_records |
+| FR-BNC-02 | perk_tiers, checkouts.perk_discount_taka, checkout_lines |
+| FR-BNC-03 | no data (architecture rule + test: no Perks API reads clinical tables) |
+| FR-BNC-04 | coupons, coupon_redemptions |
+| FR-BNC-05 | invite_codes, invite_redemptions, journal_entries |
+| FR-BNC-06 | customer_types, token_lots, ledger_accounts (book reward_tokens), journal_entries, journal_lines |
+| FR-WEB-01 | cms_entries, cms_entry_versions |
+| FR-WEB-02 | cms_entries (kind post) |
+| FR-WEB-03 | cms_entries.is_legal_draft |
+| FR-WEB-04 | bookings, consults, call_sessions (same tables as the app) |
+| FR-WEB-05 | app_versions |
+| FR-WEB-06 | users.low_data_mode, settings (`low_data.*`) |
+| FR-WEB-07 | users.large_text |
+| FR-WEB-08 | app_versions, users.kind, user_roles |
+
+Coverage: 165 of 165 FRs listed; 5 are "no data" or settings-only by nature (FR-FND-13, FR-VLT-05, FR-DPT-08, FR-BNC-03, FR-CALL-12).
+
+## 18. Growth path (rows)
+
+Baseline B = 100 consults a day (pilot assumption, 01 section 12). Rows per year; "10x" and "100x" scale consults per day.
+
+| Table | Rows / year at B | at 10x | at 100x | Plan |
+|---|---|---|---|---|
+| audit_logs | ~3 M (about 60 per consult + account and staff actions) | ~30 M | ~300 M | PARTITIONED monthly from day one; BRIN on time; drop by partition after retention |
+| access_logs | ~1 M | ~10 M | ~100 M | PARTITIONED monthly |
+| transcript_segments | ~7 M (about 200 per consult) | ~73 M | ~730 M | PARTITIONED monthly; at 100x move closed consults' transcripts to object storage as one encrypted JSON per consult, keep only the last 3 months in PostgreSQL |
+| call_quality_stats | ~1.1 M (per minute per participant) | ~11 M | ~110 M | PARTITIONED monthly; retention 180 days |
+| notifications | ~0.5 M | ~5 M | ~50 M | PARTITIONED monthly; retention 365 days |
+| message_logs | ~0.3 M | ~3 M | ~30 M | PARTITIONED monthly; retention 180 days |
+| slots | ~0.22 M (20 doctors) | ~2.2 M | ~22 M | delete unbooked past slots after 90 days; generate only 14 days ahead |
+| journal_lines | ~0.25 M | ~2.5 M | ~25 M | fine to 10x; at 100x partition by year (PK (id, occurred_at) needs the entry time copied to the line) |
+| bookings, consults, prescriptions | ~40 k each | ~400 k | ~4 M | plain tables with the named indexes; no partition needed |
+| vault_items, files | ~0.1 M | ~1 M | ~10 M | plain; object storage carries the bytes |
+| recording_tracks | ~0.15 M | ~1.5 M | ~15 M | plain; bytes in object storage (storage maths in 01 section 12) |
+| ai_jobs | ~0.3 M | ~3 M | ~30 M | retention 90 days for job rows (drafts stay with the record) |
+
+Archive rule: nothing clinical is archived to another store before its retention ends except transcripts at 100x (still encrypted, still readable through the same Policy). Reports at 10x and above read from a replica.
+
+## 19. Table count
+
+Domain tables designed in this file: 166 (counted by script over the table headings; M01 20, M02 13, M03 12, M04 9, M05 12, M06 12, M07 6, M08 17, M09 13, M10 7, M11 12, M12 9, M13 14, M14 9, M15 1), plus the view `consent_current` and the Laravel framework tables (not counted).

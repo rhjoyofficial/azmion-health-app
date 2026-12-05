@@ -83,3 +83,11 @@ Every data screen is drawn in its full state; every list/data screen also gets e
 - Figma has only the 11 pages above; no leftover v0.1 frames; every photo credited.
 - Red-team findings fixed or listed as concerns with an owner.
 - Joy gets `SPEC-REVIEW-0001.html` and gives "accept spec". No code before that.
+
+## 9. Lead decisions on the screen gaps (G1-G20 in spec/06-screens.md section 9), 5 Dec
+- G1 patient: phone code, then second step = account PIN or biometric (same PIN as app lock); two-step off = phone code only. G2 doctors/staff: phone code + authenticator (TOTP) or PIN. G3 forgotten PIN = phone code, then new PIN. As drawn.
+- G4 withdrawing tick 1 = account close/deletion request; tick 2 free. G5 instant GP: pay before queue; auto refund after the max wait (setting). G6 doctor-reviewed chat fee = setting (may be 0). G7 extra settings go to spec/08.
+- G8/G9 health worker + partner portal = menus inside the admin web app, phone-width responsive. G10 patient web = booking, queue, calls, consults, vault, prescriptions, account, notifications (AI helper, services, perks app-only) -> listed for Joy as a concern.
+- G11 lost-SIM number move = operations support check. G12 last adult cannot leave while dependants remain. G13 doctor feedback = internal note about consult/service, after admin approval -> Joy concern. G14 one ratings switch. G15 dependant recording replay = its family adults within 7 days.
+- G16 DECIDED (security default, proposed CR-03 for Joy): the doctor app gets the same app lock (PIN/biometric); draw the 2 extra DA screens (DA-53 App lock, DA-54 Set/reset PIN).
+- G17 receipt every payment; invoice for packages, plans, service orders. G18 PDF labels bilingual EN/BN, drug names CAPITALS, advice Bangla. G19 B-list behaviour from rule data (warn or refuse + reason). G20 emergency help everywhere; only booking stops outside coverage.
