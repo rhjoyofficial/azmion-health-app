@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review: Intent: Azmion health app (working name BioHealth): build every feature on test data</title>
+<style>
+:root { --ink:#1b2430; --muted:#5b6675; --line:#dde3ea; --brand:#0E7C74; --bg:#f6f8fa; --warn:#9A6B00; }
+* { box-sizing:border-box; }
+body { margin:0; font:15px/1.55 Inter, "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+.wrap { max-width:880px; margin:0 auto; padding:28px 18px 120px; }
+.top { background:#fff; border:1px solid var(--line); border-radius:14px; padding:22px 24px; }
+.chip { display:inline-block; background:#e6f3f2; color:var(--brand); font-weight:600; font-size:12px; padding:3px 10px; border-radius:99px; margin-right:6px; }
+h1 { font-size:22px; margin:10px 0 6px; }
+.top ul { margin:6px 0 0; padding-left:18px; color:var(--muted); font-size:13.5px; }
+.how { margin-top:14px; font-size:13.5px; background:#fff8e6; border:1px solid #f0dfb0; border-radius:10px; padding:10px 14px; }
+section { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 22px; margin-top:14px; }
+h2 { font-size:16px; margin:0 0 8px; color:var(--brand); }
+.body p, .body li { margin:4px 0; }
+.opts { display:flex; gap:18px; margin-top:10px; font-size:14px; flex-wrap:wrap; }
+.opts label { cursor:pointer; }
+textarea { width:100%; min-height:44px; margin-top:8px; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; font-size:14px; resize:vertical; }
+.q { border-top:1px solid var(--line); padding:14px 0 6px; }
+.q:first-of-type { border-top:0; padding-top:4px; }
+.qh { font-weight:600; }
+.qn { display:inline-block; min-width:30px; color:var(--brand); }
+.meta { color:var(--muted); font-size:13px; margin-top:2px; }
+.def { margin-top:6px; font-size:14px; }
+.mods { margin:6px 0 0; font-size:13.5px; color:var(--muted); columns:2; }
+.small { color:var(--muted); font-size:13px; }
+.final { border:2px solid var(--brand); }
+.bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line); padding:12px 18px; display:flex; gap:12px; justify-content:center; align-items:center; }
+button { background:var(--brand); color:#fff; border:0; border-radius:10px; padding:11px 22px; font:inherit; font-weight:600; cursor:pointer; }
+#status { color:var(--muted); font-size:13px; }
+</style></head><body><div class="wrap">
+<div class="top">
+  <span class="chip">SDLC: T2, Stage 1 Plan</span><span class="chip">Gate: accept intent</span>
+  <h1>Intent: Azmion health app (working name BioHealth): build every feature on test data</h1>
+  <div class="small"><ul>
+<li>Change folder: <code>sdlc/0001-health-app-build/</code> · Tier: T2 (health data, money, logins) · Stage: 1b Plan (requirements ACCEPTED 5 Dec) · Product owner: Joy</li>
+<li>Originator: Azmion / Bor de Guna management, through Joy · chat + his notes 3 Dec 2026, direction changed 5 Dec 2026</li>
+<li>Written by: Claude, from Joy's words (notes, 54 answers of 3 Dec, chat of 5 Dec)</li>
+<li>Status: draft</li>
+</ul></div>
+  <div class="how"><b>How to review:</b> read each part, mark OK or Change, answer the 7 questions, then choose your gate decision at the bottom and press <b>Save my answers</b>. Your typing is kept in this browser if you close the page. Then tell me <b>"intent review saved"</b>.</div>
+</div>
+
+<section data-id="s0">
+  <h2>Problem</h2>
+  <div class="body"><p>Patients in Bangladesh (first area Barguna) cannot reliably see a doctor online. The local apps' top complaints (research R3) are: paid and the doctor never came, slow refunds, dropped calls, upload limits, unreachable support. The company wants its own telemedicine product: video/audio consults, e-prescription, a family health record, services, Bionic perks and two AIs (a doctor co-pilot and a patient helper). Nothing is built yet. Today 15+ planning files overlap and none is the single record.</p></div>
+  <div class="opts">
+    <label><input type="radio" name="s0" value="ok"> OK</label>
+    <label><input type="radio" name="s0" value="change"> Change</label>
+  </div>
+  <textarea name="s0_note" placeholder="What to change (optional)"></textarea>
+</section>
+<section data-id="s1">
+  <h2>Proposed outcome</h2>
+  <div class="body"><p>Joy, 5 Dec: "1st priority with all features build it, then test it, when all complete then we will be concern about where to deploy, where to keep, how to." Done = the website, doctor console, admin, the patient Android app and the separate doctor Android app (iPhone once a Mac exists) run every accepted feature end to end on TEST data, each one tested and shown in a demo.</p></div>
+  <div class="opts">
+    <label><input type="radio" name="s1" value="ok"> OK</label>
+    <label><input type="radio" name="s1" value="change"> Change</label>
+  </div>
+  <textarea name="s1_note" placeholder="What to change (optional)"></textarea>
+</section>
+<section data-id="s2">
+  <h2>Affected users and systems</h2>
+  <div class="body"><ul>
+<li>Users / roles: patient, family member / dependant, caregiver, doctor, duty doctor, health worker, admin, approver (Dr. Chowdhury Md Moin); sample pharmacy, lab, nursing and Bionic shop.</li>
+<li>Systems: all new. Laravel + PostgreSQL, React via Inertia, Flutter, LiveKit, a small Python AI service, SSLCommerz sandbox, Figma ZwupI8SFRsgTUa8nXdtSSp.</li>
+</ul></div>
+  <div class="opts">
+    <label><input type="radio" name="s2" value="ok"> OK</label>
+    <label><input type="radio" name="s2" value="change"> Change</label>
+  </div>
+  <textarea name="s2_note" placeholder="What to change (optional)"></textarea>
+</section>
+<section data-id="s3">
+  <h2>Constraints</h2>
+  <div class="body"><ul>
+<li>D1 (authority): AI listens silently, consent at registration only; in-call indicator = a switch, off by default.</li>
+<li>Every AI capability has its own switch. The legal shape (BMDC 7.4) is the company's choice; the system allows either.</li>
+<li>Stack fixed by his J1/J2. Every business value is an admin setting (K2 rule). I never decide legal or price questions.</li>
+<li>Test data only: sample medicines, sample danger signs, BMDC numbers marked "Sample". Bangla + English, Latin digits.</li>
+<li>Health data never feeds marketing; no ad pixels. Joy runs every deploy; I never type secrets.</li>
+</ul></div>
+  <div class="opts">
+    <label><input type="radio" name="s3" value="ok"> OK</label>
+    <label><input type="radio" name="s3" value="change"> Change</label>
+  </div>
+  <textarea name="s3_note" placeholder="What to change (optional)"></textarea>
+</section>
+<section data-id="s4">
+  <h2>Success measure</h2>
+  <div class="body"><p>Every kept feature has a passing test and a demo. One full journey (sign up &gt; book &gt; call &gt; prescription &gt; record &gt; sandbox payment &gt; reminder) works on a real Android phone and in a browser. Every module closes with a fresh-context verifier report and 0 open Important findings.</p></div>
+  <div class="opts">
+    <label><input type="radio" name="s4" value="ok"> OK</label>
+    <label><input type="radio" name="s4" value="change"> Change</label>
+  </div>
+  <textarea name="s4_note" placeholder="What to change (optional)"></textarea>
+</section>
+<section data-id="s5">
+  <h2>Out of scope</h2>
+  <div class="body"><p>Deployment and hosting, the Bangladesh server, real doctors and patients, licences and legal, store accounts, prices, the final name, publishing the case study. (Parked by his 5 Dec word; files kept.)</p></div>
+  <div class="opts">
+    <label><input type="radio" name="s5" value="ok"> OK</label>
+    <label><input type="radio" name="s5" value="change"> Change</label>
+  </div>
+  <textarea name="s5_note" placeholder="What to change (optional)"></textarea>
+</section>
+<section data-id="s6">
+  <h2>Risks seen now</h2>
+  <div class="body"><ol>
+<li>About 160 features before any real use = months without user feedback. Fix: a demo per module; he may cut at any module gate.</li>
+<li>Live Bangla speech-to-text may be too weak for the doctor AI. Fix: after-call drafts first; acted test calls early.</li>
+<li>A later legal answer (BMDC 7.4, data law 2026, DGDA) may force AI or pharmacy changes. Fix: switches and settings, not hard-coded rules.</li>
+</ol></div>
+  <div class="opts">
+    <label><input type="radio" name="s6" value="ok"> OK</label>
+    <label><input type="radio" name="s6" value="change"> Change</label>
+  </div>
+  <textarea name="s6_note" placeholder="What to change (optional)"></textarea>
+</section>
+<section data-id="s7">
+  <h2>Assumptions</h2>
+  <div class="body"><ul>
+<li>ASSUMPTION: no link to the live ERP or live shops; a sample shop stands in. If wrong: an integration module is added.</li>
+<li>ASSUMPTION: testing on a real Android phone over USB (no emulator: BIOS virtualization off). If wrong: an emulator is added after he enables it.</li>
+</ul></div>
+  <div class="opts">
+    <label><input type="radio" name="s7" value="ok"> OK</label>
+    <label><input type="radio" name="s7" value="change"> Change</label>
+  </div>
+  <textarea name="s7_note" placeholder="What to change (optional)"></textarea>
+</section><section><h2>Open questions</h2>
+<div class="q" data-id="q1">
+  <div class="qh"><span class="qn">Q1</span> The 3 Dec answer A5 promised &quot;phase 1 with some features ... under this month&quot;. Does &quot;all features first&quot; replace it?</div>
+  <div class="meta">Who answers: Joy (+ Dr. Moin)</div>
+  <div class="def"><b>Default:</b> yes, no December release, module demos instead.</div>
+  <div class="opts">
+    <label><input type="radio" name="q1" value="default"> Use the default</label>
+    <label><input type="radio" name="q1" value="change"> Change</label>
+    <label><input type="radio" name="q1" value="later"> Later</label>
+  </div>
+  <textarea name="q1_note" placeholder="Your words (needed if you choose Change)"></textarea>
+</div>
+<div class="q" data-id="q2">
+  <div class="qh"><span class="qn">Q2</span> Must Dr. Moin OK this intent, or only the spec? · Joy · default: Joy&#x27;s OK is enough for test-data building; Dr. Moin sees the spec.</div>
+  <div class="meta">Who answers: </div>
+  <div class="def"><b>Default:</b> </div>
+  <div class="opts">
+    <label><input type="radio" name="q2" value="default"> Use the default</label>
+    <label><input type="radio" name="q2" value="change"> Change</label>
+    <label><input type="radio" name="q2" value="later"> Later</label>
+  </div>
+  <textarea name="q2_note" placeholder="Your words (needed if you choose Change)"></textarea>
+</div>
+<div class="q" data-id="q3">
+  <div class="qh"><span class="qn">Q3</span> Who writes the code? · Joy · default: Claude writes the backend, web, doctor console and admin; Alhaz writes Flutter (patient app + doctor app, one shared codebase); Rahul reviews design; Joy accepts every module.</div>
+  <div class="meta">Who answers: </div>
+  <div class="def"><b>Default:</b> </div>
+  <div class="opts">
+    <label><input type="radio" name="q3" value="default"> Use the default</label>
+    <label><input type="radio" name="q3" value="change"> Change</label>
+    <label><input type="radio" name="q3" value="later"> Later</label>
+  </div>
+  <textarea name="q3_note" placeholder="Your words (needed if you choose Change)"></textarea>
+</div>
+<div class="q" data-id="q4">
+  <div class="qh"><span class="qn">Q4</span> Module order? · Joy · default: 15 modules, foundation first and public website last (list in the review form).</div>
+  <div class="meta">Who answers: </div>
+  <div class="def"><b>Default:</b> </div><ol class='mods'><li>Foundation, logins and roles</li><li>Sign-up, family and consent</li><li>Doctors and schedules</li><li>Booking (with danger-sign screen)</li><li>Video and audio calls</li><li>Prescription with rules</li><li>Health record vault</li><li>Payments (sandbox)</li><li>Notifications and reminders</li><li>Doctor portal</li><li>Admin and settings</li><li>The two AIs (test AI)</li><li>Services: pharmacy, lab, nursing, packages</li><li>Bionic perks (sample shop)</li><li>Public website</li></ol>
+  <div class="opts">
+    <label><input type="radio" name="q4" value="default"> Use the default</label>
+    <label><input type="radio" name="q4" value="change"> Change</label>
+    <label><input type="radio" name="q4" value="later"> Later</label>
+  </div>
+  <textarea name="q4_note" placeholder="Your words (needed if you choose Change)"></textarea>
+</div>
+<div class="q" data-id="q5">
+  <div class="qh"><span class="qn">Q5</span> Code home: a local `git init` in this project folder now (no remote), with a private repo later when he names the owner account? · Joy · default: yes.</div>
+  <div class="meta">Who answers: </div>
+  <div class="def"><b>Default:</b> </div>
+  <div class="opts">
+    <label><input type="radio" name="q5" value="default"> Use the default</label>
+    <label><input type="radio" name="q5" value="change"> Change</label>
+    <label><input type="radio" name="q5" value="later"> Later</label>
+  </div>
+  <textarea name="q5_note" placeholder="Your words (needed if you choose Change)"></textarea>
+</div>
+<div class="q" data-id="q6">
+  <div class="qh"><span class="qn">Q6</span> Where does it run while we build? · Joy · default: only this PC; phones on the same Wi-Fi.</div>
+  <div class="meta">Who answers: </div>
+  <div class="def"><b>Default:</b> </div>
+  <div class="opts">
+    <label><input type="radio" name="q6" value="default"> Use the default</label>
+    <label><input type="radio" name="q6" value="change"> Change</label>
+    <label><input type="radio" name="q6" value="later"> Later</label>
+  </div>
+  <textarea name="q6_note" placeholder="Your words (needed if you choose Change)"></textarea>
+</div>
+<div class="q" data-id="q7">
+  <div class="qh"><span class="qn">Q7</span> The 162 features (keep / drop / change) and P1-P21? · CLOSED: requirements.md accepted 5 Dec with his changes (165 FR, DR-01 to DR-25 all decided).</div>
+  <div class="meta">Who answers: </div>
+  <div class="def"><b>Default:</b> </div>
+  <div class="opts">
+    <label><input type="radio" name="q7" value="default"> Use the default</label>
+    <label><input type="radio" name="q7" value="change"> Change</label>
+    <label><input type="radio" name="q7" value="later"> Later</label>
+  </div>
+  <textarea name="q7_note" placeholder="Your words (needed if you choose Change)"></textarea>
+</div><p class="small">These replace W1-W6 of the 5 Dec build form. Requirements were accepted 5 Dec 14:07, so this intent is now up for review.</p></section>
+<section class="final" data-id="gate">
+  <h2>Your gate decision</h2>
+  <div class="opts">
+    <label><input type="radio" name="gate" value="accept"> Accept intent (Stage 2 Design can start)</label>
+    <label><input type="radio" name="gate" value="accept_with_changes"> Accept with the changes I wrote</label>
+    <label><input type="radio" name="gate" value="redo"> Rewrite and show me again</label>
+  </div>
+  <textarea name="gate_note" placeholder="Anything else"></textarea>
+</section>
+</div>
+<div class="bar"><button id="save">Save my answers</button><span id="status"></span></div>
+<script>
+const KEY = 'health-app-intent-0001-review';
+const fields = () => document.querySelectorAll('input[type=radio], textarea');
+function collect() {
+  const d = {};
+  fields().forEach(f => { if (f.type === 'radio') { if (f.checked) d[f.name] = f.value; } else if (f.value.trim()) d[f.name] = f.value; });
+  return d;
+}
+function keep() { localStorage.setItem(KEY, JSON.stringify(collect())); document.getElementById('status').textContent = 'Kept in this browser'; }
+const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+fields().forEach(f => {
+  if (f.type === 'radio') { if (saved[f.name] === f.value) f.checked = true; } else if (saved[f.name]) f.value = saved[f.name];
+  f.addEventListener('input', keep); f.addEventListener('change', keep);
+});
+document.getElementById('save').onclick = () => {
+  const d = collect(); d._form = KEY; d._saved_at = new Date().toISOString();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], {type:'application/json'}));
+  a.download = 'health-app-intent-0001-review.json'; a.click();
+  document.getElementById('status').textContent = 'Saved as ' + 'health-app-intent-0001-review.json' + ' in Downloads. Now tell Claude: "intent review saved"';
+};
+</script></body></html>

@@ -1,0 +1,366 @@
+# Requirements: Azmion health app (working name BioHealth), full feature build on test data
+
+- Change folder: `sdlc/0001-health-app-build/` · Tier: T2 · Stage: 1a Requirement analysis · Product owner: Joy
+- Sources read (nothing below is asked again where a source answers it): `00-SOURCE-INPUT-2026-12-03.md` (his notes), `ANSWERS-2026-12-03.md` (54 answers, ids A1-K2), decisions D1 + D2, research R1-R5 (BMDC 2020 guideline read directly), audit 4 Dec (61 findings), Figma v0.1 (ZwupI8SFRsgTUa8nXdtSSp), feature list (F1-F144 + audit-added A1-A18), build form defaults P1-P21 and K1-K6 (5 Dec), his 5 Dec direction.
+- Source tags used below: `F12` = feature 12, `A3` = audit-added feature 3, `ans E1` = his 3 Dec answer, `D1` = locked decision, `BMDC 7.4` = guideline section, `P8` = build-form question, `DR-05` = decision in section 10, `JR mm04` = Joy's review note of 5 Dec on that section (form `health-app-requirements-0001-review.json`, saved 14:07 Dhaka).
+- Status: ACCEPTED with changes, 5 Dec 2026 (gate below). His review changes are applied in place and listed in section 12a.
+
+## 1. Purpose and scope
+A telemedicine system for Bangladesh (first area Barguna) run by Azmion: patients and families book and hold video/audio consultations with registered doctors, receive signed e-prescriptions, keep a family health record, use services (lab, medicine, nursing, packages) and Bionic / Bor de Guna perks; doctors get an AI co-pilot, patients an AI helper. This change builds EVERY feature below on test data and tests it. Deployment, real users, legal and prices are out of scope (section 11).
+Apps: patient app and a SEPARATE doctor app (DR-16), each for Android and iPhone (CR-01), both from one Flutter codebase with shared packages, website (public + patient web), doctor console (web, also works on a phone browser), admin panel (web), AI service, call server.
+
+## 2. Roles and permissions
+| Role | Who | May |
+|---|---|---|
+| Patient (account holder) | registered adult | own profile, family profiles, booking, calls, vault, payments, AI helper, complaints, data rights |
+| Family adult | each adult of a family group, own login (FR-ACC-16) | own profile; co-manage the family's dependant profiles |
+| Dependant profile | child (under 16, setting) or permitting adult inside a family | no login; acted for by the family adults |
+| Caregiver (linked adult) | registered user linked to a patient | act for the patient within the sharing the patient chose (F4, P1) |
+| Doctor | registered, BMDC no. verified, approved | own schedule, queue, consults, prescriptions, history of own patients, templates, earnings |
+| Duty doctor | doctor on the roster for a shift | instant GP queue, doctor-reviewed chats, "send to duty doctor" cases, critical value alerts |
+| Duty supervisor | senior doctor per shift (A17) | oversee the shift queue, reassign, clinical incident entry |
+| Health worker | assisted-consult staff (P18) | book and join for a patient, recorded as assisted |
+| Partner user | lab, pharmacy, nursing, clinic staff | see and update only orders sent to their partner |
+| Operations staff | Azmion support | complaints, support chat, recording requests, doctor approval (if granted) |
+| Finance staff | Azmion finance | reconciliation, refunds, doctor payouts, reports |
+| Content editor | Azmion marketing | website CMS, blog, message templates (never patient data) |
+| Medical lead | Dr. Newton or named doctor | medicine rule data, danger-sign list, AI rule text, quality review |
+| Admin (super) | Joy / named admin | everything incl. roles, settings, AI settings, brand |
+| Approver (read) | management (Dr. Moin) | dashboards and reports, read only |
+
+Rules: permissions are checked at the server on every action and every record (no ID guessing); a doctor sees a patient's record only for a consult with that patient, a share the patient gave, or an emergency access with a reason (A16); content editors and marketing never see health data (F83); every role is a configurable permission set (F106).
+
+## 3. Functional requirements
+Priority: M = Must for this build, S = Should, C = Could (built behind a switch, may slip). Every item is built on test data.
+
+### M01 Foundation and security
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-FND-01 | have one role-and-permission model used by every app and API | M | F106 | a role without a permission gets 403 on API and UI for 10 sampled actions |
+| FR-FND-02 | write an audit log entry for every create/change/delete of health, money, consent and role data (who, when, what, before/after) | M | F131 | each sampled action appears in the audit log with before/after |
+| FR-FND-03 | encrypt data in transit (HTTPS/WSS/SRTP) and sensitive fields and files at rest | M | F129 | packet capture shows no plain text; DB column holds ciphertext |
+| FR-FND-04 | turn two-step login ON by default for every user of every role; a user may turn it off for their own account (setting "roles that may turn it off", default = all roles, JR mm01); turning off and on is logged | M | F130, JR mm01 | a new user of each role gets the second step; turning it off needs the current second step and leaves an audit row |
+| FR-FND-05 | rate-limit logins, OTP sends, forms and public APIs | M | F137 | the 6th OTP request in the window is refused with a clear message |
+| FR-FND-06 | back up the database and files on a schedule and prove a restore | M | F135 | restore of last backup into a scratch DB matches row counts |
+| FR-FND-07 | monitor uptime of web, API, call server and AI service | S | F136 | stopping a service raises an alert within 5 minutes |
+| FR-FND-08 | keep records in FHIR-shaped structures (patient, encounter, observation, medication request, document) | M | F138, ans J1 | export of one consult validates against the FHIR R4 shape used |
+| FR-FND-09 | delete data automatically when its retention setting expires, with a deletion log | M | F134, ans E1 | a record past retention (test clock) is gone and the log shows it |
+| FR-FND-10 | keep all data and files movable to a Bangladesh server by configuration only | M | F133, ans F3 | storage and DB endpoints change in config with no code change |
+| FR-FND-11 | run in a sample data mode that seeds and resets the full test data set | M | F144 | one command seeds; one resets |
+| FR-FND-12 | detect fraud signals: many accounts per device, repeated refunds, coupon abuse; accounts of one family group sharing a phone (FR-ACC-16) are NOT a fraud signal | S | F124, JR mm01 | seeded abuse pattern appears in the fraud queue; 3 family adults on one phone do not |
+| FR-FND-13 | expose one versioned REST API with an OpenAPI description for the apps | M | F139, ans J1 | OpenAPI file validates; the app uses only documented endpoints |
+| FR-FND-14 | give an emergency access path that opens a record only with a written reason, logged and reviewable | M | A16 | access without a reason is refused; with a reason it is logged |
+| FR-FND-15 | in sample data mode, create one ready test login for EVERY role in section 2 (15 roles), listed in the seed file (never in chat) | M | JR gate | after seeding, each role's test login signs in and sees only its own menus |
+
+### M02 Accounts, family and consent
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-ACC-01 | let a patient sign up with phone number and one-time code (in testing the code shows in a log screen) | M | F1, K6 | new number + code creates an account |
+| FR-ACC-02 | hold a patient profile: name, birth date, sex, district/upazila, language, allergies, conditions; optional address and NID number | M | F2, A4, P4 | profile saves; NID optional |
+| FR-ACC-03 | allow dependant profiles inside an account and linked adult accounts with chosen sharing | M | F3, P1 | holder sees only what each profile allows |
+| FR-ACC-04 | let a caregiver act for a patient with an "acting for" bar always visible | M | F4 | every caregiver action is logged as "acting for" |
+| FR-ACC-05 | treat a person under the "own account age" (setting, default 16, DR-05) as a child: guardian books and joins; at that age the profile may move to its own account | M | P5, BMDC 5.2.3, JR DR-05 | a child booking without a guardian is refused; at 16 (test clock) the move is offered |
+| FR-ACC-06 | take sign-up consent in at most TWO ticks (DR-02): tick 1 required = terms, privacy, call recording + AI listening (D1); tick 2 optional = product improvement + offers; each tick saved with its text version; the consent list is data, so it can be split later without code | M | F5, P2, D1, JR DR-02 | consent log holds 1 or 2 rows with versions; sign-up shows no more than 2 ticks |
+| FR-ACC-07 | take a consent for each consultation (BMDC 5.4), recorded with the consult | M | F6 | a call cannot start without the consult consent row |
+| FR-ACC-08 | ask for consent again when a consent text changes, at the next login | M | A9 | version bump forces re-consent |
+| FR-ACC-09 | switch every screen between Bangla and English | M | F7 | all strings come from translation files; no missing key |
+| FR-ACC-10 | give privacy controls: who sees what in family and with doctors | M | F8 | a hidden item is not visible to the linked adult |
+| FR-ACC-11 | give data rights: download my data, ask for correction, ask for deletion (tracked to closure) | M | F9 | export file holds the patient's records; request reaches ops queue |
+| FR-ACC-12 | lock the app with a PIN or fingerprint | M | A1 | app opened from background asks for PIN |
+| FR-ACC-13 | list the devices logged in; a new device needs code + PIN | M | A2 | second phone login shows on the list; can be logged out |
+| FR-ACC-14 | move an account safely to a new phone number | M | A3 | change needs codes on old or support check, logged |
+| FR-ACC-15 | log every consent given or withdrawn | M | F132 | consent history shows each change with time and version |
+| FR-ACC-16 | let a family group hold several adults, each with their OWN login, who all manage the family's dependant profiles (max members per family = setting); several family accounts may be logged in on one phone with a quick account switch | M | F3, JR mm01 | 2 adults of one family both book for the same child; switching accounts on one phone asks the app lock, not a new sign-up |
+| FR-ACC-17 | show a profile completeness percentage from the fields filled; under 100% shows a "complete your profile" prompt | S | JR DR-04 | filling the missing fields moves the bar to 100% and the prompt goes |
+
+### M03 Doctors and schedules
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-DOC-01 | let a doctor register with BMDC number, degrees, speciality, documents | M | F96 | application reaches the approval queue |
+| FR-DOC-02 | approve or reject doctors with a checklist and reason | M | F107 | unapproved doctor cannot be booked |
+| FR-DOC-03 | store credential expiry dates and warn before expiry; block when expired | M | A5 | expired doctor is hidden from booking |
+| FR-DOC-04 | let a doctor set weekly schedules, slot length, breaks, leave | M | F97 | slots appear in the directory |
+| FR-DOC-05 | run a duty roster with shifts, duty doctors and a supervisor | M | F98, A17 | instant queue routes only to rostered duty doctors |
+| FR-DOC-06 | manage departments and specialities | M | F110 | a new speciality shows in search |
+| FR-DOC-07 | show on every doctor profile: name, qualification, BMDC no., speciality, languages, fee, next free time (BMDC 7.2) | M | F11, BMDC 7.2 | all fields visible on profile and in call header |
+| FR-DOC-08 | let a doctor be told "credential due" and upload renewals | S | A5 | upload resets the warning after approval |
+
+### M04 Find and book
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-BKG-01 | list doctors with search and filters (speciality, language, fee, availability, sex) sorted by soonest available | M | F10, F12, P17 | filters combine; default sort = soonest |
+| FR-BKG-02 | book a scheduled consult in a free slot; a slot is never double-booked | M | F13 | two parallel bookings of one slot: one wins, one is refused |
+| FR-BKG-03 | run an instant GP queue to the first free duty doctor, showing the doctor's name and BMDC no. before the call | M | F14, P13, ans C1 | queue assigns; patient sees doctor identity first |
+| FR-BKG-04 | show honest availability: only bookable when a doctor is really on duty; live waiting time | M | F15 | no slot shown for a doctor on leave |
+| FR-BKG-05 | let patients reschedule and cancel under settings rules | M | F16 | rule from settings decides refund |
+| FR-BKG-06 | remind before the consult (push, SMS log, in-app) | M | F17 | reminders at the setting times |
+| FR-BKG-07 | collect a pre-visit symptom form | M | F18 | doctor sees it before the call |
+| FR-BKG-08 | accept a Bangla voice note at intake (record + play; AI summary in M12) | M | F19 | doctor can play the note |
+| FR-BKG-09 | support referral and second opinion between doctors with the patient's consent | S | F20 | referral creates a booking request for the second doctor |
+| FR-BKG-10 | book an in-person follow-up at a partner clinic | C | F21 | booking reaches the partner queue |
+| FR-BKG-11 | show a danger-sign check at the start of booking; emergency number + nearest hospital first, then a duty doctor | M | F68, A12, P6 | a ticked danger sign stops booking and shows the emergency screen |
+| FR-BKG-12 | apply no-show rules for patient and doctor from settings | M | A14 | no-show (test clock) applies the set fee/refund |
+| FR-BKG-13 | label each consult: first, follow-up, BMDC follow-up | M | A8 | label shows on consult and prescription |
+| FR-BKG-14 | let a health worker book and join for a patient as an assisted consult | S | P18 | consult record shows "assisted by" |
+
+### M05 Calls
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-CALL-01 | hold video consults between patient and doctor on app and browser (LiveKit, self-hosted) | M | F30, P20 | two devices connect and see/hear each other |
+| FR-CALL-02 | hold audio-only consults | M | F31 | audio call works with camera off |
+| FR-CALL-03 | fall back to audio automatically when the network is weak | M | F32 | throttled network drops video, keeps audio |
+| FR-CALL-04 | reconnect automatically after a drop; if the doctor drops, hold the slot and offer call-back under settings; after any dropped call the doctor records whether the patient got enough service (yes / no + note), and that answer drives the call-back and refund rules | M | F33, A10, P7, JR DR-07 | network cut of 20 s reconnects; doctor drop path follows settings; "no" opens a call-back or refund, "yes" closes the consult |
+| FR-CALL-05 | ring the phone for an incoming call even when the app is closed | M | F34 | closed app rings on the test phone |
+| FR-CALL-06 | share and view documents during the call | M | F35 | uploaded file opens for both |
+| FR-CALL-07 | text chat during the call, saved to the consult | M | F36 | chat lines saved |
+| FR-CALL-08 | let invited people join only as registered users with a code (no link guests) | M | F37, P3 | link without login is refused |
+| FR-CALL-09 | record the FULL call, start to end, securely on our own server (encrypted, separate audio/video tracks per person; default mode = audio + video, mode per speciality setting); patient replay 7 days, stream only; admin / operations may review any recording for service and call quality, every view logged with a reason (DR-23) | M | F38, ans E1, P8, JR mm05 | recording plays; download blocked; day 8 patient replay refused; an admin quality view leaves a log row with the reason |
+| FR-CALL-10 | measure call quality (bitrate, drops) per consult | S | F39 | quality line stored per consult |
+| FR-CALL-11 | show an in-call checklist to the doctor: say name and degree, confirm patient age and identity, adult present for a child | M | A13 | consult cannot close until checklist done |
+| FR-CALL-12 | show the AI/recording indicator only when the indicator switch is on (default off) | M | F50, D1 | switch on shows indicator; off hides it |
+
+### M06 Prescription
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-RX-01 | build an e-prescription: diagnosis, medicines (name in CAPITALS, dose, route, duration), tests, advice in Bangla | M | F53, F46, BMDC 5.7 | PDF shows all parts, drug names in capitals |
+| FR-RX-02 | refuse to sign without a diagnosis | M | F55, BMDC 5.7.4 | sign without diagnosis is refused |
+| FR-RX-03 | apply medicine rules from versioned rule data: list O any mode, A video only, B follow-up rules, blocked never | M | F54, F109 | a blocked drug cannot be added; an A drug in an audio consult is refused |
+| FR-RX-04 | search a medicine database (sample list now, one import replaces it) | M | F56, P19 | search finds sample brands and generics |
+| FR-RX-05 | warn on interaction and allergy against the patient's record | S | F57 | seeded pair gives a warning |
+| FR-RX-06 | sign from the doctor's logged-in session (no extra PIN, DR-11); on a phone the doctor may add fingerprint / face as an optional quick confirm; add a QR code that verifies the prescription online | M | F58, P11, JR DR-11 | a logged-in doctor signs in one tap; a signed-out session cannot sign; QR page shows "valid" for a real one, "not found" for a fake |
+| FR-RX-07 | produce a prescription PDF with doctor name, BMDC no., contact | M | F59, BMDC 7.2 | PDF fields present |
+| FR-RX-08 | amend or cancel a signed prescription only with a reason, keeping every version | M | A7 | version history shows both |
+| FR-RX-09 | order lab tests from the prescription | M | F60 | order shows in the patient's lab list |
+| FR-RX-10 | create medicine reminders from the prescription | M | F61, ans D4 | reminders at dose times |
+| FR-RX-11 | schedule follow-ups from the prescription | M | F62 | follow-up booking created |
+| FR-RX-12 | allow a free report follow-up window after a consult (days = setting) | M | F63, P14 | report upload in window reaches the doctor free |
+| FR-RX-13 | let the patient choose any pharmacy and consent before a prescription is sent to one | M | BMDC 5.7.5, ans I1 | sending needs a consent tap |
+| FR-RX-14 | keep the prescription flexible and light for busy doctors: only the legal minimum is required (diagnosis, medicines; FR-RX-02/07), everything else optional; the PDF is a clean, well-organised, light design on A4 by default (paper size = setting) and prints only the sections that have content | M | JR mm06 | a prescription with only diagnosis + 1 medicine signs and prints on one A4 page with no empty sections |
+
+### M07 Health record vault
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-VLT-01 | upload reports and images any time with no size worry for the user: a large file is first reduced automatically (image and PDF compression to the setting target), the user sees the reduced preview, confirms, and only then the final upload happens; file types from settings | M | F22, JR mm07 | a 15 MB phone photo is reduced, previewed, confirmed and stored under the target size; a refused type shows a message |
+| FR-VLT-02 | keep a per-person vault of reports, prescriptions, consult notes | M | F23 | items grouped by person |
+| FR-VLT-03 | show a health timeline | M | F24 | timeline in date order |
+| FR-VLT-04 | share chosen items with a doctor, time-limited | M | F28 | doctor sees shared items only in the window |
+| FR-VLT-05 | show recent items offline on the phone | S | F29 | airplane mode still opens last items |
+| FR-VLT-06 | read printed prescriptions by OCR into the vault (AI) | C | F25 | sample photo yields medicines |
+| FR-VLT-07 | track report values over time with the report's own normal range | C | F26, ans D3 | chart of a seeded value |
+| FR-VLT-08 | keep a wellness log (weight, BP, sugar) | C | F27 | entries chart |
+| FR-VLT-09 | alert a duty doctor when an uploaded value is in a danger range (medical lead's list) | S | A11 | seeded critical value raises an alert |
+
+### M08 Payments (sandbox)
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-PAY-01 | take payment through SSLCommerz sandbox (cards, bKash, Nagad inside it) | M | F86, ans G6, K1 | sandbox payment confirms the booking |
+| FR-PAY-02 | support both money models by setting: platform collects and pays doctors, or doctor fee passed through | M | F91, ans G1, P12 | switching the setting changes the ledger lines |
+| FR-PAY-03 | refund automatically when the rules say so, to the original method by default | M | F88 | doctor no-show triggers a sandbox refund |
+| FR-PAY-04 | keep a wallet / credit balance | S | F89 | credit used at checkout |
+| FR-PAY-05 | issue invoices and receipts | M | F90 | PDF receipt per payment |
+| FR-PAY-06 | reconcile gateway reports against payments | M | F112 | mismatch shows in a queue |
+| FR-PAY-07 | calculate and record doctor payouts | M | F113, F103 | payout run lists each doctor's amount |
+| FR-PAY-08 | store all money as integer WHOLE TAKA with a ledger (no poisha, no floats); every fee, percentage or split is rounded to whole taka by one shared rule (half up), so totals always add up | M | NFR rule, JR s4 | ledger sums match payments to the taka; a 7.5% fee on BDT 499 is stored as BDT 37 |
+| FR-PAY-09 | direct bKash / Nagad gateways | C | F87 | built behind a switch on their sandbox if available |
+| FR-PAY-10 | let a doctor withdraw earnings only when the available balance reaches the minimum withdrawal amount (setting), like a freelance marketplace | M | JR mm08 | a withdrawal below the minimum is refused with the amount still needed; at or above it the request reaches finance |
+
+### M09 Notifications, trust and support
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-NTF-01 | send push notifications (FCM) | M | F141, K2 | test phone receives a push |
+| FR-NTF-02 | keep a notification centre in app and web | M | F95 | all sent items listed |
+| FR-NTF-03 | send messages from editable templates (push, SMS log, email log) | M | F120 | template change shows in the next message |
+| FR-NTF-04 | take complaints / grievances with tracking to closure (BMDC 7.5) | M | F93, F116 | complaint gets an id and status |
+| FR-NTF-05 | offer support chat and a call-back request | M | F94 | message reaches the support inbox |
+| FR-NTF-06 | after a consult is closed, let the patient give a rating + comment and the doctor (optional) give feedback about the consult; nothing is published instantly: every review waits in the admin approval queue; public display behind a switch, default OFF (DR-17) | M | F92, P17, JR mm04 | a closed consult offers the review form; an unapproved review is not visible; approved + switch on shows it |
+| FR-NTF-07 | show emergency helplines (list = setting) | M | F71, ans D5 | list shows on the emergency screen |
+| FR-NTF-08 | show the nearest hospitals by upazila (list = setting) | M | A15 | Barguna upazila shows its hospitals |
+
+### M10 Doctor portal
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-DPT-01 | show the doctor's queue: today, instant, follow-ups | M | F99 | queue updates live |
+| FR-DPT-02 | show the patient's history for the consult (only what the doctor may see) | M | F100 | non-shared items hidden |
+| FR-DPT-03 | hold a post-call workspace: notes, prescription, follow-up, sign | M | F47 | consult closes only after sign or "no prescription" |
+| FR-DPT-04 | keep templates and favourite medicines / advice | M | F102 | template fills the prescription |
+| FR-DPT-05 | show earnings and payouts | M | F103 | figures match the payout run |
+| FR-DPT-06 | show the doctor's own performance (consults, times, ratings if on) | S | F104 | numbers match the data |
+| FR-DPT-07 | answer doctor-reviewed chats in an inbox | M | F101, F70 | chat answered in doctor's name |
+| FR-DPT-08 | work in a phone browser for queue, chat and signing (the doctor app FR-WEB-08 is the main phone route) | M | A18, P16 | all three done on a phone screen |
+| FR-DPT-09 | let a doctor in an emergency cancel, pass to another available doctor, or reschedule a booked consult (with a reason); the patient gets a notification at once and a customer-care call task is created to phone the patient | M | JR mm10 | each of the 3 actions notifies the patient and puts a call task in the support queue; a passed consult appears in the new doctor's queue |
+
+### M11 Admin and settings
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-ADM-01 | show an admin dashboard (consults, revenue, queue health, complaints) | M | F105 | numbers match the data |
+| FR-ADM-02 | edit every business setting in section 8 without code, logged | M | F108, ans K2 | change appears in the audit log and takes effect |
+| FR-ADM-03 | manage medicine rule data and the danger-sign list as versioned data (medical lead) | M | F109 | new version applies to new prescriptions only |
+| FR-ADM-04 | manage coverage areas (division, district, upazila) | M | F111, ans I2 | booking outside coverage shows a message |
+| FR-ADM-05 | handle recording requests (older than 7 days) as a tracked manual workflow | M | F117, ans E1 | request goes request > approve > deliver > close |
+| FR-ADM-06 | run quality review of sampled consults (medical lead) | S | F118 | reviewer score stored |
+| FR-ADM-07 | edit website pages and blog (CMS) | M | F119, F126 | page change visible on the site |
+| FR-ADM-08 | report and export (CSV/XLSX) on consults, money, doctors, complaints | M | F122 | export matches screen totals |
+| FR-ADM-09 | set brand: product name, logo, colours (name = setting, working "BioHealth") | M | F123, P21 | name change shows in apps, PDF, site |
+| FR-ADM-10 | keep a clinical incident log: report, investigate, close | M | A6 | incident moves through statuses |
+
+### M12 The two AIs (fake AI first, then a test vendor; test data only)
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-AID-01 | give the doctor a pre-visit AI brief from the form, voice note and history | M | F40 | brief shows before the call |
+| FR-AID-02 | listen silently to the call (D1) and keep a live transcript | M | F41, F42, D1 | transcript appears for an acted call |
+| FR-AID-03 | show doctor-only prompts during the call, behind a switch | S | F43, P10 | switch off = no prompts |
+| FR-AID-04 | draft a SOAP note and a prescription after the call; the doctor edits and signs | M | F44, F45 | nothing reaches the patient unsigned |
+| FR-AID-05 | draft a Bangla care plan for the doctor to approve | M | F46 | approved text goes on the prescription |
+| FR-AID-06 | show AI confidence and the source line for each draft item | M | F48 | each item shows its transcript line |
+| FR-AID-07 | track what the doctor changed in AI drafts | M | F49 | diff stored per consult |
+| FR-AID-08 | run on a swappable AI vendor, including a self-hosted option | M | F51, F52, ans E2 | vendor changed in settings, same tests pass |
+| FR-AIP-01 | answer general health information as a chat, labelled AI | M | F64, D2 | answer carries the AI label |
+| FR-AIP-02 | help find the right type of doctor by open criteria (never "better doctor" opinions) | M | F65, D2 | finder returns doctors by criteria |
+| FR-AIP-03 | read back the patient's own report values with the report's range, behind a switch default OFF | S | F66, ans D3, P9 | switch off = refused politely |
+| FR-AIP-04 | explain a medicine the patient already has; never start, stop or change a dose | M | F67, ans D4 | dose-change question is refused with a doctor link |
+| FR-AIP-05 | sort every chat into normal / beyond normal / danger; danger shows the emergency screen FIRST | M | D2, F68 | seeded danger phrase triggers the emergency screen |
+| FR-AIP-06 | send a chat to a duty doctor in one tap; the doctor replies in own name | M | F69, F70, BMDC 7.4 | reply shows doctor name + BMDC no. |
+| FR-AIP-07 | have one on/off switch per AI capability, defaults per P9 | M | F121, P9 | each switch tested on and off |
+
+### M13 Services (sample partners)
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-SVC-01 | book home lab sample collection with a partner lab | M | F72 | order reaches the partner user |
+| FR-SVC-02 | deliver lab reports into the vault | M | F73 | partner upload appears in the patient vault |
+| FR-SVC-03 | order medicines from a partner pharmacy with the patient's consent | M | F74, BMDC 5.7.5 | order needs consent; reaches pharmacy |
+| FR-SVC-04 | book home nursing / physio | S | F75 | order reaches partner |
+| FR-SVC-05 | list partner clinics and hospitals | S | F76 | list by area |
+| FR-SVC-06 | sell health packages | S | F77 | package purchase in sandbox |
+| FR-SVC-07 | sell family and corporate plans | S | F78, F79 | plan grants member benefits |
+| FR-SVC-08 | record hospital cashback / insurance claims (partner insurer, sample) | C | F80, R1 IDRA | claim record flows to partner |
+| FR-SVC-09 | manage partners and their users | M | F114 | partner user sees only own orders |
+| FR-SVC-10 | track lab and pharmacy orders in admin | M | F115 | order statuses visible |
+
+### M14 Bionic perks (sample shop)
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-BNC-01 | link a patient to a (sample) Bionic / Bor de Guna customer by phone with consent | M | F81 | link shows perk tier |
+| FR-BNC-02 | apply perk tiers (settings) | M | F82 | tier discount applies at checkout |
+| FR-BNC-03 | keep data one way: perks flow in, health data never flows out | M | F83 | no API returns health data to the shop side |
+| FR-BNC-04 | run coupons and promo codes | M | F84 | coupon applies within its rules |
+| FR-BNC-05 | run invite rewards | S | F85 | invited sign-up credits the inviter |
+| FR-BNC-06 | sort customers into customer types (setting) and give reward tokens on purchases, kept in a token ledger and usable on later purchases (earn rate, value, expiry = settings) | M | JR mm14 | a sandbox purchase adds tokens; the next checkout can spend them; the token ledger balances |
+
+### M15 Website and apps
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-WEB-01 | show a public website (services, doctors, how it works, FAQ) from the CMS | M | F125 | pages render, no ad pixels |
+| FR-WEB-02 | publish a health blog | S | F126 | post visible |
+| FR-WEB-03 | show legal pages with placeholder texts marked draft | M | F127 | pages show "draft" mark |
+| FR-WEB-04 | let patients book and take calls on the website | M | F128 | full journey in a browser |
+| FR-WEB-05 | deliver the patient app for Android AND iOS from the same Flutter code (CR-01) | M | F140, K5, CR-01 | APK and iOS build install and run the journey on a real phone each |
+| FR-WEB-06 | work in a low-data mode (smaller images, audio-first) | S | F142 | low-data switch reduces page weight |
+| FR-WEB-07 | follow easy-use design: large text option, plain Bangla, few steps | M | F143 | usability checklist passed per screen |
+| FR-WEB-08 | deliver a SEPARATE doctor app for Android AND iOS (CR-01) (queue, calls, chat, prescription and sign, earnings), built from the same Flutter codebase and shared packages as the patient app | M | JR DR-16 | doctor app installs beside the patient app (Android and iPhone) and runs a full consult; a patient login is refused in the doctor app |
+
+## 4. Business rules
+| ID | Rule | Source | Fixed / SETTING |
+|---|---|---|---|
+| BR-01 | AI listening consent = registration only; no per-call AI prompt (consult consent FR-ACC-07 is separate) | D1, BMDC 5.4 | fixed |
+| BR-02 | AI never prescribes or counsels on its own; anything patient-specific goes to a doctor who replies in own name (default switches) | BMDC 7.4, D2 | switches (company decides) |
+| BR-03 | A doctor must be registered, approved and in date to be bookable | BMDC 3, A5 | fixed |
+| BR-04 | Prescription needs a diagnosis; drug names in capitals; medicine list rules from rule data | BMDC 5.7 | rule data (medical lead) |
+| BR-05 | Patient may use any pharmacy; consent before a prescription goes to one | BMDC 5.7.5 | fixed |
+| BR-06 | Child (under the own-account age, default 16) only with an identified adult | BMDC 5.2.3, JR DR-05 | fixed rule, SETTING (age) |
+| BR-07 | Recordings kept 5 years then auto-deleted; patient replay 7 days; older = manual request | ans E1 | SETTING |
+| BR-08 | Every price, fee, platform %, shift rate, refund and no-show rule, perk, coupon = setting | ans K2, G2, C2 | SETTING |
+| BR-09 | Health data never feeds marketing; no ad pixels in apps or patient pages | F83 | fixed |
+| BR-10 | Danger signs always show emergency help first | D2, A12 | list = medical lead data |
+| BR-11 | Every money amount in integer whole taka (BDT, no poisha), rounded half up by one shared rule, with a ledger | global rule, JR s4 | fixed |
+| BR-12 | Dates DD/MM/YYYY, time Asia/Dhaka; digits Latin by default | P15, his rule | SETTING (digits) |
+| BR-13 | Signed prescriptions are never edited, only amended/cancelled with a reason | A7 | fixed |
+| BR-14 | Services only within the coverage area (Bangladesh territory) | BMDC 3.4, ans I2 | SETTING (areas) |
+
+## 5. Non-functional requirements
+| ID | Requirement |
+|---|---|
+| NFR-01 Security | OWASP ASVS level 2 practices; server-side authorisation on every record; secrets only in .env (Joy fills); signed webhooks; session timeout for staff (setting) |
+| NFR-02 Privacy | health data = sensitive (Data Protection Act 2026); purpose + retention stated per data type; access logged; minimum data to partners |
+| NFR-03 Performance | API p95 under 500 ms and page interactive under 3 s on a mid Android phone on 4G, measured with the seeded data |
+| NFR-04 Calls | call joins in under 5 s; audio holds at 32 kbps; reconnect within 20 s |
+| NFR-05 Availability | design for 99.5% (measured only after deployment); every service has a health endpoint |
+| NFR-06 Devices | Android 10+ phones (API 29) with 3 GB RAM (DR-24; Flutter itself supports API 24 and up, checked 5 Dec); iPhone on iOS 15+ (Flutter's supported floor, checked 5 Dec; CR-01); Chrome, Edge, Firefox, Safari latest two versions; doctor console from 360 px wide |
+| NFR-07 Language | Bangla and English everywhere; Bangla fonts render correctly on screen and in PDFs |
+| NFR-08 Accessibility | WCAG 2.2 AA contrast and touch targets 44 px; text scale up to 130% without breaking |
+| NFR-09 Audit | audit log and consent log cannot be edited by any role |
+| NFR-10 Scalability | stateless app servers, queues for slow work, storage S3-compatible; document what breaks at 10x and 100x in spec |
+| NFR-11 Maintainability | layered code, global components reused, tests on every money and clinical rule, each module demo-able alone |
+| NFR-12 Testability | every FR has an automated test or a scripted manual check; seed data covers every FR |
+
+## 6. Data requirements (full model in spec.md)
+Main entities: account, person profile (patient / dependant), link and sharing, device, consent + versions, doctor + credential + documents, speciality, schedule + slot, roster + shift, booking, consult (type, assisted, checklist), call session + recording tracks + transcript, form + voice note, prescription + versions + items + signature + QR, medicine + rule data versions, lab order, vault item, timeline entry, payment + ledger + refund + wallet + invoice + payout, notification + template, complaint, support thread, review, partner + partner user + order, package + plan + member, Bionic link + perk tier + coupon + invite, AI job + draft + edit diff + switch, incident, emergency access, setting + history, role + permission, audit log, coverage area, hospital list, helpline list.
+Sensitive marks: every clinical entity, recordings, transcripts, consents. Retention: setting per type (default 5 years, BR-07).
+
+## 7. External interfaces
+| Service | Use | Mode now | If down |
+|---|---|---|---|
+| LiveKit (self-hosted, on this PC) | calls, recordings | local | booking shows "call service unavailable", slot held |
+| SSLCommerz | payments | sandbox (K1) | booking stays unpaid, retry |
+| SMS gateway | codes, reminders | none: log screen (K6) | n/a |
+| Firebase FCM | push | test project (K2) | in-app centre still holds the message |
+| AI provider | the two AIs | fake AI first, test vendor later (K3), made-up data | drafts marked "AI unavailable", doctor works manually |
+| Email | receipts, staff mail | local mail catcher | queue retries |
+| Bionic shop | perks | sample shop data only | perks skipped, checkout works |
+
+## 8. Settings catalogue (admin, no code; every change logged)
+Product name, logo, colours · languages and default digits · coverage areas · specialities · consult types and fees per speciality · platform fee % · payment model (a/b) · refund rules · no-show rules · slot hold time after a doctor drop · reschedule/cancel windows · reminder times · follow-up window days · recording mode per speciality · retention per data type · patient replay days · upload size/types · OTP limits · AI switches per capability + vendor · AI indicator switch · ratings switch · danger-sign list (medical lead) · medicine rule data (medical lead) · helplines · nearest hospitals per upazila · perk tiers · coupons · invite reward · packages and plans · shift rates · payout schedule · message templates · session timeout · low-data defaults · roles that may turn off two-step login · max members per family · own-account age (16) · upload compression target · prescription paper size (A4) · doctor minimum withdrawal amount · customer types · token earn rate, value and expiry · consent texts and versions.
+
+## 9. Test data
+20 sample doctors across 8 specialities with "Sample" BMDC numbers, some expiring; 50 patients with families (children, linked adults, a caregiver); a duty roster for a week; 200 sample medicines with O / A / B-1 / B-2 / blocked tags; a sample danger-sign list; sample reports with normal and critical values; 2 partner labs, 2 pharmacies, 1 nursing partner, 2 clinics; sample packages and plans; a sample Bionic customer list with tiers; Barguna upazilas with sample hospitals and helplines; sample prices in every setting; acted call scripts in Bangla for AI tests; one ready test login per role, all 15 roles (FR-FND-15, his gate note); families with 2 and 3 adults sharing one phone; a doctor balance just under and just over the minimum withdrawal; large sample photos and PDFs for the compression test.
+
+## 10. Decisions (all 25 CLOSED by Joy, 5 Dec 2026; my recommendation unless marked CHANGED or ADDED)
+| ID | Question | Decision |
+|---|---|---|
+| DR-01 | Family: profile inside an account, or linked account? | Both (children need profiles; adults need their own login and privacy) |
+| DR-02 | Sign-up consent: one tick or separate? | ADDED: at most two ticks (required: terms + privacy + recording/AI; optional: improvement + offers), each with its text version; consent list is data so it can be split later (FR-ACC-06) |
+| DR-03 | Guests by link? | No; registered users with a code only (keeps the consent model whole) |
+| DR-04 | Patient identity | Phone code + doctor's check in the call; NID optional; ADDED: profile completeness % with a prompt under 100% (FR-ACC-17) |
+| DR-05 | Children | CHANGED: under 16 = guardian books and joins; at 16 move to own account; age is a setting (FR-ACC-05, BR-06) |
+| DR-06 | Danger signs | Emergency number + nearest hospital first, then duty doctor; sample list until the medical lead's |
+| DR-07 | Call drops | Reconnect > audio > doctor calls back; hold and refund rules are settings; ADDED: the doctor records whether the patient got enough service, which drives call-back / refund (FR-CALL-04) |
+| DR-08 | Recording | CHANGED by his M05 note: full call recorded on our server, audio + video by default, mode per speciality setting; replay 7 days, stream only (FR-CALL-09) |
+| DR-09 | Patient AI scope | Every capability built, each with a switch; defaults: info + doctor finder ON, own-condition to duty doctor, report reader OFF |
+| DR-10 | Doctor live prompts | Build behind a switch after the after-call drafts work |
+| DR-11 | Prescription signing | CHANGED: the logged-in doctor session signs (no PIN); optional fingerprint / face on the phone; QR + BMDC no.; amend/cancel with reason and versions (FR-RX-06) |
+| DR-12 | Money model | Build both behind a setting, sandbox only, wallet included |
+| DR-13 | Instant GP | First free duty doctor, identity shown before the call |
+| DR-14 | Messages outside a call | No open chat; follow-up window + doctor-reviewed chat only |
+| DR-15 | Digits | Latin by default; Bangla digits as a setting |
+| DR-16 | Doctor console on phone | CHANGED: separate doctor Android app from the shared Flutter code; web console stays (FR-WEB-08) |
+| DR-17 | Ratings | Build with moderation, switch OFF; sort by soonest available |
+| DR-18 | Assisted consults | Build the health-worker role (module 13) |
+| DR-19 | Medicine list | 200-item sample with list tags; one import replaces it |
+| DR-20 | Call technology | LiveKit only for the build; Agora only in a comparison trial |
+| DR-21 | Name | "BioHealth" as a setting |
+| DR-22 | Default language per app | Patient app + website Bangla first; doctor console + admin English first; prescription: Bangla advice, drug names in English capitals (doctors write in English; BMDC capitals rule) |
+| DR-23 | Who may watch a recording | Patient (7 days), the consult's doctor, medical lead; CHANGED by his M05 note: admin / operations may review for service and call quality, every view logged with a reason (FR-CALL-09) |
+| DR-24 | Supported phones | CHANGED: Android 10+ (API 29) with 3 GB RAM (Flutter supports API 24+, checked 5 Dec; LiveKit minimum checked in build readiness) (NFR-06) |
+| DR-25 | Performance targets | As NFR-03 / NFR-04 (measurable on the seed data; adjust after the Barguna network test) |
+
+## 11. Out of scope and assumptions
+Out of scope now (his 5 Dec word): deployment and hosting, Bangladesh server, real doctors and patients, licences and legal answers (adviser and medical-lead sheets parked), store accounts, real prices, final name and trademark, publishing the case study, the real medicine database, real SMS, real AI vendor contract.
+- ASSUMPTION: no link to the live ERP or live shops; sample shop data. If wrong: an integration work package is added.
+- ASSUMPTION: testing on a real Android phone over USB (BIOS virtualization off). If wrong: an emulator after he turns it on.
+- ASSUMPTION: "Must" = needed for the full journey and the rules; "Could" items are built behind switches and may be cut by Joy at a module gate without a CR.
+- Admin (M11): Joy will add more admin needs later (JR mm11); each one comes in as a CR below, so nothing already accepted is reopened.
+
+## 12a. Review round 1 changes (applied before acceptance, from his form of 5 Dec)
+New: FR-FND-15 (test login per role), FR-ACC-16 (family adults, own logins, account switch on one phone), FR-ACC-17 (profile %), FR-RX-14 (light A4 prescription, flexible fields), FR-PAY-10 (doctor minimum withdrawal), FR-DPT-09 (doctor emergency cancel / pass / reschedule + care call), FR-BNC-06 (customer types + reward tokens), FR-WEB-08 (separate doctor app); role "Family adult".
+Changed: FR-FND-04 (two-step on for all, user may turn off), FR-FND-12 (family on one phone is not fraud), FR-ACC-05 + BR-06 (age 16), FR-ACC-06 (max two ticks), FR-CALL-04 (doctor service answer), FR-CALL-09 (full call recorded, admin quality review), FR-NTF-06 (post-consult reviews, admin approval, now Must), FR-RX-06 (session signing), FR-VLT-01 (auto-reduce, preview, confirm), FR-PAY-08 + BR-11 (whole taka), NFR-06 (Android 10+), DR-02/04/05/07/08/11/16/23/24, settings catalogue, test data.
+Read as (Joy corrects at the intent review if wrong): his note on "FR-FND-12" is the family-on-one-phone need, so it landed in FR-ACC-16 and as an exception in FR-FND-12; "15-16" = 16; "pass" = hand to another doctor; "tokens" = reward points on purchases.
+
+## 12. Change log after acceptance
+| CR | Date | Change | Asked by / OK | Affects |
+|---|---|---|---|---|
+| CR-01 | 5 Dec 2026 | Build iPhone (iOS) versions of BOTH apps now, not later: a Mac and an iPhone are available; patient app first, then doctor app | Joy, intent review form 14:47 (his words: "I wanna build for Android + IOS both. i have both device no problem") | section 1, FR-WEB-05, FR-WEB-08, NFR-06 |
+
+## Traceability check
+Features F1-F144: every number appears in a Source column above. Audit-added A1-A18: every number appears. Checked by script `build/check_requirements_trace.py`: FR 165, BR 14, DR 25, NFR 12. Features covered 144 of 144 (missing none); audit-added covered 18 of 18 (missing none); duplicate ids: none.
+
+## Gate
+- [x] Accepted by Joy on 5 Dec 2026 (form saved 14:07 Dhaka). His words: gate decision "Accept with the changes I wrote" + "also i am building so must i have all the roles in default." Changes applied in section 12a (FR-FND-15 covers the roles note). Later changes = CR-NN in section 12.

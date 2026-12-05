@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health app (BioHealth, working name): file index, 5 Dec 2026</title>
+<style>
+  :root { --ink:#1b2430; --muted:#5b6675; --line:#e2e6ea; --teal:#0E7C74; --violet:#5B47D6; --gold:#9A6B00; --red:#C62828; --bg:#f6f8f9; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 Inter, "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+  header { background:var(--teal); color:#fff; padding:28px 32px 22px; }
+  header h1 { margin:0 0 6px; font-size:24px; }
+  header p { margin:0; opacity:.9; }
+  main { max-width:1080px; margin:0 auto; padding:24px 20px 60px; }
+  .tiles { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:12px; margin-bottom:24px; }
+  .tile { background:#fff; border:1px solid var(--line); border-radius:10px; padding:14px 16px; }
+  .tile b { display:block; font-size:22px; color:var(--teal); }
+  .tile span { color:var(--muted); font-size:13px; }
+  section { background:#fff; border:1px solid var(--line); border-radius:12px; padding:18px 22px; margin-bottom:18px; }
+  section h2 { margin:0 0 4px; font-size:19px; }
+  section > p.lead { margin:0 0 12px; color:var(--muted); }
+  ol, ul { margin:0; padding-left:22px; }
+  li { padding:9px 0; border-bottom:1px solid var(--line); }
+  li:last-child { border-bottom:0; }
+  a { color:var(--teal); font-weight:600; text-decoration:none; }
+  a:hover { text-decoration:underline; }
+  .meta { color:var(--muted); font-size:13px; }
+  .what { display:block; margin-top:2px; }
+  .tag { display:inline-block; font-size:12px; font-weight:600; padding:1px 8px; border-radius:20px; margin-left:6px; vertical-align:1px; }
+  .wait { background:#fdecea; color:var(--red); }
+  .done { background:#e6f4f2; color:var(--teal); }
+  .info { background:#eef0f3; color:var(--muted); }
+  .old  { background:#fff4dd; color:var(--gold); }
+  .phrase { font-family:Consolas, monospace; background:#f1effc; color:var(--violet); padding:1px 6px; border-radius:4px; }
+  code { font-family:Consolas, monospace; font-size:13px; background:#f1f3f5; padding:1px 5px; border-radius:4px; }
+  footer { color:var(--muted); font-size:13px; text-align:center; margin-top:10px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Health app (working name BioHealth): every file, in one place</h1>
+  <p>Azmion company product · folder <code style="background:rgba(255,255,255,.15);color:#fff">H:\WORK\AZMION\healthcare-app-2026-12-03</code> · index made 5 Dec 2026 · no file was changed to make it</p>
+</header>
+<main>
+
+<div class="tiles">
+  <div class="tile"><b>0 code</b><span>Stage: plan + design. No line of code yet.</span></div>
+  <div class="tile"><b>0 / 34</b><span>Before-code steps ticked (no saved file found)</span></div>
+  <div class="tile"><b>14</b><span>Steps that block the first line of code</span></div>
+  <div class="tile"><b>3 forms</b><span>Open and unanswered (checklist, adviser v2, medical lead)</span></div>
+  <div class="tile"><b>80% / 55% / 25%</b><span>Ready for design / Phase 1 build / real patients (audit estimate)</span></div>
+</div>
+
+<!-- 1 -->
+<section>
+  <h2>1. Read first, in this order</h2>
+  <p class="lead">Start with item 1. Pages named in each line are the ones that matter most.</p>
+  <ol>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-PROJECT-PLAN-2026-12-04.pdf">HEALTH-APP-PROJECT-PLAN-2026-12-04.pdf</a> <span class="tag wait">waits for you</span>
+      <span class="what">The project plan: who does what and in which order. 5 phases, 5 gates, 41 work packages (12 in Phase 1, December), company tracks C1-C12, cost lines with no amounts, risks.</span>
+      <span class="meta">11 pages · 4 Dec 2026 · read p1 (Bangla, check it before Dr. Moin sees it), p2 (whole story), p4 (Phase 1 week by week). Approve Phase 1 scope = checklist step A1.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-AUDIT-2026-12-04.pdf">HEALTH-APP-AUDIT-2026-12-04.pdf</a> <span class="tag wait">waits for you</span>
+      <span class="what">Full audit before design: 61 findings (1 critical, 26 high, 29 medium, 5 low). Verdict: design can go ahead; build and real patients each sit behind a gate.</span>
+      <span class="meta">7 pages · 4 Dec 2026 · read p1 (verdict) and p6 (the 14 decisions that change Phase 1 screens, each with the default already used). p5 = system questions N1-N11.</span></li>
+    <li><a href="https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp">Figma v0.1: BioHealth visual prototype</a> <span class="tag wait">waits for review</span>
+      <span class="what">Pages: <a href="https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=15-2">00 Cover and case study</a> · <a href="https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=1-2">01 Design system</a> (13 component sets) · <a href="https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=1-3">02 Phone app</a> (10 screens in Bangla, M0 sign-up consent to M6 AI health info chat) · <a href="https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=1-4">03 Website and doctor console</a> (4 screens in English, D1 to D4). Clickable prototype links wired.</span>
+      <span class="meta">4 pages, 14 screens · 4 Dec 2026 · review by you and the design lead (checklist C1). NOT published anywhere.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-PLAN-2026-12-03.pdf">HEALTH-APP-PLAN-2026-12-03.pdf</a> <span class="tag info">read, partly updated by later files</span>
+      <span class="what">The product and technology plan: what we build and why. Thesis, workflow, the two AIs, Bionic link, technology table, LiveKit vs Agora trial, risks. Still the "what and why"; its phase table (p9) is replaced by the project plan, and audit p7 lists what will change in it on your word.</span>
+      <span class="meta">10 pages · 3 Dec 2026 · p1 Bangla summary, p2 the whole story.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-PROJECT-BACKLOG-2026-12-04.xlsx">HEALTH-APP-PROJECT-BACKLOG-2026-12-04.xlsx</a> <span class="tag info">reference, weekly status later</span>
+      <span class="what">The working backlog: sheets Work packages (41), Features by phase (144), Gates, Company tracks (12), Cost lines, Risks. Status and percent columns for the weekly update; your December hours go here (checklist B1).</span>
+      <span class="meta">6 sheets · 4 Dec 2026.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-FEATURE-LIST-BN-2026-12-03.pdf">HEALTH-APP-FEATURE-LIST-BN-2026-12-03.pdf</a> <span class="tag info">open for your changes</span>
+      <span class="what">144 numbered features, English name + short Bangla line, made for your print discussion with friends. Send any crossed-out or added items and I update it.</span>
+      <span class="meta">2 pages · 3 Dec 2026.</span></li>
+  </ol>
+</section>
+
+<!-- 2 -->
+<section>
+  <h2>2. Forms you fill (or send)</h2>
+  <p class="lead">Each form keeps your typing in this browser. "Save my answers" downloads a file to H:\DOWNLOADS. Then say the phrase and I read it.</p>
+  <ol>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-BUILD-QUESTIONS-AND-FEATURES-2026-12-05.html">HEALTH-APP-BUILD-QUESTIONS-AND-FEATURES-2026-12-05.html</a> <span class="tag wait">waits for you · first (new direction)</span>
+      <span class="what">Your 5 Dec direction: build every feature on test data, then test; deployment, legal and real patients later. 27 questions that change the build (each with a default), 6 things only you can create for testing, and the full feature list (144 + 18 added by the audit = 162) with Keep / Drop / Change.</span>
+      <span class="meta">27 + 6 + 162 · 5 Dec 2026 · saves <code>health-app-build-answers-2026-12-05.json</code> · then say <span class="phrase">build answers saved</span> · builder <code>build/build_build_form.py</code></span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-BEFORE-CODE-CHECKLIST-2026-12-04.html">HEALTH-APP-BEFORE-CODE-CHECKLIST-2026-12-04.html</a> <span class="tag wait">waits for you · first</span>
+      <span class="what">Everything to finish before the first line of code: 34 steps in groups A decisions (9), B people (4), C design (4), D technical preparation (10), E rhythm (2), F company (5). 14 marked "No code before this". Start with A1 (Phase 1 scope).</span>
+      <span class="meta">34 steps · 4 Dec 2026 · saves <code>health-app-before-code-answers-2026-12-04.json</code> · then say <span class="phrase">checklist saved</span></span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-MEDICAL-LEAD-QUESTIONS-2026-12-04.html">HEALTH-APP-MEDICAL-LEAD-QUESTIONS-2026-12-04.html</a> (+ <a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-MEDICAL-LEAD-QUESTIONS-2026-12-04.pdf">PDF, 6 pages</a>) <span class="tag wait">waits: you send it</span>
+      <span class="what">For the medical lead, Dr. Newton: danger signs, children, prescription fields, medicine lists by call mode, critical lab values, incidents. M1-M6, M8, M9 first (they shape Phase 1 screens).</span>
+      <span class="meta">23 questions (8 before screens final, 11 before real patients, 4 before the AI) · 4 Dec 2026 · saves <code>health-app-medical-lead-answers-2026-12-04.json</code> · then say <span class="phrase">medical lead answers saved</span></span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-ADVISER-QUESTIONS-v2-2026-12-04.html">HEALTH-APP-ADVISER-QUESTIONS-v2-2026-12-04.html</a> (+ <a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-ADVISER-QUESTIONS-v2-2026-12-04.pdf">PDF, 21 pages</a>) <span class="tag wait">waits: send via Dr. Moin</span>
+      <span class="what">For the lawyer and the accountant (management names them). Covers the AI guideline, telecom amendment, online pharmacy licence, data protection, consent, liability, tax.</span>
+      <span class="meta">71 questions (56 lawyer, 15 accountant; 51 before real patients, 3 before the stores, 17 later) · 4 Dec 2026 · saves <code>health-app-adviser-answers-v2-2026-12-04.json</code> · then say <span class="phrase">adviser answers saved</span></span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-QUESTIONS-2026-12-03.html">HEALTH-APP-QUESTIONS-2026-12-03.html</a> <span class="tag done">done</span>
+      <span class="what">The first 54-question form, sections A-K. You answered all 54 on 3 Dec; your answers set the stack (Flutter, Laravel, PostgreSQL, React), website first, Barguna first, and the "system ownership" rule.</span>
+      <span class="meta">54 questions · 3 Dec 2026 · saved as <code>joy-health-app-answers-2026-12-03.json</code> (phrase was <span class="phrase">health answers saved</span>) · nothing to do. Note: J1 and J2 still show the old stack wording.</span></li>
+  </ol>
+</section>
+
+<!-- 3 -->
+<section>
+  <h2>3. Old versions, superseded</h2>
+  <p class="lead">Kept for the record. Do not send these.</p>
+  <ul>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-ADVISER-QUESTIONS-2026-12-03.html">HEALTH-APP-ADVISER-QUESTIONS-2026-12-03.html</a> and <a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-ADVISER-QUESTIONS-2026-12-03.pdf">.pdf</a> <span class="tag old">superseded</span>
+      <span class="what">First lawyer + accountant sheet, 36 questions (28 + 8). Replaced by <b>HEALTH-APP-ADVISER-QUESTIONS-v2-2026-12-04</b> (71 questions, 29 new, 16 reworded, split or re-timed; clinical questions moved to the medical-lead sheet).</span>
+      <span class="meta">PDF 11 pages · 3 Dec 2026 · no action.</span></li>
+    <li>Phase table on page 9 of <a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-PLAN-2026-12-03.pdf">HEALTH-APP-PLAN-2026-12-03.pdf</a> <span class="tag old">superseded (that page only)</span>
+      <span class="what">Replaced by the phases and gates in <b>HEALTH-APP-PROJECT-PLAN-2026-12-04.pdf</b> (Phase 2 split into 2a test data and 2b Barguna pilot, real-patient gate between them, the AI with its own gate). The rest of the 3 Dec plan still stands.</span>
+      <span class="meta">3 Dec 2026 · the plan itself is updated only on your word.</span></li>
+  </ul>
+</section>
+
+<!-- 4 -->
+<section>
+  <h2>4. Background research and audit notes</h2>
+  <p class="lead">My working files. Every legal line here is a lead for the lawyer, not advice. No action needed from you.</p>
+  <ul>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/00-SOURCE-INPUT-2026-12-03.md">00-SOURCE-INPUT-2026-12-03.md</a> <span class="tag info">source</span>
+      <span class="what">Your original notes, unedited: 4 blocks (what these platforms are, this platform, 10 references, the research prompt with 5 thesis sections).</span><span class="meta">4 blocks · 3 Dec 2026.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/ANSWERS-2026-12-03.md">ANSWERS-2026-12-03.md</a> and raw <a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/answers/joy-health-app-answers-2026-12-03.json">answers/joy-health-app-answers-2026-12-03.json</a> <span class="tag info">notes</span>
+      <span class="what">My notes on your 54 answers: what changed against my recommendations, people and facts. Holds the medical lead's phone, so it stays internal.</span><span class="meta">54 answers · 3 Dec 2026.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/research/R1-BD-REGULATION-2026-12-03.md">R1-BD-REGULATION</a> <span class="tag info">research</span>
+      <span class="what">Bangladesh regulation: BMDC + DGHS telemedicine rules, medicine lists, platform licence, online medicine sale, labs, Data Protection Act 2026 (Act 63), Cyber Security Act 2026, recording, e-signature, insurance, AI, advertising; lawyer list.</span><span class="meta">10 sections, 291 lines · 3 Dec 2026.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/research/R2-TECH-CURRENCY-2026-12-03.md">R2-TECH-CURRENCY</a> <span class="tag info">research</span>
+      <span class="what">Technology check: Flutter vs React Native vs Kotlin, 9 video providers (LiveKit, Agora and others), Apple and Google store rules, Bangla speech-to-text, FHIR, medicine data.</span><span class="meta">5 parts, 343 lines · 3 Dec 2026.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/research/R3-MARKET-REFERENCES-2026-12-03.md">R3-MARKET-REFERENCES</a> <span class="tag info">research</span>
+      <span class="what">DocTime, Praava, Shukhee, MedEasy, Sebaghar (prices, complaints, gap list) and 5 global AI assistants (Abridge, Nabla, Heidi, Doximity, Glass); phone and network reality in Bangladesh.</span><span class="meta">3 parts, 447 lines · 3 Dec 2026.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/research/R4-LOCAL-INFRA-2026-12-03.md">R4-LOCAL-INFRA</a> <span class="tag info">research</span>
+      <span class="what">Payments (bKash, Nagad, SSLCommerz), SMS OTP, identity (Porichoy, BMDC lookup), hosting and data residency, push on Chinese-brand phones, tax headlines.</span><span class="meta">6 sections, 257 lines · 3 Dec 2026.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/research/R5-BMDC-GUIDELINE-AUDIT-2026-12-03.md">R5-BMDC-GUIDELINE-AUDIT</a> <span class="tag info">research</span>
+      <span class="what">The BMDC Telemedicine Guidelines (July 2020) read page by page and checked against our plan. Key line: AI may not counsel patients or prescribe (s.7.4).</span><span class="meta">41-page guideline audited, 66 lines · 3 Dec 2026.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/audit-2026-12-04/A0-MY-FINDINGS.md">A0-MY-FINDINGS</a> <span class="tag info">audit</span>
+      <span class="what">My own audit read: 23 findings (9 high, 11 medium, 3 low) plus a questionnaire audit.</span><span class="meta">23 findings · 4 Dec 2026.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/audit-2026-12-04/A1-LEGAL-STORE-FACTCHECK.md">A1-LEGAL-STORE-FACTCHECK</a> <span class="tag info">audit</span>
+      <span class="what">R1 re-checked at the source: found the DGDA AI guideline (Jan 2026), the Telecom Amendment Act 2026, the new Online Pharmacy Licence, and the store consent rules.</span><span class="meta">41 claims checked · 4 Dec 2026.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/audit-2026-12-04/A2-TECH-FACTCHECK.md">A2-TECH-FACTCHECK</a> <span class="tag info">audit</span>
+      <span class="what">The stack re-checked at the source: recording storage maths, no GPU hosting in Bangladesh, Bangla speech accuracy, Laravel 13 + Inertia 3, LiveKit Flutter has no incoming-call screen, Agora cannot keep media in Bangladesh.</span><span class="meta">34 claims, 10 key changes · 4 Dec 2026.</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/audit-2026-12-04/A3-INDEPENDENT-DOC-AUDIT.md">A3-INDEPENDENT-DOC-AUDIT</a> <span class="tag info">audit</span>
+      <span class="what">Independent audit that did not see my findings: top 10, contradictions, scope, clinical safety (the one critical: danger signs in booking), privacy, feature list.</span><span class="meta">5 parts, 399 lines · 4 Dec 2026.</span></li>
+  </ul>
+</section>
+
+<!-- 5 -->
+<section>
+  <h2>5. Builders and working files (no need to open)</h2>
+  <p class="lead">The scripts that make the PDFs and forms, kept so any document can be rebuilt after a change. Folder <a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/build/">build/</a>.</p>
+  <ul>
+    <li><code>build_plan_pdf.py</code> → 3 Dec plan PDF · <code>build_question_form.py</code> → 54-question form · <code>build_adviser_sheet.py</code> → 3 Dec adviser sheet · <code>build_feature_list_pdf.py</code> → feature list <span class="meta">· 3 Dec 2026</span></li>
+    <li><code>build_audit_pdf.py</code> → audit PDF · <code>build_adviser_sheet_v2.py</code> → adviser v2 · <code>build_medical_lead_sheet.py</code> → medical-lead sheet <span class="meta">· 4 Dec 2026</span></li>
+    <li><code>build_project_plan.py</code> → project plan PDF + backlog workbook · <code>build_before_code_checklist.py</code> → checklist <span class="meta">· 4 Dec 2026</span></li>
+    <li><code>_audit.html</code>, <code>_feature_list.html</code>, <code>_project_plan.html</code>: the HTML each PDF is printed from · <a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/HEALTH-APP-PLAN-2026-12-03.html">HEALTH-APP-PLAN-2026-12-03.html</a>: the HTML of the 3 Dec plan PDF <span class="meta">· 3 and 4 Dec 2026</span></li>
+    <li><a href="file:///H:/WORK/AZMION/healthcare-app-2026-12-03/build/_check/">build/_check/</a>: page pictures I looked at to check each render, plus count files <span class="meta">· 3 and 4 Dec 2026</span></li>
+  </ul>
+</section>
+
+<footer>Made by Claude, 5 Dec 2026, read-only on every other file. Working name BioHealth is not cleared; nothing here is published.</footer>
+</main>
+</body>
+</html>

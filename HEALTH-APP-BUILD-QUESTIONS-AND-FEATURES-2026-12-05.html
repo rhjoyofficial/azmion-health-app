@@ -1,0 +1,2143 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health app: build questions and full feature list, 5 Dec 2026</title>
+<style>
+:root{--teal:#0E7C74;--violet:#5B47D6;--gold:#9A6B00;--red:#C62828;--ink:#1b2430;--muted:#5b6675;--line:#e2e6ea;--bg:#f6f8f9}
+*{box-sizing:border-box} body{margin:0;font:15px/1.5 Inter,"Segoe UI",system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+header{background:var(--teal);color:#fff;padding:24px 28px} header h1{margin:0 0 6px;font-size:23px} header p{margin:2px 0;opacity:.92}
+.bar{position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--line);padding:10px 28px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar button{background:var(--teal);color:#fff;border:0;border-radius:8px;padding:8px 14px;font-weight:600;cursor:pointer}
+.bar button.alt{background:#eef0f3;color:var(--ink)} .bar .count{color:var(--muted);font-size:13px;margin-left:auto}
+main{max-width:1100px;margin:0 auto;padding:20px}
+section{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 22px;margin-bottom:18px}
+section h2{margin:0 0 4px;font-size:20px} section .lead{color:var(--muted);margin:0 0 10px}
+h3{margin:18px 0 6px;font-size:16px;color:var(--teal)}
+.q{border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:10px 0}
+.q.answered{border-color:#9fd4cd;background:#fbfefd}
+.qh b{font-size:15.5px} .qid{display:inline-block;min-width:34px;font-weight:700;color:var(--violet);margin-right:6px}
+.why{color:var(--muted);font-size:13.5px;margin:4px 0}
+.def{background:#f1effc;border-radius:8px;padding:8px 10px;margin:6px 0;font-size:14px}
+.def span{display:inline-block;font-weight:700;color:var(--violet);margin-right:8px}
+.opts{display:flex;gap:16px;flex-wrap:wrap;margin:6px 0} .opts label{cursor:pointer}
+textarea{width:100%;min-height:40px;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:inherit}
+table{width:100%;border-collapse:collapse} td{border-bottom:1px solid var(--line);padding:7px 6px;vertical-align:top}
+tr.g td{background:#e6f4f2;color:var(--teal);font-weight:700;padding:8px} tr.g span{font-weight:400;color:var(--muted)}
+td.n{width:42px;color:var(--muted);font-weight:600} .bn{font-family:"Hind Siliguri","Nirmala UI",sans-serif;color:#33404f}
+.fn{font-size:12.5px;color:var(--gold)} td.ch{white-space:nowrap;font-size:13.5px} td.ch label{margin-right:8px;cursor:pointer}
+td input[type=text]{width:100%;min-width:120px;border:1px solid var(--line);border-radius:6px;padding:4px 6px;font:inherit;font-size:13px}
+tr.drop td{background:#fdecea} tr.change td{background:#fff8e6}
+.note{font-size:13px;color:var(--muted)}
+@media print{.bar{display:none} textarea,input[type=text]{border:1px solid #ccc}}
+</style></head><body>
+<header>
+<h1>Health app (BioHealth, working name): build questions and the full feature list</h1>
+<p>Your direction, 5 Dec 2026: build every feature on test data, test it, and only then plan deployment, legal and real patients.</p>
+<p>This page holds only what changes the build: 27 questions, 6 things only you can create, 162 features (18 of them added by the audit).</p>
+</header>
+<div class="bar">
+  <button onclick="saveFile()">Save my answers</button>
+  <button class="alt" onclick="keepAll()">Mark every unmarked feature 'Keep'</button>
+  <button class="alt" onclick="window.print()">Print</button>
+  <span class="count" id="count"></span>
+</div>
+<main>
+<section>
+<h2>How to use it</h2>
+<p class="lead">Every question already has a default. If you agree, tick "Use the default". Your ticks stay in this browser even if you close it.
+When you finish, press "Save my answers": a file <b>health-app-build-answers-2026-12-05.json</b> goes to your Downloads folder. Then tell me <b>"build answers saved"</b>.</p>
+<p class="note">Parked by your word, not in this page: lawyer and accountant questions, medical-lead questions, hosting and the server in Bangladesh,
+company name and store accounts, real doctors and patients. Those files stay on disk for later. Clinical lists (danger signs, medicines, critical values)
+use SAMPLE data, marked "sample" on every screen.</p>
+</section>
+
+<section>
+<h2>Part 1. Questions that change the build (27)</h2>
+<p class="lead">W = how we work, P = product. One question per box.</p>
+<h3>How we work</h3>
+
+<div class="q" data-id="W1">
+  <div class="qh"><span class="qid">W1</span><b>Who writes the code?</b></div>
+  <div class="why">Why it matters: Decides who builds each part and how reviews work.</div>
+  <div class="def"><span>Default</span>Claude writes the backend (Laravel), the website, the doctor console and admin. Joy reviews every module, runs it, and approves before the next one starts. Alhaz builds the Flutter app against the same API. Rahul reviews design.</div>
+  <div class="opts">
+    <label><input type="radio" name="W1" value="default"> Use the default</label>
+    <label><input type="radio" name="W1" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="W1" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="W1_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="W2">
+  <div class="qh"><span class="qid">W2</span><b>In what order are the features built?</b></div>
+  <div class="why">Why it matters: &#x27;All features&#x27; is about 160 items. The order decides what can be tested first.</div>
+  <div class="def"><span>Default</span>Module by module, each tested before the next: 1 foundation and roles, 2 sign-up, family and consent, 3 doctors and schedules, 4 booking with danger-sign screen, 5 video and audio calls, 6 prescription with rules, 7 health record vault, 8 payments in sandbox, 9 notifications and reminders, 10 doctor portal, 11 admin and settings, 12 the two AIs (test AI), 13 services (pharmacy, lab, nursing, packages) with sample partners, 14 Bionic perks with a sample shop, 15 public website. A short demo after each module.</div>
+  <div class="opts">
+    <label><input type="radio" name="W2" value="default"> Use the default</label>
+    <label><input type="radio" name="W2" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="W2" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="W2_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="W3">
+  <div class="qh"><span class="qid">W3</span><b>Design before code, or design as we go?</b></div>
+  <div class="why">Why it matters: Waiting for every screen in Figma first can hold the build for weeks.</div>
+  <div class="def"><span>Default</span>Build from the Figma v0.1 design system. Claude designs each missing screen in the same Figma file one module ahead of the code. Rahul reviews in Figma; his changes are applied in the next pass.</div>
+  <div class="opts">
+    <label><input type="radio" name="W3" value="default"> Use the default</label>
+    <label><input type="radio" name="W3" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="W3" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="W3_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="W4">
+  <div class="qh"><span class="qid">W4</span><b>Which platforms, in which order?</b></div>
+  <div class="why">Why it matters: iPhone builds need a Mac with Xcode; this PC is Windows.</div>
+  <div class="def"><span>Default</span>Website, doctor console and admin first (they run in the browser). Android app next (Flutter, tested on a real phone by USB). iPhone app last, when a Mac is available; the Flutter code is the same.</div>
+  <div class="opts">
+    <label><input type="radio" name="W4" value="default"> Use the default</label>
+    <label><input type="radio" name="W4" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="W4" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="W4_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="W5">
+  <div class="qh"><span class="qid">W5</span><b>Where does the code live?</b></div>
+  <div class="why">Why it matters: Needed before the first commit.</div>
+  <div class="def"><span>Default</span>A new PRIVATE repository; only the team can open it. Joy says which GitHub account or company organisation owns it.</div>
+  <div class="opts">
+    <label><input type="radio" name="W5" value="default"> Use the default</label>
+    <label><input type="radio" name="W5" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="W5" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="W5_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="W6">
+  <div class="qh"><span class="qid">W6</span><b>Where does it run while we build?</b></div>
+  <div class="why">Why it matters: Deployment is parked (your word). Something must still run for testing.</div>
+  <div class="def"><span>Default</span>Only on this PC: Laravel, PostgreSQL and a LiveKit call server installed locally. Nothing on the internet, no server cost. Phones on the same Wi-Fi reach it for testing.</div>
+  <div class="opts">
+    <label><input type="radio" name="W6" value="default"> Use the default</label>
+    <label><input type="radio" name="W6" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="W6" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="W6_note" placeholder="Your words (optional)"></textarea>
+</div>
+<h3>Product decisions</h3>
+
+<div class="q" data-id="P1">
+  <div class="qh"><span class="qid">P1</span><b>Family: is a parent a profile inside the son&#x27;s account, or a linked account of their own?</b></div>
+  <div class="why">Why it matters: Changes the database design of accounts and who sees what.</div>
+  <div class="def"><span>Default</span>Both kinds: a dependant profile inside an account (children, or an adult who gives permission), and a linked adult account with chosen sharing. The account holder sees only what the profile allows.</div>
+  <div class="opts">
+    <label><input type="radio" name="P1" value="default"> Use the default</label>
+    <label><input type="radio" name="P1" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P1" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P1_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P2">
+  <div class="qh"><span class="qid">P2</span><b>Sign-up consent: one tick or separate ticks?</b></div>
+  <div class="why">Why it matters: Changes the sign-up screen and the consent log table.</div>
+  <div class="def"><span>Default</span>Separate ticks (terms, recording + AI, optional improvement use, optional marketing), each saved with its text version.</div>
+  <div class="opts">
+    <label><input type="radio" name="P2" value="default"> Use the default</label>
+    <label><input type="radio" name="P2" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P2" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P2_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P3">
+  <div class="qh"><span class="qid">P3</span><b>Can someone join a call by a link without registering?</b></div>
+  <div class="why">Why it matters: Guest links need a different call and consent flow.</div>
+  <div class="def"><span>Default</span>No link guests. A caregiver is a registered user; an invited person signs up with a phone code first.</div>
+  <div class="opts">
+    <label><input type="radio" name="P3" value="default"> Use the default</label>
+    <label><input type="radio" name="P3" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P3" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P3_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P4">
+  <div class="qh"><span class="qid">P4</span><b>Patient identity: phone code only, or also NID?</b></div>
+  <div class="why">Why it matters: Changes sign-up fields and the verification screens.</div>
+  <div class="def"><span>Default</span>Phone code plus the doctor&#x27;s check in the call. NID number is an optional profile field (no NID check service now).</div>
+  <div class="opts">
+    <label><input type="radio" name="P4" value="default"> Use the default</label>
+    <label><input type="radio" name="P4" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P4" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P4_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P5">
+  <div class="qh"><span class="qid">P5</span><b>Children: what age, and what happens at 18?</b></div>
+  <div class="why">Why it matters: Changes profile rules, booking rules and a birthday job.</div>
+  <div class="def"><span>Default</span>Under 18 is a child: a guardian books and joins, the doctor ticks &#x27;adult present&#x27;. At 18 the profile can move to its own account.</div>
+  <div class="opts">
+    <label><input type="radio" name="P5" value="default"> Use the default</label>
+    <label><input type="radio" name="P5" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P5" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P5_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P6">
+  <div class="qh"><span class="qid">P6</span><b>Danger signs: what shows first?</b></div>
+  <div class="why">Why it matters: Changes the booking screen and the AI chat.</div>
+  <div class="def"><span>Default</span>Emergency number and nearest hospital first, then a duty doctor. Uses a SAMPLE danger-sign list until a doctor gives the real one.</div>
+  <div class="opts">
+    <label><input type="radio" name="P6" value="default"> Use the default</label>
+    <label><input type="radio" name="P6" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P6" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P6_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P7">
+  <div class="qh"><span class="qid">P7</span><b>A call drops: what happens?</b></div>
+  <div class="why">Why it matters: Changes call states, slot holding and refunds.</div>
+  <div class="def"><span>Default</span>Automatic reconnect, then fall to audio, then the doctor calls back. The slot is held for a set time and the fee rule is a setting (sample values: hold 10 minutes, full refund if the doctor never returns).</div>
+  <div class="opts">
+    <label><input type="radio" name="P7" value="default"> Use the default</label>
+    <label><input type="radio" name="P7" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P7" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P7_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P8">
+  <div class="qh"><span class="qid">P8</span><b>Recording: audio only, or audio and video?</b></div>
+  <div class="why">Why it matters: Changes storage, the recording service and the playback screen.</div>
+  <div class="def"><span>Default</span>Build both. Each person&#x27;s audio and video saved as separate tracks. Recording mode is a setting per speciality (default audio). The patient may replay for 7 days, stream only, no download.</div>
+  <div class="opts">
+    <label><input type="radio" name="P8" value="default"> Use the default</label>
+    <label><input type="radio" name="P8" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P8" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P8_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P9">
+  <div class="qh"><span class="qid">P9</span><b>Patient AI helper: what may it answer on its own?</b></div>
+  <div class="why">Why it matters: Changes the AI rules and which switches exist.</div>
+  <div class="def"><span>Default</span>Build every capability, each with its own on/off switch. Defaults: general health information and finding a doctor ON; anything about the patient&#x27;s own condition goes to a duty doctor; &#x27;is my report normal&#x27; OFF. In testing you may turn any switch on.</div>
+  <div class="opts">
+    <label><input type="radio" name="P9" value="default"> Use the default</label>
+    <label><input type="radio" name="P9" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P9" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P9_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P10">
+  <div class="qh"><span class="qid">P10</span><b>Doctor AI live prompts during the call: build now?</b></div>
+  <div class="why">Why it matters: The hardest AI part (live Bangla speech).</div>
+  <div class="def"><span>Default</span>Yes, built behind a switch, after the after-call drafts work. Tested with acted calls only.</div>
+  <div class="opts">
+    <label><input type="radio" name="P10" value="default"> Use the default</label>
+    <label><input type="radio" name="P10" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P10" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P10_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P11">
+  <div class="qh"><span class="qid">P11</span><b>How does a doctor sign a prescription?</b></div>
+  <div class="why">Why it matters: Changes the prescription screen and the PDF.</div>
+  <div class="def"><span>Default</span>PIN to sign, QR code to check it, BMDC number printed. A signed prescription can be amended or cancelled with a reason and a new version.</div>
+  <div class="opts">
+    <label><input type="radio" name="P11" value="default"> Use the default</label>
+    <label><input type="radio" name="P11" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P11" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P11_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P12">
+  <div class="qh"><span class="qid">P12</span><b>Payments: who collects the money?</b></div>
+  <div class="why">Why it matters: You answered &#x27;both&#x27; on 3 Dec. Building both doubles the money module.</div>
+  <div class="def"><span>Default</span>Build both models behind a setting: (a) the platform collects and pays doctors, (b) the doctor&#x27;s own fee is passed through. Sandbox only. Wallet / credit built too, refunds go to the original method by default.</div>
+  <div class="opts">
+    <label><input type="radio" name="P12" value="default"> Use the default</label>
+    <label><input type="radio" name="P12" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P12" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P12_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P13">
+  <div class="qh"><span class="qid">P13</span><b>Instant GP: patient chooses the doctor, or first free doctor?</b></div>
+  <div class="why">Why it matters: Changes the queue logic.</div>
+  <div class="def"><span>Default</span>First free doctor, with the doctor&#x27;s name and BMDC number shown before the call starts.</div>
+  <div class="opts">
+    <label><input type="radio" name="P13" value="default"> Use the default</label>
+    <label><input type="radio" name="P13" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P13" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P13_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P14">
+  <div class="qh"><span class="qid">P14</span><b>Messages between patient and doctor outside a call?</b></div>
+  <div class="why">Why it matters: Changes chat, notifications and doctor workload.</div>
+  <div class="def"><span>Default</span>No open chat. Only a follow-up window after a consultation (report follow-up, days = setting) and the doctor-reviewed chat.</div>
+  <div class="opts">
+    <label><input type="radio" name="P14" value="default"> Use the default</label>
+    <label><input type="radio" name="P14" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P14" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P14_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P15">
+  <div class="qh"><span class="qid">P15</span><b>Digits on Bangla screens: 0-9 or Bangla digits?</b></div>
+  <div class="why">Why it matters: Every Bangla screen and the prescription PDF.</div>
+  <div class="def"><span>Default</span>Latin digits (0-9), as in the Figma screens; a setting can switch to Bangla digits later.</div>
+  <div class="opts">
+    <label><input type="radio" name="P15" value="default"> Use the default</label>
+    <label><input type="radio" name="P15" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P15" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P15_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P16">
+  <div class="qh"><span class="qid">P16</span><b>Doctor console on a phone?</b></div>
+  <div class="why">Why it matters: Duty doctors will answer from phones.</div>
+  <div class="def"><span>Default</span>The doctor console works in a phone browser for queue, chat and signing. No separate doctor app now.</div>
+  <div class="opts">
+    <label><input type="radio" name="P16" value="default"> Use the default</label>
+    <label><input type="radio" name="P16" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P16" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P16_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P17">
+  <div class="qh"><span class="qid">P17</span><b>Doctor ratings: build them?</b></div>
+  <div class="why">Why it matters: Changes doctor profile, directory sort and moderation.</div>
+  <div class="def"><span>Default</span>Build ratings and reviews with moderation, behind a switch that starts OFF; the directory sorts by who is free soonest.</div>
+  <div class="opts">
+    <label><input type="radio" name="P17" value="default"> Use the default</label>
+    <label><input type="radio" name="P17" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P17" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P17_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P18">
+  <div class="qh"><span class="qid">P18</span><b>Assisted consultations (a health worker or partner clinic with the patient)?</b></div>
+  <div class="why">Why it matters: Adds a role and a consult type.</div>
+  <div class="def"><span>Default</span>Build it in module 13: a health-worker role that books and joins for a patient, recorded as an assisted consult.</div>
+  <div class="opts">
+    <label><input type="radio" name="P18" value="default"> Use the default</label>
+    <label><input type="radio" name="P18" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P18" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P18_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P19">
+  <div class="qh"><span class="qid">P19</span><b>Medicine list: what do we use while testing?</b></div>
+  <div class="why">Why it matters: No licensed Bangladesh medicine database is in hand.</div>
+  <div class="def"><span>Default</span>A SAMPLE list of about 200 common generics and brands with sample BMDC list tags (O, A, B-1, B-2, blocked), replaceable later by one import.</div>
+  <div class="opts">
+    <label><input type="radio" name="P19" value="default"> Use the default</label>
+    <label><input type="radio" name="P19" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P19" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P19_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P20">
+  <div class="qh"><span class="qid">P20</span><b>Call technology for the build?</b></div>
+  <div class="why">Why it matters: LiveKit and Agora need different code.</div>
+  <div class="def"><span>Default</span>LiveKit only, on this PC. Agora only as a quality comparison in the two-phone trial, if at all.</div>
+  <div class="opts">
+    <label><input type="radio" name="P20" value="default"> Use the default</label>
+    <label><input type="radio" name="P20" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P20" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P20_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="P21">
+  <div class="qh"><span class="qid">P21</span><b>Product name inside the app?</b></div>
+  <div class="why">Why it matters: Name appears on every screen, the PDF and the store builds.</div>
+  <div class="def"><span>Default</span>&#x27;BioHealth&#x27; as a setting; one change renames it everywhere.</div>
+  <div class="opts">
+    <label><input type="radio" name="P21" value="default"> Use the default</label>
+    <label><input type="radio" name="P21" value="change"> Change it (write below)</label>
+    <label><input type="radio" name="P21" value="discuss"> Discuss with me first</label>
+  </div>
+  <textarea name="P21_note" placeholder="Your words (optional)"></textarea>
+</div>
+</section>
+
+<section>
+<h2>Part 2. Things only you can create, for testing (6)</h2>
+<p class="lead">All free or test-only. None is needed on day one; each is needed when its module starts.</p>
+
+<div class="q" data-id="K1">
+  <div class="qh"><span class="qid">K1</span><b>SSLCommerz sandbox (test) store</b></div>
+  <div class="why">Needed for: Payments module 8. Free test account; no real money.</div>
+  <div class="def"><span>Plan</span>You sign up for the sandbox and put the test keys in the app&#x27;s .env yourself. I never type keys.</div>
+  <div class="opts">
+    <label><input type="radio" name="K1" value="ok"> OK</label>
+    <label><input type="radio" name="K1" value="done"> Already done</label>
+    <label><input type="radio" name="K1" value="change"> Different plan (write below)</label>
+  </div>
+  <textarea name="K1_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="K2">
+  <div class="qh"><span class="qid">K2</span><b>Firebase project for push notifications</b></div>
+  <div class="why">Needed for: Android push in module 9. Free.</div>
+  <div class="def"><span>Plan</span>You create it with the company Google account; I give the exact steps when we reach module 9.</div>
+  <div class="opts">
+    <label><input type="radio" name="K2" value="ok"> OK</label>
+    <label><input type="radio" name="K2" value="done"> Already done</label>
+    <label><input type="radio" name="K2" value="change"> Different plan (write below)</label>
+  </div>
+  <textarea name="K2_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="K3">
+  <div class="qh"><span class="qid">K3</span><b>AI provider for testing</b></div>
+  <div class="why">Needed for: The two AIs in module 12, with made-up data only.</div>
+  <div class="def"><span>Plan</span>Decide when we reach module 12. Until then the code uses a fake AI that returns sample answers.</div>
+  <div class="opts">
+    <label><input type="radio" name="K3" value="ok"> OK</label>
+    <label><input type="radio" name="K3" value="done"> Already done</label>
+    <label><input type="radio" name="K3" value="change"> Different plan (write below)</label>
+  </div>
+  <textarea name="K3_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="K4">
+  <div class="qh"><span class="qid">K4</span><b>An Android phone for testing</b></div>
+  <div class="why">Needed for: Calls, ringing on a closed phone, push.</div>
+  <div class="def"><span>Plan</span>Your own phone or a spare one on a USB cable (the emulator needs virtualization turned on in the BIOS).</div>
+  <div class="opts">
+    <label><input type="radio" name="K4" value="ok"> OK</label>
+    <label><input type="radio" name="K4" value="done"> Already done</label>
+    <label><input type="radio" name="K4" value="change"> Different plan (write below)</label>
+  </div>
+  <textarea name="K4_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="K5">
+  <div class="qh"><span class="qid">K5</span><b>A Mac with Xcode</b></div>
+  <div class="why">Needed for: Only for the iPhone build at the end.</div>
+  <div class="def"><span>Plan</span>Not needed until the Android app is done. Borrow, buy or use a cloud Mac later.</div>
+  <div class="opts">
+    <label><input type="radio" name="K5" value="ok"> OK</label>
+    <label><input type="radio" name="K5" value="done"> Already done</label>
+    <label><input type="radio" name="K5" value="change"> Different plan (write below)</label>
+  </div>
+  <textarea name="K5_note" placeholder="Your words (optional)"></textarea>
+</div>
+
+<div class="q" data-id="K6">
+  <div class="qh"><span class="qid">K6</span><b>SMS sender</b></div>
+  <div class="why">Needed for: Phone codes and reminders.</div>
+  <div class="def"><span>Plan</span>Not needed now: in testing the codes are shown in a log screen, no SMS is sent.</div>
+  <div class="opts">
+    <label><input type="radio" name="K6" value="ok"> OK</label>
+    <label><input type="radio" name="K6" value="done"> Already done</label>
+    <label><input type="radio" name="K6" value="change"> Different plan (write below)</label>
+  </div>
+  <textarea name="K6_note" placeholder="Your words (optional)"></textarea>
+</div>
+</section>
+
+<section>
+<h2>Part 3. The full feature list (162)</h2>
+<p class="lead">1 to 144 = the 3 December list. A1 to A18 = added by the 4 December audit. "Earlier plan" lines are from the phased plan, which your new
+direction replaces: now everything is built. Not marked = Keep.</p>
+<table>
+<tr class="g"><td colspan="4">Patient account <span>(9)</span></td></tr>
+<tr data-id="F1">
+  <td class="n">1</td>
+  <td><b>Phone OTP sign-up</b><div class="bn">মোবাইল নম্বর ও OTP দিয়ে সহজ রেজিস্ট্রেশন ও লগইন।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F1" value="keep"> Keep</label>
+    <label><input type="radio" name="F1" value="drop"> Drop</label>
+    <label><input type="radio" name="F1" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F1_note" placeholder="note"></td>
+</tr>
+<tr data-id="F2">
+  <td class="n">2</td>
+  <td><b>Patient profile</b><div class="bn">বয়স, লিঙ্গ, রক্তের গ্রুপ, অ্যালার্জি, দীর্ঘমেয়াদি রোগ ও চলমান ওষুধ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F2" value="keep"> Keep</label>
+    <label><input type="radio" name="F2" value="drop"> Drop</label>
+    <label><input type="radio" name="F2" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F2_note" placeholder="note"></td>
+</tr>
+<tr data-id="F3">
+  <td class="n">3</td>
+  <td><b>Family profiles</b><div class="bn">এক অ্যাকাউন্টে পরিবারের সবার প্রোফাইল; শিশুর সাথে অভিভাবক বাধ্যতামূলক।</div><div class="fn">Earlier plan: Phase 1: one adult and one dependant. Full family in 2a.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F3" value="keep"> Keep</label>
+    <label><input type="radio" name="F3" value="drop"> Drop</label>
+    <label><input type="radio" name="F3" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F3_note" placeholder="note"></td>
+</tr>
+<tr data-id="F4">
+  <td class="n">4</td>
+  <td><b>Caregiver mode</b><div class="bn">রোগীর হয়ে পরিবারের কেউ বুকিং, কল ও রেকর্ড সামলাতে পারবেন।</div><div class="fn">Earlier plan: Phase 1: &#x27;acting for&#x27; bar only.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F4" value="keep"> Keep</label>
+    <label><input type="radio" name="F4" value="drop"> Drop</label>
+    <label><input type="radio" name="F4" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F4_note" placeholder="note"></td>
+</tr>
+<tr data-id="F5">
+  <td class="n">5</td>
+  <td><b>Registration consent</b><div class="bn">শর্তাবলি ও AI শোনার আলাদা টিক রেজিস্ট্রেশনে নেওয়া ও লগ রাখা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F5" value="keep"> Keep</label>
+    <label><input type="radio" name="F5" value="drop"> Drop</label>
+    <label><input type="radio" name="F5" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F5_note" placeholder="note"></td>
+</tr>
+<tr data-id="F6">
+  <td class="n">6</td>
+  <td><b>Consultation consent</b><div class="bn">প্রতিটি পরামর্শের আগে BMDC নিয়মে রোগীর সম্মতি রেকর্ড।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F6" value="keep"> Keep</label>
+    <label><input type="radio" name="F6" value="drop"> Drop</label>
+    <label><input type="radio" name="F6" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F6_note" placeholder="note"></td>
+</tr>
+<tr data-id="F7">
+  <td class="n">7</td>
+  <td><b>Bangla / English</b><div class="bn">পুরো অ্যাপ ও ওয়েবসাইট বাংলা ও ইংরেজিতে, এক চাপে বদল।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F7" value="keep"> Keep</label>
+    <label><input type="radio" name="F7" value="drop"> Drop</label>
+    <label><input type="radio" name="F7" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F7_note" placeholder="note"></td>
+</tr>
+<tr data-id="F8">
+  <td class="n">8</td>
+  <td><b>Privacy controls</b><div class="bn">কোন ডাক্তার কোন রেকর্ড দেখবেন, রোগী নিজে ঠিক করবেন।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F8" value="keep"> Keep</label>
+    <label><input type="radio" name="F8" value="drop"> Drop</label>
+    <label><input type="radio" name="F8" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F8_note" placeholder="note"></td>
+</tr>
+<tr data-id="F9">
+  <td class="n">9</td>
+  <td><b>My data rights</b><div class="bn">নিজের তথ্য ডাউনলোড, অ্যাকাউন্ট মুছে ফেলা, পুরনো রেকর্ডিং চাওয়া।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F9" value="keep"> Keep</label>
+    <label><input type="radio" name="F9" value="drop"> Drop</label>
+    <label><input type="radio" name="F9" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F9_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Find and book <span>(12)</span></td></tr>
+<tr data-id="F10">
+  <td class="n">10</td>
+  <td><b>Doctor directory</b><div class="bn">বিভাগ ও বিশেষজ্ঞতা অনুযায়ী ডাক্তারের তালিকা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F10" value="keep"> Keep</label>
+    <label><input type="radio" name="F10" value="drop"> Drop</label>
+    <label><input type="radio" name="F10" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F10_note" placeholder="note"></td>
+</tr>
+<tr data-id="F11">
+  <td class="n">11</td>
+  <td><b>Doctor profile</b><div class="bn">নাম, ডিগ্রি, BMDC নম্বর, অভিজ্ঞতা, ভাষা, ফি ও রেটিং।</div><div class="fn">Earlier plan: Rating hidden until the lawyer answers F1b.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F11" value="keep"> Keep</label>
+    <label><input type="radio" name="F11" value="drop"> Drop</label>
+    <label><input type="radio" name="F11" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F11_note" placeholder="note"></td>
+</tr>
+<tr data-id="F12">
+  <td class="n">12</td>
+  <td><b>Search and filter</b><div class="bn">বিশেষজ্ঞতা, সময়, ভাষা, ফি, রেটিং ও ডাক্তারের লিঙ্গ দিয়ে খোঁজা।</div><div class="fn">Earlier plan: Phase 1: by speciality only.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F12" value="keep"> Keep</label>
+    <label><input type="radio" name="F12" value="drop"> Drop</label>
+    <label><input type="radio" name="F12" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F12_note" placeholder="note"></td>
+</tr>
+<tr data-id="F13">
+  <td class="n">13</td>
+  <td><b>Scheduled booking</b><div class="bn">খালি স্লট দেখে ভিডিও বা অডিও অ্যাপয়েন্টমেন্ট বুক।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F13" value="keep"> Keep</label>
+    <label><input type="radio" name="F13" value="drop"> Drop</label>
+    <label><input type="radio" name="F13" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F13_note" placeholder="note"></td>
+</tr>
+<tr data-id="F14">
+  <td class="n">14</td>
+  <td><b>Instant GP</b><div class="bn">সারিতে ঢুকে কয়েক মিনিটে সাধারণ ডাক্তারের সাথে কথা।</div><div class="fn">Earlier plan: Built and tested in 2a; live in the pilot.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F14" value="keep"> Keep</label>
+    <label><input type="radio" name="F14" value="drop"> Drop</label>
+    <label><input type="radio" name="F14" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F14_note" placeholder="note"></td>
+</tr>
+<tr data-id="F15">
+  <td class="n">15</td>
+  <td><b>Honest availability</b><div class="bn">ডাক্তার সত্যিই অনলাইনে কিনা ও আনুমানিক অপেক্ষার সময় দেখানো।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F15" value="keep"> Keep</label>
+    <label><input type="radio" name="F15" value="drop"> Drop</label>
+    <label><input type="radio" name="F15" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F15_note" placeholder="note"></td>
+</tr>
+<tr data-id="F16">
+  <td class="n">16</td>
+  <td><b>Reschedule / cancel</b><div class="bn">নিয়ম মেনে সময় বদল বা বাতিল, টাকা ফেরতসহ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F16" value="keep"> Keep</label>
+    <label><input type="radio" name="F16" value="drop"> Drop</label>
+    <label><input type="radio" name="F16" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F16_note" placeholder="note"></td>
+</tr>
+<tr data-id="F17">
+  <td class="n">17</td>
+  <td><b>Booking reminders</b><div class="bn">কলের আগে SMS ও পুশ নোটিফিকেশনে মনে করানো।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F17" value="keep"> Keep</label>
+    <label><input type="radio" name="F17" value="drop"> Drop</label>
+    <label><input type="radio" name="F17" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F17_note" placeholder="note"></td>
+</tr>
+<tr data-id="F18">
+  <td class="n">18</td>
+  <td><b>Pre-visit symptom form</b><div class="bn">কলের আগে সমস্যা, কতদিন ধরে ও চলমান ওষুধ লিখে দেওয়া।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F18" value="keep"> Keep</label>
+    <label><input type="radio" name="F18" value="drop"> Drop</label>
+    <label><input type="radio" name="F18" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F18_note" placeholder="note"></td>
+</tr>
+<tr data-id="F19">
+  <td class="n">19</td>
+  <td><b>Bangla voice-note intake</b><div class="bn">লিখতে না পারলে বাংলায় ভয়েস নোটে সমস্যা বলা।</div><div class="fn">Earlier plan: Recording and playback in 2a; AI summary in Phase 3.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F19" value="keep"> Keep</label>
+    <label><input type="radio" name="F19" value="drop"> Drop</label>
+    <label><input type="radio" name="F19" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F19_note" placeholder="note"></td>
+</tr>
+<tr data-id="F20">
+  <td class="n">20</td>
+  <td><b>Second opinion / referral</b><div class="bn">ডাক্তার অন্য বিশেষজ্ঞের কাছে রেফার করতে পারবেন।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F20" value="keep"> Keep</label>
+    <label><input type="radio" name="F20" value="drop"> Drop</label>
+    <label><input type="radio" name="F20" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F20_note" placeholder="note"></td>
+</tr>
+<tr data-id="F21">
+  <td class="n">21</td>
+  <td><b>In-person follow-up</b><div class="bn">প্রয়োজনে পার্টনার ক্লিনিকে সরাসরি দেখানোর বুকিং।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F21" value="keep"> Keep</label>
+    <label><input type="radio" name="F21" value="drop"> Drop</label>
+    <label><input type="radio" name="F21" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F21_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Health record vault <span>(8)</span></td></tr>
+<tr data-id="F22">
+  <td class="n">22</td>
+  <td><b>Upload anytime</b><div class="bn">বুকিংয়ের আগে, কলের সময় ও পরে রিপোর্ট, ছবি, প্রেসক্রিপশন আপলোড।</div><div class="fn">Earlier plan: Phase 1: upload into a consultation. Vault in 2a.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F22" value="keep"> Keep</label>
+    <label><input type="radio" name="F22" value="drop"> Drop</label>
+    <label><input type="radio" name="F22" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F22_note" placeholder="note"></td>
+</tr>
+<tr data-id="F23">
+  <td class="n">23</td>
+  <td><b>Health vault</b><div class="bn">সব প্রেসক্রিপশন, রিপোর্ট, এক্স-রে ও কলের নোট এক জায়গায়।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F23" value="keep"> Keep</label>
+    <label><input type="radio" name="F23" value="drop"> Drop</label>
+    <label><input type="radio" name="F23" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F23_note" placeholder="note"></td>
+</tr>
+<tr data-id="F24">
+  <td class="n">24</td>
+  <td><b>Health timeline</b><div class="bn">তারিখ অনুযায়ী রোগ, ওষুধ ও রিপোর্টের ইতিহাস।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F24" value="keep"> Keep</label>
+    <label><input type="radio" name="F24" value="drop"> Drop</label>
+    <label><input type="radio" name="F24" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F24_note" placeholder="note"></td>
+</tr>
+<tr data-id="F25">
+  <td class="n">25</td>
+  <td><b>Prescription OCR</b><div class="bn">হাতে লেখা পুরনো প্রেসক্রিপশনের ছবি থেকে ওষুধের তালিকা তৈরি।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F25" value="keep"> Keep</label>
+    <label><input type="radio" name="F25" value="drop"> Drop</label>
+    <label><input type="radio" name="F25" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F25_note" placeholder="note"></td>
+</tr>
+<tr data-id="F26">
+  <td class="n">26</td>
+  <td><b>Report value tracking</b><div class="bn">রিপোর্টের মান ও স্বাভাবিক সীমা, সময়ের সাথে গ্রাফ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F26" value="keep"> Keep</label>
+    <label><input type="radio" name="F26" value="drop"> Drop</label>
+    <label><input type="radio" name="F26" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F26_note" placeholder="note"></td>
+</tr>
+<tr data-id="F27">
+  <td class="n">27</td>
+  <td><b>Wellness log</b><div class="bn">প্রেশার, সুগার, ওজন নিজে লিখে রাখা ও গ্রাফ দেখা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F27" value="keep"> Keep</label>
+    <label><input type="radio" name="F27" value="drop"> Drop</label>
+    <label><input type="radio" name="F27" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F27_note" placeholder="note"></td>
+</tr>
+<tr data-id="F28">
+  <td class="n">28</td>
+  <td><b>Share with doctor</b><div class="bn">নির্দিষ্ট রেকর্ড নির্দিষ্ট সময়ের জন্য ডাক্তারকে দেখার অনুমতি।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F28" value="keep"> Keep</label>
+    <label><input type="radio" name="F28" value="drop"> Drop</label>
+    <label><input type="radio" name="F28" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F28_note" placeholder="note"></td>
+</tr>
+<tr data-id="F29">
+  <td class="n">29</td>
+  <td><b>Offline view</b><div class="bn">ইন্টারনেট না থাকলেও অ্যাপে নিজের প্রেসক্রিপশন দেখা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F29" value="keep"> Keep</label>
+    <label><input type="radio" name="F29" value="drop"> Drop</label>
+    <label><input type="radio" name="F29" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F29_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">The call <span>(10)</span></td></tr>
+<tr data-id="F30">
+  <td class="n">30</td>
+  <td><b>Video call</b><div class="bn">ব্রাউজার ও অ্যাপে ডাক্তার-রোগী ভিডিও কল।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F30" value="keep"> Keep</label>
+    <label><input type="radio" name="F30" value="drop"> Drop</label>
+    <label><input type="radio" name="F30" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F30_note" placeholder="note"></td>
+</tr>
+<tr data-id="F31">
+  <td class="n">31</td>
+  <td><b>Audio call</b><div class="bn">কম ইন্টারনেটে শুধু অডিও কল।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F31" value="keep"> Keep</label>
+    <label><input type="radio" name="F31" value="drop"> Drop</label>
+    <label><input type="radio" name="F31" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F31_note" placeholder="note"></td>
+</tr>
+<tr data-id="F32">
+  <td class="n">32</td>
+  <td><b>Auto audio fallback</b><div class="bn">নেট দুর্বল হলে কল না কেটে ভিডিও থেকে নিজে অডিওতে নামা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F32" value="keep"> Keep</label>
+    <label><input type="radio" name="F32" value="drop"> Drop</label>
+    <label><input type="radio" name="F32" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F32_note" placeholder="note"></td>
+</tr>
+<tr data-id="F33">
+  <td class="n">33</td>
+  <td><b>Reconnect</b><div class="bn">কল কেটে গেলে এক চাপে আবার যুক্ত হওয়া।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F33" value="keep"> Keep</label>
+    <label><input type="radio" name="F33" value="drop"> Drop</label>
+    <label><input type="radio" name="F33" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F33_note" placeholder="note"></td>
+</tr>
+<tr data-id="F34">
+  <td class="n">34</td>
+  <td><b>Incoming call ring</b><div class="bn">অ্যাপ বন্ধ থাকলেও ফোনের মতো কল বাজবে।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F34" value="keep"> Keep</label>
+    <label><input type="radio" name="F34" value="drop"> Drop</label>
+    <label><input type="radio" name="F34" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F34_note" placeholder="note"></td>
+</tr>
+<tr data-id="F35">
+  <td class="n">35</td>
+  <td><b>In-call document share</b><div class="bn">কলের মাঝে রিপোর্ট খুলে দুজনেই দেখা ও দাগ দেওয়া।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F35" value="keep"> Keep</label>
+    <label><input type="radio" name="F35" value="drop"> Drop</label>
+    <label><input type="radio" name="F35" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F35_note" placeholder="note"></td>
+</tr>
+<tr data-id="F36">
+  <td class="n">36</td>
+  <td><b>In-call chat</b><div class="bn">কলের মাঝে লেখা বার্তা ও ফাইল পাঠানো।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F36" value="keep"> Keep</label>
+    <label><input type="radio" name="F36" value="drop"> Drop</label>
+    <label><input type="radio" name="F36" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F36_note" placeholder="note"></td>
+</tr>
+<tr data-id="F37">
+  <td class="n">37</td>
+  <td><b>Guest join</b><div class="bn">পরিবারের আরেকজন লিংক দিয়ে কলে যোগ দিতে পারবেন।</div><div class="fn">Earlier plan: Default: the caregiver is a registered user (decision 4).</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F37" value="keep"> Keep</label>
+    <label><input type="radio" name="F37" value="drop"> Drop</label>
+    <label><input type="radio" name="F37" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F37_note" placeholder="note"></td>
+</tr>
+<tr data-id="F38">
+  <td class="n">38</td>
+  <td><b>Call recording</b><div class="bn">অডিও ও ভিডিও রেকর্ড নিজেদের সার্ভারে, নির্ধারিত সময় পর্যন্ত।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F38" value="keep"> Keep</label>
+    <label><input type="radio" name="F38" value="drop"> Drop</label>
+    <label><input type="radio" name="F38" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F38_note" placeholder="note"></td>
+</tr>
+<tr data-id="F39">
+  <td class="n">39</td>
+  <td><b>Call quality monitor</b><div class="bn">খারাপ কল ধরে রাখা, যাতে ফেরত বা ফ্রি কল দেওয়া যায়।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F39" value="keep"> Keep</label>
+    <label><input type="radio" name="F39" value="drop"> Drop</label>
+    <label><input type="radio" name="F39" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F39_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Doctor&#x27;s AI assistant <span>(13)</span></td></tr>
+<tr data-id="F40">
+  <td class="n">40</td>
+  <td><b>Pre-visit AI brief</b><div class="bn">কলের আগে রিপোর্ট পড়ে সারাংশ: অস্বাভাবিক মান, রোগ, চলমান ওষুধ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F40" value="keep"> Keep</label>
+    <label><input type="radio" name="F40" value="drop"> Drop</label>
+    <label><input type="radio" name="F40" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F40_note" placeholder="note"></td>
+</tr>
+<tr data-id="F41">
+  <td class="n">41</td>
+  <td><b>Silent AI listener</b><div class="bn">কলের সময় AI চুপচাপ শুনে বাংলা-ইংরেজি কথা লিখে রাখে।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F41" value="keep"> Keep</label>
+    <label><input type="radio" name="F41" value="drop"> Drop</label>
+    <label><input type="radio" name="F41" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F41_note" placeholder="note"></td>
+</tr>
+<tr data-id="F42">
+  <td class="n">42</td>
+  <td><b>Live transcript</b><div class="bn">ডাক্তারের স্ক্রিনে লক্ষণ, সময়কাল ও তথ্য সাজানো আকারে।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F42" value="keep"> Keep</label>
+    <label><input type="radio" name="F42" value="drop"> Drop</label>
+    <label><input type="radio" name="F42" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F42_note" placeholder="note"></td>
+</tr>
+<tr data-id="F43">
+  <td class="n">43</td>
+  <td><b>Doctor-only prompts</b><div class="bn">বাদ পড়া প্রশ্ন, সম্ভাব্য রোগ, ওষুধের পারস্পরিক ক্রিয়া ও অ্যালার্জি সতর্কতা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F43" value="keep"> Keep</label>
+    <label><input type="radio" name="F43" value="drop"> Drop</label>
+    <label><input type="radio" name="F43" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F43_note" placeholder="note"></td>
+</tr>
+<tr data-id="F44">
+  <td class="n">44</td>
+  <td><b>SOAP note draft</b><div class="bn">কল শেষে AI চিকিৎসা নোটের খসড়া দেয়, ডাক্তার ঠিক করে সই করেন।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F44" value="keep"> Keep</label>
+    <label><input type="radio" name="F44" value="drop"> Drop</label>
+    <label><input type="radio" name="F44" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F44_note" placeholder="note"></td>
+</tr>
+<tr data-id="F45">
+  <td class="n">45</td>
+  <td><b>Prescription draft</b><div class="bn">AI প্রেসক্রিপশন ও টেস্টের খসড়া দেয়, চূড়ান্ত করেন ডাক্তার।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F45" value="keep"> Keep</label>
+    <label><input type="radio" name="F45" value="drop"> Drop</label>
+    <label><input type="radio" name="F45" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F45_note" placeholder="note"></td>
+</tr>
+<tr data-id="F46">
+  <td class="n">46</td>
+  <td><b>Bangla care plan</b><div class="bn">রোগীর জন্য সহজ বাংলায় কী করবেন, কী এড়াবেন, কবে আবার দেখাবেন।</div><div class="fn">Earlier plan: Manual advice field exists from Phase 1.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F46" value="keep"> Keep</label>
+    <label><input type="radio" name="F46" value="drop"> Drop</label>
+    <label><input type="radio" name="F46" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F46_note" placeholder="note"></td>
+</tr>
+<tr data-id="F47">
+  <td class="n">47</td>
+  <td><b>Post-call workspace</b><div class="bn">কল শেষে সময় নিয়ে রিপোর্ট দেখে পরে প্রেসক্রিপশন পাঠানো।</div><div class="fn">Earlier plan: Without AI drafts until Phase 3.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F47" value="keep"> Keep</label>
+    <label><input type="radio" name="F47" value="drop"> Drop</label>
+    <label><input type="radio" name="F47" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F47_note" placeholder="note"></td>
+</tr>
+<tr data-id="F48">
+  <td class="n">48</td>
+  <td><b>AI confidence and source</b><div class="bn">AI কোন তথ্য কোথা থেকে নিল ও কতটা নিশ্চিত তা দেখানো।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F48" value="keep"> Keep</label>
+    <label><input type="radio" name="F48" value="drop"> Drop</label>
+    <label><input type="radio" name="F48" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F48_note" placeholder="note"></td>
+</tr>
+<tr data-id="F49">
+  <td class="n">49</td>
+  <td><b>AI edit tracking</b><div class="bn">ডাক্তার AI খসড়া কতটা বদলালেন তা মাপা, মান উন্নয়নের জন্য।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F49" value="keep"> Keep</label>
+    <label><input type="radio" name="F49" value="drop"> Drop</label>
+    <label><input type="radio" name="F49" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F49_note" placeholder="note"></td>
+</tr>
+<tr data-id="F50">
+  <td class="n">50</td>
+  <td><b>AI indicator switch</b><div class="bn">দরকার হলে সেটিং থেকে কলে &#x27;AI চালু&#x27; চিহ্ন দেখানো যাবে।</div><div class="fn">Earlier plan: Built as a switch.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F50" value="keep"> Keep</label>
+    <label><input type="radio" name="F50" value="drop"> Drop</label>
+    <label><input type="radio" name="F50" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F50_note" placeholder="note"></td>
+</tr>
+<tr data-id="F51">
+  <td class="n">51</td>
+  <td><b>Self-hosted AI option</b><div class="bn">আসল রোগীর কথা দেশের সার্ভারেই প্রসেস করার ব্যবস্থা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F51" value="keep"> Keep</label>
+    <label><input type="radio" name="F51" value="drop"> Drop</label>
+    <label><input type="radio" name="F51" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F51_note" placeholder="note"></td>
+</tr>
+<tr data-id="F52">
+  <td class="n">52</td>
+  <td><b>Swappable AI vendor</b><div class="bn">AI সেবাদাতা বদলাতে কোড নয়, শুধু সেটিং বদল।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F52" value="keep"> Keep</label>
+    <label><input type="radio" name="F52" value="drop"> Drop</label>
+    <label><input type="radio" name="F52" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F52_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Prescription <span>(11)</span></td></tr>
+<tr data-id="F53">
+  <td class="n">53</td>
+  <td><b>e-Prescription builder</b><div class="bn">দ্রুত প্রেসক্রিপশন লেখার স্ক্রিন, টেমপ্লেট ও পছন্দের ওষুধসহ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F53" value="keep"> Keep</label>
+    <label><input type="radio" name="F53" value="drop"> Drop</label>
+    <label><input type="radio" name="F53" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F53_note" placeholder="note"></td>
+</tr>
+<tr data-id="F54">
+  <td class="n">54</td>
+  <td><b>BMDC medicine rules</b><div class="bn">কলের ধরন অনুযায়ী O, A, B তালিকা মানা; নিষিদ্ধ ওষুধ আটকে দেওয়া।</div><div class="fn">Earlier plan: Phase 1: sample rule set, marked sample.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F54" value="keep"> Keep</label>
+    <label><input type="radio" name="F54" value="drop"> Drop</label>
+    <label><input type="radio" name="F54" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F54_note" placeholder="note"></td>
+</tr>
+<tr data-id="F55">
+  <td class="n">55</td>
+  <td><b>Diagnosis required</b><div class="bn">রোগ নির্ণয় না লিখলে প্রেসক্রিপশন সই হবে না।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F55" value="keep"> Keep</label>
+    <label><input type="radio" name="F55" value="drop"> Drop</label>
+    <label><input type="radio" name="F55" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F55_note" placeholder="note"></td>
+</tr>
+<tr data-id="F56">
+  <td class="n">56</td>
+  <td><b>Drug database</b><div class="bn">দেশের ওষুধের নাম, জেনেরিক, শক্তি ও কোম্পানির তালিকা।</div><div class="fn">Earlier plan: Needs a licensed medicine list (company track C9).</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F56" value="keep"> Keep</label>
+    <label><input type="radio" name="F56" value="drop"> Drop</label>
+    <label><input type="radio" name="F56" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F56_note" placeholder="note"></td>
+</tr>
+<tr data-id="F57">
+  <td class="n">57</td>
+  <td><b>Interaction and allergy check</b><div class="bn">ঝুঁকিপূর্ণ ওষুধের জোড়া ও রোগীর অ্যালার্জিতে সতর্কতা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F57" value="keep"> Keep</label>
+    <label><input type="radio" name="F57" value="drop"> Drop</label>
+    <label><input type="radio" name="F57" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F57_note" placeholder="note"></td>
+</tr>
+<tr data-id="F58">
+  <td class="n">58</td>
+  <td><b>Digital signature + QR</b><div class="bn">ডাক্তারের ডিজিটাল সই ও QR কোড, যেকোনো ফার্মেসি যাচাই করবে।</div><div class="fn">Earlier plan: PIN to sign and QR check; method waits adviser B5.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F58" value="keep"> Keep</label>
+    <label><input type="radio" name="F58" value="drop"> Drop</label>
+    <label><input type="radio" name="F58" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F58_note" placeholder="note"></td>
+</tr>
+<tr data-id="F59">
+  <td class="n">59</td>
+  <td><b>Prescription PDF</b><div class="bn">ওষুধের নাম বড় অক্ষরে, BMDC নম্বরসহ ডাউনলোড ও প্রিন্ট।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F59" value="keep"> Keep</label>
+    <label><input type="radio" name="F59" value="drop"> Drop</label>
+    <label><input type="radio" name="F59" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F59_note" placeholder="note"></td>
+</tr>
+<tr data-id="F60">
+  <td class="n">60</td>
+  <td><b>Lab test order</b><div class="bn">প্রেসক্রিপশনে টেস্ট লেখা, এক চাপে বুকিং।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F60" value="keep"> Keep</label>
+    <label><input type="radio" name="F60" value="drop"> Drop</label>
+    <label><input type="radio" name="F60" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F60_note" placeholder="note"></td>
+</tr>
+<tr data-id="F61">
+  <td class="n">61</td>
+  <td><b>Medicine reminders</b><div class="bn">প্রেসক্রিপশন থেকে নিজে ওষুধ খাওয়ার অ্যালার্ম তৈরি।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F61" value="keep"> Keep</label>
+    <label><input type="radio" name="F61" value="drop"> Drop</label>
+    <label><input type="radio" name="F61" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F61_note" placeholder="note"></td>
+</tr>
+<tr data-id="F62">
+  <td class="n">62</td>
+  <td><b>Follow-up scheduling</b><div class="bn">ডাক্তার পরের দেখার তারিখ দেবেন, রোগী মনে করানো পাবেন।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F62" value="keep"> Keep</label>
+    <label><input type="radio" name="F62" value="drop"> Drop</label>
+    <label><input type="radio" name="F62" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F62_note" placeholder="note"></td>
+</tr>
+<tr data-id="F63">
+  <td class="n">63</td>
+  <td><b>Free report follow-up</b><div class="bn">নির্দিষ্ট দিনের মধ্যে রিপোর্ট দেখাতে আবার টাকা লাগবে না।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F63" value="keep"> Keep</label>
+    <label><input type="radio" name="F63" value="drop"> Drop</label>
+    <label><input type="radio" name="F63" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F63_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Patient&#x27;s AI helper <span>(8)</span></td></tr>
+<tr data-id="F64">
+  <td class="n">64</td>
+  <td><b>Health info chat</b><div class="bn">সাধারণ স্বাস্থ্য তথ্য ও প্রতিরোধের পরামর্শ, AI উত্তর বলে চিহ্নিত।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F64" value="keep"> Keep</label>
+    <label><input type="radio" name="F64" value="drop"> Drop</label>
+    <label><input type="radio" name="F64" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F64_note" placeholder="note"></td>
+</tr>
+<tr data-id="F65">
+  <td class="n">65</td>
+  <td><b>Doctor finder chat</b><div class="bn">কোন সমস্যায় কোন বিশেষজ্ঞ দেখাবেন তা বলে দেওয়া।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F65" value="keep"> Keep</label>
+    <label><input type="radio" name="F65" value="drop"> Drop</label>
+    <label><input type="radio" name="F65" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F65_note" placeholder="note"></td>
+</tr>
+<tr data-id="F66">
+  <td class="n">66</td>
+  <td><b>My report reader</b><div class="bn">নিজের রিপোর্টের মান ও স্বাভাবিক সীমা বোঝানো, চিকিৎসা ছাড়া।</div><div class="fn">Earlier plan: Switch stays OFF until adviser C1 and medical lead M20.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F66" value="keep"> Keep</label>
+    <label><input type="radio" name="F66" value="drop"> Drop</label>
+    <label><input type="radio" name="F66" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F66_note" placeholder="note"></td>
+</tr>
+<tr data-id="F67">
+  <td class="n">67</td>
+  <td><b>My medicine explainer</b><div class="bn">প্রেসক্রিপশনের ওষুধ কী কাজের তা সাধারণভাবে বোঝানো, ডোজ বদল নয়।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F67" value="keep"> Keep</label>
+    <label><input type="radio" name="F67" value="drop"> Drop</label>
+    <label><input type="radio" name="F67" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F67_note" placeholder="note"></td>
+</tr>
+<tr data-id="F68">
+  <td class="n">68</td>
+  <td><b>Danger sign alert</b><div class="bn">বিপদের লক্ষণে আগে সতর্কতা, তারপর সাথে সাথে ডাক্তারের সাথে যুক্ত।</div><div class="fn">Earlier plan: Phase 1: danger-sign screen in booking (not AI).</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F68" value="keep"> Keep</label>
+    <label><input type="radio" name="F68" value="drop"> Drop</label>
+    <label><input type="radio" name="F68" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F68_note" placeholder="note"></td>
+</tr>
+<tr data-id="F69">
+  <td class="n">69</td>
+  <td><b>Send to duty doctor</b><div class="bn">স্বাভাবিকের বাইরে হলে চ্যাট এক চাপে ডিউটি ডাক্তারের কাছে।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F69" value="keep"> Keep</label>
+    <label><input type="radio" name="F69" value="drop"> Drop</label>
+    <label><input type="radio" name="F69" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F69_note" placeholder="note"></td>
+</tr>
+<tr data-id="F70">
+  <td class="n">70</td>
+  <td><b>Doctor-reviewed chat</b><div class="bn">ডাক্তার নিজের নামে লিখিত উত্তর দেবেন; প্রথমটি ফ্রি।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F70" value="keep"> Keep</label>
+    <label><input type="radio" name="F70" value="drop"> Drop</label>
+    <label><input type="radio" name="F70" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F70_note" placeholder="note"></td>
+</tr>
+<tr data-id="F71">
+  <td class="n">71</td>
+  <td><b>Emergency helplines</b><div class="bn">জরুরি হেল্পলাইন নম্বরের তালিকা, এক চাপে কল।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F71" value="keep"> Keep</label>
+    <label><input type="radio" name="F71" value="drop"> Drop</label>
+    <label><input type="radio" name="F71" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F71_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Services (pharmacy, lab, care) <span>(9)</span></td></tr>
+<tr data-id="F72">
+  <td class="n">72</td>
+  <td><b>Home lab sample</b><div class="bn">বাসা থেকে রক্ত বা অন্য নমুনা সংগ্রহের বুকিং।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F72" value="keep"> Keep</label>
+    <label><input type="radio" name="F72" value="drop"> Drop</label>
+    <label><input type="radio" name="F72" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F72_note" placeholder="note"></td>
+</tr>
+<tr data-id="F73">
+  <td class="n">73</td>
+  <td><b>Lab report delivery</b><div class="bn">টেস্টের রিপোর্ট সরাসরি অ্যাপের ভল্টে।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F73" value="keep"> Keep</label>
+    <label><input type="radio" name="F73" value="drop"> Drop</label>
+    <label><input type="radio" name="F73" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F73_note" placeholder="note"></td>
+</tr>
+<tr data-id="F74">
+  <td class="n">74</td>
+  <td><b>Medicine order</b><div class="bn">সম্মতিতে পার্টনার ফার্মেসিতে অর্ডার; যেকোনো ফার্মেসি বেছে নেওয়ার স্বাধীনতা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F74" value="keep"> Keep</label>
+    <label><input type="radio" name="F74" value="drop"> Drop</label>
+    <label><input type="radio" name="F74" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F74_note" placeholder="note"></td>
+</tr>
+<tr data-id="F75">
+  <td class="n">75</td>
+  <td><b>Home nursing / physio</b><div class="bn">বাসায় নার্স বা ফিজিওথেরাপি সেবার বুকিং।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F75" value="keep"> Keep</label>
+    <label><input type="radio" name="F75" value="drop"> Drop</label>
+    <label><input type="radio" name="F75" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F75_note" placeholder="note"></td>
+</tr>
+<tr data-id="F76">
+  <td class="n">76</td>
+  <td><b>Partner clinics and hospitals</b><div class="bn">পার্টনার ক্লিনিক ও হাসপাতালে ছাড় ও সরাসরি সেবা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F76" value="keep"> Keep</label>
+    <label><input type="radio" name="F76" value="drop"> Drop</label>
+    <label><input type="radio" name="F76" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F76_note" placeholder="note"></td>
+</tr>
+<tr data-id="F77">
+  <td class="n">77</td>
+  <td><b>Health packages</b><div class="bn">মাসিক বা বার্ষিক মেম্বারশিপ: নির্দিষ্ট কল, টেস্ট ও সুবিধা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F77" value="keep"> Keep</label>
+    <label><input type="radio" name="F77" value="drop"> Drop</label>
+    <label><input type="radio" name="F77" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F77_note" placeholder="note"></td>
+</tr>
+<tr data-id="F78">
+  <td class="n">78</td>
+  <td><b>Family plan</b><div class="bn">এক প্যাকেজে পুরো পরিবার।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F78" value="keep"> Keep</label>
+    <label><input type="radio" name="F78" value="drop"> Drop</label>
+    <label><input type="radio" name="F78" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F78_note" placeholder="note"></td>
+</tr>
+<tr data-id="F79">
+  <td class="n">79</td>
+  <td><b>Corporate plan</b><div class="bn">প্রতিষ্ঠানের কর্মীদের জন্য স্বাস্থ্য প্যাকেজ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F79" value="keep"> Keep</label>
+    <label><input type="radio" name="F79" value="drop"> Drop</label>
+    <label><input type="radio" name="F79" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F79_note" placeholder="note"></td>
+</tr>
+<tr data-id="F80">
+  <td class="n">80</td>
+  <td><b>Hospital cashback / insurance</b><div class="bn">লাইসেন্সধারী বীমা কোম্পানির মাধ্যমে হাসপাতাল খরচে সহায়তা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F80" value="keep"> Keep</label>
+    <label><input type="radio" name="F80" value="drop"> Drop</label>
+    <label><input type="radio" name="F80" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F80_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Bionic / Bor de Guna link <span>(5)</span></td></tr>
+<tr data-id="F81">
+  <td class="n">81</td>
+  <td><b>Bionic customer link</b><div class="bn">Bionic ও Bor de Guna-র ক্রেতা যাচাই করে সুবিধা চালু।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F81" value="keep"> Keep</label>
+    <label><input type="radio" name="F81" value="drop"> Drop</label>
+    <label><input type="radio" name="F81" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F81_note" placeholder="note"></td>
+</tr>
+<tr data-id="F82">
+  <td class="n">82</td>
+  <td><b>Perk tiers</b><div class="bn">কেনাকাটা অনুযায়ী ছাড়, ফ্রি ফলো-আপ, অগ্রাধিকার স্লট, বেশি ভল্ট জায়গা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F82" value="keep"> Keep</label>
+    <label><input type="radio" name="F82" value="drop"> Drop</label>
+    <label><input type="radio" name="F82" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F82_note" placeholder="note"></td>
+</tr>
+<tr data-id="F83">
+  <td class="n">83</td>
+  <td><b>One-way data rule</b><div class="bn">শপ থেকে সুবিধা আসবে; স্বাস্থ্য তথ্য কখনো মার্কেটিংয়ে যাবে না।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F83" value="keep"> Keep</label>
+    <label><input type="radio" name="F83" value="drop"> Drop</label>
+    <label><input type="radio" name="F83" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F83_note" placeholder="note"></td>
+</tr>
+<tr data-id="F84">
+  <td class="n">84</td>
+  <td><b>Coupons and promo codes</b><div class="bn">কুপন ও প্রোমো কোড তৈরি ও ব্যবহার।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F84" value="keep"> Keep</label>
+    <label><input type="radio" name="F84" value="drop"> Drop</label>
+    <label><input type="radio" name="F84" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F84_note" placeholder="note"></td>
+</tr>
+<tr data-id="F85">
+  <td class="n">85</td>
+  <td><b>Invite reward</b><div class="bn">বন্ধুকে আমন্ত্রণে সুবিধা, সেটিং থেকে চালু-বন্ধ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F85" value="keep"> Keep</label>
+    <label><input type="radio" name="F85" value="drop"> Drop</label>
+    <label><input type="radio" name="F85" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F85_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Payments <span>(6)</span></td></tr>
+<tr data-id="F86">
+  <td class="n">86</td>
+  <td><b>Online payment</b><div class="bn">SSLCommerz দিয়ে bKash, Nagad, Rocket, কার্ড ও ব্যাংক।</div><div class="fn">Earlier plan: Test mode in 2a; live at the real-patient gate.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F86" value="keep"> Keep</label>
+    <label><input type="radio" name="F86" value="drop"> Drop</label>
+    <label><input type="radio" name="F86" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F86_note" placeholder="note"></td>
+</tr>
+<tr data-id="F87">
+  <td class="n">87</td>
+  <td><b>Direct bKash / Nagad</b><div class="bn">পরে সরাসরি bKash ও Nagad সংযোগ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F87" value="keep"> Keep</label>
+    <label><input type="radio" name="F87" value="drop"> Drop</label>
+    <label><input type="radio" name="F87" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F87_note" placeholder="note"></td>
+</tr>
+<tr data-id="F88">
+  <td class="n">88</td>
+  <td><b>Auto refund</b><div class="bn">ডাক্তার না এলে বা কল ব্যর্থ হলে নিজে থেকে টাকা ফেরত।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F88" value="keep"> Keep</label>
+    <label><input type="radio" name="F88" value="drop"> Drop</label>
+    <label><input type="radio" name="F88" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F88_note" placeholder="note"></td>
+</tr>
+<tr data-id="F89">
+  <td class="n">89</td>
+  <td><b>Wallet / credit</b><div class="bn">ফেরত টাকা ওয়ালেটে রেখে পরের কলে ব্যবহার।</div><div class="fn">Earlier plan: Waits adviser G4.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F89" value="keep"> Keep</label>
+    <label><input type="radio" name="F89" value="drop"> Drop</label>
+    <label><input type="radio" name="F89" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F89_note" placeholder="note"></td>
+</tr>
+<tr data-id="F90">
+  <td class="n">90</td>
+  <td><b>Invoice and receipt</b><div class="bn">প্রতিটি পেমেন্টের রসিদ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F90" value="keep"> Keep</label>
+    <label><input type="radio" name="F90" value="drop"> Drop</label>
+    <label><input type="radio" name="F90" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F90_note" placeholder="note"></td>
+</tr>
+<tr data-id="F91">
+  <td class="n">91</td>
+  <td><b>Two payment models</b><div class="bn">রোগী ডাক্তারকে বা প্ল্যাটফর্মকে পেমেন্ট, দুই মডেলই চালু করা যাবে।</div><div class="fn">Earlier plan: One model is built; the lawyer picks.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F91" value="keep"> Keep</label>
+    <label><input type="radio" name="F91" value="drop"> Drop</label>
+    <label><input type="radio" name="F91" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F91_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Trust and support <span>(4)</span></td></tr>
+<tr data-id="F92">
+  <td class="n">92</td>
+  <td><b>Ratings and reviews</b><div class="bn">কলের পর ডাক্তার ও সেবার রেটিং।</div><div class="fn">Earlier plan: Built as a switch, OFF until adviser F1b.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F92" value="keep"> Keep</label>
+    <label><input type="radio" name="F92" value="drop"> Drop</label>
+    <label><input type="radio" name="F92" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F92_note" placeholder="note"></td>
+</tr>
+<tr data-id="F93">
+  <td class="n">93</td>
+  <td><b>Complaint / grievance</b><div class="bn">অভিযোগ জমা, টিকিট নম্বর ও অগ্রগতি দেখা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F93" value="keep"> Keep</label>
+    <label><input type="radio" name="F93" value="drop"> Drop</label>
+    <label><input type="radio" name="F93" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F93_note" placeholder="note"></td>
+</tr>
+<tr data-id="F94">
+  <td class="n">94</td>
+  <td><b>Support chat and call</b><div class="bn">সাহায্যের জন্য চ্যাট ও কল সেন্টার।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F94" value="keep"> Keep</label>
+    <label><input type="radio" name="F94" value="drop"> Drop</label>
+    <label><input type="radio" name="F94" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F94_note" placeholder="note"></td>
+</tr>
+<tr data-id="F95">
+  <td class="n">95</td>
+  <td><b>Notification centre</b><div class="bn">সব বার্তা, মনে করানো ও আপডেট এক জায়গায়।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F95" value="keep"> Keep</label>
+    <label><input type="radio" name="F95" value="drop"> Drop</label>
+    <label><input type="radio" name="F95" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F95_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Doctor portal <span>(9)</span></td></tr>
+<tr data-id="F96">
+  <td class="n">96</td>
+  <td><b>Doctor registration</b><div class="bn">BMDC নম্বর ও কাগজ যাচাই করে ডাক্তার যুক্ত করা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F96" value="keep"> Keep</label>
+    <label><input type="radio" name="F96" value="drop"> Drop</label>
+    <label><input type="radio" name="F96" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F96_note" placeholder="note"></td>
+</tr>
+<tr data-id="F97">
+  <td class="n">97</td>
+  <td><b>Schedule and slots</b><div class="bn">নিজের সময়সূচি, স্লট ও ছুটি নিজে ঠিক করা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F97" value="keep"> Keep</label>
+    <label><input type="radio" name="F97" value="drop"> Drop</label>
+    <label><input type="radio" name="F97" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F97_note" placeholder="note"></td>
+</tr>
+<tr data-id="F98">
+  <td class="n">98</td>
+  <td><b>Duty doctor roster</b><div class="bn">ইনস্ট্যান্ট কল ও চ্যাটের জন্য পালা অনুযায়ী ডিউটি।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F98" value="keep"> Keep</label>
+    <label><input type="radio" name="F98" value="drop"> Drop</label>
+    <label><input type="radio" name="F98" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F98_note" placeholder="note"></td>
+</tr>
+<tr data-id="F99">
+  <td class="n">99</td>
+  <td><b>Patient queue</b><div class="bn">আজকের রোগীর তালিকা, অপেক্ষার অবস্থা ও প্রস্তুত রিপোর্ট।</div><div class="fn">Earlier plan: Phase 1: today&#x27;s appointments list.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F99" value="keep"> Keep</label>
+    <label><input type="radio" name="F99" value="drop"> Drop</label>
+    <label><input type="radio" name="F99" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F99_note" placeholder="note"></td>
+</tr>
+<tr data-id="F100">
+  <td class="n">100</td>
+  <td><b>Patient history view</b><div class="bn">রোগীর অনুমতিতে আগের সব রেকর্ড এক স্ক্রিনে।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F100" value="keep"> Keep</label>
+    <label><input type="radio" name="F100" value="drop"> Drop</label>
+    <label><input type="radio" name="F100" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F100_note" placeholder="note"></td>
+</tr>
+<tr data-id="F101">
+  <td class="n">101</td>
+  <td><b>Chat inbox</b><div class="bn">ডাক্তারের কাছে আসা লিখিত প্রশ্নের তালিকা ও উত্তর।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F101" value="keep"> Keep</label>
+    <label><input type="radio" name="F101" value="drop"> Drop</label>
+    <label><input type="radio" name="F101" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F101_note" placeholder="note"></td>
+</tr>
+<tr data-id="F102">
+  <td class="n">102</td>
+  <td><b>Templates and favourites</b><div class="bn">বারবার লেখা ওষুধ, উপদেশ ও নোটের টেমপ্লেট।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F102" value="keep"> Keep</label>
+    <label><input type="radio" name="F102" value="drop"> Drop</label>
+    <label><input type="radio" name="F102" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F102_note" placeholder="note"></td>
+</tr>
+<tr data-id="F103">
+  <td class="n">103</td>
+  <td><b>Earnings and payout</b><div class="bn">কত কল, কত আয়, কবে পেমেন্ট তার হিসাব।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F103" value="keep"> Keep</label>
+    <label><input type="radio" name="F103" value="drop"> Drop</label>
+    <label><input type="radio" name="F103" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F103_note" placeholder="note"></td>
+</tr>
+<tr data-id="F104">
+  <td class="n">104</td>
+  <td><b>Doctor performance</b><div class="bn">রেটিং, সময়মতো আসা ও অভিযোগের সারাংশ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F104" value="keep"> Keep</label>
+    <label><input type="radio" name="F104" value="drop"> Drop</label>
+    <label><input type="radio" name="F104" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F104_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Admin <span>(20)</span></td></tr>
+<tr data-id="F105">
+  <td class="n">105</td>
+  <td><b>Admin dashboard</b><div class="bn">দৈনিক কল, আয়, ফেরত, অভিযোগ ও ডাক্তারের উপস্থিতির সারাংশ।</div><div class="fn">Earlier plan: Phase 1: minimal.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F105" value="keep"> Keep</label>
+    <label><input type="radio" name="F105" value="drop"> Drop</label>
+    <label><input type="radio" name="F105" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F105_note" placeholder="note"></td>
+</tr>
+<tr data-id="F106">
+  <td class="n">106</td>
+  <td><b>Roles and permissions</b><div class="bn">কে কী দেখবে ও করবে তা ভূমিকা অনুযায়ী।</div><div class="fn">Earlier plan: Role model from day one; full matrix in 2a.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F106" value="keep"> Keep</label>
+    <label><input type="radio" name="F106" value="drop"> Drop</label>
+    <label><input type="radio" name="F106" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F106_note" placeholder="note"></td>
+</tr>
+<tr data-id="F107">
+  <td class="n">107</td>
+  <td><b>Doctor approval</b><div class="bn">নতুন ডাক্তার যাচাই, অনুমোদন ও স্থগিত করা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F107" value="keep"> Keep</label>
+    <label><input type="radio" name="F107" value="drop"> Drop</label>
+    <label><input type="radio" name="F107" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F107_note" placeholder="note"></td>
+</tr>
+<tr data-id="F108">
+  <td class="n">108</td>
+  <td><b>Business settings</b><div class="bn">ফি, প্ল্যাটফর্ম %, শিফট রেট, প্যাকেজ, সুবিধা সব অ্যাডমিন থেকে।</div><div class="fn">Earlier plan: Phase 1: only the settings its screens read.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F108" value="keep"> Keep</label>
+    <label><input type="radio" name="F108" value="drop"> Drop</label>
+    <label><input type="radio" name="F108" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F108_note" placeholder="note"></td>
+</tr>
+<tr data-id="F109">
+  <td class="n">109</td>
+  <td><b>Medicine rule data</b><div class="bn">মেডিকেল লিড ওষুধের তালিকা ও নিয়ম অ্যাডমিন থেকে হালনাগাদ করবেন।</div><div class="fn">Earlier plan: Versioned from day one.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F109" value="keep"> Keep</label>
+    <label><input type="radio" name="F109" value="drop"> Drop</label>
+    <label><input type="radio" name="F109" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F109_note" placeholder="note"></td>
+</tr>
+<tr data-id="F110">
+  <td class="n">110</td>
+  <td><b>Departments and specialities</b><div class="bn">বিভাগ ও বিশেষজ্ঞতার তালিকা পরিচালনা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F110" value="keep"> Keep</label>
+    <label><input type="radio" name="F110" value="drop"> Drop</label>
+    <label><input type="radio" name="F110" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F110_note" placeholder="note"></td>
+</tr>
+<tr data-id="F111">
+  <td class="n">111</td>
+  <td><b>Coverage areas</b><div class="bn">কোন এলাকায় সেবা চালু, প্রথমে বরগুনা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F111" value="keep"> Keep</label>
+    <label><input type="radio" name="F111" value="drop"> Drop</label>
+    <label><input type="radio" name="F111" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F111_note" placeholder="note"></td>
+</tr>
+<tr data-id="F112">
+  <td class="n">112</td>
+  <td><b>Payment reconciliation</b><div class="bn">পেমেন্ট মেলানো, ফেরত অনুমোদন ও হিসাব।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F112" value="keep"> Keep</label>
+    <label><input type="radio" name="F112" value="drop"> Drop</label>
+    <label><input type="radio" name="F112" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F112_note" placeholder="note"></td>
+</tr>
+<tr data-id="F113">
+  <td class="n">113</td>
+  <td><b>Doctor payouts</b><div class="bn">ডাক্তারদের পাওনা হিসাব ও পরিশোধ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F113" value="keep"> Keep</label>
+    <label><input type="radio" name="F113" value="drop"> Drop</label>
+    <label><input type="radio" name="F113" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F113_note" placeholder="note"></td>
+</tr>
+<tr data-id="F114">
+  <td class="n">114</td>
+  <td><b>Partner management</b><div class="bn">ল্যাব, ফার্মেসি, নার্স ও ক্লিনিক পার্টনার যুক্ত ও পরিচালনা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F114" value="keep"> Keep</label>
+    <label><input type="radio" name="F114" value="drop"> Drop</label>
+    <label><input type="radio" name="F114" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F114_note" placeholder="note"></td>
+</tr>
+<tr data-id="F115">
+  <td class="n">115</td>
+  <td><b>Lab and pharmacy orders</b><div class="bn">নমুনা সংগ্রহ ও ওষুধ অর্ডারের কাজ ভাগ ও অবস্থা দেখা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F115" value="keep"> Keep</label>
+    <label><input type="radio" name="F115" value="drop"> Drop</label>
+    <label><input type="radio" name="F115" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F115_note" placeholder="note"></td>
+</tr>
+<tr data-id="F116">
+  <td class="n">116</td>
+  <td><b>Complaint desk</b><div class="bn">অভিযোগ সমাধানের কাজের তালিকা ও সময়সীমা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F116" value="keep"> Keep</label>
+    <label><input type="radio" name="F116" value="drop"> Drop</label>
+    <label><input type="radio" name="F116" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F116_note" placeholder="note"></td>
+</tr>
+<tr data-id="F117">
+  <td class="n">117</td>
+  <td><b>Recording requests</b><div class="bn">পুরনো রেকর্ডিং চাওয়ার অনুরোধ সামলানো।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F117" value="keep"> Keep</label>
+    <label><input type="radio" name="F117" value="drop"> Drop</label>
+    <label><input type="radio" name="F117" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F117_note" placeholder="note"></td>
+</tr>
+<tr data-id="F118">
+  <td class="n">118</td>
+  <td><b>Quality review</b><div class="bn">মেডিকেল লিড নমুনা কল ও প্রেসক্রিপশন পরীক্ষা করবেন।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F118" value="keep"> Keep</label>
+    <label><input type="radio" name="F118" value="drop"> Drop</label>
+    <label><input type="radio" name="F118" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F118_note" placeholder="note"></td>
+</tr>
+<tr data-id="F119">
+  <td class="n">119</td>
+  <td><b>Website CMS</b><div class="bn">ওয়েবসাইটের পেজ, FAQ ও স্বাস্থ্য ব্লগ সম্পাদনা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F119" value="keep"> Keep</label>
+    <label><input type="radio" name="F119" value="drop"> Drop</label>
+    <label><input type="radio" name="F119" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F119_note" placeholder="note"></td>
+</tr>
+<tr data-id="F120">
+  <td class="n">120</td>
+  <td><b>Message templates</b><div class="bn">SMS, ইমেইল ও পুশ বার্তার লেখা অ্যাডমিন থেকে বদল।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F120" value="keep"> Keep</label>
+    <label><input type="radio" name="F120" value="drop"> Drop</label>
+    <label><input type="radio" name="F120" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F120_note" placeholder="note"></td>
+</tr>
+<tr data-id="F121">
+  <td class="n">121</td>
+  <td><b>AI settings</b><div class="bn">AI ফিচার চালু-বন্ধ, সেবাদাতা বদল ও খরচ দেখা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F121" value="keep"> Keep</label>
+    <label><input type="radio" name="F121" value="drop"> Drop</label>
+    <label><input type="radio" name="F121" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F121_note" placeholder="note"></td>
+</tr>
+<tr data-id="F122">
+  <td class="n">122</td>
+  <td><b>Reports and export</b><div class="bn">সব রিপোর্ট Excel ও PDF-এ নামানো।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F122" value="keep"> Keep</label>
+    <label><input type="radio" name="F122" value="drop"> Drop</label>
+    <label><input type="radio" name="F122" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F122_note" placeholder="note"></td>
+</tr>
+<tr data-id="F123">
+  <td class="n">123</td>
+  <td><b>Brand settings</b><div class="bn">অ্যাপের নাম, লোগো ও রং সেটিং থেকে বদল।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F123" value="keep"> Keep</label>
+    <label><input type="radio" name="F123" value="drop"> Drop</label>
+    <label><input type="radio" name="F123" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F123_note" placeholder="note"></td>
+</tr>
+<tr data-id="F124">
+  <td class="n">124</td>
+  <td><b>Fraud control</b><div class="bn">ভুয়া অ্যাকাউন্ট, বারবার ফেরত ও অপব্যবহার ধরা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F124" value="keep"> Keep</label>
+    <label><input type="radio" name="F124" value="drop"> Drop</label>
+    <label><input type="radio" name="F124" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F124_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Public website <span>(4)</span></td></tr>
+<tr data-id="F125">
+  <td class="n">125</td>
+  <td><b>Public website</b><div class="bn">হোম, সেবা, ডাক্তার তালিকা, মূল্য, FAQ ও যোগাযোগ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F125" value="keep"> Keep</label>
+    <label><input type="radio" name="F125" value="drop"> Drop</label>
+    <label><input type="radio" name="F125" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F125_note" placeholder="note"></td>
+</tr>
+<tr data-id="F126">
+  <td class="n">126</td>
+  <td><b>Health blog</b><div class="bn">সাধারণ স্বাস্থ্য শিক্ষার লেখা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F126" value="keep"> Keep</label>
+    <label><input type="radio" name="F126" value="drop"> Drop</label>
+    <label><input type="radio" name="F126" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F126_note" placeholder="note"></td>
+</tr>
+<tr data-id="F127">
+  <td class="n">127</td>
+  <td><b>Legal pages</b><div class="bn">শর্তাবলি, গোপনীয়তা নীতি ও ফেরত নীতি।</div><div class="fn">Earlier plan: Placeholder texts; final texts from the lawyer before real patients.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F127" value="keep"> Keep</label>
+    <label><input type="radio" name="F127" value="drop"> Drop</label>
+    <label><input type="radio" name="F127" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F127_note" placeholder="note"></td>
+</tr>
+<tr data-id="F128">
+  <td class="n">128</td>
+  <td><b>Web booking and call</b><div class="bn">ওয়েবসাইট থেকেই পুরো বুকিং, পেমেন্ট ও কল।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F128" value="keep"> Keep</label>
+    <label><input type="radio" name="F128" value="drop"> Drop</label>
+    <label><input type="radio" name="F128" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F128_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Security and system <span>(16)</span></td></tr>
+<tr data-id="F129">
+  <td class="n">129</td>
+  <td><b>Encryption</b><div class="bn">সব তথ্য সংরক্ষণে ও আদান-প্রদানে এনক্রিপ্টেড।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F129" value="keep"> Keep</label>
+    <label><input type="radio" name="F129" value="drop"> Drop</label>
+    <label><input type="radio" name="F129" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F129_note" placeholder="note"></td>
+</tr>
+<tr data-id="F130">
+  <td class="n">130</td>
+  <td><b>Two-step login</b><div class="bn">ডাক্তার ও অ্যাডমিনের জন্য দুই ধাপের লগইন।</div><div class="fn">Earlier plan: Doctors and admin from the start.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F130" value="keep"> Keep</label>
+    <label><input type="radio" name="F130" value="drop"> Drop</label>
+    <label><input type="radio" name="F130" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F130_note" placeholder="note"></td>
+</tr>
+<tr data-id="F131">
+  <td class="n">131</td>
+  <td><b>Audit log</b><div class="bn">কে কখন কোন রেকর্ড দেখল বা বদলাল তার পুরো হিসাব।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F131" value="keep"> Keep</label>
+    <label><input type="radio" name="F131" value="drop"> Drop</label>
+    <label><input type="radio" name="F131" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F131_note" placeholder="note"></td>
+</tr>
+<tr data-id="F132">
+  <td class="n">132</td>
+  <td><b>Consent log</b><div class="bn">সব সম্মতির তারিখ ও সংস্করণ সংরক্ষণ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F132" value="keep"> Keep</label>
+    <label><input type="radio" name="F132" value="drop"> Drop</label>
+    <label><input type="radio" name="F132" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F132_note" placeholder="note"></td>
+</tr>
+<tr data-id="F133">
+  <td class="n">133</td>
+  <td><b>Data in Bangladesh</b><div class="bn">চালুর সময় সার্ভার ও রেকর্ডিং দেশের ভেতরে।</div><div class="fn">Earlier plan: Move to the server in Bangladesh: the real-patient gate.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F133" value="keep"> Keep</label>
+    <label><input type="radio" name="F133" value="drop"> Drop</label>
+    <label><input type="radio" name="F133" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F133_note" placeholder="note"></td>
+</tr>
+<tr data-id="F134">
+  <td class="n">134</td>
+  <td><b>Auto data deletion</b><div class="bn">নির্ধারিত সময় পরে (ডিফল্ট 5 বছর) রেকর্ড নিজে মুছে যাবে।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F134" value="keep"> Keep</label>
+    <label><input type="radio" name="F134" value="drop"> Drop</label>
+    <label><input type="radio" name="F134" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F134_note" placeholder="note"></td>
+</tr>
+<tr data-id="F135">
+  <td class="n">135</td>
+  <td><b>Backup and restore</b><div class="bn">নিয়মিত ব্যাকআপ ও ফেরত আনার পরীক্ষা।</div><div class="fn">Earlier plan: Restore tested on each environment.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F135" value="keep"> Keep</label>
+    <label><input type="radio" name="F135" value="drop"> Drop</label>
+    <label><input type="radio" name="F135" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F135_note" placeholder="note"></td>
+</tr>
+<tr data-id="F136">
+  <td class="n">136</td>
+  <td><b>Uptime monitoring</b><div class="bn">সিস্টেম বন্ধ হলে সাথে সাথে সতর্কবার্তা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F136" value="keep"> Keep</label>
+    <label><input type="radio" name="F136" value="drop"> Drop</label>
+    <label><input type="radio" name="F136" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F136_note" placeholder="note"></td>
+</tr>
+<tr data-id="F137">
+  <td class="n">137</td>
+  <td><b>Login and request limits</b><div class="bn">সন্দেহজনক লগইন ও অতিরিক্ত অনুরোধ আটকানো।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F137" value="keep"> Keep</label>
+    <label><input type="radio" name="F137" value="drop"> Drop</label>
+    <label><input type="radio" name="F137" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F137_note" placeholder="note"></td>
+</tr>
+<tr data-id="F138">
+  <td class="n">138</td>
+  <td><b>Standard health records</b><div class="bn">রেকর্ড FHIR আকারে, অন্য হাসপাতালের সাথে আদান-প্রদানযোগ্য।</div><div class="fn">Earlier plan: Data shape only; exchange later.</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F138" value="keep"> Keep</label>
+    <label><input type="radio" name="F138" value="drop"> Drop</label>
+    <label><input type="radio" name="F138" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F138_note" placeholder="note"></td>
+</tr>
+<tr data-id="F139">
+  <td class="n">139</td>
+  <td><b>Mobile API</b><div class="bn">Flutter অ্যাপের জন্য নথিভুক্ত API।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F139" value="keep"> Keep</label>
+    <label><input type="radio" name="F139" value="drop"> Drop</label>
+    <label><input type="radio" name="F139" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F139_note" placeholder="note"></td>
+</tr>
+<tr data-id="F140">
+  <td class="n">140</td>
+  <td><b>Android and iOS apps</b><div class="bn">এক কোডে দুই অ্যাপ, ওয়েবসাইটের সাথে একই তথ্য।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F140" value="keep"> Keep</label>
+    <label><input type="radio" name="F140" value="drop"> Drop</label>
+    <label><input type="radio" name="F140" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F140_note" placeholder="note"></td>
+</tr>
+<tr data-id="F141">
+  <td class="n">141</td>
+  <td><b>Push notifications</b><div class="bn">অ্যাপে তাৎক্ষণিক বার্তা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F141" value="keep"> Keep</label>
+    <label><input type="radio" name="F141" value="drop"> Drop</label>
+    <label><input type="radio" name="F141" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F141_note" placeholder="note"></td>
+</tr>
+<tr data-id="F142">
+  <td class="n">142</td>
+  <td><b>Low-data mode</b><div class="bn">কম ইন্টারনেটে হালকা ছবি ও কম ডেটা খরচ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F142" value="keep"> Keep</label>
+    <label><input type="radio" name="F142" value="drop"> Drop</label>
+    <label><input type="radio" name="F142" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F142_note" placeholder="note"></td>
+</tr>
+<tr data-id="F143">
+  <td class="n">143</td>
+  <td><b>Easy-use design</b><div class="bn">বড় লেখা, সহজ বোতাম; সবার জন্য সহজ ব্যবহার।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F143" value="keep"> Keep</label>
+    <label><input type="radio" name="F143" value="drop"> Drop</label>
+    <label><input type="radio" name="F143" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F143_note" placeholder="note"></td>
+</tr>
+<tr data-id="F144">
+  <td class="n">144</td>
+  <td><b>Sample data mode</b><div class="bn">আসল রোগীর আগে নকল তথ্য দিয়ে পুরো পরীক্ষা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="F144" value="keep"> Keep</label>
+    <label><input type="radio" name="F144" value="drop"> Drop</label>
+    <label><input type="radio" name="F144" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="F144_note" placeholder="note"></td>
+</tr>
+<tr class="g"><td colspan="4">Added by the 4 Dec audit (not in the 3 Dec list) <span>(18)</span></td></tr>
+<tr data-id="FA1">
+  <td class="n">A1</td>
+  <td><b>App PIN / fingerprint lock</b><div class="bn">অ্যাপ খুলতে PIN বা ফিঙ্গারপ্রিন্ট; পরিবারের এক ফোনে গোপনীয়তা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA1" value="keep"> Keep</label>
+    <label><input type="radio" name="FA1" value="drop"> Drop</label>
+    <label><input type="radio" name="FA1" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA1_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA2">
+  <td class="n">A2</td>
+  <td><b>Device list and new-device check</b><div class="bn">কোন কোন ফোনে লগইন আছে দেখা; নতুন ফোনে OTP ও PIN দুটোই।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA2" value="keep"> Keep</label>
+    <label><input type="radio" name="FA2" value="drop"> Drop</label>
+    <label><input type="radio" name="FA2" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA2_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA3">
+  <td class="n">A3</td>
+  <td><b>Phone number change</b><div class="bn">নম্বর বদলালে নিরাপদভাবে অ্যাকাউন্ট নতুন নম্বরে নেওয়া।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA3" value="keep"> Keep</label>
+    <label><input type="radio" name="FA3" value="drop"> Drop</label>
+    <label><input type="radio" name="FA3" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA3_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA4">
+  <td class="n">A4</td>
+  <td><b>Patient ID fields</b><div class="bn">ঠিকানা ও পরিচয়পত্র নম্বর (ঐচ্ছিক), BMDC নিয়মে রোগী যাচাইয়ের জন্য।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA4" value="keep"> Keep</label>
+    <label><input type="radio" name="FA4" value="drop"> Drop</label>
+    <label><input type="radio" name="FA4" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA4_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA5">
+  <td class="n">A5</td>
+  <td><b>Doctor credential expiry</b><div class="bn">ডাক্তারের কাগজের মেয়াদ ও BMDC যাচাইয়ের তারিখ; মেয়াদ শেষ হলে সতর্কতা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA5" value="keep"> Keep</label>
+    <label><input type="radio" name="FA5" value="drop"> Drop</label>
+    <label><input type="radio" name="FA5" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA5_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA6">
+  <td class="n">A6</td>
+  <td><b>Clinical incident log</b><div class="bn">কোনো ভুল বা ক্ষতির ঘটনা লেখা, তদন্ত ও বন্ধ করার সারি।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA6" value="keep"> Keep</label>
+    <label><input type="radio" name="FA6" value="drop"> Drop</label>
+    <label><input type="radio" name="FA6" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA6_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA7">
+  <td class="n">A7</td>
+  <td><b>Prescription amend / cancel</b><div class="bn">সই করা প্রেসক্রিপশন কারণসহ সংশোধন বা বাতিল; প্রতিটি সংস্করণ রাখা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA7" value="keep"> Keep</label>
+    <label><input type="radio" name="FA7" value="drop"> Drop</label>
+    <label><input type="radio" name="FA7" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA7_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA8">
+  <td class="n">A8</td>
+  <td><b>Consult type label</b><div class="bn">প্রথম পরামর্শ, ফলো-আপ ও BMDC ফলো-আপ আলাদা চিহ্ন।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA8" value="keep"> Keep</label>
+    <label><input type="radio" name="FA8" value="drop"> Drop</label>
+    <label><input type="radio" name="FA8" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA8_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA9">
+  <td class="n">A9</td>
+  <td><b>Re-consent on new terms</b><div class="bn">শর্ত বদলালে পরের লগইনে আবার সম্মতি নেওয়া।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA9" value="keep"> Keep</label>
+    <label><input type="radio" name="FA9" value="drop"> Drop</label>
+    <label><input type="radio" name="FA9" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA9_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA10">
+  <td class="n">A10</td>
+  <td><b>Doctor-drops-mid-call path</b><div class="bn">ডাক্তারের কল কেটে গেলে স্লট ধরে রাখা, আবার কল ও টাকার নিয়ম।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA10" value="keep"> Keep</label>
+    <label><input type="radio" name="FA10" value="drop"> Drop</label>
+    <label><input type="radio" name="FA10" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA10_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA11">
+  <td class="n">A11</td>
+  <td><b>Critical value alert</b><div class="bn">আপলোড করা রিপোর্টে বিপজ্জনক মান থাকলে ডিউটি ডাক্তারকে সতর্কতা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA11" value="keep"> Keep</label>
+    <label><input type="radio" name="FA11" value="drop"> Drop</label>
+    <label><input type="radio" name="FA11" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA11_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA12">
+  <td class="n">A12</td>
+  <td><b>Danger-sign screen in booking</b><div class="bn">বুকিংয়ের শুরুতেই বিপদ চিহ্ন যাচাই; জরুরি নম্বর আগে।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA12" value="keep"> Keep</label>
+    <label><input type="radio" name="FA12" value="drop"> Drop</label>
+    <label><input type="radio" name="FA12" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA12_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA13">
+  <td class="n">A13</td>
+  <td><b>Doctor in-call checklist</b><div class="bn">কলের শুরুতে ডাক্তারের নাম ও ডিগ্রি বলা, রোগীর বয়স ও পরিচয় যাচাই।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA13" value="keep"> Keep</label>
+    <label><input type="radio" name="FA13" value="drop"> Drop</label>
+    <label><input type="radio" name="FA13" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA13_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA14">
+  <td class="n">A14</td>
+  <td><b>No-show rule</b><div class="bn">রোগী বা ডাক্তার না এলে কী হবে, সেটিংসে ঠিক করা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA14" value="keep"> Keep</label>
+    <label><input type="radio" name="FA14" value="drop"> Drop</label>
+    <label><input type="radio" name="FA14" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA14_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA15">
+  <td class="n">A15</td>
+  <td><b>Nearest hospital list</b><div class="bn">উপজেলা অনুযায়ী কাছের হাসপাতালের তালিকা, সেটিংসে রাখা।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA15" value="keep"> Keep</label>
+    <label><input type="radio" name="FA15" value="drop"> Drop</label>
+    <label><input type="radio" name="FA15" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA15_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA16">
+  <td class="n">A16</td>
+  <td><b>Emergency access log</b><div class="bn">জরুরি প্রয়োজনে রেকর্ড খোলা শুধু কারণ লিখে, প্রতিটি লগে থাকবে।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA16" value="keep"> Keep</label>
+    <label><input type="radio" name="FA16" value="drop"> Drop</label>
+    <label><input type="radio" name="FA16" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA16_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA17">
+  <td class="n">A17</td>
+  <td><b>Duty supervisor role</b><div class="bn">প্রতি শিফটে একজন দায়িত্বশীল ডাক্তার; রোস্টারসহ।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA17" value="keep"> Keep</label>
+    <label><input type="radio" name="FA17" value="drop"> Drop</label>
+    <label><input type="radio" name="FA17" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA17_note" placeholder="note"></td>
+</tr>
+<tr data-id="FA18">
+  <td class="n">A18</td>
+  <td><b>Phone-friendly doctor console</b><div class="bn">ডাক্তার ফোনের ব্রাউজার থেকেই সারি, চ্যাট ও সই করতে পারবেন।</div></td>
+  <td class="ch">
+    <label><input type="radio" name="FA18" value="keep"> Keep</label>
+    <label><input type="radio" name="FA18" value="drop"> Drop</label>
+    <label><input type="radio" name="FA18" value="change"> Change</label>
+  </td>
+  <td><input type="text" name="FA18_note" placeholder="note"></td>
+</tr>
+</table>
+</section>
+</main>
+<script>
+const KEY = "health-app-build-form-2026-12-05";
+let st = {};
+try { st = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+function restore() {
+  document.querySelectorAll('input[type=radio]').forEach(r => { if (st[r.name] === r.value) r.checked = true; });
+  document.querySelectorAll('textarea, input[type=text]').forEach(t => { if (st[t.name]) t.value = st[t.name]; });
+  paint();
+}
+function paint() {
+  document.querySelectorAll('.q').forEach(q => q.classList.toggle('answered', !!st[q.dataset.id]));
+  document.querySelectorAll('tr[data-id]').forEach(tr => {
+    tr.classList.toggle('drop', st[tr.dataset.id] === 'drop');
+    tr.classList.toggle('change', st[tr.dataset.id] === 'change');
+  });
+  const qs = [...document.querySelectorAll('.q')], fs = [...document.querySelectorAll('tr[data-id]')];
+  const qa = qs.filter(q => st[q.dataset.id]).length;
+  const dropN = fs.filter(f => st[f.dataset.id] === 'drop').length, chN = fs.filter(f => st[f.dataset.id] === 'change').length;
+  document.getElementById('count').textContent = `Answered ${qa} of ${qs.length} questions and items · features: ${dropN} drop, ${chN} change`;
+}
+document.addEventListener('input', ev => {
+  const t = ev.target; if (!t.name) return;
+  st[t.name] = t.value; localStorage.setItem(KEY, JSON.stringify(st)); paint();
+});
+function keepAll() {
+  document.querySelectorAll('tr[data-id]').forEach(tr => {
+    const id = tr.dataset.id; if (!st[id]) { st[id] = 'keep'; const r = tr.querySelector('input[value=keep]'); if (r) r.checked = true; }
+  });
+  localStorage.setItem(KEY, JSON.stringify(st)); paint();
+}
+function saveFile() {
+  const data = { form: KEY, saved_at: new Date().toISOString(), answers: st };
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  a.download = "health-app-build-answers-2026-12-05.json"; a.click();
+}
+restore();
+</script>
+</body></html>

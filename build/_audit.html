@@ -1,0 +1,176 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Health app audit</title><style>
+@page { size: A4 landscape; margin: 9mm 11mm; }
+* { box-sizing: border-box; }
+body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 9.7pt; color: #1f2933; margin: 0; line-height: 1.34; }
+h1 { font-size: 19pt; margin: 0 0 2px; color: #0f766e; }
+h2 { font-size: 12.5pt; margin: 0 0 5px; color: #0f766e; }
+h3 { font-size: 10.5pt; margin: 7px 0 3px; color: #0f766e; }
+.sub { color: #52606d; margin-bottom: 6px; }
+.page { page-break-after: always; }
+.page:last-child { page-break-after: auto; }
+.tiles { display: flex; gap: 7px; margin: 6px 0 8px; }
+.tile { flex: 1; background: #f0f7f6; border-radius: 6px; padding: 7px 9px; }
+.tile b { display: block; font-size: 18pt; line-height: 1.15; color: #0f766e; }
+.tile span { font-size: 8.7pt; color: #52606d; }
+.tile.warn { background: #fff7e6; } .tile.warn b { color: #b45309; }
+.cols { display: flex; gap: 9px; margin-bottom: 7px; }
+.box { flex: 1; border: 1px solid #d5dde3; border-radius: 6px; padding: 6px 10px; }
+.box.warn { border-color: #f3c677; background: #fffaf0; }
+.box.need { border-color: #9fc5e8; background: #f3f8fd; }
+.box.good { border-color: #a7d7b3; background: #f3fbf5; }
+.box ul, .box ol { margin: 0; padding-left: 16px; }
+.box li { margin: 2px 0; }
+ul.plain { list-style: none; padding-left: 0 !important; }
+table { border-collapse: collapse; width: 100%; font-size: 8.8pt; margin-bottom: 6px; table-layout: fixed; }
+th { text-align: left; background: #eef2f4; padding: 3px 6px; border-bottom: 1px solid #cbd5dc; vertical-align: bottom; }
+td { padding: 3px 6px; border-bottom: 1px solid #edf0f2; vertical-align: top; }
+.dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+.dot.g { background: #2f9e44; } .dot.a { background: #e8a317; } .dot.r { background: #d64545; } .dot.b { background: #3b82c4; }
+.legend { font-size: 8.4pt; color: #52606d; margin-top: 3px; }
+.small { font-size: 8.5pt; color: #52606d; }
+span.need { color: #1d5fa8; font-weight: 600; }
+.roomy { font-size: 10.4pt; } .roomy table { font-size: 9.5pt; } .roomy .step { font-size: 9.3pt; } .roomy .small { font-size: 9pt; }
+.pg { float: right; font-size: 8.4pt; color: #7b8794; font-weight: 400; }
+.flow { display: flex; gap: 5px; margin: 4px 0 7px; }
+.step { flex: 1; background: #f0f7f6; border-radius: 6px; padding: 5px 7px; font-size: 8.7pt; }
+.step b { color: #0f766e; display: block; }
+.bn { font-family: 'Segoe UI', 'Noto Sans Bengali', 'Hind Siliguri', sans-serif; font-size: 10.6pt; line-height: 1.5; }
+.bn h1 { font-size: 18pt; } .bn h2 { font-size: 12.5pt; } .bn .tile span { font-size: 9.4pt; } .bn .sub { font-size: 9.8pt; }
+.bn .box li { margin: 2.5px 0; }
+
+.tile.bad { background: #fdecec; } .tile.bad b { color: #c62828; }
+.st { display: inline-block; font-size: 7.8pt; font-weight: 600; border-radius: 4px; padding: 0 5px; white-space: nowrap; }
+.st.done { background: #e7f6ec; color: #1e7b45; } .st.part { background: #fff4e5; color: #b45309; } .st.open { background: #eef2f4; color: #52606d; } .st.set { background: #f1eeff; color: #4636b8; }
+.two { column-count: 2; column-gap: 14px; } .two li { break-inside: avoid; margin: 2.2px 0; }
+ul.tight { margin: 0; padding-left: 15px; } ul.tight li { margin: 2px 0; }
+.src { color: #7b8794; font-size: 8pt; }
+.dense table { font-size: 8.5pt; } .dense td { padding: 2px 6px; line-height: 1.25; }
+.verdict { border-left: 4px solid #0f766e; background: #f0f7f6; padding: 5px 10px; border-radius: 0 6px 6px 0; margin: 5px 0 8px; font-size: 10.3pt; }
+</style></head><body>
+<div class="page roomy">
+<h1>Health app: full audit before the design phase <span class="pg">Health app audit · 4 December 2026 · page 1 of 7</span></h1>
+<div class="sub">What was audited: the plan (10 pages), the 54-question form with its answers, the adviser sheet (28 + 8 questions), the feature list (144) and research R1 to R5. Four passes: my own read, a legal and app-store re-check at source, a technical re-check at source, and an independent audit that did not see my findings.</div>
+<div class="tiles">
+<div class="tile bad"><b>1 + 26</b><span>critical and high findings, of 61 in total (29 medium, 5 low)</span></div>
+<div class="tile"><b>75</b><span>legal, store and technical claims re-checked at their source</span></div>
+<div class="tile"><b>36 → 71</b><span>questions for the lawyer and accountant (29 new, 16 reworded)</span></div>
+<div class="tile"><b>0 → 23</b><span>questions for the medical lead (the sheet did not exist)</span></div>
+<div class="tile warn"><b>80%</b><span>ready for design (my estimate). To build Phase 1: 55%. For real patients: 25%.</span></div>
+</div>
+<div class="verdict"><b>Verdict:</b> the direction is sound and design can go ahead. The plan is not ready to build as written, and not ready for real patients. Nothing found stops the product; the findings change the order of work, add safety steps, and add questions that must be answered before the first real patient.</div>
+<div class="cols">
+<div class="box good"><h3>Sound: keep</h3><ul>
+<li>The order of the product: the doctor first, the record second, the AI behind the doctor.</li>
+<li>AI output is a draft; only the doctor signs. Rules are data, not code.</li>
+<li>Own call server inside Bangladesh: confirmed possible with the chosen tools.</li>
+<li>The stack is current: Flutter 3.50, PostgreSQL, LiveKit 1.13 (use Laravel 13, not 12).</li>
+<li>Counts in the documents are correct: 54 answers, 36 adviser questions, 144 features.</li>
+</ul></div>
+<div class="box warn"><h3>Must change before building</h3><ul>
+<li><b>Danger-sign check in every booking</b> from Phase 1 (the one critical finding).</li>
+<li>Phase 1 cut to one thin slice on sample data.</li>
+<li>A gate before real patients: server in Bangladesh, lawyer and medical-lead answers, incident path.</li>
+<li>Consent covers everyone on the call: guests, dependants, doctors.</li>
+<li>The AI is a separate workstream with its own cost (GPU server in Bangladesh) and its own gate.</li>
+</ul></div>
+<div class="box need"><h3>Needs you</h3><ul>
+<li>Send version 2 of the adviser sheet (not the 3 December one).</li>
+<li>Send the new sheet to the medical lead; 8 of its answers shape Phase 1 screens.</li>
+<li>14 system decisions change screens (page 6). The design uses a safe default for each; I will ask them one at a time.</li>
+<li>Review Figma v0.1; it already carries the audit's design fixes.</li>
+</ul></div>
+</div>
+<h3>Recommended order of work</h3>
+<div class="flow">
+<div class="step"><b>Phase 1 · one thin slice</b>Sign-up with consent, one adult and one dependant, find and book with the danger-sign screen, browser call with audio fallback, prescription on a sample rule set, minimal admin, consent and audit logs. Private link, sample data.</div>
+<div class="step"><b>Phase 2a · apps on test data</b>Android and iPhone apps, incoming-call screen, payment in test mode, roles and profile PIN, dropped-call rules, incident path.</div>
+<div class="step"><b>Gate: real patients</b>Server in Bangladesh. The 51 'before real patients' adviser answers. Medical-lead answers. Licences clarified. Then Phase 2b: the Barguna pilot.</div>
+<div class="step"><b>Gate: the AI</b>GPU server in Bangladesh. Bangla blind test passed. Adviser A4, C1, C4 and medical lead M20 to M23. Then drafts for pilot doctors.</div>
+<div class="step"><b>Later services</b>Pharmacy, lab, packages, perks. They wait for their own adviser answers, not for the AI results.</div>
+</div>
+<div class="legend"><span class="dot r"></span>critical: can harm a patient or stop the service &nbsp; <span class="dot a"></span>high: settle before the screens or before real patients &nbsp; <span class="dot b"></span>medium: before Phase 2 &nbsp; <span class="dot g"></span>low: tidy-up &nbsp;·&nbsp; Sources: A0 own read, A1 legal and store check, A2 technical check, A3 independent audit (files in audit-2026-12-04).</div>
+</div>
+
+<div class="page dense">
+<h2>Critical and high findings: product, clinical safety, privacy <span class="pg">Health app audit · 4 December 2026 · page 2 of 7</span></h2>
+<table><colgroup><col style="width:4%"><col style="width:38%"><col style="width:39%"><col style="width:7%"><col style="width:12%"></colgroup><tr><th>#</th><th>Finding</th><th>What to do</th><th>Source</th><th>Status</th></tr><tr><td><span class="dot r"></span>1</td><td>Danger signs are checked only in the Phase 3 AI chat. Booking has no check, so a patient with chest pain can book a slot for next week.</td><td>A danger-sign screen at the start of every booking from Phase 1. Emergency number and nearest hospital first, doctor second.</td><td><span class="src">A3</span></td><td><span class="st done">In Figma v0.1</span></td></tr><tr><td><span class="dot a"></span>2</td><td>Phase 1 as written (10 deliverables) is too big for December and the team.</td><td>One thin slice built end to end on sample data. Say whether 'on this month' means public or a private demo.</td><td><span class="src">A3, A0</span></td><td><span class="st open">Open</span></td></tr><tr><td><span class="dot a"></span>3</td><td>The Phase 2 pilot starts real patients before the conditions for real patients are met.</td><td>Split Phase 2: 2a apps on test data, 2b pilot. The real-patient gate sits between them. The AI gets its own gate.</td><td><span class="src">A0</span></td><td><span class="st open">Open</span></td></tr><tr><td><span class="dot a"></span>4</td><td>The medical lead owns 13 jobs in the plan and was asked nothing. Clinical questions went to the lawyer.</td><td>Medical-lead sheet (23 questions) built today. Name a deputy and a duty supervisor per shift.</td><td><span class="src">A3</span></td><td><span class="st done">Done today</span></td></tr><tr><td><span class="dot a"></span>5</td><td>The AI helper reading the patient's own report is recorded three different ways (agreed, contradicted in text, shown as decided).</td><td>Two switches, both OFF until the lawyer (C1) and the medical lead (M20) answer.</td><td><span class="src">A3, A0</span></td><td><span class="st set">Built as a switch</span></td></tr><tr><td><span class="dot a"></span>6</td><td>The prescription rule check has no medicine data and would use the planned call mode, not the real one.</td><td>An owner for the medicine list. Store planned and achieved mode. Stamp the rule version. Two people to publish a rule change.</td><td><span class="src">A3, A0</span></td><td><span class="st part">Partly in v0.1</span></td></tr><tr><td><span class="dot a"></span>7</td><td>Consent gaps inside the locked model: guests who join by link, dependants, doctors, and no way to withdraw.</td><td>Everyone on a call is registered. Adult dependant's own permission. Doctor clause. A per-patient off state.</td><td><span class="src">A3, A0</span></td><td><span class="st part">Partly in v0.1</span></td></tr><tr><td><span class="dot a"></span>8</td><td>Roles are incomplete (6 named, 14 needed). One OTP phone serves a family. No break-glass rule.</td><td>Roles and data matrix. Profile PIN, device list, re-check before a recording is played.</td><td><span class="src">A3, A0</span></td><td><span class="st part">Partly in v0.1</span></td></tr><tr><td><span class="dot a"></span>9</td><td>No rule for a call that drops, or for a prescription that is never signed.</td><td>Slot hold, call-back, masked phone fallback and fee rule, all as settings.</td><td><span class="src">A3</span></td><td><span class="st part">Partly in v0.1</span></td></tr><tr><td><span class="dot a"></span>10</td><td>'No AI abroad' covered speech and records. The plan kept only speech. The Bangla test (10 acted calls) is too small.</td><td>A model inside Bangladesh for speech, documents and chat. Test on 30 to 50 real clips with Barguna speech.</td><td><span class="src">A3, A2</span></td><td><span class="st open">Open</span></td></tr><tr><td><span class="dot a"></span>11</td><td>Retention is written six different ways across the files.</td><td>One table: each kind of data, its period (a setting), legal hold, deletion that reaches backups.</td><td><span class="src">A0, A3</span></td><td><span class="st open">Open</span></td></tr><tr><td><span class="dot a"></span>12</td><td>'Video' recording came from one word in an answer. Over 5 years at 1,000 calls a day it needs about 643 TB, against 13 TB for audio.</td><td>Record per track. Recording mode per speciality. Video quality and video keeping time as settings.</td><td><span class="src">A0, A2</span></td><td><span class="st set">Built as a switch</span></td></tr><tr><td><span class="dot a"></span>13</td><td>A public sign-up on the shared build server could take in real patient data.</td><td>A separate test host, invite only, hidden from search, 'sample data' banner on every screen.</td><td><span class="src">A0, A3</span></td><td><span class="st part">Partly in v0.1</span></td></tr><tr><td><span class="dot a"></span>14</td><td>Using patient data to improve the AI is in the business case but not in the consent or on the adviser sheet.</td><td>A separate optional tick, a data-use flag, adviser question C6.</td><td><span class="src">A0</span></td><td><span class="st part">Partly in v0.1</span></td></tr><tr><td><span class="dot a"></span>15</td><td>A dangerous value in an uploaded report triggers nothing.</td><td>Critical-value list from the medical lead (M16). Alert to the duty doctor.</td><td><span class="src">A3</span></td><td><span class="st open">Open</span></td></tr><tr><td><span class="dot a"></span>16</td><td>No incident path. A signed prescription cannot be corrected or cancelled.</td><td>Incident form and queue. Prescription versions. The QR check shows the current status.</td><td><span class="src">A3</span></td><td><span class="st part">Partly in v0.1</span></td></tr><tr><td><span class="dot a"></span>17</td><td>The AI guard catches made-up lines, not omissions. The pass mark and the warning use the same number.</td><td>The brief shows what it read and what it could not. Judge by the spot-check error rate.</td><td><span class="src">A3</span></td><td><span class="st part">Partly in v0.1</span></td></tr><tr><td><span class="dot a"></span>18</td><td>BMDC must-haves are missing: doctor states name and qualification, patient identity and age check, consult type.</td><td>Add as features and as the doctor's in-call checklist.</td><td><span class="src">A3</span></td><td><span class="st part">Partly in v0.1</span></td></tr><tr><td><span class="dot a"></span>19</td><td>The designer had no roles list, journey map or screen list. 14 open decisions change Phase 1 screens.</td><td>All three supplied by the audit. Figma v0.1 uses the safe default for each decision (page 6).</td><td><span class="src">A3</span></td><td><span class="st done">Done today</span></td></tr></table>
+</div>
+
+<div class="page roomy">
+<h2>High findings: law, app stores, technology <span class="pg">Health app audit · 4 December 2026 · page 3 of 7</span></h2>
+<table><colgroup><col style="width:4%"><col style="width:40%"><col style="width:37%"><col style="width:7%"><col style="width:12%"></colgroup><tr><th>#</th><th>Finding</th><th>What to do</th><th>Source</th><th>Status</th></tr><tr><td><span class="dot a"></span>20</td><td>New rule missed on 3 December: the drug administration's AI guideline (January 2026). The AI may count as a medical device. Patient data on servers in Bangladesh. Two-step login for clinicians.</td><td>Adviser A4 and C4. Plan a sandbox pilot. Two-step login for doctors from the start.</td><td><span class="src">A1</span></td><td><span class="st open">Open</span></td></tr><tr><td><span class="dot a"></span>21</td><td>Both app stores require consent inside the app and a visible sign while a call is recorded.</td><td>Built as switches, ON for store builds. Management's consent decision stands; this is said once.</td><td><span class="src">A1</span></td><td><span class="st done">In Figma v0.1</span></td></tr><tr><td><span class="dot a"></span>22</td><td>New law: the Telecommunication (Amendment) Act 2026 brings calling through apps inside the Act.</td><td>Adviser A6, before real patients.</td><td><span class="src">A1</span></td><td><span class="st open">Open</span></td></tr><tr><td><span class="dot a"></span>23</td><td>The telehealth guideline is now formally listed (8 April 2026). A three-month licensing window may already have run.</td><td>Adviser A1 reworded to ask about the clock.</td><td><span class="src">A1</span></td><td><span class="st open">Open</span></td></tr><tr><td><span class="dot a"></span>24</td><td>No commercial GPU hosting was found inside Bangladesh.</td><td>Buy a GPU server and place it in a local data centre: its own budget line and lead time. The AI stays off until then.</td><td><span class="src">A2</span></td><td><span class="st open">Open</span></td></tr><tr><td><span class="dot a"></span>25</td><td>Bangla speech-to-text is unproven on mixed Bangla and English medical speech (best long-form result: 34% word errors).</td><td>Blind test on consented clips. Drafts only, the doctor reviews.</td><td><span class="src">A2</span></td><td><span class="st open">Open</span></td></tr><tr><td><span class="dot a"></span>26</td><td>The LiveKit phone kit has no incoming-call screen (iPhone CallKit, Android call service).</td><td>Plan the native work. Test it in the two-phone trial.</td><td><span class="src">A2</span></td><td><span class="st open">Open</span></td></tr><tr><td><span class="dot a"></span>27</td><td>Agora cannot keep call media inside Bangladesh.</td><td>Use it only as a quality benchmark in the trial.</td><td><span class="src">A2</span></td><td><span class="st open">Open</span></td></tr></table>
+<div class="cols">
+<div class="box"><h3>Recording storage, 15-minute calls, 1,000 calls a day, 5 years (A2)</h3>
+<table><colgroup><col style="width:50%"><col style="width:22%"><col style="width:28%"></colgroup><tr><th>Recording mode</th><th>Per call</th><th>5-year total</th></tr><tr><td>Composite video 720p</td><td>352 MB</td><td>about 643 TB</td></tr><tr><td>Composite video 540p</td><td>97 MB</td><td>about 178 TB</td></tr><tr><td>Audio only, two tracks</td><td>7 MB</td><td>about 13 TB</td></tr></table>
+<div class="small">Divide by 10 for 100 calls a day. Composite video also needs one 4-CPU recorder per live call; per-track recording does not.</div></div>
+<div class="box"><h3>Confirmed at source, no change needed</h3><ul>
+<li>Data protection Act: No. 63 of 2026; fines seem to start about 10 October 2027; duties apply now.</li>
+<li>BMDC telemedicine guideline: July 2020 is still the current version.</li>
+<li>Paid one-to-one consultations may use bKash or cards; store billing is not required.</li>
+<li>Call server, recording to own storage, silent transcriber: all supported by LiveKit.</li>
+</ul></div>
+</div>
+</div>
+
+<div class="page roomy">
+<h2>Medium and low findings <span class="pg">Health app audit · 4 December 2026 · page 4 of 7</span></h2>
+<h3><span class="dot b"></span>Medium (29): fix before Phase 2</h3>
+<ul class="tight two"><li>The doctor console is planned for desktop only; duty doctors will be on phones. Make queue, chat and sign work on a phone.</li><li>SMS and push pass through foreign services: no health content in any message.</li><li>The shop link tells the shop who uses the health app. Let the customer bring a one-time code instead.</li><li>The feature list (144) has no phase, owner or dependency. Add a working backlog.</li><li>The usual PDF tool breaks Bangla letters. Render the prescription PDF with Chrome and test early.</li><li>Registration consent is described two ways. One decision: separate ticks, each logged (in v0.1).</li><li>Four adviser questions were timed too late (A4, A5, D5, B6). Fixed in version 2.</li><li>'Follow-up' means three things. Three names; only the BMDC one feeds the prescribing rules.</li><li>Feature 91 misstates payment model (b). Reword before a lawyer reads it.</li><li>Business values still fixed in wording (first chat free, 7 days, 3, 6 or 12 months). Move to a settings list.</li><li>The patient profile lacks weight, pregnancy, breastfeeding, kidney and liver flags.</li><li>Children and proxies: age limit, adult present, what happens at 18.</li><li>Nothing shows the patient that the person on the call is the registered doctor. Banner with name and BMDC number (in v0.1).</li><li>Dose reminders must follow the latest signed prescription and stop when it is cancelled.</li><li>'No ad tracking' says app, not website. Apply to every page; add a build check.</li><li>Offers based on a diagnosis use health data for selling. OFF by default; adviser F5.</li><li>The owner chose AI drafts at launch (B2); the plan moved them to Phase 3 without a note.</li><li>Residency beyond the database: backups, logs, error tracking, doctors' documents on the build server.</li><li>Start on Laravel 13 and Inertia 3. Laravel 12 lost bug fixes on 13 August 2026.</li><li>The PHP LiveKit package is community-kept and thin. Use it for tokens and webhooks; pin a version.</li><li>iPhone plugins must support Swift Package Manager; the old package index is being frozen.</li><li>SSLCommerz documents no saved cards, no repeat billing, no split payout. Prepaid packages; doctor payouts in the back office.</li><li>The national health-record format is at trial version 0.5.0. Keep the data shape, map on export.</li><li>An Online Pharmacy Licence now exists. Adviser E1 updated.</li><li>Two BMDC notices: registration number on every prescription; a doctor answers for publicity others do.</li><li>Google Play: organisation account with a D-U-N-S number; an AI chat needs a report button (in v0.1).</li><li>A cyber incident must be reported to the national response team without delay. Adviser A5a.</li><li>A refund rule (10 days, original channel) may conflict with refunds to an in-app balance. Adviser G4.</li><li>Four answers were carried as decisions though unclear (E1, E2, A5, G1); Barguna moved from labs to the whole service.</li></ul>
+<h3><span class="dot g"></span>Low (5)</h3>
+<ul class="tight two"><li>The 54-question form still shows the old stack in J1 and J2.</li><li>No rule for a patient who does not show up.</li><li>Nearest-hospital list per upazila as a setting.</li><li>Bundled or leading questions in both sheets (split in version 2).</li><li>Small gaps from market complaints: second OTP route, device check before a call, 'the doctor will call you', 'BMDC number checked on' date.</li></ul>
+</div>
+
+<div class="page roomy">
+<h2>The questionnaires <span class="pg">Health app audit · 4 December 2026 · page 5 of 7</span></h2>
+<div class="cols">
+<div class="box"><h3>The 54-question form (your answers)</h3><ul>
+<li>All 54 are answered and counted correctly.</li>
+<li><b>Four answers are unclear and were carried into the plan as decisions:</b> E1 was asked about audio and answered with video; E2 is ticked 'Later' but the text says 'will not'; A5 'must be on this month' (public or private?); G1 'both' (only one payment model should be built).</li>
+<li>D3 is ticked 'Agree' while the typed text says the opposite; resolved by a switch that stays OFF.</li>
+<li>The form never asked the 11 system questions on the right.</li>
+</ul>
+<h3>Adviser sheet: version 2 replaces 3 December</h3>
+<table><colgroup><col style="width:56%"><col style="width:22%"><col style="width:22%"></colgroup><tr><th></th><th>3 Dec</th><th>Now</th></tr><tr><td>Lawyer</td><td>28</td><td>56</td></tr><tr><td>Accountant</td><td>8</td><td>15</td></tr><tr><td>Before real patients</td><td>26</td><td>51</td></tr><tr><td>Before the stores</td><td>0</td><td>3</td></tr><tr><td>Before a later service</td><td>10</td><td>17</td></tr></table>
+<div class="small">29 new, 16 reworded, split or re-timed. New rules covered: the AI guideline, the telecom amendment, the online pharmacy licence, two BMDC notices, liability, doctors' own consent, police and court requests, the medicine list licence.</div>
+<h3>Medical-lead sheet: new</h3>
+<div class="small">23 questions: 8 needed before the screens are final, 11 before real patients, 4 before the AI. Danger signs, children, prescription fields, the medicine lists by call mode, critical lab values, incidents.</div>
+</div>
+<div class="box need"><h3>System questions the form never asked (I will ask one at a time)</h3>
+<table><colgroup><col style="width:9%"><col style="width:91%"></colgroup><tr><th>#</th><th>Question</th></tr><tr><td>N1</td><td>Family on one phone: is a parent a profile inside the son's account or a linked account? What may the account holder see?</td></tr><tr><td>N2</td><td>Recordings: audio only, or audio and video? Who may play one?</td></tr><tr><td>N3</td><td>Dropped call: how long is the slot held, who calls back, what happens to the fee?</td></tr><tr><td>N4</td><td>Emergency outside duty hours: what the app shows first, and who keeps the hospital list.</td></tr><tr><td>N5</td><td>Patient identity: phone code only, plus the doctor's check, or also NID?</td></tr><tr><td>N6</td><td>Children: age limit, booking alone, parent access after 18.</td></tr><tr><td>N7</td><td>Duty supervisor: who it is on each shift.</td></tr><tr><td>N8</td><td>Doctors: recording and AI in their contract; use of their edit rate.</td></tr><tr><td>N9</td><td>Assisted consultations with a health worker or partner clinic.</td></tr><tr><td>N10</td><td>Service area: all Bangladesh from day one, or Barguna only?</td></tr><tr><td>N11</td><td>Bangla test with real Barguna speakers and consented real clips.</td></tr></table>
+</div>
+</div>
+</div>
+
+<div class="page roomy">
+<h2>The 14 decisions that change Phase 1 screens, and the default the design uses <span class="pg">Health app audit · 4 December 2026 · page 6 of 7</span></h2>
+<table><colgroup><col style="width:4%"><col style="width:36%"><col style="width:38%"><col style="width:22%"></colgroup><tr><th>#</th><th>Decision</th><th>Default used in Figma v0.1</th><th>Who decides</th></tr><tr><td>1</td><td>What Phase 1 delivers, and whether it is public</td><td>Private link, sample data, banner on every screen</td><td>You</td></tr><tr><td>2</td><td>One terms item or separate ticks; is recording covered</td><td>Separate ticks, each logged</td><td>You, lawyer D1a</td></tr><tr><td>3</td><td>Family model and an adult dependant's privacy</td><td>Linked profiles; the adult's own permission on file</td><td>You (N1)</td></tr><tr><td>4</td><td>Guests joining a call</td><td>No link guests: the caregiver is a registered user</td><td>You, lawyer D1b</td></tr><tr><td>5</td><td>Patient identity level</td><td>Phone code plus the doctor's check in the call</td><td>You (N5)</td></tr><tr><td>6</td><td>Child age, weight rule, adult present</td><td>Under 18; the doctor ticks 'adult present'</td><td>Medical lead M4</td></tr><tr><td>7</td><td>Danger-sign list and what shows first</td><td>Emergency number and hospital first, doctor second</td><td>Medical lead M1, M2</td></tr><tr><td>8</td><td>Dropped-call rules</td><td>Reconnect and audio fallback states only</td><td>You (N3)</td></tr><tr><td>9</td><td>Recording: audio or video; patient playback</td><td>Indicator shown; no playback screen</td><td>You (N2)</td></tr><tr><td>10</td><td>Report reader says 'normal or not'</td><td>OFF</td><td>Lawyer C1, medical lead M20</td></tr><tr><td>11</td><td>Signature method and prescription fields</td><td>PIN to sign, QR to verify, BMDC number shown</td><td>Lawyer B5, medical lead M8</td></tr><tr><td>12</td><td>Video minutes that count as a video consult</td><td>Rule check uses the real call mode</td><td>Medical lead M9</td></tr><tr><td>13</td><td>Service area</td><td>Open nationwide, Barguna as pilot</td><td>You (N10)</td></tr><tr><td>14</td><td>Public doctor ratings</td><td>Hidden; doctors listed by who is free soonest</td><td>Lawyer F1b</td></tr></table>
+<div class="small">A default is the safer choice, chosen so that a later answer removes a screen or a tick rather than adding a missing one. None of them is a business decision made for you.</div>
+</div>
+
+<div class="page roomy">
+<h2>What was not verified, and where the files are <span class="pg">Health app audit · 4 December 2026 · page 7 of 7</span></h2>
+<div class="cols">
+<div class="box warn"><h3>Not verified</h3><ul>
+<li>Legal readings are leads, not advice. Bangla statutes and two notices were machine-read; section numbers need the lawyer.</li>
+<li>Read from secondary sources only: the digital commerce refund rule, tax on foreign vendors, the startup VAT report.</li>
+<li>Estimates, not measurements: storage totals (assume 15-minute calls), GPU capacity per call, the readiness percentages.</li>
+<li>Whether the old iPhone package index was actually frozen on 2 December.</li>
+<li>No test on a real phone or a real network yet; that is the two-phone trial.</li>
+<li>Figma v0.1 has not been tested with a patient or a doctor.</li>
+<li>The 3 December plan PDF and feature list were audited, not changed.</li>
+</ul></div>
+<div class="box"><h3>Files (folder healthcare-app-2026-12-03)</h3><ul>
+<li><b>HEALTH-APP-AUDIT-2026-12-04.pdf</b>: this report.</li>
+<li><b>HEALTH-APP-ADVISER-QUESTIONS-v2-2026-12-04.html / .pdf</b>: for the lawyer and the accountant.</li>
+<li><b>HEALTH-APP-MEDICAL-LEAD-QUESTIONS-2026-12-04.html / .pdf</b>: for the medical lead.</li>
+<li>audit-2026-12-04: the four working reports with every source and date.</li>
+<li>Figma: BioHealth v0.1, pages 00 to 03.</li>
+</ul>
+<h3>What changes in the 3 December plan (on your word)</h3><ul>
+<li>Phase table and gates as above; the AI line reads 'speech, documents and chat'.</li>
+<li>One retention table; one consent wording used in all documents.</li>
+<li>The report reader marked 'pending', not 'decided'.</li>
+</ul></div>
+</div>
+</div>
+</body></html>

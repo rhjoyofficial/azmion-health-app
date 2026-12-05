@@ -1,0 +1,2168 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Review: Requirements: Azmion health app (working name BioHealth), full feature build on test data</title>
+<style>
+:root { --ink:#1b2430; --muted:#5b6675; --line:#dde3ea; --brand:#0E7C74; --bg:#f6f8fa; }
+* { box-sizing:border-box; }
+body { margin:0; font:15px/1.5 Inter, "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+.layout { display:grid; grid-template-columns:250px 1fr; gap:22px; max-width:1280px; margin:0 auto; padding:24px 18px 120px; }
+nav { position:sticky; top:16px; align-self:start; background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; max-height:calc(100vh - 40px); overflow:auto; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--ink); text-decoration:none; font-size:13px; }
+nav a:hover { background:#e6f3f2; }
+nav a.done { color:var(--brand); } nav a.done::before { content:"\2713  "; }
+.top, section { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 22px; margin-bottom:14px; }
+section.info { background:#fbfcfd; }
+.chip { display:inline-block; background:#e6f3f2; color:var(--brand); font-weight:600; font-size:12px; padding:3px 10px; border-radius:99px; margin-right:6px; }
+h1 { font-size:21px; margin:10px 0 6px; } h2 { font-size:16px; margin:0 0 8px; color:var(--brand); }
+.cnt { font-weight:400; color:var(--muted); font-size:13px; margin-left:6px; }
+.how { margin-top:12px; font-size:13.5px; background:#fff8e6; border:1px solid #f0dfb0; border-radius:10px; padding:10px 14px; }
+.small, .top ul { color:var(--muted); font-size:13px; }
+table { border-collapse:collapse; width:100%; font-size:13px; margin:6px 0; }
+th, td { border:1px solid var(--line); padding:5px 7px; text-align:left; vertical-align:top; }
+th { background:#f1f5f8; }
+td:first-child { white-space:nowrap; font-weight:600; }
+.opts { display:flex; gap:18px; margin-top:10px; font-size:14px; flex-wrap:wrap; }
+textarea { width:100%; min-height:42px; margin-top:8px; border:1px solid var(--line); border-radius:8px; padding:8px 10px; font:inherit; font-size:14px; resize:vertical; }
+.q { border-top:1px solid var(--line); padding:12px 0 6px; } .q:first-of-type { border-top:0; }
+.qh { font-weight:600; } .qn { display:inline-block; min-width:56px; color:var(--brand); }
+.def { margin-top:5px; font-size:14px; }
+.final { border:2px solid var(--brand); }
+.bar { position:fixed; left:0; right:0; bottom:0; background:#fff; border-top:1px solid var(--line); padding:12px 18px; display:flex; gap:14px; justify-content:center; align-items:center; }
+button { background:var(--brand); color:#fff; border:0; border-radius:10px; padding:11px 22px; font:inherit; font-weight:600; cursor:pointer; }
+#status, #progress { color:var(--muted); font-size:13px; }
+@media (max-width:900px) { .layout { grid-template-columns:1fr; } nav { position:static; max-height:none; } }
+</style></head><body>
+<div class="layout">
+<nav><b style="font-size:13px">Sections</b><a href="#s1">1. Purpose and scope</a><a href="#s2">2. Roles and permissions</a><a href="#mm01">M01 Foundation and security</a><a href="#mm02">M02 Accounts, family and consent</a><a href="#mm03">M03 Doctors and schedules</a><a href="#mm04">M04 Find and book</a><a href="#mm05">M05 Calls</a><a href="#mm06">M06 Prescription</a><a href="#mm07">M07 Health record vault</a><a href="#mm08">M08 Payments (sandbox)</a><a href="#mm09">M09 Notifications, trust and support</a><a href="#mm10">M10 Doctor portal</a><a href="#mm11">M11 Admin and settings</a><a href="#mm12">M12 The two AIs (fake AI first, then a test vendor; test data only)</a><a href="#mm13">M13 Services (sample partners)</a><a href="#mm14">M14 Bionic perks (sample shop)</a><a href="#mm15">M15 Website and apps</a><a href="#s4">4. Business rules</a><a href="#s5">5. Non-functional requirements</a><a href="#s6">6. Data requirements (full model in spec.md)</a><a href="#s7">7. External interfaces</a><a href="#s8">8. Settings catalogue (admin, no code; every change logged)</a><a href="#s9">9. Test data</a><a href="#decisions">10. Decisions</a><a href="#s11">11. Out of scope and assumptions</a><a href="#gate">Your gate decision</a></nav>
+<main>
+<div class="top">
+  <span class="chip">SDLC: T2, Stage 1a Requirement analysis</span><span class="chip">Gate: accept requirements</span>
+  <h1>Requirements: Azmion health app (working name BioHealth), full feature build on test data</h1>
+  <div class="small"><ul>
+<li>Change folder: <code>sdlc/0001-health-app-build/</code> · Tier: T2 · Stage: 1a Requirement analysis · Product owner: Joy</li>
+<li>Sources read (nothing below is asked again where a source answers it): <code>00-SOURCE-INPUT-2026-12-03.md</code> (his notes), <code>ANSWERS-2026-12-03.md</code> (54 answers, ids A1-K2), decisions D1 + D2, research R1-R5 (BMDC 2020 guideline read directly), audit 4 Dec (61 findings), Figma v0.1 (ZwupI8SFRsgTUa8nXdtSSp), feature list (F1-F144 + audit-added A1-A18), build form defaults P1-P21 and K1-K6 (5 Dec), his 5 Dec direction.</li>
+<li>Source tags used below: <code>F12</code> = feature 12, <code>A3</code> = audit-added feature 3, <code>ans E1</code> = his 3 Dec answer, <code>D1</code> = locked decision, <code>BMDC 7.4</code> = guideline section, <code>P8</code> = build-form question, <code>DR-05</code> = decision in section 10, <code>JR mm04</code> = Joy's review note of 5 Dec on that section (form <code>health-app-requirements-0001-review.json</code>, saved 14:07 Dhaka).</li>
+<li>Status: ACCEPTED with changes, 5 Dec 2026 (gate below). His review changes are applied in place and listed in section 12a.</li>
+</ul></div>
+  <div class="how"><b>How to review:</b> go section by section (left list ticks green when you mark it). Mark OK or Change and write changes using the ids. Answer the 25 decisions. Choose your gate decision at the end, press <b>Save my answers</b>, then tell me <b>"requirements review saved"</b>. Typing is kept in this browser, so you can stop and come back. This replaces the 5 Dec build form: you do not need to fill that one.</div>
+</div>
+
+<section id="s1">
+  <h2>1. Purpose and scope <span class="cnt"></span></h2>
+  <div class="body"><p>A telemedicine system for Bangladesh (first area Barguna) run by Azmion: patients and families book and hold video/audio consultations with registered doctors, receive signed e-prescriptions, keep a family health record, use services (lab, medicine, nursing, packages) and Bionic / Bor de Guna perks; doctors get an AI co-pilot, patients an AI helper. This change builds EVERY feature below on test data and tests it. Deployment, real users, legal and prices are out of scope (section 11).
+Apps: patient Android app and a SEPARATE doctor Android app (DR-16; both from one Flutter codebase with shared packages; iPhone later, same code), website (public + patient web), doctor console (web, also works on a phone browser), admin panel (web), AI service, call server.</p></div>
+  <div class="opts">
+    <label><input type="radio" name="s1" value="ok"> OK as written</label>
+    <label><input type="radio" name="s1" value="change"> Change</label>
+  </div>
+  <textarea name="s1_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="s2">
+  <h2>2. Roles and permissions <span class="cnt"></span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>Role</th>
+<th>Who</th>
+<th>May</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Patient (account holder)</td>
+<td>registered adult</td>
+<td>own profile, family profiles, booking, calls, vault, payments, AI helper, complaints, data rights</td>
+</tr>
+<tr>
+<td>Family adult</td>
+<td>each adult of a family group, own login (FR-ACC-16)</td>
+<td>own profile; co-manage the family's dependant profiles</td>
+</tr>
+<tr>
+<td>Dependant profile</td>
+<td>child (under 16, setting) or permitting adult inside a family</td>
+<td>no login; acted for by the family adults</td>
+</tr>
+<tr>
+<td>Caregiver (linked adult)</td>
+<td>registered user linked to a patient</td>
+<td>act for the patient within the sharing the patient chose (F4, P1)</td>
+</tr>
+<tr>
+<td>Doctor</td>
+<td>registered, BMDC no. verified, approved</td>
+<td>own schedule, queue, consults, prescriptions, history of own patients, templates, earnings</td>
+</tr>
+<tr>
+<td>Duty doctor</td>
+<td>doctor on the roster for a shift</td>
+<td>instant GP queue, doctor-reviewed chats, "send to duty doctor" cases, critical value alerts</td>
+</tr>
+<tr>
+<td>Duty supervisor</td>
+<td>senior doctor per shift (A17)</td>
+<td>oversee the shift queue, reassign, clinical incident entry</td>
+</tr>
+<tr>
+<td>Health worker</td>
+<td>assisted-consult staff (P18)</td>
+<td>book and join for a patient, recorded as assisted</td>
+</tr>
+<tr>
+<td>Partner user</td>
+<td>lab, pharmacy, nursing, clinic staff</td>
+<td>see and update only orders sent to their partner</td>
+</tr>
+<tr>
+<td>Operations staff</td>
+<td>Azmion support</td>
+<td>complaints, support chat, recording requests, doctor approval (if granted)</td>
+</tr>
+<tr>
+<td>Finance staff</td>
+<td>Azmion finance</td>
+<td>reconciliation, refunds, doctor payouts, reports</td>
+</tr>
+<tr>
+<td>Content editor</td>
+<td>Azmion marketing</td>
+<td>website CMS, blog, message templates (never patient data)</td>
+</tr>
+<tr>
+<td>Medical lead</td>
+<td>Dr. Newton or named doctor</td>
+<td>medicine rule data, danger-sign list, AI rule text, quality review</td>
+</tr>
+<tr>
+<td>Admin (super)</td>
+<td>Joy / named admin</td>
+<td>everything incl. roles, settings, AI settings, brand</td>
+</tr>
+<tr>
+<td>Approver (read)</td>
+<td>management (Dr. Moin)</td>
+<td>dashboards and reports, read only</td>
+</tr>
+</tbody>
+</table>
+<p>Rules: permissions are checked at the server on every action and every record (no ID guessing); a doctor sees a patient's record only for a consult with that patient, a share the patient gave, or an emergency access with a reason (A16); content editors and marketing never see health data (F83); every role is a configurable permission set (F106).</p></div>
+  <div class="opts">
+    <label><input type="radio" name="s2" value="ok"> OK as written</label>
+    <label><input type="radio" name="s2" value="change"> Change</label>
+  </div>
+  <textarea name="s2_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section><section class="info"><h2>3. Functional requirements</h2><p>Priority: M = Must for this build, S = Should, C = Could (built behind a switch, may slip). Every item is built on test data.</p></section>
+<section id="mm01">
+  <h2>M01 Foundation and security <span class="cnt">15 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-FND-01</td>
+<td>have one role-and-permission model used by every app and API</td>
+<td>M</td>
+<td>F106</td>
+<td>a role without a permission gets 403 on API and UI for 10 sampled actions</td>
+</tr>
+<tr>
+<td>FR-FND-02</td>
+<td>write an audit log entry for every create/change/delete of health, money, consent and role data (who, when, what, before/after)</td>
+<td>M</td>
+<td>F131</td>
+<td>each sampled action appears in the audit log with before/after</td>
+</tr>
+<tr>
+<td>FR-FND-03</td>
+<td>encrypt data in transit (HTTPS/WSS/SRTP) and sensitive fields and files at rest</td>
+<td>M</td>
+<td>F129</td>
+<td>packet capture shows no plain text; DB column holds ciphertext</td>
+</tr>
+<tr>
+<td>FR-FND-04</td>
+<td>turn two-step login ON by default for every user of every role; a user may turn it off for their own account (setting "roles that may turn it off", default = all roles, JR mm01); turning off and on is logged</td>
+<td>M</td>
+<td>F130, JR mm01</td>
+<td>a new user of each role gets the second step; turning it off needs the current second step and leaves an audit row</td>
+</tr>
+<tr>
+<td>FR-FND-05</td>
+<td>rate-limit logins, OTP sends, forms and public APIs</td>
+<td>M</td>
+<td>F137</td>
+<td>the 6th OTP request in the window is refused with a clear message</td>
+</tr>
+<tr>
+<td>FR-FND-06</td>
+<td>back up the database and files on a schedule and prove a restore</td>
+<td>M</td>
+<td>F135</td>
+<td>restore of last backup into a scratch DB matches row counts</td>
+</tr>
+<tr>
+<td>FR-FND-07</td>
+<td>monitor uptime of web, API, call server and AI service</td>
+<td>S</td>
+<td>F136</td>
+<td>stopping a service raises an alert within 5 minutes</td>
+</tr>
+<tr>
+<td>FR-FND-08</td>
+<td>keep records in FHIR-shaped structures (patient, encounter, observation, medication request, document)</td>
+<td>M</td>
+<td>F138, ans J1</td>
+<td>export of one consult validates against the FHIR R4 shape used</td>
+</tr>
+<tr>
+<td>FR-FND-09</td>
+<td>delete data automatically when its retention setting expires, with a deletion log</td>
+<td>M</td>
+<td>F134, ans E1</td>
+<td>a record past retention (test clock) is gone and the log shows it</td>
+</tr>
+<tr>
+<td>FR-FND-10</td>
+<td>keep all data and files movable to a Bangladesh server by configuration only</td>
+<td>M</td>
+<td>F133, ans F3</td>
+<td>storage and DB endpoints change in config with no code change</td>
+</tr>
+<tr>
+<td>FR-FND-11</td>
+<td>run in a sample data mode that seeds and resets the full test data set</td>
+<td>M</td>
+<td>F144</td>
+<td>one command seeds; one resets</td>
+</tr>
+<tr>
+<td>FR-FND-12</td>
+<td>detect fraud signals: many accounts per device, repeated refunds, coupon abuse; accounts of one family group sharing a phone (FR-ACC-16) are NOT a fraud signal</td>
+<td>S</td>
+<td>F124, JR mm01</td>
+<td>seeded abuse pattern appears in the fraud queue; 3 family adults on one phone do not</td>
+</tr>
+<tr>
+<td>FR-FND-13</td>
+<td>expose one versioned REST API with an OpenAPI description for the apps</td>
+<td>M</td>
+<td>F139, ans J1</td>
+<td>OpenAPI file validates; the app uses only documented endpoints</td>
+</tr>
+<tr>
+<td>FR-FND-14</td>
+<td>give an emergency access path that opens a record only with a written reason, logged and reviewable</td>
+<td>M</td>
+<td>A16</td>
+<td>access without a reason is refused; with a reason it is logged</td>
+</tr>
+<tr>
+<td>FR-FND-15</td>
+<td>in sample data mode, create one ready test login for EVERY role in section 2 (15 roles), listed in the seed file (never in chat)</td>
+<td>M</td>
+<td>JR gate</td>
+<td>after seeding, each role's test login signs in and sees only its own menus</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm01" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm01" value="change"> Change</label>
+  </div>
+  <textarea name="mm01_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm02">
+  <h2>M02 Accounts, family and consent <span class="cnt">17 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-ACC-01</td>
+<td>let a patient sign up with phone number and one-time code (in testing the code shows in a log screen)</td>
+<td>M</td>
+<td>F1, K6</td>
+<td>new number + code creates an account</td>
+</tr>
+<tr>
+<td>FR-ACC-02</td>
+<td>hold a patient profile: name, birth date, sex, district/upazila, language, allergies, conditions; optional address and NID number</td>
+<td>M</td>
+<td>F2, A4, P4</td>
+<td>profile saves; NID optional</td>
+</tr>
+<tr>
+<td>FR-ACC-03</td>
+<td>allow dependant profiles inside an account and linked adult accounts with chosen sharing</td>
+<td>M</td>
+<td>F3, P1</td>
+<td>holder sees only what each profile allows</td>
+</tr>
+<tr>
+<td>FR-ACC-04</td>
+<td>let a caregiver act for a patient with an "acting for" bar always visible</td>
+<td>M</td>
+<td>F4</td>
+<td>every caregiver action is logged as "acting for"</td>
+</tr>
+<tr>
+<td>FR-ACC-05</td>
+<td>treat a person under the "own account age" (setting, default 16, DR-05) as a child: guardian books and joins; at that age the profile may move to its own account</td>
+<td>M</td>
+<td>P5, BMDC 5.2.3, JR DR-05</td>
+<td>a child booking without a guardian is refused; at 16 (test clock) the move is offered</td>
+</tr>
+<tr>
+<td>FR-ACC-06</td>
+<td>take sign-up consent in at most TWO ticks (DR-02): tick 1 required = terms, privacy, call recording + AI listening (D1); tick 2 optional = product improvement + offers; each tick saved with its text version; the consent list is data, so it can be split later without code</td>
+<td>M</td>
+<td>F5, P2, D1, JR DR-02</td>
+<td>consent log holds 1 or 2 rows with versions; sign-up shows no more than 2 ticks</td>
+</tr>
+<tr>
+<td>FR-ACC-07</td>
+<td>take a consent for each consultation (BMDC 5.4), recorded with the consult</td>
+<td>M</td>
+<td>F6</td>
+<td>a call cannot start without the consult consent row</td>
+</tr>
+<tr>
+<td>FR-ACC-08</td>
+<td>ask for consent again when a consent text changes, at the next login</td>
+<td>M</td>
+<td>A9</td>
+<td>version bump forces re-consent</td>
+</tr>
+<tr>
+<td>FR-ACC-09</td>
+<td>switch every screen between Bangla and English</td>
+<td>M</td>
+<td>F7</td>
+<td>all strings come from translation files; no missing key</td>
+</tr>
+<tr>
+<td>FR-ACC-10</td>
+<td>give privacy controls: who sees what in family and with doctors</td>
+<td>M</td>
+<td>F8</td>
+<td>a hidden item is not visible to the linked adult</td>
+</tr>
+<tr>
+<td>FR-ACC-11</td>
+<td>give data rights: download my data, ask for correction, ask for deletion (tracked to closure)</td>
+<td>M</td>
+<td>F9</td>
+<td>export file holds the patient's records; request reaches ops queue</td>
+</tr>
+<tr>
+<td>FR-ACC-12</td>
+<td>lock the app with a PIN or fingerprint</td>
+<td>M</td>
+<td>A1</td>
+<td>app opened from background asks for PIN</td>
+</tr>
+<tr>
+<td>FR-ACC-13</td>
+<td>list the devices logged in; a new device needs code + PIN</td>
+<td>M</td>
+<td>A2</td>
+<td>second phone login shows on the list; can be logged out</td>
+</tr>
+<tr>
+<td>FR-ACC-14</td>
+<td>move an account safely to a new phone number</td>
+<td>M</td>
+<td>A3</td>
+<td>change needs codes on old or support check, logged</td>
+</tr>
+<tr>
+<td>FR-ACC-15</td>
+<td>log every consent given or withdrawn</td>
+<td>M</td>
+<td>F132</td>
+<td>consent history shows each change with time and version</td>
+</tr>
+<tr>
+<td>FR-ACC-16</td>
+<td>let a family group hold several adults, each with their OWN login, who all manage the family's dependant profiles (max members per family = setting); several family accounts may be logged in on one phone with a quick account switch</td>
+<td>M</td>
+<td>F3, JR mm01</td>
+<td>2 adults of one family both book for the same child; switching accounts on one phone asks the app lock, not a new sign-up</td>
+</tr>
+<tr>
+<td>FR-ACC-17</td>
+<td>show a profile completeness percentage from the fields filled; under 100% shows a "complete your profile" prompt</td>
+<td>S</td>
+<td>JR DR-04</td>
+<td>filling the missing fields moves the bar to 100% and the prompt goes</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm02" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm02" value="change"> Change</label>
+  </div>
+  <textarea name="mm02_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm03">
+  <h2>M03 Doctors and schedules <span class="cnt">8 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-DOC-01</td>
+<td>let a doctor register with BMDC number, degrees, speciality, documents</td>
+<td>M</td>
+<td>F96</td>
+<td>application reaches the approval queue</td>
+</tr>
+<tr>
+<td>FR-DOC-02</td>
+<td>approve or reject doctors with a checklist and reason</td>
+<td>M</td>
+<td>F107</td>
+<td>unapproved doctor cannot be booked</td>
+</tr>
+<tr>
+<td>FR-DOC-03</td>
+<td>store credential expiry dates and warn before expiry; block when expired</td>
+<td>M</td>
+<td>A5</td>
+<td>expired doctor is hidden from booking</td>
+</tr>
+<tr>
+<td>FR-DOC-04</td>
+<td>let a doctor set weekly schedules, slot length, breaks, leave</td>
+<td>M</td>
+<td>F97</td>
+<td>slots appear in the directory</td>
+</tr>
+<tr>
+<td>FR-DOC-05</td>
+<td>run a duty roster with shifts, duty doctors and a supervisor</td>
+<td>M</td>
+<td>F98, A17</td>
+<td>instant queue routes only to rostered duty doctors</td>
+</tr>
+<tr>
+<td>FR-DOC-06</td>
+<td>manage departments and specialities</td>
+<td>M</td>
+<td>F110</td>
+<td>a new speciality shows in search</td>
+</tr>
+<tr>
+<td>FR-DOC-07</td>
+<td>show on every doctor profile: name, qualification, BMDC no., speciality, languages, fee, next free time (BMDC 7.2)</td>
+<td>M</td>
+<td>F11, BMDC 7.2</td>
+<td>all fields visible on profile and in call header</td>
+</tr>
+<tr>
+<td>FR-DOC-08</td>
+<td>let a doctor be told "credential due" and upload renewals</td>
+<td>S</td>
+<td>A5</td>
+<td>upload resets the warning after approval</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm03" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm03" value="change"> Change</label>
+  </div>
+  <textarea name="mm03_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm04">
+  <h2>M04 Find and book <span class="cnt">14 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-BKG-01</td>
+<td>list doctors with search and filters (speciality, language, fee, availability, sex) sorted by soonest available</td>
+<td>M</td>
+<td>F10, F12, P17</td>
+<td>filters combine; default sort = soonest</td>
+</tr>
+<tr>
+<td>FR-BKG-02</td>
+<td>book a scheduled consult in a free slot; a slot is never double-booked</td>
+<td>M</td>
+<td>F13</td>
+<td>two parallel bookings of one slot: one wins, one is refused</td>
+</tr>
+<tr>
+<td>FR-BKG-03</td>
+<td>run an instant GP queue to the first free duty doctor, showing the doctor's name and BMDC no. before the call</td>
+<td>M</td>
+<td>F14, P13, ans C1</td>
+<td>queue assigns; patient sees doctor identity first</td>
+</tr>
+<tr>
+<td>FR-BKG-04</td>
+<td>show honest availability: only bookable when a doctor is really on duty; live waiting time</td>
+<td>M</td>
+<td>F15</td>
+<td>no slot shown for a doctor on leave</td>
+</tr>
+<tr>
+<td>FR-BKG-05</td>
+<td>let patients reschedule and cancel under settings rules</td>
+<td>M</td>
+<td>F16</td>
+<td>rule from settings decides refund</td>
+</tr>
+<tr>
+<td>FR-BKG-06</td>
+<td>remind before the consult (push, SMS log, in-app)</td>
+<td>M</td>
+<td>F17</td>
+<td>reminders at the setting times</td>
+</tr>
+<tr>
+<td>FR-BKG-07</td>
+<td>collect a pre-visit symptom form</td>
+<td>M</td>
+<td>F18</td>
+<td>doctor sees it before the call</td>
+</tr>
+<tr>
+<td>FR-BKG-08</td>
+<td>accept a Bangla voice note at intake (record + play; AI summary in M12)</td>
+<td>M</td>
+<td>F19</td>
+<td>doctor can play the note</td>
+</tr>
+<tr>
+<td>FR-BKG-09</td>
+<td>support referral and second opinion between doctors with the patient's consent</td>
+<td>S</td>
+<td>F20</td>
+<td>referral creates a booking request for the second doctor</td>
+</tr>
+<tr>
+<td>FR-BKG-10</td>
+<td>book an in-person follow-up at a partner clinic</td>
+<td>C</td>
+<td>F21</td>
+<td>booking reaches the partner queue</td>
+</tr>
+<tr>
+<td>FR-BKG-11</td>
+<td>show a danger-sign check at the start of booking; emergency number + nearest hospital first, then a duty doctor</td>
+<td>M</td>
+<td>F68, A12, P6</td>
+<td>a ticked danger sign stops booking and shows the emergency screen</td>
+</tr>
+<tr>
+<td>FR-BKG-12</td>
+<td>apply no-show rules for patient and doctor from settings</td>
+<td>M</td>
+<td>A14</td>
+<td>no-show (test clock) applies the set fee/refund</td>
+</tr>
+<tr>
+<td>FR-BKG-13</td>
+<td>label each consult: first, follow-up, BMDC follow-up</td>
+<td>M</td>
+<td>A8</td>
+<td>label shows on consult and prescription</td>
+</tr>
+<tr>
+<td>FR-BKG-14</td>
+<td>let a health worker book and join for a patient as an assisted consult</td>
+<td>S</td>
+<td>P18</td>
+<td>consult record shows "assisted by"</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm04" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm04" value="change"> Change</label>
+  </div>
+  <textarea name="mm04_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm05">
+  <h2>M05 Calls <span class="cnt">12 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-CALL-01</td>
+<td>hold video consults between patient and doctor on app and browser (LiveKit, self-hosted)</td>
+<td>M</td>
+<td>F30, P20</td>
+<td>two devices connect and see/hear each other</td>
+</tr>
+<tr>
+<td>FR-CALL-02</td>
+<td>hold audio-only consults</td>
+<td>M</td>
+<td>F31</td>
+<td>audio call works with camera off</td>
+</tr>
+<tr>
+<td>FR-CALL-03</td>
+<td>fall back to audio automatically when the network is weak</td>
+<td>M</td>
+<td>F32</td>
+<td>throttled network drops video, keeps audio</td>
+</tr>
+<tr>
+<td>FR-CALL-04</td>
+<td>reconnect automatically after a drop; if the doctor drops, hold the slot and offer call-back under settings; after any dropped call the doctor records whether the patient got enough service (yes / no + note), and that answer drives the call-back and refund rules</td>
+<td>M</td>
+<td>F33, A10, P7, JR DR-07</td>
+<td>network cut of 20 s reconnects; doctor drop path follows settings; "no" opens a call-back or refund, "yes" closes the consult</td>
+</tr>
+<tr>
+<td>FR-CALL-05</td>
+<td>ring the phone for an incoming call even when the app is closed</td>
+<td>M</td>
+<td>F34</td>
+<td>closed app rings on the test phone</td>
+</tr>
+<tr>
+<td>FR-CALL-06</td>
+<td>share and view documents during the call</td>
+<td>M</td>
+<td>F35</td>
+<td>uploaded file opens for both</td>
+</tr>
+<tr>
+<td>FR-CALL-07</td>
+<td>text chat during the call, saved to the consult</td>
+<td>M</td>
+<td>F36</td>
+<td>chat lines saved</td>
+</tr>
+<tr>
+<td>FR-CALL-08</td>
+<td>let invited people join only as registered users with a code (no link guests)</td>
+<td>M</td>
+<td>F37, P3</td>
+<td>link without login is refused</td>
+</tr>
+<tr>
+<td>FR-CALL-09</td>
+<td>record the FULL call, start to end, securely on our own server (encrypted, separate audio/video tracks per person; default mode = audio + video, mode per speciality setting); patient replay 7 days, stream only; admin / operations may review any recording for service and call quality, every view logged with a reason (DR-23)</td>
+<td>M</td>
+<td>F38, ans E1, P8, JR mm05</td>
+<td>recording plays; download blocked; day 8 patient replay refused; an admin quality view leaves a log row with the reason</td>
+</tr>
+<tr>
+<td>FR-CALL-10</td>
+<td>measure call quality (bitrate, drops) per consult</td>
+<td>S</td>
+<td>F39</td>
+<td>quality line stored per consult</td>
+</tr>
+<tr>
+<td>FR-CALL-11</td>
+<td>show an in-call checklist to the doctor: say name and degree, confirm patient age and identity, adult present for a child</td>
+<td>M</td>
+<td>A13</td>
+<td>consult cannot close until checklist done</td>
+</tr>
+<tr>
+<td>FR-CALL-12</td>
+<td>show the AI/recording indicator only when the indicator switch is on (default off)</td>
+<td>M</td>
+<td>F50, D1</td>
+<td>switch on shows indicator; off hides it</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm05" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm05" value="change"> Change</label>
+  </div>
+  <textarea name="mm05_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm06">
+  <h2>M06 Prescription <span class="cnt">14 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-RX-01</td>
+<td>build an e-prescription: diagnosis, medicines (name in CAPITALS, dose, route, duration), tests, advice in Bangla</td>
+<td>M</td>
+<td>F53, F46, BMDC 5.7</td>
+<td>PDF shows all parts, drug names in capitals</td>
+</tr>
+<tr>
+<td>FR-RX-02</td>
+<td>refuse to sign without a diagnosis</td>
+<td>M</td>
+<td>F55, BMDC 5.7.4</td>
+<td>sign without diagnosis is refused</td>
+</tr>
+<tr>
+<td>FR-RX-03</td>
+<td>apply medicine rules from versioned rule data: list O any mode, A video only, B follow-up rules, blocked never</td>
+<td>M</td>
+<td>F54, F109</td>
+<td>a blocked drug cannot be added; an A drug in an audio consult is refused</td>
+</tr>
+<tr>
+<td>FR-RX-04</td>
+<td>search a medicine database (sample list now, one import replaces it)</td>
+<td>M</td>
+<td>F56, P19</td>
+<td>search finds sample brands and generics</td>
+</tr>
+<tr>
+<td>FR-RX-05</td>
+<td>warn on interaction and allergy against the patient's record</td>
+<td>S</td>
+<td>F57</td>
+<td>seeded pair gives a warning</td>
+</tr>
+<tr>
+<td>FR-RX-06</td>
+<td>sign from the doctor's logged-in session (no extra PIN, DR-11); on a phone the doctor may add fingerprint / face as an optional quick confirm; add a QR code that verifies the prescription online</td>
+<td>M</td>
+<td>F58, P11, JR DR-11</td>
+<td>a logged-in doctor signs in one tap; a signed-out session cannot sign; QR page shows "valid" for a real one, "not found" for a fake</td>
+</tr>
+<tr>
+<td>FR-RX-07</td>
+<td>produce a prescription PDF with doctor name, BMDC no., contact</td>
+<td>M</td>
+<td>F59, BMDC 7.2</td>
+<td>PDF fields present</td>
+</tr>
+<tr>
+<td>FR-RX-08</td>
+<td>amend or cancel a signed prescription only with a reason, keeping every version</td>
+<td>M</td>
+<td>A7</td>
+<td>version history shows both</td>
+</tr>
+<tr>
+<td>FR-RX-09</td>
+<td>order lab tests from the prescription</td>
+<td>M</td>
+<td>F60</td>
+<td>order shows in the patient's lab list</td>
+</tr>
+<tr>
+<td>FR-RX-10</td>
+<td>create medicine reminders from the prescription</td>
+<td>M</td>
+<td>F61, ans D4</td>
+<td>reminders at dose times</td>
+</tr>
+<tr>
+<td>FR-RX-11</td>
+<td>schedule follow-ups from the prescription</td>
+<td>M</td>
+<td>F62</td>
+<td>follow-up booking created</td>
+</tr>
+<tr>
+<td>FR-RX-12</td>
+<td>allow a free report follow-up window after a consult (days = setting)</td>
+<td>M</td>
+<td>F63, P14</td>
+<td>report upload in window reaches the doctor free</td>
+</tr>
+<tr>
+<td>FR-RX-13</td>
+<td>let the patient choose any pharmacy and consent before a prescription is sent to one</td>
+<td>M</td>
+<td>BMDC 5.7.5, ans I1</td>
+<td>sending needs a consent tap</td>
+</tr>
+<tr>
+<td>FR-RX-14</td>
+<td>keep the prescription flexible and light for busy doctors: only the legal minimum is required (diagnosis, medicines; FR-RX-02/07), everything else optional; the PDF is a clean, well-organised, light design on A4 by default (paper size = setting) and prints only the sections that have content</td>
+<td>M</td>
+<td>JR mm06</td>
+<td>a prescription with only diagnosis + 1 medicine signs and prints on one A4 page with no empty sections</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm06" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm06" value="change"> Change</label>
+  </div>
+  <textarea name="mm06_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm07">
+  <h2>M07 Health record vault <span class="cnt">9 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-VLT-01</td>
+<td>upload reports and images any time with no size worry for the user: a large file is first reduced automatically (image and PDF compression to the setting target), the user sees the reduced preview, confirms, and only then the final upload happens; file types from settings</td>
+<td>M</td>
+<td>F22, JR mm07</td>
+<td>a 15 MB phone photo is reduced, previewed, confirmed and stored under the target size; a refused type shows a message</td>
+</tr>
+<tr>
+<td>FR-VLT-02</td>
+<td>keep a per-person vault of reports, prescriptions, consult notes</td>
+<td>M</td>
+<td>F23</td>
+<td>items grouped by person</td>
+</tr>
+<tr>
+<td>FR-VLT-03</td>
+<td>show a health timeline</td>
+<td>M</td>
+<td>F24</td>
+<td>timeline in date order</td>
+</tr>
+<tr>
+<td>FR-VLT-04</td>
+<td>share chosen items with a doctor, time-limited</td>
+<td>M</td>
+<td>F28</td>
+<td>doctor sees shared items only in the window</td>
+</tr>
+<tr>
+<td>FR-VLT-05</td>
+<td>show recent items offline on the phone</td>
+<td>S</td>
+<td>F29</td>
+<td>airplane mode still opens last items</td>
+</tr>
+<tr>
+<td>FR-VLT-06</td>
+<td>read printed prescriptions by OCR into the vault (AI)</td>
+<td>C</td>
+<td>F25</td>
+<td>sample photo yields medicines</td>
+</tr>
+<tr>
+<td>FR-VLT-07</td>
+<td>track report values over time with the report's own normal range</td>
+<td>C</td>
+<td>F26, ans D3</td>
+<td>chart of a seeded value</td>
+</tr>
+<tr>
+<td>FR-VLT-08</td>
+<td>keep a wellness log (weight, BP, sugar)</td>
+<td>C</td>
+<td>F27</td>
+<td>entries chart</td>
+</tr>
+<tr>
+<td>FR-VLT-09</td>
+<td>alert a duty doctor when an uploaded value is in a danger range (medical lead's list)</td>
+<td>S</td>
+<td>A11</td>
+<td>seeded critical value raises an alert</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm07" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm07" value="change"> Change</label>
+  </div>
+  <textarea name="mm07_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm08">
+  <h2>M08 Payments (sandbox) <span class="cnt">10 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-PAY-01</td>
+<td>take payment through SSLCommerz sandbox (cards, bKash, Nagad inside it)</td>
+<td>M</td>
+<td>F86, ans G6, K1</td>
+<td>sandbox payment confirms the booking</td>
+</tr>
+<tr>
+<td>FR-PAY-02</td>
+<td>support both money models by setting: platform collects and pays doctors, or doctor fee passed through</td>
+<td>M</td>
+<td>F91, ans G1, P12</td>
+<td>switching the setting changes the ledger lines</td>
+</tr>
+<tr>
+<td>FR-PAY-03</td>
+<td>refund automatically when the rules say so, to the original method by default</td>
+<td>M</td>
+<td>F88</td>
+<td>doctor no-show triggers a sandbox refund</td>
+</tr>
+<tr>
+<td>FR-PAY-04</td>
+<td>keep a wallet / credit balance</td>
+<td>S</td>
+<td>F89</td>
+<td>credit used at checkout</td>
+</tr>
+<tr>
+<td>FR-PAY-05</td>
+<td>issue invoices and receipts</td>
+<td>M</td>
+<td>F90</td>
+<td>PDF receipt per payment</td>
+</tr>
+<tr>
+<td>FR-PAY-06</td>
+<td>reconcile gateway reports against payments</td>
+<td>M</td>
+<td>F112</td>
+<td>mismatch shows in a queue</td>
+</tr>
+<tr>
+<td>FR-PAY-07</td>
+<td>calculate and record doctor payouts</td>
+<td>M</td>
+<td>F113, F103</td>
+<td>payout run lists each doctor's amount</td>
+</tr>
+<tr>
+<td>FR-PAY-08</td>
+<td>store all money as integer WHOLE TAKA with a ledger (no poisha, no floats); every fee, percentage or split is rounded to whole taka by one shared rule (half up), so totals always add up</td>
+<td>M</td>
+<td>NFR rule, JR s4</td>
+<td>ledger sums match payments to the taka; a 7.5% fee on BDT 499 is stored as BDT 37</td>
+</tr>
+<tr>
+<td>FR-PAY-09</td>
+<td>direct bKash / Nagad gateways</td>
+<td>C</td>
+<td>F87</td>
+<td>built behind a switch on their sandbox if available</td>
+</tr>
+<tr>
+<td>FR-PAY-10</td>
+<td>let a doctor withdraw earnings only when the available balance reaches the minimum withdrawal amount (setting), like a freelance marketplace</td>
+<td>M</td>
+<td>JR mm08</td>
+<td>a withdrawal below the minimum is refused with the amount still needed; at or above it the request reaches finance</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm08" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm08" value="change"> Change</label>
+  </div>
+  <textarea name="mm08_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm09">
+  <h2>M09 Notifications, trust and support <span class="cnt">8 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-NTF-01</td>
+<td>send push notifications (FCM)</td>
+<td>M</td>
+<td>F141, K2</td>
+<td>test phone receives a push</td>
+</tr>
+<tr>
+<td>FR-NTF-02</td>
+<td>keep a notification centre in app and web</td>
+<td>M</td>
+<td>F95</td>
+<td>all sent items listed</td>
+</tr>
+<tr>
+<td>FR-NTF-03</td>
+<td>send messages from editable templates (push, SMS log, email log)</td>
+<td>M</td>
+<td>F120</td>
+<td>template change shows in the next message</td>
+</tr>
+<tr>
+<td>FR-NTF-04</td>
+<td>take complaints / grievances with tracking to closure (BMDC 7.5)</td>
+<td>M</td>
+<td>F93, F116</td>
+<td>complaint gets an id and status</td>
+</tr>
+<tr>
+<td>FR-NTF-05</td>
+<td>offer support chat and a call-back request</td>
+<td>M</td>
+<td>F94</td>
+<td>message reaches the support inbox</td>
+</tr>
+<tr>
+<td>FR-NTF-06</td>
+<td>after a consult is closed, let the patient give a rating + comment and the doctor (optional) give feedback about the consult; nothing is published instantly: every review waits in the admin approval queue; public display behind a switch, default OFF (DR-17)</td>
+<td>M</td>
+<td>F92, P17, JR mm04</td>
+<td>a closed consult offers the review form; an unapproved review is not visible; approved + switch on shows it</td>
+</tr>
+<tr>
+<td>FR-NTF-07</td>
+<td>show emergency helplines (list = setting)</td>
+<td>M</td>
+<td>F71, ans D5</td>
+<td>list shows on the emergency screen</td>
+</tr>
+<tr>
+<td>FR-NTF-08</td>
+<td>show the nearest hospitals by upazila (list = setting)</td>
+<td>M</td>
+<td>A15</td>
+<td>Barguna upazila shows its hospitals</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm09" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm09" value="change"> Change</label>
+  </div>
+  <textarea name="mm09_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm10">
+  <h2>M10 Doctor portal <span class="cnt">9 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-DPT-01</td>
+<td>show the doctor's queue: today, instant, follow-ups</td>
+<td>M</td>
+<td>F99</td>
+<td>queue updates live</td>
+</tr>
+<tr>
+<td>FR-DPT-02</td>
+<td>show the patient's history for the consult (only what the doctor may see)</td>
+<td>M</td>
+<td>F100</td>
+<td>non-shared items hidden</td>
+</tr>
+<tr>
+<td>FR-DPT-03</td>
+<td>hold a post-call workspace: notes, prescription, follow-up, sign</td>
+<td>M</td>
+<td>F47</td>
+<td>consult closes only after sign or "no prescription"</td>
+</tr>
+<tr>
+<td>FR-DPT-04</td>
+<td>keep templates and favourite medicines / advice</td>
+<td>M</td>
+<td>F102</td>
+<td>template fills the prescription</td>
+</tr>
+<tr>
+<td>FR-DPT-05</td>
+<td>show earnings and payouts</td>
+<td>M</td>
+<td>F103</td>
+<td>figures match the payout run</td>
+</tr>
+<tr>
+<td>FR-DPT-06</td>
+<td>show the doctor's own performance (consults, times, ratings if on)</td>
+<td>S</td>
+<td>F104</td>
+<td>numbers match the data</td>
+</tr>
+<tr>
+<td>FR-DPT-07</td>
+<td>answer doctor-reviewed chats in an inbox</td>
+<td>M</td>
+<td>F101, F70</td>
+<td>chat answered in doctor's name</td>
+</tr>
+<tr>
+<td>FR-DPT-08</td>
+<td>work in a phone browser for queue, chat and signing (the doctor app FR-WEB-08 is the main phone route)</td>
+<td>M</td>
+<td>A18, P16</td>
+<td>all three done on a phone screen</td>
+</tr>
+<tr>
+<td>FR-DPT-09</td>
+<td>let a doctor in an emergency cancel, pass to another available doctor, or reschedule a booked consult (with a reason); the patient gets a notification at once and a customer-care call task is created to phone the patient</td>
+<td>M</td>
+<td>JR mm10</td>
+<td>each of the 3 actions notifies the patient and puts a call task in the support queue; a passed consult appears in the new doctor's queue</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm10" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm10" value="change"> Change</label>
+  </div>
+  <textarea name="mm10_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm11">
+  <h2>M11 Admin and settings <span class="cnt">10 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-ADM-01</td>
+<td>show an admin dashboard (consults, revenue, queue health, complaints)</td>
+<td>M</td>
+<td>F105</td>
+<td>numbers match the data</td>
+</tr>
+<tr>
+<td>FR-ADM-02</td>
+<td>edit every business setting in section 8 without code, logged</td>
+<td>M</td>
+<td>F108, ans K2</td>
+<td>change appears in the audit log and takes effect</td>
+</tr>
+<tr>
+<td>FR-ADM-03</td>
+<td>manage medicine rule data and the danger-sign list as versioned data (medical lead)</td>
+<td>M</td>
+<td>F109</td>
+<td>new version applies to new prescriptions only</td>
+</tr>
+<tr>
+<td>FR-ADM-04</td>
+<td>manage coverage areas (division, district, upazila)</td>
+<td>M</td>
+<td>F111, ans I2</td>
+<td>booking outside coverage shows a message</td>
+</tr>
+<tr>
+<td>FR-ADM-05</td>
+<td>handle recording requests (older than 7 days) as a tracked manual workflow</td>
+<td>M</td>
+<td>F117, ans E1</td>
+<td>request goes request &gt; approve &gt; deliver &gt; close</td>
+</tr>
+<tr>
+<td>FR-ADM-06</td>
+<td>run quality review of sampled consults (medical lead)</td>
+<td>S</td>
+<td>F118</td>
+<td>reviewer score stored</td>
+</tr>
+<tr>
+<td>FR-ADM-07</td>
+<td>edit website pages and blog (CMS)</td>
+<td>M</td>
+<td>F119, F126</td>
+<td>page change visible on the site</td>
+</tr>
+<tr>
+<td>FR-ADM-08</td>
+<td>report and export (CSV/XLSX) on consults, money, doctors, complaints</td>
+<td>M</td>
+<td>F122</td>
+<td>export matches screen totals</td>
+</tr>
+<tr>
+<td>FR-ADM-09</td>
+<td>set brand: product name, logo, colours (name = setting, working "BioHealth")</td>
+<td>M</td>
+<td>F123, P21</td>
+<td>name change shows in apps, PDF, site</td>
+</tr>
+<tr>
+<td>FR-ADM-10</td>
+<td>keep a clinical incident log: report, investigate, close</td>
+<td>M</td>
+<td>A6</td>
+<td>incident moves through statuses</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm11" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm11" value="change"> Change</label>
+  </div>
+  <textarea name="mm11_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm12">
+  <h2>M12 The two AIs (fake AI first, then a test vendor; test data only) <span class="cnt">15 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-AID-01</td>
+<td>give the doctor a pre-visit AI brief from the form, voice note and history</td>
+<td>M</td>
+<td>F40</td>
+<td>brief shows before the call</td>
+</tr>
+<tr>
+<td>FR-AID-02</td>
+<td>listen silently to the call (D1) and keep a live transcript</td>
+<td>M</td>
+<td>F41, F42, D1</td>
+<td>transcript appears for an acted call</td>
+</tr>
+<tr>
+<td>FR-AID-03</td>
+<td>show doctor-only prompts during the call, behind a switch</td>
+<td>S</td>
+<td>F43, P10</td>
+<td>switch off = no prompts</td>
+</tr>
+<tr>
+<td>FR-AID-04</td>
+<td>draft a SOAP note and a prescription after the call; the doctor edits and signs</td>
+<td>M</td>
+<td>F44, F45</td>
+<td>nothing reaches the patient unsigned</td>
+</tr>
+<tr>
+<td>FR-AID-05</td>
+<td>draft a Bangla care plan for the doctor to approve</td>
+<td>M</td>
+<td>F46</td>
+<td>approved text goes on the prescription</td>
+</tr>
+<tr>
+<td>FR-AID-06</td>
+<td>show AI confidence and the source line for each draft item</td>
+<td>M</td>
+<td>F48</td>
+<td>each item shows its transcript line</td>
+</tr>
+<tr>
+<td>FR-AID-07</td>
+<td>track what the doctor changed in AI drafts</td>
+<td>M</td>
+<td>F49</td>
+<td>diff stored per consult</td>
+</tr>
+<tr>
+<td>FR-AID-08</td>
+<td>run on a swappable AI vendor, including a self-hosted option</td>
+<td>M</td>
+<td>F51, F52, ans E2</td>
+<td>vendor changed in settings, same tests pass</td>
+</tr>
+<tr>
+<td>FR-AIP-01</td>
+<td>answer general health information as a chat, labelled AI</td>
+<td>M</td>
+<td>F64, D2</td>
+<td>answer carries the AI label</td>
+</tr>
+<tr>
+<td>FR-AIP-02</td>
+<td>help find the right type of doctor by open criteria (never "better doctor" opinions)</td>
+<td>M</td>
+<td>F65, D2</td>
+<td>finder returns doctors by criteria</td>
+</tr>
+<tr>
+<td>FR-AIP-03</td>
+<td>read back the patient's own report values with the report's range, behind a switch default OFF</td>
+<td>S</td>
+<td>F66, ans D3, P9</td>
+<td>switch off = refused politely</td>
+</tr>
+<tr>
+<td>FR-AIP-04</td>
+<td>explain a medicine the patient already has; never start, stop or change a dose</td>
+<td>M</td>
+<td>F67, ans D4</td>
+<td>dose-change question is refused with a doctor link</td>
+</tr>
+<tr>
+<td>FR-AIP-05</td>
+<td>sort every chat into normal / beyond normal / danger; danger shows the emergency screen FIRST</td>
+<td>M</td>
+<td>D2, F68</td>
+<td>seeded danger phrase triggers the emergency screen</td>
+</tr>
+<tr>
+<td>FR-AIP-06</td>
+<td>send a chat to a duty doctor in one tap; the doctor replies in own name</td>
+<td>M</td>
+<td>F69, F70, BMDC 7.4</td>
+<td>reply shows doctor name + BMDC no.</td>
+</tr>
+<tr>
+<td>FR-AIP-07</td>
+<td>have one on/off switch per AI capability, defaults per P9</td>
+<td>M</td>
+<td>F121, P9</td>
+<td>each switch tested on and off</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm12" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm12" value="change"> Change</label>
+  </div>
+  <textarea name="mm12_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm13">
+  <h2>M13 Services (sample partners) <span class="cnt">10 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-SVC-01</td>
+<td>book home lab sample collection with a partner lab</td>
+<td>M</td>
+<td>F72</td>
+<td>order reaches the partner user</td>
+</tr>
+<tr>
+<td>FR-SVC-02</td>
+<td>deliver lab reports into the vault</td>
+<td>M</td>
+<td>F73</td>
+<td>partner upload appears in the patient vault</td>
+</tr>
+<tr>
+<td>FR-SVC-03</td>
+<td>order medicines from a partner pharmacy with the patient's consent</td>
+<td>M</td>
+<td>F74, BMDC 5.7.5</td>
+<td>order needs consent; reaches pharmacy</td>
+</tr>
+<tr>
+<td>FR-SVC-04</td>
+<td>book home nursing / physio</td>
+<td>S</td>
+<td>F75</td>
+<td>order reaches partner</td>
+</tr>
+<tr>
+<td>FR-SVC-05</td>
+<td>list partner clinics and hospitals</td>
+<td>S</td>
+<td>F76</td>
+<td>list by area</td>
+</tr>
+<tr>
+<td>FR-SVC-06</td>
+<td>sell health packages</td>
+<td>S</td>
+<td>F77</td>
+<td>package purchase in sandbox</td>
+</tr>
+<tr>
+<td>FR-SVC-07</td>
+<td>sell family and corporate plans</td>
+<td>S</td>
+<td>F78, F79</td>
+<td>plan grants member benefits</td>
+</tr>
+<tr>
+<td>FR-SVC-08</td>
+<td>record hospital cashback / insurance claims (partner insurer, sample)</td>
+<td>C</td>
+<td>F80, R1 IDRA</td>
+<td>claim record flows to partner</td>
+</tr>
+<tr>
+<td>FR-SVC-09</td>
+<td>manage partners and their users</td>
+<td>M</td>
+<td>F114</td>
+<td>partner user sees only own orders</td>
+</tr>
+<tr>
+<td>FR-SVC-10</td>
+<td>track lab and pharmacy orders in admin</td>
+<td>M</td>
+<td>F115</td>
+<td>order statuses visible</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm13" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm13" value="change"> Change</label>
+  </div>
+  <textarea name="mm13_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm14">
+  <h2>M14 Bionic perks (sample shop) <span class="cnt">6 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-BNC-01</td>
+<td>link a patient to a (sample) Bionic / Bor de Guna customer by phone with consent</td>
+<td>M</td>
+<td>F81</td>
+<td>link shows perk tier</td>
+</tr>
+<tr>
+<td>FR-BNC-02</td>
+<td>apply perk tiers (settings)</td>
+<td>M</td>
+<td>F82</td>
+<td>tier discount applies at checkout</td>
+</tr>
+<tr>
+<td>FR-BNC-03</td>
+<td>keep data one way: perks flow in, health data never flows out</td>
+<td>M</td>
+<td>F83</td>
+<td>no API returns health data to the shop side</td>
+</tr>
+<tr>
+<td>FR-BNC-04</td>
+<td>run coupons and promo codes</td>
+<td>M</td>
+<td>F84</td>
+<td>coupon applies within its rules</td>
+</tr>
+<tr>
+<td>FR-BNC-05</td>
+<td>run invite rewards</td>
+<td>S</td>
+<td>F85</td>
+<td>invited sign-up credits the inviter</td>
+</tr>
+<tr>
+<td>FR-BNC-06</td>
+<td>sort customers into customer types (setting) and give reward tokens on purchases, kept in a token ledger and usable on later purchases (earn rate, value, expiry = settings)</td>
+<td>M</td>
+<td>JR mm14</td>
+<td>a sandbox purchase adds tokens; the next checkout can spend them; the token ledger balances</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm14" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm14" value="change"> Change</label>
+  </div>
+  <textarea name="mm14_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="mm15">
+  <h2>M15 Website and apps <span class="cnt">8 requirements</span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>The system shall</th>
+<th>Pri</th>
+<th>Source</th>
+<th>Acceptance</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>FR-WEB-01</td>
+<td>show a public website (services, doctors, how it works, FAQ) from the CMS</td>
+<td>M</td>
+<td>F125</td>
+<td>pages render, no ad pixels</td>
+</tr>
+<tr>
+<td>FR-WEB-02</td>
+<td>publish a health blog</td>
+<td>S</td>
+<td>F126</td>
+<td>post visible</td>
+</tr>
+<tr>
+<td>FR-WEB-03</td>
+<td>show legal pages with placeholder texts marked draft</td>
+<td>M</td>
+<td>F127</td>
+<td>pages show "draft" mark</td>
+</tr>
+<tr>
+<td>FR-WEB-04</td>
+<td>let patients book and take calls on the website</td>
+<td>M</td>
+<td>F128</td>
+<td>full journey in a browser</td>
+</tr>
+<tr>
+<td>FR-WEB-05</td>
+<td>deliver the patient app for Android (iOS build from the same code when a Mac exists)</td>
+<td>M</td>
+<td>F140, K5</td>
+<td>APK installs and runs the journey</td>
+</tr>
+<tr>
+<td>FR-WEB-06</td>
+<td>work in a low-data mode (smaller images, audio-first)</td>
+<td>S</td>
+<td>F142</td>
+<td>low-data switch reduces page weight</td>
+</tr>
+<tr>
+<td>FR-WEB-07</td>
+<td>follow easy-use design: large text option, plain Bangla, few steps</td>
+<td>M</td>
+<td>F143</td>
+<td>usability checklist passed per screen</td>
+</tr>
+<tr>
+<td>FR-WEB-08</td>
+<td>deliver a SEPARATE doctor Android app (queue, calls, chat, prescription and sign, earnings), built from the same Flutter codebase and shared packages as the patient app</td>
+<td>M</td>
+<td>JR DR-16</td>
+<td>doctor APK installs beside the patient APK and runs a full consult; a patient login is refused in the doctor app</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="mm15" value="ok"> OK as written</label>
+    <label><input type="radio" name="mm15" value="change"> Change</label>
+  </div>
+  <textarea name="mm15_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="s4">
+  <h2>4. Business rules <span class="cnt"></span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Rule</th>
+<th>Source</th>
+<th>Fixed / SETTING</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>BR-01</td>
+<td>AI listening consent = registration only; no per-call AI prompt (consult consent FR-ACC-07 is separate)</td>
+<td>D1, BMDC 5.4</td>
+<td>fixed</td>
+</tr>
+<tr>
+<td>BR-02</td>
+<td>AI never prescribes or counsels on its own; anything patient-specific goes to a doctor who replies in own name (default switches)</td>
+<td>BMDC 7.4, D2</td>
+<td>switches (company decides)</td>
+</tr>
+<tr>
+<td>BR-03</td>
+<td>A doctor must be registered, approved and in date to be bookable</td>
+<td>BMDC 3, A5</td>
+<td>fixed</td>
+</tr>
+<tr>
+<td>BR-04</td>
+<td>Prescription needs a diagnosis; drug names in capitals; medicine list rules from rule data</td>
+<td>BMDC 5.7</td>
+<td>rule data (medical lead)</td>
+</tr>
+<tr>
+<td>BR-05</td>
+<td>Patient may use any pharmacy; consent before a prescription goes to one</td>
+<td>BMDC 5.7.5</td>
+<td>fixed</td>
+</tr>
+<tr>
+<td>BR-06</td>
+<td>Child (under the own-account age, default 16) only with an identified adult</td>
+<td>BMDC 5.2.3, JR DR-05</td>
+<td>fixed rule, SETTING (age)</td>
+</tr>
+<tr>
+<td>BR-07</td>
+<td>Recordings kept 5 years then auto-deleted; patient replay 7 days; older = manual request</td>
+<td>ans E1</td>
+<td>SETTING</td>
+</tr>
+<tr>
+<td>BR-08</td>
+<td>Every price, fee, platform %, shift rate, refund and no-show rule, perk, coupon = setting</td>
+<td>ans K2, G2, C2</td>
+<td>SETTING</td>
+</tr>
+<tr>
+<td>BR-09</td>
+<td>Health data never feeds marketing; no ad pixels in apps or patient pages</td>
+<td>F83</td>
+<td>fixed</td>
+</tr>
+<tr>
+<td>BR-10</td>
+<td>Danger signs always show emergency help first</td>
+<td>D2, A12</td>
+<td>list = medical lead data</td>
+</tr>
+<tr>
+<td>BR-11</td>
+<td>Every money amount in integer whole taka (BDT, no poisha), rounded half up by one shared rule, with a ledger</td>
+<td>global rule, JR s4</td>
+<td>fixed</td>
+</tr>
+<tr>
+<td>BR-12</td>
+<td>Dates DD/MM/YYYY, time Asia/Dhaka; digits Latin by default</td>
+<td>P15, his rule</td>
+<td>SETTING (digits)</td>
+</tr>
+<tr>
+<td>BR-13</td>
+<td>Signed prescriptions are never edited, only amended/cancelled with a reason</td>
+<td>A7</td>
+<td>fixed</td>
+</tr>
+<tr>
+<td>BR-14</td>
+<td>Services only within the coverage area (Bangladesh territory)</td>
+<td>BMDC 3.4, ans I2</td>
+<td>SETTING (areas)</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="s4" value="ok"> OK as written</label>
+    <label><input type="radio" name="s4" value="change"> Change</label>
+  </div>
+  <textarea name="s4_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="s5">
+  <h2>5. Non-functional requirements <span class="cnt"></span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Requirement</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>NFR-01 Security</td>
+<td>OWASP ASVS level 2 practices; server-side authorisation on every record; secrets only in .env (Joy fills); signed webhooks; session timeout for staff (setting)</td>
+</tr>
+<tr>
+<td>NFR-02 Privacy</td>
+<td>health data = sensitive (Data Protection Act 2026); purpose + retention stated per data type; access logged; minimum data to partners</td>
+</tr>
+<tr>
+<td>NFR-03 Performance</td>
+<td>API p95 under 500 ms and page interactive under 3 s on a mid Android phone on 4G, measured with the seeded data</td>
+</tr>
+<tr>
+<td>NFR-04 Calls</td>
+<td>call joins in under 5 s; audio holds at 32 kbps; reconnect within 20 s</td>
+</tr>
+<tr>
+<td>NFR-05 Availability</td>
+<td>design for 99.5% (measured only after deployment); every service has a health endpoint</td>
+</tr>
+<tr>
+<td>NFR-06 Devices</td>
+<td>Android 10+ phones (API 29) with 3 GB RAM (DR-24; Flutter itself supports API 24 and up, checked 5 Dec); Chrome, Edge, Firefox, Safari latest two versions; doctor console from 360 px wide</td>
+</tr>
+<tr>
+<td>NFR-07 Language</td>
+<td>Bangla and English everywhere; Bangla fonts render correctly on screen and in PDFs</td>
+</tr>
+<tr>
+<td>NFR-08 Accessibility</td>
+<td>WCAG 2.2 AA contrast and touch targets 44 px; text scale up to 130% without breaking</td>
+</tr>
+<tr>
+<td>NFR-09 Audit</td>
+<td>audit log and consent log cannot be edited by any role</td>
+</tr>
+<tr>
+<td>NFR-10 Scalability</td>
+<td>stateless app servers, queues for slow work, storage S3-compatible; document what breaks at 10x and 100x in spec</td>
+</tr>
+<tr>
+<td>NFR-11 Maintainability</td>
+<td>layered code, global components reused, tests on every money and clinical rule, each module demo-able alone</td>
+</tr>
+<tr>
+<td>NFR-12 Testability</td>
+<td>every FR has an automated test or a scripted manual check; seed data covers every FR</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="s5" value="ok"> OK as written</label>
+    <label><input type="radio" name="s5" value="change"> Change</label>
+  </div>
+  <textarea name="s5_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="s6">
+  <h2>6. Data requirements (full model in spec.md) <span class="cnt"></span></h2>
+  <div class="body"><p>Main entities: account, person profile (patient / dependant), link and sharing, device, consent + versions, doctor + credential + documents, speciality, schedule + slot, roster + shift, booking, consult (type, assisted, checklist), call session + recording tracks + transcript, form + voice note, prescription + versions + items + signature + QR, medicine + rule data versions, lab order, vault item, timeline entry, payment + ledger + refund + wallet + invoice + payout, notification + template, complaint, support thread, review, partner + partner user + order, package + plan + member, Bionic link + perk tier + coupon + invite, AI job + draft + edit diff + switch, incident, emergency access, setting + history, role + permission, audit log, coverage area, hospital list, helpline list.
+Sensitive marks: every clinical entity, recordings, transcripts, consents. Retention: setting per type (default 5 years, BR-07).</p></div>
+  <div class="opts">
+    <label><input type="radio" name="s6" value="ok"> OK as written</label>
+    <label><input type="radio" name="s6" value="change"> Change</label>
+  </div>
+  <textarea name="s6_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="s7">
+  <h2>7. External interfaces <span class="cnt"></span></h2>
+  <div class="body"><table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Use</th>
+<th>Mode now</th>
+<th>If down</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>LiveKit (self-hosted, on this PC)</td>
+<td>calls, recordings</td>
+<td>local</td>
+<td>booking shows "call service unavailable", slot held</td>
+</tr>
+<tr>
+<td>SSLCommerz</td>
+<td>payments</td>
+<td>sandbox (K1)</td>
+<td>booking stays unpaid, retry</td>
+</tr>
+<tr>
+<td>SMS gateway</td>
+<td>codes, reminders</td>
+<td>none: log screen (K6)</td>
+<td>n/a</td>
+</tr>
+<tr>
+<td>Firebase FCM</td>
+<td>push</td>
+<td>test project (K2)</td>
+<td>in-app centre still holds the message</td>
+</tr>
+<tr>
+<td>AI provider</td>
+<td>the two AIs</td>
+<td>fake AI first, test vendor later (K3), made-up data</td>
+<td>drafts marked "AI unavailable", doctor works manually</td>
+</tr>
+<tr>
+<td>Email</td>
+<td>receipts, staff mail</td>
+<td>local mail catcher</td>
+<td>queue retries</td>
+</tr>
+<tr>
+<td>Bionic shop</td>
+<td>perks</td>
+<td>sample shop data only</td>
+<td>perks skipped, checkout works</td>
+</tr>
+</tbody>
+</table></div>
+  <div class="opts">
+    <label><input type="radio" name="s7" value="ok"> OK as written</label>
+    <label><input type="radio" name="s7" value="change"> Change</label>
+  </div>
+  <textarea name="s7_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="s8">
+  <h2>8. Settings catalogue (admin, no code; every change logged) <span class="cnt"></span></h2>
+  <div class="body"><p>Product name, logo, colours · languages and default digits · coverage areas · specialities · consult types and fees per speciality · platform fee % · payment model (a/b) · refund rules · no-show rules · slot hold time after a doctor drop · reschedule/cancel windows · reminder times · follow-up window days · recording mode per speciality · retention per data type · patient replay days · upload size/types · OTP limits · AI switches per capability + vendor · AI indicator switch · ratings switch · danger-sign list (medical lead) · medicine rule data (medical lead) · helplines · nearest hospitals per upazila · perk tiers · coupons · invite reward · packages and plans · shift rates · payout schedule · message templates · session timeout · low-data defaults · roles that may turn off two-step login · max members per family · own-account age (16) · upload compression target · prescription paper size (A4) · doctor minimum withdrawal amount · customer types · token earn rate, value and expiry · consent texts and versions.</p></div>
+  <div class="opts">
+    <label><input type="radio" name="s8" value="ok"> OK as written</label>
+    <label><input type="radio" name="s8" value="change"> Change</label>
+  </div>
+  <textarea name="s8_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section>
+<section id="s9">
+  <h2>9. Test data <span class="cnt"></span></h2>
+  <div class="body"><p>20 sample doctors across 8 specialities with "Sample" BMDC numbers, some expiring; 50 patients with families (children, linked adults, a caregiver); a duty roster for a week; 200 sample medicines with O / A / B-1 / B-2 / blocked tags; a sample danger-sign list; sample reports with normal and critical values; 2 partner labs, 2 pharmacies, 1 nursing partner, 2 clinics; sample packages and plans; a sample Bionic customer list with tiers; Barguna upazilas with sample hospitals and helplines; sample prices in every setting; acted call scripts in Bangla for AI tests; one ready test login per role, all 15 roles (FR-FND-15, his gate note); families with 2 and 3 adults sharing one phone; a doctor balance just under and just over the minimum withdrawal; large sample photos and PDFs for the compression test.</p></div>
+  <div class="opts">
+    <label><input type="radio" name="s9" value="ok"> OK as written</label>
+    <label><input type="radio" name="s9" value="change"> Change</label>
+  </div>
+  <textarea name="s9_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section><section id="decisions"><h2>10. Decisions (all 25 CLOSED by Joy, 5 Dec 2026; my recommendation unless marked CHANGED or ADDED) <span class="cnt">25 decisions</span></h2>
+<div class="q">
+  <div class="qh"><span class="qn">DR-01</span> Family: profile inside an account, or linked account?</div>
+  <div class="def"><b>My recommendation:</b> Both (children need profiles; adults need their own login and privacy)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-01" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-01" value="change"> Change</label>
+  </div>
+  <textarea name="DR-01_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-02</span> Sign-up consent: one tick or separate?</div>
+  <div class="def"><b>My recommendation:</b> ADDED: at most two ticks (required: terms + privacy + recording/AI; optional: improvement + offers), each with its text version; consent list is data so it can be split later (FR-ACC-06)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-02" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-02" value="change"> Change</label>
+  </div>
+  <textarea name="DR-02_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-03</span> Guests by link?</div>
+  <div class="def"><b>My recommendation:</b> No; registered users with a code only (keeps the consent model whole)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-03" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-03" value="change"> Change</label>
+  </div>
+  <textarea name="DR-03_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-04</span> Patient identity</div>
+  <div class="def"><b>My recommendation:</b> Phone code + doctor&#x27;s check in the call; NID optional; ADDED: profile completeness % with a prompt under 100% (FR-ACC-17)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-04" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-04" value="change"> Change</label>
+  </div>
+  <textarea name="DR-04_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-05</span> Children</div>
+  <div class="def"><b>My recommendation:</b> CHANGED: under 16 = guardian books and joins; at 16 move to own account; age is a setting (FR-ACC-05, BR-06)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-05" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-05" value="change"> Change</label>
+  </div>
+  <textarea name="DR-05_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-06</span> Danger signs</div>
+  <div class="def"><b>My recommendation:</b> Emergency number + nearest hospital first, then duty doctor; sample list until the medical lead&#x27;s</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-06" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-06" value="change"> Change</label>
+  </div>
+  <textarea name="DR-06_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-07</span> Call drops</div>
+  <div class="def"><b>My recommendation:</b> Reconnect &gt; audio &gt; doctor calls back; hold and refund rules are settings; ADDED: the doctor records whether the patient got enough service, which drives call-back / refund (FR-CALL-04)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-07" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-07" value="change"> Change</label>
+  </div>
+  <textarea name="DR-07_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-08</span> Recording</div>
+  <div class="def"><b>My recommendation:</b> CHANGED by his M05 note: full call recorded on our server, audio + video by default, mode per speciality setting; replay 7 days, stream only (FR-CALL-09)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-08" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-08" value="change"> Change</label>
+  </div>
+  <textarea name="DR-08_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-09</span> Patient AI scope</div>
+  <div class="def"><b>My recommendation:</b> Every capability built, each with a switch; defaults: info + doctor finder ON, own-condition to duty doctor, report reader OFF</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-09" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-09" value="change"> Change</label>
+  </div>
+  <textarea name="DR-09_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-10</span> Doctor live prompts</div>
+  <div class="def"><b>My recommendation:</b> Build behind a switch after the after-call drafts work</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-10" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-10" value="change"> Change</label>
+  </div>
+  <textarea name="DR-10_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-11</span> Prescription signing</div>
+  <div class="def"><b>My recommendation:</b> CHANGED: the logged-in doctor session signs (no PIN); optional fingerprint / face on the phone; QR + BMDC no.; amend/cancel with reason and versions (FR-RX-06)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-11" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-11" value="change"> Change</label>
+  </div>
+  <textarea name="DR-11_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-12</span> Money model</div>
+  <div class="def"><b>My recommendation:</b> Build both behind a setting, sandbox only, wallet included</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-12" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-12" value="change"> Change</label>
+  </div>
+  <textarea name="DR-12_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-13</span> Instant GP</div>
+  <div class="def"><b>My recommendation:</b> First free duty doctor, identity shown before the call</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-13" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-13" value="change"> Change</label>
+  </div>
+  <textarea name="DR-13_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-14</span> Messages outside a call</div>
+  <div class="def"><b>My recommendation:</b> No open chat; follow-up window + doctor-reviewed chat only</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-14" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-14" value="change"> Change</label>
+  </div>
+  <textarea name="DR-14_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-15</span> Digits</div>
+  <div class="def"><b>My recommendation:</b> Latin by default; Bangla digits as a setting</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-15" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-15" value="change"> Change</label>
+  </div>
+  <textarea name="DR-15_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-16</span> Doctor console on phone</div>
+  <div class="def"><b>My recommendation:</b> CHANGED: separate doctor Android app from the shared Flutter code; web console stays (FR-WEB-08)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-16" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-16" value="change"> Change</label>
+  </div>
+  <textarea name="DR-16_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-17</span> Ratings</div>
+  <div class="def"><b>My recommendation:</b> Build with moderation, switch OFF; sort by soonest available</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-17" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-17" value="change"> Change</label>
+  </div>
+  <textarea name="DR-17_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-18</span> Assisted consults</div>
+  <div class="def"><b>My recommendation:</b> Build the health-worker role (module 13)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-18" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-18" value="change"> Change</label>
+  </div>
+  <textarea name="DR-18_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-19</span> Medicine list</div>
+  <div class="def"><b>My recommendation:</b> 200-item sample with list tags; one import replaces it</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-19" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-19" value="change"> Change</label>
+  </div>
+  <textarea name="DR-19_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-20</span> Call technology</div>
+  <div class="def"><b>My recommendation:</b> LiveKit only for the build; Agora only in a comparison trial</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-20" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-20" value="change"> Change</label>
+  </div>
+  <textarea name="DR-20_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-21</span> Name</div>
+  <div class="def"><b>My recommendation:</b> &quot;BioHealth&quot; as a setting</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-21" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-21" value="change"> Change</label>
+  </div>
+  <textarea name="DR-21_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-22</span> Default language per app</div>
+  <div class="def"><b>My recommendation:</b> Patient app + website Bangla first; doctor console + admin English first; prescription: Bangla advice, drug names in English capitals (doctors write in English; BMDC capitals rule)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-22" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-22" value="change"> Change</label>
+  </div>
+  <textarea name="DR-22_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-23</span> Who may watch a recording</div>
+  <div class="def"><b>My recommendation:</b> Patient (7 days), the consult&#x27;s doctor, medical lead; CHANGED by his M05 note: admin / operations may review for service and call quality, every view logged with a reason (FR-CALL-09)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-23" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-23" value="change"> Change</label>
+  </div>
+  <textarea name="DR-23_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-24</span> Supported phones</div>
+  <div class="def"><b>My recommendation:</b> CHANGED: Android 10+ (API 29) with 3 GB RAM (Flutter supports API 24+, checked 5 Dec; LiveKit minimum checked in build readiness) (NFR-06)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-24" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-24" value="change"> Change</label>
+  </div>
+  <textarea name="DR-24_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div>
+<div class="q">
+  <div class="qh"><span class="qn">DR-25</span> Performance targets</div>
+  <div class="def"><b>My recommendation:</b> As NFR-03 / NFR-04 (measurable on the seed data; adjust after the Barguna network test)</div>
+  <div class="opts">
+    <label><input type="radio" name="DR-25" value="recommended"> Use my recommendation</label>
+    <label><input type="radio" name="DR-25" value="change"> Change</label>
+  </div>
+  <textarea name="DR-25_note" placeholder="Your decision (needed if you choose Change)"></textarea>
+</div></section>
+<section id="s11">
+  <h2>11. Out of scope and assumptions <span class="cnt"></span></h2>
+  <div class="body"><p>Out of scope now (his 5 Dec word): deployment and hosting, Bangladesh server, real doctors and patients, licences and legal answers (adviser and medical-lead sheets parked), store accounts, real prices, final name and trademark, publishing the case study, the real medicine database, real SMS, real AI vendor contract.
+- ASSUMPTION: no link to the live ERP or live shops; sample shop data. If wrong: an integration work package is added.
+- ASSUMPTION: testing on a real Android phone over USB (BIOS virtualization off). If wrong: an emulator after he turns it on.
+- ASSUMPTION: "Must" = needed for the full journey and the rules; "Could" items are built behind switches and may be cut by Joy at a module gate without a CR.
+- Admin (M11): Joy will add more admin needs later (JR mm11); each one comes in as a CR below, so nothing already accepted is reopened.</p></div>
+  <div class="opts">
+    <label><input type="radio" name="s11" value="ok"> OK as written</label>
+    <label><input type="radio" name="s11" value="change"> Change</label>
+  </div>
+  <textarea name="s11_note" placeholder="What to add, drop or change (use the ids, e.g. 'drop FR-SVC-08', 'FR-BKG-05: ...')"></textarea>
+</section><section class="info"><h2>Traceability check</h2><p>Features F1-F144: every number appears in a Source column above. Audit-added A1-A18: every number appears. Checked by script <code>build/check_requirements_trace.py</code>: FR 165, BR 14, DR 25, NFR 12. Features covered 144 of 144 (missing none); audit-added covered 18 of 18 (missing none); duplicate ids: none.</p></section>
+<section class="final" id="gate">
+  <h2>Your gate decision</h2>
+  <div class="opts">
+    <label><input type="radio" name="gate" value="accept"> Accept requirements</label>
+    <label><input type="radio" name="gate" value="accept_with_changes"> Accept with the changes I wrote</label>
+    <label><input type="radio" name="gate" value="redo"> Rewrite and show me again</label>
+  </div>
+  <textarea name="gate_note" placeholder="Anything else"></textarea>
+</section>
+</main></div>
+<div class="bar"><span id="progress"></span><button id="save">Save my answers</button><span id="status"></span></div>
+<script>
+const KEY = 'health-app-requirements-0001-review', TOTAL = 50;
+const fields = () => document.querySelectorAll('input[type=radio], textarea');
+function collect() {
+  const d = {};
+  fields().forEach(f => { if (f.type === 'radio') { if (f.checked) d[f.name] = f.value; } else if (f.value.trim()) d[f.name] = f.value; });
+  return d;
+}
+function paint() {
+  const d = collect();
+  document.querySelectorAll('nav a').forEach(a => {
+    const id = a.getAttribute('href').slice(1);
+    let done = !!d[id];
+    if (id === 'decisions') done = [...document.querySelectorAll('#decisions .q')].every(q => q.querySelector('input:checked'));
+    a.classList.toggle('done', done);
+  });
+  const answered = Object.keys(d).filter(k => !k.endsWith('_note')).length;
+  document.getElementById('progress').textContent = answered + ' of ' + TOTAL + ' marked';
+}
+function keep() { localStorage.setItem(KEY, JSON.stringify(collect())); document.getElementById('status').textContent = 'Kept in this browser'; paint(); }
+const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+fields().forEach(f => {
+  if (f.type === 'radio') { if (saved[f.name] === f.value) f.checked = true; } else if (saved[f.name]) f.value = saved[f.name];
+  f.addEventListener('input', keep); f.addEventListener('change', keep);
+});
+paint();
+document.getElementById('save').onclick = () => {
+  const d = collect(); d._form = KEY; d._saved_at = new Date().toISOString();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(d, null, 2)], {type:'application/json'}));
+  a.download = 'health-app-requirements-0001-review.json'; a.click();
+  document.getElementById('status').textContent = 'Saved as ' + 'health-app-requirements-0001-review.json' + ' in Downloads. Now tell Claude: "requirements review saved"';
+};
+</script></body></html>

@@ -1,0 +1,17 @@
+# secrets never in git
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+# build scratch and caches
+build/_check/
+__pycache__/
+*.pyc
+node_modules/
+vendor/
+.dart_tool/
+build/outputs/
+*.log
+.DS_Store
+Thumbs.db
