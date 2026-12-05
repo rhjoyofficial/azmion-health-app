@@ -16,6 +16,8 @@
 | Money | `*_taka bigint` whole taka, `CHECK (*_taka >= 0)` unless the column is a signed balance. Never float, never numeric for money. Percent and rates as basis points `*_bp integer` (750 = 7.5%). Rounding in one place, `MoneyHelper` (half up, FR-PAY-08). |
 | Status and kinds | `text` with a `CHECK (col IN (...))` list (easier to change than PostgreSQL enum types; the migration edits the check). |
 | Sensitive text | `*_enc text`, Laravel `encrypted` cast (F2); not searchable. Equality lookup through a blind index `*_hash bytea` = HMAC-SHA256 with a key separate from the app key. |
+| Encryption per field (RT-20, this file is the authority; 03 aligns) | ENCRYPTED (free text a rule never reads): diagnosis text, chief complaint, findings, condition text, allergy reaction text, intake answers, consult notes, chat and call messages, outcome and reason notes, transcripts. PLAIN under database disk encryption + `access_logs` (values a rule, an index or a chart must read): `observations.value_num` and unit (critical-value check, trends), `person_allergies.substance_generic` (allergy check), `prescription_items` medicine names and generics (rule and interaction check, BMDC capitals), `person_conditions.code`, `persons.display_name` and `birth_date` (screens, age rules). |
+| Erasure (RT-11) | A deletion request or retention expiry deletes or anonymises clinical and profile data. Rows that law or audit must keep (ledger, invoices, refunds, consent records, audit and access logs) are NOT deleted: they keep pointing at the same `persons.id` / `users.id`, and those two rows become a TOMBSTONE (identity columns set NULL or replaced, `erased_at` set). The tombstone id is the only link left. Audit rows never hold raw personal values (see `audit_logs.before`), so nothing personal stays behind in append-only tables. Every erasure writes `deletion_logs` with its method. |
 | Foreign keys | default `ON DELETE RESTRICT` (health and money rows are never removed by a cascade by accident). `CASCADE` only inside one aggregate whose parent is removed by the retention job (for example lines of a draft). `SET NULL` only for optional references, for example a staff user who is pseudonymised. Every FK column has an index. |
 | Soft delete | none by default. Records leave by the retention job (hard delete + `deletion_logs`). Tables where the user can hide or remove an item without destroying evidence carry `deleted_at`. |
 | Sample data | tables that hold people, doctors, partners or medicines carry `is_sample boolean NOT NULL DEFAULT false` (FR-FND-11); BMDC numbers of sample doctors start with `SAMPLE-`. |
@@ -50,23 +52,24 @@ erDiagram
 Every login: patient, family adult, caregiver, doctor, partner user, staff.
 | Column | Type | Null | Notes |
 |---|---|---|---|
-| kind | text | NOT NULL | CHECK IN ('patient','doctor','partner','staff'); decides which app may log in (doctor app refuses `patient`, FR-WEB-08) |
+| account_kind | text | NOT NULL | CHECK IN ('patient','doctor','partner','staff') (lead RT-17, round 3). One login = one kind. A doctor or staff member who is also a patient has a SEPARATE patient account on the same phone number: uniqueness is per (phone_hash, account_kind), not per phone. The patient app signs in only to the 'patient' account of that phone, the doctor app only to the 'doctor' account (and refuses with `not_a_doctor_account` otherwise, FR-WEB-08), the admin web to 'staff' or 'partner' (it asks which when the phone has both). Roles must match the kind: a 'patient' account holds only patient-side roles (patient, family adult, caregiver), a 'doctor' account only DOC / DUT / SUP, a 'staff' account only staff roles incl. HW, a 'partner' account only PU (checked by the role-grant Action and a trigger on `user_roles`). The token carries the ability `app:patient`, `app:doctor` or `app:staff`. |
 | phone_enc | text | NULL | E.164 phone, encrypted |
 | phone_hash | bytea | NULL | blind index of the phone |
 | email | citext | NULL | staff and doctors; patients optional |
-| password_hash | text | NULL | staff, doctors, partner users; patients sign in by OTP |
-| pin_hash | text | NULL | account PIN (app lock + new device, FR-ACC-12, FR-ACC-13); argon2id; used by the patient app AND the doctor app (same app lock, proposed CR-03) |
+| pin_hash | text | NULL | account PIN (app lock + new device, FR-ACC-12, FR-ACC-13); argon2id; used by the patient app AND the doctor app (same app lock, proposed CR-03); for staff it is the staff PIN second step (lead G2) |
 | locale | text | NOT NULL | CHECK IN ('bn','en'); default from app (DR-22) |
 | digits | text | NOT NULL | CHECK IN ('latin','bangla'); default 'latin' (BR-12) |
 | low_data_mode | boolean | NOT NULL | default false (FR-WEB-06) |
 | large_text | boolean | NOT NULL | default false (FR-WEB-07) |
 | two_factor_required | boolean | NOT NULL | default true (FR-FND-04) |
-| status | text | NOT NULL | CHECK IN ('active','locked','closed','pseudonymised') |
+| status | text | NOT NULL | CHECK IN ('active','locked','closed','erased') ('erased' = tombstone, RT-11) |
+| erased_at | timestamptz | NULL | set by the erasure Action; phone, email and PIN are NULL from then on |
 | consent_check_due | boolean | NOT NULL | true when a consent version changed (FR-ACC-08) |
 | last_login_at | timestamptz | NULL | |
 | closed_at | timestamptz | NULL | |
 | is_sample | boolean | NOT NULL | |
-Constraints: UNIQUE (phone_hash) WHERE phone_hash IS NOT NULL; UNIQUE (email) WHERE email IS NOT NULL; CHECK (phone_hash IS NOT NULL OR email IS NOT NULL).
+Constraints: UNIQUE (phone_hash, account_kind) WHERE phone_hash IS NOT NULL (RT-17: one phone may hold one account of each kind); UNIQUE (email, account_kind) WHERE email IS NOT NULL; CHECK (status = 'erased' OR phone_hash IS NOT NULL OR email IS NOT NULL); CHECK (status <> 'erased' OR (phone_hash IS NULL AND pin_hash IS NULL)).
+No password column (RT-18): every login starts with a phone code; staff and doctors then give TOTP or the staff PIN, patients the account PIN or the device key (lead G1, G2). There is no "forgot password" path; a lost PIN is reset by phone code (G3).
 Indexes: unique ones above (Q: OTP login by phone; staff login by email).
 
 ### `roles` · FHIR: none · Sensitive: - · Retention: -
@@ -104,7 +107,7 @@ Indexes: (user_id) WHERE revoked_at IS NULL (Q: load a user's roles at login).
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | user_id | uuid | NOT NULL | FK users CASCADE; UNIQUE |
-| method | text | NOT NULL | CHECK IN ('totp','sms_code') |
+| method | text | NOT NULL | CHECK IN ('totp','pin'); 'pin' = the second step is `users.pin_hash`. No SMS code as a second step: it would repeat the first factor (RT-18) |
 | secret_enc | text | NULL | TOTP secret |
 | recovery_codes_enc | text | NULL | hashed codes, encrypted list |
 | enabled | boolean | NOT NULL | default true (FR-FND-04) |
@@ -115,7 +118,7 @@ Indexes: (user_id) WHERE revoked_at IS NULL (Q: load a user's roles at login).
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | phone_hash | bytea | NOT NULL | |
-| purpose | text | NOT NULL | CHECK IN ('sign_in','sign_up','new_device','phone_change_old','phone_change_new','second_step','caregiver_invite') |
+| purpose | text | NOT NULL | CHECK IN ('sign_up','sign_in','staff_sign_in','new_device','pin_reset','phone_change_old','phone_change_new','caregiver_invite','consent_proof','assist_session'). Canonical list (RT-50): 05 `/auth/otp/request` uses these values; `consent_proof` = patient OTP for a health-worker or caregiver-booked consult (RT-03, RT-40); `assist_session` = health worker lookup (RT-08) |
 | code_hash | text | NOT NULL | never plain |
 | attempts | smallint | NOT NULL | CHECK (attempts <= 10) |
 | expires_at | timestamptz | NOT NULL | |
@@ -151,12 +154,12 @@ Framework tokens: the API token table of the auth package (Laravel's personal ac
 | action | text | NOT NULL | `booking.created`, `prescription.signed`, `setting.changed`, `role.granted`, `consent.withdrawn` |
 | subject_type | text | NOT NULL | table name |
 | subject_id | uuid | NOT NULL | |
-| before | jsonb | NULL | changed fields only; encrypted fields shown as `"<changed>"` |
+| before | jsonb | NULL | changed field names; for P and S fields only an HMAC of the old value, never the raw personal or health value (RT-11); non-personal fields (status, amounts, setting values, ids) in clear |
 | after | jsonb | NULL | same rule |
 | reason | text | NULL | required for amend, cancel, emergency access, recording view |
 | request_id | uuid | NULL | ties rows of one request |
 | ip | inet | NULL | |
-| row_hash | bytea | NOT NULL | SHA-256 of the row content, input to the daily seal |
+| row_hash | bytea | NOT NULL | SHA-256 of the row content, input to the daily seal. ONE tamper design (RT-19): row hash + daily `audit_seals`; no per-row `prev_hash` chain. Reads are logged in `access_logs`, never here |
 Append-only enforcement (NFR-09): the app DB role has INSERT and SELECT only (no UPDATE, DELETE, TRUNCATE); a `BEFORE UPDATE OR DELETE` trigger raises an error for every role; old months leave only by partition detach + drop run by the maintenance role, written to `deletion_logs`.
 Indexes: (subject_type, subject_id, occurred_at DESC) (Q: history panel of one record); (actor_user_id, occurred_at DESC) (Q: what did this staff member do); BRIN (occurred_at) per partition (Q: date range export).
 
@@ -173,17 +176,23 @@ FR-FND-14, A16.
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | user_id | uuid | NOT NULL | FK users RESTRICT |
+| actor_role | text | NOT NULL | CHECK IN ('duty_doctor','duty_supervisor') (lead RT-04: nobody else) |
 | person_id | uuid | NOT NULL | FK persons RESTRICT |
+| context_type | text | NOT NULL | CHECK IN ('consult','queue_entry','critical_alert','doctor_chat'): the open case the actor is serving NOW; the Action checks it belongs to the actor's active shift or consult (RT-04) |
+| context_id | uuid | NOT NULL | |
 | reason | text | NOT NULL | CHECK (char_length(reason) >= 20) |
 | opened_at | timestamptz | NOT NULL | |
-| expires_at | timestamptz | NOT NULL | opened_at + setting `access.emergency_minutes` |
+| expires_at | timestamptz | NOT NULL | opened_at + setting `access.emergency_minutes` (default 30, RT-04) |
+| admin_alerted_at | timestamptz | NOT NULL | instant alert to admin, same transaction queues the push |
+| patient_notified_at | timestamptz | NULL | the patient sees the entry in the access history afterwards |
 | reviewed_by | uuid | NULL | FK users SET NULL |
 | reviewed_at | timestamptz | NULL | |
 | review_outcome | text | NULL | CHECK IN ('justified','not_justified','needs_followup') |
 Indexes: (person_id, opened_at DESC); (reviewed_at) WHERE reviewed_at IS NULL (Q: review queue).
 
 ### `deletion_logs` · Sensitive: - · Retention: `retention.deletion_logs.years` · APPEND-ONLY
-FR-FND-09. Columns: data_type text NOT NULL, record_id uuid NOT NULL, person_id uuid NULL, rule_key text NOT NULL (setting key), rule_value text NOT NULL, files_deleted integer NOT NULL, job_run_id uuid NOT NULL, deleted_at timestamptz NOT NULL. No content of the deleted record is kept.
+FR-FND-09, RT-11, RT-34. Columns: data_type text NOT NULL, record_id uuid NOT NULL, person_id uuid NULL (the tombstone id after erasure), method text NOT NULL CHECK IN ('deleted','anonymised','tombstoned'), trigger text NOT NULL CHECK IN ('retention','data_rights','admin'), rule_key text NOT NULL (setting key or request id), rule_value text NOT NULL, files_deleted integer NOT NULL, job_run_id uuid NOT NULL, deleted_at timestamptz NOT NULL, shipped_at timestamptz NULL. No content of the deleted record is kept.
+Off-site copy (RT-34): every row is also written, in the same job step, as one object to the `deletion-log` bucket with object lock (write once, 01 section 9.1). A restore from an older backup replays the deletion log from that bucket before the system is used again (restore runbook), so erased data cannot come back.
 Indexes: (data_type, deleted_at DESC); (person_id).
 
 ### `backup_runs` · Sensitive: - · Retention: `retention.backup_runs.days`
@@ -225,7 +234,7 @@ FR-ACC-11, FR-ADM-08, FR-FND-08. Columns: kind text NOT NULL CHECK IN ('my_data'
 Indexes: (requested_by, created_at DESC).
 
 ### `sample_data_runs` · Sensitive: - · Retention: -
-FR-FND-11, FR-FND-15. Columns: action text NOT NULL CHECK IN ('seed','reset'), seed_version text NOT NULL, started_at timestamptz NOT NULL, finished_at timestamptz NULL, status text NOT NULL, counts jsonb NULL (table -> rows), logins_file text NULL (path of the seed file listing test logins; never shown in chat).
+FR-FND-11, FR-FND-15, RT-07. Written ONLY by the artisan commands `sample:seed` and `sample:reset`, which refuse to run unless `APP_ENV` is `local` or `testing` AND setting `system.sample_mode` is true. No HTTP endpoint writes this table; the admin web reads it for a read-only "Sample data" status page (last run, counts, the command to run). Columns: action text NOT NULL CHECK IN ('seed','reset'), seed_version text NOT NULL, started_at timestamptz NOT NULL, finished_at timestamptz NULL, status text NOT NULL, counts jsonb NULL (table -> rows), logins_file text NULL (path of the seed file listing test logins; never shown in chat).
 
 ## 3. Module M02 Accounts, family and consent
 
@@ -253,7 +262,7 @@ Every patient profile: adults with a login and dependants without one (DR-01).
 |---|---|---|---|
 | user_id | uuid | NULL | FK users RESTRICT; UNIQUE WHERE NOT NULL; NULL = dependant |
 | display_name | text | NOT NULL | not encrypted: needed on screens, call header, prescription; table is access-controlled |
-| birth_date | date | NOT NULL | age rules (FR-ACC-05) |
+| birth_date | date | NULL | age rules (FR-ACC-05); CHECK (erased_at IS NOT NULL OR birth_date IS NOT NULL) |
 | sex | text | NOT NULL | CHECK IN ('female','male','other','unknown') |
 | upazila_id | uuid | NULL | FK areas RESTRICT; district derived from the area tree |
 | preferred_language | text | NOT NULL | CHECK IN ('bn','en') |
@@ -264,16 +273,18 @@ Every patient profile: adults with a login and dependants without one (DR-01).
 | created_by | uuid | NOT NULL | FK users RESTRICT |
 | is_sample | boolean | NOT NULL | |
 | deleted_at | timestamptz | NULL | profile removed by the holder (records kept per retention) |
+| erased_at | timestamptz | NULL | tombstone (RT-11): display_name set to 'Erased person', birth_date, upazila and blood group set NULL, `person_identities` row deleted; kept finance, consent and audit rows still point here |
+Move at 16 into an EXISTING login (RT-43): if the young person's phone already has a login with its own profile, the move is a MERGE after a phone code to that number: the dependant profile (the one with the clinical history) becomes the login's profile, the other profile's records are re-pointed to it, and the other profile becomes a tombstone; one `audit_logs` row per re-pointed table. A patient registered on a family member's phone (health worker, FL-37) is created as a profile without login in that phone owner's family, never as a second login on the same number.
 Indexes: (upazila_id) (Q: coverage and area reports); (birth_date) WHERE user_id IS NULL (Q: daily own-account age job).
 
 ### `person_identities` · FHIR: Patient.identifier · Sensitive: S (restricted class, R4) · Retention: same as persons
 Kept apart so it can be mirrored in-country alone (01 section 10). Columns: person_id uuid NOT NULL FK persons CASCADE UNIQUE, nid_number_enc text NULL, nid_hash bytea NULL, address_enc text NULL, verified_at timestamptz NULL, verified_by uuid NULL FK users SET NULL. UNIQUE (nid_hash) WHERE nid_hash IS NOT NULL.
 
 ### `person_allergies` · FHIR: AllergyIntolerance · Sensitive: S · Retention: health records
-Columns: person_id uuid NOT NULL FK persons CASCADE, substance text NOT NULL, substance_generic text NULL (for the allergy check against medicine generics, FR-RX-05), reaction text NULL, severity text NULL CHECK IN ('mild','moderate','severe','unknown'), recorded_by uuid NOT NULL FK users RESTRICT, source text NOT NULL CHECK IN ('patient','doctor','import'). Index (person_id).
+Columns: person_id uuid NOT NULL FK persons CASCADE, substance text NOT NULL, substance_generic text NULL (for the allergy check against medicine generics, FR-RX-05), reaction_enc text NULL, severity text NULL CHECK IN ('mild','moderate','severe','unknown'), recorded_by uuid NOT NULL FK users RESTRICT, source text NOT NULL CHECK IN ('patient','doctor','import'). Index (person_id).
 
 ### `person_conditions` · FHIR: Condition · Sensitive: S · Retention: health records
-Columns: person_id uuid NOT NULL FK persons CASCADE, code text NULL (ICD-11 when known), text text NOT NULL, onset_on date NULL, status text NOT NULL CHECK IN ('active','resolved','unknown'), recorded_by uuid NOT NULL FK users RESTRICT, consult_id uuid NULL FK consults SET NULL. Index (person_id, status).
+Columns: person_id uuid NOT NULL FK persons CASCADE, code text NULL (ICD-11 when known), text_enc text NOT NULL, onset_on date NULL, status text NOT NULL CHECK IN ('active','resolved','unknown'), recorded_by uuid NOT NULL FK users RESTRICT, consult_id uuid NULL FK consults SET NULL. Index (person_id, status).
 
 ### `family_groups` · FHIR: Group · Sensitive: P · Retention: -
 Columns: name text NOT NULL, holder_user_id uuid NOT NULL FK users RESTRICT, max_members_snapshot smallint NOT NULL (setting at creation; changes apply to new groups only).
@@ -289,7 +300,7 @@ FR-ACC-03, FR-ACC-16.
 | can_manage_dependants | boolean | NOT NULL | adults true by default |
 | joined_at | timestamptz | NOT NULL | |
 | left_at | timestamptz | NULL | |
-Constraints: UNIQUE (person_id) WHERE left_at IS NULL (one active family per person); UNIQUE (family_group_id, person_id) WHERE left_at IS NULL; CHECK (member_role = 'dependant' OR can_manage_dependants OR member_role = 'adult'). Member count against `family.max_members` checked in the Action with a row lock on the group.
+Constraints: UNIQUE (family_group_id, person_id) WHERE left_at IS NULL; UNIQUE (person_id) WHERE left_at IS NULL AND member_role = 'dependant' (a dependant belongs to exactly one group; an adult may be active in several groups, for example own children and own parents, FR-ACC-16, RT-30); CHECK (member_role <> 'dependant' OR can_manage_dependants = false). Member count against `family.max_members` checked in the Action with a row lock on the group.
 Last-adult rule (lead decision G12): the last active adult or holder cannot leave while active dependants remain. Enforced twice: the LeaveFamily Action checks under a row lock on the group, and a `BEFORE UPDATE OF left_at` constraint trigger refuses setting `left_at` on an adult/holder row when, after the change, the group would have 0 active adults and at least 1 active dependant. The way out is to add another adult first, or move each dependant out (to another family or to their own account at the own-account age).
 Indexes: (family_group_id) WHERE left_at IS NULL (Q: family list).
 
@@ -303,7 +314,7 @@ One table for every "who may see what": family sharing, caregiver scope, time-li
 | person_id | uuid | NOT NULL | whose data; FK persons RESTRICT |
 | grantee_type | text | NOT NULL | CHECK IN ('user','doctor') |
 | grantee_id | uuid | NOT NULL | users.id or doctors.id |
-| scope | text | NOT NULL | CHECK IN ('profile','bookings','consults','prescriptions','vault_all','vault_item','payments','act_for') |
+| scope | text | NOT NULL | CHECK IN ('profile','bookings','consults','prescriptions','vault_all','vault_item','payments','act_for','consult_on_behalf'); `consult_on_behalf` = the adult patient lets this caregiver give the per-consult consent for them (lead RT-03) |
 | item_type, item_id | text, uuid | NULL | set when scope = 'vault_item' |
 | valid_from | timestamptz | NOT NULL | |
 | valid_until | timestamptz | NULL | required for doctor shares (CHECK (grantee_type <> 'doctor' OR valid_until IS NOT NULL)); the patient picks from the presets in setting `vault.share_window_presets` |
@@ -318,7 +329,9 @@ Hidden items inside a family (FR-ACC-10). Columns: person_id uuid NOT NULL FK pe
 Consent texts as data, so the two-tick screen can be split later without code (FR-ACC-06).
 | Column | Type | Null | Notes |
 |---|---|---|---|
-| key | text | NOT NULL | 'terms','privacy','recording_ai','improvement','offers','consult','pharmacy_share','referral_share','bionic_link','caregiver_link' |
+| key | text | NOT NULL | 'terms','privacy','recording_ai','improvement','offers','consult','pharmacy_share','referral_share','bionic_link','caregiver_link','doctor_onboarding' (doctor consents to call recording and silent AI listening, lead RT-13),'invitee_call' (a registered family invitee's own terms cover recording and AI listening, RT-13) |
+| audience | text | NOT NULL | CHECK IN ('patient','doctor','invitee','partner') |
+| purposes | text[] | NOT NULL | purposes the text covers, from {terms, privacy, recording, ai_listening, improvement, offers, consult, sharing}; tick 1 bundles terms + privacy + recording + ai_listening. Kept apart in data so a single purpose can be withdrawn later if Joy decides (RT-42); today withdrawing tick 1 opens the account close request (lead G4) |
 | version | integer | NOT NULL | |
 | locale | text | NOT NULL | CHECK IN ('bn','en') |
 | title, body | text | NOT NULL | |
@@ -333,14 +346,19 @@ FR-ACC-06, 07, 08, 13 (pharmacy), 15.
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | person_id | uuid | NOT NULL | FK persons RESTRICT |
-| given_by_user_id | uuid | NOT NULL | the person or the guardian/caregiver |
+| given_by_user_id | uuid | NOT NULL | the person, the guardian, the caregiver with `consult_on_behalf`, or the doctor who recorded a spoken consent |
+| method | text | NOT NULL | CHECK IN ('in_app_tick','caregiver_on_behalf','doctor_verbal','patient_otp') (lead RT-03, RT-40) |
+| proof_ref | text | NULL | for 'patient_otp': hash of the verified `consent_proof` code and its verify time; for 'doctor_verbal': call session id |
+| recording_offset_ms | bigint | NULL | for 'doctor_verbal': where in the call recording the patient said yes |
+| purpose | text | NULL | set when one purpose is withdrawn alone (RT-42) |
 | consent_document_id | uuid | NOT NULL | FK consent_documents RESTRICT (pins key + version + locale) |
 | action | text | NOT NULL | CHECK IN ('given','withdrawn') |
-| context | text | NOT NULL | CHECK IN ('signup','reconsent','consult','pharmacy_send','referral','bionic_link','caregiver_link','settings') |
+| context | text | NOT NULL | CHECK IN ('signup','reconsent','consult','pharmacy_send','referral','bionic_link','caregiver_link','settings','doctor_onboarding','call_invite') |
 | consult_id | uuid | NULL | FK consults RESTRICT (consult consent, FR-ACC-07) |
 | target_type, target_id | text, uuid | NULL | e.g. the pharmacy partner for a pharmacy send |
 | device_session_id | uuid | NULL | |
 | recorded_at | timestamptz | NOT NULL | |
+Rules: CHECK (method <> 'doctor_verbal' OR (context = 'consult' AND recording_offset_ms IS NOT NULL)); CHECK (method <> 'patient_otp' OR proof_ref IS NOT NULL). The Action allows 'caregiver_on_behalf' only when the caregiver holds an active `consult_on_behalf` grant, and requires 'patient_otp' or 'doctor_verbal' for a health-worker assisted consult (a worker never ticks for the patient, RT-40). The consult row exists from booking time (status `pending_payment`), so the consult consent ticked on the payment summary has a consult id (RT-31). The join token needs any one valid consult consent row.
 Append-only as `audit_logs` (no UPDATE/DELETE grant + trigger).
 Indexes: (person_id, consent_document_id, recorded_at DESC) (Q: current state of each consent = latest row); (consult_id) (Q: call start check "consult consent exists").
 Current state view `consent_current` = DISTINCT ON (person_id, key) latest row, joined to the document.
@@ -385,6 +403,7 @@ erDiagram
 | is_bookable | boolean | NOT NULL | maintained by Actions: approved AND credentials in date AND not suspended (BR-03); indexed for search |
 | approved_at, approved_by | timestamptz, uuid | NULL | |
 | payout_account_enc | text | NULL | bank or MFS account for payouts |
+| payout_account_changed_at | timestamptz | NULL | approvals wait `payouts.bank_change_cooloff_hours` after a change |
 | is_sample | boolean | NOT NULL | |
 Indexes: GIN (full_name gin_trgm_ops) (Q: search by name, F9); (is_bookable) WHERE is_bookable (Q: directory list).
 
@@ -444,6 +463,7 @@ FR-DOC-05, A17. Columns: kind text NOT NULL CHECK IN ('instant_gp','speciality',
 
 ### `duty_shift_members` · FHIR: PractitionerRole (availableTime) · Sensitive: - · Retention: duty_shifts
 Columns: duty_shift_id uuid NOT NULL FK duty_shifts CASCADE, doctor_id uuid NOT NULL FK doctors RESTRICT, role text NOT NULL CHECK IN ('duty_doctor','supervisor'), availability text NOT NULL CHECK IN ('off','available','busy','away'), checked_in_at, checked_out_at timestamptz NULL, last_assigned_at timestamptz NULL (fair rotation). UNIQUE (duty_shift_id, doctor_id); UNIQUE (duty_shift_id) WHERE role = 'supervisor'.
+Overlap guard (RT-27): a constraint trigger on INSERT or UPDATE refuses a member row whose shift time overlaps a `slots` row of the same doctor with status 'held' or 'booked'; roster publish lists the conflicts first; GenerateSlotsJob creates no open slots in hours where the doctor is on a duty shift.
 Indexes: (duty_shift_id, availability, last_assigned_at) (Q: first free duty doctor, `FOR UPDATE SKIP LOCKED`, FR-BKG-03).
 
 ## 5. Module M04 Find and book
@@ -463,6 +483,8 @@ erDiagram
   consults ||--o{ referrals : "refers from"
   referrals ||--o| bookings : results_in
   bookings ||--o{ no_show_records : may_have
+  persons ||--o{ assist_sessions : assisted_in
+  assist_sessions ||--o| bookings : leads_to
   bookings ||--o| checkouts : paid_by
 ```
 
@@ -474,7 +496,8 @@ erDiagram
 | booked_by_user_id | uuid | NOT NULL | FK users RESTRICT; may be a family adult, caregiver or health worker |
 | acting_for | boolean | NOT NULL | true when booked_by is not the person's own login |
 | assisted_by_user_id | uuid | NULL | health worker (FR-BKG-14) FK users RESTRICT |
-| kind | text | NOT NULL | CHECK IN ('scheduled','instant','follow_up','referral','report_followup') |
+| kind | text | NOT NULL | CHECK IN ('scheduled','instant','follow_up','referral','report_followup','alert_followup'); `alert_followup` = free audio consult a duty doctor opens from a critical alert (RT-25) |
+| critical_alert_id | uuid | NULL | FK critical_alerts RESTRICT; CHECK (kind <> 'alert_followup' OR critical_alert_id IS NOT NULL) |
 | mode | text | NOT NULL | CHECK IN ('video','audio') |
 | label | text | NOT NULL | CHECK IN ('first','follow_up','bmdc_follow_up') (FR-BKG-13) |
 | speciality_id | uuid | NOT NULL | FK specialities RESTRICT |
@@ -492,13 +515,18 @@ erDiagram
 | cancelled_at, cancelled_by | timestamptz, uuid | NULL | |
 | cancel_reason | text | NULL | |
 Constraints: partial unique on slot_id described under `slots`.
+Late payment (lead RT-09): a VALID payment that arrives after the hold expired (booking 'expired', slot released) re-takes the slot with the same conditional UPDATE if it is still open and the booking goes to 'confirmed'; if the slot is gone the system posts an automatic FULL refund (reason `hold_expired_paid`), notifies the patient and offers one-tap rebook. The gateway session timeout is set equal to `booking.hold_minutes`.
+Pass to another doctor (FR-DPT-09, RT-26): the target doctor's free slot at that time is held through the same conditional UPDATE and EXCLUDE path, then the booking moves (`booking_interventions` row); the pass list shows only doctors who have such a free slot.
 Indexes: (person_id, scheduled_start DESC) (Q: my bookings); (doctor_id, scheduled_start) WHERE status IN ('confirmed','assigned','in_call') (Q: doctor today queue, FR-DPT-01); (status, created_at) WHERE status = 'pending_payment' (Q: expiry job); (booked_by_user_id, created_at DESC) (Q: bookings I made for others).
 
 ### `booking_status_history` · Sensitive: S · Retention: bookings · APPEND-ONLY
 Columns: booking_id uuid NOT NULL FK bookings CASCADE, from_status text NULL, to_status text NOT NULL, changed_by uuid NULL, reason text NULL, changed_at timestamptz NOT NULL. Index (booking_id, changed_at).
 
 ### `queue_entries` · Sensitive: S · Retention: 1 year
-FR-BKG-03, FR-BKG-04, lead decision G5 (the patient pays BEFORE joining; an entry exists only for a booking whose checkout is paid or free). Columns: booking_id uuid NOT NULL FK bookings CASCADE UNIQUE, duty_shift_id uuid NULL FK duty_shifts, speciality_id uuid NOT NULL FK specialities, entered_at timestamptz NOT NULL, priority smallint NOT NULL default 0, status text NOT NULL CHECK IN ('waiting','offered','assigned','left','timed_out'), offered_doctor_id uuid NULL FK doctors, offer_expires_at timestamptz NULL (setting `queue.instant.accept_seconds`; CHECK (status <> 'offered' OR offer_expires_at IS NOT NULL)), declined_doctor_ids uuid[] NOT NULL default '{}' (not offered again to the same doctor), assigned_doctor_id uuid NULL FK doctors, assigned_at timestamptz NULL, max_wait_until timestamptz NOT NULL (entered_at + setting `queue.instant.max_wait_minutes`; past it the entry times out and the auto refund runs), refund_id uuid NULL FK refunds, estimated_wait_s integer NULL. Indexes: (speciality_id, status, priority DESC, entered_at) WHERE status = 'waiting' (Q: next patient in line); (max_wait_until) WHERE status IN ('waiting','offered') (Q: timeout + auto refund job); (offer_expires_at) WHERE status = 'offered' (Q: re-offer job).
+FR-BKG-03, FR-BKG-04, lead decision G5 (the patient pays BEFORE joining; an entry exists only for a booking whose checkout is paid or free). Columns: booking_id uuid NOT NULL FK bookings CASCADE UNIQUE, duty_shift_id uuid NULL FK duty_shifts, speciality_id uuid NOT NULL FK specialities, entered_at timestamptz NOT NULL, priority smallint NOT NULL default 0, status text NOT NULL CHECK IN ('waiting','offered','assigned','left','timed_out'), offered_doctor_id uuid NULL FK doctors, offer_expires_at timestamptz NULL (setting `queue.instant.accept_seconds`; CHECK (status <> 'offered' OR offer_expires_at IS NOT NULL)), declined_doctor_ids uuid[] NOT NULL default '{}' (not offered again to the same doctor), assigned_doctor_id uuid NULL FK doctors, assigned_at timestamptz NULL, max_wait_until timestamptz NOT NULL (entered_at + setting `queue.instant.max_wait_minutes`; past it the entry times out and the auto refund runs), refund_id uuid NULL FK refunds, estimated_wait_s integer NULL, assigned_how text NULL CHECK IN ('offer_accepted','supervisor'). ONE assignment model (lead RT-06): the server offers each waiting entry to ONE free duty doctor at a time (`offered`, accept timer `queue.instant.accept_seconds`); accept = 'assigned'; decline or timeout adds the doctor to `declined_doctor_ids` and offers the next one. There is no broadcast list and no first-to-accept race; a duty supervisor may assign by hand ('supervisor'). Indexes: (speciality_id, status, priority DESC, entered_at) WHERE status = 'waiting' (Q: next patient in line); (max_wait_until) WHERE status IN ('waiting','offered') (Q: timeout + auto refund job); (offer_expires_at) WHERE status = 'offered' (Q: re-offer job).
+
+### `assist_sessions` · Sensitive: S · Retention: `retention.operations.years`
+FR-BKG-14, lead RT-08. The health worker's scope: from the moment the patient proves they agree (phone code to the patient's own phone, or the worker registers the patient with them present) until the consult closes. The Policy for a health worker reads only persons with an OPEN session. Columns: health_worker_user_id uuid NOT NULL FK users RESTRICT, person_id uuid NOT NULL FK persons RESTRICT, opened_by text NOT NULL CHECK IN ('lookup_code','registered_here'), code_verified_at timestamptz NULL, CHECK (opened_by <> 'lookup_code' OR code_verified_at IS NOT NULL) (the row is INSERTED only after the patient's `assist_session` code verifies, or in the same transaction that registers the patient in person; a lookup alone creates no row, round 3), booking_id uuid NULL FK bookings RESTRICT, consult_id uuid NULL FK consults RESTRICT, status text NOT NULL CHECK IN ('open','closed','expired'), expires_at timestamptz NOT NULL (opened + `hw.assist_session_hours`, or the consult close, whichever is first), closed_at timestamptz NULL. UNIQUE (health_worker_user_id, person_id) WHERE status = 'open'. Index (health_worker_user_id) WHERE status = 'open' (Q: my assisted patients today). The lookup endpoint answers only "match yes / no" plus initials before the code is verified (05), so it is not a phone enumeration tool.
 
 ### `intake_form_templates` · FHIR: Questionnaire · Sensitive: - · Retention: -
 Columns: speciality_id uuid NULL FK specialities, version integer NOT NULL, status text NOT NULL CHECK IN ('draft','published','retired'), questions jsonb NOT NULL (id, type, label_bn, label_en, required, options). UNIQUE NULLS NOT DISTINCT (speciality_id, version).
@@ -546,10 +574,11 @@ erDiagram
 | label | text | NOT NULL | copy of booking label (FR-BKG-13) |
 | assisted_by_user_id | uuid | NULL | health worker (FR-BKG-14) |
 | duty_shift_id | uuid | NULL | FK duty_shifts |
-| consent_record_id | uuid | NULL | FK consent_records RESTRICT; CHECK (status IN ('waiting','cancelled') OR consent_record_id IS NOT NULL): a call cannot start without it (FR-ACC-07) |
-| status | text | NOT NULL | CHECK IN ('waiting','in_progress','interrupted','ended','closed','cancelled') |
+| consent_record_id | uuid | NULL | FK consent_records RESTRICT; CHECK (status IN ('pending_payment','waiting','cancelled') OR consent_record_id IS NOT NULL): a call cannot start without it (FR-ACC-07) |
+| status | text | NOT NULL | CHECK IN ('pending_payment','waiting','in_progress','interrupted','ended','closed','cancelled'); the row is created WITH the booking (RT-31) |
+| video_seconds | integer | NOT NULL | default 0; seconds both sides had video on, summed from `call_quality_stats` during the call; the list A rule reads it (RT-32) |
 | started_at, ended_at, closed_at | timestamptz | NULL | |
-| close_kind | text | NULL | CHECK IN ('signed','no_prescription') (FR-DPT-03) |
+| close_kind | text | NULL | CHECK IN ('signed','no_prescription','unable_to_complete') (FR-DPT-03; 'unable_to_complete' = the call could not give care (connection, patient unsuitable for remote care); the closing checklist of FR-CALL-11 still applies to closing, not to ending the call, RT-24; a refund follows by rule) |
 | checklist_done_at | timestamptz | NULL | CHECK (status <> 'closed' OR checklist_done_at IS NOT NULL) (FR-CALL-11) |
 | service_outcome | text | NULL | CHECK IN ('enough','not_enough') after any drop (FR-CALL-04) |
 | service_outcome_note | text | NULL | |
@@ -587,7 +616,7 @@ FR-CALL-09. Columns: consult_id uuid NOT NULL FK consults RESTRICT UNIQUE, mode 
 Columns: recording_id uuid NOT NULL FK recordings CASCADE, call_session_id uuid NOT NULL FK call_sessions, call_participant_id uuid NOT NULL FK call_participants, kind text NOT NULL CHECK IN ('audio','video'), egress_id text NOT NULL UNIQUE (LiveKit egress id, F10), file_id uuid NULL FK files RESTRICT, status text NOT NULL CHECK IN ('active','complete','failed'), duration_ms bigint NULL, size_bytes bigint NULL, codec text NULL. Index (recording_id).
 
 ### `recording_access_logs` · FHIR: AuditEvent · Sensitive: S · Retention: `retention.audit_logs.years` · APPEND-ONLY
-DR-23. Columns: recording_id uuid NOT NULL (no FK: survives recording deletion), user_id uuid NOT NULL, role text NOT NULL, purpose text NOT NULL CHECK IN ('patient_replay','consult_doctor','medical_lead','quality_review','request_delivery'), reason text NULL CHECK (purpose IN ('patient_replay','consult_doctor') OR char_length(reason) >= 10), started_at timestamptz NOT NULL, ended_at timestamptz NULL, ip inet NULL. Index (recording_id, started_at DESC); (user_id, started_at DESC).
+DR-23. Columns: recording_id uuid NOT NULL (no FK: survives recording deletion), user_id uuid NOT NULL, role text NOT NULL, purpose text NOT NULL CHECK IN ('patient_replay','consult_doctor','medical_lead','quality_review','complaint','incident','request_delivery'), reason text NULL CHECK (purpose IN ('patient_replay','consult_doctor') OR char_length(reason) >= 10), basis_type text NULL CHECK IN ('complaint','incident','quality_sample','recording_request'), basis_id uuid NULL, CHECK (purpose NOT IN ('quality_review','complaint','incident') OR basis_id IS NOT NULL) (staff view only on a complaint, incident, quality sample or approved request, RT-41; 03 holds who), started_at timestamptz NOT NULL, ended_at timestamptz NULL, ip inet NULL. Index (recording_id, started_at DESC); (user_id, started_at DESC).
 
 ### `recording_replays` · Sensitive: S · Retention: until `expires_at`
 Composed HLS copy for stream-only viewing (01 section 9.2). Columns: recording_id uuid NOT NULL FK recordings CASCADE, purpose text NOT NULL CHECK IN ('patient_replay','quality_review','request_delivery'), status text NOT NULL CHECK IN ('queued','composing','ready','failed','expired'), hls_prefix text NULL (replay-cache bucket), expires_at timestamptz NOT NULL. Index (expires_at) WHERE status = 'ready'.
@@ -629,12 +658,14 @@ FR-RX-01, 02, 06, 07, 08, 14; BR-13.
 | prescription_id | uuid | NOT NULL | FK prescriptions RESTRICT |
 | version_no | smallint | NOT NULL | UNIQUE (prescription_id, version_no) |
 | status | text | NOT NULL | CHECK IN ('draft','signed','superseded','cancelled') |
-| diagnosis | text | NULL | CHECK (status = 'draft' OR diagnosis IS NOT NULL AND char_length(trim(diagnosis)) > 0) (FR-RX-02) |
-| chief_complaint, findings | text | NULL | optional (FR-RX-14) |
+| diagnosis_enc | text | NULL | encrypted (RT-20); CHECK (status = 'draft' OR diagnosis_enc IS NOT NULL); "not blank" is checked by the SignAction before encrypting (FR-RX-02) |
+| diagnosis_code | text | NULL | ICD code when the doctor picks one (plain, for reports) |
+| chief_complaint_enc, findings_enc | text | NULL | optional (FR-RX-14), encrypted |
 | advice_bn, advice_en | text | NULL | Bangla advice (DR-22) |
 | follow_up_after_days | smallint | NULL | |
 | rule_set_id | uuid | NOT NULL | FK rule_sets RESTRICT: the medicine rule version checked (FR-RX-03, FR-ADM-03) |
-| mode_at_sign | text | NULL | 'video' / 'audio' (list A needs video) |
+| mode_at_sign | text | NULL | 'video' / 'audio' (shown on the PDF) |
+| video_seconds_at_sign | integer | NULL | copy of `consults.video_seconds`; the list A rule reads this, not the booked or last mode (RT-32) |
 | signed_at | timestamptz | NULL | |
 | signed_by_doctor_id | uuid | NULL | FK doctors RESTRICT |
 | signed_device_session_id | uuid | NULL | logged-in session that signed (DR-11) |
@@ -661,6 +692,8 @@ Indexes: (prescription_id, version_no DESC).
 | duration_days | smallint | NULL | CHECK (duration_days > 0) |
 | instructions_bn | text | NULL | |
 | list_tag_snapshot | text | NOT NULL | CHECK IN ('O','A','B1','B2') (blocked can never be saved) |
+| prior_evidence_vault_item_id | uuid | NULL | FK vault_items RESTRICT; an earlier prescription from outside the platform that the doctor checked (RT-33) |
+| prior_evidence_confirmed | boolean | NOT NULL | default false; CHECK (NOT prior_evidence_confirmed OR prior_evidence_vault_item_id IS NOT NULL); counts as prior evidence for the B-2 rule (08 section 3.4) |
 | sort | smallint | NOT NULL | |
 Index (version_id, sort).
 
@@ -750,7 +783,7 @@ FR-VLT-07, 08, 09; FR-AIP-03. Columns: person_id uuid NOT NULL FK persons RESTRI
 FR-VLT-09. Entries of a rule set of kind `critical_values`. Columns: rule_set_id uuid NOT NULL FK rule_sets RESTRICT, code text NOT NULL, unit text NOT NULL, low_critical, high_critical numeric(14,4) NULL, CHECK (low_critical IS NOT NULL OR high_critical IS NOT NULL), message_bn, message_en text NOT NULL. UNIQUE (rule_set_id, code, unit).
 
 ### `critical_alerts` · FHIR: Flag · Sensitive: S · Retention: health records
-Columns: observation_id uuid NOT NULL FK observations RESTRICT UNIQUE, rule_id uuid NOT NULL FK critical_value_rules RESTRICT, raised_at timestamptz NOT NULL, duty_shift_id uuid NULL FK duty_shifts, assigned_doctor_id uuid NULL FK doctors, acknowledged_at timestamptz NULL, outcome text NULL CHECK IN ('contacted_patient','advised_emergency','false_alarm','other'), outcome_note_enc text NULL, doctor_chat_id uuid NULL FK doctor_chats. Index (acknowledged_at) WHERE acknowledged_at IS NULL (Q: duty doctor alert list).
+Columns: observation_id uuid NOT NULL FK observations RESTRICT UNIQUE, rule_id uuid NOT NULL FK critical_value_rules RESTRICT, raised_at timestamptz NOT NULL, duty_shift_id uuid NULL FK duty_shifts, assigned_doctor_id uuid NULL FK doctors, acknowledged_at timestamptz NULL, outcome text NULL CHECK IN ('contacted_patient','advised_emergency','false_alarm','other'), outcome_note_enc text NULL, doctor_chat_id uuid NULL FK doctor_chats, followup_booking_id uuid NULL FK bookings (RT-25), escalated_at timestamptz NULL, escalation text NULL CHECK IN ('no_shift','not_acknowledged'). Escalation (RT-35): when no duty shift is active, or nobody acknowledges within `alerts.critical_ack_minutes`, CriticalAlertEscalationJob sets `escalated_at`, shows the patient the emergency text for that value (helplines, nearest hospitals) and alerts operations. Index (acknowledged_at) WHERE acknowledged_at IS NULL (Q: duty doctor alert list); (raised_at) WHERE acknowledged_at IS NULL AND escalated_at IS NULL (Q: escalation job).
 
 ## 9. Module M08 Payments, ledger and payouts
 
@@ -758,8 +791,9 @@ Columns: observation_id uuid NOT NULL FK observations RESTRICT UNIQUE, rule_id u
 
 - One double-entry engine with two **books**: `money_bdt` (unit = whole taka) and `reward_tokens` (unit = whole tokens).
 - Why one engine and not a separate token table: one balancing rule, one test suite and one balance cache for every movement (NFR-11), and the token movements get the same audit, reversal and reconciliation for free. Why two books and not one: a token is not money; the book column on every entry and every account (with a check that both match) makes it impossible to add tokens to taka in a sum or a report.
-- A redemption that turns tokens into a discount writes TWO entries sharing one `business_ref`: a token-book entry (user token account -> tokens redeemed) and a money-book entry (discount expense -> checkout). Expiry needs lots, so `token_lots` tracks earned amounts and remaining balance (FIFO spend).
-- Entries are never updated or deleted; a mistake is corrected by a reversing entry (`reverses_entry_id`).
+- Tokens live in both books: the token book counts tokens per user; the money book carries their value as a liability (`2400-token-liability`, lead RT-01) from the moment they are granted (expense `5130`) until they are spent (part of the checkout settlement) or expire (`4130` breakage). Every token movement therefore writes a token-book entry and a money-book entry sharing one `business_ref`. Expiry needs lots, so `token_lots` tracks earned amounts, remaining balance (FIFO spend) and the taka value per token at grant time.
+- Entries are never updated or deleted. A REFUND is its own new entry with its own amounts (partial refunds allowed, lead RT-02); `reverses_entry_id` is used only by finance to correct a posting mistake.
+- Every posting row in the table below is a test case (Stage 3): the test posts it and the balance trigger must accept it, before any checkout code is written (RT-01).
 
 ```mermaid
 erDiagram
@@ -794,6 +828,9 @@ One priced basket for anything a patient pays: booking, package, plan, service o
 | perk_discount_taka, coupon_discount_taka, token_discount_taka, wallet_used_taka, entitlement_discount_taka | bigint | NOT NULL | each CHECK >= 0, default 0 |
 | total_taka | bigint | NOT NULL | CHECK (total_taka = subtotal_taka - perk_discount_taka - coupon_discount_taka - token_discount_taka - entitlement_discount_taka - wallet_used_taka AND total_taka >= 0) |
 | money_model | text | NOT NULL | CHECK IN ('platform_collects','pass_through') snapshot of FR-PAY-02 setting |
+| discount_borne_by | text | NOT NULL | CHECK IN ('platform','shared') snapshot of `payments.discount_borne_by` (RT-29) |
+| money_paid_taka | bigint | NOT NULL | default 0; cash + wallet actually paid; refunds per checkout never exceed it (RT-02) |
+| refunded_taka | bigint | NOT NULL | default 0; CHECK (refunded_taka <= money_paid_taka); updated under a row lock by the refund Action |
 | status | text | NOT NULL | CHECK IN ('open','awaiting_payment','paid','free','expired','cancelled','refunded','partially_refunded') |
 | expires_at | timestamptz | NOT NULL | |
 Indexes: (purpose_type, purpose_id) (Q: checkout of this booking); (person_id, created_at DESC).
@@ -802,13 +839,13 @@ Indexes: (purpose_type, purpose_id) (Q: checkout of this booking); (person_id, c
 Columns: checkout_id uuid NOT NULL FK checkouts CASCADE, kind text NOT NULL CHECK IN ('doctor_service','platform_fee','service_item','package','plan','perk_discount','coupon_discount','token_discount','entitlement','wallet'), description text NOT NULL, amount_taka bigint NOT NULL (positive charge, negative discount), vat_class text NOT NULL CHECK IN ('exempt','taxable','none') (doctor service and platform fee on separate lines, R4), payee_type text NULL CHECK IN ('doctor','partner','platform'), payee_id uuid NULL. Index (checkout_id).
 
 ### `payments` · FHIR: PaymentNotice · Sensitive: M · Retention: `retention.finance.years`
-FR-PAY-01, 09. Columns: checkout_id uuid NOT NULL FK checkouts RESTRICT, amount_taka bigint NOT NULL CHECK (amount_taka > 0), currency char(3) NOT NULL CHECK (currency = 'BDT'), gateway text NOT NULL CHECK IN ('sslcommerz','bkash','nagad','wallet','free'), tran_id text NOT NULL UNIQUE (our id sent to the gateway), gateway_val_id text NULL, gateway_bank_tran_id text NULL, card_brand text NULL, status text NOT NULL CHECK IN ('initiated','pending','paid','failed','cancelled','expired','refunded','partially_refunded'), paid_at timestamptz NULL, validated_at timestamptz NULL, gateway_fee_taka bigint NULL, journal_entry_id uuid NULL FK journal_entries. No card numbers are ever stored (hosted checkout). Indexes: (checkout_id); (status, created_at) WHERE status IN ('initiated','pending') (Q: timeout job).
+FR-PAY-01, 09. Columns: checkout_id uuid NOT NULL FK checkouts RESTRICT, amount_taka bigint NOT NULL CHECK (amount_taka > 0), currency char(3) NOT NULL CHECK (currency = 'BDT'), gateway text NOT NULL CHECK IN ('sslcommerz'), method text NULL (card, bKash, Nagad ... as the gateway reports it). Wallet use and free checkouts are NEVER `payments` rows: wallet money moves only in the ledger and in `checkouts.wallet_used_taka`, so reconciliation sees gateway payments only (RT-45). late_after_hold boolean NOT NULL default false (RT-09), tran_id text NOT NULL UNIQUE (our id sent to the gateway), gateway_val_id text NULL, gateway_bank_tran_id text NULL, card_brand text NULL, status text NOT NULL CHECK IN ('initiated','pending','paid','failed','cancelled','expired','refunded','partially_refunded'), paid_at timestamptz NULL, validated_at timestamptz NULL, gateway_fee_taka bigint NULL, journal_entry_id uuid NULL FK journal_entries. No card numbers are ever stored (hosted checkout). Indexes: (checkout_id); (status, created_at) WHERE status IN ('initiated','pending') (Q: timeout job).
 
 ### `payment_events` · Sensitive: M · Retention: payments · APPEND-ONLY
 Columns: payment_id uuid NULL FK payments RESTRICT (NULL if the IPN cannot be matched), source text NOT NULL CHECK IN ('ipn','return_url','validation','status_query','refund_api'), payload jsonb NOT NULL (gateway fields; no card data), signature_ok boolean NULL, received_at timestamptz NOT NULL. Index (payment_id, received_at).
 
 ### `refunds` · FHIR: PaymentReconciliation (negative) · Sensitive: M · Retention: `retention.finance.years`
-FR-PAY-03. Columns: payment_id uuid NOT NULL FK payments RESTRICT, amount_taka bigint NOT NULL CHECK (amount_taka > 0), destination text NOT NULL CHECK IN ('original_method','wallet'), reason_code text NOT NULL CHECK IN ('doctor_no_show','patient_cancel','reschedule_rule','call_not_enough','fee_difference','instant_queue_timeout','complaint','admin'), rule_snapshot jsonb NOT NULL, status text NOT NULL CHECK IN ('requested','approved','initiated','succeeded','failed','rejected'), requested_by uuid NULL (NULL = system rule), approved_by uuid NULL, gateway_refund_ref text NULL, journal_entry_id uuid NULL FK journal_entries, completed_at timestamptz NULL. A sum check in the Action (row lock on the payment) keeps total refunds <= amount_taka. Index (status) WHERE status IN ('requested','approved','initiated').
+FR-PAY-03, lead RT-02. A refund is a NEW ledger entry with its own amounts (posting rows 6 to 9); several partial refunds per checkout are allowed. Columns: checkout_id uuid NOT NULL FK checkouts RESTRICT, payment_id uuid NULL FK payments RESTRICT (NULL when only wallet money comes back), amount_taka bigint NOT NULL CHECK (amount_taka > 0) (money back), cash_taka, wallet_taka bigint NOT NULL CHECK >= 0, CHECK (cash_taka + wallet_taka = amount_taka), fraction_bp integer NOT NULL CHECK (fraction_bp BETWEEN 1 AND 10000) (amount / money paid), coupon_released_taka, token_released_taka, doctor_clawback_taka, platform_part_taka bigint NOT NULL CHECK >= 0, clawback_account text NULL CHECK IN ('pending','available'), destination text NOT NULL CHECK IN ('original_method','wallet'), reason_code text NOT NULL CHECK IN ('doctor_no_show','patient_cancel','reschedule_rule','call_not_enough','fee_difference','instant_queue_timeout','hold_expired_paid','consent_refused','unable_to_complete','complaint','admin') ('consent_refused' = the patient refused the per-consult consent before the call started, full refund, lead RT-03; 'unable_to_complete' = the consult was closed with close_kind 'unable_to_complete', share from `refunds.not_enough_service_bp`, RT-24), rule_snapshot jsonb NOT NULL, status text NOT NULL CHECK IN ('requested','approved','initiated','succeeded','failed','rejected'), requested_by uuid NULL (NULL = system rule), approved_by uuid NULL, gateway_refund_ref text NULL, journal_entry_id uuid NULL FK journal_entries, completed_at timestamptz NULL. The refund Action locks the checkout row, checks `refunded_taka + amount_taka <= money_paid_taka`, and posts the entry in the same transaction. Money goes back cash first (up to the cash paid), then wallet, unless `refunds.destination` = wallet. Above `money.two_person_threshold_taka` a second FIN or ADM user approves. Index (status) WHERE status IN ('requested','approved','initiated'); (checkout_id).
 
 ### `invoices` · FHIR: Invoice · Sensitive: M · Retention: `retention.finance.years`
 FR-PAY-05, lead decision G17: a **receipt** for every paid payment (any purpose); an **invoice** in addition for packages, plans and service orders (checkout purpose IN ('package','plan','service_order')); a **credit note** for every refund. Number series per kind and year (`RCT-`, `INV-`, `CRN-`). Columns: number text NOT NULL UNIQUE (gap-free per kind and year through a counter row locked at issue), kind text NOT NULL CHECK IN ('invoice','receipt','credit_note'), checkout_id uuid NOT NULL FK checkouts RESTRICT, payment_id uuid NULL FK payments, refund_id uuid NULL FK refunds, person_id uuid NOT NULL FK persons, total_taka bigint NOT NULL, issued_at timestamptz NOT NULL, pdf_file_id uuid NULL FK files. UNIQUE (payment_id, kind) WHERE kind IN ('receipt','invoice') (one receipt and at most one invoice per payment); UNIQUE (refund_id) WHERE kind = 'credit_note'; CHECK (kind <> 'credit_note' OR refund_id IS NOT NULL). Index (person_id, issued_at DESC).
@@ -820,7 +857,7 @@ Columns: invoice_id uuid NOT NULL FK invoices CASCADE, description text NOT NULL
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | book | text | NOT NULL | CHECK IN ('money_bdt','reward_tokens') |
-| code | text | NOT NULL | e.g. `1100-gateway-clearing`, `2100-doctor-payable-pending`, `2110-doctor-payable-available`, `2200-patient-wallet`, `2300-partner-payable`, `4100-platform-fee-revenue`, `4110-consult-revenue`, `4120-no-show-fee-revenue`, `5100-discount-expense`, `5110-gateway-fee-expense`, `5120-fee-difference-expense`, tokens: `T1000-tokens-issued`, `T2000-user-tokens`, `T3000-tokens-redeemed`, `T3100-tokens-expired` |
+| code | text | NOT NULL | from the chart of accounts below (seeded; finance cannot add codes without a migration) |
 | name | text | NOT NULL | |
 | type | text | NOT NULL | CHECK IN ('asset','liability','equity','revenue','expense') |
 | owner_type | text | NULL | CHECK IN ('user','doctor','partner') for sub-ledgers (one account per wallet, doctor, partner) |
@@ -828,17 +865,44 @@ Columns: invoice_id uuid NOT NULL FK invoices CASCADE, description text NOT NULL
 | is_active | boolean | NOT NULL | |
 Constraints: UNIQUE NULLS NOT DISTINCT (book, code, owner_type, owner_id).
 
+Chart of accounts (lead RT-01). Sub-ledger = one account row per owner.
+| Code | Name | Type | Sub-ledger | Note |
+|---|---|---|---|---|
+| `1000-bank` | Company bank account | asset | - | gateway settlements in, payouts out |
+| `1100-gateway-clearing` | Gateway clearing | asset | - | money the patient paid that SSLCommerz has not settled yet; refunds through the gateway reduce it |
+| `2100-doctor-payable-pending` | Doctor earnings on hold | liability | doctor | until the consult closes + `payouts.earnings_hold_days` |
+| `2110-doctor-payable-available` | Doctor earnings available | liability | doctor | MAY GO NEGATIVE after a clawback (shown to the doctor as "owed back"); netted by the next releases; no withdrawal while below the minimum (RT-02) |
+| `2120-doctor-payable-in-payout` | Approved withdrawals not yet paid | liability | doctor | |
+| `2200-patient-wallet` | Patient wallet | liability | user | |
+| `2300-partner-payable` | Partner payable | liability | partner | |
+| `2400-token-liability` | Value of unspent reward tokens | liability | - | equals the sum over open lots of remaining x taka per token (nightly check) |
+| `4100-platform-fee-revenue` | Platform fee / service charge | revenue | - | |
+| `4110-consult-revenue` | Consult revenue | revenue | - | platform_collects: gross in, doctor share moved out at the split |
+| `4120-no-show-fee-revenue` | No-show fee kept by the platform | revenue | - | used only if the company sets a platform no-show fee |
+| `4130-token-breakage` | Expired tokens | revenue | - | |
+| `4140-service-commission` | Partner service commission | revenue | - | |
+| `5100-perk-discount-expense` | Perk and entitlement discounts | expense | - | |
+| `5105-coupon-promo-expense` | Coupons and promotions | expense | - | |
+| `5110-gateway-fee-expense` | Gateway fees | expense | - | posted at settlement (RT-28) |
+| `5120-fee-difference-expense` | Passed consult fee difference | expense | - | 01 gap 7 |
+| `5130-token-reward-expense` | Tokens granted (purchase earn, invite reward) | expense | - | |
+| `T1000-tokens-issued` | Tokens issued | token book | - | |
+| `T2000-user-tokens` | User tokens | token book | user | |
+| `T3000-tokens-redeemed` | Tokens redeemed | token book | - | |
+| `T3100-tokens-expired` | Tokens expired | token book | - | |
+VAT is not posted in this build (sample data); `checkout_lines.vat_class` keeps doctor service and platform fee apart so a VAT account can be added later (R4).
+
 ### `journal_entries` · Sensitive: M · Retention: never deleted while finance retention runs · APPEND-ONLY
 | Column | Type | Null | Notes |
 |---|---|---|---|
 | book | text | NOT NULL | CHECK IN ('money_bdt','reward_tokens') |
 | seq | bigint | NOT NULL | GENERATED ALWAYS AS IDENTITY, UNIQUE (human entry number) |
-| kind | text | NOT NULL | 'payment_received','fee_split','consult_earned','earnings_available','refund','wallet_topup','wallet_spend','coupon_discount','perk_discount','no_show_fee','fee_difference','payout_requested','payout_paid','token_earn','token_redeem','token_expire','invite_reward','reversal' |
+| kind | text | NOT NULL | CHECK IN ('checkout_settled','fee_split','earnings_released','gateway_settlement','refund','wallet_topup','service_order','fee_difference','no_show_fee','payout_approved','payout_paid','payout_failed','token_earn','token_expire','invite_reward','correction') |
 | business_ref | uuid | NULL | ties entries of one business event (token redemption = 2 entries) |
 | source_type, source_id | text, uuid | NOT NULL | payment, refund, payout item, checkout |
 | occurred_at | timestamptz | NOT NULL | |
 | memo | text | NULL | |
-| reverses_entry_id | uuid | NULL | FK journal_entries RESTRICT; UNIQUE WHERE NOT NULL (an entry is reversed at most once) |
+| reverses_entry_id | uuid | NULL | FK journal_entries RESTRICT; UNIQUE WHERE NOT NULL; only for kind 'correction' by finance (CHECK (reverses_entry_id IS NULL OR kind = 'correction')); refunds never use it (RT-02) |
 | created_by | uuid | NULL | NULL = system |
 Indexes: (source_type, source_id); (occurred_at).
 
@@ -848,36 +912,61 @@ Balance rule: a `CONSTRAINT TRIGGER ... DEFERRABLE INITIALLY DEFERRED` checks at
 Indexes: (account_id, entry_id) (Q: account statement, doctor earnings history); (entry_id).
 
 ### `ledger_balances` · Sensitive: M · Retention: ledger_accounts
-Columns: account_id uuid NOT NULL PRIMARY KEY FK ledger_accounts RESTRICT (no `id`), balance bigint NOT NULL (signed, positive on the account's normal side), last_entry_id uuid NOT NULL, updated_at. Updated in the same transaction as the lines by `LedgerPoster` (rows locked in account-id order to avoid deadlocks); a nightly job recomputes from lines and alerts on any difference. Wallet balance (FR-PAY-04) = the user's `2200` account; doctor available balance (FR-PAY-10) = the doctor's `2110` account.
+Columns: account_id uuid NOT NULL PRIMARY KEY FK ledger_accounts RESTRICT (no `id`), balance bigint NOT NULL (signed, positive on the account's normal side), last_entry_id uuid NOT NULL, updated_at. Updated in the same transaction as the lines by `LedgerPoster` (rows locked in account-id order to avoid deadlocks); a nightly job recomputes from lines and alerts on any difference. Wallet balance (FR-PAY-04) = the user's `2200` account; doctor available balance (FR-PAY-10) = the doctor's `2110` account, which may be negative (RT-02); a trigger refuses a negative balance on every other account except `1100` during refunds before settlement.
 
-### Posting map (examples; amounts whole taka, fee via `MoneyHelper.split`)
+### Posting rules (balanced; lead RT-01, RT-02; RT-28, RT-29)
 
-| Event | Model | Debit | Credit |
-|---|---|---|---|
-| Consult paid, fee 500, platform fee 7.5% = 38 (half up of 37.5) | platform_collects | 1100 gateway clearing 500 | 4110 consult revenue 500; then fee_split: 4110 consult revenue 462 / 2100 doctor payable pending 462 |
-| Same | pass_through (doctor fee 500 + service charge 38 as its own line) | 1100 gateway clearing 538 | 2100 doctor payable pending 500; 4100 platform fee revenue 38 |
-| Consult closed + hold days passed | both | 2100 pending 462 or 500 | 2110 available |
-| Refund 500 (doctor no-show) | both | reverse of the payment entries (reversal entry) | |
-| Coupon 50 off | both | 5100 discount expense 50 | (reduces what is charged; checkout line negative) |
-| Withdrawal paid 3,000 | both | 2110 doctor available 3,000 | 1000 bank 3,000 |
-| Tokens earned 25 | tokens book | T1000 tokens issued 25 | T2000 user tokens (user) 25 |
-| Tokens redeemed for BDT 20 | tokens book + money book | T2000 user tokens N / T3000 redeemed N; and 5100 discount expense 20 / checkout reduction 20 | |
-Gross amounts and VAT class sit on `checkout_lines`; the ledger is the money truth. The 7.5% of BDT 499 example of FR-PAY-08 gives 37 (37.425 rounded half up).
+Rules:
+1. Each numbered row is ONE journal entry; debit total = credit total (shown in the last column).
+2. Example basket: consult fee 500, platform fee 7.5% = 38 (`MoneyHelper.split`, half up of 37.5), coupon 50, tokens 20 (20 tokens x 1 taka), wallet 30, card 400. Money paid = card + wallet = 430. Model platform_collects, discount borne by the platform, unless the row says otherwise.
+3. Discount bearer (`payments.discount_borne_by`): `platform` (default) = the doctor share is computed on the list fee, so doctors are never surprised; `shared` = on the fee after discounts (coupon, perk, token, entitlement; wallet is payment, not discount).
+4. The fee split posts in the same transaction as the settlement when the booking is confirmed; a late payment that cannot get its slot (RT-09) is settled without a split and refunded in full.
+5. A refund refunds a FRACTION f = money back / money paid of the whole checkout: doctor share, coupon and token value come back in the same fraction (each part rounded half up by `MoneyHelper`); the platform line takes the rounding remainder so the entry balances. The coupon itself is usable again only when f = 100% and it is still valid. Tokens come back as a new lot.
+6. Gateway fee on refunds (`payments.gateway_fee_on_refund`, default `platform_bears`): the patient gets the full refund amount; whatever fee the gateway keeps shows up in the settlement (row 5).
+
+| # | Event | Debit | Credit | Balance |
+|---|---|---|---|---|
+| 1 | Checkout settled (payment validated) | 1100 gateway clearing 400; 2200 wallet (user) 30; 5105 coupon promo 50; 2400 token liability 20 | 4110 consult revenue 500 | 500 = 500 |
+| 1t | same `business_ref`, token book | T2000 user tokens (user) 20 | T3000 tokens redeemed 20 | 20 = 20 |
+| 2 | Fee split, discount borne by platform | 4110 consult revenue 462 | 2100 doctor pending (doctor) 462 | 462 = 462 |
+| 2s | Fee split, discount `shared`: base 500 - 70 = 430, split(430, 750) = fee 32, doctor 398 | 4110 consult revenue 398 | 2100 doctor pending 398 | 398 = 398 |
+| 3 | pass_through model: doctor fee 500 + service charge 38 = 538; same discounts, card 438 | 1100 gateway clearing 438; 2200 wallet 30; 5105 coupon promo 50; 2400 token liability 20 | 2100 doctor pending 500; 4100 platform fee revenue 38 | 538 = 538 |
+| 4 | Earnings released (consult closed + `payouts.earnings_hold_days`; EarningsReleaseJob, unique per consult) | 2100 doctor pending 462 | 2110 doctor available 462 | 462 = 462 |
+| 5 | Gateway settlement: SSLCommerz pays 400 less fee 9 | 1000 bank 391; 5110 gateway fee 9 | 1100 gateway clearing 400 | 400 = 400 |
+| 6 | Full refund, doctor no-show (f = 100%), earning still pending | 2100 doctor pending 462 (clawback); 4110 consult revenue 38 | 1100 gateway clearing 400; 2200 wallet 30; 5105 coupon promo 50; 2400 token liability 20 | 500 = 500 |
+| 6t | token book: 20 tokens re-issued as a new lot | T1000 tokens issued 20 | T2000 user tokens 20 | 20 = 20 |
+| 7 | Partial refund, late cancel: 50% of money paid = 215 back (f = 215 / 430), earning already available | 2110 doctor available 231 (round(462 x f)); 4110 consult revenue 19 (remainder) | 1100 gateway clearing 215 (cash first); 5105 coupon promo 25; 2400 token liability 10 | 250 = 250 |
+| 7t | token book: 10 tokens re-issued | T1000 tokens issued 10 | T2000 user tokens 10 | 10 = 10 |
+| 8 | Same as 7 after the doctor was already paid out: the clawback line is the same; 2110 goes to -231 ("owed back"); row 4 releases later net it; no withdrawal until available >= minimum | (as row 7) | (as row 7) | 250 = 250 |
+| 9 | Late valid payment, slot already gone (RT-09, reason `hold_expired_paid`): row 1 posted, no split, then full refund | 4110 consult revenue 500 | 1100 gateway clearing 400; 2200 wallet 30; 5105 coupon promo 50; 2400 token liability 20 | 500 = 500 |
+| 10 | Withdrawal approved 3,000 (RT-10) | 2110 doctor available 3,000 | 2120 doctor in payout 3,000 | 3,000 = 3,000 |
+| 11 | Withdrawal paid in a payout batch | 2120 doctor in payout 3,000 | 1000 bank 3,000 | 3,000 = 3,000 |
+| 12 | Payout item failed (bank refused) | 2120 doctor in payout 3,000 | 2110 doctor available 3,000 | 3,000 = 3,000 |
+| 13 | Tokens earned on a paid purchase: 25 tokens worth 25 | 5130 token reward expense 25 | 2400 token liability 25 | 25 = 25 |
+| 13t | token book | T1000 tokens issued 25 | T2000 user tokens (user) 25 | 25 = 25 |
+| 14 | Lot of 5 tokens expired | 2400 token liability 5 | 4130 token breakage 5 | 5 = 5 |
+| 14t | token book | T2000 user tokens 5 | T3100 tokens expired 5 | 5 = 5 |
+| 15 | Invite reward 50 tokens (invitee's first paid purchase) | 5130 token reward expense 50 | 2400 token liability 50 (+ token book as 13t) | 50 = 50 |
+| 16 | Wallet top-up 200 by card | 1100 gateway clearing 200 | 2200 wallet (user) 200 | 200 = 200 |
+| 17 | Partner service order 1,000, commission 10% | 1100 gateway clearing 1,000 | 2300 partner payable 900; 4140 service commission 100 | 1,000 = 1,000 |
+| 18 | Consult passed from doctor A (share 462) to doctor B with fee 600 (share 555 = 600 - split fee 45); patient pays nothing more (01 gap 7) | 2100 pending (A) 462; 5120 fee difference 93 | 2100 pending (B) 555 | 555 = 555 |
+| 19 | Patient no-show, fee kept (`noshow.patient_fee_kept_bp` 10000) | no entry; the doctor share releases as row 4 | | |
+The 7.5% of BDT 499 example of FR-PAY-08 gives 37 (37.425 rounded half up).
 
 ### `withdrawal_requests` · Sensitive: M · Retention: `retention.finance.years`
-FR-PAY-10. Columns: doctor_id uuid NOT NULL FK doctors RESTRICT, amount_taka bigint NOT NULL CHECK (amount_taka > 0), available_at_request_taka bigint NOT NULL, minimum_taka_snapshot bigint NOT NULL, CHECK (amount_taka >= minimum_taka_snapshot AND amount_taka <= available_at_request_taka), status text NOT NULL CHECK IN ('requested','approved','in_payout','paid','rejected','cancelled'), decided_by uuid NULL, reject_reason text NULL, payout_item_id uuid NULL FK payout_items. UNIQUE (doctor_id) WHERE status IN ('requested','approved','in_payout') (one open request per doctor). Index (status, created_at).
+FR-PAY-10, lead RT-10, RT-53. The ONLY way a doctor is paid. Columns: doctor_id uuid NOT NULL FK doctors RESTRICT, amount_taka bigint NOT NULL CHECK (amount_taka > 0), available_at_request_taka bigint NOT NULL, minimum_taka_snapshot bigint NOT NULL, CHECK (available_at_request_taka >= minimum_taka_snapshot AND amount_taka <= available_at_request_taka) (the AVAILABLE BALANCE must reach the minimum; the amount may be any part of it), status text NOT NULL CHECK IN ('requested','approved','in_payout','paid','failed','rejected','cancelled'), decided_by uuid NULL, decided_at timestamptz NULL, reject_reason text NULL, approval_entry_id uuid NULL FK journal_entries (posting row 10), payout_item_id uuid NULL FK payout_items. Re-check at approval: the Action locks the doctor's `2110` balance row (`FOR UPDATE`), re-reads available (a clawback may have lowered it), refuses if available < minimum or amount > available, then posts row 10 so the same money cannot be requested twice. Bank details changed less than `payouts.bank_change_cooloff_hours` ago block approval. UNIQUE (doctor_id) WHERE status IN ('requested','approved','in_payout') (one open request per doctor). Index (status, created_at).
 
 ### `payout_runs` · Sensitive: M · Retention: `retention.finance.years`
-FR-PAY-07. Columns: period_start, period_end date NOT NULL, status text NOT NULL CHECK IN ('draft','approved','paid','cancelled'), created_by uuid NOT NULL, approved_by uuid NULL, CHECK (approved_by IS NULL OR approved_by <> created_by) (two people), paid_at timestamptz NULL, total_taka bigint NOT NULL CHECK >= 0.
+FR-PAY-07, lead RT-10: a payout run is a BATCH of approved withdrawal requests, nothing else; no job computes balances and pays everyone. Finance builds it from requests in status 'approved' (on the `payouts.schedule` day or by hand). `payouts.schedule` only reminds finance when a batch is due; it computes nothing. Columns: scheduled_for date NOT NULL (the reminder day the batch answers), status text NOT NULL CHECK IN ('draft','approved','paid','cancelled'), created_by uuid NOT NULL, approved_by uuid NULL, CHECK (approved_by IS NULL OR approved_by <> created_by) (two people), paid_at timestamptz NULL, total_taka bigint NOT NULL CHECK >= 0.
 
 ### `payout_items` · Sensitive: M · Retention: payout_runs
-Columns: payout_run_id uuid NOT NULL FK payout_runs RESTRICT, doctor_id uuid NOT NULL FK doctors RESTRICT, amount_taka bigint NOT NULL CHECK (amount_taka > 0), method text NOT NULL CHECK IN ('bank','mfs'), reference text NULL, status text NOT NULL CHECK IN ('pending','paid','failed'), journal_entry_id uuid NULL FK journal_entries. UNIQUE (payout_run_id, doctor_id).
+Columns: payout_run_id uuid NOT NULL FK payout_runs RESTRICT, withdrawal_request_id uuid NOT NULL FK withdrawal_requests RESTRICT UNIQUE, doctor_id uuid NOT NULL FK doctors RESTRICT, amount_taka bigint NOT NULL CHECK (amount_taka > 0) (= the request amount), method text NOT NULL CHECK IN ('bank','mfs'), reference text NULL, status text NOT NULL CHECK IN ('pending','paid','failed'), journal_entry_id uuid NULL FK journal_entries. UNIQUE (payout_run_id, doctor_id).
 
 ### `settlement_imports` · Sensitive: M · Retention: `retention.finance.years`
 FR-PAY-06. Columns: gateway text NOT NULL, period_start, period_end date NOT NULL, file_id uuid NOT NULL FK files, imported_by uuid NOT NULL, row_count integer NOT NULL, matched_count, mismatch_count integer NOT NULL.
 
 ### `settlement_rows` · Sensitive: M · Retention: settlement_imports
-Columns: import_id uuid NOT NULL FK settlement_imports CASCADE, tran_id text NOT NULL, amount_taka bigint NOT NULL, fee_taka bigint NOT NULL, settled_on date NULL, payment_id uuid NULL FK payments, match_status text NOT NULL CHECK IN ('matched','amount_mismatch','missing_payment','missing_in_gateway','duplicate'), resolved_by uuid NULL, resolution_note text NULL. Index (match_status) WHERE match_status <> 'matched' (Q: recon queue); (tran_id).
+Columns: import_id uuid NOT NULL FK settlement_imports CASCADE, tran_id text NOT NULL, amount_taka bigint NOT NULL, fee_taka bigint NOT NULL, settled_on date NULL, payment_id uuid NULL FK payments, journal_entry_id uuid NULL FK journal_entries (posting row 5: bank net + gateway fee, RT-28), match_status text NOT NULL CHECK IN ('matched','amount_mismatch','missing_payment','missing_in_gateway','duplicate'), resolved_by uuid NULL, resolution_note text NULL. Index (match_status) WHERE match_status <> 'matched' (Q: recon queue); (tran_id).
 
 ## 10. Module M09 Notifications, trust and support
 
@@ -960,7 +1049,7 @@ FR-DPT-04. Columns: doctor_id uuid NOT NULL FK doctors CASCADE, kind text NOT NU
 Columns: doctor_id uuid NOT NULL FK doctors CASCADE, medicine_id uuid NOT NULL FK medicines RESTRICT, default_dose text NULL, default_duration_days smallint NULL, default_instructions_bn text NULL. UNIQUE (doctor_id, medicine_id).
 
 ### `doctor_chats` · FHIR: Communication (thread) · Sensitive: S · Retention: health records
-FR-DPT-07, FR-AIP-06, FR-RX-12 (report follow-up in the free window), DR-14 (no open chat). Columns: person_id uuid NOT NULL FK persons RESTRICT, origin text NOT NULL CHECK IN ('ai_helper','report_followup','critical_alert'), consult_id uuid NULL FK consults (required for report_followup: CHECK (origin <> 'report_followup' OR consult_id IS NOT NULL)), status text NOT NULL CHECK IN ('waiting','assigned','answered','closed','expired'), assigned_doctor_id uuid NULL FK doctors, assigned_at, answered_at timestamptz NULL, sla_due_at timestamptz NOT NULL, ai_chat_session_id uuid NULL FK ai_chat_sessions, fee_taka bigint NOT NULL default 0 CHECK (fee_taka >= 0) (snapshot of setting `doctor_chat.fee_taka`, lead decision G6; may be 0; report follow-ups inside the free window are always 0), checkout_id uuid NULL FK checkouts (CHECK (fee_taka = 0 OR checkout_id IS NOT NULL)). Indexes: (status, sla_due_at) WHERE status IN ('waiting','assigned') (Q: doctor-reviewed chat inbox); (assigned_doctor_id, status).
+FR-DPT-07, FR-AIP-06, FR-RX-12 (report follow-up in the free window), DR-14 (no open chat). Columns: person_id uuid NOT NULL FK persons RESTRICT, origin text NOT NULL CHECK IN ('ai_helper','report_followup','critical_alert'), consult_id uuid NULL FK consults (required for report_followup: CHECK (origin <> 'report_followup' OR consult_id IS NOT NULL)), status text NOT NULL CHECK IN ('awaiting_payment','waiting','assigned','answered','closed','expired') (a chat with a fee starts in `awaiting_payment` and moves to `waiting` when its checkout is paid, RT-47), assigned_doctor_id uuid NULL FK doctors, assigned_at, answered_at timestamptz NULL, sla_due_at timestamptz NOT NULL, ai_chat_session_id uuid NULL FK ai_chat_sessions, fee_taka bigint NOT NULL default 0 CHECK (fee_taka >= 0) (snapshot of setting `doctor_chat.fee_taka`, lead decision G6; may be 0; report follow-ups inside the free window are always 0), checkout_id uuid NULL FK checkouts (CHECK (fee_taka = 0 OR checkout_id IS NOT NULL)). Indexes: (status, sla_due_at) WHERE status IN ('waiting','assigned') (Q: doctor-reviewed chat inbox); (assigned_doctor_id, status).
 
 ### `doctor_chat_messages` · Sensitive: S · Retention: doctor_chats · APPEND-ONLY
 Columns: chat_id uuid NOT NULL FK doctor_chats CASCADE, sender_side text NOT NULL CHECK IN ('patient','doctor','system'), sender_user_id uuid NULL, doctor_name_snapshot text NULL, bmdc_snapshot text NULL, CHECK (sender_side <> 'doctor' OR (doctor_name_snapshot IS NOT NULL AND bmdc_snapshot IS NOT NULL)) (reply in own name with BMDC no., BMDC 7.4), body_enc text NULL, file_id uuid NULL FK files, sent_at timestamptz NOT NULL. Index (chat_id, sent_at).
@@ -1002,7 +1091,7 @@ FR-ADM-02. Columns: key text NOT NULL FK setting_definitions RESTRICT, scope_typ
 Columns: key text NOT NULL, scope_type text NOT NULL, scope_id uuid NULL, old_value jsonb NULL, new_value jsonb NOT NULL, version integer NOT NULL, changed_by uuid NOT NULL, reason text NULL, effective_from timestamptz NOT NULL, changed_at timestamptz NOT NULL. Index (key, changed_at DESC). (Also mirrored in `audit_logs`.)
 
 ### `rule_sets` · FHIR: (knowledge artefact, PlanDefinition-like; not exported) · Sensitive: - · Retention: never deleted
-FR-ADM-03. Columns: kind text NOT NULL CHECK IN ('medicine_rules','danger_signs','critical_values','helplines','hospitals'), version_no integer NOT NULL, status text NOT NULL CHECK IN ('draft','in_review','active','retired'), title text NOT NULL, change_note text NOT NULL, created_by uuid NOT NULL, reviewed_by uuid NULL, published_by uuid NULL, published_at timestamptz NULL, copied_from_id uuid NULL FK rule_sets. UNIQUE (kind, version_no); UNIQUE (kind) WHERE status = 'active' (exactly one active version per kind). Publishing flips the old active to 'retired' and the new to 'active' in one transaction; records pin the version id they used, so a new version applies to new prescriptions only (detail in 08 section 3).
+FR-ADM-03. Columns: kind text NOT NULL CHECK IN ('medicine_rules','danger_signs','critical_values','helplines','hospitals'), version_no integer NOT NULL, status text NOT NULL CHECK IN ('draft','in_review','active','retired'), title text NOT NULL, change_note text NOT NULL, created_by uuid NOT NULL, reviewed_by uuid NULL, published_by uuid NULL, published_at timestamptz NULL, copied_from_id uuid NULL FK rule_sets, sample_mode boolean NOT NULL (copied from `system.sample_mode` at publish), CHECK (status NOT IN ('active','retired') OR sample_mode OR (reviewed_by IS NOT NULL AND reviewed_by <> created_by AND published_by <> created_by)) (lead RT-14: one person may write and publish ONLY in sample mode, and the version says so; real use needs a named medical lead plus a different reviewer). UNIQUE (kind, version_no); UNIQUE (kind) WHERE status = 'active' (exactly one active version per kind). Publishing flips the old active to 'retired' and the new to 'active' in one transaction; records pin the version id they used, so a new version applies to new prescriptions only (detail in 08 section 3).
 
 ### `areas` · FHIR: Location · Sensitive: - · Retention: -
 FR-ADM-04, BR-14. Columns: parent_id uuid NULL FK areas RESTRICT, level text NOT NULL CHECK IN ('country','division','district','upazila','union'), code text NOT NULL UNIQUE (BBS geo code), name_en, name_bn text NOT NULL, in_coverage boolean NOT NULL default false, sort smallint NOT NULL. Index (parent_id); (level, in_coverage).
@@ -1050,14 +1139,14 @@ FR-AID-08. Columns: key text NOT NULL UNIQUE ('fake','self_hosted_stt','test_ven
 ### `ai_jobs` · Sensitive: S · Retention: `retention.ai_jobs.days`
 Columns: kind text NOT NULL CHECK IN ('pre_visit_brief','live_transcript','soap_draft','rx_draft','care_plan_draft','ocr','voice_note_summary','patient_chat_answer','doctor_finder','report_readback','triage'), vendor_id uuid NOT NULL FK ai_vendors, model text NULL, consult_id uuid NULL FK consults, subject_type text NULL, subject_id uuid NULL, status text NOT NULL CHECK IN ('queued','running','succeeded','failed','unavailable','switched_off'), started_at, finished_at timestamptz NULL, input_tokens, output_tokens integer NULL, audio_seconds integer NULL, error text NULL. Index (consult_id, kind); (status, created_at) WHERE status IN ('queued','running').
 
-### `transcript_segments` · FHIR: (DocumentReference content on export) · Sensitive: S · Retention: `retention.transcripts.years` · PARTITIONED monthly on `created_at`
-FR-AID-02, FR-AID-06. Columns: created_at (PK with id), consult_id uuid NOT NULL, call_session_id uuid NOT NULL, call_participant_id uuid NOT NULL, speaker_side text NOT NULL CHECK IN ('patient','doctor','other'), seq integer NOT NULL, start_ms, end_ms bigint NOT NULL, text_enc text NOT NULL, confidence smallint NULL CHECK (confidence BETWEEN 0 AND 100), language text NULL. UNIQUE (consult_id, call_session_id, call_participant_id, seq, created_at). Index (consult_id, start_ms) (Q: transcript view and source-line lookup).
+### `transcript_segments` · FHIR: (DocumentReference content on export) · Sensitive: S · Retention: `retention.transcripts.years` · not partitioned (RT-52)
+FR-AID-02, FR-AID-06. Not partitioned, so the idempotency key below needs no partition column; at 10x closed-consult transcripts move to object storage (01 section 12). Columns: consult_id uuid NOT NULL, call_session_id uuid NOT NULL, call_participant_id uuid NOT NULL, speaker_side text NOT NULL CHECK IN ('patient','doctor','other'), seq integer NOT NULL, start_ms, end_ms bigint NOT NULL, text_enc text NOT NULL, confidence_bp integer NULL CHECK (confidence_bp BETWEEN 0 AND 10000) (basis points, round 3), language text NULL. UNIQUE (call_participant_id, seq) (a retried batch cannot insert the same segment twice, RT-52; a participant belongs to one session and one consult). Index (consult_id, start_ms) (Q: transcript view and source-line lookup).
 
 ### `ai_drafts` · Sensitive: S · Retention: health records
 FR-AID-01, 04, 05; FR-VLT-06 (OCR result). Columns: consult_id uuid NULL FK consults, person_id uuid NOT NULL FK persons, kind text NOT NULL CHECK IN ('pre_visit_brief','soap','prescription','care_plan','ocr_extract','voice_note_summary'), ai_job_id uuid NOT NULL FK ai_jobs, status text NOT NULL CHECK IN ('ready','accepted','partly_accepted','discarded','unavailable'), content_enc text NOT NULL (full draft JSON), reviewed_by_doctor_id uuid NULL, reviewed_at timestamptz NULL. Rule: nothing from a draft reaches the patient until a doctor signs the final record (FR-AID-04). Index (consult_id, kind).
 
 ### `ai_draft_items` · Sensitive: S · Retention: ai_drafts
-FR-AID-06. Columns: draft_id uuid NOT NULL FK ai_drafts CASCADE, section text NOT NULL ('subjective','medicine','test','advice', ...), item_key text NOT NULL, text_enc text NOT NULL, confidence smallint NOT NULL CHECK (confidence BETWEEN 0 AND 100), source_segment_ids uuid[] NOT NULL default '{}' (transcript lines behind the item), decision text NULL CHECK IN ('kept','edited','removed'), sort smallint NOT NULL. UNIQUE (draft_id, item_key).
+FR-AID-06. Columns: draft_id uuid NOT NULL FK ai_drafts CASCADE, section text NOT NULL ('subjective','medicine','test','advice', ...), item_key text NOT NULL, text_enc text NOT NULL, confidence_bp integer NOT NULL CHECK (confidence_bp BETWEEN 0 AND 10000) (basis points, same unit as `ai.confidence_bands` and 07 section 6.2), source_segment_ids uuid[] NOT NULL default '{}' (transcript lines behind the item), decision text NULL CHECK IN ('kept','edited','removed'), sort smallint NOT NULL. UNIQUE (draft_id, item_key).
 
 ### `ai_draft_diffs` · Sensitive: S · Retention: ai_drafts
 FR-AID-07. Columns: draft_id uuid NOT NULL FK ai_drafts CASCADE, final_type text NOT NULL CHECK IN ('prescription_version','consult_note','care_plan'), final_id uuid NOT NULL, diff jsonb NOT NULL (per item: kept / edited with before-after / removed / added by doctor), kept_count, edited_count, removed_count, added_count integer NOT NULL, computed_at timestamptz NOT NULL. UNIQUE (draft_id, final_type, final_id).
@@ -1066,7 +1155,7 @@ FR-AID-07. Columns: draft_id uuid NOT NULL FK ai_drafts CASCADE, final_type text
 FR-AID-03. Columns: consult_id uuid NOT NULL FK consults RESTRICT, ai_job_id uuid NOT NULL FK ai_jobs, kind text NOT NULL CHECK IN ('ask_about','check_danger_sign','missing_info'), text_enc text NOT NULL, source_segment_ids uuid[] NOT NULL, shown_at timestamptz NOT NULL, dismissed_at timestamptz NULL, used boolean NULL. Index (consult_id, shown_at).
 
 ### `ai_chat_sessions` · Sensitive: S · Retention: `retention.ai_chat.days`
-FR-AIP-01..06. Columns: user_id uuid NOT NULL FK users, person_id uuid NOT NULL FK persons (about whom), started_at timestamptz NOT NULL, last_message_at timestamptz NOT NULL, highest_triage text NOT NULL CHECK IN ('normal','beyond_normal','danger'), closed_at timestamptz NULL. Index (user_id, last_message_at DESC).
+FR-AIP-01..06. Columns: user_id uuid NOT NULL FK users, person_id uuid NOT NULL FK persons (about whom), started_at timestamptz NOT NULL, last_message_at timestamptz NOT NULL, highest_triage text NOT NULL CHECK IN ('normal','beyond_normal','danger'), closed_at timestamptz NULL, legal_hold_until timestamptz NULL (set when the session is linked to a complaint or incident; RetentionSweepJob skips it until then). Retention: 'normal' and 'beyond_normal' sessions follow `retention.ai_chat.days`; 'danger' sessions follow `retention.ai_chat_danger.years`; any session with `legal_hold_until` in the future is kept (round 3 legal hold). Index (user_id, last_message_at DESC).
 
 ### `ai_chat_messages` · Sensitive: S · Retention: ai_chat_sessions · APPEND-ONLY
 Columns: session_id uuid NOT NULL FK ai_chat_sessions CASCADE, role text NOT NULL CHECK IN ('user','assistant','system'), capability text NULL CHECK IN ('health_info','doctor_finder','report_readback','medicine_explain'), body_enc text NOT NULL, triage_class text NULL CHECK IN ('normal','beyond_normal','danger') (FR-AIP-05), refused boolean NOT NULL default false, refusal_reason text NULL CHECK IN ('switch_off','dose_change','diagnosis_request','out_of_scope'), ai_job_id uuid NULL FK ai_jobs, danger_check_id uuid NULL FK danger_sign_checks, doctor_chat_id uuid NULL FK doctor_chats (sent to duty doctor, FR-AIP-06), sent_at timestamptz NOT NULL. Index (session_id, sent_at).
@@ -1178,16 +1267,16 @@ FR-BNC-06. Columns: key text NOT NULL UNIQUE, name_en, name_bn text NOT NULL, to
 FR-BNC-04. Columns: code citext NOT NULL UNIQUE, kind text NOT NULL CHECK IN ('percent','fixed'), value_bp integer NULL, value_taka bigint NULL, CHECK ((kind = 'percent' AND value_bp BETWEEN 1 AND 10000 AND value_taka IS NULL) OR (kind = 'fixed' AND value_taka > 0 AND value_bp IS NULL)), max_discount_taka bigint NULL, min_spend_taka bigint NOT NULL default 0, applies_to text[] NOT NULL, valid_from, valid_to timestamptz NOT NULL CHECK (valid_to > valid_from), max_uses integer NULL, max_uses_per_user integer NOT NULL default 1, is_active boolean NOT NULL, created_by uuid NOT NULL.
 
 ### `coupon_redemptions` · Sensitive: M · Retention: coupons
-Columns: coupon_id uuid NOT NULL FK coupons RESTRICT, user_id uuid NOT NULL FK users, checkout_id uuid NOT NULL FK checkouts, discount_taka bigint NOT NULL CHECK > 0, redeemed_at timestamptz NOT NULL, reversed_at timestamptz NULL. UNIQUE (coupon_id, checkout_id). Use counts checked under a row lock on the coupon. Index (coupon_id, user_id) (Q: per-user use limit, fraud scan).
+Columns: coupon_id uuid NOT NULL FK coupons RESTRICT, user_id uuid NOT NULL FK users, checkout_id uuid NOT NULL FK checkouts, discount_taka bigint NOT NULL CHECK > 0, redeemed_at timestamptz NOT NULL, reversed_at timestamptz NULL, device_fingerprint_hash bytea NULL. UNIQUE (coupon_id, checkout_id). Per device (RT-49): one redemption of the same coupon per device in `fraud.rewards_per_device_days`, family group or not (the family exemption counts accounts only). Use counts checked under a row lock on the coupon. Index (coupon_id, user_id) (Q: per-user use limit, fraud scan).
 
 ### `invite_codes` · Sensitive: P · Retention: -
 FR-BNC-05. Columns: user_id uuid NOT NULL FK users UNIQUE, code text NOT NULL UNIQUE.
 
 ### `invite_redemptions` · Sensitive: M · Retention: `retention.finance.years`
-Columns: invite_code_id uuid NOT NULL FK invite_codes RESTRICT, invitee_user_id uuid NOT NULL FK users UNIQUE (one inviter per new user), qualified_at timestamptz NULL (first paid purchase), reward_entry_id uuid NULL FK journal_entries, CHECK (invitee_user_id is not the code owner: enforced in the Action).
+Columns: invite_code_id uuid NOT NULL FK invite_codes RESTRICT, invitee_user_id uuid NOT NULL FK users UNIQUE (one inviter per new user), qualified_at timestamptz NULL (first paid purchase, never sign-up: RT-16), reward_entry_id uuid NULL FK journal_entries, device_fingerprint_hash bytea NULL (one invite reward per device in `fraud.rewards_per_device_days`, RT-49), CHECK (invitee_user_id is not the code owner: enforced in the Action).
 
 ### `token_lots` · Sensitive: M · Retention: `retention.finance.years`
-FR-BNC-06. Columns: user_id uuid NOT NULL FK users, earned_entry_id uuid NOT NULL FK journal_entries UNIQUE, amount bigint NOT NULL CHECK (amount > 0), remaining bigint NOT NULL CHECK (remaining BETWEEN 0 AND amount), expires_at timestamptz NOT NULL. Index (user_id, expires_at) WHERE remaining > 0 (Q: FIFO spend, expiry job). Sum of `remaining` per user = that user's T2000 balance (nightly check).
+FR-BNC-06. Columns: user_id uuid NOT NULL FK users, earned_entry_id uuid NOT NULL FK journal_entries UNIQUE, source text NOT NULL CHECK IN ('purchase','invite','refund_reissue'), taka_per_token_snapshot bigint NOT NULL CHECK (taka_per_token_snapshot > 0) (value at grant; the money-book liability uses it), amount bigint NOT NULL CHECK (amount > 0), remaining bigint NOT NULL CHECK (remaining BETWEEN 0 AND amount), expires_at timestamptz NOT NULL. Index (user_id, expires_at) WHERE remaining > 0 (Q: FIFO spend, expiry job). Sum of `remaining` per user = that user's T2000 balance (nightly check).
 
 ## 16. Module M15 Website and apps
 
@@ -1214,7 +1303,7 @@ Laravel framework tables (not counted below, not designed here): `jobs`/`failed_
 | FR-FND-08 | export_jobs (kind fhir_bundle) + FHIR mapping of every clinical table |
 | FR-FND-09 | deletion_logs, settings (`retention.*`), retention columns (recordings.retention_until, etc.) |
 | FR-FND-10 | files (bucket + object key only, no URLs), person_identities |
-| FR-FND-11 | sample_data_runs, `is_sample` columns |
+| FR-FND-11 | sample_data_runs (artisan commands only, RT-07), `is_sample` columns, setting `system.sample_mode` |
 | FR-FND-12 | fraud_signals, device_sessions, family_members |
 | FR-FND-13 | no data (OpenAPI file); idempotency_keys supports the API |
 | FR-FND-14 | emergency_accesses, access_logs |
@@ -1229,7 +1318,7 @@ Laravel framework tables (not counted below, not designed here): `jobs`/`failed_
 | FR-ACC-08 | consent_documents, consent_records, users.consent_check_due |
 | FR-ACC-09 | users.locale (strings are translation files: no table) |
 | FR-ACC-10 | privacy_rules, access_grants |
-| FR-ACC-11 | data_rights_requests, export_jobs |
+| FR-ACC-11 | data_rights_requests, export_jobs, deletion_logs (tombstone erasure, RT-11) |
 | FR-ACC-12 | users.pin_hash |
 | FR-ACC-13 | device_sessions, users.pin_hash, otp_codes |
 | FR-ACC-14 | phone_change_requests, otp_codes |
@@ -1257,7 +1346,7 @@ Laravel framework tables (not counted below, not designed here): `jobs`/`failed_
 | FR-BKG-11 | danger_sign_checks, danger_signs, helplines, hospitals, rule_sets |
 | FR-BKG-12 | no_show_records, refunds, journal_entries |
 | FR-BKG-13 | bookings.label, consults.label |
-| FR-BKG-14 | bookings.assisted_by_user_id, consults.assisted_by_user_id |
+| FR-BKG-14 | assist_sessions, bookings.assisted_by_user_id, consults.assisted_by_user_id, consent_records.method |
 | FR-CALL-01 | consults, call_sessions, call_participants |
 | FR-CALL-02 | consults.mode, call_sessions |
 | FR-CALL-03 | call_participants.audio_fallback_seconds, call_quality_stats.video_on |
@@ -1295,11 +1384,11 @@ Laravel framework tables (not counted below, not designed here): `jobs`/`failed_
 | FR-VLT-09 | critical_value_rules, critical_alerts, observations |
 | FR-PAY-01 | checkouts, checkout_lines, payments, payment_events |
 | FR-PAY-02 | settings (`payments.money_model`), checkouts.money_model, journal_lines |
-| FR-PAY-03 | refunds, journal_entries (reversal) |
+| FR-PAY-03 | refunds, journal_entries (kind 'refund', posting rows 6 to 9) |
 | FR-PAY-04 | ledger_accounts (wallet sub-ledger), journal_lines, ledger_balances |
 | FR-PAY-05 | invoices, invoice_lines |
 | FR-PAY-06 | settlement_imports, settlement_rows |
-| FR-PAY-07 | payout_runs, payout_items |
+| FR-PAY-07 | withdrawal_requests, payout_runs, payout_items |
 | FR-PAY-08 | journal_entries, journal_lines, ledger_balances, checkout_lines (all `*_taka` bigint) |
 | FR-PAY-09 | payments.gateway (bkash, nagad); no extra table |
 | FR-PAY-10 | withdrawal_requests, ledger_balances |
@@ -1335,7 +1424,7 @@ Laravel framework tables (not counted below, not designed here): `jobs`/`failed_
 | FR-AID-03 | ai_live_prompts |
 | FR-AID-04 | ai_drafts, ai_draft_items, consult_notes.ai_draft_id, prescription_versions.ai_draft_id |
 | FR-AID-05 | ai_drafts (kind care_plan), prescription_versions.advice_bn |
-| FR-AID-06 | ai_draft_items (confidence, source_segment_ids), transcript_segments |
+| FR-AID-06 | ai_draft_items (confidence_bp, source_segment_ids), transcript_segments |
 | FR-AID-07 | ai_draft_diffs |
 | FR-AID-08 | ai_vendors, settings (`ai.adapter.*`, `ai.vendor_mode`) |
 | FR-AIP-01 | ai_chat_sessions, ai_chat_messages |
@@ -1395,4 +1484,4 @@ Archive rule: nothing clinical is archived to another store before its retention
 
 ## 19. Table count
 
-Domain tables designed in this file: 166 (counted by script over the table headings; M01 20, M02 13, M03 12, M04 9, M05 12, M06 12, M07 6, M08 17, M09 13, M10 7, M11 12, M12 9, M13 14, M14 9, M15 1), plus the view `consent_current` and the Laravel framework tables (not counted).
+Domain tables designed in this file: 167 after red-team round 2 (counted by script over the table headings; M01 20, M02 13, M03 12, M04 10, M05 12, M06 12, M07 6, M08 17, M09 13, M10 7, M11 12, M12 9, M13 14, M14 9, M15 1), plus the view `consent_current` and the Laravel framework tables (not counted).

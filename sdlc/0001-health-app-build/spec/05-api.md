@@ -17,12 +17,12 @@
 | Client | Method | Notes |
 |---|---|---|
 | Patient app, doctor app | Bearer token (Laravel Sanctum personal access token, one per device) | `Authorization: Bearer <id>|<token>`; abilities `app:patient` or `app:doctor` + scopes; token stored hashed (SHA-256) on the server (checked 5 Dec) |
-| Patient web, doctor console, admin, partner area | Session cookie (Sanctum stateful SPA auth on the same site) + CSRF token | `X-XSRF-TOKEN` header from the `XSRF-TOKEN` cookie |
+| Patient web, doctor console, admin web (incl. the health worker menu, lead G8, and the partner portal menu, lead G9) | Session cookie (Sanctum stateful SPA auth on the same site) + CSRF token | `X-XSRF-TOKEN` header from the `XSRF-TOKEN` cookie |
 | Partner machine access (optional, lab report push) | Sanctum token issued by ADM to a partner, abilities `partner:<id>:orders` | IP allowlist setting per partner |
 | AI service to Laravel | HMAC-SHA256 signed request (`X-Signature`, `X-Timestamp`, 5-minute window) on the private network | secret in `.env` on both sides |
 | Laravel to AI service | same HMAC scheme, opposite key | AI service has no public port |
 | Webhooks in | per provider (section 3) | |
-Sign-in flows (lead decisions G1, G2: phone code + PIN or device biometric for patients; phone code + TOTP or PIN for staff) are in 03 section 5. Every endpoint below is behind a role permission and a record policy.
+Sign-in flows (lead decisions G1, G2: phone code + PIN or device biometric for patients; phone code + TOTP or PIN for staff) are in 03 section 5. No role signs in with a password; no endpoint takes one, and there is no "forgot password" route (RT-18). Every endpoint below is behind a role permission and a record policy.
 
 ### 1.3 Requests and responses
 - JSON, UTF-8, `snake_case` field names. Request bodies only for POST/PUT/PATCH.
@@ -68,7 +68,7 @@ Extensions we use: `code` (stable machine code; the app maps it to a translated 
 - Lists apply the record policy in the database query (03 RL-14).
 
 ### 1.6 Idempotency
-- Header `Idempotency-Key: <uuid>` is REQUIRED on: create booking, reschedule, cancel, instant queue join, create payment, refund request, manual refund, payout run create/approve, withdrawal, sign prescription, amend/cancel prescription, send to pharmacy, create lab/pharmacy/care orders, package/plan purchase, data export request, doctor emergency action, send-to-duty-doctor. Marked "IDEM" in the tables.
+- Header `Idempotency-Key: <uuid>` is REQUIRED on: create booking, reschedule, cancel, instant queue join, instant offer accept, create payment, refund request, manual refund, payout batch create/approve/mark paid, withdrawal, sign prescription, amend/cancel prescription, send to pharmacy, create lab/pharmacy/care orders, package/plan purchase, data export request, doctor emergency action, emergency access, consult consent, spoken consent, health worker register and assist session, critical-alert call, send-to-duty-doctor. Marked "IDEM" in the tables.
 - Server stores key + user + route + body hash + response for `api.idempotency_hours` (default 24). Same key + same body = the first response again. Same key + different body = 409 `idempotency_key_reused`.
 - Business uniqueness backs it up (one booking per slot, one payment per `tran_id`, one sign per prescription version).
 
@@ -95,14 +95,14 @@ Columns: Method | Path (under `/api/v1` unless it starts with `/webhooks` or `/i
 | GET | /me/access-log | PAT, FAD | FR-FND-02, NFR-02 | who opened my (or my dependant's) record; PAG |
 | GET | /admin/audit-logs | ADM, ML (clinical, R) | FR-FND-02, NFR-09 | PAG; filter actor, entity, action, date |
 | GET | /admin/audit-logs/{id} | ADM | FR-FND-02 | before/after shown masked unless step-up |
-| POST | /emergency-access | DOC, DUT, SUP, ML | FR-FND-14 | body: profile_id, reason (min 20 chars); returns window end; IDEM |
-| GET | /admin/emergency-access | ML, ADM, SUP (own shift) | FR-FND-14 | PAG; filter reviewed |
-| POST | /admin/emergency-access/{id}/review | ML, ADM | FR-FND-14 | outcome + note |
+| POST | /emergency-access | DUT, SUP (only while on an active duty shift) | FR-FND-14 | lead RT-04. Body: `person_id`, `context_type` (`consult` = an open consult of the actor's shift, `queue_entry` = an entry in the actor's shift queue, `critical_alert` = an open danger alert of the shift, `doctor_chat` = a chat case of the shift), `context_id`, `reason` (min 20 chars). Refused (404) when the context does not link that person to the actor's own shift. Stored in `emergency_accesses` with `actor_role` (`duty_doctor` or `duty_supervisor`) and `admin_alerted_at`. Window `access.emergency_minutes` (default 30); returns window end. At once: `emergency_access.opened` on `private-governance` + a `security_notice` push and notification to every ADM user; the patient sees the entry in "who opened my record" and gets a notice afterwards (`access.emergency_notify_patient`). STEP; IDEM |
+| GET | /admin/emergency-access | ML, ADM | FR-FND-14 | PAG; filter reviewed, actor, shift |
+| POST | /admin/emergency-access/{id}/review | ML, ADM (never the opener) | FR-FND-14 | outcome (`justified`, `not_justified`, `needs_followup`) + note; review due within `access.emergency_review_days` (default 1 day); an overdue review is raised to ADM |
 | GET | /admin/roles | ADM | FR-FND-01 | permission sets |
 | POST | /admin/roles | ADM | FR-FND-01 | new permission set; STEP |
 | PATCH | /admin/roles/{id} | ADM | FR-FND-01 | ETAG, STEP |
 | GET | /admin/users | ADM, OPS | FR-FND-01 | PAG; filter role, status |
-| POST | /admin/users | ADM | FR-FND-01, FR-SVC-09 | invite a staff user (email/phone + roles) |
+| POST | /admin/users | ADM | FR-FND-01, FR-SVC-09, FR-BKG-14 | invite a staff user, health worker or partner user (phone + roles; email optional as a contact, never a login) |
 | PUT | /admin/users/{id}/roles | ADM | FR-FND-01 | STEP |
 | POST | /admin/users/{id}/lock | OPS (R), ADM (R) | FR-ACC-13 | signs out all devices, reason |
 | GET | /admin/fraud-signals | OPS, ADM, FIN (S) | FR-FND-12 | PAG |
@@ -112,18 +112,19 @@ Columns: Method | Path (under `/api/v1` unless it starts with `/webhooks` or `/i
 | DELETE | /admin/legal-holds/{id} | ADM | FR-FND-09 | reason |
 | GET | /admin/system/status | OPS, ADM | FR-FND-06, FR-FND-07 | uptime, queues, last backup, last restore test |
 | GET | /consults/{id}/fhir-bundle | PAT, FAD, CG (S), DOC (S), DUT (S) | FR-FND-08 | FHIR R4-shaped Bundle of one consult |
-Not HTTP: sample data seed/reset and test logins per role are server commands only (`SAMPLE_MODE=true`) (FR-FND-11, FR-FND-15). Encryption, rate limits, config-only storage move and the OpenAPI file are cross-cutting (FR-FND-03, FR-FND-05, FR-FND-10, FR-FND-13).
+| GET | /admin/sample-data/status | ADM, OPS (read) | FR-FND-11, FR-FND-15 | lead RT-07: READ ONLY. Sample mode on/off, last `sample_data_runs` rows (action, seed version, time, status, row counts), where the test-login list lives on the server, and the command text to run. No seed or reset button and no write route exists |
+Not HTTP (lead RT-07): seeding and resetting are the artisan commands `php artisan sample:seed` and `php artisan sample:reset`, run on the server shell only. Both refuse to run unless `APP_ENV` is `local` or `testing` (or the named sample server) AND `SAMPLE_MODE=true` in `.env`; `sample:reset` also asks for the typed word RESET on the terminal. No HTTP route, queue job or admin button can seed or reset (route-coverage test asserts it). Test logins per role come from `sample:seed` (FR-FND-15). Encryption, rate limits, config-only storage move and the OpenAPI file are cross-cutting (FR-FND-03, FR-FND-05, FR-FND-10, FR-FND-13).
 
 ### M02 Accounts, family and consent
 | Method | Path | Roles | FR | Notes |
 |---|---|---|---|---|
-| POST | /auth/otp/request | PUBLIC | FR-ACC-01, FR-FND-05 | phone, purpose (sign_in, sign_up, phone_change); RL `otp-send` |
-| POST | /auth/otp/verify | PUBLIC | FR-ACC-01 | returns `sign_up_ticket` (new number) or `pin_ticket` (known number); RL `otp-verify` |
+| POST | /auth/otp/request | PUBLIC | FR-ACC-01, FR-FND-05 | phone, purpose; RL `otp_send`. Purposes = the 10 values of `otp_codes.purpose` (02, RT-50): `sign_up`, `sign_in`, `staff_sign_in`, `new_device`, `pin_reset`, `phone_change_old`, `phone_change_new`, `caregiver_invite`, `consent_proof`, `assist_session`. This endpoint accepts the first 8; `consent_proof` (assisted consult consent) and `assist_session` (health worker assist session) are sent only by the server from the HW endpoints. There is no SMS second step |
+| POST | /auth/otp/verify | PUBLIC | FR-ACC-01 | returns `sign_up_ticket` (new number) or `pin_ticket` (known number); RL `otp_verify` |
 | POST | /auth/register | PUBLIC (ticket) | FR-ACC-01, FR-ACC-02, FR-ACC-06 | name, birth date, sex, area, language, PIN, consent ticks (1 required, 1 optional) with text versions; IDEM |
-| POST | /auth/pin/verify | PUBLIC (ticket) | FR-FND-04, FR-ACC-13 | issues device token (`app:patient`); not needed when the user turned two-step off (G1: phone code only, also on a new device); RL `second-step` |
+| POST | /auth/pin/verify | PUBLIC (ticket) | FR-FND-04, FR-ACC-13 | issues device token (`app:patient`). With two-step on: always. With two-step off: skipped on a known (trusted) device, but a NEW device ALWAYS needs the PIN (lead RT-22, keeps FR-ACC-13 whole; decision D-SEC-2 for Joy); RL `second_step` |
 | POST | /auth/pin/reset | PUBLIC (fresh OTP ticket) | FR-ACC-12, FR-ACC-13 | lead G3: phone code then a new PIN (same PIN as the app lock); signs out other devices, notifies them, starts the 24 h cool-off on recordings and exports; RL 3 per 7 days |
-| POST | /auth/staff/otp/verify | PUBLIC | FR-FND-04 | lead G2: staff first step = phone code (requested via /auth/otp/request, purpose `staff_sign_in`); returns `two_factor_ticket`, or a token if the user turned two-step off |
-| POST | /auth/two-factor/challenge | PUBLIC (ticket) | FR-FND-04 | `code` (TOTP), `pin` or `recovery_code`; issues token (`app:doctor` from the doctor app) or the web session; RL `second-step` |
+| POST | /auth/staff/otp/verify | PUBLIC | FR-FND-04 | lead G2: staff first step = phone code (requested via /auth/otp/request, purpose `staff_sign_in`); returns `two_factor_ticket`; a token or session straight away only if the user turned two-step off AND this is a known device (a new device always needs the second step, RT-22) |
+| POST | /auth/two-factor/challenge | PUBLIC (ticket) | FR-FND-04 | `code` (TOTP), `pin` or `recovery_code`; issues a token (`app:doctor` from the doctor app, only to a user holding DOC, DUT or SUP; anyone else gets 403 `not_a_doctor_account`, RL-13, lead RT-17) or the web session; RL `second_step` |
 | POST | /auth/device-key/challenge | PUBLIC (ticket) | FR-FND-04 | lead G1: biometric path; the enrolled device signs a server challenge with its hardware key; only on a device enrolled after a PIN sign-in |
 | POST | /me/device-key | ANY (app) | FR-FND-04, FR-ACC-12 | enrol this device's biometric-unlocked public key; STEP |
 | POST | /auth/logout | ANY | FR-ACC-13 | revokes this token + its push tokens |
@@ -133,7 +134,7 @@ Not HTTP: sample data seed/reset and test logins per role are server commands on
 | GET | /me/two-factor | ANY | FR-FND-04 | on/off, may_disable |
 | POST | /me/two-factor/enable | ANY | FR-FND-04 | turns two-step on; staff may add TOTP (returns secret, QR) or use the PIN |
 | POST | /me/two-factor/confirm | staff roles | FR-FND-04 | code; then recovery codes |
-| POST | /me/two-factor/disable | ANY (role allowed by setting) | FR-FND-04 | needs current second step; STEP; audited |
+| POST | /me/two-factor/disable | ANY (role listed in `two_step.roles_may_disable`) | FR-FND-04 | needs current second step; STEP; audited. Default list = all roles (Joy's word, JR mm01, kept). Whether staff roles stay on the list is decision D-SEC-1 for Joy (03 section 5.1, lead RT-05) |
 | POST | /me/two-factor/recovery-codes | staff roles | FR-FND-04 | regenerate; STEP |
 | PUT | /me/pin | ANY | FR-ACC-12, FR-ACC-13 | old PIN + new PIN (the account PIN is also the app lock PIN, G1; doctor app lock = proposed CR-03) |
 | POST | /me/step-up | ANY | FR-CALL-09, FR-ACC-11, FR-ACC-14 | PIN, TOTP or device key; returns a step-up window |
@@ -147,23 +148,23 @@ Not HTTP: sample data seed/reset and test logins per role are server commands on
 | GET | /families/mine | PAT, FAD | FR-ACC-16 | members, dependants, max members |
 | POST | /families | PAT | FR-ACC-16 | create family group |
 | POST | /families/{id}/invitations | PAT (holder) | FR-ACC-16 | invite adult by phone; max members setting |
-| POST | /family-invitations/{token}/accept | ANY patient-side | FR-ACC-16 | invitee has own login |
-| DELETE | /families/{id}/members/{member_id} | PAT (holder), FAD (self = leave) | FR-ACC-16 | |
+| POST | /family-invitations/{token}/accept | ANY patient-side | FR-ACC-16 | invitee has own login and gives consent in their own terms (their own sign-up ticks; the family text version is stored on accept, lead RT-13) |
+| DELETE | /families/{id}/members/{member_id} | PAT (holder), FAD (self = leave) | FR-ACC-16 | 409 `last_adult_with_dependants`: the last adult cannot leave while dependants remain (lead G12) |
 | GET | /profiles | PAT, FAD, CG | FR-ACC-03 | own + dependants + cared-for, with scopes |
 | POST | /profiles | PAT, FAD | FR-ACC-03, FR-ACC-05 | create dependant; age checks |
 | GET | /profiles/{id} | PAT, FAD, CG (S), DOC (S) | FR-ACC-02, FR-ACC-03 | fields filtered by sharing |
 | PATCH | /profiles/{id} | PAT, FAD, CG (S) | FR-ACC-02 | ETAG |
-| POST | /profiles/{id}/move-to-own-account | PAT, FAD + the person (OTP) | FR-ACC-05 | offered at own-account age |
+| POST | /profiles/{id}/move-to-own-account | PAT, FAD + the person (OTP) | FR-ACC-05 | offered at own-account age; if the person's phone already has an account (they signed up alone, RT-43), the profile is MERGED into that account after a code to that phone, instead of "number in use" |
 | GET | /profiles/{id}/sharing | PAT, FAD | FR-ACC-10 | who sees what |
 | PUT | /profiles/{id}/sharing | PAT, FAD | FR-ACC-10, FR-ACC-03 | ETAG |
-| POST | /caregiver-links | PAT, FAD | FR-ACC-03, FR-ACC-04 | invite caregiver by phone with scopes |
+| POST | /caregiver-links | PAT, FAD | FR-ACC-03, FR-ACC-04 | invite caregiver by phone with scopes = `access_grants.scope` values (02): `bookings`, `consults` (join calls), `prescriptions`, `vault_all`, `payments`, `act_for`, `consult_on_behalf` (the caregiver may give the per-consult consent for this patient, lead RT-03), plus `recordings` when `caregiver.may_share_recordings` is on (value to add in 02) |
 | POST | /caregiver-links/{id}/accept | CG | FR-ACC-04 | |
 | PATCH | /caregiver-links/{id} | PAT, FAD | FR-ACC-04, FR-ACC-10 | change scopes |
 | DELETE | /caregiver-links/{id} | PAT, FAD, CG | FR-ACC-04 | ends at once |
 | GET | /consent-texts/current | PUBLIC | FR-ACC-06, FR-ACC-08 | texts + versions, bn/en |
 | GET | /me/consents | ANY | FR-ACC-15 | history; PAG |
 | POST | /me/consents | ANY | FR-ACC-08, FR-ACC-15 | give / re-consent (version); IDEM |
-| POST | /me/consents/{id}/withdraw | ANY | FR-ACC-15, FR-ACC-11 | tick 2 any time, freely; tick 1 opens the account close / deletion request (lead G4) |
+| POST | /me/consents/{id}/withdraw | ANY | FR-ACC-15, FR-ACC-11 | tick 2 any time, freely; tick 1 opens the account close / deletion request (lead G4; erasure = pseudonymise to a tombstone where records must stay, lead RT-11, 03 section 9.3) |
 | GET | /admin/consent-texts | ADM | FR-ACC-06 | all versions |
 | POST | /admin/consent-texts | ADM | FR-ACC-08 | new version forces re-consent; STEP |
 | POST | /me/data-requests | ANY | FR-ACC-11 | type export/correct/delete; STEP; IDEM; RL `exports` |
@@ -179,7 +180,9 @@ Not HTTP: the app lock (FR-ACC-12) is local; switching between family accounts o
 | GET | /doctors | PUBLIC | FR-BKG-01, FR-DOC-07, FR-BKG-04 | search; filters speciality, language, fee range, sex, available_from; sort soonest; PAG |
 | GET | /doctors/{id} | PUBLIC | FR-DOC-07 | name, qualification, BMDC no., speciality, languages, fee, next free time |
 | GET | /specialities | PUBLIC | FR-DOC-06 | with departments |
-| POST | /doctor-applications | PUBLIC (applicant sign-up) | FR-DOC-01 | BMDC no., degrees, speciality; IDEM |
+| POST | /doctor-applications | PUBLIC (applicant sign-up) | FR-DOC-01 | BMDC no., degrees, speciality, and the doctor onboarding consent (own voice and face recorded, AI listening and drafts, text version; required, lead RT-13); IDEM |
+| GET | /doctor/me/consents | DOC | FR-DOC-01, FR-ACC-15 | the doctor's own consent history incl. onboarding consent |
+| POST | /doctor/me/consents | DOC | FR-DOC-01, FR-ACC-08 | re-consent after a new onboarding text version; until done, the doctor cannot start calls (422 `doctor_consent_required` on join token) |
 | POST | /doctor-applications/{id}/documents | applicant | FR-DOC-01 | upload slot (1.9) |
 | GET | /admin/doctor-applications | OPS (S), ML, ADM | FR-DOC-02 | PAG |
 | POST | /admin/doctor-applications/{id}/decision | OPS (S), ML, ADM | FR-DOC-02 | checklist + approve/reject + reason |
@@ -204,8 +207,8 @@ Not HTTP: the app lock (FR-ACC-12) is local; switching between family accounts o
 |---|---|---|---|---|
 | GET | /doctors/{id}/slots | PUBLIC | FR-BKG-01, FR-BKG-04 | `from`, `to`; only bookable slots (on duty, not on leave, in date) |
 | POST | /danger-checks | PUBLIC and all patient-side roles | FR-BKG-11, BR-10 | answers to the danger list version; result `emergency` returns helplines + nearest hospitals first; works everywhere, also outside coverage (lead G20) |
-| POST | /bookings | PAT, FAD, CG (S), HW (S) | FR-BKG-02, FR-BKG-13, FR-BKG-14, FR-ACC-05, FR-ADM-04, BR-14 | slot or follow-up of; profile; holds the slot `booking.hold_minutes` until paid; 409 if taken; 422 `outside_coverage` (only booking stops, G20); IDEM |
-| GET | /bookings | PAT, FAD, CG (S), HW (S) | FR-BKG-02 | PAG; filter status, profile |
+| POST | /bookings | PAT, FAD, CG (S), HW (S) | FR-BKG-02, FR-BKG-13, FR-BKG-14, FR-ACC-05, FR-ADM-04, BR-14 | slot or follow-up of; profile; creates the booking AND its consult row (status `pending_payment`) so the consent tick on the payment summary has a consult id (RT-31); optional `consult_consent: true` records the per-consult consent in the same transaction (PAT, FAD: method `in_app_tick`; CG with scope `consult_on_behalf`: method `caregiver_on_behalf`); holds the slot `booking.hold_minutes` until paid; 409 if taken; 422 `outside_coverage` (only booking stops, G20); HW must send `assist_session_id` of an active assist session for that person (RL-06); IDEM |
+| GET | /bookings | PAT, FAD, CG (S), HW (S) | FR-BKG-02 | PAG; filter status, profile; HW sees only bookings made in own assist sessions |
 | GET | /bookings/{id} | PAT, FAD, CG (S), HW (S), DOC (S) | FR-BKG-02, FR-BKG-13 | consult label first / follow-up / BMDC follow-up |
 | POST | /bookings/{id}/reschedule | PAT, FAD, CG (S) | FR-BKG-05 | rules from settings; IDEM |
 | POST | /bookings/{id}/cancel | PAT, FAD, CG (S), OPS (R) | FR-BKG-05, FR-PAY-03 | refund by rules; IDEM |
@@ -213,8 +216,8 @@ Not HTTP: the app lock (FR-ACC-12) is local; switching between family accounts o
 | GET | /bookings/{id}/intake | owner side, DOC (S), DUT (S) | FR-BKG-07, FR-AID-01 | |
 | POST | /bookings/{id}/voice-notes | PAT, FAD, CG (S), HW (S) | FR-BKG-08 | upload slot, audio only |
 | GET | /bookings/{id}/voice-notes/{note_id} | owner side, DOC (S), DUT (S) | FR-BKG-08 | signed stream URL |
-| POST | /instant-queue/entries | PAT, FAD, CG (S), HW (S) | FR-BKG-03, FR-BKG-04 | after danger check; IDEM |
-| GET | /instant-queue/entries/{id} | owner side | FR-BKG-03, FR-BKG-04 | position, live wait; doctor name + BMDC no. once assigned |
+| POST | /instant-queue/entries | PAT, FAD, CG (S), HW (S) | FR-BKG-03, FR-BKG-04 | after danger check AND a paid (or free) checkout for the instant booking (lead G5: pay first; 422 `payment_required` otherwise); sets `max_wait_until` = now + `queue.instant.max_wait_minutes`, after which the entry times out with an automatic refund (reason `instant_queue_timeout`); IDEM |
+| GET | /instant-queue/entries/{id} | owner side | FR-BKG-03, FR-BKG-04 | position, live wait; doctor name + BMDC no. once assigned; live by `private-bookings.{booking_id}` |
 | DELETE | /instant-queue/entries/{id} | owner side | FR-BKG-03 | leave the queue, refund by rules |
 | POST | /referrals | DOC (S), DUT (S) | FR-BKG-09 | to doctor or speciality; pending patient consent |
 | POST | /referrals/{id}/consent | PAT, FAD | FR-BKG-09 | creates the booking request |
@@ -223,25 +226,40 @@ Not HTTP: the app lock (FR-ACC-12) is local; switching between family accounts o
 | POST | /admin/bookings/{id}/no-show-override | OPS (R), FIN (R) | FR-BKG-12 | the no-show job applies rules; humans only override |
 Not HTTP: reminders (FR-BKG-06) and no-show detection (FR-BKG-12) are scheduled jobs that send through M09.
 
+### M04b Health worker in the admin web (lead G8, RT-08, RT-40, RT-43)
+The health worker signs in to the admin web (staff login, 03 section 5) and sees only the "Health worker" menu. There is no patient search. The HW's whole scope is an **assist session**: one row per (HW, person) that starts only when the patient (or the phone owner) reads back a one-time code sent to their own phone (`opened_by` = `lookup_code`) or when the HW registers the patient with them present (`opened_by` = `registered_here`), and ends when the assisted consult closes, when the HW or the patient ends it, or at `expires_at` (setting `hw.assist_session_hours`, default 4, without a booking; the key is still to be added to 08). Every HW call below and every HW call on `/bookings`, `/instant-queue/entries`, intake, voice note, checkout, payment and join token must carry `assist_session_id`; the policy checks that the session has status `open` and belongs to this HW and this person (RL-06). Data model: table `assist_sessions` (02).
+| Method | Path | Roles | FR | Notes |
+|---|---|---|---|---|
+| POST | /hw/patients/lookup | HW | FR-BKG-14 | body: one exact phone number (E.164). Returns only `match: true/false` and, on a match, the account holder's name initials (no name, age, record or list). RL `hw_lookup` (20 per hour per HW, 3 per phone per day); every lookup is logged in `access_logs` (basis `staff_permission`) |
+| POST | /hw/assist-sessions | HW | FR-BKG-14, FR-ACC-04 | body: phone (a matched lookup) and which person (the holder, or a dependant of that account picked by the phone owner after the code); the server sends an `assist_session` code to that phone and returns a `challenge_id`; no session row exists yet (02 allows a `lookup_code` row only with `code_verified_at`); IDEM |
+| POST | /hw/assist-sessions/verify | HW | FR-BKG-14 | `challenge_id` + the code read out by the patient or phone owner; creates the `assist_sessions` row (status `open`, `opened_by` = `lookup_code`, `code_verified_at`); the patient's devices get a notice "health worker X is helping you" with an end button; RL `second_step` per session |
+| GET | /hw/assist-sessions | HW | FR-BKG-14 | own sessions only; PAG |
+| GET | /hw/assist-sessions/{id} | HW (own), the patient side | FR-BKG-14 | status, person name, bookings made in it |
+| DELETE | /hw/assist-sessions/{id} | HW (own), PAT, FAD, CG (S) | FR-BKG-14 | ends the session at once; tokens of that scope stop working |
+| POST | /hw/patients | HW | FR-BKG-14, FR-ACC-01, FR-ACC-06 | register a new patient: name, birth date, sex, area, phone, language. If the phone is NEW: a `sign_up` code goes to it, the patient reads it back and ticks the two sign-up consents on the HW screen with the texts shown in their language (the patient's own act, stored with `device_session_id` of the HW and context `signup`); the patient sets the PIN on their own phone later or by a PIN-reset code. If the phone ALREADY has an account (for example a family member's phone, RT-43): no new login is made; the phone owner gets a code and, on read-back, the person is added as a dependant or adult member of the owner's family (no "number in use" dead end). Returns an open assist session (`opened_by` = `registered_here`); IDEM |
+| POST | /hw/assist-sessions/{id}/consult-consent | HW | FR-ACC-07, FR-BKG-14 | RT-40: the per-consult consent for an assisted consult needs proof from the patient: a `consent_proof` code sent to the patient's phone and read back now; stored as a `consent_records` row with context `consult`, method `patient_otp`, `proof_ref` = the code row, and `given_by_user_id` = the patient's own user (or guardian), the HW in `audit_logs`. Without a phone at hand the doctor records spoken consent at call start instead (M05 `/consults/{id}/spoken-consent`); IDEM |
+
 ### M05 Calls
 | Method | Path | Roles | FR | Notes |
 |---|---|---|---|---|
-| GET | /consults/{id} | participants, SUP (list fields) | FR-CALL-01, FR-DOC-07 | state, doctor identity, consult type, call mode, indicator switch |
-| POST | /consults/{id}/consent | PAT, FAD (guardian), HW (records) | FR-ACC-07 | explicit per-consult consent; IDEM |
-| POST | /consults/{id}/join-token | PAT, FAD, CG (S), HW (S), DOC (S), DUT (S), invited user | FR-CALL-01, FR-CALL-02, FR-CALL-08 | 422 `consent_required` without the consent row; returns LiveKit URL + token (section 4); 503 `call_service_unavailable` keeps the slot |
+| GET | /consults/{id} | participants, SUP (list fields) | FR-CALL-01, FR-DOC-07, FR-CALL-12 | state, doctor identity, consult type, call mode, indicator switch, `consent_state` (`given`, `pending_spoken`), `recording_notice: true` (the "this call is recorded" note shown at call start to everyone, independent of the AI chip, RT-13) |
+| POST | /consults/{id}/consent | PAT, FAD (guardian), CG (S: caregiver link with scope `consult_on_behalf`, lead RT-03) | FR-ACC-07 | explicit per-consult consent; body `method` = `in_app_tick` (the patient or guardian) or `caregiver_on_behalf`; stored in `consent_records` (context `consult`) with `given_by_user_id` = who tapped; HW uses `/hw/assist-sessions/{id}/consult-consent`; IDEM |
+| POST | /consults/{id}/spoken-consent | DOC (S), DUT (S) | FR-ACC-07, FR-CALL-11 | lead RT-03: for a consult in `consent_state = pending_spoken` the doctor asks the patient aloud at call start and taps "patient agreed" (or "patient refused"). Two steps, because 02 needs the place in the recording: (1) body `step: agreed` starts the recorder only (no AI listener, the consult stays `waiting`); (2) the doctor asks once more on the recording ("recording has started, do you agree?") and sends `step: confirmed`: the server writes the `consent_records` row (context `consult`, method `doctor_verbal`, `recording_offset_ms`, `given_by_user_id` = the patient's own user, the doctor in `audit_logs`), sets `consults.consent_record_id`, moves the consult to `in_progress` and only then starts the AI listener. No `confirmed` within 2 minutes of `agreed`, or `step: refused` at either point: the recorder stops, the recorded part is deleted, no AI; the doctor ends the call; the consult is cancelled with a full refund (refund reason `consent_refused`, value to add in 02 `refunds.reason_code`); IDEM |
+| POST | /consults/{id}/join-token | PAT, FAD, CG (S: scope `consults`), HW (S: active assist session), DOC (S), DUT (S), invited user | FR-CALL-01, FR-CALL-02, FR-CALL-08, FR-ACC-07 | Issued when the consult has a consent row (`in_app_tick` by the patient or guardian, `caregiver_on_behalf` by a caregiver with scope `consult_on_behalf`, or `patient_otp` in an assisted consult). Otherwise issued in `pending_spoken` mode ONLY when the booking was made by a caregiver, a health worker or an acting-for adult; in that mode recording and the AI listener stay off until `/spoken-consent` says agreed. Any other case: 422 `consent_required`. Doctor tokens also need the doctor's onboarding consent (422 `doctor_consent_required`, RT-13). Invited users must have accepted the call terms (see `/consult-invitations/accept`). Returns LiveKit URL + token (section 4); 503 `call_service_unavailable` keeps the slot |
 | POST | /consults/{id}/ring | DOC (S), DUT (S) | FR-CALL-05 | pushes the incoming-call notice to the patient's devices (section 6) |
 | POST | /consults/{id}/ring/decline | patient side | FR-CALL-05 | patient declines; doctor sees it |
 | POST | /consults/{id}/invitations | PAT, FAD | FR-CALL-08 | invite a REGISTERED user by phone; returns a 6-digit join code |
-| POST | /consult-invitations/accept | ANY patient-side | FR-CALL-08 | code + sign-in; no link guests |
+| POST | /consult-invitations/accept | ANY patient-side | FR-CALL-08, FR-ACC-07 | code + sign-in; no link guests; the invitee ticks the call terms in their own words (this call is recorded and an AI assistant listens for the doctor; text version from `consent_documents`, context `consult`, target = this consult) before a join token is issued (lead RT-13) |
 | GET | /consults/{id}/messages | participants | FR-CALL-07 | in-call chat; PAG |
 | POST | /consults/{id}/messages | participants | FR-CALL-07 | client message id for de-duplication |
 | POST | /consults/{id}/files | participants | FR-CALL-06 | upload slot; also stored to the vault |
 | GET | /consults/{id}/files/{file_id} | participants | FR-CALL-06 | signed URL |
-| PUT | /consults/{id}/checklist | DOC (S), DUT (S) | FR-CALL-11 | name+degree said, age + identity confirmed, adult present for a child |
+| PUT | /consults/{id}/checklist | DOC (S), DUT (S) | FR-CALL-11 | name+degree said, age + identity confirmed, adult present for a child (the three `item_key` values of 02); consent is not a checklist item: the screen shows it from `consults.consent_record_id` |
+| POST | /consults/{id}/end-call | DOC (S), DUT (S), patient side (leave) | FR-CALL-11, FR-CALL-04 | ends the call (closes the LiveKit room server-side for the doctor; patient side just leaves). ALWAYS allowed, never blocked by the checklist (RT-24); closing the consult is the separate `/consults/{id}/close` |
 | POST | /consults/{id}/drop-outcome | DOC (S), DUT (S) | FR-CALL-04 | `enough_service` yes/no + note; "no" opens call-back or refund by settings |
 | POST | /consults/{id}/call-back | DOC (S), DUT (S) | FR-CALL-04 | within the hold time; rings again |
 | POST | /consults/{id}/quality-samples | participants (app) | FR-CALL-10 | batch of client stats (bitrate, packet loss, mode switches) |
-| GET | /consults/{id}/recording | PAT, and every FAD who manages the dependant (replay window, G15), DOC (S), DUT (S), ML/ADM/OPS/SUP (R) | FR-CALL-09 | STEP; `reason` required for staff; returns HLS URL valid 5 min; logged |
+| GET | /consults/{id}/recording | PAT, and every FAD who manages the dependant (replay window, G15), DOC (S), DUT (S), ML (R), ADM (R), OPS (R*), SUP (R*) | FR-CALL-09 | STEP; `purpose` + `reason` required for staff; returns HLS URL valid 5 min; logged in `recording_access_logs`. Staff purposes (RT-41): ML and ADM `quality_review` (consult in the quality sample), `complaint` or `incident` linked to this consult; OPS only `complaint` or `request_delivery`, AUDIO ONLY; SUP only `incident` on own shift, AUDIO ONLY. Video for OPS or SUP only through an approved recording request (second person: ML or ADM). Any other staff call = 404 |
 | GET | /admin/consults/{id}/call-quality | OPS, ADM | FR-CALL-10 | per-consult line |
 | GET | /admin/consults | OPS, ADM, SUP (shift) | FR-ADM-01, FR-CALL-10 | PAG; list fields only |
 | POST | /webhooks/livekit | LiveKit server | FR-CALL-01, FR-CALL-04, FR-CALL-09, FR-CALL-10 | signed JWT + body SHA-256 (section 3.2) |
@@ -260,14 +278,14 @@ Not HTTP: audio fallback on a weak network and reconnect (FR-CALL-03, FR-CALL-04
 | GET | /prescriptions/{id} | PAT, FAD, CG (S), HW (S), DOC (S), PU (pharmacy, sent), ML (R) | FR-RX-01, FR-BKG-13 | |
 | GET | /prescriptions/{id}/versions | owner side, DOC (S), ML (R) | FR-RX-08 | all versions with reasons |
 | GET | /prescriptions/{id}/pdf | owner side, DOC (S), PU (sent) | FR-RX-07, FR-RX-14 | signed URL; A4 default (setting), only filled sections |
-| GET | /verify/prescriptions/{code} | PUBLIC | FR-RX-06 | valid / amended / cancelled / not found + doctor name, BMDC no., date, patient initials + age band; no medicines; RL `public` 30/min |
+| GET | /verify/prescriptions/{code} | PUBLIC | FR-RX-06 | valid / amended / cancelled / not found + doctor name, BMDC no., date, patient initials + age band; no medicines; RL `qr_verify` 30/min |
 | POST | /prescriptions/{id}/pharmacy-send | PAT, FAD, CG (S) | FR-RX-13, FR-SVC-03, BR-05 | pharmacy of the patient's choice + consent tap; IDEM |
 | GET | /medicines | DOC, DUT, ML, ADM | FR-RX-04 | `q` search brand + generic; returns list tag (O/A/B-1/B-2/blocked) of the active rule set; PAG |
 | GET | /medicines/{id} | DOC, DUT, ML, ADM | FR-RX-04 | |
 | POST | /admin/medicine-imports | ML | FR-RX-04, FR-ADM-03 | file import replaces the sample list (P19); IDEM |
 | GET | /admin/medicine-rule-sets | ML, ADM (read) | FR-RX-03, FR-ADM-03 | versions |
 | POST | /admin/medicine-rule-sets | ML | FR-ADM-03 | new draft version |
-| POST | /admin/medicine-rule-sets/{id}/publish | ML | FR-ADM-03 | applies to new prescriptions only; STEP |
+| POST | /admin/medicine-rule-sets/{id}/publish | ML | FR-ADM-03 | applies to new prescriptions only; publisher must differ from the author; single-person publish is accepted ONLY while `SAMPLE_MODE=true`, and every such version carries the flag `single_person_sample` shown wherever the version is shown; outside sample mode 422 `second_clinician_required` (lead RT-14); STEP |
 | GET | /me/medicine-reminders | PAT, FAD, CG (S) | FR-RX-10 | from signed prescriptions; PAG |
 | PATCH | /me/medicine-reminders/{id} | PAT, FAD, CG (S) | FR-RX-10 | on/off, times |
 | POST | /consults/{id}/follow-up-reports | PAT, FAD, CG (S) | FR-RX-12 | free within `followup.report_window_days`; vault item ids |
@@ -296,12 +314,14 @@ Created by the sign action (no own endpoint): lab orders listed on the prescript
 | POST | /profiles/{id}/wellness-entries | owner side | FR-VLT-08 | weight, BP, sugar |
 | GET | /duty/critical-alerts | DUT, SUP | FR-VLT-09 | open alerts of the shift; PAG |
 | POST | /duty/critical-alerts/{id}/acknowledge | DUT, SUP | FR-VLT-09 | action taken note |
+| POST | /duty/critical-alerts/{id}/call | DUT, SUP (on the shift of the alert) | FR-VLT-09, FR-CALL-05, FR-ACC-07 | RT-25, FL-44: creates a free follow-up booking (kind `report_followup`, fee 0) and its consult assigned to the caller, then rings the patient (same as `/consults/{id}/ring`). Consent: the patient's ring screen asks the per-consult consent tick before joining; if the patient joins by a caregiver or cannot tick, the doctor uses `/consults/{id}/spoken-consent`. Returns `consult_id`; IDEM |
+| POST | /duty/critical-alerts/{id}/outcome | DUT, SUP | FR-VLT-09 | RT-25: records the follow-up result: `called_in_app` (consult id), `phoned_outside_platform` (time, number used from the profile, note), `not_reached` (attempts), `advised_emergency`, `booked_doctor` (booking id); closes the alert when the outcome is final; `not_reached` keeps it open and raises `critical_alert.escalated` to `private-ops` + `private-governance` (RT-35 escalation, rule details in 04/08) |
 
 ### M08 Payments (sandbox)
 | Method | Path | Roles | FR | Notes |
 |---|---|---|---|---|
 | POST | /checkout/quote | PAT, FAD, CG (S), HW (S) | FR-PAY-02, FR-PAY-04, FR-BNC-02, FR-BNC-04, FR-BNC-06 | server-side price lines in taka: fee, perk, coupon, tokens, wallet, total |
-| POST | /payments | PAT, FAD, CG (S), HW (S) | FR-PAY-01, FR-PAY-08 | for booking / order / package / plan; quote id; returns gateway URL; IDEM |
+| POST | /payments | PAT, FAD, CG (S), HW (S) | FR-PAY-01, FR-PAY-08 | for booking / doctor chat / order / package / plan; quote id; returns gateway URL. When wallet, perks, coupon and tokens cover the whole total, the checkout is marked `paid` (or `free`) with no gateway URL; the wallet part is a ledger movement only, never a `payments` row (RT-45). The gateway session is opened with an expiry equal to the slot hold end where the gateway supports it (build readiness checks the init field); the late-payment rule in 3.1 covers every case anyway (RT-09); IDEM |
 | GET | /payments/{id} | payer | FR-PAY-01 | status (pending, paid, failed, on_hold, refunded) |
 | GET | /me/payments | payer | FR-PAY-05 | PAG |
 | GET | /payments/{id}/receipt | payer, FIN | FR-PAY-05 | PDF signed URL |
@@ -311,23 +331,24 @@ Created by the sign action (no own endpoint): lab orders listed on the prescript
 | GET | /me/wallet/entries | PAT, FAD | FR-PAY-04 | PAG |
 | POST | /payments/{id}/refund-requests | payer, OPS (R) | FR-PAY-03 | reason; IDEM |
 | GET | /admin/refunds | FIN, ADM | FR-PAY-03 | PAG |
-| POST | /admin/refunds | FIN (R), ADM (R) | FR-PAY-03 | manual refund; two-person above threshold; IDEM |
+| POST | /admin/refunds | FIN (R), ADM (R) | FR-PAY-03 | manual refund; `amount_taka` may be partial; the total refunded on a payment is never above the amount paid (409 `refund_exceeds_paid`, checked under a row lock); each refund is its own balanced ledger entry, the doctor's share comes back by a clawback line (lead RT-01/02, posting rules in 02); two-person above threshold; IDEM |
 | POST | /admin/refunds/{id}/approve | FIN (not creator), ADM | FR-PAY-03 | sends the sandbox refund call; IDEM |
 | GET | /admin/reconciliation/runs | FIN, ADM | FR-PAY-06 | PAG |
 | POST | /admin/reconciliation/runs | FIN | FR-PAY-06 | upload gateway report; IDEM |
 | GET | /admin/reconciliation/mismatches | FIN, ADM | FR-PAY-06 | PAG |
 | PATCH | /admin/reconciliation/mismatches/{id} | FIN | FR-PAY-06 | resolve with note |
 | GET | /admin/ledger | FIN, ADM | FR-PAY-08, FR-PAY-02 | PAG; filter account, from |
-| POST | /admin/payout-runs | FIN | FR-PAY-07 | period; IDEM |
-| GET | /admin/payout-runs | FIN, ADM | FR-PAY-07 | PAG |
-| GET | /admin/payout-runs/{id} | FIN, ADM | FR-PAY-07, FR-DPT-05 | lines per doctor |
-| POST | /admin/payout-runs/{id}/approve | FIN (not creator), ADM | FR-PAY-07 | STEP; IDEM |
+| POST | /admin/payout-batches | FIN | FR-PAY-07, FR-PAY-10 | lead RT-10, ONE payout mechanism: a finance batch (stored as `payout_runs` + `payout_items`, 02) of APPROVED withdrawal requests only (body: `withdrawal_request_ids` or `all_approved`), never "pay every balance". On create, each doctor's AVAILABLE balance is re-checked under a row lock; a request now above it (a refund clawed back in between, RT-53) is left out and set back to `requested` with a note; IDEM |
+| GET | /admin/payout-batches | FIN, ADM | FR-PAY-07 | PAG |
+| GET | /admin/payout-batches/{id} | FIN, ADM | FR-PAY-07, FR-DPT-05 | one item per withdrawal request |
+| POST | /admin/payout-batches/{id}/approve | FIN (not creator), ADM | FR-PAY-07 | second person; re-checks balances again; no item to a bank account changed within `payouts.bank_change_cooloff_hours`; STEP; IDEM |
+| POST | /admin/payout-batches/{id}/mark-paid | FIN | FR-PAY-07 | per item: bank or MFS reference, or `failed` (request back to `approved`); paid items post the ledger entry; IDEM |
 | POST | /admin/wallet-adjustments | FIN (R) | FR-PAY-04, FR-BNC-06 | wallet or token balance; two-person above threshold; IDEM |
-| GET | /doctor/me/earnings | DOC | FR-DPT-05, FR-PAY-10 | available, pending, minimum withdrawal, needed_taka |
-| POST | /doctor/me/withdrawals | DOC | FR-PAY-10 | 422 `below_minimum` with `needed_taka`; IDEM |
+| GET | /doctor/me/earnings | DOC | FR-DPT-05, FR-PAY-10 | available, pending (earnings hold), negative balance being netted (if any), minimum withdrawal, needed_taka |
+| POST | /doctor/me/withdrawals | DOC | FR-PAY-10 | allowed when the AVAILABLE balance is at least `payouts.min_withdrawal_taka` (the request amount may be any amount above 0 up to the available balance); otherwise 422 `below_minimum` with `needed_taka` = minimum minus available; a zero or negative balance is never paid; one open request per doctor (409); IDEM |
 | GET | /doctor/me/withdrawals | DOC | FR-PAY-10 | PAG |
 | GET | /admin/withdrawals | FIN | FR-PAY-10 | PAG |
-| POST | /admin/withdrawals/{id}/decision | FIN | FR-PAY-10 | approve/reject; IDEM |
+| POST | /admin/withdrawals/{id}/decision | FIN | FR-PAY-10 | approve/reject; approve re-checks the available balance under a row lock; IDEM |
 | POST | /webhooks/sslcommerz/ipn | SSLCommerz | FR-PAY-01, FR-PAY-03 | section 3.1 |
 | POST | /webhooks/bkash | bKash (behind switch) | FR-PAY-09 | C priority; signed SNS-format message per bKash docs (R4 1.1); built only if their sandbox allows |
 Money model a/b (FR-PAY-02) is a setting; it changes the ledger lines written by the payment and payout actions.
@@ -355,7 +376,7 @@ Money model a/b (FR-PAY-02) is a setting; it changes the ledger lines written by
 | GET | /admin/support/threads | OPS, ADM | FR-NTF-05 | PAG |
 | GET | /admin/care-call-tasks | OPS, ADM | FR-DPT-09, FR-NTF-05 | call-back and doctor-emergency tasks; PAG |
 | PATCH | /admin/care-call-tasks/{id} | OPS | FR-DPT-09 | outcome |
-| POST | /consults/{id}/reviews | PAT, FAD (rating + comment), DOC (S) (feedback) | FR-NTF-06 | only after close; one per side; IDEM |
+| POST | /consults/{id}/reviews | PAT, FAD (rating + comment), DOC (S) (feedback) | FR-NTF-06 | only after close; one per side; the doctor's feedback is an internal note, visible to OPS and ML only after admin approval, never public (lead G13); IDEM |
 | GET | /doctors/{id}/reviews | PUBLIC | FR-NTF-06, DR-17 | approved only AND ratings switch on; else empty list |
 | GET | /admin/reviews | OPS, ADM | FR-NTF-06 | moderation queue; PAG |
 | PATCH | /admin/reviews/{id} | OPS, ADM | FR-NTF-06 | approve / reject + reason |
@@ -366,13 +387,16 @@ Helpline and hospital lists are edited through the settings endpoints (M11).
 | Method | Path | Roles | FR | Notes |
 |---|---|---|---|---|
 | GET | /doctor/me/queue | DOC | FR-DPT-01 | today, instant (if on duty), follow-ups, report follow-ups; live via channel |
-| GET | /duty/queue | DUT, SUP | FR-BKG-03, FR-DPT-01, FR-DOC-05 | instant entries of the current shift |
-| POST | /duty/queue/{entry_id}/accept | DUT | FR-BKG-03 | first wins (409 for the rest); IDEM |
-| POST | /duty/queue/{entry_id}/reassign | SUP (R) | FR-DOC-05 | to a duty doctor of the shift |
+| GET | /duty/queue | DUT (counts only), SUP (full list) | FR-BKG-03, FR-DPT-01, FR-DOC-05 | instant entries of the current shift; SUP sees name, consult type, wait, offered/assigned doctor (RL-08); a duty doctor sees counts and their own current offer, never the other patients |
+| POST | /duty/status | DUT | FR-BKG-03, FR-DOC-05 | `available`, `busy`, `break`; the server offers only to doctors who are `available` and not in a live consult |
+| GET | /duty/offers/current | DUT | FR-BKG-03 | the one open offer for this doctor (entry id, consult type, wait, `offer_expires_at`), or none |
+| POST | /duty/offers/{entry_id}/accept | DUT (only the doctor the entry is offered to) | FR-BKG-03 | lead RT-06, ONE model: the server offers each waiting entry to ONE free duty doctor at a time for `queue.instant.accept_seconds`, then the next (`declined_doctor_ids` are skipped). Accept = assigned; consult opens; patient gets doctor name + BMDC no. 409 `offer_expired` after the timer or if the offer moved. No broadcast, no "first wins"; IDEM |
+| POST | /duty/offers/{entry_id}/decline | DUT (the offered doctor) | FR-BKG-03 | moves the offer to the next free doctor at once |
+| POST | /duty/queue/{entry_id}/reassign | SUP (R) | FR-DOC-05 | manual assign to a free duty doctor of the shift (supervisor only; the server's offer for that entry is withdrawn first) |
 | GET | /doctor/consults/{id}/patient-history | DOC (S), DUT (S) | FR-DPT-02 | only what RL-01/02 allow |
 | PATCH | /consults/{id}/notes | DOC (S), DUT (S) | FR-DPT-03, FR-AID-04, FR-AID-07 | SOAP note; ETAG; diff vs AI draft stored |
-| POST | /consults/{id}/close | DOC (S), DUT (S) | FR-DPT-03, FR-CALL-11 | needs checklist + (signed prescription or `no_prescription` reason) |
-| POST | /consults/{id}/doctor-action | DOC (S), DUT (S), SUP (R) | FR-DPT-09 | `cancel`, `pass` (to doctor_id), `reschedule` (slot); reason; notifies patient + creates care-call task; IDEM |
+| POST | /consults/{id}/close | DOC (S), DUT (S) | FR-DPT-03, FR-CALL-11 | needs the checklist done + (signed prescription or `no_prescription` reason), OR an `unable_to_complete` reason (dropped, abusive or emergency call; RT-24) |
+| POST | /consults/{id}/doctor-action | DOC (S), DUT (S), SUP (R) | FR-DPT-09 | `cancel`, `pass` (body `slot_id` = a FREE slot of the target doctor at the same time; booked through the same slot constraint as `/bookings`, 409 `slot_taken`; the picker lists only doctors with such a slot, RT-26), `reschedule` (slot); reason; notifies patient + creates care-call task; IDEM |
 | GET | /doctor/me/templates | DOC | FR-DPT-04 | PAG |
 | POST | /doctor/me/templates | DOC | FR-DPT-04 | prescription / advice / favourite medicine |
 | PATCH | /doctor/me/templates/{id} | DOC | FR-DPT-04 | |
@@ -381,6 +405,7 @@ Helpline and hospital lists are edited through the settings endpoints (M11).
 | GET | /admin/doctors/{id}/performance | ML, ADM, APR | FR-DPT-06 | aggregate |
 | GET | /doctor/chat-inbox | DOC (S), DUT (S) | FR-DPT-07, FR-AIP-06 | doctor-reviewed chats routed to the doctor or the duty queue; PAG |
 | GET | /doctor/chat-inbox/{case_id} | DOC (S), DUT (S) | FR-DPT-07 | conversation + AI summary |
+| POST | /doctor/chat-inbox/{case_id}/claim | DUT (S), SUP (R, body `release: true`) | FR-DPT-07, FR-AIP-06 | a duty-queue chat case is answered by one doctor: claim locks it to the caller (409 `already_claimed`); a claim is released when the claiming doctor's shift ends, or by the supervisor with a reason |
 | POST | /doctor/chat-inbox/{case_id}/reply | DOC (S), DUT (S) | FR-DPT-07, FR-AIP-06 | reply shows doctor name + BMDC no.; IDEM |
 | GET | /doctor/me/payouts | DOC | FR-DPT-05 | PAG |
 Phone browser use of queue, chat and sign (FR-DPT-08) uses the same endpoints through the console.
@@ -395,7 +420,7 @@ Phone browser use of queue, chat and sign (FR-DPT-08) uses the same endpoints th
 | POST | /admin/brand/logo | ADM | FR-ADM-09 | upload slot |
 | GET | /admin/danger-sign-sets | ML, ADM (read) | FR-ADM-03, BR-10 | versions |
 | POST | /admin/danger-sign-sets | ML | FR-ADM-03 | new draft (Bangla, Banglish, English phrases + check questions) |
-| POST | /admin/danger-sign-sets/{id}/publish | ML | FR-ADM-03 | STEP |
+| POST | /admin/danger-sign-sets/{id}/publish | ML | FR-ADM-03 | same publish rule as medicine rule sets (lead RT-14); STEP |
 | GET | /admin/coverage-areas | OPS, ADM | FR-ADM-04, BR-14 | tree division > district > upazila |
 | PUT | /admin/coverage-areas | OPS, ADM | FR-ADM-04 | ETAG |
 | POST | /recording-requests | PAT, FAD | FR-ADM-05 | for a consult older than the replay window |
@@ -427,9 +452,11 @@ Phone browser use of queue, chat and sign (FR-DPT-08) uses the same endpoints th
 | GET | /consults/{id}/ai/diff | DOC (S), ML | FR-AID-07 | accepted / edited / removed / added per item |
 | POST | /helper/conversations | PAT, FAD, CG (S) | FR-AIP-01 | profile context id (which person) |
 | GET | /helper/conversations/{id} | owner | FR-AIP-01 | messages with AI label and triage level |
-| POST | /helper/conversations/{id}/messages | owner | FR-AIP-01, FR-AIP-02, FR-AIP-03, FR-AIP-04, FR-AIP-05 | danger first; RL `ai-helper`; 503 `ai_unavailable` shows doctor + emergency links |
+| POST | /helper/conversations/{id}/messages | owner | FR-AIP-01, FR-AIP-02, FR-AIP-03, FR-AIP-04, FR-AIP-05 | danger first; RL `ai_helper`; 503 `ai_unavailable` shows doctor + emergency links |
 | GET | /helper/doctor-finder | owner | FR-AIP-02 | open criteria only (speciality, language, sex, fee, availability); never ranking by "better" |
-| POST | /helper/conversations/{id}/send-to-doctor | owner | FR-AIP-06 | creates a doctor-reviewed chat case; IDEM |
+| POST | /helper/conversations/{id}/send-to-doctor | owner | FR-AIP-06 | creates the `doctor_chats` case. Fee from `doctor_chat.fee_taka` (lead G6) is snapshotted on the case: fee 0 (or a report follow-up inside the free window) = status `waiting` at once; fee above 0 = status `awaiting_payment`, the response carries the quote and the case id, and the case reaches no doctor until paid (RT-47). A danger-level conversation is never held for payment: it goes to the duty queue free; IDEM |
+| POST | /doctor-chats/{id}/checkout | owner | FR-AIP-06, FR-PAY-01, FR-PAY-02 | RT-47 pay step: only for a case in `awaiting_payment`; creates the checkout (purpose `doctor_chat`, purpose id = the case) with the server-side quote and returns the gateway URL (or `paid` at once when wallet, perks or tokens cover it). The paid IPN moves the case to `waiting` and sets `checkout_id`; an unpaid case becomes `expired` when its checkout expires; IDEM |
+| PUT | /profiles/{id}/ai-listening | PAT, FAD (guardian) | FR-ACC-15, FR-AIP-07, FR-AID-02 | lead RT-42 (flag for Joy, D1 is locked): `enabled: false` withdraws AI listening ALONE for that person and keeps the service. Writes a `consent_records` row (`withdrawn`, consent key `ai_listening`, split out of the tick-1 bundle as its own purpose, value to add in 02). Effect on that person's later consults: no AI listener, no live transcript, no after-call drafts, no brief from the model; recording and everything else go on. `enabled: true` gives it back. Shown to the doctor as "AI off for this patient" |
 | GET | /admin/ai/switches | ADM, ML | FR-AIP-07, FR-AID-03, FR-AID-08 | per capability on/off + vendor |
 | PATCH | /admin/ai/switches/{capability} | ADM (all), ML (clinical) | FR-AIP-07, FR-AID-08 | audit |
 | GET | /admin/ai/usage | ADM, ML, FIN (cost) | FR-AID-08 | jobs, seconds, tokens, cost; PAG |
@@ -452,7 +479,7 @@ The AI service's own API is in `07-ai.md` section 3.
 | GET | /pharmacy-orders/{id} | owner side, PU (S) | FR-SVC-03 | |
 | POST | /care-orders | PAT, FAD, CG (S) | FR-SVC-04 | nursing / physio; IDEM |
 | POST | /orders/{type}/{id}/cancel | owner side, OPS (R) | FR-SVC-10 | type = lab, pharmacy, care, clinic |
-| GET | /partner/orders | PU | FR-SVC-09, FR-SVC-10 | own partner only; PAG |
+| GET | /partner/orders | PU | FR-SVC-09, FR-SVC-10 | own partner only; PAG; the partner portal is a menu of the admin web (lead G9), session cookie |
 | GET | /partner/orders/{id} | PU | FR-SVC-09 | minimum fields (03 section 9.4) |
 | PATCH | /partner/orders/{id}/status | PU | FR-SVC-10 | accepted, collected, delivered, reported, cancelled |
 | POST | /partner/orders/{id}/reports | PU (lab) | FR-SVC-02 | upload slot; lands in the patient vault marked "from partner" |
@@ -502,7 +529,7 @@ The website journey (FR-WEB-04) uses the same booking, call and payment endpoint
 
 ### Endpoint count
 Counted by script on this file (rows that start with an HTTP method in the module tables).
-- Total endpoints: **343** (incl. 4 webhooks / inbound integrations and 3 internal AI callbacks; counted 5 Dec).
+- Total endpoints: **365** (incl. 4 webhooks / inbound integrations and 3 internal AI callbacks; recounted 5 Dec after red-team round 2: +23 = health worker 8, offers and duty status 4, critical-alert call and outcome 2, spoken consent, end call, doctor consents 2, sample-data status, chat claim, AI listening, payout batch mark paid, doctor chat pay step; -1 broadcast accept).
 
 ## 3. Webhooks
 
@@ -510,6 +537,11 @@ Counted by script on this file (rows that start with an HTTP method in the modul
 Checked 5 Dec (context7 `/websites/developer_sslcommerz_doc_v4`).
 - `POST /webhooks/sslcommerz/ipn`, form-encoded. Fields used: `status` (VALID / FAILED / CANCELLED / EXPIRED / UNATTEMPTED), `tran_id`, `val_id`, `amount`, `currency`, `currency_type`, `currency_amount`, `store_amount`, `bank_tran_id`, `card_type`, `value_a..d`, `verify_sign`, `verify_key`, `risk_level`, `risk_title`.
 - Handling: (1) store the raw notice (encrypted) with receipt time; (2) look up our payment by `tran_id` (we set it, random, unique); unknown = log + 200; (3) if `status = VALID`, call the Order Validation API `GET validator/api/validationserverAPI.php?val_id=...&store_id=...&store_passwd=...&format=json` (sandbox host now; credentials from `.env`); (4) accept only if the response status is VALID or VALIDATED and `tran_id`, amount (as integer taka) and currency equal our row; (5) `risk_level = 1` sets the payment to `on_hold` for FIN review; (6) mark paid, write ledger lines, confirm the booking, all in one DB transaction; (7) a second notice for the same `tran_id` is a no-op; (8) answer 200 quickly; heavy work goes to the queue.
+- Late payment (lead RT-09). A VALID, validated payment can arrive after the slot hold ended (`booking.hold_minutes`; slow MFS code, gateway retry, late IPN) and after `ReleaseExpiredSlotHoldsJob` freed the slot. In the same DB transaction as step (6), with the slot row locked:
+  1. Scheduled booking: if the slot is still free and its start is still in the future, the booking re-takes it and is confirmed as normal.
+  2. If the slot was taken by someone else or the start has passed: the payment is still recorded as paid (money truth), and an AUTOMATIC FULL refund is created at once (reason `hold_expired_paid`, destination original method; value to add to `refunds.reason_code` in 02); the patient gets a push + notification "your payment arrived after the time was released; full refund started", with a one-tap rebook link that opens the same doctor's next free slots (`rebook` deep link carrying the booking id; a new booking and a new payment, nothing is moved silently).
+  3. Instant booking: the entry joins the queue if a duty shift for that speciality is still open; otherwise the same automatic full refund.
+  4. Never a paid booking without a slot, never two bookings on one slot (the slot constraint in 02 is the last guard).
 - `verify_sign` / `verify_key` are checked as an extra step using the method of the official SSLCommerz library (the docs list the fields but the exact hashing rule was not in the pages read; build readiness confirms). The validation API call is the binding check.
 - Optional IP allowlist for the gateway's notifier addresses (setting `payments.sslcommerz_ipn_ips`, empty = off).
 - Refunds: the refund API (initiate + status) is called from the approve action; it requires our public IP to be registered with SSLCommerz on live (A2 tech fact-check 9). Refund status is polled by a job until final.
@@ -531,26 +563,30 @@ Checked 5 Dec (LiveKit docs via context7 `/websites/livekit_io`).
 Checked 5 Dec: grants `roomJoin`, `room`, `canPublish`, `canSubscribe`, `canPublishData`, `canPublishSources`, `hidden`, `recorder`; "Omitted permissions are granted" for `canPublish`, `canSubscribe`, `canPublishData`, so every token sets them explicitly.
 | Identity | Grants |
 |---|---|
-| Patient / family adult / caregiver / health worker / invited user | `roomJoin=true`, `room=<consult_id>`, `canSubscribe=true`, `canPublish=true`, `canPublishData=true` (in-call signalling only; chat goes through the API), `canPublishSources=[camera, microphone]` for video, `[microphone]` for audio consults, `canUpdateOwnMetadata=false` |
+| Patient / family adult / caregiver / health worker / invited user | `roomJoin=true`, `room=<consult_id>`, `canSubscribe=true`, `canPublish=true`, `canPublishData=true` (in-call signalling only; chat goes through the API; no client, the doctor's included, ever trusts a data message for call state, consent or roles: those come from the API and `private-consults.{consult_id}`), `canPublishSources=[camera, microphone]` for video, `[microphone]` for audio consults, `canUpdateOwnMetadata=false` |
 | Doctor | same as patient + metadata name, BMDC no. shown in the call header (FR-DOC-07) |
-| AI listener (server agent) | `roomJoin=true`, `hidden=true`, `canSubscribe=true`, `canPublish=false`, `canPublishData=false` |
-| Recorder (egress) | started server-side with `roomRecord` on a server token; recorder identity `recorder=true`, `hidden=true` |
+| AI listener (server agent) | `roomJoin=true`, `hidden=true`, `canSubscribe=true`, `canPublish=false`, `canPublishData=false`. Minted only when the consult has a consent row, the doctor has the onboarding consent, `doctor.live_transcript` is on, and the patient has not withdrawn AI listening (RT-42) |
+| Recorder (egress) | started server-side with `roomRecord` on a server token; recorder identity `recorder=true`, `hidden=true`. Started only when the consult has a consent row; in `pending_spoken` mode it starts right after `/spoken-consent` says agreed (RT-03) |
 - Identity = user public id + device id; name = display name. TTL `calls.token_minutes` (default 10). A new token per join; tokens are never cached by the app between consults.
 - Room created server-side when the consult opens (empty timeout = `calls.room_empty_seconds`); E2EE is not used in this build because the AI listener and recorder must read the media (LiveKit agents can join E2EE rooms only when given the key, R2 B1); media is DTLS-SRTP encrypted in transit and the server is ours.
 
 ## 5. Realtime events (Laravel Reverb)
 Channel authorisation goes through Laravel's broadcast auth endpoint; for the apps it is routed through the API group with `auth:sanctum` (checked 5 Dec, Laravel 13.x docs: `withBroadcasting(..., ['prefix' => 'api', 'middleware' => ['api', 'auth:sanctum']])`). Presence channels return user data instead of `true` (checked 5 Dec). Every callback uses the same policies as the API.
+This is THE single channel list (red-team RT-15). `01-architecture.md` section 8, `04-flows.md`, `06-screens.md` and `07-ai.md` point here and use these names; a test fails if a `Broadcast::channel` route or a broadcast event is not in this table. Naming rule: `private-<table name in plural>.{id}` (02 is the table authority), dotted `resource.event` names.
 | Channel | Who may listen | Events (payload, ids only unless stated) |
 |---|---|---|
-| `private-users.{user_id}` | that user | `notification.created` {id, type, title_key}; `session.revoked` {device_id}; `consent.required` {version} |
-| `private-consults.{consult_id}` | participants of the consult | `consult.state_changed` {state, at}; `consult.doctor_ready` {doctor_id}; `consult.message_created` {message_id}; `consult.file_shared` {file_id}; `consult.ring` / `consult.ring_declined`; `consult.closed` |
+| `private-users.{user_id}` | that user | `notification.created` {id, type, title_key}; `session.revoked` {device_session_id}; `consent.required` {version}; `assist_session.opened` / `assist_session.closed` {assist_session_id} |
+| `private-bookings.{booking_id}` | the patient side of the booking (the person, acting adults, caregiver with scope `bookings`, the HW of the active assist session) | `booking.status_changed` {status}; `queue.position` {position, wait_minutes}; `queue.assigned` {doctor_id, name, bmdc_no, consult_id}; `queue.timed_out` {refund_id} |
+| `private-consults.{consult_id}` | participants of the consult | `consult.state_changed` {state, at}; `consult.consent_state` {consent_state}; `consult.doctor_ready` {doctor_id}; `consult.message_created` {message_id}; `consult.file_shared` {file_id}; `consult.ring` / `consult.ring_declined`; `consult.recording_started`; `consult.closed` |
 | `private-consults.{consult_id}.doctor` | the consult's doctor (DOC/DUT) only | `ai.transcript_lines` {lines: [{id, speaker, text, at}]} (health data, doctor only); `ai.prompt` {id, kind, text}; `ai.drafts_ready` {draft_ids}; `ai.status` {status} |
-| `private-instant-queue-entries.{entry_id}` | the patient side of that entry | `queue.position` {position, wait_minutes}; `queue.assigned` {doctor_id, name, bmdc_no, consult_id} |
-| `presence-duty.{shift_id}` | duty doctors and the supervisor of the shift | presence (name, status); `queue.entry_added` {entry_id, consult_type, wait}; `queue.entry_taken` {entry_id, doctor_id}; `alert.critical_value` {alert_id}; `chat_case.added` {case_id} |
-| `private-doctors.{doctor_id}` | that doctor | `queue.updated` {counts}; `booking.changed` {booking_id}; `chat_case.assigned` {case_id} |
+| `private-doctors.{doctor_id}` | that doctor | `queue.offer` {entry_id, consult_type, wait_minutes, offer_expires_at} (the ONLY way an instant patient reaches a doctor, RT-06); `queue.offer_withdrawn` {entry_id, reason}; `queue.updated` {counts}; `booking.changed` {booking_id}; `booking.passed_in` {booking_id}; `chat_case.assigned` {case_id} |
+| `presence-duty-shifts.{duty_shift_id}` | duty doctors and the supervisor of the shift | presence (name, duty status); `queue.counts` {waiting, offered, longest_wait_minutes} (no patient data); `alert.critical_value` {alert_id}; `chat_case.added` {case_id}; `chat_case.claimed` {case_id, doctor_id} |
+| `private-ai-chat-sessions.{session_id}` | the user who owns the helper conversation | `ai.reply_ready` {message_id}; `ai.triage_danger` {danger_check_id} (the app shows the emergency screen first) |
 | `private-partners.{partner_id}` | users of that partner | `order.created` / `order.updated` {order_id, status} |
-| `private-ops` | OPS, ADM | `complaint.created`, `care_call_task.created`, `recording_request.created`, `fraud_signal.created` {id} |
-| `private-finance` | FIN, ADM | `payment.on_hold`, `withdrawal.requested`, `reconciliation.mismatch` {id} |
+| `private-ops` | OPS, ADM | `complaint.created`, `care_call_task.created`, `recording_request.created`, `fraud_signal.created`, `phone_change_request.created`, `data_rights_request.created`, `critical_alert.escalated` {id} |
+| `private-finance` | FIN, ADM | `payment.on_hold`, `payment.late_refunded`, `withdrawal.requested`, `reconciliation.mismatch` {id} |
+| `private-governance` | ML, ADM | `emergency_access.opened` {id, actor_id, actor_role, person_id, context_type} (instant alert, RT-04); `critical_alert.escalated` {id}; `incident.created` {id}; `rule_set.published` {id, kind, single_person_sample} |
+Old names that must not be used (from 01 and earlier drafts): `private-user.`, `private-booking.`, `private-consult.`, `private-doctor.`, `private-shift.`, `presence-duty.`, `private-partner.`, `private-staff.{queue}`, `private-ai-chat.`, `private-instant-queue-entries.`, and the events `chat.message`, `queue.entry_added`, `queue.entry_taken`.
 Rules: payloads carry ids and statuses; the client fetches details through the API (which re-checks access). The only exception is the doctor-only AI channel, where live transcript lines are sent because a fetch per line is too slow. No event goes to public channels. Reverb tuning past about 1,000 connections (A2 tech fact-check 7) is a build-readiness item.
 
 ## 6. Push notifications (FR-NTF-01, FR-CALL-05, FR-BKG-06)
@@ -569,7 +605,7 @@ Content rule for every channel: no clinical content in the title or body (no dia
 | `report_ready`, `order_status` | FCM notification, normal | APNs alert | `{type, order_id}` |
 | `payment_status`, `refund_status` | FCM notification, normal | APNs alert | `{type, payment_id}` |
 | `new_device_sign_in`, `security_notice` | FCM notification, high | APNs alert | `{type}` |
-| `doctor_queue` (doctor app) | FCM notification, high (channel `duty`) | APNs alert, time-sensitive | `{type, entry_id}` |
+| `instant_offer` (doctor app, to the ONE offered doctor) | FCM data message, high; the doctor app is a calling app, so it shows a full-screen-intent ring on channel `calls` (answer = accept, decline = decline) | PushKit VoIP push reported to CallKit as an incoming call (answer = `/duty/offers/{entry_id}/accept`, decline = decline); a withdrawn or expired offer ends the CallKit call at once. Every VoIP push is a real call, so it always reaches CallKit (RT-37, checked via Apple forums 5 Dec, to re-read in build readiness) | `{type, entry_id, expires_at}` |
 | `critical_value_alert` (duty) | FCM notification, high | APNs alert, time-sensitive | `{type, alert_id}` |
 | `chat_reply` (doctor replied) | FCM notification, normal | APNs alert | `{type, case_id}` |
 
@@ -585,6 +621,8 @@ Design:
 4. Both: if no answer within the ring time, `call_missed` push + an SMS log entry "Your doctor is calling, open the app" (SMS gateway later) and the doctor sees "not answered" with call-back options (FR-CALL-04 rules).
 5. The LiveKit Flutter SDK does not provide CallKit or the Android call service; this is app-side work (A2 tech fact-check 4). The package choice is a build-readiness item.
 6. Every app open fetches state from the server, so a lost push never loses the consult (R4 mitigation 7).
+7. Phones that kill or never get pushes (RT-38, likely): Xiaomi, Oppo, Vivo, Realme and Tecno battery rules can stop background apps; Huawei phones without Google services get no FCM at all. Design: (a) a first-run "allow background and autostart" screen with per-maker steps (screens owner A3); (b) the app detects missing Google services and tells the user that calls ring only while the app is open, and the server then sends the SMS-log fallback at once instead of after the ring time; (c) on-duty doctors keep the doctor app open with a live socket on `private-doctors.{doctor_id}` as the primary path, push as the second; (d) the build-readiness ringing spike runs on at least 3 Android makers + 1 iPhone.
+8. Medicine reminders are local notifications at times the user set; they are not silenced by `notifications.quiet_hours` (RT-36; the setting text is owned by 08).
 
 ## 7. FR coverage notes
 Every FR id appears in at least one endpoint row above, or in a "Not HTTP" note with the reason (cross-cutting rules, scheduled jobs, client-only behaviour). The lead's trace script can grep `FR-[A-Z]+-[0-9]+` in this file against requirements.md.

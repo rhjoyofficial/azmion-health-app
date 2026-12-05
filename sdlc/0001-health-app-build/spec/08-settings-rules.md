@@ -64,6 +64,7 @@ sequenceDiagram
 | `lang.staff_default` | enum | en | bn, en | G | ADM | now | yes | DR-22 |
 | `lang.enabled` | text_list | [bn, en] | subset of {bn, en}, at least one | G | ADM | now | yes | catalogue "languages" |
 | `lang.digits` | enum | latin | latin, bangla | G | ADM | now | yes | DR-15, BR-12 |
+| `system.sample_mode` | bool | true | true; false only when every active rule set has `sample_mode` = false (published by a named medical lead and reviewed by a different user) and no `is_sample` doctor is bookable | G | ADM (step-up) | now | yes | FR-FND-11, lead RT-07 (seed and reset commands refuse when false), RT-14 |
 
 ### 2.2 Coverage and consult catalogue (BR-14, FR-ADM-04, FR-DOC-06)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
@@ -81,6 +82,8 @@ Coverage areas themselves are data: `areas.in_coverage` (02 M11), edited on the 
 | `doctor_chat.fee_taka` | money_taka | 0 | 0 to 5000 | G, S | ADM | new | yes | lead G6 (doctor-reviewed chat; 0 = free) |
 | `money.two_person_threshold_taka` | money_taka | 2000 | 0 to 1000000 | G | ADM | now | yes | 03 Gap G-12 (refunds and adjustments above it need a second FIN or ADM) |
 | `payments.sslcommerz_ipn_ips` | text_list | [] (empty = check off) | IPv4 or CIDR | G | ADM | now | yes | 03 section 10 |
+| `payments.discount_borne_by` | enum | platform | platform, shared | G | ADM | new | yes | RT-29 (platform = doctor share on the list fee; shared = on the fee after discounts; 02 posting rule 3) |
+| `payments.gateway_fee_on_refund` | enum | platform_bears | platform_bears | G | ADM | new | yes | RT-28 (only value today; kept as a setting so the company can choose later without code) |
 Consult fees per speciality, booking kind, mode and (optionally) doctor are data: `fee_schedules` (02 M08), each row with `valid_from` and `valid_to`, so a fee change is a new row, never an edit. The fee and the platform share are copied onto the checkout at creation.
 
 ### 2.4 Refunds and no-shows (BR-08, FR-BKG-05, FR-CALL-04, DR-07, lead G5)
@@ -96,7 +99,7 @@ Consult fees per speciality, booking kind, mode and (optionally) doctor are data
 | `noshow.doctor_grace_minutes` | int | 5 | 0 to 30 | G, S | ADM | new | yes | catalogue "no-show rules" |
 | `noshow.patient_fee_kept_bp` | bp | 10000 | 0 to 10000 | G, S | ADM | new | yes | share kept when the patient does not join |
 | `noshow.doctor_flag_after_count` | int | 3 | 1 to 20 | G | ADM | now | yes | doctor no-shows in 30 days before operations is alerted |
-Refund amounts are computed in whole taka by the shared money helper (round half up, BR-11). Every refund is a ledger movement (02 M08).
+Refund amounts are computed in whole taka by the shared money helper (round half up, BR-11). A refund share (bp) is applied as a fraction of the whole checkout: the cash part goes back first, then the wallet part; the coupon and token parts are released in the same fraction; the doctor share is clawed back in the same fraction and may leave the doctor's available balance negative, which is netted against later earnings (lead RT-02). Every refund is a NEW balanced ledger entry, never a reversal (02 M08 posting rule 7). The gateway fee is not recovered (`payments.gateway_fee_on_refund`). A payment that arrives after the slot hold expired re-takes the slot if it is still free; otherwise it is refunded in full (reason `hold_expired_paid`) and the patient gets a one-tap rebook (lead RT-09).
 
 ### 2.5 Booking, queue and follow-up (FR-BKG-02..05, FR-BKG-03, FR-RX-12, lead G5, G7)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
@@ -108,7 +111,7 @@ Refund amounts are computed in whole taka by the shared money helper (round half
 | `booking.max_days_ahead` | int | 30 | 1 to 90 | G | ADM | now | yes | how far ahead slots can be booked |
 | `slots.generate_ahead_days` | int | 30 | 7 to 90 | G | ADM | now | yes | slot generator job (01 section 7) |
 | `slots.keep_past_days` | int | 90 | 30 to 3650 | G | ADM | now | yes | unbooked past slots pruned (02 M03) |
-| `queue.instant.accept_seconds` | int | 30 | 10 to 120 | G | ADM | new | yes | lead G7 (doctor's time to accept an instant offer before it moves on) |
+| `queue.instant.accept_seconds` | int | 30 | 10 to 120 | G | ADM | new | yes | lead G7, RT-06 (the offer goes to ONE doctor at a time; this is that doctor's time to accept before it moves to the next; no broadcast) |
 | `queue.instant.max_wait_minutes` | int | 20 | 5 to 120 | G | ADM | new | yes | lead G5 (patient paid first; after this wait with no doctor = automatic refund, reason `instant_queue_timeout`) |
 | `followup.report_window_days` | int | 14 | 0 to 60 | G, S, D | ADM | new | yes | catalogue "follow-up window days", FR-RX-12 (free report follow-up) |
 | `access.consult_window_days` | int | 14 | 1 to 90 | G | ADM | now | yes | 03 section 4 (doctor may read the patient's record this long after the consult) |
@@ -120,7 +123,8 @@ Refund amounts are computed in whole taka by the shared money helper (round half
 | `reminders.medicine_default_times` | text_list | ["08:00", "14:00", "21:00"] | HH:MM, Asia/Dhaka, 1 to 6 items | G | ADM | new | yes | FR-RX-10 |
 | `reminders.snooze_minutes` | int | 10 | 5 to 60 | G | ADM | now | yes | lead G7 |
 | `notifications.lock_screen_detail` | enum | generic | generic, title_only | G | ADM | now | yes | 01 gap 13 (push text privacy) |
-| `notifications.quiet_hours` | json | {"from":"23:00","to":"07:00"} | HH:MM pair; call and danger alerts ignore it | G | ADM | now | yes | reminders not sent at night |
+| `notifications.quiet_hours` | json | {"from":"23:00","to":"07:00"} | HH:MM pair; calls, danger and critical alerts, and medicine reminders the patient or doctor set for a time inside the window ignore it (RT-36) | G | ADM | now | yes | marketing-type and routine reminders not sent at night |
+| `alerts.critical_ack_minutes` | int | 15 | 5 to 120 | G | ADM, ML | now | yes | RT-35 (critical value not acknowledged or no shift = escalation) |
 Message wording is data: `notification_templates` (02 M09), versioned, edited by CE with ADM approval (catalogue "message templates").
 
 ### 2.7 Calls and recordings (FR-CALL-01..12, BR-07, DR-08, DR-23, lead G7)
@@ -133,6 +137,7 @@ Message wording is data: `notification_templates` (02 M09), versioned, edited by
 | `calls.token_minutes` | int | 10 | 2 to 60 | G | ADM | now | yes | 03, 05 (LiveKit join token life) |
 | `calls.invite_code.expiry_minutes` | int | 30 | 5 to 1440 | G | ADM | new | yes | lead G7 (caregiver or family call invite code) |
 | `caregiver.may_share_recordings` | bool | false | - | G | ADM | now | yes | 03 section 3 M05 note |
+| `calls.sms_fallback_seconds` | int | 30 | 10 to 120 | G | ADM | now | yes | RT-38 (no answer to a ring within this time = SMS "your doctor is calling, open the app") |
 The 5-year recording retention is `retention.recordings.years` (section 2.16).
 
 ### 2.8 Intake, uploads and vault (FR-BKG-07, FR-BKG-08, FR-VLT-01, FR-VLT-05, lead G7)
@@ -154,12 +159,13 @@ The 5-year recording retention is `retention.recordings.years` (section 2.16).
 | `accounts.profile_required_fields` | text_list | [name, birth_date, sex, area] | from the profile field list | G | ADM | now | yes | FR-ACC-17 (completeness %) |
 | `accounts.phone_move_evidence_days` | int | 30 | 7 to 365 | G | ADM | now | yes | 03 section 6.4 |
 | `accounts.number_reuse_block_days` | int | 90 | 0 to 365 | G | ADM | now | yes | 03 section 6.4 |
+| `hw.assist_session_hours` | int | 4 | 1 to 24 | G | ADM | now | yes | lead RT-08, round 3 (sets `assist_sessions.expires_at`; the session also ends when its consult closes) |
 The "last adult cannot leave while dependants remain" rule (lead G12) is fixed, not a setting: it is enforced by the leave Action and a trigger on `family_members` (02 M02).
 
 ### 2.10 Sign-in, sessions and security (FR-FND-04, FR-FND-05, FR-ACC-12, FR-ACC-13, NFR-01, CR-03 proposed)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
 |---|---|---|---|---|---|---|---|---|
-| `two_step.roles_may_disable` | text_list | all 14 login roles (his JR mm01 decision) | role codes | G | ADM | now | yes | catalogue "roles that may turn off two-step login", 03 Concern C-01 |
+| `two_step.roles_may_disable` | text_list | all 14 login roles (his JR mm01 decision; kept, lead RT-05) | role codes | G | ADM (step-up) | now | yes | catalogue "roles that may turn off two-step login", 03 Concern C-01; the spec review form asks Joy one question: staff roles cannot turn it off (recommended) |
 | `otp.valid_minutes` | int | 5 | 1 to 15 | G | ADM | now | yes | catalogue "OTP limits" |
 | `otp.max_attempts` | int | 5 | 3 to 10 | G | ADM | now | yes | catalogue "OTP limits" |
 | `pin.max_attempts` | int | 5 | 3 to 10 | G | ADM | now | yes | 03 section 5.2 |
@@ -174,14 +180,15 @@ The "last adult cannot leave while dependants remain" rule (lead G12) is fixed, 
 | `sessions.step_up_minutes` | int | 10 | 1 to 60 | G | ADM | now | yes | 03 section 6.1 |
 | `app_lock.background_seconds` | int | 60 | 0 to 3600 | G, R | ADM | now | yes | FR-ACC-12; the same value for the doctor app (proposed CR-03) unless a role override is set |
 | `rx.sign_session_max_hours` | int | 12 | 0 (off) to 72 | G | ADM, ML | now | yes | 03 section 12, Concern C-08 |
-| `access.emergency_minutes` | int | 60 | 15 to 480 | G | ADM | now | yes | FR-FND-14, 03 RL-03 |
+| `access.emergency_minutes` | int | 30 | 10 to 120 | G | ADM | now | yes | FR-FND-14, lead RT-04 (duty doctor or duty supervisor only, for a case they serve now) |
 | `access.emergency_notify_patient` | bool | true | - | G | ADM | now | yes | 03 RL-03 |
-| `access.emergency_review_days` | int | 3 | 1 to 30 | G | ADM, ML | now | yes | 03 RL-03 |
-| `rate_limits.<limiter>` | json | per 03 section 8.3, e.g. `rate_limits.otp_send` = {"per_phone":[5,60],"per_device":[10,60],"per_ip":[10,60]}; `rate_limits.api` = [120,1]; `rate_limits.ai_helper` = {"hour":30,"day":200} | counts 1 to 10000, minutes 1 to 1440 | G | ADM | now | yes | catalogue "OTP limits", 03 section 8.3 (limiters: otp_send, otp_verify, pin_verify, second_step, two_factor, api, public, qr_verify, booking_write, upload, ai_helper, webhooks, exports) |
+| `access.emergency_review_days` | int | 1 | 1 to 7 | G | ADM, ML | now | yes | 03 RL-03, RT-04 (same-day review; admin is alerted at once anyway) |
+| `rate_limits.<limiter>` | json | per 03 section 8.3, e.g. `rate_limits.otp_send` = {"per_phone":[5,60],"per_device":[10,60],"per_ip":[10,60]}; `rate_limits.api` = [120,1]; `rate_limits.ai_helper` = {"hour":30,"day":200} | counts 1 to 10000, minutes 1 to 1440 | G | ADM | now | yes | catalogue "OTP limits", 03 section 8.3 (limiters: otp_send, otp_verify, pin_verify, second_step, two_factor, api, public, qr_verify, booking_write, upload, ai_helper, hw_lookup, webhooks, exports; 14 limiters, `qr_verify` and `hw_lookup` each their own row, round 3) |
 | `api.idempotency_hours` | int | 24 | 1 to 168 | G | ADM | now | yes | 05 |
 | `api.v1_sunset_days` | int | 180 | 30 to 730 | G | ADM | now | yes | 05 |
 | `app.min_version` | json | {"patient":{"android":"0.1.0","ios":"0.1.0"},"doctor":{"android":"0.1.0","ios":"0.1.0"}} | semantic versions | G | ADM | now | yes | 05 (HTTP 426 below it) |
 | `fraud.max_accounts_per_device` | int | 8 (= family size) | 1 to 20 | G | ADM | now | yes | FR-FND-12 (family on one phone is not fraud; above this a fraud signal is raised) |
+| `fraud.rewards_per_device_days` | int | 90 | 1 to 3650 | G | ADM | now | yes | RT-49 (one coupon use per coupon and one invite reward per device in this window, family group or not) |
 
 ### 2.11 Doctors, shifts and payouts (FR-DOC-01..08, FR-PAY-06, FR-PAY-10)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
@@ -191,9 +198,10 @@ The "last adult cannot leave while dependants remain" rule (lead G12) is fixed, 
 | `shifts.rate.instant_gp_hour_taka` | money_taka | 400 | 0 to 100000 | G | ADM | new | yes | catalogue "shift rates" |
 | `shifts.rate.speciality_hour_taka` | money_taka | 600 | 0 to 100000 | G, S | ADM | new | yes | catalogue "shift rates" |
 | `shifts.rate.chat_review_hour_taka` | money_taka | 300 | 0 to 100000 | G | ADM | new | yes | catalogue "shift rates" (duty doctor reviewing AI-forwarded chats) |
-| `payouts.schedule` | enum | weekly | weekly, fortnightly, monthly | G | ADM | new | yes | catalogue "payout schedule" |
+| `payouts.schedule` | enum | weekly | weekly, fortnightly, monthly | G | ADM | new | yes | catalogue "payout schedule"; a REMINDER to finance that a batch is due; it computes nothing; the batch pays only APPROVED withdrawal requests (one payout mechanism, lead RT-10) |
 | `payouts.run_weekday` | int | 4 (Thursday, ISO) | 1 to 7 | G | ADM | new | yes | catalogue "payout schedule" |
-| `payouts.min_withdrawal_taka` | money_taka | 1000 | 0 to 100000 | G | ADM | new | yes | catalogue "doctor minimum withdrawal amount", FR-PAY-10 |
+| `payouts.min_withdrawal_taka` | money_taka | 1000 | 0 to 100000 | G | ADM | new | yes | catalogue "doctor minimum withdrawal amount", FR-PAY-10; compared with the AVAILABLE BALANCE at request and again at approval (RT-10) |
+| `payouts.earnings_hold_days` | int | 7 | 0 to 60 | G | ADM | new | yes | RT-44 (days after consult close before earnings move from pending to available; EarningsReleaseJob) |
 | `payouts.bank_change_cooloff_hours` | int | 48 | 0 to 336 | G | ADM | now | yes | 03 Gap G-12 (no payout to a bank account changed less than this long ago) |
 `duty_shifts.rate_setting_key` (02 M03) names one of the three `shifts.rate.*` keys; the rate is copied to the shift when it closes.
 
@@ -222,16 +230,17 @@ Capability switches: the keys, defaults and rules are owned by `07-ai.md` sectio
 | `ai.breaker_failures` | int | 5 | 1 to 50 | G | ADM | now | yes | 07 section 3 |
 | `ai.prompt_min_gap_seconds` | int | 60 | 10 to 600 | G | ML | now | yes | 07 section 5 |
 | `ai.live_batch_ms` | int | 1500 | 500 to 10000 | G | ADM | now | yes | 07 section 4.3 |
-| `ai.confidence_bands` | json | {"high":8000,"medium":5000} (bp) | 0 to 10000, high > medium | G | ML | now | yes | 07 section 6.2 |
+| `ai.confidence_bands` | json | {"high":8000,"medium":5000} (bp) | 0 to 10000, high > medium | G | ML | now | yes | 07 section 6.2 (canonical unit is basis points; 07 writes 0.8 / 0.5 and aligns) |
 | `ai.daily_budget_usd_micros` | json | {"default":2000000} (USD 2 per capability per day) | 0 to 1000000000 each | G | ADM | now | yes | 07 section 9 |
 | `ai.usd_to_bdt_rate` | int | 12250 (taka x 100, so 122.50) | 1000 to 100000 | G | ADM | now | yes | 07 section 9 (cost report only; result rounded to whole taka by the money helper) |
-| `ai.helper.rule_text` | json | {"bn":"...","en":"This helper gives general information only. It does not diagnose or prescribe."} | both languages filled | G | ML, CE | now | yes | AD-31, BR-02 |
+| `ai.helper.rule_text` | json | {"bn":"...","en":"This helper gives general information only. It does not diagnose or prescribe."} | both languages filled | G | ML (a content editor may draft; only ML saves, because it is safety text) | now | yes | AD-31, BR-02 |
 
 ### 2.13 Prescriptions and documents (FR-RX-*, FR-PAY-09, lead G17, G18)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
 |---|---|---|---|---|---|---|---|---|
 | `rx.paper_size` | enum | A4 | A4, A5 | G | ADM | new | yes | catalogue "prescription paper size", FR-RX-14 |
 | `rx.amend_reason_min_chars` | int | 10 | 5 to 200 | G | ADM, ML | now | yes | BR-13 |
+| `rx.list_a_min_video_seconds` | int | 120 | 0 to 1800 | G | ML | new | yes | RT-32 (list A needs video actually held this long, read from `consults.video_seconds`) |
 | `documents.invoice_purposes` | text_list | [package, plan, service_order] | subset of checkout purpose types | G | ADM | new | yes | lead G17 (a receipt for every payment; an invoice for these purposes) |
 | `documents.number_prefix` | json | {"receipt":"RCT","invoice":"INV","credit_note":"CRN"} | 2 to 6 capital letters | G | ADM | new | yes | lead G17 |
 Labels on PDFs are bilingual EN/BN, drug names in CAPITALS, advice in Bangla (lead G18): fixed layout rules, not settings.
@@ -243,7 +252,7 @@ Labels on PDFs are bilingual EN/BN, drug names in CAPITALS, advice in Bangla (le
 | `reviews.ask_after_minutes` | int | 30 | 0 to 1440 | G | ADM | new | yes | FR-NTF-06 (post-consult review prompt) |
 | `support.first_reply_hours` | int | 24 | 1 to 168 | G | ADM | new | yes | R3 complaint "unreachable support" |
 | `complaints.resolve_days` | int | 7 | 1 to 60 | G | ADM | new | yes | BMDC 7.5 grievance (02 M09 `due_at`) |
-| `quality.sample_bp` | bp | 500 (5% of consults) | 0 to 10000 | G | ADM, ML | now | yes | FR-CALL-09 quality review |
+| `quality.sample_bp` | bp | 500 (5% of consults) | 0 to 10000 | G | ADM, ML | now | yes | FR-ADM-06 quality review |
 | `quality.review_criteria` | text_list | [identity checked, consent present, history taken, advice clear, prescription matches diagnosis] | 1 to 20 items | G | ML | new | yes | 02 `quality_reviews` |
 | `reports.min_cell_size` | int | 5 | 1 to 50 | G | ADM | now | yes | 03 (approver sees aggregates only) |
 | `data_rights.response_days` | int | 30 | 1 to 90 | G | ADM | new | yes | FR-ACC-11 (adviser to confirm the legal limit) |
@@ -270,6 +279,7 @@ Tokens: value in taka = tokens x `tokens.taka_per_token`; a redeem rounds DOWN t
 | `retention.transcripts.years` | int | 1 | 0 to 10 | ADM | now | yes | live and batch transcripts, AI drafts |
 | `retention.ai_jobs.days` | int | 1825 | 30 to 3650 | ADM | now | yes | AI job metadata and diffs without raw text (07 section 8) |
 | `retention.ai_chat.days` | int | 365 | 30 to 3650 | ADM | now | yes | patient helper chats |
+| `retention.ai_chat_danger.years` | int | 5 | 1 to 30 | ADM, ML | now | yes | helper chats where triage showed danger (kept as possible evidence in a complaint); any chat linked to a complaint or incident is also held until `ai_chat_sessions.legal_hold_until` (legal hold, round 3) |
 | `retention.consent_records.years_after_close` | int | 7 | 7 to 30; never shorter than the data the consent covers | ADM | now | yes | consent records (append-only) |
 | `retention.audit_logs.years` | int | 7 | 5 to 30 | ADM | now | yes | audit log (append-only, whole monthly partitions) |
 | `retention.access_logs.years` | int | 7 | 5 to 30 | ADM | now | yes | record access log |
@@ -344,7 +354,9 @@ stateDiagram-v2
   retired --> [*]
 ```
 
-- **Who.** The medical lead edits and submits (CR-02: the Admin holds the medical lead role now). A DIFFERENT user publishes (`reviewed_by` and `published_by` must differ from `created_by`; database check). With one human today, the test data seeds two admin logins (Admin and a second Admin acting as reviewer) so the rule can be shown working. ADM may also publish; no other role may touch rule data. Content editors and operations read only.
+- **Who (lead RT-14).** The medical lead edits and submits; ADM may too while the Admin holds the medical lead role (CR-02). Content editors and operations read only.
+- **Sample mode only: one person may write and publish.** While `system.sample_mode` is true, the author may publish their own version; the version row stores `sample_mode` = true and every screen showing it carries a "Sample rules" badge. No fake second admin is seeded.
+- **Real use: two different people.** Once sample mode is off, a database check requires `reviewed_by` and `published_by` to differ from `created_by`, and the author must be a named medical lead (role ML with a BMDC number on file). `system.sample_mode` cannot be switched off while any active rule set still has `sample_mode` = true (section 2.1). Naming that medical lead is a concern for Joy and Dr. Moin before real patients.
 - **One active version per kind.** Unique index `(kind) WHERE status = 'active'` (02). Publishing is one transaction: old active to `retired`, new to `active`, `published_at` set, an `audit_logs` row, cache cleared.
 - **Entries are frozen after publish.** A trigger refuses UPDATE and DELETE on entry rows whose set is `in_review`, `active` or `retired`. To change anything, copy the active version into a new draft.
 - **Never deleted.** Retired versions stay forever, because records point at them.
@@ -375,17 +387,18 @@ Sample meanings of the tags (FR-RX-03 says "O any mode, A video only, B follow-u
 | Tag | Sample rule rows | Sample reason text (EN) |
 |---|---|---|
 | O (over the counter) | one row, `applies_when` = {}, `on_violation` = allow | - |
-| A (video first) | `applies_when` = {"mode":"audio"}, `on_violation` = refuse | "List A medicine: needs a video consult." |
+| A (video first) | `applies_when` = {"video_seconds_below":"setting"}, `on_violation` = refuse (reads `consults.video_seconds` against `rx.list_a_min_video_seconds`, not the booked or last mode, RT-32) | "List A medicine: needs a video consult." |
 | B-1 (follow-up, add-on) | `applies_when` = {"label_not":"follow_up"}, `on_violation` = warn | "List B-1: usually only in a follow-up. Confirm you have enough history." |
-| B-2 (follow-up, continue only) | `applies_when` = {"label_not":"follow_up"}, `on_violation` = refuse; second row `applies_when` = {"requires_prior_rx_days":180}, `on_violation` = refuse | "List B-2: only to continue a medicine the patient already takes, in a follow-up." |
+| B-2 (follow-up, continue only) | `applies_when` = {"label_not":"follow_up"}, `on_violation` = refuse; second row `applies_when` = {"requires_prior_rx_days":180}, `on_violation` = refuse | "List B-2: only to continue a medicine the patient already takes, in a follow-up. Link the earlier prescription if it is from outside BioHealth." |
 | blocked | `applies_when` = {}, `on_violation` = refuse (database check: blocked rows must refuse) | "Not allowed by telemedicine." |
 
 Conditions understood by the checker (closed list; a new condition needs code and a test):
 | `applies_when` key | Meaning |
 |---|---|
-| `mode` | consult mode is this value (`video`, `audio`) |
+| `mode` | booked consult mode is this value (`video`, `audio`); not used for list A (RT-32) |
+| `video_seconds_below` | fires when `consults.video_seconds` (during the call: seconds so far) is below N; the value "setting" means `rx.list_a_min_video_seconds` |
 | `label` / `label_not` | consult label is / is not this value (`first`, `follow_up`, `report_follow_up`) |
-| `requires_prior_rx_days` | fires when the patient has NO signed prescription of the same generic in the last N days |
+| `requires_prior_rx_days` | fires when the patient has NO prior evidence of the same generic in the last N days. Prior evidence = a signed prescription on this platform, OR an outside prescription in the vault that the doctor links to the item and confirms (`prescription_items.prior_evidence_confirmed`, RT-33) |
 | `age_below` / `age_at_least` | patient age in years at the consult date |
 | `pregnancy` | the intake marks pregnancy yes |
 | `max_days` | fires when the prescribed duration is longer than N days |
@@ -402,7 +415,7 @@ Several rows may match one item; the strongest outcome wins (refuse > warn > all
 - Test data: Barguna district upazilas (Amtali, Bamna, Barguna Sadar, Betagi, Patharghata, Taltali) each with sample rows marked "Sample"; numbers are placeholders until the company checks them.
 
 ### 3.7 Critical values (FR-VLT-09)
-- Each entry: value code, unit, low and/or high critical limit, message in Bangla and English. A value outside a limit raises a `critical_alerts` row to the active duty shift.
+- Each entry: value code, unit, low and/or high critical limit, message in Bangla and English. A value outside a limit raises a `critical_alerts` row to the active duty shift. With no active shift, or no acknowledgement within `alerts.critical_ack_minutes`, the alert escalates: the patient sees the entry's message with helplines and nearest hospitals, and operations is alerted (RT-35). A duty doctor may open a free audio follow-up consult from the alert (booking kind `alert_followup`, RT-25).
 - Sample rows for tests only (for example blood glucose, haemoglobin, potassium); the medical lead sets the real limits.
 
 ## 4. Cross-setting checks (run on save; a failing save is refused with the reason)
@@ -415,7 +428,9 @@ Several rows may match one item; the strongest outcome wins (refuse > warn > all
 7. `fraud.max_accounts_per_device` must be at least `family.max_members` (FR-FND-12).
 8. `helper.triage` cannot be false while any other `helper.*` is true.
 9. `refunds.instant_queue_timeout_bp` below 10000 shows a warning in the confirm dialog (the patient paid first and got no doctor; the R3 research names slow or partial refunds as a top complaint). Allowed, because prices and refund rules are the company's call.
-10. `two_step.roles_may_disable` containing a staff role shows the risk line from 03 Concern C-01 in the confirm dialog. Allowed (his decision).
+10. `two_step.roles_may_disable` containing a staff role shows the risk line from 03 Concern C-01 in the confirm dialog. Allowed (his decision; the review form asks him, lead RT-05).
+11. `system.sample_mode` = false is refused while any active rule set has `sample_mode` = true (RT-14).
+12. `fraud.rewards_per_device_days` applies even inside one family group (RT-49).
 
 ## 5. Seeding and tests
 - Stage 3 turns section 2 into the seed for `setting_definitions` (one row per key, with type, default, allowed, scopes, edit permission, effect, sensitive flag) and section 3 into one active sample version per rule kind. Seeds are idempotent: re-running never overwrites a value an admin changed.
@@ -424,10 +439,11 @@ Several rows may match one item; the strongest outcome wins (refuse > warn > all
   - each `new` setting: change it, then show that an old record keeps its snapshot and a new record uses the new value;
   - each money and bp setting refuses a negative or fractional value at the database too;
   - publishing a medicine rule version: a signed prescription keeps its `rule_set_id`; a draft is re-checked at signing (FR-ADM-03 acceptance);
-  - an A medicine in an audio consult is refused; a blocked medicine cannot be added (FR-RX-03 acceptance);
-  - a rule set cannot be published by the user who created it;
+  - an A medicine is refused when `consults.video_seconds` is below `rx.list_a_min_video_seconds` (a call that started on video and fell to audio after 10 seconds is refused, RT-32); a blocked medicine cannot be added (FR-RX-03 acceptance);
+  - with `system.sample_mode` = false, a rule set cannot be published by the user who created it; with it true, a self-published version carries `sample_mode` = true and the "Sample rules" badge (RT-14);
+  - a partial refund posts a balanced new entry and claws back the doctor share in the same fraction (02 M08 rule 7, RT-02);
   - every setting change and every publish leaves a `setting_changes` or `audit_logs` row that no role can edit (NFR-09).
-- Settings count in this file: 172 rows in section 2 (184 keys when the one `rate_limits.<limiter>` row is counted as its 13 limiters) plus 10 data-table catalogue items (section 2.18) and 5 rule kinds (section 3).
+- Settings count in this file: 182 rows in section 2 after red-team round 3 (195 keys when the one `rate_limits.<limiter>` row is counted as its 14 limiters) plus 10 data-table catalogue items (section 2.18) and 5 rule kinds (section 3).
 
 ## 6. Canonical key names (other spec files)
 This file is the one list. Where another spec file uses a different name for the same setting, the name on the right is canonical; the owner of that file aligns it (A2 owns 03, 05, 07; A3 owns 04, 06).
@@ -454,6 +470,9 @@ This file is the one list. Where another spec file uses a different name for the
 | "session timeout" | requirements section 8 | `sessions.staff_idle_minutes` |
 | "roles that may turn off two-step login" | requirements section 8 | `two_step.roles_may_disable` |
 | "AI switches per capability + vendor" | requirements section 8 | the capability keys of section 2.12 + `ai.vendor_mode` + `ai.adapter.*` |
+| `ai.live_transcript` | 07 section 4.3 (RT-48) | `doctor.live_transcript` |
+| confidence bands 0.8 / 0.5 | 07 section 6.2 | `ai.confidence_bands` in basis points (8000 / 5000) |
+| `access.emergency_minutes` default 60, review 3 days | 03 RL-01, RL-03 | defaults 30 minutes and 1 day (lead RT-04) |
 
 ## 7. Requirements section 8 coverage (every catalogue item has a home)
 | Catalogue item | Home in this file |
@@ -502,3 +521,4 @@ This file is the one list. Where another spec file uses a different name for the
 | token earn rate, value and expiry | 2.15 `tokens.*` + `customer_types.token_earn_bp` |
 | consent texts and versions | 2.18 `consent_documents` |
 | Lead additions G5, G6, G7, G14, G17, G19 | 2.5, 2.3, 2.5 to 2.8, 2.14, 2.13, 3.4 |
+| Red-team round 2 additions | `system.sample_mode`, `payments.discount_borne_by`, `payments.gateway_fee_on_refund`, `alerts.critical_ack_minutes`, `calls.sms_fallback_seconds`, `fraud.rewards_per_device_days`, `payouts.earnings_hold_days`, `rx.list_a_min_video_seconds`, `retention.ai_chat_danger.years`; round 3: `hw.assist_session_hours` |

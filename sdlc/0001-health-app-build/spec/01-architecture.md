@@ -228,11 +228,11 @@ If two people tap the same slot at the same moment, the `UPDATE ... WHERE status
 | Flow | Main path through containers |
 |---|---|
 | Sign up | app -> API OTP send (rate limit) -> `message_logs` (code visible on the test log screen) -> verify -> user + person + consent rows (max 2 ticks) -> 2FA on by default (FR-FND-04) |
-| Instant GP | app -> danger check -> booking kind instant -> payment FIRST (lead decision G5) -> `queue_entries` -> AssignInstantQueueJob picks the first available duty doctor in the current shift (row lock `FOR UPDATE SKIP LOCKED`) -> Reverb event to both -> identity card shown -> call |
+| Instant GP | app -> danger check -> booking kind instant -> payment FIRST (lead decision G5) -> `queue_entries` -> AssignInstantQueueJob OFFERS the entry to ONE free duty doctor at a time (row lock `FOR UPDATE SKIP LOCKED`; `queue_entries.offered_doctor_id`, `offer_expires_at`); that doctor accepts within `queue.instant.accept_seconds` or the offer moves to the next; no broadcast, no first-wins race; the duty supervisor may assign by hand (`assigned_how` = 'supervisor') (lead RT-06) -> Reverb event to patient and doctor -> identity card shown -> call |
 | Call | API issues LiveKit token (room = call session id) -> both join -> LiveKit webhook `participant_joined` -> API asks services/ai to start per-track egress + silent agent (switches permitting) -> transcript segments posted back -> `room_finished` -> post-call workspace |
 | Prescription | doctor console/app -> draft version (AI draft optional) -> rule checks (active medicine rule set) -> sign (session, optional biometric on phone) -> version frozen, content hash -> RenderPrescriptionPdfJob -> vault item + notification + QR verify page |
-| Payment | checkout -> SSLCommerz hosted page -> IPN -> validation call -> ledger entry -> booking confirmed; refund rule -> RefundJob -> SSLCommerz refund API -> ledger reversal |
-| Doctor payout | ledger doctor payable balance -> withdrawal request (min amount setting) -> finance payout run -> mark paid -> ledger entry |
+| Payment | checkout -> SSLCommerz hosted page -> IPN -> validation call -> balanced ledger entry (02 posting rules) -> booking confirmed. Late payment (hold already expired, lead RT-09): the slot is re-taken if still free, else the payment is refunded in full (reason `hold_expired_paid`), the patient is notified and offered a one-tap rebook. Refund (lead RT-02): RefundJob -> SSLCommerz refund API for the cash part, wallet credit for the wallet part -> a NEW balanced refund entry: coupon and token parts released in the same fraction, doctor share clawed back in the same fraction (the doctor's available balance may go negative and is netted against later earnings); never a reversal |
+| Doctor payout | consult closed -> earnings in `2100` pending -> EarningsReleaseJob after `payouts.earnings_hold_days` -> `2110` available -> doctor makes a withdrawal request (available balance must be at least `payouts.min_withdrawal_taka`, amount at most the available balance) -> finance approves (balance re-checked under a row lock; bank changed less than `payouts.bank_change_cooloff_hours` ago = refused) -> `2120` in payout -> PayoutBatchJob pays approved requests in a finance batch -> mark paid -> `1000` bank. ONE mechanism; nothing is paid without a request (lead RT-10, RT-53) |
 
 ## 6. Shared and global components (build once, reuse first)
 
@@ -253,7 +253,7 @@ If two people tap the same slot at the same moment, the `UPDATE ... WHERE status
 | `LedgerPoster` | builds a balanced journal entry (debit = credit) in one transaction; refuses unbalanced; books: `money_bdt`, `reward_tokens` | Payments, Perks |
 | `StateMachine` trait | allowed status transitions per model + history row | bookings, consults, orders, complaints, incidents, recording requests |
 | `Notifier` | renders a template by key + locale + version, chooses channels, writes `notifications`, queues delivery | every module |
-| `SampleMode` guard | marks data `is_sample`, blocks real-looking BMDC numbers, shows "Sample" badges, enables the OTP log screen only in sample mode | Foundation, Doctors, Accounts |
+| `SampleMode` guard | reads `system.sample_mode`; marks data `is_sample`, blocks real-looking BMDC numbers, shows "Sample" badges, enables the OTP log screen and single-person rule publish only in sample mode (RT-14); the artisan commands `sample:seed` and `sample:reset` refuse unless `APP_ENV` is local or testing AND sample mode is on (RT-07) | Foundation, Doctors, Accounts, Rule sets |
 | `Clock` | injectable clock with a test clock (acceptance tests use "test clock": FR-ACC-05, FR-BKG-12, FR-FND-09, FR-CALL-09) | all time rules |
 | `DhakaTime` + `DateFormat` | store UTC, show Asia/Dhaka, DD/MM/YYYY, Latin digits default, Bangla digits by setting (BR-12) | API resources, PDFs, web |
 
@@ -263,7 +263,7 @@ Shared: `DataTable` (server pagination, filters, CSV/XLSX export button), `FormF
 
 ### 6.3 Mobile (`packages/core`, `packages/ui`)
 
-Shared: `AppLock` (PIN + optional fingerprint/face, used by BOTH apps: the doctor app gets the same app lock as the patient app, proposed CR-03; the PIN is the account PIN checked against `users.pin_hash` at new-device login), `ApiClient` (generated from OpenAPI, auth headers, idempotency keys, retry with backoff on network errors only, error mapping to typed failures), `AuthStore` (secure storage, several accounts on one phone with quick switch behind the app lock, FR-ACC-16), `RealtimeClient` (Reverb private channels), `CallEngine` (LiveKit connect, audio fallback, reconnect, CallKit / full-screen intent bridge), `OfflineCache` (encrypted, recent vault items, FR-VLT-05), `Translations` (bn/en keys, FR-ACC-09), `MoneyText`, `DateText`, form widgets with validation, `AsyncStateView` (loading/empty/error/partial/offline), `PaginatedListView`, `ActingForBar`, `EmergencyScreen` (helplines + hospitals, works offline from cached rule data), `UploadReducer` (image compression to the setting target before upload, FR-VLT-01).
+Shared: `AppLock` (PIN + optional fingerprint/face, used by BOTH apps: the doctor app gets the same app lock as the patient app, proposed CR-03; the PIN is the account PIN checked against `users.pin_hash` at new-device login), `ApiClient` (generated from OpenAPI, auth headers, idempotency keys, retry with backoff on network errors only, error mapping to typed failures), `AuthStore` (secure storage, several accounts on one phone with quick switch behind the app lock, FR-ACC-16), `RealtimeClient` (Reverb private channels), `CallEngine` (LiveKit connect, audio fallback, reconnect, CallKit / full-screen intent bridge), `OfflineCache` (FR-VLT-05; RT-39: an encrypted local database whose key lives in Android Keystore / iOS Keychain and is released only after the app lock opens; holds the last N vault items, active prescriptions and the emergency list, nothing else; the offline PIN verifier allows 5 tries then needs the network and a phone code; signing out or a remote `session.revoked` wipes the cache), `Translations` (bn/en keys, FR-ACC-09), `MoneyText`, `DateText`, form widgets with validation, `AsyncStateView` (loading/empty/error/partial/offline), `PaginatedListView`, `ActingForBar`, `EmergencyScreen` (helplines + hospitals, works offline from cached rule data), `UploadReducer` (image compression to the setting target before upload, FR-VLT-01).
 
 ## 7. Background jobs
 
@@ -273,33 +273,35 @@ All jobs run on Redis queues under Horizon (F3). Queues by priority: `critical` 
 |---|---|---|---|
 | SendOtpJob | OTP request | renders OTP template, writes `message_logs` (SMS log screen in sample mode) | 3 / [5,30,60] |
 | ExpireOtpCodesJob | every 15 min | deletes used or expired OTP rows | 1 |
-| ReleaseExpiredSlotHoldsJob | every minute | sets held slots whose `hold_expires_at` passed back to open; expires unpaid bookings | 3 / [10,30,60], unique |
-| GenerateSlotsJob | nightly 01:00 Dhaka + on schedule change | creates slot rows for the next N days (setting) from schedule templates minus exceptions and leave | 3 / [60,300,900], unique per doctor |
-| AssignInstantQueueJob | queue entry created, doctor became available, every 15 s while queue not empty | picks first available duty doctor in the active shift (FR-BKG-03, DR-13); broadcasts | 5 / [2,5,10,20,30], unique per entry |
+| ReleaseExpiredSlotHoldsJob | every minute | sets held slots whose `hold_expires_at` passed back to open; expires unpaid bookings. A payment that arrives later is handled by ValidatePaymentJob (late payment rule, RT-09) | 3 / [10,30,60], unique |
+| GenerateSlotsJob | nightly 01:00 Dhaka + on schedule change | creates slot rows for the next N days (setting) from schedule templates minus exceptions, leave and the doctor's duty-shift hours (RT-27; the reverse is guarded by the `duty_shift_members` overlap trigger) | 3 / [60,300,900], unique per doctor |
+| AssignInstantQueueJob | queue entry created, doctor became available, every 15 s while queue not empty | offers the oldest waiting entry to ONE free duty doctor in the active shift (longest idle first; doctors who declined this entry skipped); event only to that doctor and the patient; no broadcast (FR-BKG-03, DR-13, lead RT-06) | 5 / [2,5,10,20,30], unique per entry |
 | InstantOfferExpiryJob | every 5 s while offers are open | an offer not accepted within `queue.instant.accept_seconds` goes back to waiting and is offered to the next free duty doctor (the declining doctor is skipped) | 3 / [1,2,5], unique per entry |
 | InstantQueueTimeoutJob | every minute | an entry past `queue.instant.max_wait_minutes` times out; the booking is cancelled and the auto refund runs to the original method (G5) | 5 / [10,30,60,300,900], unique per entry |
 | RecomputeWaitTimesJob | every 30 s while queue active | updates live waiting time shown to patients (FR-BKG-04) | 1 |
 | ScheduleRemindersJob | booking confirmed, prescription signed | creates `scheduled_notifications` at setting times (FR-BKG-06, FR-RX-10) | 3 / [10,60,300] |
 | DispatchDueNotificationsJob | every minute | sends due scheduled notifications | 3 / [10,60,300] |
 | SendNotificationJob | notification created | push (FCM / APNs), SMS log, email; writes status | 5 / [10,30,120,600,1800] |
-| RingDoctorOrPatientJob | call ready | high-priority push / VoIP push to ring the other party (FR-CALL-05) | 3 / [2,5,10] (critical queue) |
+| RingDoctorOrPatientJob | call ready | high-priority push / VoIP push to ring the other party (FR-CALL-05). iOS: every VoIP push is reported to CallKit as an incoming call, so a ring for a call that already ended is shown and ended at once, never dropped (RT-37) | 3 / [2,5,10] (critical queue) |
+| RingFallbackSmsJob | `calls.sms_fallback_seconds` after a ring with no answer | sends one SMS "your doctor is calling, open the app"; for Android phones that kill background apps (Xiaomi, Oppo, Vivo, Realme, Tecno) the app also shows a one-time battery-setting guide (RT-38) | 2 / [5,10] (critical queue) |
 | CallDropWatchJob | LiveKit `participant_left` / `participant_connection_aborted` | starts hold timer (slot hold after doctor drop setting), offers call-back, opens service-outcome prompt (FR-CALL-04) | 3 / [5,10,30] |
 | StartRecordingJob | `participant_joined` with both parties present and recording mode not off | asks services/ai to start one egress per published track (F10) | 5 / [2,5,10,30,60] |
 | FinalizeRecordingJob | `egress_ended` webhook | marks track ready, stores file ref, size, duration; sets `patient_replay_until`, `retention_until` | 5 / [30,60,300,900,1800] |
 | ComposeReplayJob | first patient replay or approved recording request | builds a viewable HLS composite from the tracks into the `replay-cache` bucket (expires with the replay window) | 3 / [60,300,900] (media queue) |
 | NoShowCheckJob | slot start + grace (setting) | marks patient or doctor no-show, applies fee/refund rule (FR-BKG-12) | 3 / [30,60,300], unique per booking |
 | RenderPrescriptionPdfJob | prescription version signed | renders A4 PDF (Bangla fonts embedded, only filled sections, FR-RX-14), stores file, adds vault item | 5 / [10,30,60,300,600] |
-| ValidatePaymentJob | SSLCommerz IPN received / return URL | calls the validation API, posts the ledger entry, confirms the purpose | 6 / [5,15,60,300,900,3600] |
+| ValidatePaymentJob | SSLCommerz IPN received / return URL | calls the validation API, posts the balanced entry, confirms the purpose. If the slot hold expired first: re-take the slot when still open (column `payments.late_after_hold` = true; a column, not a setting), else queue a full refund with reason `hold_expired_paid` and notify with a one-tap rebook (RT-09) | 6 / [5,15,60,300,900,3600] |
 | PaymentTimeoutJob | 30 min after initiation | queries transaction status; expires stale | 3 / [60,300,900] |
-| RefundJob | refund rule fired or staff approved | SSLCommerz refund initiate + status poll; ledger reversal on success (FR-PAY-03) | 6 / [60,300,900,1800,3600,7200] |
+| RefundJob | refund rule fired or staff approved | computes the fraction once (`refunds` row, under a checkout row lock), SSLCommerz refund for the cash part + status poll, wallet credit for the wallet part; on success posts ONE new balanced `refund` entry with coupon/token release and doctor clawback (02 posting rule 7; never a reversal; FR-PAY-03, lead RT-02) | 6 / [60,300,900,1800,3600,7200] |
 | GenerateInvoiceJob | payment paid / refund done | receipt PDF for every paid payment; invoice PDF in addition for packages, plans and service orders; credit note for every refund (FR-PAY-05, lead decision G17) | 3 / [30,120,600] |
 | ReconcileGatewayJob | settlement file imported, nightly 03:00 | matches rows to payments; mismatches to the recon queue (FR-PAY-06) | 2 / [600,1800] |
-| PayoutRunJob | finance starts a run (payout schedule setting) | computes doctor payable balances, creates payout items (FR-PAY-07) | 2 / [300,900] |
+| EarningsReleaseJob | hourly | moves each closed consult's doctor earnings from `2100` pending to `2110` available once `payouts.earnings_hold_days` passed and no complaint or refund is open on it (posting row `earnings_released`, RT-44) | 3 / [60,300,900], unique per consult |
+| PayoutBatchJob | finance starts a batch (payout schedule setting) | takes APPROVED withdrawal requests only, one `payout_items` row per request, posts `payout_paid` when finance marks the bank transfer done, `payout_failed` returns the money to `2110` (FR-PAY-07, FR-PAY-10, lead RT-10) | 2 / [300,900] |
 | CredentialExpiryJob | daily 08:00 Dhaka | warns doctors N days before expiry; hides expired doctors from booking (FR-DOC-03, FR-DOC-08) | 3 / [300,900,1800] |
 | ConsentVersionCheck | at login (inline, not a job) + PublishConsentVersionJob | publishing a new consent version flags users for re-consent at next login (FR-ACC-08) | 3 / [60,300,900] |
 | OwnAccountAgeJob | daily | finds dependants reaching the own-account age (setting 16) and offers the move (FR-ACC-05) | 3 / [300,900,1800] |
 | ExportDataJob | data-rights export, admin report export, FHIR export | builds the file (JSON + PDF for patients, CSV/XLSX for admin, FHIR R4 bundle) into `exports` bucket with expiry (FR-ACC-11, FR-ADM-08, FR-FND-08) | 3 / [60,300,900] (reports queue) |
-| RetentionSweepJob | nightly 02:00 Dhaka | deletes records and files past their retention setting, aggregate by aggregate, writes `deletion_logs` (FR-FND-09) | 3 / [600,1800,3600], unique |
+| RetentionSweepJob | nightly 02:00 Dhaka | deletes records and files past their retention setting, aggregate by aggregate, writes `deletion_logs`; data-rights deletion tombstones the person (02 Conventions "Erasure", lead RT-11); each `deletion_logs` row is also shipped to the `deletion-log` bucket (object lock) so a restore replays it (RT-34) (FR-FND-09) | 3 / [600,1800,3600], unique |
 | PartitionMaintenanceJob | daily | creates next 3 months of partitions; detaches and drops partitions past retention (maintenance DB role) | 3 / [600,1800,3600] |
 | AuditSealJob | daily 00:10 Dhaka | hashes the previous day's audit rows into `audit_seals` (tamper evidence, NFR-09) | 5 / [60,300,900,1800,3600] |
 | BackupJob + RestoreDrillJob | nightly backup; weekly restore drill into a scratch DB | dumps DB, syncs buckets to the backup target, records checksums; drill compares row counts (FR-FND-06) | 3 / [600,1800,3600] |
@@ -307,15 +309,16 @@ All jobs run on Redis queues under Horizon (F3). Queues by priority: `critical` 
 | FraudScanJob | hourly | device-to-account counts excluding family-group members on one phone, refund frequency, coupon abuse (FR-FND-12) | 2 / [300,900] |
 | AiJob family (PreVisitBrief, LiveTranscript control, SoapDraft, RxDraft, CarePlanDraft, Ocr, VoiceNoteSummary, PatientChatAnswer, Triage) | domain events, switches on | sends work to services/ai, stores drafts; on failure marks "AI unavailable" so the doctor works manually | 3 / [5,30,120] (ai queue); live work has no retry, it degrades |
 | CriticalValueCheckJob | observation saved | compares against the active critical-value rule set; raises a duty-doctor alert (FR-VLT-09) | 3 / [5,30,60] (critical queue) |
-| TokenEarnJob / TokenExpiryJob | purchase paid / daily | posts reward tokens; expires lots past expiry (FR-BNC-06) | 3 / [60,300,900] |
-| InviteRewardJob | invitee's first paid purchase | credits the inviter (FR-BNC-05) | 3 / [60,300,900], unique per invitee |
+| CriticalAlertEscalationJob | every minute | an alert with no active shift, or not acknowledged within `alerts.critical_ack_minutes`, escalates: the patient gets the rule's message with helplines and hospitals, operations is alerted, `critical_alerts.escalated_at` set (RT-35) | 3 / [10,30,60] (critical queue) |
+| TokenEarnJob / TokenExpiryJob | purchase paid / daily | posts reward tokens in the token book (T1000 / T2000) and the taka liability in the money book (5130 / 2400); expiry moves both to breakage (T3100, 2400 -> 4130) (FR-BNC-06, RT-01) | 3 / [60,300,900] |
+| InviteRewardJob | invitee's first paid purchase | credits the inviter, refused when the device already earned a reward within `fraud.rewards_per_device_days` (FR-BNC-05, RT-16, RT-49) | 3 / [60,300,900], unique per invitee |
 | DailyStatsJob | nightly 01:30 Dhaka | fills `daily_metrics` and `doctor_daily_stats` (FR-ADM-01, FR-DPT-06) | 2 / [600,1800] |
 | QualitySampleJob | weekly | picks consults for quality review (FR-ADM-06) | 2 / [600,1800] |
-| SampleDataSeed / Reset (artisan command, not a queue job) | one command | seeds or resets the full test data set incl. one login per role (FR-FND-11, FR-FND-15) | n/a |
+| `sample:seed` / `sample:reset` (artisan commands, not queue jobs, lead RT-07) | one command each, run on the server by the team | seeds or resets the full test data set incl. one login per role (FR-FND-11, FR-FND-15); refused unless `APP_ENV` is local or testing AND `system.sample_mode` is true; each run writes `sample_data_runs`. The admin web shows only a read-only status card (last run, counts), no button | n/a |
 
 ## 8. Realtime events (Reverb, private channels)
 
-Channel names use UUIDs; every private channel is authorised server-side by a `Broadcast::channel` callback that runs the same Policy as the API (F4).
+**`05-api.md` is the single authority for channel and event names (lead RT-15); the table below is a summary of purpose only, and where a name differs, 05 wins.** Channel names use UUIDs; every private channel is authorised server-side by a `Broadcast::channel` callback that runs the same Policy as the API (F4). The instant queue has no shared presence channel for offers: an offer goes to one doctor's own channel (RT-06).
 
 | Channel | Event | Who listens | Purpose |
 |---|---|---|---|
@@ -345,6 +348,7 @@ Fallback: when Reverb is down the apps poll the same resources every 15 s (shown
 | `exports` | `exports/{exportJobId}/{file}` | data-rights exports, admin reports, FHIR bundles | app-level encryption for patient exports | signed URL, expires (setting) |
 | `public-media` | `cms/{entryId}/{fileId}`, `brand/{fileId}` | website images, logos | none (public content only, never health data) | public CDN-able |
 | `backups` | `db/{yyyy}/{mm}/{dd}/`, `buckets/{bucket}/{date}/` | DB dumps, bucket sync | encrypted dump files (key outside the bucket) | maintenance role only |
+| `deletion-log` | `{yyyy}/{mm}/{dd}/{deletionLogId}.json` | one copy of every `deletion_logs` row (ids and hashes only, no personal data) | bucket encryption + object lock (write once) | maintenance role; the restore script replays it after any DB restore, so deleted data never comes back (RT-34) |
 
 Database: sensitive text columns use the Laravel `encrypted` cast (F2) and are TEXT; equality lookups use a blind index column (HMAC-SHA256 with a separate key) such as `phone_hash`. Searchable fields (doctor name, medicine name) are not sensitive and use `pg_trgm` (F9).
 
@@ -392,7 +396,7 @@ Baseline (B) = Barguna pilot assumption: 5,000 patients, 20 doctors, 100 consult
 | Recording storage (audio + video per track, 720p cap, A2 maths ~390 MB per 15-min call) | ~390 GB/day, ~710 TB at the 5-year plateau | video bitrate cap setting to 540p (~190 MB/call), separate video retention, lifecycle tiering to cheaper disks | ~3.9 TB/day | default `audio_only` for most specialities (~7 MB/call), video only where the medical lead requires it; second storage site |
 | Egress CPU | fine with per-track egress (A2: hundreds of tracks per instance) | 2 egress instances | composite replays pile up | compose on demand only, replay-cache with expiry, dedicated media worker pool |
 | LiveKit SFU | one node ~ fine for ~20 concurrent calls | 2 nodes behind the LiveKit multi-node setup with Redis | ~150 concurrent calls | node pool sized by load test; TURN on its own nodes |
-| PostgreSQL | `audit_logs`, `transcript_segments`, `notifications`, `call_quality_stats` grow to 100M+ rows | monthly partitions already in place; read replica for reports and exports | write volume on audit + transcripts | move transcripts to their own DB or object storage (JSON per consult) after the consult closes; partition `journal_lines` by year; connection pooler |
+| PostgreSQL | `audit_logs`, `transcript_segments`, `notifications`, `call_quality_stats` grow to 100M+ rows | monthly partitions on `audit_logs`, `notifications`, `call_quality_stats`; `transcript_segments` is NOT partitioned (its UNIQUE (call_participant_id, seq) must hold across the table, RT-52) and is indexed by consult; read replica for reports and exports | write volume on audit + transcripts | move transcripts to their own DB or object storage (JSON per consult) after the consult closes; partition `journal_lines` by year; connection pooler |
 | Slots | 20 doctors x 30 slots/day = 220k rows/year; at 10x 2.2M | delete unbooked past slots after 90 days | 22M/year | generate slots only 14 days ahead (setting), archive past |
 | Queue workers | instant queue assignment contention | `FOR UPDATE SKIP LOCKED`, one assigner per shift | many shifts | shard the assigner by shift / speciality |
 | Reverb | ~1,000 open connections per process limit (A2 `stream_select`) | `ext-uv` event loop, 2 Reverb nodes with `REVERB_SCALING_ENABLED` (F4) | tens of thousands of connections | Reverb node pool behind a load balancer, dedicated Redis for pub/sub |
@@ -405,7 +409,7 @@ Baseline (B) = Barguna pilot assumption: 5,000 patients, 20 doctors, 100 consult
 Found while designing; requirements.md was NOT edited. Each needs a decision or a CR.
 
 1. **15 roles vs "one test login per role" (FR-FND-15).** Section 2 lists 15 roles, but "Dependant profile" has no login by definition (FR-ACC-03, DR-01). Design: seed 14 logins plus one dependant profile inside a seeded family. Needs Joy's OK that this meets his gate note.
-2. **Data rights deletion vs append-only records (FR-ACC-11 vs NFR-09, FR-PAY-08, BR-07).** A deletion request cannot remove ledger lines, audit rows, consent rows or recordings under their retention. Design default: delete what has no other purpose, pseudonymise the person in kept records (name and phone replaced, link kept by id), keep the legally needed rest until its retention ends, and tell the patient what was kept and why. Needs a policy line (legal adviser later; out of scope now, but the build needs the default).
+2. **Data rights deletion vs append-only records (FR-ACC-11 vs NFR-09, FR-PAY-08, BR-07).** A deletion request cannot remove ledger lines, audit rows, consent rows or recordings under their retention. CLOSED by lead RT-11: tombstone. The `persons` and `users` rows stay as a tombstone id (all personal columns emptied, `erased_at` set, status `erased`); finance, consent and audit rows keep pointing at that id; health records and files with no legal hold are deleted; audit before/after hold field names and an HMAC, not values, so nothing personal survives there; the patient is told what was kept and why. A legal adviser confirms the kept list later.
 3. **Retention of the audit log and consent log is not stated.** BR-07 covers recordings only; FR-FND-09 says "per data type". Design default: setting `retention.audit_logs.years` = 7 and `retention.consent_records.years_after_close` = 7 after account closure (ASSUMPTION), dropped by whole monthly partition by the maintenance role, itself logged. NFR-09 ("cannot be edited by any role") is kept: no role can UPDATE or DELETE a row; only partition drop after retention.
 4. **App lock PIN vs new-device PIN (FR-ACC-12 vs FR-ACC-13).** FR-ACC-13 needs the server to check a PIN on a new device, so the PIN cannot be device-only. Design: one account PIN, hashed on the server (`users.pin_hash`), the app lock checks it locally from a stored verifier and the server checks it at new-device login. Confirm one PIN serves both.
 5. **Child turns 16 (FR-ACC-05).** Not stated what the family adults may still see of the history once the profile moves to its own account. Design default: their access ends at the move except items the new owner shares; earlier bookings and payments stay visible to the adult who paid (money records only).
@@ -420,6 +424,99 @@ Found while designing; requirements.md was NOT edited. Each needs a decision or 
 14. **Doctor app lock (proposed CR-03 from the lead).** FR-ACC-12 names only the patient app. The design gives the doctor app the same `AppLock` component and the same account PIN. Needs Joy's word to become CR-03 in requirements.md.
 15. **Instant queue paid up front (G5) vs FR-BKG-05 refund rules.** The automatic refund on queue timeout is a new refund reason (`instant_queue_timeout`) that does not appear in the settings catalogue of requirements section 8; added in `08-settings-rules.md` as `queue.instant.max_wait_minutes`. The lead's decision covers it; listed so the requirements trace picks it up.
 16. **NID and date of birth may be "restricted" personal data (R4).** Design keeps NID in `person_identities`; date of birth stays on `persons` because age rules need it on every booking. If the law later needs an in-country real-time copy of restricted data, `persons` is affected too. Noted for FR-FND-10.
-17. **Setting names differ between spec files.** `03-permissions-security.md` uses `retention.audit_years`, `retention.recordings_years`, `retention.ai_transcripts_days` and `retention.helper_chats_days`; the canonical names are in `08-settings-rules.md` section 6. Owner of 03 (A2) aligns them; the seed uses only the 08 names.
+17. **Setting names differ between spec files.** (Round 2: the full list of names other files must change is in section 14.2.) `03-permissions-security.md` uses `retention.audit_years`, `retention.recordings_years`, `retention.ai_transcripts_days` and `retention.helper_chats_days`; the canonical names are in `08-settings-rules.md` section 6. Owner of 03 (A2) aligns them; the seed uses only the 08 names.
 18. **Helplines and hospitals are "settings" in requirements but rule sets in this design** (FR-NTF-07, FR-NTF-08). Design: versioned rule data with a second-person publish, so the emergency screen always shows an approved, traceable list (08 section 3.1). No requirement changes; listed so the trace reads them as covered.
-19. **Two-person publish of rule data with one human (CR-02).** Admin holds the medical lead role now, but a rule version must be published by a different user than its author (08 section 3.2). Test data seeds a second admin login as reviewer. Before real use the company names a second reviewer, or Joy accepts single-person publish (a setting is NOT offered for this on purpose).
+19. **Two-person publish of rule data with one human (CR-02).** Admin holds the medical lead role now, but a rule version must be published by a different user than its author (08 section 3.2). CLOSED by lead RT-14: in sample mode one person may publish, and each such version is stored with `rule_sets.sample_mode` = true and shown with a "Sample rules" badge; no fake second admin is seeded. `system.sample_mode` cannot be turned off while any active set is a sample version; real use needs a named medical lead as author and a different user as reviewer (database check).
+20. **Gaps raised by red-team round 2 that need Joy or a CR (not fixable in design alone).** RT-05: the spec review form asks Joy whether staff roles may turn off two-step (default kept). RT-16: FR-BNC-05 says "when the invitee signs up"; the design rewards on the first paid purchase (fraud), so FR-BNC-05 acceptance needs a CR. RT-22: FR-ACC-13 (code + PIN on a new device) vs G1 (two-step off = phone code only); a CR must pick one. RT-23: FR-AIP-04 is a Must but `helper.medicine_explainer` ships off; a CR moves it to Should or the medical lead approves the content. RT-42: withdrawing one purpose (for example AI listening) without closing the account is modelled (`consent_records.purpose`), but requirements G4 still says tick 1 is all-or-nothing; a CR aligns it.
+
+## 14. Red-team fixes (round 2)
+
+Source: `RED-TEAM-0001.md` (53 findings) and the binding lead decisions in `DESIGN-PLAN-0001.md` section 10. This file, `02-data-model.md` and `08-settings-rules.md` are the canonical source for table and setting names.
+
+### 14.1 What changed, and where
+
+| RT id | What changed | Where |
+|---|---|---|
+| RT-01 | Full chart of accounts (1000 bank, 1100 gateway clearing, 2100/2110/2120 doctor pending/available/in payout, 2200 wallet, 2300 partner payable, 2400 token liability, 4100-4140 revenue, 5100 perk discount, 5105 coupon promo, 5110 gateway fee, 5120 fee difference, 5130 token reward; token book T1000-T3100); the posting map replaced by balanced posting rules 1 to 6 and rows 1 to 19 with one worked basket | 02 section 9.1, chart of accounts, "Posting rules (balanced)"; 01 jobs TokenEarnJob |
+| RT-02 | Refunds are new balanced entries, never reversals; fraction of the whole checkout, cash first then wallet; coupon and token parts released; doctor share clawed back in the same fraction; `2110` may go negative and is netted; `refunds` gains `checkout_id`, `cash_taka`, `wallet_taka`, `fraction_bp`, `coupon_released_taka`, `token_released_taka`, `doctor_clawback_taka`, `platform_part_taka`, `clawback_account`; `reverses_entry_id` only for corrections | 02 `refunds`, `journal_entries`, posting rule 7; 08 2.4 note; 01 section 5 Payment, RefundJob |
+| RT-04 | `emergency_accesses` gains `actor_role` (duty_doctor, duty_supervisor), `context_type`, `context_id`, `admin_alerted_at`, `patient_notified_at`; default 30 minutes; review within 1 day | 02 M01 `emergency_accesses`; 08 `access.emergency_minutes`, `access.emergency_review_days` |
+| RT-05 | Default kept (his decision); note that the spec review form asks Joy; step-up needed to change it | 08 `two_step.roles_may_disable`, section 4 check 10; 01 gap 20 |
+| RT-06 | One offer model: one doctor at a time, accept timer, next doctor, supervisor may assign; no broadcast or first-wins | 02 `queue_entries.assigned_how`; 08 `queue.instant.accept_seconds`; 01 section 5, AssignInstantQueueJob, section 8 note |
+| RT-07 | Seed and reset are artisan commands only (`sample:seed`, `sample:reset`), refused unless `APP_ENV` local/testing and `system.sample_mode` on; admin web read-only status | 01 section 6.1, jobs table; 02 `sample_data_runs`; 08 `system.sample_mode` |
+| RT-09 | Late payment after hold expiry: re-take slot if free, else full refund (`hold_expired_paid`), notification, one-tap rebook | 02 `bookings`, `payments.late_after_hold`, `refunds.reason`; 08 2.4 note; 01 section 5, ReleaseExpiredSlotHoldsJob, ValidatePaymentJob |
+| RT-10 | One payout mechanism: withdrawal request, approval with re-check under lock, finance batch of approved requests; minimum compared with the available balance | 02 `withdrawal_requests` CHECK, `payout_runs`, `payout_items.withdrawal_request_id` NOT NULL UNIQUE; 08 `payouts.min_withdrawal_taka`, `payouts.schedule`; 01 section 5, PayoutBatchJob (replaces PayoutRunJob) |
+| RT-11 | Deletion by tombstone: `persons.erased_at`, `users.status` 'erased' + `erased_at`; audit before/after keep field names + HMAC | 02 Conventions "Erasure", `users`, `persons`, `audit_logs`; 01 gap 2, RetentionSweepJob |
+| RT-14 | Sample-mode single-person publish flagged per version (`rule_sets.sample_mode` + badge); real use needs two different people and a named medical lead; sample mode cannot be switched off while a sample version is active | 02 `rule_sets`; 08 section 3.2, section 4 check 11, `system.sample_mode`; 01 gap 19, `SampleMode` guard |
+| RT-16 | Invite reward on first paid purchase, one per device per window | 02 `invite_redemptions.device_fingerprint_hash`; 08 `fraud.rewards_per_device_days`; 01 InviteRewardJob, gap 20 |
+| RT-17 | `users.kind` replaced by `account_kind` (round 3 supersedes the round 2 `primary_app`): a doctor who is also a patient has a separate patient account on the same phone; UNIQUE (phone_hash, account_kind) | 02 `users` |
+| RT-18 | No password column; staff second step = TOTP or PIN only | 02 `users`, `user_two_factor.method` |
+| RT-19 | One tamper design (row hash + daily seal, no `prev_hash`); canonical names listed for 03 | 02 `audit_logs`; 01 section 14.2 |
+| RT-20 | Encryption per field decided here (free text encrypted, coded values plain): `diagnosis_enc`, `chief_complaint_enc`, `findings_enc`, `person_allergies.reaction_enc`, `person_conditions.text_enc` | 02 Conventions, `prescription_versions`, `person_allergies`, `person_conditions` |
+| RT-25 | Free audio follow-up from a critical alert: booking kind `alert_followup` + `critical_alert_id`; `critical_alerts.followup_booking_id` | 02 `bookings`, `critical_alerts`; 08 section 3.7 |
+| RT-26 | Pass to another doctor goes through the slot EXCLUDE path (target slot must be free) | 02 `bookings` |
+| RT-27 | Duty-shift overlap guard against held or booked slots; slot generator skips shift hours | 02 `duty_shift_members` trigger; 01 GenerateSlotsJob |
+| RT-28 | Gateway fee posted at settlement (5110 / 1100); `settlement_rows.journal_entry_id`; fee not recovered on refund (setting) | 02 posting row 5, `settlement_rows`; 08 `payments.gateway_fee_on_refund` |
+| RT-29 | Who bears a discount: `checkouts.discount_borne_by` snapshot of a setting (default platform) | 02 `checkouts`, posting rule 3; 08 `payments.discount_borne_by` |
+| RT-30 | An adult may be in several family groups; a dependant in exactly one | 02 `family_members` constraints |
+| RT-31 | Consult created with the booking in status `pending_payment`, so consent can be recorded at the payment summary | 02 `consults.status`, `consent_records` contexts |
+| RT-32 | List A reads `consults.video_seconds` (seconds actually on video) against `rx.list_a_min_video_seconds`; `prescription_versions.video_seconds_at_sign` | 02 `consults`, `prescription_versions`; 08 `rx.list_a_min_video_seconds`, section 3.4 row A, condition `video_seconds_below`, section 5 test |
+| RT-33 | B-2 prior evidence may be an outside prescription in the vault that the doctor links and confirms | 02 `prescription_items.prior_evidence_vault_item_id`, `prior_evidence_confirmed`; 08 section 3.4 |
+| RT-34 | `deletion_logs` gains `method`, `trigger`, `shipped_at`; copy in the `deletion-log` bucket with object lock, replayed after a restore | 02 `deletion_logs`; 01 section 9.1, RetentionSweepJob |
+| RT-35 | Critical alert escalation when no shift or no acknowledgement in time | 02 `critical_alerts.escalated_at`, `escalation`; 08 `alerts.critical_ack_minutes`, section 3.7; 01 CriticalAlertEscalationJob |
+| RT-36 | Quiet hours exempt medicine reminders set for a time inside the window | 08 `notifications.quiet_hours` |
+| RT-37 | iOS: every VoIP push reported to CallKit | 01 RingDoctorOrPatientJob |
+| RT-38 | SMS fallback after no answer + battery-setting guide on aggressive Android phones | 08 `calls.sms_fallback_seconds`; 01 RingFallbackSmsJob |
+| RT-39 | Offline cache: encrypted DB, key in Keystore/Keychain released after app lock, limited contents, 5 offline PIN tries, wipe on sign-out or revoke | 01 section 6.3 |
+| RT-40 | Consent `method` (`patient_otp` for assisted consults, with `proof_ref`); `assist_sessions` table; OTP purposes `consent_proof`, `assist_session` | 02 `consent_records`, `assist_sessions`, `otp_codes` |
+| RT-41 | Recording access needs a basis (`basis_type`, `basis_id`: complaint, quality sample, incident, request) | 02 `recording_access_logs` |
+| RT-42 | `consent_documents.purposes`, `consent_records.purpose` let one purpose be withdrawn alone | 02 `consent_documents`, `consent_records`; 01 gap 20 |
+| RT-43 | `persons.birth_date` nullable with a check; move at 16 into an existing login is a merge; health-worker registration on someone else's phone creates a profile without login | 02 `persons` |
+| RT-44 | Earnings hold setting + EarningsReleaseJob | 08 `payouts.earnings_hold_days`; 01 EarningsReleaseJob, section 5 |
+| RT-45 | `payments.gateway` only 'sslcommerz' plus `method`; wallet and free parts are never `payments` rows, so reconciliation matches card/MFS money only | 02 `payments`, `checkouts.money_paid_taka` |
+| RT-47 | `doctor_chats.status` gains `awaiting_payment` (data side of the pay step; the flow and endpoint are 04/05) | 02 `doctor_chats` |
+| RT-48 | Canonical switch name `doctor.live_transcript` | 08 section 6 |
+| RT-49 | Reward fraud per device across family groups | 02 `coupon_redemptions`, `invite_redemptions`; 08 `fraud.rewards_per_device_days`, section 4 check 12 |
+| RT-50 | OTP purposes list completed | 02 `otp_codes.purpose` |
+| RT-52 | `transcript_segments` UNIQUE (call_participant_id, seq), no partition | 02 `transcript_segments`; 01 section 12 |
+| RT-53 | Withdrawal re-checked against the live available balance under a lock at approval | 02 `withdrawal_requests`; 01 section 5 |
+| Low notes | `ai.confidence_bands` canonical in basis points; `quality.sample_bp` source FR-ADM-06; `ai.helper.rule_text` saved by ML only; danger-triage helper chats kept `retention.ai_chat_danger.years` (5) | 08 2.12, 2.14, 2.16 |
+
+Left to other files (not owned here): RT-03, RT-08, RT-12, RT-13, RT-15 names, RT-19 names, RT-22, RT-41 permissions, RT-47 flow and endpoint, RT-50 endpoint list (A2: 03, 05, 07); RT-16 flow text, RT-21, RT-24, RT-25 flow, RT-26 screen, RT-31 flow, RT-38 screen, RT-51 (A3: 04, 06); RT-46 (07).
+
+### 14.2 Names other files must change (canonical here)
+
+| File | Uses | Must use |
+|---|---|---|
+| 03 | `user_devices` | `device_sessions` |
+| 03 | `acting_for_profile_id` | `acting_for_person_id` |
+| 03 | `consent_logs` | `consent_records` |
+| 03 | `prev_hash` chain | row hash + daily `audit_seals` (no chain) |
+| 03 | `retention.audit_years`, `retention.recordings_years`, `retention.ai_transcripts_days`, `retention.helper_chats_days` | the 08 section 2.16 keys (`retention.audit_logs.years`, `retention.recordings.years`, `retention.transcripts.years`, `retention.ai_chat.days`) |
+| 03 | `access.emergency_minutes` 60, review 3 days, any DOC/DUT/SUP/ML | 30 minutes, 1 day, duty doctor or duty supervisor for their own case (`emergency_accesses.actor_role`, `context_type`, `context_id`) |
+| 03 | password sign-in for staff | phone code + TOTP or staff PIN (`user_two_factor.method` IN ('totp','pin')) |
+| 05 | OTP purposes | the 10 values of `otp_codes.purpose` |
+| 05 | `payments.gateway` 'wallet' | gateway 'sslcommerz' only; wallet and free parts live on `checkouts` |
+| 05 | first-wins instant accept for any duty doctor, `presence-duty.{shift_id}` offers | one offer to one doctor (`queue_entries.offered_doctor_id`); accept only by that doctor |
+| 05 | payout run endpoints that compute balances | withdrawal requests + finance batches (`withdrawal_requests`, `payout_runs`, `payout_items`) |
+| 05 | channel table | 05 stays the authority; 01 section 8 defers to it |
+| 07 | `ai.live_transcript` | `doctor.live_transcript` |
+| 07 | confidence bands 0.8 / 0.5 | `ai.confidence_bands` 8000 / 5000 basis points |
+| 06 | AD-60 seed and reset buttons | read-only status card; `sample:seed` / `sample:reset` on the server |
+| 04 | FL-29 reward at sign-up | reward on the invitee's first paid purchase |
+| 04, 06 | DA-42, AD-44, AD-45 payout run | withdrawal request -> approval -> finance batch |
+
+### 14.3 Round 3 (A2 leftovers from 03 "Left to other files")
+
+| RT id | What changed | Where |
+|---|---|---|
+| RT-17 | `users.primary_app` replaced by `account_kind` ('patient','doctor','partner','staff'); UNIQUE (phone_hash, account_kind) and (email, account_kind), so a doctor's separate patient account uses the same number; roles must match the kind (trigger on `user_roles`) | 02 `users` |
+| RT-03 | `refunds.reason_code` adds `consent_refused` | 02 `refunds` |
+| RT-24 | `consults.close_kind` adds `unable_to_complete`; `refunds.reason_code` adds `unable_to_complete` | 02 `consults`, `refunds` |
+| RT-08, RT-40 | `assist_sessions` row inserted only after the code verifies or in the in-person registration transaction; `expires_at` from new setting `hw.assist_session_hours` (default 4) | 02 `assist_sessions`; 08 2.9 |
+| RT-08 | Limiter list now 14 (`qr_verify` and `hw_lookup` own rows) | 08 `rate_limits.<limiter>`, section 5 count |
+| RT-10, RT-53 | `payout_runs.period_start` / `period_end` dropped for `scheduled_for`; `payouts.schedule` is only a reminder to finance | 02 `payout_runs`; 08 2.11 |
+| RT-41 | `recording_access_logs.purpose` adds `complaint`, `incident`; both need a basis id | 02 `recording_access_logs` |
+| Low notes | `ai_draft_items.confidence` and `transcript_segments.confidence` become `confidence_bp` 0 to 10000; danger chats and chats linked to a complaint or incident under legal hold (`ai_chat_sessions.legal_hold_until`) | 02 `ai_draft_items`, `ai_chat_sessions`; 08 2.16 |
+| Already done in round 2 (confirmed) | tombstone + external `deletion-log` copy (RT-11, RT-34); adults in several families (RT-30); RT-27, RT-32, RT-33, RT-35, RT-52 columns; consent methods `in_app_tick`, `caregiver_on_behalf`, `patient_otp`, `doctor_verbal` with `recording_offset_ms`; `quality.sample_bp` cites FR-ADM-06; quiet hours exempt user-set medicine reminders; payout batches in `payout_runs` / `payout_items` | 02, 08 |
+
+Names for others after round 3: 03 and 05 use `users.account_kind` (not `primary_app` or `kind`); 03 RT-14 `single_person_sample` -> `rule_sets.sample_mode`; 03 `transcript_segments` key = UNIQUE (call_participant_id, seq) (a call participant belongs to one consult, so adding consult_id is not needed); 07 reads `ai_draft_items.confidence_bp`.

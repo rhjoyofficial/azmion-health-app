@@ -4,6 +4,7 @@
 - Inputs: `DESIGN-PLAN-0001.md`, `requirements.md` (165 FR), `intent.md`, `spec/06-screens.md` (screen ids used below).
 - How to read: each flow has a header (actors, trigger, preconditions, FR ids), a step table (one user or system action per row) and a Mermaid chart. "Branch" names the step a path jumps to. "System" rows are server actions. Notifications are named by channel: push, in-app (notification centre), SMS log, email log (testing mode: SMS and email go to the message log AD-61).
 - F6 draws these on Figma page `10 Feature Flows` with screen thumbnails per step.
+- Realtime: channel and event names are ONLY those in `spec/05-api.md` section 5 (RT-15), for example `private-doctors.{doctor_id}` (`queue.offer`), `private-bookings.{booking_id}` (`queue.position`, `queue.assigned`), `private-consults.{consult_id}`, `presence-duty-shifts.{duty_shift_id}` (`alert.critical_value`), `private-ops`, `private-finance`, `private-governance`.
 - Fixed rules applied in every flow: two consent ticks max at sign-up; child = under 16 (setting); whole taka money; doctor signs from the logged-in session; separate doctor app; full call recorded, patient replay 7 days, admin quality review logged with reason; test data only, doctors marked "Sample".
 
 ## FL-01 Patient sign-up and consent
@@ -24,6 +25,7 @@
 | 7 | patient | fill profile: name, birth date, sex, district, upazila, language, allergies, conditions; NID optional | PA-08 | account and own profile created; completeness % computed | missing required field: V; upazila outside coverage: PA-20 (can still finish sign-up) |
 | 8 | patient | set a PIN, turn biometric on or skip | PA-09 | PIN stored (hashed); two-step ON by default | PINs differ: V |
 | 9 | patient | allow notifications after the explainer | PA-12 | push token saved | denied: continue; banner on home offers PA-14 help |
+| 9b | patient | Android: follow the per-brand background and autostart steps | PA-104 | marked done on the device | skip: reminder banner later; no Google services: SMS fallback explained |
 | 10 | system | open home | PA-15 | welcome in-app message; completeness banner if under 100% | none |
 
 ```mermaid
@@ -42,21 +44,22 @@ flowchart TD
   G -->|outside coverage| G1["PA-20 message"] --> H
   G --> H["PA-09 PIN and biometric"]
   H --> I["PA-12 notifications"]
-  I --> J["PA-15 home"]
+  I --> I2["PA-104 background setup, Android"]
+  I2 --> J["PA-15 home"]
 ```
 
 ## FL-02 Sign in on a new device (second step)
 
 - Actors: patient; system
 - Trigger: a registered patient signs in on a new phone
-- Preconditions: account exists; two-step ON (default)
+- Preconditions: account exists. A new device ALWAYS asks the account PIN (FR-ACC-13), even when two-step is off; two-step off only skips the PIN on known devices (RT-22, lead to confirm)
 - FR: FR-ACC-01, FR-ACC-13, FR-FND-04, FR-FND-05, FR-ACC-08
 
 | step | actor | action | screen | system result / notification | error or branch |
 |---|---|---|---|---|---|
 | 1 | patient | type phone number | PA-03 | code sent | rate limit: wait |
 | 2 | patient | type code | PA-04 | code ok; device is new | wrong code: retry |
-| 3 | patient | type account PIN (second step) | PA-11 | device added to the device list; push to other devices "new sign-in" | wrong PIN: tries left; locked: help via support call-back (FL-22) |
+| 3 | patient | type account PIN or use biometric (always on a new device) | PA-11 | device added to the device list; push to other devices "new sign-in" | wrong PIN: tries left; locked: help via support call-back (FL-22) |
 | 4 | system | check consent versions | none | versions current | a version changed: re-consent FL-43 |
 | 5 | patient | set app lock on this phone | PA-09 | PIN / biometric saved locally | skip biometric |
 | 6 | system | open home | PA-15 | none | none |
@@ -66,9 +69,9 @@ flowchart TD
 flowchart TD
   A["PA-03 phone"] --> B["PA-04 code"]
   B -->|wrong| B
-  B --> C{"two-step on?"}
+  B --> C{"new device or two-step on?"}
   C -->|yes| D["PA-11 PIN"]
-  C -->|no| E
+  C -->|known device, two-step off| E
   D -->|locked| D1["support call-back FL-22"]
   D --> E{"consent current?"}
   E -->|no| F["FL-43 re-consent"]
@@ -87,10 +90,10 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | adult A | open Me, then Family group | PA-84, PA-86 | group shown (adults + dependants) | none |
 | 2 | adult A | tap add dependant; fill child name, birth date, sex, relation | PA-87 | dependant profile created; under 16 = child rules | limit reached: add disabled with reason |
-| 3 | adult A | tap invite adult; type adult B's phone and relation | PA-88 | invite sent (push / SMS log) | number already in another family: message |
+| 3 | adult A | tap invite adult; type adult B's phone and relation | PA-88 | invite sent (push / SMS log) | invitee already in another group: allowed, adults may be in several groups (RT-30) |
 | 4 | adult B | sign up or sign in (FL-01 / FL-02) and accept the invite | PA-89 | B joins the group with own login; B can manage the dependants | B declines: invite closed; A notified |
 | 5 | adult B | on adult A's phone: open account switcher, add account | PA-16, PA-03 | B signs in on the same phone; both accounts kept | none |
-| 6 | system | note same-device family accounts | none | family accounts on one phone are NOT a fraud signal | non-family accounts on one device: fraud queue AD-24 |
+| 6 | system | note same-device family accounts | none | family accounts on one phone are NOT counted as a fraud signal; coupons and invite rewards still one per device per period (RT-49) | non-family accounts on one device: fraud queue AD-24 |
 | 7 | adult A | open account switcher, pick adult B | PA-16 | app asks the app lock of B | none |
 | 8 | adult B | unlock with B's PIN or biometric | PA-10 | switched to B; home shows B's view | wrong PIN: tries left; locked: verify by code |
 | 9 | adult B | pick the child in the person picker; book (FL-05) | PA-17 | acting-for bar shows the child; booking logged as by B for child | child booking without an adult: refused |
@@ -114,7 +117,7 @@ flowchart TD
 
 - Actors: any user (patient shown; same on DA-48, DC-30, AD-08 for staff); system
 - Trigger: user wants to turn the second step off, later back on
-- Preconditions: signed in; user's role is in the setting "roles that may turn it off" (default all)
+- Preconditions: signed in; user's role is in the setting "roles that may turn it off" (default all, Joy's word; the review form asks him whether staff roles should be locked ON, RT-05). Staff second step = TOTP or PIN (G2). Turning it off skips the PIN on known devices only; a new device still asks it (RT-22)
 - FR: FR-FND-04, FR-FND-02, FR-ADM-02
 
 | step | actor | action | screen | system result / notification | error or branch |
@@ -151,9 +154,10 @@ flowchart TD
 | 4 | patient | open a doctor profile | PA-23 | BMDC 7.2 identity, fees, next free time | doctor on leave: next available date |
 | 5 | patient | pick video or audio, date and slot | PA-26 | slot held for the hold time (setting); label set (first / follow-up) | slot just taken: X, pick another (one booking wins) |
 | 6 | patient | fill pre-visit form, voice note (FL-08) | PA-27 | form saved as draft | symptom missing: V |
-| 7 | patient | tick consult consent; open coupon / tokens; use wallet | PA-28, PA-29 | totals recalculated in whole taka, half-up rule | coupon invalid: V; price changed: refresh |
+| 7 | patient | tick consult consent; open coupon / tokens; use wallet | PA-28, PA-29 | consult row created as "pending payment" with the booking; consent saved to it (RT-31); totals recalculated in whole taka, half-up rule | coupon invalid: V; price changed: refresh; caregiver without "consult on my behalf": consent left for the patient (FL-09 step 5) |
 | 8 | patient | tap pay | PA-30 | SSLCommerz sandbox page (direct bKash / Nagad only when that switch is on) | gateway down: X, booking stays unpaid, retry until hold ends |
-| 9 | gateway | payment confirmed (IPN) | PA-31 | booking confirmed; ledger lines; receipt DOC-02; tokens earned (FL-29) | failed: PA-31 failed, retry; hold expires: slot freed, step 5 |
+| 9 | gateway | payment confirmed (IPN) | PA-31 | booking confirmed; ledger lines; receipt DOC-02; tokens earned (FL-29) | failed: PA-31 failed, retry; hold expires before paying: slot freed, step 5; paid AFTER the hold: step 9b |
+| 9b | system | late valid payment: re-take the slot if still free, else full automatic refund + push + one-tap rebook | PA-31 (paid late) | booking confirmed, or refund (FL-26) with reason "hold expired, paid" | none (RT-09) |
 | 10 | system | send confirmation | PA-32 | push + in-app + SMS log; reminders scheduled at setting times | none |
 | 11 | system | reminder before the consult | PA-64 / push | reminder push and SMS log | push fails: in-app centre still has it |
 
@@ -169,7 +173,10 @@ flowchart TD
   G -->|coupon invalid| G
   G --> H["PA-30 sandbox pay"]
   H -->|failed| H1["PA-31 failed, retry"] --> H
-  H -->|hold expired| E
+  H -->|hold expired, not paid| E
+  H -->|paid after hold| L{"slot still free?"}
+  L -->|yes| I
+  L -->|no| L2["full refund + one-tap rebook"] --> E
   H --> I["PA-31 success, receipt"] --> J["PA-32 confirmed, reminders set"]
 ```
 
@@ -178,6 +185,7 @@ flowchart TD
 - Actors: patient; duty doctor; duty supervisor; system
 - Trigger: patient taps "see a doctor now"
 - Preconditions: a duty shift is running (roster); patient signed in
+- Model (RT-06): the server offers each waiting patient to ONE free duty doctor at a time for `queue.instant.accept_seconds`, then to the next; no broadcast list. The supervisor may assign by hand.
 - FR: FR-BKG-03, FR-BKG-04, FR-BKG-11, FR-DOC-05, FR-DOC-07, FR-ACC-07, FR-PAY-01, FR-CALL-05, FR-PAY-03
 
 | step | actor | action | screen | system result / notification | error or branch |
@@ -185,12 +193,13 @@ flowchart TD
 | 1 | patient | tap see a doctor now | PA-15 | checks a shift is running | no duty doctor now: PA-39 E "next shift at TIME", offer FL-05 |
 | 2 | patient | danger-sign check: none | PA-24 | none | sign ticked: FL-07 (priority to duty doctor after emergency info) |
 | 3 | patient | short form, consent, pay | PA-27, PA-28, PA-30 | queue entry created on payment | payment fails: retry |
-| 4 | system | show position and live waiting time | PA-39 | waiting time from on-duty doctors and queue length | patient leaves queue: refund by rule (FL-26) |
-| 5 | system | assign to the first free rostered duty doctor | DA-12 | doctor rings (even app closed: Android full-screen / iOS notification) | not accepted in the accept timer: next duty doctor; supervisor sees it on DC-19 |
-| 6 | duty doctor | accept | DA-12 | patient sees doctor identity | none |
+| 4 | system | show position and live waiting time | PA-39 | `queue.position` on `private-bookings.{booking_id}` | patient leaves queue: refund by rule (FL-26) |
+| 5 | system | offer the patient to the first free rostered duty doctor only | DA-12 | `queue.offer` on `private-doctors.{doctor_id}`; that doctor rings (Android full-screen intent; iOS real CallKit call, answer = accept); SMS fallback if the app cannot ring | not accepted in `queue.instant.accept_seconds` or declined: offer moves to the next free duty doctor (step 5 again) |
+| 6 | duty doctor | accept (answer) | DA-12 | patient sees doctor identity | none |
+| 6b | supervisor | optional: assign a waiting patient to a doctor by hand | DC-19 | offer goes to that doctor | none |
 | 7 | patient | see name, degree, BMDC no. for at least 5 s, tap start | PA-40 | call room ready | patient leaves: refund by rule |
 | 8 | both | join call (FL-09) | PA-43, DA-16 | recording starts | call service down: X "call service unavailable", patient stays first in queue |
-| 9 | system | no doctor within the max wait | PA-39 | automatic refund; push | see Gap G5 (setting needed) |
+| 9 | system | no doctor accepted within `queue.instant.max_wait_minutes` | PA-39 | automatic refund (`refunds.instant_queue_timeout_bp`); push | none |
 
 ```mermaid
 flowchart TD
@@ -201,9 +210,10 @@ flowchart TD
   C --> D["PA-39 queue, live wait"]
   D -->|leave| R["refund by rule FL-26"]
   D -->|max wait passed| R
-  D --> E["DA-12 duty doctor rings"]
-  E -->|timeout| E2["next duty doctor"] --> E
-  E --> F["PA-40 identity shown"] --> G["FL-09 call"]
+  D --> E["DA-12 offer to ONE free duty doctor"]
+  E -->|timeout or decline| E2["offer to next free doctor"] --> E
+  S["DC-19 supervisor assigns by hand"] --> E
+  E -->|accept| F["PA-40 identity shown"] --> G["FL-09 call"]
 ```
 
 ## FL-07 Danger-sign stop
@@ -271,22 +281,25 @@ flowchart TD
 - Actors: patient (or guardian with child); doctor; invited family member; system
 - Trigger: consult time comes (or instant assignment)
 - Preconditions: consult paid; consult consent row exists; doctor approved
-- FR: FR-CALL-01, FR-CALL-02, FR-CALL-05, FR-CALL-06, FR-CALL-07, FR-CALL-08, FR-CALL-09, FR-CALL-12, FR-ACC-05, FR-ACC-07, FR-DOC-07, FR-WEB-04, FR-AID-02
+- FR: FR-CALL-01, FR-CALL-02, FR-CALL-05, FR-CALL-06, FR-CALL-07, FR-CALL-08, FR-CALL-09, FR-CALL-12, FR-ACC-04, FR-ACC-05, FR-ACC-07, FR-DOC-07, FR-WEB-04, FR-AID-02
 
 | step | actor | action | screen | system result / notification | error or branch |
 |---|---|---|---|---|---|
 | 1 | system | 10 minutes before: push "join soon" | PA-18 | push + in-app | none |
 | 2 | doctor | open pre-brief, start call | DA-13 / DC-05 | room created; patient rings | call service down: DA-51, slot held |
-| 3 | patient | phone rings (app closed) and answers | PA-42 | Android full-screen intent / iOS CallKit | declined: doctor sees "declined", may retry |
+| 3 | patient | phone rings (app closed) and answers | PA-42 | Android full-screen intent / iOS CallKit | declined: doctor sees "declined", may retry; no answer in N seconds: SMS "your doctor is calling, open the app" (RT-38) |
 | 4 | patient | pre-call check: camera, mic, network | PA-41, PA-13 | devices ok | camera denied: audio; mic denied: cannot join, PA-14 |
-| 5 | system | check consult consent row and child rule | none | consent exists; child: guardian present | no consent: refuse join; child without adult: refuse |
+| 5 | system | check consult consent and child rule | none | consent row exists (patient or guardian tick, caregiver with "consult on my behalf", or the patient's code in an assisted consult); child: guardian present | no consent row and the booking was made by a caregiver, health worker or acting-for adult: join in pending-spoken mode, no recording, no AI (step 5b); no consent row otherwise: join refused until the patient ticks in the app; child without adult: refuse |
+| 5b | doctor | ask for consent aloud; patient says yes; tap "Patient agreed" | DA-57 / DC-06 | recorder starts only; consult still waiting; 2-minute timer | patient says no: step 5d |
+| 5c | doctor | ask once more on the recording; tap "Confirmed" | DA-57 / DC-06 | doctor_verbal consent row with the recording offset; consult in progress; AI listener starts | no confirmation in 2 minutes: step 5d |
+| 5d | doctor | tap "Patient refused" (or the timer ends) | DA-57 | recorded part deleted; call ended; consult cancelled; full refund (reason consent refused); patient sees PA-51 variant | none (RT-03) |
 | 6 | patient | optional: invite a family member with a code | PA-49 | code sent to that registered member | member not registered: cannot invite |
 | 7 | family member | type code and join | PA-50 | joins as a registered participant | wrong / expired code: V |
 | 8 | both | talk on video | PA-43, DA-16 | full call recorded on our server (separate tracks); AI listens silently (D1) | weak network: FL-10 |
 | 9 | patient | open documents sheet, share a vault item or a new photo | PA-46, PA-56 | file opens for both; saved to the consult | upload fails: retry |
 | 10 | doctor | send a chat line | DA-18 | line saved to the consult; patient sees it in PA-45 | send fails: retry |
 | 11 | system | AI / recording indicator | PA-43 | shown only if the indicator switch is ON (default off) | none |
-| 12 | doctor | end the call (after checklist FL-11) | DA-16 | call closed; to post-call FL-12 | none |
+| 12 | doctor | end the call (always allowed) | DA-16 | call closed; to post-call FL-12; closing the consult needs the checklist (FL-11) | none |
 
 ```mermaid
 flowchart TD
@@ -296,14 +309,19 @@ flowchart TD
   C -->|declined| B
   C --> D["PA-41 pre-call check"]
   D -->|mic denied| D1["PA-14 help"]
-  D --> E{"consent + child rule ok?"}
-  E -->|no| E1["join refused"]
+  D --> E{"consent row + child rule ok?"}
+  E -->|child without adult| E1["join refused"]
+  E -->|no row, other booking| E0["join refused until patient ticks"]
+  E -->|no row, caregiver / HW / acting-for booking| E2["DA-57 agreed: recorder only"]
+  E2 --> E4["DA-57 confirmed on recording: consent row, AI on"]
+  E2 -->|refused or 2 min| E3["part deleted, call ended, full refund"]
+  E4 --> F
   E --> F["PA-43 / DA-16 video, recording, silent AI"]
   F --> G["PA-49 invite member by code"] --> F
   F --> H["PA-46 share document"] --> F
   F --> I["PA-45 / DA-18 chat"] --> F
   F -->|weak network| FL10["FL-10"]
-  F --> J["FL-11 checklist, end, FL-12"]
+  F --> J["end call any time, FL-11 checklist before close, FL-12"]
 ```
 
 ## FL-10 Weak network, drop, reconnect, service answer, call-back or refund
@@ -322,7 +340,7 @@ flowchart TD
 | 4 | doctor | after any dropped call, answer: did the patient get enough service? yes / no + note | DA-21 / DC-07 | answer saved | no answer: consult cannot close |
 | 5a | system | answer = yes | PA-51 | consult moves to post-call (FL-12) | none |
 | 5b | system | answer = no | PA-48 | call-back scheduled (setting) or refund by rule; patient push | none |
-| 6 | doctor | call the patient back | DA-20 / DA-16 | patient phone rings (PA-42) | patient does not answer in N tries: refund by rule (FL-26) |
+| 6 | doctor | call the patient back | DA-20 / DA-16 | patient phone rings (PA-42) | no answer: SMS fallback; still no answer after N tries: refund by rule (FL-26) |
 | 7 | patient | ask refund instead of call-back | PA-48 | refund to original method (FL-26) | none |
 | 8 | operations | sees the dropped consult and quality line | AD-16 | can contact patient (FL-22) | none |
 
@@ -349,25 +367,30 @@ flowchart TD
 - Actors: doctor; system
 - Trigger: call connected
 - Preconditions: consult in progress
+- Rule (RT-24): ending the CALL is always allowed (dropped, abusive or emergency call); CLOSING the consult (sign or close without prescription) needs every item ticked or an "unable to complete" reason.
 - FR: FR-CALL-11, FR-ACC-05, FR-DPT-03
 
 | step | actor | action | screen | system result / notification | error or branch |
 |---|---|---|---|---|---|
-| 1 | system | show the checklist strip with 3 items open | DA-16 / DC-06 | none | none |
+| 1 | system | show the checklist strip with its 3 items open; consent status shown apart from the checklist | DA-16 / DC-06 | none | pending spoken consent: handled in DA-57 (FL-09 steps 5b to 5d), not in the checklist |
 | 2 | doctor | say name and degree, tick item 1 | DA-17 | tick time saved | none |
-| 3 | doctor | confirm patient age and identity, tick item 2 | DA-17 | saved | identity doubt: note, may end the consult (service answer FL-10 step 4) |
-| 4 | doctor | for a child: confirm an adult is present, tick item 3 | DA-17 | saved | no adult: consult cannot continue; reschedule |
-| 5 | doctor | tap end call | DA-16 | allowed only when all items done | items open: V "complete the checklist" |
+| 3 | doctor | confirm patient age and identity, tick item 2 | DA-17 | saved | identity doubt: note; may end the call |
+| 4 | doctor | for a child: confirm an adult is present, tick item 3 | DA-17 | saved | no adult: end the call, reschedule |
+| 5 | doctor | end the call | DA-16 | call ends at once, whatever the checklist state | none |
+| 6 | doctor | close the consult: sign (FL-12) or close without prescription | DA-27 / DA-29 | allowed when all items are ticked | items open: V; give an "unable to complete" reason to close |
 
 ```mermaid
 flowchart TD
   A["DA-16 call"] --> B["DA-17 name and degree"] --> C["age and identity"]
   C --> D{"child?"}
   D -->|yes| E["adult present?"]
-  E -->|no| E1["stop, reschedule"]
+  E -->|no| X["end call, reschedule"]
   E -->|yes| F
-  D -->|no| F["end call allowed"]
-  F -->|items open| B
+  D -->|no| F["end call: always allowed"]
+  A -->|any time| F
+  F --> G{"all items ticked?"}
+  G -->|yes| H["close: sign or no prescription"]
+  G -->|no| I["unable to complete reason"] --> H
 ```
 
 ## FL-12 Post-call notes, AI drafts, prescription, sign, QR
@@ -382,14 +405,14 @@ flowchart TD
 | 1 | system | AI drafts a SOAP note and prescription from the transcript | DA-22 / DC-08 | each line with confidence and source transcript line | AI unavailable: empty note, doctor writes by hand |
 | 2 | doctor | accept, edit or delete each note line | DA-22 | every change kept as a diff | none |
 | 3 | doctor | enter diagnosis | DA-23 | required field filled | none |
-| 4 | doctor | add medicine: search, pick, dose, route, duration (or use a template) | DA-24, DA-32 | drug name in CAPITALS; rule badge from the current rule data version | blocked drug: cannot add; A-list drug in an audio consult: refused with reason |
+| 4 | doctor | add medicine: search, pick, dose, route, duration (or use a template) | DA-24, DA-32 | drug name in CAPITALS; rule badge from the current rule data version | blocked drug: cannot add; A-list drug when video was held less than the set seconds: refused with reason (RT-32); B-2 without prior evidence: tick "seen prior prescription" and link the vault item, or refused (RT-33) |
 | 5 | system | check allergies and interactions | DA-25 | warning if seeded pair or allergy | doctor changes medicine or keeps with reason |
 | 6 | doctor | add tests, follow-up date, label | DA-23 | lab order draft, follow-up draft | none |
 | 7 | doctor | approve the AI Bangla care-plan advice (edit if needed) | DA-23 | approved text goes on the prescription; diff stored | AI off: type advice |
 | 8 | doctor | preview the A4 PDF | DA-26 / DC-10 | only filled sections shown | none |
 | 9 | doctor | tap sign (optional biometric quick confirm on the phone) | DA-27 | signed from the logged-in session; QR created; PDF DOC-01 made | no diagnosis: refused; session expired: sign in again (draft kept, DC-32) |
 | 10 | system | deliver | DA-28 | prescription in patient vault; push "your prescription is ready"; medicine reminders created; lab order and follow-up created | push fails: in-app centre |
-| 11 | doctor | alternative: close without prescription with a reason | DA-29 | consult closes | reason empty: V |
+| 11 | doctor | alternative: close without prescription with a reason | DA-29 | consult closes | reason empty: V; checklist incomplete: "unable to complete" reason also needed |
 | 12 | patient | open the prescription, scan the QR | PA-60, DOC-05 | QR page shows "valid" | fake QR: "not found" |
 
 ```mermaid
@@ -504,7 +527,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | system | create reminders from doses and duration | PA-63 | schedule made per medicine | none |
 | 2 | patient | edit times, pause or turn off | PA-63 | schedule saved | none |
-| 3 | system | at dose time send a push with actions | PA-64 | push "take MEDICINE" | notifications off: due card on home PA-15 |
+| 3 | system | at dose time send a push with actions, also inside quiet hours unless the user turned that off for this reminder | PA-64 | push "take MEDICINE" | notifications off: due card on home PA-15 (RT-36) |
 | 4 | patient | taken / snooze / skip | PA-64 | logged; snooze re-sends after N minutes | none |
 | 5 | system | course ends | PA-63 | reminders stop | prescription amended: reminders updated (FL-13) |
 
@@ -684,7 +707,9 @@ flowchart TD
 | step | actor | action | screen | system result / notification | error or branch |
 |---|---|---|---|---|---|
 | 1 | doctor | open For doctors, register (app or web) | WB-10, DA-05 / DC-02 | none | patient account in doctor app: DA-04 |
-| 2 | doctor | fill personal, BMDC number, degrees, speciality, languages; upload documents; submit | DA-05 | application in the queue | missing item: V; save draft |
+| 2 | doctor | fill personal, BMDC number, degrees, speciality, languages; upload documents | DA-05 | draft saved | missing item: V |
+| 2b | doctor | give the onboarding consent (call recording, silent AI listening) and submit | DA-56 | consent row with version; application in the queue | no tick: V (RT-13) |
+| 2c | doctor | after approval, first sign-in: set the app-lock PIN, biometric optional | DA-54, DA-53 | lock on (proposed CR-03) | PINs differ: V |
 | 3 | operations | open the application, tick the checklist, enter expiry dates | AD-10, AD-11 | none | none |
 | 4a | operations | approve | AD-11 | doctor push; doctor bookable once schedule exists | none |
 | 4b | operations | ask for more info / reject with reason | AD-11 | doctor sees DA-06 with reason | resubmit: back to step 3 |
@@ -695,7 +720,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A["DA-05 register"] --> B["AD-10 queue"] --> C["AD-11 checklist"]
+  A["DA-05 register"] --> A2["DA-56 onboarding consent"] --> B["AD-10 queue"] --> C["AD-11 checklist"]
   C -->|approve| D["bookable"]
   C -->|more info / reject| E["DA-06 reason"] --> A
   D --> F["expiry near: DA-45 warning"]
@@ -714,7 +739,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | doctor | set weekly hours, slot length, breaks | DA-36 / DC-17 | slots appear in the directory | overlapping hours: V |
 | 2 | doctor | add leave | DA-37 | slots removed; booked consults in the range listed | consults affected: FL-25 |
-| 3 | operations | build the roster: shifts, duty doctors, a supervisor per shift; publish | AD-14 | doctors get push "new shifts" | shift without supervisor: V |
+| 3 | operations | build the roster: shifts, duty doctors, a supervisor per shift; publish | AD-14 | doctors get push "new shifts" | shift without supervisor: V; shift overlaps the doctor's open or booked slots: V (RT-27) |
 | 4 | duty doctor | at shift start set "on duty" | DA-10 | instant queue routes to this doctor; live waits update | not rostered: switch disabled |
 | 5 | duty doctor | short break / off | DA-10 | no new assignments | none |
 | 6 | supervisor | watch the shift, reassign a waiting patient | DC-19 | patient moved; both doctors notified | none |
@@ -739,7 +764,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | doctor | open the consult, tap emergency action | DA-11, DA-39 / DC-21 | none | none |
 | 2 | doctor | pick cancel, pass or reschedule; type reason | DA-39 | none | no reason: V |
-| 3a | doctor | pass: pick an available doctor | DA-40 | consult moves to the new doctor's queue | none available: choose reschedule or cancel |
+| 3a | doctor | pass: pick a doctor who has a free slot at the same time | DA-40 | that doctor's free slot is booked through the same no-double-booking rule; consult moves to their queue | none with a free slot: choose reschedule or cancel (RT-26) |
 | 3b | doctor | reschedule: pick a new time | DA-39 | new time proposed | none |
 | 3c | doctor | cancel: confirm | DA-39 | full refund by rule | none |
 | 4 | system | notify the patient at once | PA-37 | push + in-app + SMS log | none |
@@ -771,7 +796,7 @@ flowchart TD
 
 | step | actor | action | screen | system result / notification | error or branch |
 |---|---|---|---|---|---|
-| 1 | system | rule from settings decides the amount (whole taka, half-up) | AD-42 | refund record "pending" | none |
+| 1 | system | rule from settings decides the amount, full or partial (whole taka, half-up) | AD-42 | refund record "pending"; a refund is its own ledger entry; the doctor's share comes back by a clawback line (a doctor balance may go negative and is netted from next earnings) | total refunded would pass the amount paid: refused (RT-02) |
 | 2 | system | send to the original method (default) or wallet (if the patient chose) | AD-42 | gateway sandbox refund; ledger lines | gateway error: status "failed", retry job |
 | 3 | patient | sees refund status | PA-82, PA-34 | push "refund started / done" | none |
 | 4 | finance | manual refund: open, approve | AD-42 | same as step 2; audit row | none |
@@ -791,31 +816,38 @@ flowchart TD
   H -->|yes| I["AD-24 fraud queue"]
 ```
 
-## FL-27 Doctor earnings, minimum withdrawal and payout run
+## FL-27 Doctor earnings, minimum withdrawal and payout batch
 
 - Actors: doctor; finance staff; system
-- Trigger: doctor wants money; or the payout schedule date
+- Trigger: doctor wants money
 - Preconditions: money model setting (platform collects, or pass-through)
+- Rule (RT-10): ONE mechanism. Doctors request withdrawals; finance pays only approved requests, in payout batches. There is no run that pays every balance.
 - FR: FR-PAY-02, FR-PAY-07, FR-PAY-08, FR-PAY-10, FR-DPT-05
 
 | step | actor | action | screen | system result / notification | error or branch |
 |---|---|---|---|---|---|
-| 1 | system | each closed consult adds the doctor's share to the ledger (by money model) | DA-41 | available / pending balances | pass-through model: no platform payout lines |
-| 2 | doctor | open earnings; see progress to the minimum withdrawal | DA-41 | none | none |
-| 3 | doctor | request a withdrawal | DA-42 | below minimum: refused with "BDT N more needed" | V |
-| 4 | system | at or above the minimum: request reaches finance | AD-45 | finance push | none |
-| 5 | finance | approve or reject with reason | AD-45 | doctor push | rejected: balance back to available |
-| 6 | finance | create a payout run, review lines, approve | AD-44 | statement DOC-06 per doctor; ledger lines | totals mismatch: blocked until fixed |
-| 7 | finance | mark paid | AD-44 | doctor push; DA-43 statement | none |
+| 1 | system | each closed consult adds the doctor's share as PENDING; after the earnings hold days it becomes AVAILABLE | DA-41 | ledger lines (RT-44) | pass-through model: no platform payout lines; refund clawback may make the balance negative (withdraw disabled) |
+| 2 | doctor | open earnings; see the available balance against the minimum withdrawal | DA-41 | none | none |
+| 3 | doctor | request a withdrawal (amount up to available) | DA-42 | allowed only when available >= `payouts.min_withdrawal_taka` | below the minimum: refused with "BDT N more needed"; amount above available: V |
+| 4 | system | request reaches finance | AD-45 | `withdrawal.requested` on `private-finance` | none |
+| 5 | finance | approve or reject with reason; available re-checked under a lock | AD-45 | doctor push | available fell below the request: V, reject or lower; rejected: balance back to available |
+| 6 | finance | create a payout batch from approved requests (`/admin/payout-batches`) | AD-44 | available re-checked under a lock | a request no longer covered: back to "requested" with a note |
+| 6b | finance (second person) | review and approve the batch with step-up | AD-44 | balances re-checked again | creator cannot approve own batch |
+| 7 | finance | mark each item paid with a bank / MFS reference, or failed | AD-44 | paid items post the ledger entry; statement DOC-06; doctor push; DA-43 | failed item: request back to "approved" |
 
 ```mermaid
 flowchart TD
-  A["consult closed: ledger share"] --> B["DA-41 earnings"]
+  A["consult closed: pending share"] -->|hold days| B["available"]
   B --> C["DA-42 withdraw"]
   C -->|below minimum| C1["refused, amount needed"]
-  C --> D["AD-45 finance"]
+  C --> D["AD-45 approve, re-check"]
   D -->|reject| B
-  D --> E["AD-44 payout run"] --> F["DOC-06 statement"] --> G["mark paid, push"]
+  D --> E["AD-44 batch of approved requests, re-check"]
+  E -->|not covered| E1["back to requested"]
+  E --> E2["second person approves"]
+  E2 --> G["mark each item paid or failed"]
+  G -->|failed| D2["back to approved"]
+  G --> F["DOC-06 statement, push"]
 ```
 
 ## FL-28 Reconciliation
@@ -858,7 +890,7 @@ flowchart TD
 | 5 | patient | spend tokens | PA-29 | token ledger debit at payment | not enough tokens: V |
 | 6 | system | payment done: earn tokens (earn rate setting) | PA-79 | token ledger credit with expiry | none |
 | 7 | patient | share invite code | PA-81 | none | none |
-| 8 | friend | signs up with the code (FL-01) | PA-03 | inviter credited (invite reward setting); push | code invalid: sign-up continues without reward |
+| 8 | friend | signs up with the code (FL-01), then makes a first paid purchase | PA-03, PA-30 | inviter credited `invite.reward_tokens` only after that first paid purchase; push | code invalid: sign-up continues without reward; same device as inviter: no reward (RT-16, RT-49) |
 
 ```mermaid
 flowchart TD
@@ -868,7 +900,7 @@ flowchart TD
   C --> D["PA-29 coupon / tokens"]
   D -->|invalid| D
   D --> E["pay"] --> F["tokens earned, ledger"]
-  G["PA-81 invite code"] --> H["friend signs up"] --> I["inviter credited"]
+  G["PA-81 invite code"] --> H["friend signs up"] --> H2["friend first paid purchase"] --> I["inviter credited"]
 ```
 
 ## FL-30 AI helper: triage normal, beyond normal, danger; send to duty doctor
@@ -887,8 +919,9 @@ flowchart TD
 | 3c | system | danger: emergency screen FIRST | PA-25 | FL-07 | none |
 | 4 | patient | asks for a doctor type | PA-75 | doctor finder returns doctors by open criteria only | none |
 | 5 | patient | asks about own report values | PA-75 | switch ON: reads value with the report's range; OFF: polite refusal | none |
-| 6 | patient | asks to change a dose | PA-75 | refused; doctor link | none |
-| 7 | patient | tap send to duty doctor, confirm | PA-76 | chat sent with an AI summary | no duty doctor: book instead |
+| 6 | patient | asks about a medicine, or to change a dose | PA-75 | explainer switch ON: explains own medicine; dose change always refused with a doctor link | explainer switch OFF: polite refusal + doctor link (RT-23) |
+| 7 | patient | tap send to duty doctor, confirm | PA-76 | fee 0: case "waiting" at once, sent with an AI summary; fee above 0: case "awaiting payment" | no duty doctor: book instead |
+| 7b | patient | pay the case (`POST /doctor-chats/{id}/checkout`) | PA-76, PA-30 | paid: case "waiting", sent to the duty shift (`chat_case.added` on `presence-duty-shifts.{duty_shift_id}`) | payment fails: retry; checkout expires unpaid: case "expired" (PA-77) (RT-47) |
 | 8 | duty doctor | open, reply in own name | DA-33 / DC-14 | reply shows name + BMDC no.; patient push | none |
 | 9 | patient | read the reply, book if advised | PA-77 | none | none |
 
@@ -902,7 +935,10 @@ flowchart TD
   C --> F["send to duty doctor PA-76"]
   D --> F
   F -->|none on duty| G["book FL-05"]
-  F --> H["DA-33 reply in own name"] --> I["PA-77 reply"]
+  F -->|fee above 0| P["awaiting payment: pay checkout"]
+  P -->|unpaid| P2["expired"]
+  P --> H
+  F -->|fee 0| H["DA-33 reply in own name"] --> I["PA-77 reply"]
 ```
 
 ## FL-31 Data rights: export, correction, deletion
@@ -919,8 +955,8 @@ flowchart TD
 | 3 | patient | download | PA-97 | download logged | link expired: request again |
 | 4 | patient | request a correction: pick item, say what is wrong | PA-97 | request in AD-23 | none |
 | 5 | operations | apply or refuse with reason | AD-23 | patient push; audit row (before / after) | clinical item: routed to the doctor who wrote it (amend FL-13) |
-| 6 | patient | request deletion, confirm with a code | PA-97 | request in AD-23 | wrong code: V |
-| 7 | operations | run deletion within legal holds (recordings and records kept to retention) | AD-23 | deleted items logged; patient told what is kept and why | none |
+| 6 | patient | request deletion, confirm with a code (or: withdraw only AI listening in PA-96, service continues) | PA-97, PA-96 | request in AD-23 | wrong code: V (RT-42) |
+| 7 | operations | run deletion: delete or anonymise profile and clinical data; finance and consent rows the law needs stay under a tombstone id (no name, phone, NID); audit points to the tombstone | AD-23 | deletion logged; patient told what is kept and why | legal hold: those items wait (RT-11) |
 
 ```mermaid
 flowchart TD
@@ -944,7 +980,7 @@ flowchart TD
 | 2 | patient | request an older recording with a reason | PA-99 | request in AD-21 "requested" | none |
 | 3 | operations | approve or refuse with reason | AD-21 | patient push | refused: closed |
 | 4 | operations | deliver a secure, time-limited stream link | AD-21 | status "delivered" then "closed" | link expires: request again |
-| 5 | admin / operations | open a consult for quality review: type a reason | AD-22 | reason saved; view logged | no reason: V |
+| 5 | admin / operations | open a consult for quality review: pick the case link (complaint, incident, quality sample, other) and type a reason | AD-22 | reason saved; view logged; scope per spec/03 | no reason: V (RT-41) |
 | 6 | admin / operations | watch, add a quality note | AD-22 | note stored | none |
 | 7 | medical lead | score sampled consults | AD-28 | score stored | none |
 | 8 | doctor | replay own consult | DA-52 / DC-27 | view logged | none |
@@ -996,7 +1032,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | medical lead | open medicine rule data, edit a draft or import a file | AD-25 | draft version | import errors listed per line |
 | 2 | medical lead | compare draft vs current | AD-25 | diff shown | none |
-| 3 | medical lead | publish the new version | AD-25 | version number up; audit row | none |
+| 3 | medical lead | publish the new version | AD-25 | version number up; audit row; in sample mode a single person may publish and the version is flagged "single-person, sample mode" | real-patient mode needs a named clinician publisher (RT-14) |
 | 4 | system | new prescriptions use the new version; signed ones keep theirs | DA-24 | rule badges updated | none |
 | 5 | medical lead | edit the danger-sign list, publish | AD-26 | booking check and AI triage use the new list | none |
 
@@ -1030,50 +1066,61 @@ flowchart TD
 
 ## FL-36 Emergency access with a reason
 
-- Actors: doctor; medical lead; system
-- Trigger: a doctor must see a record the patient has not shared
-- Preconditions: doctor signed in
+- Actors: duty doctor or duty supervisor; admin; medical lead; patient; system
+- Trigger: a duty doctor must see a record the patient has not shared
+- Scope (RT-04): only a duty doctor or duty supervisor, only for a patient in their open case, their duty queue or a danger / critical alert; 30 minutes; admin alerted at once; patient told afterwards
 - FR: FR-FND-14, FR-FND-02, FR-DPT-02
 
 | step | actor | action | screen | system result / notification | error or branch |
 |---|---|---|---|---|---|
-| 1 | doctor | open the locked item, tap emergency access | DA-14 / DC-13 | warning: logged and reviewed | none |
-| 2 | doctor | type a reason, confirm | DA-15 | access granted for a short time; log row | no reason: refused |
-| 3 | system | patient told in the access history (in-app) | PA-18 | none | none |
-| 4 | medical lead | review the access | AD-30 | marked reviewed or flagged | flagged: incident (FL-35) |
+| 1 | duty doctor | open the locked item, tap emergency access | DA-14 / DC-13 | button shown only inside the allowed scope; warning: logged, admin alerted, patient told | not in scope (other doctor, other patient): no button, 403 |
+| 2 | duty doctor | type a reason, confirm | DA-15 | access for 30 minutes; log row; instant alert `emergency_access.opened` on `private-governance` | no reason: refused |
+| 3 | system | 30 minutes pass | DA-14 | access ends | none |
+| 4 | system | tell the patient in the access history | PA-18 | in-app notice with doctor name and reason | none |
+| 5 | admin / medical lead | review the access the same day | AD-30 | marked reviewed or flagged | flagged: incident (FL-35) |
 
 ```mermaid
 flowchart TD
-  A["DA-14 locked item"] --> B["DA-15 reason"]
-  B -->|empty| X["refused"]
-  B --> C["access, logged"] --> D["patient informed"]
-  C --> E["AD-30 review"]
+  A["DA-14 locked item"] --> S{"duty doctor or supervisor, patient in case, queue or alert?"}
+  S -->|no| X["no button, 403"]
+  S -->|yes| B["DA-15 reason"]
+  B -->|empty| X2["refused"]
+  B --> C["30 min access, logged, admin alerted"]
+  C --> D["patient told PA-18"]
+  C --> E["AD-30 same-day review"]
   E -->|flag| F["FL-35"]
 ```
 
 ## FL-37 Health-worker assisted consult
 
 - Actors: health worker; patient; doctor; system
-- Trigger: a patient without a phone or skills comes to a health worker
-- Preconditions: health worker signed in
-- FR: FR-BKG-14, FR-BKG-11, FR-ACC-01, FR-ACC-06, FR-ACC-07, FR-CALL-01, FR-ACC-04
+- Trigger: a patient without skills (or without own phone) comes to a health worker
+- Preconditions: health worker signed in to the admin web app (phone width) (G8, RT-08)
+- Scope: the health worker sees a patient only inside an assist session, opened by a code the patient reads out, closed at consult close
+- FR: FR-BKG-14, FR-BKG-11, FR-ACC-01, FR-ACC-03, FR-ACC-06, FR-ACC-07, FR-CALL-01, FR-ACC-04
 
 | step | actor | action | screen | system result / notification | error or branch |
 |---|---|---|---|---|---|
-| 1 | health worker | search the patient by phone | AD-64 | found: open | not found: register (step 2) |
-| 2 | health worker | register: patient's phone gets a code; patient reads and gives the consent ticks | AD-64 | account created; consent rows | no phone: use family member's phone with relation |
-| 3 | health worker | book: danger check, slot, form, consult consent from the patient, payment | AD-65 | consult marked "assisted by NAME" | danger sign: emergency info (FL-07) |
+| 1 | health worker | type the patient's exact phone number | AD-64 | answer is only "found" + name initials | not found: step 2b |
+| 2 | health worker | send a code to the patient's phone (`/hw/assist-sessions`); type the code the patient reads out (`/verify`) | AD-64 | the assist session row is created ONLY now, after the code is verified; the patient's devices get "health worker X is helping you" with an end button | wrong code: V, no session; patient not present: stop |
+| 2b | health worker | register (`/hw/patients`): code to the patient's phone; patient reads it back and ticks the two sign-up consents shown in their language | AD-64 | account + consent rows; assist session opened as "registered here" | patient has no phone: register as a dependant of the phone owner's family, the owner gives the code (RT-43) |
+| 3 | health worker | book: danger check, slot, form, payment; consult consent proved by a code to the patient's phone | AD-65 | consult marked "assisted by NAME" | danger sign: emergency info (FL-07); no code: spoken consent at call start (FL-09 step 5b) (RT-40) |
 | 4 | health worker | join the call with the patient | AD-66 | call as FL-09; health worker listed as participant | call service down: slot held |
 | 5 | doctor | sees "assisted" chip | DA-11 | none | none |
-| 6 | patient | gets the prescription by SMS log link / in the app | PA-60 | none | none |
+| 6 | system | consult closed | AD-66 | assist session ends; health worker loses access | none |
+| 7 | patient | gets the prescription in the app or by SMS log link | PA-60 | none | none |
 
 ```mermaid
 flowchart TD
-  A["AD-64 search"] -->|not found| B["register with code + consent"]
-  A --> C["AD-65 assisted booking"]
-  B --> C
-  C -->|danger| D["FL-07"]
-  C --> E["AD-66 join call"] --> F["FL-09 call, assisted chip"]
+  A["AD-64 exact phone lookup"] -->|found| B["code to patient, read out"]
+  A -->|not found| C["register with patient code"]
+  C -->|no own phone| C2["dependant of owner's family"]
+  B --> D["assist session"]
+  C --> D
+  C2 --> D
+  D --> E["AD-65 booking, consent by code"]
+  E -->|danger| F["FL-07"]
+  E --> G["AD-66 join call FL-09"] --> H["consult closed: session ends"]
 ```
 
 ## FL-38 Move an account to a new phone number
@@ -1090,7 +1137,7 @@ flowchart TD
 | 3 | patient | type the code sent to the NEW number | PA-98 | number changed; all devices notified; audit row | wrong code: V |
 | 4 | system | done | PA-93 | confirmation push | none |
 | 5 | patient | tap "I lost my old number" | PA-98 | support check task in AD-09 | none |
-| 6 | operations | check identity (evidence list TBD, Gap G11), approve or refuse | AD-09 | approve: step 3 with new number only; audit row | refused: patient told why |
+| 6 | operations | support check per spec/03 section 6.4 (evidence window `accounts.phone_move_evidence_days`), approve or refuse | AD-09 | approve: step 3 with new number only; audit row | refused: patient told why |
 
 ```mermaid
 flowchart TD
@@ -1164,7 +1211,7 @@ flowchart TD
 | step | actor | action | screen | system result / notification | error or branch |
 |---|---|---|---|---|---|
 | 1 | system | birthday reached | PA-18 | push to family adults "NAME can have an own account" | none |
-| 2 | family adult | open the move screen, type the young person's phone | PA-92 | code sent to that phone | number in use: V |
+| 2 | family adult | open the move screen, type the young person's phone | PA-92 | code sent to that phone | number already has an account: after the code, the dependant profile is merged into that account (RT-43) |
 | 3 | young person | sign in with the code, give own consent ticks | PA-04, PA-05 | own account; records moved; family sharing per the young person's choice | none |
 | 4 | family adult | keep as is for now | PA-92 | reminder later | none |
 | 5 | system | before the age: a child booking without an adult | PA-26 | refused | none |
@@ -1209,7 +1256,7 @@ flowchart TD
 | 1 | admin | edit the consent text, publish a new version | AD-36 | version up; audit row | none |
 | 2 | system | at next login or app open | PA-07 | dialog shows what changed | none |
 | 3 | patient | accept | PA-07 | new consent row with version | none |
-| 4 | patient | decline the required text | PA-07 | signed out with an explanation; data rights offered | declining optional text: continue without it |
+| 4 | patient | decline the required text | PA-07 | signed out with an explanation; data rights offered | declining optional text: continue without it; a patient who only objects to AI listening can withdraw that purpose alone later (PA-96, RT-42) |
 
 ```mermaid
 flowchart TD
@@ -1221,25 +1268,31 @@ flowchart TD
 
 ## FL-44 Critical value alert
 
-- Actors: system; duty doctor; patient
+- Actors: system; duty doctor; operations; patient
 - Trigger: an uploaded or lab-delivered value is in a danger range
 - Preconditions: critical ranges published (AD-27)
-- FR: FR-VLT-09, FR-SVC-02
+- FR: FR-VLT-09, FR-SVC-02, FR-NTF-07, FR-CALL-05, FR-ACC-07
 
 | step | actor | action | screen | system result / notification | error or branch |
 |---|---|---|---|---|---|
-| 1 | system | read the value and compare with ranges | none | alert created | value unreadable: no alert, shown as normal report |
-| 2 | system | alert the duty doctor | DA-35 / DC-16 | push to on-duty doctors | no duty doctor: supervisor and ops alert |
-| 3 | duty doctor | open, call the patient | DA-35 | call as FL-09 (audio) | no answer: retry, note |
-| 4 | duty doctor | mark handled with a note | DA-35 | closed | none |
+| 1 | system | read the value and compare with ranges | none | alert created | value unreadable: no alert, shown as a normal report |
+| 2 | system | alert the active duty shift | DA-35 / DC-16 | `alert.critical_value` on `presence-duty-shifts.{duty_shift_id}`; push to on-duty doctors | no active shift: step 6 at once |
+| 3 | duty doctor | open, tap call patient in the app (`/duty/critical-alerts/{id}/call`) | DA-35 | free follow-up booking and consult (fee 0) assigned to the caller; patient rings (PA-42) | none |
+| 4 | patient | answer; tick the per-consult consent on the ring screen; join | PA-42, PA-41 | consent row; call as FL-09 (audio) | joins through a caregiver or cannot tick: spoken consent (FL-09 steps 5b to 5d); no answer: SMS fallback |
+| 5 | duty doctor | record the outcome (`/duty/critical-alerts/{id}/outcome`): called in app, phoned outside the platform, not reached, advised emergency, booked a doctor | DA-35 | final outcome closes the alert | not reached: alert stays open, step 6 |
+| 6 | system | no acknowledgement within the set minutes, no shift, or not reached | PA-25, AD-18 | `critical_alert.escalated` on `private-ops` and `private-governance`; patient sees the emergency text for that value (helplines, hospitals) (RT-35) | none |
 
 ```mermaid
 flowchart TD
   A["value uploaded"] --> B{"in danger range?"}
   B -->|no| C["normal report"]
-  B -->|yes| D["DA-35 alert duty doctor"]
-  D -->|none on duty| E["supervisor + ops"]
-  D --> F["call patient"] --> G["handled with note"]
+  B -->|yes| D["DA-35 alert duty shift"]
+  D -->|no shift or no ack in time| E["escalated: ops + governance, patient emergency text"]
+  D --> F["call in app: free follow-up consult"]
+  F --> G["patient ticks consent on ring screen, call"]
+  G --> H["record outcome"]
+  H -->|not reached| E
+  H -->|final| I["alert closed"]
 ```
 
 ## FL-45 Other services: nursing, packages and plans, clinic follow-up, insurance claim
@@ -1269,23 +1322,27 @@ flowchart TD
 
 ## FL-46 Sample data seed, reset and role test logins
 
-- Actors: admin; system
+- Actors: Claude / developer on the server; tester; admin (read only); system
 - Trigger: start of testing or after a demo
-- Preconditions: sample data mode on (never on a live system)
+- Preconditions: `APP_ENV` local or testing AND the sample-mode flag on; the commands refuse otherwise (RT-07)
 - FR: FR-FND-11, FR-FND-15, FR-ACC-01
 
 | step | actor | action | screen | system result / notification | error or branch |
 |---|---|---|---|---|---|
-| 1 | admin | open sample data, tap seed, confirm | AD-60 | full test data set; one login per role (15) written to the seed file, never shown on screen | already seeded: offer reset |
-| 2 | tester | sign in with a role login | AD-01 / PA-03 / DA-02 | sees only own menus; codes in the message log | none |
-| 3 | tester | read OTP codes in the message log | AD-61 | none | none |
-| 4 | admin | reset: type RESET, confirm | AD-60 | data wiped and reseeded | wrong word: V |
+| 1 | developer | run `sample:seed` on the server | none (command) | full test data set; one login per role (15) written to the seed file, never shown on screen | not in sample mode: refused |
+| 2 | admin | open the sample data status page | AD-60 | read only: mode, last seed time, seed-file location, the two commands | not in sample mode: page says so |
+| 3 | tester | sign in with a role login | AD-01 / PA-03 / DA-02 | sees only own menus; codes in the message log | none |
+| 4 | tester | read OTP codes in the message log | AD-61 | none | none |
+| 5 | developer | run `sample:reset` on the server | none (command) | data wiped and reseeded | not in sample mode: refused |
 
 ```mermaid
 flowchart TD
-  A["AD-60 seed"] --> B["15 role logins in seed file"]
-  B --> C["sign in per role"] --> D["AD-61 codes"]
-  A --> E["reset, type RESET"] --> A
+  A["sample:seed command"] -->|not sample mode| X["refused"]
+  A --> B["15 role logins in seed file"]
+  B --> C["AD-60 read-only status"]
+  B --> D["sign in per role"] --> E["AD-61 codes"]
+  F["sample:reset command"] -->|not sample mode| X
+  F --> A
 ```
 
 ## FL-47 Website content and brand change
@@ -1450,6 +1507,27 @@ flowchart TD
   C --> D["export CSV / XLSX"]
 ```
 
+## FL-54 Doctor app lock (proposed CR-03)
+
+- Actors: doctor; system
+- Trigger: doctor signs in for the first time on a phone, or the app returns from background
+- Preconditions: doctor approved
+- FR: FR-ACC-12, FR-ACC-13, FR-FND-04
+
+| step | actor | action | screen | system result / notification | error or branch |
+|---|---|---|---|---|---|
+| 1 | doctor | first sign-in: phone code, then TOTP or PIN | DA-02, DA-03 | session | wrong code: V; locked: admin reset |
+| 2 | doctor | set the app-lock PIN, biometric optional | DA-54 | lock on | PINs differ: V |
+| 3 | doctor | Android: background and autostart steps | DA-55 | marked done | skip: reminder |
+| 4 | doctor | app returns from background: unlock | DA-53 | unlocked | wrong PIN: tries left; locked: phone code, then DA-54 reset |
+
+```mermaid
+flowchart TD
+  A["DA-02 / DA-03 sign in"] --> B["DA-54 set PIN"] --> C["DA-55 background setup"]
+  D["back from background"] --> E["DA-53 unlock"]
+  E -->|locked| F["phone code, DA-54 reset"] --> E
+```
+
 ## Flow to FR table
 
 Built by script from each flow's FR line.
@@ -1464,7 +1542,7 @@ Built by script from each flow's FR line.
 | FL-06 | Instant GP queue ("see a doctor now") | FR-BKG-03, FR-BKG-04, FR-BKG-11, FR-DOC-05, FR-DOC-07, FR-ACC-07, FR-PAY-01, FR-CALL-05, FR-PAY-03 |
 | FL-07 | Danger-sign stop | FR-BKG-11, FR-NTF-07, FR-NTF-08, FR-AIP-05, FR-ADM-03, FR-BKG-03 |
 | FL-08 | Pre-visit form and voice note | FR-BKG-07, FR-BKG-08, FR-AID-01, FR-VLT-04 |
-| FL-09 | Call join, in-call documents and chat | FR-CALL-01, FR-CALL-02, FR-CALL-05, FR-CALL-06, FR-CALL-07, FR-CALL-08, FR-CALL-09, FR-CALL-12, FR-ACC-05, FR-ACC-07, FR-DOC-07, FR-WEB-04, FR-AID-02 |
+| FL-09 | Call join, in-call documents and chat | FR-CALL-01, FR-CALL-02, FR-CALL-05, FR-CALL-06, FR-CALL-07, FR-CALL-08, FR-CALL-09, FR-CALL-12, FR-ACC-04, FR-ACC-05, FR-ACC-07, FR-DOC-07, FR-WEB-04, FR-AID-02 |
 | FL-10 | Weak network, drop, reconnect, service answer, call-back or refund | FR-CALL-03, FR-CALL-04, FR-CALL-05, FR-CALL-10, FR-PAY-03, FR-BKG-12, FR-NTF-05 |
 | FL-11 | Doctor in-call checklist | FR-CALL-11, FR-ACC-05, FR-DPT-03 |
 | FL-12 | Post-call notes, AI drafts, prescription, sign, QR | FR-DPT-03, FR-DPT-04, FR-AID-04, FR-AID-05, FR-AID-06, FR-AID-07, FR-RX-01, FR-RX-02, FR-RX-03, FR-RX-04, FR-RX-05, FR-RX-06, FR-RX-07, FR-RX-09, FR-RX-10, FR-RX-11, FR-RX-14, FR-BKG-13, FR-VLT-02, FR-NTF-01, FR-DPT-08, FR-AID-02 |
@@ -1482,7 +1560,7 @@ Built by script from each flow's FR line.
 | FL-24 | Schedule, roster and duty status | FR-DOC-04, FR-DOC-05, FR-BKG-04, FR-BKG-03 |
 | FL-25 | Doctor emergency: cancel, pass or reschedule, plus a care call | FR-DPT-09, FR-NTF-01, FR-NTF-05, FR-PAY-03, FR-BKG-05 |
 | FL-26 | Refunds | FR-PAY-03, FR-BKG-05, FR-BKG-12, FR-PAY-04, FR-PAY-08, FR-FND-12 |
-| FL-27 | Doctor earnings, minimum withdrawal and payout run | FR-PAY-02, FR-PAY-07, FR-PAY-08, FR-PAY-10, FR-DPT-05 |
+| FL-27 | Doctor earnings, minimum withdrawal and payout batch | FR-PAY-02, FR-PAY-07, FR-PAY-08, FR-PAY-10, FR-DPT-05 |
 | FL-28 | Reconciliation | FR-PAY-06, FR-PAY-08, FR-ADM-08 |
 | FL-29 | Bionic link, perks, coupons, invite and reward tokens | FR-BNC-01, FR-BNC-02, FR-BNC-03, FR-BNC-04, FR-BNC-05, FR-BNC-06, FR-PAY-08 |
 | FL-30 | AI helper: triage normal, beyond normal, danger; send to duty doctor | FR-AIP-01, FR-AIP-02, FR-AIP-03, FR-AIP-04, FR-AIP-05, FR-AIP-06, FR-AIP-07, FR-DPT-07, BR-02, BR-10 |
@@ -1492,14 +1570,14 @@ Built by script from each flow's FR line.
 | FL-34 | Medicine rule data and danger-sign list: new version | FR-ADM-03, FR-RX-03, FR-RX-04, FR-BKG-11, FR-AIP-05, BR-04, BR-10 |
 | FL-35 | Clinical incident log | FR-ADM-10, FR-NTF-04 |
 | FL-36 | Emergency access with a reason | FR-FND-14, FR-FND-02, FR-DPT-02 |
-| FL-37 | Health-worker assisted consult | FR-BKG-14, FR-BKG-11, FR-ACC-01, FR-ACC-06, FR-ACC-07, FR-CALL-01, FR-ACC-04 |
+| FL-37 | Health-worker assisted consult | FR-BKG-14, FR-BKG-11, FR-ACC-01, FR-ACC-03, FR-ACC-06, FR-ACC-07, FR-CALL-01, FR-ACC-04 |
 | FL-38 | Move an account to a new phone number | FR-ACC-14, FR-FND-02, FR-FND-05 |
 | FL-39 | Website booking and call in a browser | FR-WEB-01, FR-WEB-04, FR-BKG-01, FR-BKG-02, FR-BKG-11, FR-ACC-01, FR-ACC-06, FR-PAY-01, FR-CALL-01, FR-RX-07 |
 | FL-40 | Caregiver link and acting for | FR-ACC-03, FR-ACC-04, FR-ACC-10, FR-FND-02 |
 | FL-41 | Child reaches the own-account age | FR-ACC-05, FR-ACC-16, BR-06 |
 | FL-42 | Referral and second opinion | FR-BKG-09, FR-VLT-04 |
 | FL-43 | Re-consent after a consent text change | FR-ACC-08, FR-ACC-06, FR-ACC-15 |
-| FL-44 | Critical value alert | FR-VLT-09, FR-SVC-02 |
+| FL-44 | Critical value alert | FR-VLT-09, FR-SVC-02, FR-NTF-07, FR-CALL-05, FR-ACC-07 |
 | FL-45 | Other services: nursing, packages and plans, clinic follow-up, insurance claim | FR-SVC-04, FR-SVC-05, FR-SVC-06, FR-SVC-07, FR-SVC-08, FR-BKG-10, FR-PAY-05 |
 | FL-46 | Sample data seed, reset and role test logins | FR-FND-11, FR-FND-15, FR-ACC-01 |
 | FL-47 | Website content and brand change | FR-ADM-07, FR-ADM-09, FR-WEB-01, FR-WEB-02, FR-WEB-03, FR-NTF-03 |
@@ -1509,7 +1587,8 @@ Built by script from each flow's FR line.
 | FL-51 | Patient app settings change (language, large text, low data, notifications, app lock) | FR-ACC-09, FR-WEB-06, FR-WEB-07, FR-ACC-12, FR-NTF-01, BR-12 |
 | FL-52 | Vault extras: read a printed prescription, value trends, wellness log | FR-VLT-06, FR-VLT-07, FR-VLT-08, FR-AIP-07 |
 | FL-53 | Dashboards, reports and exports (admin, approver) | FR-ADM-01, FR-ADM-08, FR-FND-01, FR-NTF-04 |
+| FL-54 | Doctor app lock (proposed CR-03) | FR-ACC-12, FR-ACC-13, FR-FND-04 |
 
-Flows: 53. FR ids touched by at least one flow: 163 of 165.
+Flows: 54. FR ids touched by at least one flow: 163 of 165.
 
-Not in any flow, by design: FR-FND-03 (encryption in transit and at rest) and FR-FND-13 (versioned REST API with OpenAPI) are server-only and run under every flow; see `spec/03` and `spec/05`.
+Not in any flow, by design: FR-FND-03 (encryption in transit and at rest) and FR-FND-13 (versioned REST API with OpenAPI) are server-only and run under every flow; see `spec/03` and 
