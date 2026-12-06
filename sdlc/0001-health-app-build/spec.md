@@ -246,9 +246,9 @@ Counts (script `build/build_spec_trace.py`): 174 FR; in a spec part 174/174; wit
 Deployment and hosting (the team does it by hand), the Bangladesh server, real doctors and patients, licences and legal answers, store accounts, prices, the final name, publishing the case study. Every price, fee, limit and period is a setting with a sample default.
 
 ## 7. Gate
-- [ ] Accepted by Joy ("accept spec"), after `SPEC-REVIEW-0001.html` is saved, with JQ-01..JQ-14 answered.
+- [x] Accepted by Joy ("accept spec") on 6 Dec 2026, 14:25 Dhaka, in chat. Form saved 11:11 (gate "accept with changes"); all JQ-01..JQ-14 answered; changes applied as CR-03..CR-14. The dearer-doctor pass follows the default shown to him before the gate word (the patient agrees on screen first; FR-PAY-11). Assumptions AS-01..AS-08 (spec/09 part E) stand as defaults until he changes one.
 - [x] CRs from the answers written into `requirements.md` section 12 (CR-03..CR-14, 6 Dec) and carried through the spec (section 8).
-- [ ] Figma updated for the spec review (21 new screens, changed screens in `spec/06-screens.md` section 11, flows FL-55..FL-63).
+- [x] Figma updated for the spec review (21 new screens, changed screens in `spec/06-screens.md` section 11, flows FL-55..FL-63): checked 6 Dec, 315/315 screens, 63/63 flows (section 4).
 - [ ] Dr. Moin has seen `SPEC-SUMMARY-0001.pdf` (ideas and approval, through Joy).
 
 ## 8. Spec review round 6 Dec
