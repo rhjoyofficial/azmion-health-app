@@ -43,19 +43,19 @@ Screens per surface: patient app PA 109, doctor app DA 59, website and patient w
 <!-- FIGMA START -->
 | Page | Link | Holds |
 |---|---|---|
-| 00 Cover | [0:1](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=0-1) | cover 87:2, file guide with links to every page 88:30, photo credits (32 photos, Unsplash / Pexels) 89:16 |
-| 01 Case Study | [76:54177](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=76-54177) | publishable case study, 12 sections CS-00..CS-11 (problem, users, principles, research, structure, 4 journeys, design system, doctor tools, trust, accessibility, what is next); no invented numbers or quotes |
-| 02 Brand & Logo | [32:2](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=32-2) | own logo mark, EN + BN wordmark, lockups, app icons (patient teal, doctor night), splash, colours, voice, photo library |
-| 03 Design System | [1:2](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=1-2) | v0.3: variables with Light and Night modes, EN + BN text styles, 64 component sets (336 variants), 71 icons, patterns; index design/DESIGN-SYSTEM-INDEX.md |
-| 04 Patient App | [1:3](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=1-3) | PA-01..PA-104 (104 screens) + their states; prototype 'Patient main journey' from PA-01 |
-| 05 Doctor App | [65:2](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=65-2) | DA-01..DA-57 (57) + states, Night mode; prototypes 'Doctor main journey' (DA-09) and 'Doctor sign-in and app lock (FL-54)' |
-| 06 Website | [65:5049](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=65-5049) | WB-01..WB-29 (29) at 1440 + 4 at 390, with states |
-| 07 Doctor Console | [65:5050](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=65-5050) | DC-01..DC-32 (32) at 1440x900, with states |
-| 08 Admin | [65:3788](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=65-3788) | AD-01..AD-66 (66) for every staff role + 5 phone-width (health worker, partner), 127 state frames |
+| 00 Cover | [0:1](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=0-1) | cover 87:2, file guide with links to every page 88:30, photo credits (v2 photos 6 Dec, Unsplash / Pexels; Joy + Dr. Moin credits line 112:16) 89:16 |
+| 01 Case Study | [76:54177](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=76-54177) | publishable case study, 12 sections CS-00..CS-11 (problem, users, principles, research, structure, 4 journeys, design system, doctor tools, trust, accessibility, what is next) + "The team" block 112:143 (Dr. Chowdhury Md Moin, Founder; Rakibul Hasan Joy, Product and engineering lead); no invented numbers or quotes |
+| 02 Brand & Logo | [32:2](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=32-2) | own logo mark, EN + BN wordmark, lockups, app icons (patient teal, doctor night), splash, colours, voice, photo library (v2), CR-12 note 114:52924 (brand comes from admin settings) |
+| 03 Design System | [1:2](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=1-2) | v0.3: variables with Light and Night modes, EN + BN text styles, 64 component sets (336 variants) + C12 Rx timing 109:2442 (CR-14) + C13 Health videos 115:20111 (CR-11), warning tokens with Night values, icons, patterns; index design/DESIGN-SYSTEM-INDEX.md |
+| 04 Patient App | [1:3](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=1-3) | PA-01..PA-109 (109 screens) + their states; prototype 'Patient main journey' from PA-01 |
+| 05 Doctor App | [65:2](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=65-2) | DA-01..DA-59 (59) + states, Night mode; prototypes 'Doctor main journey' (DA-09) and 'Doctor sign-in and app lock (FL-54)' |
+| 06 Website | [65:5049](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=65-5049) | WB-01..WB-32 (32) at 1440 + 4 at 390, with states |
+| 07 Doctor Console | [65:5050](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=65-5050) | DC-01..DC-34 (34) at 1440x900, with states |
+| 08 Admin | [65:3788](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=65-3788) | AD-01..AD-75 (75) for every staff role + 5 phone-width (health worker, partner), 127 state frames |
 | 09 Documents | [74:53996](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=74-53996) | DOC-01..DOC-06: A4 prescription (full, minimal, amended, cancelled), receipt, invoice, data export, QR verify (4 results x 2 sizes), payout statement |
-| 10 Feature Flows | [76:54167](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=76-54167) | FL-01..FL-54, every step, decision and error branch, 442 real screen thumbnails linked to their frames |
+| 10 Feature Flows | [76:54167](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=76-54167) | FL-01..FL-63 (FL-55..63 added 6 Dec), every step, decision and error branch, 442 real screen thumbnails linked to their frames |
 
-Checked 5 Dec by script: exactly these 11 pages in this order; 294/294 screen ids present as frames (PA 104, DA 57, WB 29, DC 32, AD 66, DOC 6); 54/54 flows; no em or en dash, no 'BDT' amount, no missing font on any page. Thumbnails on pages 01 and 10 are pictures taken on 5 Dec: if a screen changes later, refresh them.
+Checked 6 Dec by script (after the spec review round): exactly these 11 pages in this order; 315/315 screen ids present as frames (PA 109, DA 59, WB 32, DC 34, AD 75, DOC 6); 63/63 flows; every amount written amount-first "500৳" (Joy, 6 Dec; 0 old-format amounts on any page); 0 Bangla digits; no "বায়োহেলথ" left (name shows "BioHealth"). History: 5 Dec check was 294/294 screens, 54/54 flows.
 <!-- FIGMA END -->
 
 ## 5. Requirements covered
