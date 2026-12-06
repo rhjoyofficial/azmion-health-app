@@ -1,7 +1,8 @@
 # 06 Screens: complete screen inventory (Stage 2 Design)
 
 - Change: `sdlc/0001-health-app-build/` · Tier T2 · Stage 2 Design · owner of this file: A3 screens-flows
-- Inputs: `DESIGN-PLAN-0001.md` (shared contract), `requirements.md` (165 FR, accepted 5 Dec 2026), `intent.md`.
+- Inputs: `DESIGN-PLAN-0001.md` (shared contract), `requirements.md` (174 FR after the spec review CRs of 6 Dec; accepted 5 Dec 2026), `intent.md`.
+- Spec review of 6 Dec: 21 new screens (PA-105..109, DA-58..59, WB-30..32, DC-33..34, AD-67..75) and the changed screens are listed in section 11. Build order (CR-13): website and patient web first, then the patient app, then the doctor app.
 - Purpose: a designer can draw every screen from this file alone, and every FR id lands on a screen (or is marked server only with a reason). Figma frame names start with the id, for example `PA-23 · Doctor profile`.
 - v0.1 continuity: M0 sign-up consent = PA-05 · M1 home = PA-15 · M2a doctor directory = PA-21 · M2b doctor profile = PA-23 · M3a booking and intake = PA-27 · M3b consent and payment = PA-28 · M4 live video = PA-43 · M5a health vault = PA-53 · M5b e-prescription = PA-60 · M6 AI chat = PA-75 · D1 website landing = WB-01 · D2 doctor dashboard and queue = DC-04 · D3 live consultation workspace = DC-06 · D4 post-call workspace and prescription builder = DC-08.
 
@@ -10,7 +11,7 @@
 | Rule | Detail |
 |---|---|
 | States legend | **F** full (always drawn) · **E** empty · **L** loading (skeleton) · **X** error (with retry) · **P** partial (named per row: offline cached, AI unavailable, call service down, switch off) · **V** form validation error. Every list or data screen gets F + E + L + X as a compact row beside the full frame. Every form gets V. |
-| Language | Patient app and website: Bangla first, EN toggle (DR-22). Doctor app, doctor console, admin: English first, BN toggle. Drug names always in English CAPITALS; advice text in Bangla. Digits Latin by default (setting, BR-12). Dates DD/MM/YYYY, time Asia/Dhaka. Money: whole taka, shown as "BDT 500" / "৳500", never decimals (BR-11). |
+| Language | Patient app and website: Bangla first, EN toggle (DR-22). Doctor app, doctor console, admin: English first, BN toggle. Drug names always in English CAPITALS; advice text in Bangla. Digits Latin by default (setting, BR-12). Dates DD/MM/YYYY, time Asia/Dhaka. Money on every screen and document: whole taka with the taka sign, "৳500", never decimals (BR-11). "BDT" stays only in spec prose and export column headers. |
 | Sizes | Phone frames 390x844 (both apps). Website 1440 wide + 390 for key pages. Doctor console and admin 1440x900; doctor console also 360 wide for queue, chat and sign (FR-DPT-08). |
 | Test data | Every doctor name carries a "Sample" tag; BMDC numbers read "Sample A-00000"; no real patient data. |
 | Global components (drawn once in `03 Design System`, used everywhere) | Offline banner · Acting-for bar (caregiver / guardian / health worker) · AI label chip (violet) · Perk chip (gold) · Emergency button (red) · "Sample" tag · Draft mark (legal pages) · Toast · Confirm dialog · Bottom sheet · Skeleton rows · Empty state · Error state with retry. |
@@ -44,7 +45,7 @@ Roles that use it: patient (account holder), family adult, caregiver (with the a
 
 | id | screen | FR ids | purpose | main actions | states needed | notes |
 |---|---|---|---|---|---|---|
-| PA-15 | Home | FR-ACC-17, FR-BKG-03, FR-BKG-06, FR-RX-10, FR-BNC-02, FR-NTF-07, FR-WEB-06 | the main page: greeting, "for whom" chip, see a doctor now, book, vault, AI helper, next consult card, today's medicines, perk card, profile completeness banner, emergency button | tap each quick action; switch person (PA-17); switch account (PA-16); open notifications (PA-18); complete profile; join next consult; mark medicine taken; emergency | F, E (new user: no consult, no medicine), L, X, P (offline: cached cards with offline banner) | v0.1 M1; bottom nav: Home, Consults, Vault, Services, Me; low-data mode hides photos |
+| PA-15 | Home | FR-ACC-17, FR-BKG-03, FR-BKG-06, FR-RX-10, FR-BNC-02, FR-NTF-07, FR-WEB-06, FR-EDU-01 | the main page: greeting, "for whom" chip, see a doctor now, book, vault, AI helper, next consult card, today's medicines, perk card, profile completeness banner, emergency button; Health videos card (CR-11) | tap each quick action; switch person (PA-17); switch account (PA-16); open notifications (PA-18); complete profile; join next consult; mark medicine taken; emergency | F, E (new user: no consult, no medicine), L, X, P (offline: cached cards with offline banner) | v0.1 M1; bottom nav: Home, Consults, Vault, Services, Me; low-data mode hides photos; 6 Dec: Health videos entry (PA-105) |
 | PA-16 | Account switcher sheet | FR-ACC-16 | switch between family accounts signed in on this phone; add another account | pick account (then PA-10 unlock); add account (PA-03); remove account from phone (PA-103) | F, E (one account only: "add family account") | each account keeps its own login; switching never signs up again |
 | PA-17 | Person picker and acting-for bar | FR-ACC-03, FR-ACC-04, FR-ACC-05 | choose who the action is for (me, dependants, people I care for); after a choice a coloured "acting for NAME" bar stays at the top | pick person; open sharing limits; clear (back to me) | F, E (no dependants: "add family member") | bar is a global component; caregiver actions are logged as acting for |
 | PA-18 | Notifications centre | FR-NTF-02, FR-NTF-01 | all messages sent to this account, newest first, grouped by today / earlier | open item (deep link); mark all read; filter (consults, medicines, orders, offers) | F, E, L, X | offers appear only if tick 2 was given |
@@ -62,8 +63,8 @@ Roles that use it: patient (account holder), family adult, caregiver (with the a
 | PA-25 | Emergency help screen | FR-BKG-11, FR-NTF-07, FR-NTF-08, FR-AIP-05 | stop booking; call 999 and helplines first, nearest hospitals by upazila, then "talk to the duty doctor" | call 999; call a helpline; call or map a hospital; talk to duty doctor (PA-39 priority); I am safe, go back | F, P (offline: helplines and hospitals from cache) | red; same screen opened by AI danger; lists are settings |
 | PA-26 | Choose consult type and slot | FR-BKG-02, FR-BKG-04, FR-BKG-13, FR-ACC-05 | video or audio, date strip, free slots, consult label (first / follow-up) | pick type; pick date; pick slot; change person | F, E (no slot this day), L, X (slot just taken: pick another) | slot is held for the hold time (setting) while paying; child profile shows "guardian must join" |
 | PA-27 | Pre-visit form and voice note | FR-BKG-07, FR-BKG-08, FR-VLT-04 | symptoms, since when, current medicines, attach reports, record a Bangla voice note | type symptoms; pick duration; record, play, delete voice note; attach vault items; next | F, V (symptom required), P (mic denied: type only) | v0.1 M3a; voice note max length = setting |
-| PA-28 | Consent and payment summary | FR-ACC-07, FR-PAY-01, FR-PAY-04, FR-PAY-08, FR-BNC-02, FR-BNC-04, FR-BNC-06 | consult consent, price lines in whole taka: fee, perk discount, coupon, tokens, wallet, total | tick consult consent; add coupon / tokens (PA-29); use wallet; pay; back | F, V (consent missing), L, X (price changed: refresh), P (caregiver variant: with "consult on my behalf" sharing the caregiver ticks for the patient; without it the line reads "patient will consent in the app or aloud to the doctor at call start") | v0.1 M3b; the consult row is created as "pending payment" with the booking, so the consent is saved to it (RT-31); caregiver rule RT-03; no ad pixels |
-| PA-29 | Coupon, perks and tokens sheet | FR-BNC-02, FR-BNC-04, FR-BNC-06 | apply a promo code, see tier discount, spend reward tokens | type code; apply; choose tokens to spend; remove | F, V (code invalid / expired / not for this), E (no tokens) | gold perk colour only here and in perks |
+| PA-28 | Consent and payment summary | FR-ACC-07, FR-PAY-01, FR-PAY-04, FR-PAY-08, FR-BNC-02, FR-BNC-04, FR-BNC-06, FR-PAY-11, FR-PAY-12 | consult consent, price lines in whole taka: fee, perk discount, coupon, tokens, wallet, total; open due line (fee difference, never discounted, CR-08); loyalty tier discount line (CR-09); tokens line "N tokens = ৳x, M kept" (rounded down) | tick consult consent; add coupon / tokens (PA-29); use wallet; pay; back | F, V (consent missing), L, X (price changed: refresh), P (caregiver variant: with "consult on my behalf" sharing the caregiver ticks for the patient; without it the line reads "patient will consent in the app or aloud to the doctor at call start") | v0.1 M3b; the consult row is created as "pending payment" with the booking, so the consent is saved to it (RT-31); caregiver rule RT-03; no ad pixels; 6 Dec: cannot pay without the open due; better of perk tier and loyalty tier unless the setting allows both |
+| PA-29 | Coupon, perks and tokens sheet | FR-BNC-02, FR-BNC-04, FR-BNC-06, FR-PAY-12 | apply a promo code, see tier discount, spend reward tokens; tokens spent in whole-taka steps with "tokens kept" shown; loyalty tier shown next to the perk tier | type code; apply; choose tokens to spend; remove | F, V (code invalid / expired / not for this), E (no tokens) | gold perk colour only here and in perks; 6 Dec CR-09 |
 | PA-30 | Payment gateway (sandbox) | FR-PAY-01, FR-PAY-09 | SSLCommerz sandbox web view (cards, bKash, Nagad inside it) | pay in gateway; cancel | F, L, X (gateway down: booking stays unpaid, retry) | "SANDBOX" ribbon; direct bKash / Nagad option only when its switch is on |
 | PA-31 | Payment result | FR-PAY-01, FR-PAY-05, FR-PAY-03 | success, failed, pending, or paid after the hold ended | see booking (PA-32); retry payment; view receipt (PA-83); rebook in one tap | F (4 variants: success, failed, pending, "paid late": slot re-taken if still free, else full refund started + one-tap rebook) | pending polls the server; late-payment rule RT-09 |
 | PA-32 | Booking confirmed | FR-BKG-02, FR-BKG-06 | consult time, doctor, reminders planned | add to calendar; set reminder preference; go to consult detail | F | reminder times from settings |
@@ -76,7 +77,7 @@ Roles that use it: patient (account holder), family adult, caregiver (with the a
 | PA-34 | Consult detail | FR-BKG-05, FR-BKG-12, FR-BKG-13, FR-BKG-14, FR-PAY-05, FR-CALL-09, FR-NTF-04 | status timeline, doctor, time, type, label, assisted-by line, files, receipt, prescription, recording link | join; reschedule (PA-35); cancel (PA-36); open prescription; open receipt; replay recording (PA-99); complain (PA-101); review (PA-52) | F, L, X, P (no-show applied: fee line explained) | buttons shown by status only |
 | PA-35 | Reschedule sheet | FR-BKG-05 | pick a new slot under the reschedule window rule | pick date; pick slot; confirm | F, E, V (outside window: rule text), X | rule text comes from settings |
 | PA-36 | Cancel consult dialog | FR-BKG-05, FR-PAY-03 | show the refund the rule gives before cancelling (full or partial, whole taka) | pick reason; see refund amount and method; confirm cancel; keep booking | F, L | refund to original method by default; partial refunds allowed, never above what was paid (RT-02) |
-| PA-37 | Doctor emergency notice | FR-DPT-09 | the doctor had to cancel, pass or reschedule: patient sees what happened and chooses | accept new time; accept the new doctor; pick another slot; ask refund; wait for care call | F (3 variants: cancelled, passed, rescheduled) | opened from a push; care call task already created |
+| PA-37 | Doctor emergency notice | FR-DPT-09, FR-PAY-11, FR-PAY-04 | the doctor had to cancel, pass or reschedule: patient sees what happened and chooses | accept new time; accept the new doctor; pick another slot; ask refund; wait for care call | F (4 variants: cancelled, passed to a cheaper doctor with "৳x added to your wallet", passed to a dearer doctor (opens PA-109), rescheduled) | opened from a push; care call task already created; 6 Dec CR-08 |
 | PA-38 | Referral and second-opinion consent | FR-BKG-09 | a doctor referred the patient: consent to share and book the second doctor | read reason; consent and book; decline | F | consent logged |
 | PA-39 | See a doctor now (queue) | FR-BKG-03, FR-BKG-04, FR-DOC-05 | instant GP queue: position, live waiting time, price, leave queue | join queue (after PA-24 and PA-28); leave queue; switch to audio only | F, L, E (no duty doctor now: "next shift starts at TIME", book instead), X | waiting time updates live |
 | PA-40 | Doctor assigned | FR-BKG-03, FR-DOC-07 | identity before the call: name, degree, BMDC no., speciality, photo | start call; leave | F | shown for at least 5 seconds before connect |
@@ -109,10 +110,10 @@ Roles that use it: patient (account holder), family adult, caregiver (with the a
 | PA-57 | Vault item viewer | FR-VLT-02, FR-VLT-07 | open image / PDF / report with its details | zoom; share; see value trend (PA-72); delete own upload (confirm); download | F, L, X | |
 | PA-58 | Share with a doctor sheet | FR-VLT-04, FR-ACC-10 | choose items, doctor and time window | pick items; pick doctor; pick window (24 h, 7 days, custom); share | F, V | |
 | PA-59 | My shares | FR-VLT-04 | active and expired shares | revoke (confirm); extend | F, E, L, X | |
-| PA-60 | E-prescription | FR-RX-01, FR-RX-06, FR-RX-07, FR-RX-08, FR-RX-09, FR-RX-10, FR-RX-11, FR-BKG-13 | the signed prescription: doctor identity, diagnosis, medicines in CAPITALS, tests, Bangla advice, QR, label | download PDF (DOC-01); send to pharmacy (PA-62); order tests (PA-65); set reminders (PA-63); book follow-up; see versions (PA-61) | F, L, X, P (amended: banner "new version", cancelled: red banner) | v0.1 M5b |
+| PA-60 | E-prescription | FR-RX-01, FR-RX-06, FR-RX-07, FR-RX-08, FR-RX-09, FR-RX-10, FR-RX-11, FR-BKG-13, FR-RX-14, FR-AIP-04 | the signed prescription: doctor identity, diagnosis, medicines in CAPITALS, tests, Bangla advice, QR, label; timing pictograms (medicine, clock, meal) under each medicine line (CR-14); "What is this medicine for?" link per medicine (explainer, CR-06) | download PDF (DOC-01); send to pharmacy (PA-62); order tests (PA-65); set reminders (PA-63); book follow-up; see versions (PA-61) | F, L, X, P (amended: banner "new version", cancelled: red banner) | v0.1 M5b; 6 Dec |
 | PA-61 | Prescription version history | FR-RX-08 | every version with reason and time | open a version | F | read only |
 | PA-62 | Send to pharmacy | FR-RX-13, FR-SVC-03 | choose any partner pharmacy or "my own pharmacy" (download only); consent before sending | pick pharmacy; tick consent; send; delivery address | F, V (consent missing), E (no partner in area), X | consent logged per send |
-| PA-63 | Medicine reminders | FR-RX-10 | reminders made from the prescription: times per medicine | edit times; pause; turn off; add own reminder; "ring in quiet hours" per reminder (default on for doctor-set times) | F, E, L | quiet hours never silence a medicine reminder the user keeps on (RT-36) |
+| PA-63 | Medicine reminders | FR-RX-10, FR-RX-14 | reminders made from the prescription: times per medicine | edit times; pause; turn off; add own reminder; "ring in quiet hours" per reminder (default on for doctor-set times) | F, E, L | quiet hours never silence a medicine reminder the user keeps on (RT-36); 6 Dec: times come from the doctor's timing on the prescription, shown with the same pictograms (CR-14) |
 | PA-64 | Reminder alert | FR-RX-10, FR-NTF-01 | push with actions plus an in-app due card | taken; snooze; skip | F (2 variants: push, in-app card) | |
 | PA-65 | Lab test order and home collection | FR-RX-09, FR-SVC-01 | tests from the prescription, choose partner lab, home collection address and time, pay | pick tests; pick lab; pick time; address; pay | F, E (no lab in area), V, X | |
 | PA-66 | Book home nursing or physio | FR-SVC-04 | request a home nurse or physio visit | pick service; date; address; notes; pay | F, V, E | Should |
@@ -129,7 +130,7 @@ Roles that use it: patient (account holder), family adult, caregiver (with the a
 
 | id | screen | FR ids | purpose | main actions | states needed | notes |
 |---|---|---|---|---|---|---|
-| PA-75 | AI helper chat | FR-AIP-01, FR-AIP-02, FR-AIP-03, FR-AIP-04, FR-AIP-05, FR-AIP-07 | general health information, doctor finder, own report reader (switch), medicine explainer (switch); each answer has the AI label; triage tag normal / beyond normal / danger | type or speak; tap suggested question; open doctor cards; send to duty doctor (PA-76) | F, E (first use: what AI can and cannot do), L (typing), X, P (danger: PA-25 opens first), P (beyond normal: doctor card shown), P (capability switched off, for example medicine explainer: polite refusal + doctor link, RT-23) | v0.1 M6; violet AI colour; never prescribes, never changes a dose |
+| PA-75 | AI helper chat | FR-AIP-01, FR-AIP-02, FR-AIP-03, FR-AIP-04, FR-AIP-05, FR-AIP-07 | general health information, doctor finder, own report reader (switch), medicine explainer (switch); each answer has the AI label; triage tag normal / beyond normal / danger | type or speak; tap suggested question; open doctor cards; send to duty doctor (PA-76) | F, E (first use: what AI can and cannot do), L (typing), X, P (danger: PA-25 opens first), P (beyond normal: doctor card shown), P (capability switched off, for example medicine explainer: polite refusal + doctor link, RT-23) | v0.1 M6; violet AI colour; never prescribes, never changes a dose; 6 Dec CR-06: medicine explainer ON in the test build: answers only about medicines on the person's own signed prescriptions, AI label + "for your doctor's prescription only"; a dose-change question is refused with a doctor link; the switch-off state (polite refusal) stays drawn |
 | PA-76 | Send to duty doctor sheet | FR-AIP-06, FR-PAY-01 | send this chat to the duty doctor; fee from `doctor_chat.fee_taka` (may be 0) | confirm; pay when the fee is above 0 (case waits in "awaiting payment", pay through PA-30) ; cancel | F, E (no duty doctor now: book instead), P (fee 0: sent at once), P (awaiting payment: pay button; unpaid case expires when its checkout expires) | pay step = `POST /doctor-chats/{id}/checkout` (05, RT-47) |
 | PA-77 | Doctor-reviewed chat thread | FR-AIP-06, FR-DPT-07 | duty doctor's reply in own name with BMDC no. | read; reply once; book consult; pay (when awaiting payment) | F, L, E (waiting for doctor), P (awaiting payment), P (expired: not paid in time) | no open chat (DR-14) |
 | PA-78 | Services hub | FR-SVC-01, FR-SVC-03, FR-SVC-04, FR-SVC-05, FR-SVC-06, FR-SVC-07, FR-SVC-08 | tiles: lab tests, medicines, nursing / physio, clinics, packages, plans, claims | open each tile | F, P (tiles with switch off hidden) | |
@@ -138,10 +139,10 @@ Roles that use it: patient (account holder), family adult, caregiver (with the a
 
 | id | screen | FR ids | purpose | main actions | states needed | notes |
 |---|---|---|---|---|---|---|
-| PA-79 | Perks home | FR-BNC-02, FR-BNC-04, FR-BNC-05, FR-BNC-06 | tier card, customer type, token balance and ledger, coupons, invite | link Bionic (PA-80); copy coupon; see token history; invite (PA-81) | F, E (not linked: link card), L, X | gold perk colour |
+| PA-79 | Perks home | FR-BNC-02, FR-BNC-04, FR-BNC-05, FR-BNC-06, FR-PAY-12 | tier card, customer type, token balance and ledger, coupons, invite; token value "N tokens = ৳x"; loyalty tier card with progress to the next tier (CR-09) | link Bionic (PA-80); copy coupon; see token history; invite (PA-81) | F, E (not linked: link card), L, X | gold perk colour; 6 Dec |
 | PA-80 | Link Bionic customer | FR-BNC-01, FR-BNC-03 | link a sample Bionic / Bor de Guna customer by phone with consent; note: health data never goes to the shop | type shop phone; get code; tick consent; link; unlink | F, V, X (no shop customer found), P (shop down: perks skipped) | one-way data note in plain words |
-| PA-81 | Invite friends | FR-BNC-05 | share an invite code; reward comes after the friend's first paid purchase | copy code; share; see list (joined, purchased, rewarded) | F, E | Should; reward on first paid purchase, not sign-up (RT-16, CR for FR-BNC-05 acceptance line listed for the lead) |
-| PA-82 | Wallet and receipts | FR-PAY-04, FR-PAY-05, FR-PAY-03 | credit balance, movements, refunds status, receipts list | open receipt (PA-83); see refund status | F, E, L, X | whole taka |
+| PA-81 | Invite friends | FR-BNC-05 | share an invite code; reward comes after the friend's first paid purchase | copy code; share; see list (joined, purchased, rewarded) | F, E | Should; reward on first paid purchase, not sign-up (CR-04); reward shown in tokens and its taka value |
+| PA-82 | Wallet and receipts | FR-PAY-04, FR-PAY-05, FR-PAY-03, FR-PAY-11 | credit balance, movements, refunds status, receipts list; dues section: open fee-difference dues with "pay now" or "added to your next booking"; fee-difference credits labelled (CR-08) | open receipt (PA-83); see refund status; pay a due now (wallet first, then PA-28 payment step) | F, E, L, X | whole taka; 6 Dec |
 | PA-83 | Receipt or invoice viewer | FR-PAY-05 | opens DOC-02 receipt or DOC-03 invoice | download; share | F, L, X | |
 
 ### 1.9 Me, family, settings, rights
@@ -158,9 +159,9 @@ Roles that use it: patient (account holder), family adult, caregiver (with the a
 | PA-91 | Privacy and sharing controls | FR-ACC-10 | per person: what family adults, caregivers and doctors may see | toggle per item type; hide one item | F, L | |
 | PA-92 | Move to own account (age 16) | FR-ACC-05 | the dependant reached the own-account age: move the profile to its own login | start move (phone of the young person); keep as is for now | F, P (number already has an account: merge the profile into it after a code, RT-43) | age = setting (16) |
 | PA-93 | Settings | FR-ACC-09, FR-WEB-06, FR-WEB-07, FR-ACC-12, FR-NTF-01, FR-ACC-15 | language, digits, large text, low-data mode, notifications, background and autostart (PA-104, Android), app lock, two-step, devices, consent history, change phone, about, sign out | toggle or open each | F | |
-| PA-94 | Two-step login on or off | FR-FND-04 | turn the second step off or on; turning off needs the current second step | turn off (confirm with PIN); turn on | F, V, P (role not allowed to turn off: switch locked with reason) | logged; off skips the PIN on known devices only, a new device still asks it (RT-22) |
+| PA-94 | Two-step login on or off | FR-FND-04 | turn the second step off or on; turning off needs the current second step | turn off (confirm with PIN); turn on | F, V, P (role not on the list: no switch, text "Required by your role") | logged; off skips the PIN on known devices only, a new device still asks it (RT-22); 6 Dec CR-05: patients and family adults may turn it off; an account that also holds the caregiver role sees the P state (owner question) |
 | PA-95 | Logged-in devices | FR-ACC-13 | list of devices with last use | sign out a device (confirm); sign out all others | F, L, X | |
-| PA-96 | Consent history | FR-ACC-15, FR-ACC-06 | every consent given or withdrawn with time and version; tick 1 purposes listed one by one | open text; withdraw AI listening alone (AI off for my consults, service continues); withdraw optional consent (confirm); withdraw all of tick 1 (goes to PA-97 close) | F, E, L | AI-only withdrawal RT-42 (lead to confirm); full tick 1 withdrawal = account close request (G4) |
+| PA-96 | Consent history | FR-ACC-15, FR-ACC-06, FR-ACC-18 | every consent given or withdrawn with time and version; tick 1 purposes listed one by one | open text; withdraw AI listening alone (AI off for my consults, service continues); withdraw optional consent (confirm); withdraw all of tick 1 (goes to PA-97 close) | F, E, L | AI-only withdrawal = FR-ACC-18, CR-07 (decided 6 Dec); full tick 1 withdrawal = account close request (PA-97) |
 | PA-97 | My data rights | FR-ACC-11 | download my data, ask for correction, ask for deletion; status of each request | request export; download when ready (DOC-04); request correction (form); request deletion (confirm with code) | F, E, L, X | deletion text: "we delete or anonymise your profile and health data; payment and consent records the law needs are kept under an anonymous id, never with your name or phone" (RT-11); tracked to closure |
 | PA-98 | Change phone number | FR-ACC-14 | move the account to a new number with codes on old and new numbers, or a support check if the old SIM is lost | type new number; code on old; code on new; "I lost my old number" (support check) | F, V, X | logged |
 | PA-99 | My call recordings | FR-CALL-09, FR-ADM-05 | recordings of own consults; replay for 7 days; older: request | play (PA-100); request older recording (reason); see request status | F, E, P (expired: request button) | stream only, no download |
@@ -169,6 +170,16 @@ Roles that use it: patient (account holder), family adult, caregiver (with the a
 | PA-102 | Support chat and call-back | FR-NTF-05 | chat with support; request a call-back with time | type; attach; request call-back; pick time | F, E, L, X | |
 | PA-103 | Sign out or remove account dialog | FR-ACC-16, FR-ACC-13 | sign out this account or remove it from the switcher | sign out; remove from phone; cancel | F | |
 | PA-104 | Allow background and autostart | FR-CALL-05, FR-NTF-01 | Android only: steps per phone brand (Xiaomi, Oppo, Vivo, Realme, Tecno, Samsung) to allow autostart and no battery limit so calls ring | open the phone's setting page; mark done; later | F (one variant per brand + generic), P (phone without Google services: SMS fallback explained) | shown after PA-12 and from Settings; RT-38 |
+
+### 1.10 Health videos and fee-difference decision (spec review 6 Dec)
+
+| id | screen | FR ids | purpose | main actions | states needed | notes |
+|---|---|---|---|---|---|---|
+| PA-105 | Health videos home | FR-EDU-01, FR-WEB-06 | general health and lifestyle videos: topic chips, featured, new, continue watching | open a topic (PA-106); open a video (PA-107); search | F, E (no videos yet), L, X, P (low-data mode: small covers, low-data plays first; area hidden when `videos.enabled` is off) | CR-11; entry from Home (PA-15) and the services hub |
+| PA-106 | Video topic list | FR-EDU-01 | videos of one topic, newest first, language filter | filter bn / en; open a video | F, E, L, X | paginated |
+| PA-107 | Video player | FR-EDU-01, FR-EDU-04, FR-EDU-05, FR-EDU-06 | streamed video with the publisher card (doctor photo, name, BMDC no., speciality, or the company logo) and the line "General information, not personal medical advice"; description; more from this publisher | play; pause; standard / low data; full screen; report (PA-108); book this doctor (PA-23, doctor videos only) | F, L, X, P (low-data version; video withdrawn while open: "No longer available") | stream only, no download, no comments (ASSUMPTION) |
+| PA-108 | Report a video | FR-EDU-05 | why this video is wrong: wrong information, unsafe advice, offensive, not about health, other + optional note | pick a reason; send | F, V, X (already reported) | one open report per person per video |
+| PA-109 | Pass to a dearer doctor: your choice | FR-PAY-11, FR-DPT-09, FR-PAY-04 | your doctor passed the consult; new doctor card (name, BMDC no., speciality, same time), old fee, new fee, difference, wallet balance, time left to decide | accept: wallet first, then pay the rest now (PA-28 pay step) or keep it as a due (shown only when allowed); decline (the original doctor's choices on PA-37) | F, V (due not allowed or above the limit), X (time ran out: original doctor's cancel / reschedule path), P (wallet covers all: one button) | CR-08; ASSUMPTION: nothing is final until the patient agrees here; opened from push `pass_offer` and PA-37 |
 
 ## 2. Doctor app (DA), Flutter, Android 10+ and iOS 15+, English first
 
@@ -195,20 +206,20 @@ Separate app from the patient app (FR-WEB-08), same codebase and shared packages
 | DA-10 | Duty status sheet | FR-DOC-05, FR-BKG-04 | on duty / short break / off, only during a rostered shift | pick status; confirm | F, P (not rostered: explains why disabled) | patients see live waiting time from this |
 | DA-11 | Queue | FR-DPT-01, FR-BKG-13, FR-BKG-14 | tabs: today, instant, follow-ups, referrals; live updates | open consult (DA-13); start call; emergency action (DA-39) | F, E (per tab), L, X | chips: first / follow-up / assisted |
 | DA-12 | Instant offer ring | FR-BKG-03, FR-CALL-05 | the server offers one waiting patient to me only; I have `queue.instant.accept_seconds` to accept, then it goes to the next free duty doctor | accept (answer); decline with reason | F (2 variants: Android full-screen intent, iOS real CallKit call where answer = accept) | one doctor at a time, no broadcast list (RT-06); iOS offer is a true CallKit call (RT-37) |
-| DA-13 | Consult pre-brief | FR-AID-01, FR-BKG-07, FR-BKG-08, FR-DPT-02, FR-VLT-04 | patient summary, pre-visit form, voice note player, AI brief (with AI label), shared items, allowed history | play voice note; open shared items; open history (DA-14); start call | F, L, X, P (AI unavailable: brief hidden, form shown) | |
+| DA-13 | Consult pre-brief | FR-AID-01, FR-BKG-07, FR-BKG-08, FR-DPT-02, FR-VLT-04, FR-ACC-18 | patient summary, pre-visit form, voice note player, AI brief (with AI label), shared items, allowed history | play voice note; open shared items; open history (DA-14); start call | F, L, X, P (AI unavailable: brief hidden, form shown) | 6 Dec: badge "AI off for this patient" when the patient withdrew AI listening (CR-07); brief hidden |
 | DA-14 | Patient record (consult-scoped) | FR-DPT-02, FR-VLT-02, FR-FND-14 | only what this consult or a share allows; hidden items shown as locked | open item; emergency access (DA-15) | F, E, L, X | the emergency access button shows only to a duty doctor or duty supervisor for a patient in their open case, queue or a danger alert (RT-04) |
 | DA-15 | Emergency access reason dialog | FR-FND-14 | open a hidden record for 30 minutes with a written reason; warning: admin is alerted at once, the patient sees it afterwards in the access history | type reason; confirm; cancel | F, V (reason required) | scope and timing RT-04 |
-| DA-16 | Live call (doctor) | FR-CALL-01, FR-CALL-02, FR-CALL-03, FR-CALL-12, FR-AID-02, FR-AID-03 | video / audio, patient header (name, age, sex), checklist status, consent status (from the consult's consent row, not a checklist item), timer | mute; camera; switch to audio; checklist (DA-17); spoken consent (DA-57, only in pending-spoken mode); chat and documents (DA-18); AI panel (DA-19); end call (always allowed) | F, P (weak network: audio), P (AI off), P (indicator switch on: indicator shown), P (pending spoken consent: red strip, no recording, no AI until confirmed) | ending the call never waits for the checklist; closing the consult does (RT-24) |
+| DA-16 | Live call (doctor) | FR-CALL-01, FR-CALL-02, FR-CALL-03, FR-CALL-12, FR-AID-02, FR-AID-03, FR-ACC-18 | video / audio, patient header (name, age, sex), checklist status, consent status (from the consult's consent row, not a checklist item), timer | mute; camera; switch to audio; checklist (DA-17); spoken consent (DA-57, only in pending-spoken mode); chat and documents (DA-18); AI panel (DA-19); end call (always allowed) | F, P (weak network: audio), P (AI off), P (indicator switch on: indicator shown), P (pending spoken consent: red strip, no recording, no AI until confirmed) | ending the call never waits for the checklist; closing the consult does (RT-24); 6 Dec: "AI off for this patient" badge, no transcript panel (CR-07) |
 | DA-17 | In-call checklist sheet | FR-CALL-11, FR-ACC-05 | three items: said name and degree; confirmed patient age and identity; adult present for a child | tick each item | F, V (consult cannot CLOSE with items open; "unable to complete" needs a reason) | consent is NOT a checklist item (05 `/consults/{id}/checklist`) |
 | DA-18 | In-call chat and documents sheet | FR-CALL-06, FR-CALL-07 | chat lines and files shared by both | type; send; share a file; open file | F, E | |
 | DA-19 | AI transcript and prompts panel | FR-AID-02, FR-AID-03 | live transcript (silent listening, D1); doctor-only prompts if the switch is on | read; pin a line; hide panel | F, L, P (prompts switch off), P (AI unavailable) | AI label; patient never sees it |
 | DA-20 | Patient disconnected | FR-CALL-04 | patient dropped: reconnecting timer, call back button | wait; call patient back; end consult | F (2 variants: reconnecting, gone) | |
 | DA-21 | Service answer dialog | FR-CALL-04 | after any dropped call: did the patient get enough service? yes / no + note | yes (closes consult path); no + note (opens call-back or refund under rules) | F, V (note required for no) | drives PA-48 |
 | DA-22 | Notes (SOAP) with AI draft | FR-DPT-03, FR-AID-04, FR-AID-06, FR-AID-07 | AI draft of the SOAP note; each line shows confidence and the source transcript line; doctor edits | accept line; edit; delete; write own; next to prescription | F, L, P (AI unavailable: empty note to write by hand) | edits are stored as a diff |
-| DA-23 | Prescription builder | FR-RX-01, FR-RX-03, FR-RX-14, FR-AID-04, FR-AID-05, FR-DPT-04, FR-BKG-13, FR-RX-09, FR-RX-11 | diagnosis (required), medicines, tests, Bangla advice (AI care-plan draft to approve), follow-up, label | add diagnosis; add medicine (DA-24); use template; add tests; approve AI advice; set follow-up; preview (DA-26) | F, V (no diagnosis), P (AI draft shown in violet until approved) | only the legal minimum required |
-| DA-24 | Medicine search sheet | FR-RX-04, FR-RX-03 | search brands and generics (sample list); rule badge per drug (O / A / B / blocked) | search; pick; set dose, route, duration; favourite; for B-2: tick "seen prior prescription" and link the vault item | F, E, L, X, P (A drug when video was held less than the set seconds: refused with reason), P (blocked: cannot add), P (B rule: warn or refuse with the rule text) | names in CAPITALS; A rule uses video seconds actually held (RT-32); B-2 accepts a doctor-verified vault prescription (RT-33) |
+| DA-23 | Prescription builder | FR-RX-01, FR-RX-03, FR-RX-14, FR-AID-04, FR-AID-05, FR-DPT-04, FR-BKG-13, FR-RX-09, FR-RX-11 | diagnosis (required), medicines, tests, Bangla advice (AI care-plan draft to approve), follow-up, label; per medicine the "Rx timing" picker (CR-14): timing kind (before food with minutes, after food, with food, bedtime) and dose marks morning-noon-night (for example 1-0-1, half steps), with a pictogram preview | add diagnosis; add medicine (DA-24); use template; add tests; approve AI advice; set follow-up; preview (DA-26) | F, V (no diagnosis), P (AI draft shown in violet until approved) | only the legal minimum required; 6 Dec |
+| DA-24 | Medicine search sheet | FR-RX-04, FR-RX-03, FR-RX-14 | search brands and generics (sample list); rule badge per drug (O / A / B / blocked); after the pick, the "Rx timing" picker: timing kind (before food + minutes, after food, with food, bedtime) and dose marks morning-noon-night (CR-14) | search; pick; set dose marks, timing kind and minutes, route, duration; favourite; for B-2: tick "seen prior prescription" and link the vault item | F, E, L, X, P (A drug when video was held less than the set seconds: refused with reason), P (blocked: cannot add), P (B rule: warn or refuse with the rule text) | names in CAPITALS; A rule uses video seconds actually held (RT-32); B-2 accepts a doctor-verified vault prescription (RT-33) |
 | DA-25 | Interaction and allergy warning | FR-RX-05 | warning against the patient's allergies and current medicines | change medicine; keep with reason | F | Should |
-| DA-26 | Prescription preview | FR-RX-07, FR-RX-14 | A4 preview, only filled sections | zoom; back to edit; sign (DA-27) | F, L | |
+| DA-26 | Prescription preview | FR-RX-07, FR-RX-14 | A4 preview, only filled sections | zoom; back to edit; sign (DA-27) | F, L | 6 Dec: preview shows the timing pictograms (CR-14) |
 | DA-27 | Sign sheet | FR-RX-06, FR-RX-02 | sign from the logged-in session; optional biometric quick confirm | sign; confirm with biometric; cancel | F, V (no diagnosis: refused), X (session expired: sign in again) | |
 | DA-28 | Signed | FR-RX-06, FR-RX-10 | signed with QR; sent to patient vault; reminders made | open PDF; close consult; next patient | F | |
 | DA-29 | Close without prescription dialog | FR-DPT-03, FR-CALL-11 | close the consult with "no prescription" and a reason; if the checklist is incomplete, an "unable to complete" reason is also asked | pick reason; confirm | F, V | |
@@ -222,29 +233,36 @@ Separate app from the patient app (FR-WEB-08), same codebase and shared packages
 | DA-37 | Add leave sheet | FR-DOC-04, FR-BKG-04 | leave dates; booked consults in that range are listed | pick dates; reason; save; handle affected consults (DA-39) | F, V | |
 | DA-38 | My duty roster | FR-DOC-05 | my shifts by week; supervisor name | view week; swap request (to supervisor) | F, E, L | |
 | DA-39 | Emergency action on a booked consult | FR-DPT-09 | cancel, pass to another available doctor, or reschedule, with a reason | pick action; reason; pick doctor (DA-40) or new time; confirm | F, V | patient notified at once; care-call task created |
-| DA-40 | Pass to another doctor | FR-DPT-09 | only doctors of the same speciality who have a free slot at the same time | pick doctor; confirm (books their free slot) | F, E (none with a free slot: reschedule or cancel) | RT-26 |
+| DA-40 | Pass to another doctor | FR-DPT-09, FR-PAY-11 | only doctors of the same speciality who have a free slot at the same time; each doctor shows the fee and the difference (cheaper: refund to the patient's wallet; dearer: the patient must accept within `pass.decision_minutes`) | pick doctor; confirm (books their free slot) | F, E (none with a free slot: reschedule or cancel), P (dearer pass sent: "waiting for the patient" until accepted, declined or lapsed) | RT-26; 6 Dec CR-08 |
 
 ### 2.3 Money, profile
 
 | id | screen | FR ids | purpose | main actions | states needed | notes |
 |---|---|---|---|---|---|---|
 | DA-41 | Earnings | FR-DPT-05, FR-PAY-10, FR-PAY-07 | pending (inside the earnings hold), available, paid, any clawback; progress of AVAILABLE balance to the minimum withdrawal | withdraw (DA-42); see statements (DA-43) | F, E, L, X, P (negative balance after a refund clawback: withdraw disabled, netted from next earnings) | whole taka; hold days = setting (RT-44) |
-| DA-42 | Withdraw sheet | FR-PAY-10 | request a withdrawal; allowed only when the available balance has reached the minimum; finance pays approved requests in the next payout batch | type amount (up to available); confirm | F, V (available below minimum: "BDT N more needed"; amount above available) | single payout mechanism RT-10 |
+| DA-42 | Withdraw sheet | FR-PAY-10 | request a withdrawal; allowed only when the available balance has reached the minimum; finance pays approved requests in the next payout batch | type amount (up to available); confirm | F, V (available below minimum: "৳N more needed"; amount above available) | single payout mechanism RT-10 |
 | DA-43 | Payout statements | FR-PAY-07, FR-DPT-05 | list of payout statements; open DOC-06 | open; download | F, E, L | |
 | DA-44 | Performance | FR-DPT-06 | consults, average times, ratings (if switch on) | pick period | F, E, L | Should |
 | DA-45 | Credentials | FR-DOC-03, FR-DOC-08 | each credential with expiry; due / expired warning; upload renewal | upload renewal; see review status | F, P (due soon, expired: hidden from booking) | |
 | DA-46 | Notifications | FR-NTF-02 | doctor notifications | open; mark read | F, E, L | |
 | DA-47 | Profile and settings | FR-ACC-09, FR-FND-04, FR-ACC-13 | profile (read only BMDC fields), language, two-step, devices, quick confirm, sign out | open each | F | |
-| DA-48 | Two-step on or off | FR-FND-04 | as PA-94 for doctors | turn off with current step; turn on | F, V, P (locked by role) | |
+| DA-48 | Two-step on or off | FR-FND-04 | as PA-94 for doctors | turn off with current step; turn on | F, V, P (another role of the doctor is not on the list: "Required by your role") | 6 Dec CR-05: doctors and duty doctors may turn it off |
 | DA-49 | Devices | FR-ACC-13 | logged-in devices | sign out one | F | |
 | DA-50 | Consult feedback (doctor) | FR-NTF-06 | optional doctor feedback about a closed consult | write; send; skip | F | waits for admin approval |
 | DA-51 | Offline and call service unavailable | FR-FND-07 | global: offline banner; "call service unavailable, slot held" page | retry | F (2 variants) | |
 | DA-52 | Recording replay (own consult) | FR-CALL-09 | the consult's doctor may watch the recording (DR-23) | play; pause | F, L, X | stream only; view logged |
-| DA-53 | App lock | FR-ACC-12 | unlock the doctor app after background with PIN or biometric | type PIN; use biometric; forgot PIN (phone code, then DA-54) | F, V (wrong PIN, N left), X (locked: verify by phone code) | proposed CR-03 (lead G16) |
-| DA-54 | Set or reset PIN | FR-ACC-12 | set the app-lock PIN at first sign-in, or reset it after a phone code | type PIN twice; turn biometric on | F, V (PINs differ) | proposed CR-03 |
+| DA-53 | App lock | FR-ACC-12 | unlock the doctor app after background with PIN or biometric | type PIN; use biometric; forgot PIN (phone code, then DA-54) | F, V (wrong PIN, N left), X (locked: verify by phone code) | CR-03 (accepted 6 Dec, JQ-05) |
+| DA-54 | Set or reset PIN | FR-ACC-12 | set the app-lock PIN at first sign-in, or reset it after a phone code | type PIN twice; turn biometric on | F, V (PINs differ) | CR-03 |
 | DA-55 | Allow background and autostart | FR-CALL-05, FR-NTF-01 | Android only: per-brand steps so instant offers and calls ring | open phone setting; mark done | F (per brand), P (no Google services: keep app open on duty) | RT-38 |
 | DA-56 | Doctor onboarding consent | FR-ACC-06, FR-ACC-15 | doctor agrees to call recording and silent AI listening in own consults, with text version | read text; tick; continue | F, V | RT-13 lead decision; also a step of DC-02 |
 | DA-57 | Spoken consent sheet | FR-ACC-07, FR-CALL-09 | only when the call joined in pending-spoken mode (booking made by a caregiver, health worker or acting-for adult and no consent row): two steps with a 2-minute timer. Step 1 "Patient agreed" starts the recorder only (no AI, consult still waiting). Step 2 the doctor asks again on the recording and taps "Confirmed": the doctor_verbal consent row is written, the consult starts and the AI listener starts | patient agreed; confirmed; patient refused | F (2 steps), P (timer running), P (refused or no confirmation in 2 minutes: recorded part deleted, end the call, consult cancelled with full refund) | `POST /consults/{id}/spoken-consent` steps agreed / confirmed / refused (05, RT-03); also a panel in DC-06 |
+
+### 2.4 Health videos (spec review 6 Dec)
+
+| id | screen | FR ids | purpose | main actions | states needed | notes |
+|---|---|---|---|---|---|---|
+| DA-58 | My videos | FR-EDU-02, FR-EDU-03 | own health videos with status (processing, in review, published, rejected with the reviewer's note, withdrawn) and play numbers | upload (DA-59); open; edit; withdraw (reason) | F, E (first video: what makes a good one), L, X | CR-11; a rejected video shows the note |
+| DA-59 | Upload or edit a video | FR-EDU-02, FR-EDU-06, FR-EDU-04 | pick a file, title, topic, language, cover; size and length limits shown; preview of the publisher line and the disclaimer | pick file; fill; save draft; submit for review | F, V (too large, too long, no title), L (upload progress, then processing), X (upload failed: resume) | resumable upload; Wi-Fi hint for big files; editing a published video sends it back to review |
 
 ## 3. Website and patient web (WB), React via Inertia, Bangla first
 
@@ -268,9 +286,9 @@ Public pages: no login, no ad pixels (BR-09). Patient web: same patient rules as
 | WB-14 | Sign in / sign up | FR-ACC-01, FR-FND-05 | phone and code in the browser | phone; code; resend | F, V, X | key |
 | WB-15 | Sign-up consent (web) | FR-ACC-06, FR-ACC-08 | same two ticks as PA-05; re-consent variant | tick; continue | F, V | |
 | WB-16 | Second step (web) | FR-FND-04, FR-ACC-13 | second step on a new browser: account PIN (always on a new browser, RT-22) | type PIN | F, V | |
-| WB-17 | Patient web home | FR-WEB-04, FR-ACC-16 | next consult, book, vault, prescriptions, person picker | each quick action; switch person | F, E, L, X | key |
+| WB-17 | Patient web home | FR-WEB-04, FR-ACC-16, FR-EDU-01 | next consult, book, vault, prescriptions, person picker | each quick action; switch person | F, E, L, X | key; 6 Dec: Health videos entry (WB-30) |
 | WB-18 | Book: danger check | FR-BKG-11 | as PA-24 with link to WB-11 emergency | tick sign; none of these | F | |
-| WB-19 | Book: slot, form, consent and pay | FR-BKG-02, FR-BKG-07, FR-BKG-08, FR-ACC-07, FR-PAY-01, FR-BNC-04 | one stepper page: type and slot, pre-visit form and voice note (browser mic), consent and price, pay | each step; back; pay | F, V, L, X | key |
+| WB-19 | Book: slot, form, consent and pay | FR-BKG-02, FR-BKG-07, FR-BKG-08, FR-ACC-07, FR-PAY-01, FR-BNC-04, FR-PAY-11, FR-PAY-12, FR-BNC-06 | one stepper page: type and slot, pre-visit form and voice note (browser mic), consent and price, pay | each step; back; pay | F, V, L, X | key; 6 Dec: same price lines as PA-28 (open due, loyalty, tokens rounded down) |
 | WB-20 | Payment result (web) | FR-PAY-01, FR-PAY-05 | success / failed / pending | view booking; retry; receipt | F (3 variants) | |
 | WB-21 | Instant queue (web) | FR-BKG-03, FR-BKG-04 | position, wait, doctor identity before call | join; leave | F, E, L | |
 | WB-22 | My consults and detail (web) | FR-BKG-05, FR-WEB-04, FR-CALL-09 | list and detail with join, reschedule, cancel, prescription, recording replay | each action as PA-34 | F, E, L, X | |
@@ -281,6 +299,9 @@ Public pages: no login, no ad pixels (BR-09). Patient web: same patient rules as
 | WB-27 | Account, family and settings (web) | FR-ACC-02, FR-ACC-03, FR-ACC-10, FR-ACC-11, FR-FND-04, FR-WEB-06 | profile, family, privacy, two-step, data rights, low-data mode | edit; each setting | F, V | |
 | WB-28 | Notifications (web) | FR-NTF-02 | notification centre in the browser | open; mark read | F, E | |
 | WB-29 | Not found and maintenance | FR-FND-07 | 404 and planned downtime pages | go home | F (2 variants) | |
+| WB-30 | Health videos (patient web) | FR-EDU-01, FR-WEB-04, FR-WEB-06 | topics and video list for signed-in patients | filter topic and language; search; open (WB-31) | F, E, L, X | CR-11; signed-in only, as the app (ASSUMPTION) |
+| WB-31 | Video page (patient web) | FR-EDU-01, FR-EDU-04, FR-EDU-05, FR-EDU-06 | player, publisher card with BMDC no., disclaimer line, description | play; standard / low data; report (dialog as PA-108); book this doctor | F, L, X, P (low data) | stream only |
+| WB-32 | Pass to a dearer doctor (patient web) | FR-PAY-11, FR-DPT-09 | same choice as PA-109 in the browser | accept with wallet, pay now or keep as due; decline | F, V, X (time ran out) | CR-08; key |
 
 ## 4. Doctor console (DC), React via Inertia, English first, 1440x900 and 360 wide
 
@@ -293,10 +314,10 @@ Roles: doctor, duty doctor, duty supervisor. Same rules as the doctor app; the c
 | DC-03 | Application status | FR-DOC-02 | as DA-06 | resubmit | F (4 variants) | |
 | DC-04 | Dashboard and queue | FR-DPT-01, FR-DOC-03, FR-VLT-09, FR-DPT-05 | today's queue (today / instant / follow-ups / referrals), duty status, alerts, earnings tile | open consult; start call; set duty status; emergency action | F, E, L, X | v0.1 D2; live updates |
 | DC-05 | Consult pre-brief | FR-AID-01, FR-BKG-07, FR-BKG-08, FR-DPT-02 | as DA-13 in two columns | play voice note; start call | F, P (AI unavailable) | |
-| DC-06 | Live consultation workspace | FR-CALL-01, FR-CALL-02, FR-CALL-03, FR-CALL-06, FR-CALL-07, FR-CALL-11, FR-CALL-12, FR-AID-02, FR-AID-03, FR-DOC-07, FR-ACC-07 | video left; transcript and prompts right; checklist strip (3 items); consent status and, in pending-spoken mode, the two-step spoken consent panel (as DA-57); chat and files tab; patient panel | mute; camera; audio; tick checklist; patient agreed / confirmed / refused; chat; share file; pin transcript line; end call (always allowed) | F, P (weak network), P (AI off), P (patient reconnecting), P (pending spoken consent) | v0.1 D3; RT-03, RT-24 |
+| DC-06 | Live consultation workspace | FR-CALL-01, FR-CALL-02, FR-CALL-03, FR-CALL-06, FR-CALL-07, FR-CALL-11, FR-CALL-12, FR-AID-02, FR-AID-03, FR-DOC-07, FR-ACC-07, FR-ACC-18 | video left; transcript and prompts right; checklist strip (3 items); consent status and, in pending-spoken mode, the two-step spoken consent panel (as DA-57); chat and files tab; patient panel | mute; camera; audio; tick checklist; patient agreed / confirmed / refused; chat; share file; pin transcript line; end call (always allowed) | F, P (weak network), P (AI off), P (patient reconnecting), P (pending spoken consent) | v0.1 D3; RT-03, RT-24; 6 Dec: "AI off for this patient" badge (CR-07) |
 | DC-07 | Service answer dialog | FR-CALL-04 | as DA-21 | yes; no + note | F, V | |
-| DC-08 | Post-call workspace and prescription builder | FR-DPT-03, FR-AID-04, FR-AID-05, FR-AID-06, FR-AID-07, FR-RX-01, FR-RX-03, FR-RX-05, FR-RX-09, FR-RX-11, FR-RX-14, FR-DPT-04, FR-BKG-13 | SOAP draft with source lines; prescription form; AI care plan to approve; tests; follow-up; template picker | accept / edit lines; add diagnosis; add medicines; approve advice; preview; sign | F, V, P (AI unavailable) | v0.1 D4 |
-| DC-09 | Medicine search and rule panel | FR-RX-03, FR-RX-04 | search with rule badges and the reason a drug is refused | search; pick; favourite | F, E, P (refused) | |
+| DC-08 | Post-call workspace and prescription builder | FR-DPT-03, FR-AID-04, FR-AID-05, FR-AID-06, FR-AID-07, FR-RX-01, FR-RX-03, FR-RX-05, FR-RX-09, FR-RX-11, FR-RX-14, FR-DPT-04, FR-BKG-13 | SOAP draft with source lines; prescription form; AI care plan to approve; tests; follow-up; template picker | accept / edit lines; add diagnosis; add medicines; approve advice; preview; sign | F, V, P (AI unavailable) | v0.1 D4; 6 Dec: "Rx timing" picker (timing kind, minutes, dose marks) and pictogram preview per medicine, as DA-23 (CR-14) |
+| DC-09 | Medicine search and rule panel | FR-RX-03, FR-RX-04, FR-RX-14 | search with rule badges and the reason a drug is refused; after the pick, the "Rx timing" picker: timing kind (before food + minutes, after food, with food, bedtime) and dose marks morning-noon-night (CR-14) | search; pick; set dose marks, timing kind and minutes; favourite (keeps the timing as the doctor's default) | F, E, P (refused), V (minutes only with before / after food; dose marks all three or none) | 6 Dec CR-14; Figma component "Rx timing" 109:2442 |
 | DC-10 | Sign dialog and A4 preview | FR-RX-06, FR-RX-02, FR-RX-07 | preview then sign from the session | sign; back | F, V, X (session expired) | |
 | DC-11 | Amend or cancel prescription | FR-RX-08 | as DA-30 | amend; cancel; reason | F, V | |
 | DC-12 | Close without prescription | FR-DPT-03, FR-CALL-11 | as DA-29 incl. "unable to complete checklist" reason | reason; confirm | F, V | |
@@ -308,7 +329,7 @@ Roles: doctor, duty doctor, duty supervisor. Same rules as the doctor app; the c
 | DC-18 | My roster | FR-DOC-05 | my shifts | view | F, E | |
 | DC-19 | Shift board (duty supervisor) | FR-DOC-05, FR-BKG-03 | live shift: duty doctors, statuses, queue, waits, current offer per patient | assign a waiting patient to a doctor by hand (confirm); message a doctor; open incident (DC-20) | F, E, L, X | the server offers one doctor at a time; manual assign is the supervisor's only override (RT-06) |
 | DC-20 | Clinical incident entry | FR-ADM-10 | report an incident from the shift | type; severity; link consult; submit | F, V | goes to AD-29 |
-| DC-21 | Emergency action on a booked consult | FR-DPT-09 | as DA-39 and DA-40 (pass shows only doctors with a free slot at that time) | cancel; pass; reschedule | F, V, E | RT-26 |
+| DC-21 | Emergency action on a booked consult | FR-DPT-09, FR-PAY-11 | as DA-39 and DA-40 (pass shows only doctors with a free slot at that time) | cancel; pass; reschedule | F, V, E | RT-26; 6 Dec: fee and difference per doctor; dearer pass waits for the patient, as DA-40 (CR-08) |
 | DC-22 | Templates and favourites | FR-DPT-04 | as DA-32 | create; edit | F, E | |
 | DC-23 | Earnings and withdrawal | FR-DPT-05, FR-PAY-10 | as DA-41 and DA-42 | withdraw | F, V, P (negative balance) | RT-10, RT-44 |
 | DC-24 | Payout statements | FR-PAY-07 | as DA-43 | open DOC-06 | F, E | |
@@ -317,9 +338,11 @@ Roles: doctor, duty doctor, duty supervisor. Same rules as the doctor app; the c
 | DC-27 | Recording replay (own consult) | FR-CALL-09 | as DA-52 | play | F, L, X | |
 | DC-28 | Referral | FR-BKG-09 | as DA-31 | send | F, V | |
 | DC-29 | Notifications | FR-NTF-02 | doctor notifications | open | F, E | |
-| DC-30 | Settings | FR-ACC-09, FR-FND-04, FR-ACC-13 | profile, language, two-step, devices | edit | F | |
+| DC-30 | Settings | FR-ACC-09, FR-FND-04, FR-ACC-13 | profile, language, two-step, devices | edit | F, P (a role not on the list: "Required by your role") | 6 Dec CR-05 |
 | DC-31 | Phone layout set (360 wide) | FR-DPT-08 | queue, doctor-reviewed chat and sign on a phone browser | same actions in one column | F (3 frames) | phone browser route; the doctor app is the main phone route |
 | DC-32 | Session expired dialog | FR-RX-06, NFR-01 | staff session timeout; unsaved prescription draft kept | sign in again | F | |
+| DC-33 | My videos | FR-EDU-02, FR-EDU-03 | as DA-58 on the large screen, with play numbers per video | upload (DC-34); edit; withdraw | F, E, L, X | CR-11 |
+| DC-34 | Upload or edit a video | FR-EDU-02, FR-EDU-06, FR-EDU-04 | as DA-59 with drag and drop | drop file; fill; save draft; submit | F, V, L, X | resumable upload |
 
 ## 5. Admin panel (AD), React via Inertia, English first, 1440x900
 
@@ -329,14 +352,14 @@ One panel; the menu shows only what the signed-in role may do (FR-FND-01). Roles
 
 | id | screen | FR ids | purpose | main actions | states needed | notes |
 |---|---|---|---|---|---|---|
-| AD-01 | Staff sign in and second step | FR-FND-04, FR-FND-05 | staff sign-in for every staff role: phone code, then TOTP or PIN; no password | phone; code; second step; lost authenticator (asks an admin reset in AD-08) | F, V, X (locked) | G2, RT-18; no "forgot password" |
+| AD-01 | Staff sign in and second step | FR-FND-04, FR-FND-05 | staff sign-in for every staff role: phone code, then TOTP or PIN; no password | phone; code; second step; lost authenticator (asks an admin reset in AD-08) | F, V, X (locked) | G2, RT-18; no "forgot password"; 6 Dec CR-05: staff never see a two-step off switch; their profile shows "Two-step: required by your role" |
 | AD-02 | Session timeout dialog | NFR-01, FR-ADM-02 | staff session timeout (setting) warning, then sign-out | stay signed in; sign out | F (2 variants: warning, signed out) | |
 | AD-03 | Role home and role switch | FR-FND-01, FR-FND-15 | landing per role with its menu; staff holding several roles pick one | pick role; open menu item | F (one variant per role: 8) | sample mode shows a "SAMPLE DATA" ribbon |
 | AD-04 | Admin dashboard | FR-ADM-01 | consults, revenue (whole taka), queue health, complaints, open tasks | pick period; open each tile | F, E, L, X | admin |
 | AD-05 | Approver dashboard | FR-ADM-01, FR-ADM-08 | the same figures read only plus reports | pick period; open report; export | F, L, X | approver (read); no edit buttons anywhere |
 | AD-06 | Staff notifications | FR-NTF-02 | tasks and alerts for staff | open; mark read | F, E | |
 | AD-07 | Roles and permission sets | FR-FND-01 | 15 roles as configurable permission sets | open role; tick permissions; save (confirm); duplicate role | F, L, V | admin |
-| AD-08 | Staff users | FR-FND-01, FR-FND-04 | staff accounts, roles, two-step status | invite; assign role; disable (confirm); reset second step | F, E, L, X | admin |
+| AD-08 | Staff users | FR-FND-01, FR-FND-04 | staff accounts, roles, two-step status | invite; assign role; disable (confirm); reset second step | F, E, L, X | admin; 6 Dec CR-05: two-step column shows "Required (role)" for staff and On / Off only for PAT, FAD, DOC, DUT accounts |
 
 ### 5.2 Operations staff
 
@@ -375,13 +398,13 @@ One panel; the menu shows only what the signed-in role may do (FR-FND-01). Roles
 
 | id | screen | FR ids | purpose | main actions | states needed | notes |
 |---|---|---|---|---|---|---|
-| AD-32 | Settings catalogue | FR-ADM-02, FR-PAY-02, FR-BKG-05, FR-BKG-12, FR-RX-12, FR-FND-09 | every business setting in requirements section 8, grouped; history per setting | search; edit; see history | F, L | admin |
+| AD-32 | Settings catalogue | FR-ADM-02, FR-PAY-02, FR-BKG-05, FR-BKG-12, FR-RX-12, FR-FND-09, FR-FND-04 | every business setting in requirements section 8, grouped; history per setting | search; edit; see history | F, L | admin; 6 Dec: new groups for colour tokens, loyalty, dues and health videos; `two_step.roles_may_disable` offers only PAT, FAD, DOC, DUT; recording mode moved to AD-74, tokens to AD-72 |
 | AD-33 | Setting change confirm | FR-ADM-02 | old value, new value, reason, effect note | type reason; confirm; cancel | F, V | logged |
 | AD-34 | Coverage areas | FR-ADM-04 | division, district, upazila on / off | toggle; bulk import | F, E | |
 | AD-35 | Helplines and hospitals | FR-NTF-07, FR-NTF-08 | helpline list and hospitals per upazila | add; edit; order | F, E, V | |
 | AD-36 | Consent texts and versions | FR-ACC-06, FR-ACC-08 | consent list (max two ticks at sign-up) and consult consent; version bump forces re-consent | edit draft; preview; publish new version (confirm) | F, V | |
 | AD-37 | Message templates | FR-NTF-03 | push, SMS, email templates in BN and EN | edit; preview; save | F, V | |
-| AD-38 | Brand settings | FR-ADM-09 | product name, logo, colours | upload logo; set name; preview apps, PDF, site; save | F, V | name = "BioHealth" working |
+| AD-38 | Brand settings | FR-ADM-09 | product name, logo, colours; Bangla display name (empty = "BioHealth" in Bangla screens), colour tokens editor with contrast check, live preview of patient app, doctor app, website and PDF header (CR-12) | upload logo; set name; preview apps, PDF, site; save; edit colour tokens; preview live; see brand version history | F, V | name = "BioHealth" working; 6 Dec: one save changes every app, the site and new PDFs on next load |
 | AD-39 | CMS pages | FR-ADM-07, FR-WEB-01, FR-WEB-03 | website pages and FAQ | edit; preview; publish; mark draft | F, E, V | content editor; no health data |
 | AD-40 | Blog editor | FR-ADM-07, FR-WEB-02 | blog posts | write; schedule; publish | F, E, V | content editor |
 
@@ -405,8 +428,8 @@ One panel; the menu shows only what the signed-in role may do (FR-FND-01). Roles
 | AD-49 | Service orders tracking | FR-SVC-10, FR-SVC-01, FR-SVC-03 | lab, pharmacy, nursing orders with status | filter; open; escalate | F, E, L | |
 | AD-50 | Packages and plans | FR-SVC-06, FR-SVC-07 | create packages and family / corporate plans | add; edit; deactivate | F, E, V | |
 | AD-51 | Insurance claims | FR-SVC-08 | claims sent to the sample insurer | open; status | F, E | Could |
-| AD-52 | Perk tiers, customer types, tokens | FR-BNC-02, FR-BNC-06 | tiers, customer types, token earn rate, value, expiry | edit (via setting confirm) | F, V | |
-| AD-53 | Coupons and invite rewards | FR-BNC-04, FR-BNC-05 | coupon rules and invite reward | add coupon; deactivate; see uses | F, E, V | |
+| AD-52 | Perk tiers, customer types, tokens | FR-BNC-02, FR-BNC-06 | tiers, customer types, token earn rate, value, expiry | edit (via setting confirm) | F, V | 6 Dec: token value and earn rules moved to AD-72, loyalty tiers to AD-73; this screen keeps perk tiers and customer types |
+| AD-53 | Coupons and invite rewards | FR-BNC-04, FR-BNC-05 | coupon rules and invite reward | add coupon; deactivate; see uses | F, E, V | 6 Dec: invite reward set in tokens with its taka value (default 6,000 = BDT 50), paid after the friend's first paid purchase (CR-04) |
 | AD-54 | Bionic links | FR-BNC-01, FR-BNC-03 | linked customers (no health data shown) | search; unlink (reason) | F, E | |
 
 ### 5.7 Reports and system
@@ -431,12 +454,26 @@ One panel; the menu shows only what the signed-in role may do (FR-FND-01). Roles
 | AD-65 | Assisted booking | FR-BKG-14, FR-BKG-11, FR-ACC-07 | inside an assist session: danger check, slot, form, consult consent proved by a code to the patient's phone (or spoken consent at call start), payment | each step as WB-19 | F, V | record shows "assisted by"; consent proof RT-40 |
 | AD-66 | Assisted consults | FR-BKG-14, FR-CALL-01 | my assist sessions and consults; join the call with the patient; session ends at consult close | join; open | F, E, L | scope = the assist session (RT-08) |
 
+### 5.9 Spec review additions (6 Dec)
+
+| id | screen | FR ids | purpose | main actions | states needed | notes |
+|---|---|---|---|---|---|---|
+| AD-67 | Video library | FR-EDU-03, FR-EDU-05, FR-EDU-01 | every health video: filter status, publisher (doctor or company), topic, language; play numbers | open; upload a company video (AD-68); unpublish (reason) | F, E, L, X | CR-11; ADM, ML, CE (company videos) |
+| AD-68 | Upload company video | FR-EDU-03, FR-EDU-06 | as DA-59 with the company as publisher; publishes as soon as both versions are ready | pick file; fill; publish | F, V, L, X | |
+| AD-69 | Video review queue | FR-EDU-03, FR-EDU-04 | doctor videos waiting, oldest first: player, doctor card (name, BMDC no., credential status), title, topic, language | approve; reject with a note | F, E (nothing waiting), L, X | never the uploader; the doctor is told; ASSUMPTION: approval needed while the setting is on |
+| AD-70 | Video reports | FR-EDU-05 | open reports with reason and count per video | open the video; dismiss (note); unpublish (reason) | F, E, L, X | |
+| AD-71 | Video topics and settings | FR-EDU-01, FR-EDU-06 | topics (bn / en, order, active) and the `videos.*` settings: approval switch, size and length limits, low-data bitrate, disclaimer text | add topic; reorder; deactivate; edit a setting (confirm with reason) | F, V | disclaimer text = ML (safety text) |
+| AD-72 | Token value and earn rules | FR-PAY-12, FR-BNC-06 | `tokens.per_taka` (default 120 = BDT 1), default earn, expiry, max share of a bill; earn rules table (transaction type, consult type and mode, doctor, speciality, service, amount band, tokens per taka or fixed, priority, validity); worked example "৳500 paid = N tokens = ৳x"; tiles: tokens issued, redeemed, expired, open and their taka value | edit token value (step-up; dialog shows the old and new value of all open tokens); add rule; end rule | F, E (no rules: default earn applies), V | CR-09; FIN read only |
+| AD-73 | Loyalty discount tiers | FR-PAY-12 | tiers (measure: spend or paid consults, threshold, discount %, cap, applies to), window days, stack with perk tier, members per tier | add tier; edit; deactivate (step-up) | F, E, V | CR-09 |
+| AD-74 | Recording mode rules | FR-CALL-09 | default mode (audio + video) and rule rows per speciality, per consult type, or both; how many upcoming consults each rule affects | add rule (mode + reason); change; remove | F, E (no rules: every consult records audio + video), V | CR-10; no presets; ADM, ML |
+| AD-75 | Patient dues | FR-PAY-11 | open and settled fee-difference dues: person, booking, old and new doctor, amount, age | open the booking; waive (reason, step-up, second person above the threshold) | F, E, L, X | CR-08; FIN, ADM; OPS read |
+
 ## 6. Documents (DOC)
 
 | id | screen | FR ids | purpose | main actions | states needed | notes |
 |---|---|---|---|---|---|---|
-| DOC-01 | A4 e-prescription | FR-RX-01, FR-RX-06, FR-RX-07, FR-RX-08, FR-RX-14, FR-BKG-13, FR-ADM-09 | light A4 layout: brand header, doctor name, degrees, BMDC no., contact; patient; label; diagnosis; medicines in CAPITALS; tests; Bangla advice; follow-up; signature line; QR | print; download | F (minimum: diagnosis + 1 medicine on one page), F (all sections), P (amended version mark), P (cancelled watermark) | prints only filled sections; paper size = setting |
-| DOC-02 | Payment receipt | FR-PAY-05, FR-PAY-08 | receipt per payment, whole taka lines | print; download | F | |
+| DOC-01 | A4 e-prescription | FR-RX-01, FR-RX-06, FR-RX-07, FR-RX-08, FR-RX-14, FR-BKG-13, FR-ADM-09 | light A4 layout: brand header, doctor name, degrees, BMDC no., contact; patient; label; diagnosis; medicines in CAPITALS; tests; Bangla advice; follow-up; signature line; QR | print; download | F (minimum: diagnosis + 1 medicine on one page), F (all sections), P (amended version mark), P (cancelled watermark) | prints only filled sections; paper size = setting; 6 Dec CR-14: under each medicine line, line pictograms (medicine per dose time, clock with minutes, meal with before / after / with), black and white, print-safe |
+| DOC-02 | Payment receipt | FR-PAY-05, FR-PAY-08, FR-PAY-11, FR-PAY-12 | receipt per payment, whole taka lines | print; download | F | 6 Dec: due paid and loyalty discount lines when present |
 | DOC-03 | Invoice | FR-PAY-05 | invoice for packages, plans and services | print; download | F | |
 | DOC-04 | Patient data export | FR-ACC-11, FR-FND-08 | readable PDF summary plus a FHIR-shaped data file in a zip | download | F | |
 | DOC-05 | QR verify page | FR-RX-06, FR-RX-08 | public page opened by the QR | none | F (4 variants: valid, amended (shows current version), cancelled, not found) | shows doctor name, BMDC no., date; no clinical content |
@@ -451,7 +488,7 @@ Built by script from the FR ids column of every table above, so it cannot drift 
 | FR-FND-01 | AD-03, AD-07, AD-08 |
 | FR-FND-02 | AD-56 |
 | FR-FND-03 | server only: encryption in transit (HTTPS / WSS / SRTP) and at rest is infrastructure; no screen shows it |
-| FR-FND-04 | PA-11, PA-94, DA-03, DA-47, DA-48, WB-16, WB-27, DC-01, DC-30, AD-01, AD-08 |
+| FR-FND-04 | PA-11, PA-94, DA-03, DA-47, DA-48, WB-16, WB-27, DC-01, DC-30, AD-01, AD-08, AD-32 |
 | FR-FND-05 | PA-03, PA-04, DA-02, WB-14, DC-01, AD-01 |
 | FR-FND-06 | AD-59 |
 | FR-FND-07 | DA-51, WB-29, AD-59 |
@@ -480,6 +517,7 @@ Built by script from the FR ids column of every table above, so it cannot drift 
 | FR-ACC-15 | PA-05, PA-07, PA-93, PA-96, DA-56, AD-57 |
 | FR-ACC-16 | PA-10, PA-16, PA-86, PA-88, PA-89, PA-103, WB-17 |
 | FR-ACC-17 | PA-08, PA-15, PA-84, PA-85 |
+| FR-ACC-18 | PA-96, DA-13, DA-16, DC-06 |
 | FR-DOC-01 | DA-05, DA-06, WB-10, DC-02, AD-10 |
 | FR-DOC-02 | DA-06, DC-03, AD-10, AD-11 |
 | FR-DOC-03 | DA-09, DA-45, DC-04, DC-26, AD-11, AD-12 |
@@ -510,7 +548,7 @@ Built by script from the FR ids column of every table above, so it cannot drift 
 | FR-CALL-06 | PA-46, DA-18, WB-24, DC-06 |
 | FR-CALL-07 | PA-45, DA-18, WB-24, DC-06 |
 | FR-CALL-08 | PA-41, PA-49, PA-50, WB-23 |
-| FR-CALL-09 | PA-34, PA-99, PA-100, DA-52, DA-57, WB-22, DC-27, AD-21, AD-22 |
+| FR-CALL-09 | PA-34, PA-99, PA-100, DA-52, DA-57, WB-22, DC-27, AD-21, AD-22, AD-74 |
 | FR-CALL-10 | AD-16 |
 | FR-CALL-11 | DA-17, DA-29, DC-06, DC-12 |
 | FR-CALL-12 | PA-43, DA-16, WB-24, DC-06, AD-31 |
@@ -527,7 +565,7 @@ Built by script from the FR ids column of every table above, so it cannot drift 
 | FR-RX-11 | PA-60, DA-23, DC-08 |
 | FR-RX-12 | PA-51, PA-71, DA-34, DC-15, AD-32 |
 | FR-RX-13 | PA-62, WB-26 |
-| FR-RX-14 | DA-23, DA-26, DC-08, DOC-01 |
+| FR-RX-14 | PA-60, PA-63, DA-23, DA-24, DA-26, DC-08, DC-09, DOC-01 |
 | FR-VLT-01 | PA-14, PA-46, PA-55, PA-56, WB-25 |
 | FR-VLT-02 | PA-53, PA-57, DA-14, WB-25 |
 | FR-VLT-03 | PA-54, WB-25 |
@@ -540,13 +578,15 @@ Built by script from the FR ids column of every table above, so it cannot drift 
 | FR-PAY-01 | PA-28, PA-30, PA-31, PA-76, WB-19, WB-20, AD-41 |
 | FR-PAY-02 | AD-32, AD-44 |
 | FR-PAY-03 | PA-31, PA-36, PA-48, PA-51, PA-82, AD-16, AD-42 |
-| FR-PAY-04 | PA-28, PA-82, AD-46 |
+| FR-PAY-04 | PA-28, PA-37, PA-82, PA-109, AD-46 |
 | FR-PAY-05 | PA-31, PA-34, PA-82, PA-83, WB-20, AD-47, DOC-02, DOC-03 |
 | FR-PAY-06 | AD-43 |
 | FR-PAY-07 | DA-41, DA-43, DC-24, AD-44, DOC-06 |
 | FR-PAY-08 | PA-28, AD-41, AD-46, DOC-02 |
 | FR-PAY-09 | PA-30 |
 | FR-PAY-10 | DA-41, DA-42, DC-23, AD-45 |
+| FR-PAY-11 | PA-28, PA-37, PA-82, PA-109, DA-40, WB-19, WB-32, DC-21, AD-75, DOC-02 |
+| FR-PAY-12 | PA-28, PA-29, PA-79, WB-19, AD-72, AD-73, DOC-02 |
 | FR-NTF-01 | PA-12, PA-18, PA-64, PA-93, PA-104, DA-07, DA-55, AD-61 |
 | FR-NTF-02 | PA-18, DA-46, WB-28, DC-29, AD-06 |
 | FR-NTF-03 | AD-37, AD-61 |
@@ -563,7 +603,7 @@ Built by script from the FR ids column of every table above, so it cannot drift 
 | FR-DPT-06 | DA-44, DC-25 |
 | FR-DPT-07 | PA-77, DA-33, DC-14 |
 | FR-DPT-08 | DC-31 |
-| FR-DPT-09 | PA-37, DA-39, DA-40, DC-21, AD-18 |
+| FR-DPT-09 | PA-37, PA-109, DA-39, DA-40, WB-32, DC-21, AD-18 |
 | FR-ADM-01 | AD-04, AD-05 |
 | FR-ADM-02 | AD-02, AD-32, AD-33 |
 | FR-ADM-03 | AD-25, AD-26 |
@@ -585,7 +625,7 @@ Built by script from the FR ids column of every table above, so it cannot drift 
 | FR-AIP-01 | PA-75 |
 | FR-AIP-02 | PA-75 |
 | FR-AIP-03 | PA-75 |
-| FR-AIP-04 | PA-75 |
+| FR-AIP-04 | PA-60, PA-75 |
 | FR-AIP-05 | PA-25, PA-75, AD-26 |
 | FR-AIP-06 | PA-76, PA-77, DA-33, DC-14 |
 | FR-AIP-07 | PA-75, AD-31 |
@@ -604,29 +644,35 @@ Built by script from the FR ids column of every table above, so it cannot drift 
 | FR-BNC-03 | PA-80, AD-54 |
 | FR-BNC-04 | PA-28, PA-29, PA-79, WB-19, AD-53 |
 | FR-BNC-05 | PA-79, PA-81, AD-53 |
-| FR-BNC-06 | PA-28, PA-29, PA-79, AD-46, AD-52 |
+| FR-BNC-06 | PA-28, PA-29, PA-79, WB-19, AD-46, AD-52, AD-72 |
+| FR-EDU-01 | PA-15, PA-105, PA-106, PA-107, WB-17, WB-30, WB-31, AD-67, AD-71 |
+| FR-EDU-02 | DA-58, DA-59, DC-33, DC-34 |
+| FR-EDU-03 | DA-58, DC-33, AD-67, AD-68, AD-69 |
+| FR-EDU-04 | PA-107, DA-59, WB-31, DC-34, AD-69 |
+| FR-EDU-05 | PA-107, PA-108, WB-31, AD-67, AD-70 |
+| FR-EDU-06 | PA-107, DA-59, WB-31, DC-34, AD-68, AD-71 |
 | FR-WEB-01 | WB-01, WB-02, WB-03, WB-06, AD-39 |
 | FR-WEB-02 | WB-07, WB-08, AD-40 |
 | FR-WEB-03 | PA-06, WB-09, AD-39 |
-| FR-WEB-04 | WB-17, WB-22 |
+| FR-WEB-04 | WB-17, WB-22, WB-30 |
 | FR-WEB-05 | PA-01 |
-| FR-WEB-06 | PA-15, PA-19, PA-93, WB-27 |
+| FR-WEB-06 | PA-15, PA-19, PA-93, PA-105, WB-27, WB-30 |
 | FR-WEB-07 | PA-02, PA-93, WB-01 |
 | FR-WEB-08 | DA-01, DA-02, DA-04 |
 
-Result: 162 of 165 FR ids are on at least one screen; 3 are server only with a reason; 0 missing.
+Result: 171 of 174 FR ids are on at least one screen; 3 are server only with a reason; 0 missing.
 
 ## 8. Counts per surface
 
 | surface | prefix | screens | Figma page |
 |---|---|---|---|
-| Patient app | PA | 104 | 04 Patient App |
-| Doctor app | DA | 57 | 05 Doctor App |
-| Website + patient web | WB | 29 | 06 Website |
-| Doctor console | DC | 32 | 07 Doctor Console |
-| Admin panel | AD | 66 | 08 Admin |
+| Patient app | PA | 109 | 04 Patient App |
+| Doctor app | DA | 59 | 05 Doctor App |
+| Website + patient web | WB | 32 | 06 Website |
+| Doctor console | DC | 34 | 07 Doctor Console |
+| Admin panel | AD | 75 | 08 Admin |
 | Documents | DOC | 6 | 09 Documents |
-| **Total** | | **294** | |
+| **Total** | | **315** | |
 
 Frames to draw are more than the screen count: each list or data screen adds a compact E / L / X row, forms add V, and rows marked "variants" add one frame per variant (for example PA-42 Android and iOS, DOC-05 four results).
 
@@ -666,7 +712,7 @@ Source: `spec/RED-TEAM-0001.md` (53 findings) and the lead decisions in `DESIGN-
 | G1 / G2 / RT-18 | Patient: phone code, then account PIN or biometric. Doctors and staff: phone code, then TOTP or PIN; no password, no "forgot password", never a second SMS code | PA-11, DA-02, DA-03, DC-01, AD-01, FL-02, FL-04, FL-54 |
 | RT-03 | Caregiver sharing item "consult on my behalf" lets the caregiver give the consult consent; without a consent row the doctor asks aloud and records spoken consent at call start (checklist item) | PA-28, PA-90, DA-16, DA-17, DC-06, FL-05, FL-09 |
 | RT-04 | Emergency access only for a duty doctor / duty supervisor, patient in their open case, queue or danger alert; 30 minutes; admin alerted at once; patient told afterwards; same-day review | DA-14, DA-15, DC-13, AD-30, FL-36 |
-| RT-05 | Two-step default kept as Joy's word (all roles may turn it off); the locked-switch variant is drawn for the review-form decision on staff roles | PA-94, DA-48, FL-04 |
+| RT-05 | CLOSED 6 Dec by CR-05: only patients, family adults, doctors and duty doctors may turn two-step off; everyone else sees "Required by your role" | PA-94, DA-48, DC-30, AD-01, AD-08, FL-04 |
 | RT-06 | One instant-queue model: the server offers each patient to ONE free duty doctor for `queue.instant.accept_seconds`, then the next; supervisor manual assign is the only override | DA-12, DC-19, FL-06 |
 | RT-07 | Seed and reset are server commands only (`sample:seed`, `sample:reset`), refused outside sample mode; AD-60 is a read-only "Sample data status" page with no reset button | AD-60, FL-46 |
 | RT-08 | Health worker in the admin web app (phone width): exact-phone lookup returns only found + initials; a code read out by the patient opens an assist session that ends at consult close | AD-64, AD-65, AD-66, FL-37 |
@@ -675,10 +721,10 @@ Source: `spec/RED-TEAM-0001.md` (53 findings) and the lead decisions in `DESIGN-
 | RT-11 | Deletion = delete or anonymise; finance and consent rows kept under a tombstone id; plain-words text for the patient | PA-97, AD-23, FL-31 |
 | RT-13 | Doctor onboarding consent to recording and silent AI listening | new DA-56, DA-05, DC-02, FL-23 |
 | RT-14 | "Single-person publish, sample mode" flag on every rule-data version | AD-25, FL-34 |
-| RT-16 | Invite reward after the friend's first paid purchase (CR needed for the FR-BNC-05 acceptance line: lead) | PA-81, FL-29 |
-| RT-21 / G16 | Doctor app lock, proposed CR-03 | new DA-53 App lock, DA-54 Set or reset PIN, FL-54 |
-| RT-22 | A new device always asks the account PIN, even with two-step off; two-step off only skips the PIN on known devices (keeps FR-ACC-13 whole; refines G1, lead to confirm) | PA-11, PA-94, WB-16, FL-02 |
-| RT-23 | Medicine explainer switch-off state: polite refusal + doctor link | PA-75, FL-30 |
+| RT-16 | Invite reward after the friend's first paid purchase (CR-04, accepted 6 Dec) | PA-81, FL-29 |
+| RT-21 / G16 | Doctor app lock, CR-03 (accepted 6 Dec) | new DA-53 App lock, DA-54 Set or reset PIN, FL-54 |
+| RT-22 | A new device always asks the account PIN, even with two-step off; two-step off only skips the PIN on known devices (keeps FR-ACC-13 whole; confirmed 6 Dec, JQ-02) | PA-11, PA-94, WB-16, FL-02 |
+| RT-23 | Medicine explainer ON in the test build (CR-06); the switch-off state (polite refusal + doctor link) stays drawn | PA-75, PA-60, FL-30 |
 | RT-24 | Ending the call is always allowed; closing the consult needs the checklist or an "unable to complete" reason | DA-16, DA-17, DA-29, DC-06, DC-12, FL-09, FL-11, FL-12 |
 | RT-25 | "Call patient" from a critical alert creates a free alert follow-up consult; patient consents on the ring screen (needs the endpoint in 05: A2) | DA-35, DC-16, FL-44 |
 | RT-26 | Pass shows only doctors with a free slot at that time and books it through the no-double-booking rule | DA-40, DC-21, FL-25 |
@@ -694,7 +740,7 @@ Source: `spec/RED-TEAM-0001.md` (53 findings) and the lead decisions in `DESIGN-
 | RT-39 | Offline cache encrypted (Keystore / Keychain key), opened only after the app lock; offline unlock is a local hardware-backed check | PA-10, PA-19 |
 | RT-40 | Assisted-consult consent proved by a code to the patient's phone, or spoken consent at call start | AD-65, FL-37 |
 | RT-41 | Staff recording view needs a case link (complaint, incident, quality sample, other) + reason; audio-only / second approval as spec/03 sets | AD-22, FL-32 |
-| RT-42 | AI listening can be withdrawn alone (service continues); full tick 1 withdrawal = close request (lead to confirm) | PA-96, FL-31, FL-43 |
+| RT-42 | AI listening can be withdrawn alone (service continues), CR-07 / FR-ACC-18; full tick 1 withdrawal = close request | PA-96, DA-13, DA-16, DC-06, FL-31, FL-43, FL-60 |
 | RT-43 | Patient without own phone = dependant of the phone owner's family; move at 16 merges into an existing account | AD-64, PA-92, FL-37, FL-41 |
 | RT-44 | Earnings pending during the hold days, then available | DA-41, FL-27 |
 | RT-45 | Payments list shows gateway payments only; wallet use is a ledger movement | AD-41 |
@@ -705,7 +751,7 @@ Source: `spec/RED-TEAM-0001.md` (53 findings) and the lead decisions in `DESIGN-
 | RT-02 | Partial refunds, each its own entry; doctor clawback; never above paid | PA-36, AD-42, FL-26 |
 | Low note (AI rule text) | Only admin / medical lead may edit AI rule text, not the content editor | AD-31 |
 
-Open for the lead (not decided by me): RT-17 (one phone with several roles, for example a doctor who is also a patient) decides whether DA-04 "wrong app" stays a hard refusal; RT-22 and RT-42 refine lead decisions G1 and G4 and need confirmation; RT-16 needs a CR on the FR-BNC-05 acceptance line; RT-25 needs a `critical-alerts/{id}/call` endpoint in 05.
+Open for the lead (not decided by me): RT-17 (one phone with several roles, for example a doctor who is also a patient) decides whether DA-04 "wrong app" stays a hard refusal. RT-22, RT-42 and RT-16 were confirmed by Joy on 6 Dec (JQ-02, CR-07, CR-04); RT-25 has its endpoint in 05.
 
 ### Round 3 (alignment with the finished spec/03 and spec/05)
 
@@ -722,3 +768,73 @@ Open for the lead (not decided by me): RT-17 (one phone with several roles, for 
 | RT-13 | "This call is recorded" note for everyone at call start; invitees tick the call terms | PA-43, PA-50 |
 | RT-39 | List of items cached offline (encrypted) | PA-19 |
 
+## 11. Changes from the spec review 6 Dec
+
+Joy's answers of 6 Dec (JQ-01..14) and the new CRs (CR-03..CR-14) in requirements.md section 12. Figma pages: 04 Patient App, 05 Doctor App, 06 Website, 07 Doctor Console, 08 Admin, 09 Documents.
+
+### 11.1 New screens (21)
+
+| page | id | screen | purpose |
+|---|---|---|---|
+| 04 | PA-105 | Health videos home | topics, featured, new, continue watching (CR-11) |
+| 04 | PA-106 | Video topic list | videos of one topic (CR-11) |
+| 04 | PA-107 | Video player | publisher card with BMDC no. or company, disclaimer line, low-data switch, report, book this doctor (CR-11) |
+| 04 | PA-108 | Report a video | reason + note (CR-11) |
+| 04 | PA-109 | Pass to a dearer doctor: your choice | accept (wallet, pay now or due) or decline, with a countdown (CR-08) |
+| 05 | DA-58 | My videos | own videos and their review status (CR-11) |
+| 05 | DA-59 | Upload or edit a video | file, title, topic, language, cover; submit for review (CR-11) |
+| 06 | WB-30 | Health videos (patient web) | topics and list for signed-in patients (CR-11) |
+| 06 | WB-31 | Video page (patient web) | player, publisher card, disclaimer, report (CR-11) |
+| 06 | WB-32 | Pass to a dearer doctor (patient web) | same choice as PA-109 (CR-08) |
+| 07 | DC-33 | My videos | as DA-58 (CR-11) |
+| 07 | DC-34 | Upload or edit a video | as DA-59 with drag and drop (CR-11) |
+| 08 | AD-67 | Video library | all videos, filters, unpublish (CR-11) |
+| 08 | AD-68 | Upload company video | publishes when ready (CR-11) |
+| 08 | AD-69 | Video review queue | approve or reject doctor videos (CR-11, ASSUMPTION) |
+| 08 | AD-70 | Video reports | dismiss or unpublish (CR-11) |
+| 08 | AD-71 | Video topics and settings | topics and `videos.*` settings (CR-11) |
+| 08 | AD-72 | Token value and earn rules | token value, earn rules, outstanding token value tiles (CR-09) |
+| 08 | AD-73 | Loyalty discount tiers | usage tiers (CR-09) |
+| 08 | AD-74 | Recording mode rules | default audio + video, rules per speciality and consult type, no presets (CR-10) |
+| 08 | AD-75 | Patient dues | open and settled dues, waive with reason (CR-08) |
+
+### 11.2 Changed screens
+
+| page | id | what changes |
+|---|---|---|
+| 04 | PA-15 | Health videos card (CR-11) |
+| 04 | PA-28 | open due line, loyalty discount line, tokens "N tokens = ৳x, M kept" (CR-08, CR-09) |
+| 04 | PA-29 | tokens in whole-taka steps; loyalty tier beside the perk tier (CR-09) |
+| 04 | PA-37 | variants: passed to a cheaper doctor ("৳x added to your wallet"), passed to a dearer doctor (opens PA-109) (CR-08) |
+| 04 | PA-60 | timing pictograms under each medicine (CR-14); "What is this medicine for?" (CR-06) |
+| 04 | PA-63 | reminders from the doctor's timing, same pictograms (CR-14) |
+| 04 | PA-75 | medicine explainer ON state (CR-06) |
+| 04 | PA-79 | token value and loyalty tier card (CR-09) |
+| 04 | PA-81 | reward after the friend's first paid purchase (CR-04) |
+| 04 | PA-82 | dues section, fee-difference credits (CR-08) |
+| 04 | PA-94 | "Required by your role" state (CR-05) |
+| 04 | PA-96 | withdraw AI listening alone (CR-07, FR-ACC-18) |
+| 05 | DA-13, DA-16 | "AI off for this patient" badge (CR-07) |
+| 05 | DA-23 | "Rx timing" picker per medicine: timing kind (before food + minutes, after food, with food, bedtime) and dose marks morning-noon-night, pictogram preview (CR-14) |
+| 05 | DA-24 | "Rx timing" picker after the medicine pick (CR-14) |
+| 05 | DA-26 | preview shows the pictograms (CR-14) |
+| 05 | DA-40 | fee and difference per doctor; dearer pass waits for the patient (CR-08) |
+| 05 | DA-48 | "Required by your role" state (CR-05) |
+| 05 | DA-53, DA-54 | doctor app lock is CR-03 (accepted) |
+| 06 | WB-17 | Health videos entry (CR-11) |
+| 06 | WB-19 | due, loyalty and token lines as PA-28 (CR-08, CR-09) |
+| 07 | DC-06 | "AI off for this patient" badge (CR-07) |
+| 07 | DC-08 | "Rx timing" picker and pictogram preview (CR-14) |
+| 07 | DC-09 | "Rx timing" picker after the medicine pick; a favourite keeps the timing (CR-14) |
+| 07 | DC-21 | fee and difference per doctor (CR-08) |
+| 07 | DC-30 | "Required by your role" state (CR-05) |
+| 08 | AD-01, AD-08 | staff show "Two-step: required by your role" (CR-05) |
+| 08 | AD-32 | new setting groups; recording mode moved to AD-74, tokens to AD-72 (CR-05, CR-09, CR-10, CR-11, CR-12) |
+| 08 | AD-38 | Bangla name, colour tokens with contrast check, live preview, brand version (CR-12) |
+| 08 | AD-52 | tokens and loyalty moved out to AD-72 and AD-73 (CR-09) |
+| 08 | AD-53 | invite reward in tokens, after the first paid purchase (CR-04) |
+| 09 | DOC-01 | timing pictograms in black and white (CR-14) |
+| 09 | DOC-02 | due paid and loyalty discount lines (CR-08, CR-09) |
+| all | all | money on screens uses the taka sign "৳500" (section 0) |
+
+The Figma component for CR-14 is "Rx timing" (node 109:2442, page 03; variants Before food, After food, With food, Bedtime, Dose marks; props Minutes, Morning, Noon, Night, Show label, Show English). Build order (CR-13): website and patient web, then patient app, then doctor app.

@@ -32,11 +32,19 @@ for m in re.finditer(r"^\| ((?:PA|DA|WB|DC|AD|DOC)-\d{2,3}) \| [^|]+\| ([^|]+)\|
 
 # flows: "## FL-01 title" blocks
 flows = {f: [] for f in frs}
-for block in re.split(r"^## (?=FL-\d{2})", texts["04"], flags=re.M)[1:]:
+# Only the flow blocks count. The "Flow to FR table" index at the end is cut off first,
+# so it is not read as part of the last flow (fixed 6 Dec 2026).
+flow_body, _, flow_index = texts["04"].partition("## Flow to FR table")
+for block in re.split(r"^## (?=FL-\d{2})", flow_body, flags=re.M)[1:]:
     fl = block[:5]
     for f in set(FR_RE.findall(block)):
         if f in flows and fl not in flows[f]:
             flows[f].append(fl)
+# FRs the index names as "Not in any flow, by design" are server only for flows
+flow_server_only = set()
+for line in flow_index.splitlines():
+    if line.startswith("Not in any flow"):
+        flow_server_only.update(f for f in FR_RE.findall(line) if f in flows and not flows[f])
 
 # server-only FRs: named in the 06 coverage section as having no screen
 cov = texts["06"].split("## 7.", 1)[1].split("## 8.", 1)[0] if "## 7." in texts["06"] else ""
@@ -51,7 +59,7 @@ parts = {f: [k for k, t in texts.items() if f in t] for f in frs}
 
 missing_part = [f for f in frs if not parts[f]]
 missing_screen = [f for f in frs if not screens[f] and f not in server_only]
-missing_flow = [f for f in frs if not flows[f]]
+missing_flow = [f for f in frs if not flows[f] and f not in flow_server_only]
 missing_api = [f for f in frs if "05" not in parts[f]]
 missing_data = [f for f in frs if "02" not in parts[f]]
 
@@ -68,11 +76,13 @@ def ids(lst, n=6):
 out = ["| FR | Requirement (short) | Spec parts | Screens | Flows |", "|---|---|---|---|---|"]
 for f, title in frs.items():
     scr = ids(screens[f]) if screens[f] else ("server only" if f in server_only else "MISSING")
-    out.append(f"| {f} | {short(title)} | {' '.join(parts[f]) or 'MISSING'} | {scr} | {ids(flows[f], 4) or 'none'} |")
+    flw = ids(flows[f], 4) or ("server only" if f in flow_server_only else "none")
+    out.append(f"| {f} | {short(title)} | {' '.join(parts[f]) or 'MISSING'} | {scr} | {flw} |")
 summary = (
     f"Counts (script `build/build_spec_trace.py`): {len(frs)} FR; in a spec part {len(frs) - len(missing_part)}/{len(frs)}; "
     f"with a screen {len(frs) - len(missing_screen) - len(server_only)} + server only {len(server_only)} = "
-    f"{len(frs) - len(missing_screen)}/{len(frs)}; in a flow {len(frs) - len(missing_flow)}/{len(frs)}; "
+    f"{len(frs) - len(missing_screen)}/{len(frs)}; in a flow {len(frs) - len(missing_flow) - len(flow_server_only)} + server only "
+    f"{len(flow_server_only)} = {len(frs) - len(missing_flow)}/{len(frs)}; "
     f"in the API {len(frs) - len(missing_api)}/{len(frs)}; in the data model {len(frs) - len(missing_data)}/{len(frs)}."
 )
 (SPEC / "_trace.md").write_text(summary + "\n\n" + "\n".join(out) + "\n", encoding="utf-8")

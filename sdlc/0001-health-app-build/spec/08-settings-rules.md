@@ -1,7 +1,7 @@
 # Spec part 08: Settings and rule data
 
 - Change: `sdlc/0001-health-app-build/` · Tier T2 · Stage 2 Design · owner of this file: A1 spec-core
-- Inputs: requirements.md section 8 (settings catalogue), BR-04, BR-06, BR-07, BR-08, BR-10, BR-12, BR-14, FR-ADM-02, FR-ADM-03, FR-RX-03, FR-NTF-07, FR-NTF-08, FR-VLT-09; review additions (section 12a); lead decisions of 5 Dec (G5, G6, G7, G14, G19, CR-03 proposed); setting names already used by `03-permissions-security.md`, `05-api.md` and `07-ai.md`.
+- Inputs: requirements.md section 8 (settings catalogue) and section 12 (CR-03..CR-14 from the spec review of 6 Dec), BR-04, BR-06, BR-07, BR-08, BR-10, BR-12, BR-14, FR-ADM-02, FR-ADM-03, FR-RX-03, FR-NTF-07, FR-NTF-08, FR-VLT-09; review additions (section 12a); lead decisions of 5 Dec (G5, G6, G7, G14, G19, CR-03 proposed); setting names already used by `03-permissions-security.md`, `05-api.md` and `07-ai.md`.
 - Tables that hold this data: `setting_definitions`, `settings`, `setting_changes`, `rule_sets`, `medicine_rules`, `danger_signs`, `critical_value_rules`, `helplines`, `hospitals` (see `02-data-model.md` module M11), plus the catalogue tables named in section 2.18.
 - Status: design. Every default below is a SAMPLE for test data. Joy and the company set the real values; I do not decide prices, legal limits or clinical lists (rule K2, intent constraints).
 
@@ -52,19 +52,21 @@ sequenceDiagram
 
 ## 2. Settings catalogue
 
-### 2.1 Brand and language (FR-ADM-09, DR-21, DR-22, BR-12)
+### 2.1 Brand and language (FR-ADM-09, DR-21, DR-22, BR-12, CR-12)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
 |---|---|---|---|---|---|---|---|---|
 | `brand.name_en` | text | BioHealth | 2 to 40 chars | G | ADM | now | yes | DR-21, catalogue "product name" |
-| `brand.name_bn` | text | বায়োহেলথ | 2 to 40 chars | G | ADM | now | yes | DR-21 |
+| `brand.name_bn` | text | empty (Bangla screens then show `brand.name_en`, "BioHealth") | empty, or 2 to 40 chars | G | ADM | now | yes | FR-ADM-09, CR-12, DR-21 |
 | `brand.logo_file` | file | seeded mark from `design/brand` | SVG or PNG, max 1 MB | G | ADM | now | yes | catalogue "logo" |
-| `brand.colours` | json | {"primary":"#0E7C74","ai":"#5B47D6","perk":"#8A5F00","danger":"#C62828"} | hex colours, contrast checked against WCAG AA on save | G | ADM | now | yes | catalogue "colours" |
+| `brand.colour_tokens` | json | {"primary":"#0E7C74","on_primary":"#FFFFFF","ai":"#5B47D6","perk":"#8A5F00","danger":"#C62828","surface":"#FFFFFF","text":"#1B1F23"} | hex colour for each fixed token name of the design system; a missing token falls back to the design system value; text and on-colour pairs checked against WCAG AA on save | G | ADM | now | yes | FR-ADM-09, CR-12, catalogue "colour tokens" |
 | `brand.support_phone` | text | Sample 09600-000000 | phone format | G | ADM | now | yes | FR-NTF support |
 | `lang.patient_default` | enum | bn | bn, en | G | ADM | now | yes | DR-22 |
 | `lang.staff_default` | enum | en | bn, en | G | ADM | now | yes | DR-22 |
 | `lang.enabled` | text_list | [bn, en] | subset of {bn, en}, at least one | G | ADM | now | yes | catalogue "languages" |
 | `lang.digits` | enum | latin | latin, bangla | G | ADM | now | yes | DR-15, BR-12 |
 | `system.sample_mode` | bool | true | true; false only when every active rule set has `sample_mode` = false (published by a named medical lead and reviewed by a different user) and no `is_sample` doctor is bookable | G | ADM (step-up) | now | yes | FR-FND-11, lead RT-07 (seed and reset commands refuse when false), RT-14 |
+
+Brand is read at run time (CR-12). Every save of a `brand.*` key raises `brand_version` by one. `GET /meta/app-config` returns the name, Bangla name (or the English one when empty), logo URL, colour tokens and `brand_version` with an ETag. The apps read it at start and on every resume, the website and consoles on every page load, and PDFs at render time. A new release is never needed for a brand change. Signed PDFs already rendered keep the brand they were rendered with.
 
 ### 2.2 Coverage and consult catalogue (BR-14, FR-ADM-04, FR-DOC-06)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
@@ -130,7 +132,7 @@ Message wording is data: `notification_templates` (02 M09), versioned, edited by
 ### 2.7 Calls and recordings (FR-CALL-01..12, BR-07, DR-08, DR-23, lead G7)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
 |---|---|---|---|---|---|---|---|---|
-| `recordings.mode_by_speciality` | enum | audio_video | off, audio_only, audio_video | G, S | ADM, ML | new | yes | catalogue "recording mode per speciality", DR-08, 03 Concern C-11 |
+| `recordings.default_mode` | enum | audio_video | off, audio_only, audio_video | G | ADM, ML | new | yes | FR-CALL-09, CR-10, DR-08 (video for every speciality and consult type unless a rule row says otherwise) |
 | `recordings.patient_replay_days` | int | 7 | 0 to 30 | G | ADM | new | yes | BR-07, DR-23 (lead G15: family adults of a dependant too) |
 | `calls.ring_seconds` | int | 45 | 15 to 120 | G | ADM | now | yes | 04/05 ring flow |
 | `calls.room_empty_seconds` | int | 300 | 60 to 1800 | G | ADM | now | yes | 05 (room closes when empty) |
@@ -139,6 +141,8 @@ Message wording is data: `notification_templates` (02 M09), versioned, edited by
 | `caregiver.may_share_recordings` | bool | false | - | G | ADM | now | yes | 03 section 3 M05 note |
 | `calls.sms_fallback_seconds` | int | 30 | 10 to 120 | G | ADM | now | yes | RT-38 (no answer to a ring within this time = SMS "your doctor is calling, open the app") |
 The 5-year recording retention is `retention.recordings.years` (section 2.16).
+
+Recording mode (CR-10): overrides are rows in the data table `recording_mode_rules` (section 2.18), one row per speciality, per consult type, or per speciality and consult type. Lookup for a new consult, first match wins: speciality + consult type, then speciality, then consult type, then `recordings.default_mode`. The seed has NO rule rows (no audio-only presets). A consult in audio mode records audio only, whatever the rule says. The result is copied to `consults.recording_mode` when the consult is created, so a later change applies only to new consults.
 
 ### 2.8 Intake, uploads and vault (FR-BKG-07, FR-BKG-08, FR-VLT-01, FR-VLT-05, lead G7)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
@@ -162,10 +166,10 @@ The 5-year recording retention is `retention.recordings.years` (section 2.16).
 | `hw.assist_session_hours` | int | 4 | 1 to 24 | G | ADM | now | yes | lead RT-08, round 3 (sets `assist_sessions.expires_at`; the session also ends when its consult closes) |
 The "last adult cannot leave while dependants remain" rule (lead G12) is fixed, not a setting: it is enforced by the leave Action and a trigger on `family_members` (02 M02).
 
-### 2.10 Sign-in, sessions and security (FR-FND-04, FR-FND-05, FR-ACC-12, FR-ACC-13, NFR-01, CR-03 proposed)
+### 2.10 Sign-in, sessions and security (FR-FND-04, FR-FND-05, FR-ACC-12, FR-ACC-13, NFR-01, CR-03, CR-05)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
 |---|---|---|---|---|---|---|---|---|
-| `two_step.roles_may_disable` | text_list | all 14 login roles (his JR mm01 decision; kept, lead RT-05) | role codes | G | ADM (step-up) | now | yes | catalogue "roles that may turn off two-step login", 03 Concern C-01; the spec review form asks Joy one question: staff roles cannot turn it off (recommended) |
+| `two_step.roles_may_disable` | text_list | PAT, FAD, DOC, DUT | any subset of PAT, FAD, DOC, DUT; no other role code can be saved (CR-05) | G | ADM (step-up) | now | yes | FR-FND-04, CR-05, catalogue "roles that may turn off two-step login" |
 | `otp.valid_minutes` | int | 5 | 1 to 15 | G | ADM | now | yes | catalogue "OTP limits" |
 | `otp.max_attempts` | int | 5 | 3 to 10 | G | ADM | now | yes | catalogue "OTP limits" |
 | `pin.max_attempts` | int | 5 | 3 to 10 | G | ADM | now | yes | 03 section 5.2 |
@@ -178,7 +182,7 @@ The "last adult cannot leave while dependants remain" rule (lead G12) is fixed, 
 | `sessions.mobile_max_days` | json | {"patient":90,"doctor":30} | 1 to 365 each | G | ADM | now | yes | 03 section 6.1 |
 | `sessions.mobile_idle_days` | json | {"patient":30,"doctor":7} | 1 to 365 each | G | ADM | now | yes | 03 section 6.1 |
 | `sessions.step_up_minutes` | int | 10 | 1 to 60 | G | ADM | now | yes | 03 section 6.1 |
-| `app_lock.background_seconds` | int | 60 | 0 to 3600 | G, R | ADM | now | yes | FR-ACC-12; the same value for the doctor app (proposed CR-03) unless a role override is set |
+| `app_lock.background_seconds` | int | 60 | 0 to 3600 | G, R | ADM | now | yes | FR-ACC-12; the same value for the doctor app (CR-03) unless a role override is set |
 | `rx.sign_session_max_hours` | int | 12 | 0 (off) to 72 | G | ADM, ML | now | yes | 03 section 12, Concern C-08 |
 | `access.emergency_minutes` | int | 30 | 10 to 120 | G | ADM | now | yes | FR-FND-14, lead RT-04 (duty doctor or duty supervisor only, for a case they serve now) |
 | `access.emergency_notify_patient` | bool | true | - | G | ADM | now | yes | 03 RL-03 |
@@ -189,6 +193,8 @@ The "last adult cannot leave while dependants remain" rule (lead G12) is fixed, 
 | `app.min_version` | json | {"patient":{"android":"0.1.0","ios":"0.1.0"},"doctor":{"android":"0.1.0","ios":"0.1.0"}} | semantic versions | G | ADM | now | yes | 05 (HTTP 426 below it) |
 | `fraud.max_accounts_per_device` | int | 8 (= family size) | 1 to 20 | G | ADM | now | yes | FR-FND-12 (family on one phone is not fraud; above this a fraud signal is raised) |
 | `fraud.rewards_per_device_days` | int | 90 | 1 to 3650 | G | ADM | now | yes | RT-49 (one coupon use per coupon and one invite reward per device in this window, family group or not) |
+
+Two-step rule (CR-05): a user may turn two-step off only when EVERY role the user holds is on `two_step.roles_may_disable`. A doctor who also holds a staff role (for example supervisor) cannot turn it off. When a role that is not on the list is added to a user, two-step turns back on at once and the user is asked to set it up at the next sign-in. Removing a code from the list turns two-step back on for every user who had it off under that code (job, audited).
 
 ### 2.11 Doctors, shifts and payouts (FR-DOC-01..08, FR-PAY-06, FR-PAY-10)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
@@ -213,7 +219,7 @@ Capability switches: the keys, defaults and rules are owned by `07-ai.md` sectio
 | `helper.doctor_finder` | bool | true | - | G | ADM, ML | now | yes | DR-09 |
 | `helper.own_condition_to_duty_doctor` | bool | true | - | G | ADM, ML | now | yes | DR-09, FR-AIP-06 |
 | `helper.report_reader` | bool | false | - | G | ML | now | yes | DR-09, FR-AIP-03 |
-| `helper.medicine_explainer` | bool | false | - | G | ML | now | yes | 07 (proposal, Concern C-13) |
+| `helper.medicine_explainer` | bool | true (test build, CR-06) | - | G | ML | now | yes | FR-AIP-04, CR-06; limits in 07 section 7.2; Concern C-13: adviser and medical lead check before real patients |
 | `helper.triage` | bool | true | cannot be false while any `helper.*` is true | G | ML | now | yes | BR-10 |
 | `doctor.brief` | bool | true | - | G, S | ADM, ML | now | yes | FR-AID-01 |
 | `doctor.live_transcript` | bool | false | true only after the evaluation passes (07 section 10) | G, S | ADM, ML | now | yes | FR-AID-02 |
@@ -257,17 +263,20 @@ Labels on PDFs are bilingual EN/BN, drug names in CAPITALS, advice in Bangla (le
 | `reports.min_cell_size` | int | 5 | 1 to 50 | G | ADM | now | yes | 03 (approver sees aggregates only) |
 | `data_rights.response_days` | int | 30 | 1 to 90 | G | ADM | new | yes | FR-ACC-11 (adviser to confirm the legal limit) |
 
-### 2.15 Perks, tokens, invites, packages (FR-BNC-01..06, FR-SVC-*)
+### 2.15 Perks, tokens, loyalty, invites, packages (FR-BNC-01..06, FR-PAY-12, FR-SVC-*, CR-09)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
 |---|---|---|---|---|---|---|---|---|
-| `tokens.earn_bp_default` | bp | 100 (1 token per 100 taka) | 0 to 10000 | G | ADM | new | yes | catalogue "token earn rate" (a customer type row may override) |
-| `tokens.taka_per_token` | money_taka | 1 | 1 to 100 | G | ADM | new | yes | catalogue "token value" |
+| `tokens.per_taka` | int | 120 (120 tokens = BDT 1) | 1 to 100000 | G | ADM (step-up) | now | yes | FR-PAY-12, CR-09, catalogue "token value" |
+| `tokens.default_earn_per_taka` | int | 1 (1 token for each whole taka paid, when no earn rule matches) | 0 to 10000 | G | ADM | new | yes | FR-PAY-12, catalogue "earn rules" (rule rows in `token_earn_rules` win; a customer type may add `customer_types.token_earn_bp` on shop purchases) |
 | `tokens.expiry_days` | int | 365 | 30 to 3650 | G | ADM | new | yes | catalogue "token expiry" (each lot keeps its own expiry, 02 `token_lots`) |
 | `tokens.max_redeem_bp` | bp | 5000 | 0 to 10000 | G | ADM | new | yes | max share of one bill payable in tokens |
-| `invite.reward_tokens` | int | 50 | 0 to 10000 | G | ADM | new | yes | catalogue "invite reward" |
-| `invite.reward_tokens_new_user` | int | 0 | 0 to 10000 | G | ADM | new | yes | catalogue "invite reward" |
+| `invite.reward_tokens` | int | 6000 (= BDT 50 at 120 tokens per taka) | 0 to 1000000 | G | ADM | new | yes | catalogue "invite reward", FR-BNC-05, CR-04 (paid after the friend's first paid purchase) |
+| `invite.reward_tokens_new_user` | int | 0 | 0 to 1000000 | G | ADM | new | yes | catalogue "invite reward" |
 | `perks.enabled` | bool | true | - | G | ADM | now | yes | FR-BNC (perks skipped, checkout still works, section 7 of requirements) |
-Tokens: value in taka = tokens x `tokens.taka_per_token`; a redeem rounds DOWN to whole taka (01 gap 8). Perk tiers, customer types (each with its own earn rate), coupons, packages and plans are data tables (section 2.18).
+| `loyalty.enabled` | bool | true | - | G | ADM | now | yes | FR-PAY-12, CR-09 (usage discount tiers) |
+| `loyalty.window_days` | int | 90 | 30 to 365 | G | ADM | now | yes | FR-PAY-12 (spend and paid consults are counted over this rolling window) |
+| `loyalty.stack_with_perk` | bool | false (ASSUMPTION: the better of the perk tier and the loyalty tier applies, not both) | - | G | ADM (step-up) | new | yes | FR-PAY-12, FR-BNC-02 |
+Tokens (CR-09): one token ledger for the whole service and the shop (02 M14). Earn: the first active `token_earn_rules` row that matches the paid line (transaction type, consult type and mode, doctor, partner service, amount band, highest priority first) sets the tokens; no match = `tokens.default_earn_per_taka` x whole taka paid. Redeem: taka = floor(tokens / `tokens.per_taka`); only taka x `tokens.per_taka` tokens are spent, the rest stay (example: 250 tokens at 120 = BDT 2, 240 spent, 10 kept). `tokens.max_redeem_bp` caps the share of one bill. A change of `tokens.per_taka` re-values every balance at once (effect now; the confirm dialog shows the old and new value of all outstanding tokens; ASSUMPTION). Loyalty: `loyalty_status` is recomputed after each paid checkout and nightly from the last `loyalty.window_days`; the highest tier reached gives its `discount_bp` (capped by `max_discount_taka`) on the next eligible checkout. Perk tiers, customer types, coupons, packages, plans, earn rules and loyalty tiers are data tables (section 2.18).
 
 ### 2.16 Retention (FR-FND-09, BR-07, NFR-02; defaults follow 03 section 9.1)
 | Key | Type | Default (sample) | Allowed | Who | Effect | Audited | Data |
@@ -291,6 +300,7 @@ Tokens: value in taka = tokens x `tokens.taka_per_token`; a redeem rounds DOWN t
 | `retention.stats.years` | int | 5 | 1 to 20 | ADM | now | yes | daily stats (no personal data) |
 | `retention.quality.years` | int | 5 | 1 to 20 | ADM | now | yes | quality reviews |
 | `retention.perks.years` | int | 5 | 1 to 20 | ADM | now | yes | Bionic link and perk data |
+| `retention.video_events.days` | int | 365 | 30 to 1825 | ADM | now | yes | health video view events (CR-11); counts stay in daily totals |
 | `retention.operations.years` | int | 5 | 1 to 20 | ADM | now | yes | rosters, shifts, care-call tasks |
 | `retention.doctors.years_after_leave` | int | 5 | 5 to 30 | ADM | now | yes | doctor profile and credentials |
 | `retention.data_rights.years` | int | 5 | 1 to 20 | ADM | now | yes | data rights requests |
@@ -326,7 +336,31 @@ Same rules as settings (confirm with reason, step-up for money, full history in 
 | customer types | `customer_types` | ADM | audit history |
 | coupons | `coupons` | ADM | audit history |
 | packages and plans | `packages`, `plans` | ADM | audit history; purchases copy the price |
+| token earn rules (CR-09) | `token_earn_rules` | ADM (step-up) | `valid_from`, `valid_to`; a ledger line pins the rule id |
+| usage discount tiers (CR-09) | `loyalty_tiers` | ADM (step-up) | `valid_from`, `valid_to`; a checkout pins the tier id |
+| recording mode per speciality and consult type (CR-10) | `recording_mode_rules` | ADM, ML | audit history; consults copy the mode |
+| health video topics (CR-11) | `health_video_topics` | ADM, CE | active flag, never deleted |
 | danger-sign list, medicine rule data, helplines, nearest hospitals per upazila, critical values | rule sets (section 3) | ML (ADM now) | versioned rule sets |
+
+### 2.19 Fee difference and dues (FR-DPT-09, FR-PAY-04, FR-PAY-11, CR-08)
+| Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
+|---|---|---|---|---|---|---|---|---|
+| `pass.decision_minutes` | int | 30 | 5 to 1440 | G | ADM | now | yes | FR-PAY-11 (time the patient has to accept a pass to a dearer doctor; never later than the slot start; no answer = the original doctor's cancel / reschedule path) |
+| `dues.allowed` | bool | true | - | G | ADM (step-up) | now | yes | FR-PAY-11, catalogue "dues on fee difference" (false = the patient must use the wallet or pay now, else decline) |
+| `dues.max_open_taka` | money_taka | 1000 | 0 to 100000 | G | ADM (step-up) | now | yes | FR-PAY-11 (a due that would push the person's open dues above this is not offered; wallet or pay now only) |
+
+Fee difference (CR-08): difference = new doctor's list fee minus the original list fee for the same consult type and mode, in whole taka (ASSUMPTION: perk, coupon and token discounts of the first checkout are not re-applied to the difference). Cheaper doctor: the difference goes to the patient's wallet at once (a `refunds` row, reason `fee_difference`, destination wallet). Dearer doctor: the patient sees the new doctor and fee and agrees first (ASSUMPTION); then wallet first, then pay now, else a due. An open due is added to the next booking for the same person and that booking cannot confirm until it is paid (ASSUMPTION). Finance or admin may waive a due with a reason.
+
+### 2.20 Health videos (FR-EDU-01..06, CR-11)
+| Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
+|---|---|---|---|---|---|---|---|---|
+| `videos.enabled` | bool | true | - | G | ADM | now | yes | FR-EDU-01 (false hides the area in every app) |
+| `videos.doctor_needs_approval` | bool | true (ASSUMPTION) | - | G | ADM, ML | now | yes | FR-EDU-03 (admin's own uploads always publish at once) |
+| `videos.max_upload_mb` | int | 500 | 10 to 4000 | G | ADM | now | yes | FR-EDU-06, catalogue "health video limits" |
+| `videos.max_minutes` | int | 15 | 1 to 120 | G | ADM | now | yes | FR-EDU-06 |
+| `videos.standard_max_height` | int | 720 | 360 to 1080 | G | ADM | new | yes | FR-EDU-06 (standard rendition) |
+| `videos.low_data_kbps` | int | 300 | 100 to 1500 | G | ADM | new | yes | FR-EDU-01, FR-EDU-06 (low-data rendition) |
+| `videos.disclaimer_text` | json | {"bn":"...","en":"General information, not personal medical advice."} | both languages filled | G | ML (ADM now) | now | yes | FR-EDU-04, BMDC 7.4 (safety text, like `ai.helper.rule_text`) |
 
 ## 3. Rule data (versioned)
 
@@ -428,9 +462,12 @@ Several rows may match one item; the strongest outcome wins (refuse > warn > all
 7. `fraud.max_accounts_per_device` must be at least `family.max_members` (FR-FND-12).
 8. `helper.triage` cannot be false while any other `helper.*` is true.
 9. `refunds.instant_queue_timeout_bp` below 10000 shows a warning in the confirm dialog (the patient paid first and got no doctor; the R3 research names slow or partial refunds as a top complaint). Allowed, because prices and refund rules are the company's call.
-10. `two_step.roles_may_disable` containing a staff role shows the risk line from 03 Concern C-01 in the confirm dialog. Allowed (his decision; the review form asks him, lead RT-05).
+10. `two_step.roles_may_disable` accepts only PAT, FAD, DOC and DUT; any other role code is refused (CR-05).
 11. `system.sample_mode` = false is refused while any active rule set has `sample_mode` = true (RT-14).
 12. `fraud.rewards_per_device_days` applies even inside one family group (RT-49).
+13. A change of `tokens.per_taka` shows the old and new taka value of all outstanding tokens in the confirm dialog (CR-09).
+14. `brand.colour_tokens` is refused when a text colour on its background fails WCAG AA contrast (CR-12).
+15. `videos.low_data_kbps` must be below the bitrate of `videos.standard_max_height` (CR-11).
 
 ## 5. Seeding and tests
 - Stage 3 turns section 2 into the seed for `setting_definitions` (one row per key, with type, default, allowed, scopes, edit permission, effect, sensitive flag) and section 3 into one active sample version per rule kind. Seeds are idempotent: re-running never overwrites a value an admin changed.
@@ -442,8 +479,12 @@ Several rows may match one item; the strongest outcome wins (refuse > warn > all
   - an A medicine is refused when `consults.video_seconds` is below `rx.list_a_min_video_seconds` (a call that started on video and fell to audio after 10 seconds is refused, RT-32); a blocked medicine cannot be added (FR-RX-03 acceptance);
   - with `system.sample_mode` = false, a rule set cannot be published by the user who created it; with it true, a self-published version carries `sample_mode` = true and the "Sample rules" badge (RT-14);
   - a partial refund posts a balanced new entry and claws back the doctor share in the same fraction (02 M08 rule 7, RT-02);
-  - every setting change and every publish leaves a `setting_changes` or `audit_logs` row that no role can edit (NFR-09).
-- Settings count in this file: 182 rows in section 2 after red-team round 3 (195 keys when the one `rate_limits.<limiter>` row is counted as its 14 limiters) plus 10 data-table catalogue items (section 2.18) and 5 rule kinds (section 3).
+  - every setting change and every publish leaves a `setting_changes` or `audit_logs` row that no role can edit (NFR-09);
+  - a supervisor, finance or admin user finds no two-step off switch; a doctor who also holds a staff role is refused (CR-05);
+  - 250 tokens at `tokens.per_taka` = 120 redeem BDT 2 and spend 240 (CR-09);
+  - a rule row "Dermatology = audio_only" records audio only on the next dermatology consult and video on every other one (CR-10);
+  - changing `brand.colour_tokens.primary` changes the apps, site and a new PDF on next load (CR-12).
+- Settings count in this file: 196 rows in section 2 after the spec review of 6 Dec (182 after red-team round 3, plus 14: 3 loyalty, 3 fee difference and dues, 7 health videos, 1 video event retention; 4 keys renamed, not added). 209 keys when the one `rate_limits.<limiter>` row is counted as its 14 limiters. Plus 14 data-table catalogue items (section 2.18) and 5 rule kinds (section 3).
 
 ## 6. Canonical key names (other spec files)
 This file is the one list. Where another spec file uses a different name for the same setting, the name on the right is canonical; the owner of that file aligns it (A2 owns 03, 05, 07; A3 owns 04, 06).
@@ -473,11 +514,20 @@ This file is the one list. Where another spec file uses a different name for the
 | `ai.live_transcript` | 07 section 4.3 (RT-48) | `doctor.live_transcript` |
 | confidence bands 0.8 / 0.5 | 07 section 6.2 | `ai.confidence_bands` in basis points (8000 / 5000) |
 | `access.emergency_minutes` default 60, review 3 days | 03 RL-01, RL-03 | defaults 30 minutes and 1 day (lead RT-04) |
+| `recordings.mode_by_speciality` (retired 6 Dec, CR-10) | earlier spec text | `recordings.default_mode` + data table `recording_mode_rules` |
+| `brand.colours` (renamed 6 Dec, CR-12) | earlier spec text | `brand.colour_tokens` |
+| `tokens.taka_per_token` (retired 6 Dec, CR-09) | earlier spec text | `tokens.per_taka` (tokens per taka, not taka per token) |
+| `tokens.earn_bp_default` (retired 6 Dec, CR-09) | earlier spec text | `tokens.default_earn_per_taka` + data table `token_earn_rules` |
 
 ## 7. Requirements section 8 coverage (every catalogue item has a home)
 | Catalogue item | Home in this file |
 |---|---|
-| Product name, logo, colours | 2.1 `brand.*` |
+| Product name, Bangla display name, logo, colour tokens (CR-12) | 2.1 `brand.name_en`, `brand.name_bn`, `brand.logo_file`, `brand.colour_tokens` |
+| roles that may turn off two-step (CR-05) | 2.10 `two_step.roles_may_disable` |
+| token value, earn rules, usage discount tiers (CR-09) | 2.15 `tokens.per_taka`, `tokens.default_earn_per_taka`, `loyalty.*` + 2.18 `token_earn_rules`, `loyalty_tiers` |
+| dues on fee difference (CR-08) | 2.19 `pass.decision_minutes`, `dues.*` |
+| recording mode per speciality and consult type (CR-10) | 2.7 `recordings.default_mode` + 2.18 `recording_mode_rules` |
+| health video limits and approval (CR-11) | 2.20 `videos.*` + 2.18 `health_video_topics` |
 | languages and default digits | 2.1 `lang.*` |
 | coverage areas | 2.18 `areas.in_coverage` + 2.2 `coverage.outside_text` |
 | specialities | 2.18 `specialities` |
@@ -490,7 +540,7 @@ This file is the one list. Where another spec file uses a different name for the
 | reschedule/cancel windows | 2.5 `booking.reschedule_min_hours`, `booking.max_reschedules`; 2.4 `refunds.patient_cancel_full_hours` |
 | reminder times | 2.6 `reminders.*` |
 | follow-up window days | 2.5 `followup.report_window_days` |
-| recording mode per speciality | 2.7 `recordings.mode_by_speciality` |
+| recording mode per speciality | 2.7 `recordings.default_mode` + 2.18 `recording_mode_rules` (CR-10) |
 | retention per data type | 2.16 `retention.*` |
 | patient replay days | 2.7 `recordings.patient_replay_days` |
 | upload size/types | 2.8 `uploads.*` |
@@ -518,7 +568,7 @@ This file is the one list. Where another spec file uses a different name for the
 | prescription paper size (A4) | 2.13 `rx.paper_size` |
 | doctor minimum withdrawal amount | 2.11 `payouts.min_withdrawal_taka` |
 | customer types | 2.18 `customer_types` |
-| token earn rate, value and expiry | 2.15 `tokens.*` + `customer_types.token_earn_bp` |
+| token earn rate, value and expiry | 2.15 `tokens.*` + 2.18 `token_earn_rules` + `customer_types.token_earn_bp` |
 | consent texts and versions | 2.18 `consent_documents` |
 | Lead additions G5, G6, G7, G14, G17, G19 | 2.5, 2.3, 2.5 to 2.8, 2.14, 2.13, 3.4 |
-| Red-team round 2 additions | `system.sample_mode`, `payments.discount_borne_by`, `payments.gateway_fee_on_refund`, `alerts.critical_ack_minutes`, `calls.sms_fallback_seconds`, `fraud.rewards_per_device_days`, `payouts.earnings_hold_days`, `rx.list_a_min_video_seconds`, `retention.ai_chat_danger.years`; round 3: `hw.assist_session_hours` |
+| Red-team round 2 additions | `system.sample_mode`, `payments.discount_borne_by`, `payments.gateway_fee_on_refund`, `alerts.critical_ack_minutes`, `calls.sms_fallback_seconds`, `fraud.rewards_per_device_days`, `payouts.earnings_hold_days`, `rx.list_a_min_video_seconds`, `retention.ai_chat_danger.years`; round 3: `hw.assist_session_hours`; spec review 6 Dec: `loyalty.*`, `pass.decision_minutes`, `dues.*`, `videos.*`, `retention.video_events.days` |

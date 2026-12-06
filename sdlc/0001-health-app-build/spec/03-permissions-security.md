@@ -1,7 +1,7 @@
 # Spec part 03: Permissions, security and privacy
 
 - Change: `sdlc/0001-health-app-build/` · Tier T2 · Stage 2 Design · owner of this file: A2 (spec-security-api)
-- Inputs: `requirements.md` (accepted 5 Dec 2026), `intent.md`, `DESIGN-PLAN-0001.md`, research R1 (law), R2 (tech), R4 (local infra), R5 (BMDC guideline), audit folder `audit-2026-12-04/`.
+- Inputs: `requirements.md` (accepted 5 Dec 2026; CR-03..CR-14 of the spec review 6 Dec in its section 12), `intent.md`, `DESIGN-PLAN-0001.md`, research R1 (law), R2 (tech), R4 (local infra), R5 (BMDC guideline), audit folder `audit-2026-12-04/`.
 - Related parts: `05-api.md` (endpoints, webhooks, realtime, push), `07-ai.md` (AI service). Table and column names follow `02-data-model.md` and setting names follow `08-settings-rules.md` (A1 is canonical for both). This file is canonical for permissions and security wording; `05-api.md` is canonical for endpoints and realtime channels.
 - Nothing here is legal advice. Every law point is a concern for Joy and the adviser, not a decision.
 - Doc facts checked on 5 Dec 2026 (context7 or official pages) are marked "checked 5 Dec". Exact versions are fixed later in build readiness.
@@ -80,11 +80,11 @@ Notes: ADM* = only the artisan commands on the server shell, refused unless `APP
 | Process data rights requests | N | N | - | N | S* | N | N | N | N | A | N | N | S* | A | N |
 | See own devices, sign a device out | O | O | - | O | O | O | O | O | O | O | O | O | O | O | O |
 | Sign out another user's devices (lock account) | N | N | - | N | N | N | N | N | N | R | N | N | N | R | N |
-| Turn own two-step login off | O* | O* | - | O* | O* | O* | O* | O* | O* | O* | O* | O* | O* | O* | O* |
+| Turn own two-step login off | O* | O* | - | N* | O* | O* | N | N | N | N | N | N | N | N | N |
 | Move own account to a new phone number | O | O | - | O | O | O | O | O | O | O | O | O | O | O | O |
 | Approve a support-checked number move (old SIM lost) | N | N | - | N | N | N | N | N | N | R* | N | N | N | R | N |
 | Switch between family accounts on one phone | O | O | - | O | N | N | N | N | N | N | N | N | N | N | N |
-Notes: DOC A* = applicant registration (FR-DOC-01); the account stays "applicant" until approved. Invite/remove O* = family holder invites and removes; a family adult may only leave (Gap G-01). Data rights S* = a doctor or the medical lead handles correction requests about their own clinical notes (by amendment, never by silent edit). Two-step O* = only if the role is in setting `two_step.roles_may_disable` (section 5; default all roles, decision D-SEC-1 for Joy). Number move R* = needs a second person (OPS or ADM) to confirm (proposal, Concern C-07). HW S* = only inside an active assist session (RL-06); no patient search, no list. Withdraw AI listening = lead RT-42 (flag for Joy, D1 locked).
+Notes: DOC A* = applicant registration (FR-DOC-01); the account stays "applicant" until approved. Invite/remove O* = family holder invites and removes; a family adult may only leave (Gap G-01). Data rights S* = a doctor or the medical lead handles correction requests about their own clinical notes (by amendment, never by silent edit). Two-step O* = only when EVERY role the user holds is in `two_step.roles_may_disable` (default PAT, FAD, DOC, DUT; staff codes cannot be saved there; CR-05, section 5.1). N = the off switch is not shown; the screen says "Required by your role". CG N* = caregiver is not in his CR-05 list, so a patient account that also holds the caregiver role keeps two-step on (owner question, spec.md section 8). Number move R* = needs a second person (OPS or ADM) to confirm (proposal, Concern C-07). HW S* = only inside an active assist session (RL-06); no patient search, no list. Withdraw AI listening = FR-ACC-18, CR-07 (D1 unchanged: consent at registration, silent listening; this is a withdrawal, not a per-call prompt).
 
 ### M03 Doctors and schedules
 | Action | PAT | FAD | DEP | CG | DOC | DUT | SUP | HW | PU | OPS | FIN | CE | ML | ADM | APR |
@@ -135,6 +135,7 @@ Notes: PU S* = the clinic sees bookings made at its own clinic only.
 | Approve a recording request | N | N | - | N | N | N | N | N | N | N | N | N | A | A | N |
 | Deliver an approved recording request | N | N | - | N | N | N | N | N | N | A | N | N | N | N | N |
 | See call quality numbers | N | N | - | N | S | S | S | N | N | A | N | N | N | A | N |
+| Change the recording mode for a speciality, a consult type or both (CR-10) | N | N | - | N | N | N | N | N | N | N | N | N | A | A | N |
 Notes: CG S* = only with the caregiver scope `consult_on_behalf` that the patient chose (lead RT-03); without it the patient consents in the app, or the doctor records the spoken consent at call start. HW S* = only with a `consent_proof` code sent to the patient's own phone and read back (method `patient_otp`, RT-40); the consent row names the patient, not the HW. SUP N* = no silent joining of a live consult (Concern C-10). PAT/FAD O* = within `recordings.patient_replay_days` (default 7) for own or dependant consults. CG N* = default; the patient may add "recordings" to the caregiver scope (setting `caregiver.may_share_recordings`, default false). Staff views (SUP, OPS, ML, ADM) need a purpose + reason and leave a log row (FR-CALL-09, DR-23). R* (RT-41) = OPS only for a linked complaint or an approved recording request, SUP only for an incident on own shift, both AUDIO ONLY; video for them only through an approved recording request (ML or ADM). ML and ADM only for a quality-sample consult, a complaint or an incident (section 13).
 
 ### M06 Prescription
@@ -179,6 +180,10 @@ Notes: PU S* = a lab uploads the report for its own order. FAD O* = dependants o
 | Ask to withdraw earnings | N | N | - | N | O | O | O | N | N | N | N | N | N | N | N |
 | Decide a withdrawal | N | N | - | N | N | N | N | N | N | N | A | N | N | N | N |
 | Adjust a wallet or token balance by hand | N | N | - | N | N | N | N | N | N | N | R* | N | N | N | N |
+| Accept or decline a pass to a dearer doctor; pay the difference or keep it as a due (CR-08) | O | O | - | S | N | N | N | N | N | N | N | N | N | N | N |
+| See and pay own open dues | O | O | - | S | N | N | N | N | N | N | N | N | N | N | N |
+| See the dues list | N | N | - | N | N | N | N | N | N | S | A | N | N | A | A |
+| Waive a patient due (reason required) | N | N | - | N | N | N | N | N | N | N | R* | N | N | R* | N |
 | See the ledger and money reports | N | N | - | N | N | N | N | N | N | N | A | N | N | A | A |
 | Change money settings (fees, model, refund rules) | N | N | - | N | N | N | N | N | N | N | N | N | N | A | N |
 Notes: OPS R* = opens a refund request for a patient (support case). R* refunds and adjustments = above `money.two_person_threshold_taka` (default BDT 2,000) a second FIN or ADM user must approve. FIN A* = never the same user who created the batch. One payout mechanism (lead RT-10): a doctor asks to withdraw when the AVAILABLE balance is at least `payouts.min_withdrawal_taka`; FIN approves (balance re-checked under a lock); a finance batch (`payout_runs` + `payout_items`, 05 `/admin/payout-batches`) holds approved requests only; there is no payout-run job that pays "all balances"; a negative doctor balance (refund clawback, RT-01/02) is netted from later earnings and never paid.
@@ -210,6 +215,7 @@ Notes: ML S* = complaints tagged clinical.
 | See own earnings and payouts | N | N | - | N | O | O | O | N | N | N | A | N | N | N | N |
 | See doctor performance | N | N | - | N | O | O | O | N | N | N | N | N | A | A | A |
 | Answer doctor-reviewed chats | N | N | - | N | S | S | N | N | N | N | N | N | N | N | N |
+| Publish own health videos (upload, edit, withdraw own; CR-11) | N | N | - | N | O | O | O | N | N | N | N | N | N | N | N |
 Notes: SUP S* = the whole shift queue with patient name, consult type and wait time; clinical detail only by opening the consult with a reason (R). DUT S* = lead RT-06: the server offers each waiting patient to ONE free duty doctor at a time for `queue.instant.accept_seconds`, then the next; only the offered doctor can accept; no broadcast list to all doctors.
 
 ### M11 Admin and settings
@@ -222,7 +228,7 @@ Notes: SUP S* = the whole shift queue with patient name, consult type and wait t
 | Run a quality review of sampled consults | N | N | - | N | N | N | N | N | N | N | N | N | A | N | N |
 | Edit website pages and blog | N | N | - | N | N | N | N | N | N | N | N | A | N | A | N |
 | Run reports and exports | N | N | - | N | N | N | N | N | N | S | S | N | S | A | A* |
-| Set brand (name, logo, colours) | N | N | - | N | N | N | N | N | N | N | N | N | N | A | N |
+| Set brand (name, Bangla display name, logo, colour tokens; step-up, CR-12) | N | N | - | N | N | N | N | N | N | N | N | N | N | A | N |
 | Report a clinical incident | N | N | - | N | A | A | A | A | A | A | N | N | A | A | N |
 | Investigate and close an incident | N | N | - | N | N | N | S | N | N | N | N | N | A | A | N |
 Notes: ML S* = clinical keys only (danger list, medicine rules, AI rule text, clinical AI switches). ADM N* = only while holding ML (CR-02). Rule data publish (lead RT-14): the publisher must differ from the author; single-person publish only while `SAMPLE_MODE=true`, and every such version carries the flag `rule_sets.sample_mode`; a named medical lead (ML role, BMDC number on file) and a second clinician are required before real use. Content editors may not edit `ai.helper.rule_text` alone: CE drafts, ML approves. APR A* = aggregate reports; no patient-level health data. OPS/FIN/ML S = tiles and reports of their own area; ML reports are de-identified.
@@ -259,7 +265,8 @@ Notes: FIN S = money fields only. PU S* = the partner insurer of that claim.
 | Link a Bionic customer account (consent) | O | O | - | N | N | N | N | N | N | N | N | N | N | N | N |
 | Use coupon, reward tokens, wallet at checkout | O | O | - | S | N | N | N | N | N | N | N | N | N | N | N |
 | See own reward token ledger | O | O | - | N | N | N | N | N | N | N | A | N | N | A | N |
-| Manage perk tiers, coupons, invite rewards, token rules, customer types | N | N | - | N | N | N | N | N | N | N | S | N | N | A | N |
+| See own loyalty tier and discount | O | O | - | N | N | N | N | N | N | N | A | N | N | A | N |
+| Manage perk tiers, coupons, invite rewards, token value, earn rules, loyalty tiers, customer types (step-up for token value, earn rules and tiers, CR-09) | N | N | - | N | N | N | N | N | N | N | S | N | N | A | N |
 | Shop side reads any health data | N | N | - | N | N | N | N | N | N | N | N | N | N | N | N |
 Notes: FIN S = view only. The last row is enforced by design: no endpoint returns health data to the shop side (FR-BNC-03).
 
@@ -273,6 +280,19 @@ Notes: FIN S = view only. The last row is enforced by design: no endpoint return
 | Sign in to the doctor console | N | N | - | N | A | A | A | N | N | N | N | N | A | N | N |
 | Sign in to the admin panel | N | N | - | N | N | N | N | S* | S* | A | A | A | A | A | A |
 Notes: HW S* = admin web "Health worker" menu only (lead G8). PU S* = admin web "Partner" menu only (lead G9). A doctor who is also a patient uses a separate patient account in the patient app; the doctor app refuses any login without DOC, DUT or SUP (lead RT-17 / G-05, RL-13).
+
+### M16 Health videos (CR-11)
+| Action | PAT | FAD | DEP | CG | DOC | DUT | SUP | HW | PU | OPS | FIN | CE | ML | ADM | APR |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Watch health videos (patient app, patient web) | A | A | - | A | N | N | N | N | N | N | N | N | N | N | N |
+| Report a video | O | O | - | O | N | N | N | N | N | N | N | N | N | N | N |
+| Upload, edit and withdraw own videos | N | N | - | N | O | O | O | N | N | N | N | N | N | N | N |
+| Upload company videos (publish at once) | N | N | - | N | N | N | N | N | N | N | N | A | A | A | N |
+| Approve or reject doctor videos | N | N | - | N | N | N | N | N | N | N | N | N | A | A | N |
+| Unpublish any video, handle reports | N | N | - | N | N | N | N | N | N | N | N | S* | A | A | N |
+| Manage topics and video settings | N | N | - | N | N | N | N | N | N | N | N | A* | A* | A | N |
+| See video reports and play numbers | N | N | - | N | O | O | O | N | N | N | N | A | A | A | A |
+Notes: doctor videos need approval while `videos.doctor_needs_approval` is true (ASSUMPTION); a doctor can never approve own videos. CE S* = company videos only; doctor videos are unpublished by ML or ADM. CE A* = topics only; ML A* = `videos.disclaimer_text` (safety text). DOC O on play numbers = own videos. A suspended doctor or one whose BMDC expired has the videos hidden automatically.
 
 ## 4. Record-level rules (the policy check after the role check)
 
@@ -306,8 +326,8 @@ Notes: HW S* = admin web "Health worker" menu only (lead G8). PU S* = admin web 
 - How biometric counts as the second step: the server cannot see a fingerprint or face. After a sign-in with OTP + PIN on a device, the app may enrol a device key kept in the phone's secure hardware and unlocked by biometric; later sign-ins on THAT device prove the key (signed challenge). On a brand new device the second step is always the PIN.
 - ON by default for every new user of every role. The "turn off" screen asks for the current second step first and writes an audit row; turning it on again also writes a row (FR-FND-04 acceptance).
 - Two-step OFF means: sign-in with the phone code only on a KNOWN device; a NEW device ALWAYS asks the account PIN (patients) or the second step (staff), even with two-step off (lead RT-22; this keeps FR-ACC-13 whole and replaces the earlier "phone code only, also on a new device" reading of G1). Decision D-SEC-2 for Joy: confirm this. Remaining RISK, stated plainly: on a device already trusted, anyone who holds the phone and receives the SMS can sign in (Concern C-15).
-- Setting `two_step.roles_may_disable`: default = ALL roles, kept as Joy's word (JR mm01; lead RT-05).
-- DECISION D-SEC-1 for Joy (review form; lead's recommendation, not applied): take the staff roles DOC, DUT, SUP, ML, ADM, FIN, OPS (and HW, PU) off that list, so staff cannot turn two-step off. Why: these accounts sign prescriptions, see many patients' records or move money; staff sign in with a phone code first (G2), so with two-step off one SIM swap on a known device is enough (Concern C-01, C-17). Saying no keeps today's default; the admin settings screen shows this risk line when a staff role is on the list (08 section 4 rule 10).
+- Setting `two_step.roles_may_disable`: default PAT, FAD, DOC, DUT (CR-05, Joy's answer to JQ-01 on 6 Dec: "doctors and patients can do turn off, others are not, cause their roles if too important"). Only those four codes can ever be saved; every other staff role keeps two-step on.
+- Rule (CR-05): a user may turn two-step off only when EVERY role the user holds is on the list. A doctor who also holds a staff role (for example SUP, ML or ADM) cannot. Adding a role that is not on the list turns two-step back on at once and asks for setup at the next sign-in (02 `user_two_factor` trigger). Staff screens show "Required by your role" instead of the switch (06 AD-01, AD-08 changes). D-SEC-1 is closed by CR-05.
 - The second step stored per user is `totp` or `pin` only (`user_two_factor.method`; no `sms_code`, because an SMS second step repeats the SMS first step, RT-18).
 - Forgotten PIN (G3): re-verify by phone code, then set a new PIN. Same for the app lock PIN (it is the same PIN). RISK: the reset itself is then one factor (the SMS), so a SIM swap can reset the PIN; controls: the reset signs out all other devices, sends a notice to every signed-in device, and a new device after a PIN reset cannot see recordings or download data exports for `security.pin_reset_cooloff_hours` (default 24) (proposal, Concern C-16).
 - Staff with a lost authenticator: recovery code, or an ADM reset with a reason (logged, second admin for ADM accounts).
@@ -337,9 +357,9 @@ Notes: HW S* = admin web "Health worker" menu only (lead G8). PU S* = admin web 
 - The device list shows all rows; "sign out" revokes that device's tokens and push tokens. A new device sends a "new sign-in" notice to the other devices (push + SMS log).
 - Several family accounts on one phone (FR-ACC-16): each account keeps its own token in secure storage; switching needs the app lock, not a new sign-in. Fraud rules must not count them as abuse (FR-FND-12): one device with accounts that all belong to one family group is allowed up to `family.max_members` for the ACCOUNT COUNT only; coupon, first-purchase and invite rewards stay one per device per period (RT-49).
 
-### 6.3 App lock (FR-ACC-12; doctor app by proposed CR-03)
+### 6.3 App lock (FR-ACC-12; doctor app by CR-03)
 - The account PIN (6 digits, same PIN as the second step, G1) or fingerprint / face (platform biometrics). Asked on cold start and when returning from background after `app_lock.background_seconds` (default 60). Forgotten PIN: phone code, then a new PIN (G3, section 5.1).
-- Proposed CR-03 (lead, 5 Dec): the doctor app gets the same app lock (PIN or biometric), screens DA-53 App lock and DA-54 Set/reset PIN (lead G16; drawn by A3). Prescription signing by session (section 12) leans on it.
+- CR-03 (Joy, 6 Dec, JQ-05): the doctor app gets the same app lock (PIN or biometric), screens DA-53 App lock and DA-54 Set/reset PIN (lead G16; drawn by A3). Prescription signing by session (section 12) leans on it.
 - Offline cache (RT-39): health data kept for offline use (prescriptions, reminders, emergency info, the last vault list) is stored encrypted with a key held in Android Keystore / iOS Keychain, released by biometric or by a local PIN check with hardware-backed attempt limits; the server PIN hash never leaves the server. Exact cached items are listed in 06 (A3).
 - The app lock protects the device session only; it does not replace the server checks. Screens with health data set "secure" flags (Android FLAG_SECURE, iOS blur on app switcher) so the task switcher does not show content. Exact packages are chosen in build readiness.
 
@@ -448,6 +468,15 @@ S spoofing · T tampering · R repudiation · I information disclosure · D deni
 | T58 | E | Seed or reset wipes a live system | commands only, refused outside local/testing or without `SAMPLE_MODE=true`; no HTTP route (RT-07) | route-coverage test finds no seed/reset route; command refuses with production env |
 
 Total: 58 threats, each with a control and a test.
+
+### 7.10 Spec review additions (6 Dec)
+| Id | STRIDE | Threat | Control | Test |
+|---|---|---|---|---|
+| T57 | T | A doctor uploads unsafe or wrong medical content as a health video | admin approval before patients see it (ASSUMPTION), disclaimer on every video, patient reports, unpublish, publisher name + BMDC shown | an unapproved doctor video returns 404 to a patient |
+| T58 | E | A video upload carries malware or a huge file | type sniffing, `videos.max_upload_mb` and `videos.max_minutes`, transcode in the isolated media worker, only renditions are served | an oversized or non-video file is refused |
+| T59 | T | A patient changes the fee difference or skips a due | difference computed on the server from `fee_schedules`; the decision endpoint is idempotent; a booking with open dues cannot confirm without paying them | a crafted lower amount is ignored; the next booking stays unconfirmed |
+| T60 | S | Brand change makes the app look like another service, or unreadable | ADM only, step-up, contrast check, audit row, `brand_version` history | a low-contrast colour is refused |
+| T61 | E | A staff member turns two-step off through an old patient-side habit | the off endpoint checks every role of the user against the list; a staff role added later turns it back on | a doctor with SUP gets 403 |
 
 ## 8. Controls
 
@@ -559,7 +588,7 @@ The retention job deletes on expiry and writes `deletion_logs` (FR-FND-09). Wher
 - Per consult: explicit consent row before the call token is issued (FR-ACC-07, BMDC 5.4), by one of the four `consent_records.method` paths in RL-16 (`in_app_tick` by patient or guardian; `caregiver_on_behalf` with scope `consult_on_behalf`; `patient_otp` in an assisted consult; `doctor_verbal` at call start, confirmed on the recording) (lead RT-03, RT-40).
 - At every call start everyone sees and hears the plain note "this call is recorded" (independent of the AI indicator switch), so people who sit beside the patient are told (RT-13).
 - Invited family members and other invited users tick the call terms (recording + AI) in their own words before they join; family adults give their own consents at their own sign-up (RT-13).
-- AI listening can be withdrawn alone (lead RT-42, see 9.3); the consent data therefore keeps `ai_listening` as its own purpose inside the tick-1 bundle (02 to add the key).
+- AI listening can be withdrawn alone (lead RT-42, see 9.3); the consent data therefore keeps `ai_listening` as its own purpose inside the tick-1 bundle (02 `consent_records.purpose`, FR-ACC-18).
 - Re-consent at next sign-in after a text version bump (FR-ACC-08).
 - Doctors: a REQUIRED onboarding consent for their own voice and face being recorded and AI-processed, given in the doctor application and re-given after a text change; without it the doctor cannot get a join token (lead RT-13; A0 M20; biometric data, PDPA s.2(21)). Stored in `consent_records` (02 to add the context `doctor_onboarding` and the document key).
 - Children: guardian consents for a dependant (FR-ACC-05).
@@ -571,7 +600,7 @@ The retention job deletes on expiry and writes `deletion_logs` (FR-FND-09). Wher
 | Correction | patient asks with text > OPS routes: profile fields fixed by OPS with audit; clinical content routed to the authoring doctor, who amends (never edits) | amended version or a reasoned refusal, in 30 days (PDPA s.12 notice) |
 | Deletion | patient asks > OPS checks holds and records the doctor must keep (BMDC 5.8.2) > deletes what may be deleted, restricts the rest (hidden from all but legal hold), pseudonymises the person to a tombstone where finance, consent or audit rows must stay (RT-11), closes the account if asked | deletion log row (also in the external append-only log); the patient gets a list of what was kept and why |
 | Withdraw tick 2 | any time in settings | offers stop at once |
-| Withdraw AI listening only | lead RT-42 (flag for Joy, D1 locked): from privacy settings, for self or a dependant; AI off for that person's consults (no listener, transcript, drafts or model brief); recording and the service go on; give it back any time | consent row `withdrawn` for the `ai_listening` purpose; doctor sees "AI off for this patient" (Concern C-18) |
+| Withdraw AI listening only | FR-ACC-18, CR-07 (Joy, 6 Dec; D1 unchanged): from privacy settings, for self or a dependant; AI off for that person's consults (no listener, transcript, drafts or model brief); recording and the service go on; give it back any time | consent row `withdrawn` for the `ai_listening` purpose; doctor sees "AI off for this patient" (Concern C-18) |
 | Withdraw tick 1 | lead decision G4: withdrawing the required consent opens the account close / deletion request (the service needs recording + AI under D1); the deletion row above then applies | deletion request created, user told what is kept and why (Concern C-02) |
 | Who opened my record | the access log screen (section 3, M01) | list of staff and doctor openings |
 
@@ -640,12 +669,12 @@ The retention job deletes on expiry and writes `deletion_logs` (FR-FND-09). Wher
 | Patient, after the window | recording request: request > approve (ML or ADM) > deliver (OPS, a time-limited stream link or a supervised copy) > close (FR-ADM-05) | tracked workflow | yes |
 | Anyone else (finance, content, partners, caregivers by default, approver) | never | - | - |
 - No download endpoint exists for any role. Deletion at `retention.recordings.years` (default 5) unless on legal hold.
-- Mode per speciality (`recordings.mode_by_speciality`: audio+video / audio / off), default audio+video (DR-08). A0 M8 risk stays: stored video of examinations (skin, women's health) is the highest-harm data (Concern C-11).
+- Mode (CR-10): `recordings.default_mode` = audio + video for every speciality and consult type; ADM or ML may add a `recording_mode_rules` row for any speciality, any consult type, or both (audio only or off), with a reason, audited. No audio-only presets are seeded (his answer to JQ-13). The A0 M8 risk stays: stored video of examinations (skin, women's health) is the highest-harm data (Concern C-11), now handled by his rule changes, not by a preset.
 
 ## 14. Concerns (each: my proposed answer, owner)
 | ID | Concern | My proposed answer | Owner |
 |---|---|---|---|
-| C-01 | Two-step may be turned off by all roles (his JR mm01), including doctors, admin, finance | Default stays ALL roles (his word, lead RT-05). Put DECISION D-SEC-1 on the review form: remove the staff roles from `two_step.roles_may_disable` so staff keep two-step on (lead's recommendation) | Joy |
+| C-01 | Two-step may be turned off by staff | CLOSED 6 Dec by CR-05: only PAT, FAD, DOC, DUT may turn it off; staff codes cannot be saved on the list. Open: caregiver (CG) and supervisor (SUP) are not on his list (owner question) | Joy |
 | C-02 | One required tick bundles terms, privacy, recording and AI; PDPA asks for "specific" consent for sensitive data; withdrawing it = closing the account | Keep two ticks (DR-02) but show the four items as separate lines under tick 1 with "read more"; ask the adviser if this counts as specific | Joy + adviser |
 | C-03 | Clinical record retention: requirements say 5 years for recordings; BMDC gives no period | Clinical record 5 years from last activity as default; adviser to set the real period | Joy + adviser (Dr. Moin for clinical view) |
 | C-04 | Foreign processors (FCM, APNs, AI vendor, crash reporting, hosting outside Bangladesh) and PDPA s.29 | No clinical text in pushes; AI test data only; processor list kept; config-only move to Bangladesh hosting | Joy + adviser |
@@ -655,17 +684,18 @@ The retention job deletes on expiry and writes `deletion_logs` (FR-FND-09). Wher
 | C-08 | Session signing with no fresh proof (DR-11) | Add the 12-hour last-full-sign-in guard as a setting (can be set to 0 = off) | Joy (+ medical lead later) |
 | C-09 | Legal weight of a session signature (ICT Act, CCA certificates) | Fine for test data; adviser answers before real patients | Joy + adviser |
 | C-10 | Supervisor silently joining a live consult would break the consent model | Not built; supervisor can only reassign or open after the call with a reason | Dr. Moin (clinical governance) |
-| C-11 | Full video recorded by default for every speciality (DR-08), incl. intimate examinations | Keep default per his decision; ship the per-speciality setting with skin and women's health preset to audio (proposal, he decides) | Joy + Dr. Moin |
+| C-11 | Full video recorded by default for every speciality (DR-08), incl. intimate examinations | CLOSED 6 Dec by CR-10: video stays the default everywhere, no presets; admin may change the mode per speciality or consult type. The medical lead may still advise rows for skin and women's health | Joy + Dr. Moin |
 | C-12 | Admin holds the medical lead role (CR-02): one person approves clinical rules and reviews their own changes | Lead RT-14: single-person publish only in sample mode, flagged `rule_sets.sample_mode` on every version; before real use a named medical lead (BMDC number on file) and a second clinician publish | Joy / medical lead later |
-| C-13 | Medicine explainer (FR-AIP-04) explains the patient's own medicine = "specific advice" (counselling) that BMDC 7.4 bars for AI (R5 B). RT-23: FR-AIP-04 is a Must, so with the switch OFF the Must ships turned off | DECISION D-SEC-3 for Joy (with a CR): either (a) change FR-AIP-04 to "refuse, with a doctor link" (the default behaviour today, safest under BMDC 7.4), or (b) ship a limited explainer (what the medicine is for, from the label text, never dose or change advice) switched on after the adviser answers. Until he decides: `helper.medicine_explainer` OFF (07, 08) | Joy + adviser |
+| C-13 | Medicine explainer (FR-AIP-04) explains the patient's own medicine; BMDC 7.4 may count it as specific advice (R5 B) | CR-06 (Joy, 6 Dec): ON in the test build within his D4 words: general purpose of a medicine on the patient's OWN signed prescription, dose-time reminders from that prescription, never start, stop or change a dose; AI label on every answer; approved content only (07 section 7.2). The adviser and the medical lead check content and wording BEFORE real patients | Adviser + Dr. Moin |
 | C-14 | Staff quality review of recordings (admin, operations) reaches very sensitive video | Narrowed by RT-41 (section 13): OPS only for a linked complaint or approved request, SUP only for an incident on own shift, both audio only; ML and ADM only for a quality sample, complaint or incident; reason + log + monthly staff-view report to ML | Joy |
 | C-15 | Two-step off = phone code only on a KNOWN device; a new device always asks the PIN (lead RT-22, decision D-SEC-2 for Joy) | Keep; warning on the "turn off" screen; new-device notices; recordings and exports still ask for the PIN as step-up | Joy |
 | C-16 | Forgotten PIN reset by phone code only (G3) makes the PIN reset a one-factor path | Reset signs out all other devices, notifies them, and a 24-hour cool-off blocks recordings and exports on the new device | Joy |
-| C-17 | Staff sign in with a phone code first (G2), so SIM swap is the main staff threat | Strong case for D-SEC-1 (staff keep two-step on) and TOTP rather than PIN for DOC, ADM, FIN | Joy |
-| C-18 | Withdrawing AI listening alone (lead RT-42) moves away from D1 "consent at registration only, silent listening"; and tick 1 still bundles four purposes (RT-42 legal point) | Built as a per-person switch backed by its own consent purpose; Joy confirms because D1 is locked; adviser answers whether the rest of tick 1 is "specific" enough (C-02) | Joy + adviser |
+| C-17 | Staff sign in with a phone code first (G2), so SIM swap is the main staff threat | Reduced by CR-05 (staff keep two-step on); TOTP rather than PIN still advised for ADM and FIN | Joy |
+| C-18 | Withdrawing AI listening alone; tick 1 still bundles four purposes | CR-07 (Joy, 6 Dec): built as a per-person switch with its own consent purpose (FR-ACC-18). Still open for the adviser: whether the rest of tick 1 is "specific" enough (C-02) | Adviser |
 | C-19 | Call audio and transcripts are identifiable; an external STT/LLM vendor is a processor of identifiable health data and possibly a cross-border transfer (RT-12) | Written no-retention/no-training terms + DPA before any vendor, even on test data; self-hosted STT for real patients' audio; fake AI until then | Joy + adviser |
 | C-20 | Health worker lookup can confirm that a phone number belongs to a patient (RT-08) | Exact number only, initials only, rate-limited, logged; nothing more without the patient's own code; Joy and operations confirm the field-worker rules | Joy + operations |
 | C-21 | Break-glass is now narrow (RT-04): a real emergency for a patient who is NOT in the shift's queue, consults or alerts has no in-app record access; the doctor must use the emergency screen and call 999 | Accept for this build (30 minutes, duty doctor or duty supervisor, own shift's case only, review within 1 day); Dr. Moin confirms the clinical view | Joy + Dr. Moin |
+| C-22 | Tokens worth part of a taka (CR-09) cannot be carried in a whole-taka money book | token book holds grants and expiry; money book posts the value only at redeem, in whole taka (02 section 9.1); accountant confirms | Accountant + Joy |
 
 ## Gaps for the lead
 | ID | Gap or contradiction | Where | Proposed resolution |
@@ -678,7 +708,7 @@ The retention job deletes on expiry and writes `deletion_logs` (FR-FND-09). Wher
 | G-05 | A doctor who is also a patient: one account with two roles, or two accounts? | FR-WEB-08 | RESOLVED by lead (RT-17): a separate patient account in the patient app; the doctor app refuses non-doctor logins. Open for A1: `users.phone_hash` is UNIQUE, so the second account needs a second number or a uniqueness per (phone, kind) |
 | G-06 | Doctor consent for own voice/face recording and AI processing is not an FR (A0 M20) | FR-DOC-01 | RESOLVED by lead RT-13: required onboarding consent (05 `/doctor-applications`, `/doctor/me/consents`) |
 | G-07 | Corporate plans (FR-SVC-07) imply a corporate admin who manages members; no such role among the 15 | FR-SVC-07, roles | members managed by OPS in this build; corporate admin role later by CR |
-| G-08 | Medicine explainer default not in DR-09 / P9 list | FR-AIP-04, DR-09 | default OFF (Concern C-13) |
+| G-08 | Medicine explainer default not in DR-09 / P9 list | FR-AIP-04, DR-09 | default ON in the test build (CR-06; Concern C-13) |
 | G-09 | FR-NTF-06 lets the doctor give feedback on the consult; who sees it is not stated | FR-NTF-06 | RESOLVED by lead G13: internal note, visible to OPS and ML after admin approval, never public |
 | G-10 | Retention of AI transcripts, drafts and helper chats is not a named setting in section 8 | settings catalogue | add `retention.transcripts.years`, `retention.ai_chat.days` (defaults in 9.1) |
 | G-11 | "See who opened my record" is not an FR but follows from NFR-02 "access logged" | NFR-02 | add as Should under M02 or drop |
@@ -693,7 +723,7 @@ Source: `spec/RED-TEAM-0001.md` (53 findings) and the binding lead decisions in 
 | RT-01/02 | Refund wording: each refund is its own balanced entry, partial allowed, total never above the amount paid (`refund_exceeds_paid`), doctor share back by a clawback line, negative doctor balance netted and never paid | 03 T34, section 10; 05 M08 `/admin/refunds`, `/doctor/me/earnings` |
 | RT-03 | Caregiver scope `consult_on_behalf` (02) may give the per-consult consent (method `caregiver_on_behalf`); new `POST /consults/{id}/spoken-consent` in two steps: "agreed" starts the recorder only, "confirmed" on the recording writes the `doctor_verbal` row with `recording_offset_ms`, sets `consults.consent_record_id`, moves the consult to `in_progress`, then starts the AI listener; refusal or no confirmation in 2 minutes = recorded part deleted, full refund `consent_refused`; join token accepts the four `consent_records.method` values | 03 M05 matrix, RL-05, RL-16, 9.2, 11; 05 M02 `/caregiver-links`, M05 consent, spoken-consent, join-token, checklist, section 4 |
 | RT-04 | Break-glass only for DUT or SUP on an active shift (`actor_role`), only for a person linked to the actor's OWN shift (`context_type` consult, queue entry, critical alert or doctor chat + `context_id`), 30 minutes, review within 1 day, instant admin alert on `private-governance` + push, patient told afterwards, reviewer never the opener | 03 M01 matrix + note, RL-01, RL-03, T09, C-21; 05 M01 `/emergency-access` rows |
-| RT-05 | Default `two_step.roles_may_disable` = all roles kept (Joy's word); the staff restriction is DECISION D-SEC-1 for Joy on the review form | 03 5.1, C-01, C-17, M02 note; 05 `/me/two-factor/disable` |
+| RT-05 | Two-step roles: CLOSED by CR-05 (6 Dec): default PAT, FAD, DOC, DUT; staff codes refused | 03 5.1, C-01, C-17, M02 note; 05 `/me/two-factor/disable`; 08 2.10 |
 | RT-06 | One instant-queue model: the server offers each entry to ONE free duty doctor for `queue.instant.accept_seconds`, then the next; `/duty/offers/{entry_id}/accept` and `/decline`, `/duty/status`, `/duty/offers/current`; the broadcast accept is removed and the presence channel carries counts only, never offers; supervisor manual assign kept; offer = `queue.offer` on `private-doctors.{doctor_id}` + `instant_offer` push | 03 M10 matrix + note, RL-07; 05 M10, section 5, 6.1 |
 | RT-07 | Seed/reset = artisan `sample:seed` / `sample:reset` only, refused outside local/testing or without `SAMPLE_MODE=true`; read-only `GET /admin/sample-data/status`; no button, route or job | 03 M01 matrix + note, T58; 05 M01 |
 | RT-08 | Health worker works in the admin web (G8); new 05 group M04b: exact-phone lookup (yes/no + initials, rate limit `hw_lookup`, logged), assist session (`assist_sessions`, 02) opened by the patient's own `assist_session` code or by registering the patient in person, register patient, assisted consult consent (`consent_proof` code); HW scope = an `open` assist session | 03 roles table, M02/M15 matrix, RL-06, 8.3, T55, C-20, G-04; 05 M04b, `/bookings` |
@@ -709,7 +739,7 @@ Source: `spec/RED-TEAM-0001.md` (53 findings) and the binding lead decisions in 
 | RT-19 | Names aligned to 02: `device_sessions`, `acting_for_person_id`, `consent_records`, `access_logs`; one tamper design (`row_hash` + daily `audit_seals`) | 03 RL-05, 6.2, 8.7, T45 |
 | RT-20 | 03 8.4 now points to 02 section 1 Conventions ("Encryption per field") as the authority; its summary table follows 02 (`person_allergies.substance_generic`, `person_conditions.code`, observation values plain; free text encrypted) | 03 8.4 |
 | RT-22 | A new device always asks the PIN (or staff second step), even with two-step off; FR-ACC-13 stays whole; DECISION D-SEC-2 for Joy | 03 5.1, C-15, G-02; 05 `/auth/pin/verify`, `/auth/staff/otp/verify` |
-| RT-23 | FR-AIP-04 Must vs `helper.medicine_explainer` OFF: raised as DECISION D-SEC-3 for Joy (refuse with doctor link, or a limited explainer after the adviser); switch stays OFF until then | 03 C-13 |
+| RT-23 | FR-AIP-04: CLOSED by CR-06 (6 Dec): explainer ON in the test build within D4; adviser check before real patients | 03 C-13; 07 7.2, 7.4; 08 2.12 |
 | RT-24 | `POST /consults/{id}/end-call` always allowed; close needs the checklist or an `unable_to_complete` reason | 03 M05 matrix; 05 M05, M10 close |
 | RT-25 | `POST /duty/critical-alerts/{id}/call` (free `report_followup` consult, ring, consent on the ring screen or spoken) and `POST /duty/critical-alerts/{id}/outcome` (follow-up result; `not_reached` escalates) | 05 M07 |
 | RT-26 | Doctor "pass" needs a free slot of the target doctor at the same time, booked through the same slot constraint | 05 M10 doctor-action |
@@ -721,7 +751,7 @@ Source: `spec/RED-TEAM-0001.md` (53 findings) and the binding lead decisions in 
 | RT-39 | Offline cache encrypted with a Keystore/Keychain key; the server PIN hash never leaves the server | 03 6.3 |
 | RT-40 | Assisted consult consent needs the patient's own `consent_proof` code (method `patient_otp`) or the doctor-recorded spoken consent (`doctor_verbal`); a health worker never ticks | 03 M05 note, RL-16, T56; 05 M04b consult-consent |
 | RT-41 | Staff recording views tied to complaint, incident, quality sample or approved request; OPS and SUP audio only; their video only via an approved request | 03 M05 matrix + note, RL-11, section 13, T18, C-14; 05 `/consults/{id}/recording` |
-| RT-42 | Withdraw AI listening alone and keep the service (`PUT /profiles/{id}/ai-listening`); flagged for Joy (D1 locked) | 03 M02 matrix, 9.2, 9.3, C-18; 05 M12; 07 rule 4, 4.3 |
+| RT-42 | Withdraw AI listening alone and keep the service (`PUT /profiles/{id}/ai-listening`): CLOSED by CR-07 (FR-ACC-18) | 03 M02 matrix, 9.2, 9.3, C-18; 05 M12; 07 rule 4, 4.3 |
 | RT-43 | HW registration on a phone that already has an account adds the person to that family after the owner's code; move-to-own-account merges into an existing account | 05 M04b `/hw/patients`, `/profiles/{id}/move-to-own-account` |
 | RT-45 | Wallet is a ledger movement, never a `payments` row | 03 section 10; 05 `/payments` |
 | RT-46 | Danger phrase set written by someone who did not write the matcher, hidden hold-out half for the gate, "screening, not triage" wording | 07 10.1, 10.2 |
@@ -754,7 +784,7 @@ Threat count is now 58 (T55 to T58 added). Endpoint count in 05 is 365.
 | RT-19, RT-20 | A1 (02) | confirm the 03 per-field encryption choice on the columns |
 | RT-21 | A3 (06) | DA-53, DA-54 rows |
 | RT-22 | lead | record D-SEC-2 on the review form (no requirements change needed now) |
-| RT-23 | lead CR | FR-AIP-04 refuse-with-doctor-link vs limited explainer |
+| RT-23 | closed | CR-06 |
 | RT-24, RT-25, RT-26 | A3 (04 FL-11, FL-44, FL-25; 06 DA-39/40) | end call vs close; alert call and outcome; pass only to a doctor with a free slot |
 | RT-27 | A1 (02 / 01) | no duty shift overlapping booked slots |
 | RT-30, RT-52 | A1 (02) | adult in several families; `transcript_segments` UNIQUE (consult_id, call_participant_id, seq) |
@@ -769,4 +799,4 @@ Threat count is now 58 (T55 to T58 added). Endpoint count in 05 is 365.
 | RT-51 | A3 (04, 06) | close the stale G5 / G11 gap notes |
 | Low notes | A1 (02, 08) | `quality.sample_bp` cites FR-ADM-06; danger-level helper chats kept past `retention.ai_chat.days` when linked to a complaint (legal hold); `ai_draft_items.confidence` is 0 to 100 in 02 while `ai.confidence_bands` is basis points (07 6.2 bridges it; move the column to 0 to 10000) |
 
-Decisions for Joy raised here: D-SEC-1 (may staff turn two-step off; default kept = all roles may, RT-05), D-SEC-2 (new device always asks the PIN, RT-22), D-SEC-3 (FR-AIP-04 medicine explainer: refuse with doctor link, or limited explainer, RT-23, C-13), C-18 (withdraw AI listening alone, D1 locked, RT-42), C-21 (narrow break-glass, RT-04).
+Decisions for Joy raised here were answered on 6 Dec 2026: D-SEC-1 = CR-05 (only PAT, FAD, DOC, DUT may turn two-step off), D-SEC-2 = recommended (new device always asks the PIN), D-SEC-3 = CR-06 (explainer ON in the test build within D4), C-18 = CR-07 (withdraw AI listening alone). C-21 (narrow break-glass) stays with Dr. Moin.
