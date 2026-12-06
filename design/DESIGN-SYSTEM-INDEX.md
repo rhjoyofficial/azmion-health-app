@@ -13,7 +13,7 @@ Read this file before you build any screen. Every id and key below was read back
 4. **Colours, spacing, radius.** Bind to variables (section 3). Spacing variables exist only for 2, 4, 8, 12, 16, 20, 24, 32, 40, 48, 64, 80. There is no 6, 10 or 56: binding a missing one silently gives 0. Use a raw value only when no token fits.
 5. **Paint helper.** Use a white base colour when binding: `figma.variables.setBoundVariableForPaint({type:'SOLID',color:{r:1,g:1,b:1}},'color',v)`. A black base once rendered black before the binding resolved.
 6. **Bangla screens.** Set text styles to `bn/*` on every Bangla text node. Hind Siliguri styles are `SemiBold` (no space); Inter is `Semi Bold`.
-7. **Digits.** Latin digits by default, also inside Bangla text (DR-15). Dates DD/MM/YYYY. Money: the taka sign and Latin digits in every app and both languages, "৳ 300", "৳ 12,500" (lead rule 5 Dec). "BDT" only in bank or finance export files (CSV, payout batch file).
+7. **Digits.** Latin digits by default, also inside Bangla text (DR-15). Dates DD/MM/YYYY. Money: the taka sign and Latin digits in every app and both languages, "300৳", "12,500৳" (amount first, then the taka sign, no space: Joy, 6 Dec 2026). "BDT" only in bank or finance export files (CSV, payout batch file).
 8. **People.** Every doctor name in a design carries "Sample". No photo may suggest a real named doctor of the service.
 9. **No em dash** in any text.
 10. **Night theme.** Frames use Theme collection `VariableCollectionId:33:32`; set `frame.setExplicitVariableModeForCollection(collection, '33:1')` for Night. Light = `33:0`.

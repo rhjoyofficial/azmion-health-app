@@ -242,7 +242,7 @@ If two people tap the same slot at the same moment, the `UPDATE ... WHERE status
 
 | Component | What it does | Used by |
 |---|---|---|
-| `Money` value object + `MoneyHelper` | whole-taka bigint arithmetic; percent in basis points; ONE rounding rule (half up, FR-PAY-08); `split(total, feeBp)` returns fee and remainder so parts always add up; formats "৳1,250" (taka sign) with Latin digits by default; "BDT" is for prose and export column headers only | Payments, Perks, Services, Booking, Doctor earnings |
+| `Money` value object + `MoneyHelper` | whole-taka bigint arithmetic; percent in basis points; ONE rounding rule (half up, FR-PAY-08); `split(total, feeBp)` returns fee and remainder so parts always add up; formats "1,250৳" (taka sign) with Latin digits by default; "BDT" is for prose and export column headers only | Payments, Perks, Services, Booking, Doctor earnings |
 | `SettingsService` | typed get with scope fallback (doctor > speciality > global), cache with invalidation on change, validation against `setting_definitions`, writes `setting_changes`; `effective_from` support | every module |
 | `RuleSetService` | returns the active version of a rule set kind (medicine, danger signs, critical values, helplines, hospitals) and pins its id on the record that used it | Prescriptions, Booking, Vault, AI, Notifications |
 | `AuditLogger` | one call `audit(action, subject, before, after, reason)`; redacts encrypted fields to "changed"; adds actor, acting-for, device, request id | every write Action (FR-FND-02) |

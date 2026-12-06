@@ -360,7 +360,7 @@ Fee difference (CR-08): difference = new doctor's list fee minus the original li
 | `videos.max_minutes` | int | 15 | 1 to 120 | G | ADM | now | yes | FR-EDU-06 |
 | `videos.standard_max_height` | int | 720 | 360 to 1080 | G | ADM | new | yes | FR-EDU-06 (standard rendition) |
 | `videos.low_data_kbps` | int | 300 | 100 to 1500 | G | ADM | new | yes | FR-EDU-01, FR-EDU-06 (low-data rendition) |
-| `videos.disclaimer_text` | json | {"bn":"...","en":"General information, not personal medical advice."} | both languages filled | G | ML (ADM now) | now | yes | FR-EDU-04, BMDC 7.4 (safety text, like `ai.helper.rule_text`) |
+| `videos.disclaimer_text` | json | {"bn":"এটি সাধারণ স্বাস্থ্য তথ্য, ব্যক্তিগত চিকিৎসা পরামর্শ নয়।","en":"General information, not personal medical advice."} | both languages filled | G | ML (ADM now) | now | yes | FR-EDU-04, BMDC 7.4 (safety text, like `ai.helper.rule_text`) |
 
 ## 3. Rule data (versioned)
 

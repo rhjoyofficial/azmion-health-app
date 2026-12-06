@@ -833,7 +833,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | system | each closed consult adds the doctor's share as PENDING; after the earnings hold days it becomes AVAILABLE | DA-41 | ledger lines (RT-44) | pass-through model: no platform payout lines; refund clawback may make the balance negative (withdraw disabled) |
 | 2 | doctor | open earnings; see the available balance against the minimum withdrawal | DA-41 | none | none |
-| 3 | doctor | request a withdrawal (amount up to available) | DA-42 | allowed only when available >= `payouts.min_withdrawal_taka` | below the minimum: refused with "৳N more needed"; amount above available: V |
+| 3 | doctor | request a withdrawal (amount up to available) | DA-42 | allowed only when available >= `payouts.min_withdrawal_taka` | below the minimum: refused with "N৳ more needed"; amount above available: V |
 | 4 | system | request reaches finance | AD-45 | `withdrawal.requested` on `private-finance` | none |
 | 5 | finance | approve or reject with reason; available re-checked under a lock | AD-45 | doctor push | available fell below the request: V, reject or lower; rejected: balance back to available |
 | 6 | finance | create a payout batch from approved requests (`/admin/payout-batches`) | AD-44 | available re-checked under a lock | a request no longer covered: back to "requested" with a note |
@@ -892,7 +892,7 @@ flowchart TD
 | 2 | patient | type shop phone, get code, tick consent, link | PA-80 | link saved; tier and customer type shown; health data never sent to the shop | no shop customer: X; shop down: perks skipped |
 | 3 | patient | book a consult; tier discount applies | PA-28 | discount line in whole taka | none |
 | 4 | patient | type a coupon | PA-29 | coupon checked against its rules | invalid / expired / limit: V; abuse pattern: AD-24 |
-| 5 | patient | spend tokens | PA-29 | whole-taka steps only (`tokens.per_taka`, default 120 = BDT 1); rounds down; "N tokens = ৳x, M kept"; token debit at payment, money book posts the taka value then (C-22) | not enough tokens for BDT 1: V |
+| 5 | patient | spend tokens | PA-29 | whole-taka steps only (`tokens.per_taka`, default 120 = BDT 1); rounds down; "N tokens = x৳, M kept"; token debit at payment, money book posts the taka value then (C-22) | not enough tokens for BDT 1: V |
 | 6 | system | payment done: earn tokens by the first matching earn rule, else `tokens.default_earn_per_taka` (detail FL-59) | PA-79 | token book credit with expiry (no money posting) | none |
 | 7 | patient | share invite code | PA-81 | none | none |
 | 8 | friend | signs up with the code (FL-01), then makes a first paid purchase | PA-03, PA-30 | inviter credited `invite.reward_tokens` only after that first paid purchase; push | code invalid: sign-up continues without reward; same device as inviter: no reward (RT-16, RT-49) |
@@ -1639,7 +1639,7 @@ flowchart TD
 |---|---|---|---|---|---|
 | 1 | doctor | pass to a cheaper doctor, confirm | DA-40 / DC-21 | consult moves to the new doctor at once | none |
 | 2 | system | credit the difference to the wallet | PA-82 | posting row 18e; wallet credit labelled "fee difference"; credit never above the money actually paid (ASSUMPTION) | none |
-| 3 | system | tell the patient | PA-37 | push + in-app: new doctor and "৳x added to your wallet" | none |
+| 3 | system | tell the patient | PA-37 | push + in-app: new doctor and "x৳ added to your wallet" | none |
 | 4 | patient | accept, or pick another slot, or ask a refund | PA-37 | booking kept or changed; refund of the rest by FL-26 | none |
 
 ```mermaid
@@ -1662,7 +1662,7 @@ flowchart TD
 | 3 | system | payment done | PA-79 | TokenEarnJob picks the first matching rule, else the default; token lot with expiry in the token book only | none |
 | 4 | system | recompute the patient's tier over `loyalty.window_days` | PA-79 | tier and progress shown | none |
 | 5 | patient | book; the price screen shows the better of the perk tier and the loyalty tier | PA-28 | discount line in whole taka (`loyalty.stack_with_perk` false = better one only, ASSUMPTION) | none |
-| 6 | patient | spend tokens | PA-29 | rounds down to whole taka; "N tokens = ৳x, M kept"; capped by the max share of a bill | below BDT 1 worth: V |
+| 6 | patient | spend tokens | PA-29 | rounds down to whole taka; "N tokens = x৳, M kept"; capped by the max share of a bill | below BDT 1 worth: V |
 | 7 | system | expiry | PA-79 | expired tokens leave the balance (token book only) | none |
 | 8 | finance | read the token figures | AD-72 | issued, redeemed, expired, open tokens and their taka value (floor) | none |
 
