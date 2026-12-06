@@ -15,7 +15,16 @@ CHROME = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
 FIGMA = "https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp"
 
 conc = (SD / "spec" / "09-concerns.md").read_text(encoding="utf-8")
-jq = re.findall(r"^\| (JQ-\d+) \| (.+?) \| (.+?) \| (.+?) \| (.+?) \|$", conc, flags=re.M)
+jq = re.findall(r"^\| (JQ-\d+) \| (.+?) \| (.+?) \| (.+?) \| (.+?) \| (.+?) \|$", conc, flags=re.M)
+flows = (SD / "spec" / "04-flows.md").read_text(encoding="utf-8")
+n_flows = len(re.findall(r"^## FL-\d+", flows, flags=re.M))
+master = (SD / "spec.md").read_text(encoding="utf-8")
+def num(pat):
+    return int(re.search(pat, master).group(1))
+n_tables, n_api, n_set = num(r"\| (\d+) tables \|"), num(r"\| (\d+) endpoints \|"), num(r"\| (\d+) settings \|")
+reqs = (SD / "requirements.md").read_text(encoding="utf-8")
+n_fr = len(re.findall(r"^\| FR-[A-Z]+-\d+ \|", reqs, flags=re.M))
+crs = re.findall(r"^\| (CR-\d+) \| 6 Dec 2026 \| (.+?) \|", reqs, flags=re.M)
 partb = re.findall(r"^\| ((?:C-\d+(?:, C-\d+)?)|Gap \d+) \| (.+?) \| (.+?) \| (.+?) \|$", conc.split("## Part B", 1)[1].split("## Part C", 1)[0], flags=re.M)
 scr = (SD / "spec" / "06-screens.md").read_text(encoding="utf-8")
 counts = {p: len(re.findall(rf"^\| {p}-\d+ \|", scr, flags=re.M)) for p in ["PA", "DA", "WB", "DC", "AD", "DOC"]}
@@ -61,39 +70,41 @@ a { color: #0E7C74; }
 """
 
 p1 = f"""<div class="page bn">
-<h1>বায়োহেলথ (কাজের নাম): ডিজাইন সারাংশ</h1>
-<div class="sub">স্পেক ০০০১ · ধাপ ২ ডিজাইন · ৫ ডিসেম্বর ২০২৬ · শুধু পরীক্ষার ডেটা, কোনো আসল রোগী বা ডাক্তার নয়</div>
-<div class="tiles">{tile(n_screens, "স্ক্রিন আঁকা হয়েছে")}{tile(54, "ফিচার ফ্লো, প্রতিটি ধাপসহ")}{tile(165, "চাহিদা, সবগুলো ডিজাইনে আছে")}{tile(167, "ডেটাবেস টেবিল")}{tile(14, "জয়ের সিদ্ধান্ত বাকি", "warn")}</div>
+<h1>BioHealth (কাজের নাম): ডিজাইন সারাংশ</h1>
+<div class="sub">স্পেক 0001 · ধাপ 2 ডিজাইন · 6 ডিসেম্বর 2026 · জয়ের রিভিউ বসানো হয়েছে · শুধু পরীক্ষার ডেটা, কোনো আসল রোগী বা ডাক্তার নয়</div>
+<div class="tiles">{tile(n_screens, "স্ক্রিন আঁকা হয়েছে")}{tile(n_flows, "ফিচার ফ্লো, প্রতিটি ধাপসহ")}{tile(n_fr, "চাহিদা, সবগুলো ডিজাইনে আছে")}{tile(n_tables, "ডেটাবেস টেবিল")}{tile(len(crs), "6 ডিসেম্বরের পরিবর্তন", "warn")}</div>
 <div class="cols">
 <div class="box good"><h3>কী তৈরি হবে</h3><ul>
-<li>রোগীর অ্যাপ (Android + iPhone, বাংলা আগে): সাইন আপ, পরিবার, ডাক্তার খোঁজা, তাৎক্ষণিক GP লাইন, ভিডিও/অডিও কনসাল্ট, প্রেসক্রিপশন, ওষুধের রিমাইন্ডার, হেলথ ভল্ট।</li>
+<li>রোগীর অ্যাপ (Android + iPhone, বাংলা আগে): সাইন আপ, পরিবার, ডাক্তার খোঁজা, তাৎক্ষণিক GP লাইন, ভিডিও/অডিও কনসাল্ট, প্রেসক্রিপশন, ওষুধের রিমাইন্ডার, হেলথ ভল্ট, স্বাস্থ্য ভিডিও।</li>
 <li>ডাক্তারের আলাদা অ্যাপ ও ওয়েব কনসোল: লাইন, কল, প্রেসক্রিপশন লেখা ও সই।</li>
 <li>ওয়েবসাইট, অ্যাডমিন প্যানেল (অপারেশন, ফাইন্যান্স, মেডিকেল লিড, কনটেন্ট, রিপোর্ট)।</li>
 <li>Bionic পার্ক, ফার্মেসি/ল্যাব/নার্সিং (নমুনা পার্টনার), SSLCommerz স্যান্ডবক্স পেমেন্ট।</li></ul></div>
 <div class="box need"><h3>এআই, নিরাপত্তার নিয়ম</h3><ul>
 <li>ডাক্তারের সহকারী এআই চুপচাপ শোনে, নোট খসড়া করে; কখনো ওষুধ লেখে না। সম্মতি রেজিস্ট্রেশনে একবার (D1)।</li>
-<li>বিপদের লক্ষণ শুনলে আগে জরুরি সাহায্য (৯৯৯, হাসপাতাল) দেখায়।</li>
+<li>বিপদের লক্ষণ শুনলে আগে জরুরি সাহায্য (999, হাসপাতাল) দেখায়।</li>
 <li>প্রতিটি এআই কাজের আলাদা সুইচ; প্রতিটি দাম, ফি, সময়সীমা অ্যাডমিন সেটিং।</li>
 <li>সব কাজের অডিট লগ; টাকা পূর্ণ টাকায়, ডাবল-এন্ট্রি হিসাবে।</li></ul></div>
 </div>
 <div class="cols">
 <div class="box warn"><h3>ড. মঈন স্যারের কাছে প্রশ্ন (আসল রোগীর আগে, এখন নয়)</h3><ul>
-<li>ক্লিনিক্যাল রেকর্ড কত বছর রাখা হবে (ডিফল্ট ৫ বছর)।</li>
+<li>ক্লিনিক্যাল রেকর্ড কত বছর রাখা হবে (ডিফল্ট 5 বছর)।</li>
+<li>ওষুধ বোঝানো (এআই): রোগীর নিজের প্রেসক্রিপশনের ওষুধ সাধারণভাবে কীসের জন্য, আর ডোজের রিমাইন্ডার; ডোজ কখনো বদলায় না। আসল রোগীর আগে আইনি পরামর্শ।</li>
+<li>ডাক্তারদের স্বাস্থ্য ভিডিও প্রকাশের আগে অ্যাডমিন অনুমোদন।</li>
 <li>লাইভ কনসাল্টে সুপারভাইজার চুপচাপ ঢুকবে না: ঠিক আছে কি না।</li>
-<li>জরুরি অ্যাক্সেস সীমিত (৩০ মিনিট, শুধু ডিউটি ডাক্তার): ঠিক আছে কি না।</li>
+<li>জরুরি অ্যাক্সেস সীমিত (30 মিনিট, শুধু ডিউটি ডাক্তার): ঠিক আছে কি না।</li>
 <li>আসল ব্যবহারের আগে একজন নামধারী মেডিকেল লিড ও দ্বিতীয় চিকিৎসক লাগবে।</li></ul></div>
 <div class="box"><h3>এরপর কী</h3><ul>
-<li>জয় রিভিউ ফর্মে ১৪টি সিদ্ধান্ত দেবেন, তারপর "accept spec"।</li>
-<li>তারপর বিল্ড প্রস্তুতি (ধাপ ৩ক), তারপর কোড: আগে রোগীর অ্যাপ, তারপর ডাক্তারের অ্যাপ।</li>
+<li>জয় 14টি সিদ্ধান্ত দিয়েছেন (6 ডিসেম্বর); নতুন: স্বাস্থ্য ভিডিও, টোকেন (120 টোকেন = 1৳) ও লয়্যালটি ছাড়, ডাক্তার বদলে ফি-র পার্থক্য (ওয়ালেট / বকেয়া), ব্র্যান্ড সেটিং থেকে, প্রেসক্রিপশনে খাওয়ার সময়ের ছবি-চিহ্ন।</li>
+<li>জয়ের "accept spec" পেলে বিল্ড প্রস্তুতি (ধাপ 3ক), তারপর কোড: আগে ওয়েবসাইট, তারপর রোগীর অ্যাপ, তারপর ডাক্তারের অ্যাপ।</li>
 <li>Figma ফাইলে সব স্ক্রিন, ফ্লো, ডিজাইন সিস্টেম ও কেস স্টাডি দেখা যাবে।</li></ul></div>
 </div>
-<div class="foot">ছবি: Unsplash / Pexels; ছবির মানুষেরা মডেল, ব্যবহারকারী নন। নাম "বায়োহেলথ" চূড়ান্ত নয়, সেটিং থেকে বদলানো যায়।</div>
+<div class="foot">ছবি: Unsplash / Pexels; ছবির মানুষেরা মডেল, ব্যবহারকারী নন। নাম "BioHealth" চূড়ান্ত নয়, সেটিং থেকে বদলানো যায়। টাকা লেখা হয় 500৳ এভাবে।</div>
 </div>"""
 
 p2 = f"""<div class="page">
 <h1>Spec 0001: the design in one page</h1>
-<div class="sub">SDLC T2 · Stage 2 Design · 5 Dec 2026 · waiting for Joy's "accept spec" · test data only</div>
-<div class="tiles">{tile(n_screens, "screens drawn")}{tile(54, "feature flows, every action")}{tile(365, "API endpoints")}{tile(167, "database tables")}{tile(182, "admin settings")}{tile("165/165", "requirements covered")}</div>
+<div class="sub">SDLC T2 · Stage 2 Design · 6 Dec 2026 · Joy's spec review applied (CR-03 to CR-14) · waiting for his "accept spec" · test data only</div>
+<div class="tiles">{tile(n_screens, "screens drawn")}{tile(n_flows, "feature flows, every action")}{tile(n_api, "API endpoints")}{tile(n_tables, "database tables")}{tile(n_set, "admin settings")}{tile(f"{n_fr}/{n_fr}", "requirements covered")}</div>
 <div class="cols">
 <div class="box good"><h3>Surfaces</h3>{table(["Surface", "Screens", "Built with"], [
 ["Patient app (Android + iPhone)", counts["PA"], "Flutter, Bangla first"],
@@ -104,9 +115,9 @@ p2 = f"""<div class="page">
 ["Documents (prescription, receipt...)", counts["DOC"], "server PDF + QR verify"]], [50, 15, 35])}</div>
 <div class="box need"><h3>Decisions fixed in the design</h3><ul>
 <li>One Laravel + PostgreSQL server; LiveKit (self-hosted) for calls and recordings; small Python AI service, fake AI first.</li>
-<li>Money in whole taka, double-entry ledger; refunds are new entries; one payout path (doctor asks, finance pays).</li>
+<li>Money in whole taka, shown as 500৳, double-entry ledger; refunds are new entries; one payout path (doctor asks, finance pays). Tokens in their own book (120 = 1৳), posted to money only at redeem.</li>
 <li>Instant queue: each patient offered to one free duty doctor at a time; auto refund after the max wait.</li>
-<li>Sign-in: phone code, then PIN or biometric (staff: authenticator or PIN). No passwords.</li>
+<li>Sign-in: phone code, then PIN or biometric (staff: authenticator or PIN). No passwords. Only patients, family adults and doctors may turn two-step off.</li>
 <li>Append-only audit log with daily seal; consent kept per purpose and version.</li>
 <li>Emergency access: duty doctor or supervisor, own case, 30 minutes, reviewed in 1 day.</li></ul></div>
 </div>
@@ -120,8 +131,12 @@ p2 = f"""<div class="page">
 </div>"""
 
 p3 = f"""<div class="page">
-<h2>14 decisions waiting for Joy (on the review form; my recommendation is the default)</h2>
-{table(["Id", "Question", "My recommendation", "CR?"], [[a, b, c, e] for a, b, c, d, e in jq], [6, 42, 40, 12])}
+<h2>Joy's 14 answers (spec review form, 6 Dec 2026)</h2>
+{table(["Id", "Question", "Answer"], [[a, b, f] for a, b, c, d, e, f in jq], [6, 47, 47])}
+</div>
+<div class="page">
+<h2>12 changes after the review (requirements section 12, CR-03 to CR-14)</h2>
+{table(["CR", "Change"], [list(r) for r in crs], [8, 92])}
 </div>"""
 
 p4 = f"""<div class="page">
@@ -147,4 +162,4 @@ for f in chk.glob("specsum_*.png"):
     f.unlink()
 for i in range(len(d)):
     d[i].render(scale=1.25).to_pil().save(chk / f"specsum_{i + 1:02d}.png")
-print("pages", len(d), "(expected 4)", "screens", n_screens, counts, "jq", len(jq), "partB", len(partb))
+print("pages", len(d), "(expected 4-5)", "flows", n_flows, "fr", n_fr, "crs", len(crs), "screens", n_screens, counts, "jq", len(jq), "partB", len(partb))
