@@ -53,7 +53,7 @@ if (-not (Test-Path $serverExample)) {
         LIVEKIT_API_SECRET = $infra.LIVEKIT_API_SECRET
         REVERB_APP_KEY     = (New-Hex 10)
         REVERB_APP_SECRET  = (New-Hex 20)
-        HEALTH_TOKEN       = (New-Hex 24)
+        HEALTH_TOKEN       = (New-Hex 32)
     }
     $lines = foreach ($line in Get-Content $serverExample) {
         if ($line -match '^([A-Z0-9_]+)=' -and $values.ContainsKey($Matches[1])) {

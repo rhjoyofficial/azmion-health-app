@@ -30,4 +30,5 @@ app 58000, Reverb 58080, PostgreSQL 55432, Valkey 56379, Garage S3 53900 (admin 
 - Pest arch rules check classes only; a file holding bare functions is not checked.
 - `vp check` (Vite+) sometimes exits 5 with no message, inside `check.ps1` only (2 of about 9 runs on 9 Dec, never when run alone): rerun once; if it repeats, investigate, never skip it.
 - Tests use the array cache, which never serializes: anything stored in the cache must be tested through a serializing store (`cache.default = file`), because `cache.serializable_classes` is false and objects come back broken (a 500 slipped through on 9 Dec; caught by the verifier).
+- Listing middleware in a route does not set its order: Laravel's priority list runs `throttle` before others whatever the route says. Put order-sensitive limits inside the middleware itself (9 Dec, `/health`).
 - A command chain that ends in `grep` hides a failing check: never commit in the same chain as `check.ps1` without testing its exit code.

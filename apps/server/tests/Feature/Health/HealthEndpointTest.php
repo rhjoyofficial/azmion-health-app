@@ -220,4 +220,3 @@ it('really reads the cache through a serializing store instead of re-running the
 
     expect($counter->runs)->toBe(1);
 });
-

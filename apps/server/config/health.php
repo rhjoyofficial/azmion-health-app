@@ -28,7 +28,11 @@ return [
     'storage_disk' => env('HEALTH_STORAGE_DISK', 's3'),
 
     // Requests per minute per IP address.
+    // Per IP, callers with the right token.
     'rate_limit_per_minute' => 30,
+
+    // Per IP, wrong tokens before every token from that IP gets 404 for a minute.
+    'failed_tokens_per_minute' => 10,
 
     // Callers must send this in the X-Health-Token header. Empty = only local and tests may call.
     'token' => env('HEALTH_TOKEN'),

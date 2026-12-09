@@ -7,7 +7,7 @@ use Illuminate\Support\Facades\Route;
 Route::inertia('/', 'welcome')->name('home');
 
 Route::get('/health', HealthController::class)
-    ->middleware([EnsureHealthAccess::class, 'throttle:health'])
+    ->middleware(EnsureHealthAccess::class) // limits live inside, see the class
     ->name('health');
 
 Route::middleware(['auth', 'verified'])->group(function () {

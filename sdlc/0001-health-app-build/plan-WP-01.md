@@ -95,9 +95,10 @@ Nothing is live and main only changes when you merge. Before merge: close the PR
 10. Speed check failed on the plain Windows mount (median 5.1 s); fallback 1 (`vendor` in a Docker volume) brought it to 0.22 s. The WSL fallback was not needed.
 11. The storage check fails in about 4 s when Garage is down (two S3 calls of up to 2 s each), not 2 s.
 12. Verifier finding (fixed): a repeat health call within 10 s returned 500, because cached `CheckResult` objects cannot be rebuilt (`cache.serializable_classes` = false, kept on purpose as an APP_KEY-leak guard). The cache now holds plain values; a test through the serializing file store was written first, failed for that reason (1e8cef9), then passed with the test file unchanged.
-13. The token check runs before the rate limit, so others cannot use up a monitor's allowance.
+13. Rate limits moved inside `EnsureHealthAccess` (verifier round 2 and the security review, 9 Dec): a route `throttle` always runs first because of Laravel's middleware priority, so the first attempt to put the token check first had no effect. Now: no token = 404 and nothing counted; wrong token = counted per IP (10 a minute), past that every token from that IP gets 404 for a minute; right token = its own 30 a minute, then 429. Accepted trade-off: someone guessing from the monitor's own IP can lock it out for a minute. New setups get a 32-byte token (existing `.env` files keep theirs). Tests written first (fe777f8), failed for these reasons, then passed unchanged.
 14. No screenshot of `/health`: it is a JSON answer behind a header token, proven with curl output in verify-WP-01.md instead.
 15. Root `.gitignore` unchanged: its `.env` rule and the kit's `apps/server/.gitignore` already cover every file the plan named (verifier checked `git ls-files`).
 16. The database and cache checks rely on the drivers' own time limits (no explicit 2 s), only the network checks use `health.timeout_seconds`. Revisit if a slow database ever stalls the answer.
 17. `livekit` and `scheduler` have no compose health check: LiveKit is covered by the `calls` check, and the scheduler has no jobs until WP-02.
 
+18. Wording: WP-02 fills `app/Core`; `app/Modules` stays empty until WP-03 (first module, build-readiness WP table). `app/Modules/README.md` says WP-03, which is right.
