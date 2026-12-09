@@ -1,0 +1,26 @@
+# infra/local: services for local work
+
+Everything the server needs runs here in Docker. Run all commands from the repo root.
+
+## What runs
+- postgres (PostgreSQL 18.7), port 55432: database `biohealth`, tests use `biohealth_test`; extensions `btree_gist`, `pg_trgm`
+- valkey (Valkey 9.2.1), port 56379: cache, queues (Horizon), sessions, Reverb and LiveKit message bus
+- garage (Garage 2.6.0, S3-compatible), port 53900 (admin 53903): files; bucket `local-smoke`, more buckets in WP-02
+- mailpit (1.34.1): web 58025, SMTP 51025, catches every mail
+- livekit (1.13.11), port 57880: call server (calls and recording are set up in WP-16)
+- app (PHP 8.5 image from `php/Dockerfile`), port 58000; horizon; reverb, port 58080; scheduler
+
+All ports listen on 127.0.0.1 only. They differ from the usual ones because Laragon on this PC uses 5432, 6379, 8025 and 1025.
+
+## Daily use
+- Start: `docker compose -f infra/local/compose.yaml up -d`
+- Stop (keeps data): `docker compose -f infra/local/compose.yaml stop`
+- Status: `docker compose -f infra/local/compose.yaml ps`
+- Logs: `docker compose -f infra/local/compose.yaml logs -f horizon`
+- Wipe everything, including data (asks nothing, use with care): `docker compose -f infra/local/compose.yaml down -v`
+
+## Secrets
+`infra/local/.env` and `apps/server/.env` are made by `pwsh scripts/setup-local.ps1` with fresh random values. Local test values only; never committed, never reused anywhere else.
+
+## Why vendor is a volume
+PHP reading `vendor/` through the Windows folder made each page take about 5 s (measured 9 Dec 2026). In a Docker volume it takes about 0.22 s. After `composer require` or a fresh clone, refill it: `docker compose -f infra/local/compose.yaml run --rm app composer install`.

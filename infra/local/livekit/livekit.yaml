@@ -1,0 +1,12 @@
+# LiveKit 1.13 for local work. API key and secret come from LIVEKIT_KEYS in infra/local/.env.
+# WP-01 only proves it starts on Valkey; calls, TURN and Egress are set up in WP-16.
+port: 7880
+rtc:
+  # Same port inside and outside the container, so the addresses it announces are right.
+  tcp_port: 57881
+  udp_port: 57882
+  use_external_ip: false
+redis:
+  address: valkey:6379
+logging:
+  level: info
