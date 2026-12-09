@@ -13,8 +13,13 @@ paths:
         get:
             operationId: getHealth
             summary: Is every service the server needs reachable?
-            description: 200 when every check passes, 503 when any fails. No error details are shown.
+            description: >
+                200 when every check passes, 503 when any fails. No error details are shown.
+                Not public: send the X-Health-Token header; without access the answer is 404.
+                Results are reused for 10 seconds. The public liveness answer is GET /up (outside /api/v1).
             tags: [System]
+            security:
+                - healthToken: []
             responses:
                 '200':
                     description: All checks passed.
@@ -22,6 +27,8 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/HealthReport'
+                '404':
+                    description: No access (missing or wrong X-Health-Token).
                 '429':
                     description: Too many requests.
                 '503':
@@ -31,6 +38,11 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/HealthReport'
 components:
+    securitySchemes:
+        healthToken:
+            type: apiKey
+            in: header
+            name: X-Health-Token
     schemas:
         HealthReport:
             type: object

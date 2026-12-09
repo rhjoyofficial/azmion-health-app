@@ -91,3 +91,51 @@ it('runs the configured checks in the documented order', function () {
 
     expect($names)->toBe(['database', 'cache', 'queue', 'storage', 'mail', 'realtime', 'calls']);
 });
+
+it('hides the answer from callers without the right token', function (?string $header) {
+    useFakeChecks(['database' => true]);
+    config(['health.token' => 'right-token']);
+
+    $headers = $header === null ? [] : ['X-Health-Token' => $header];
+
+    $this->getJson('/api/v1/health', $headers)->assertNotFound();
+    $this->getJson('/health', $headers)->assertNotFound();
+})->with(['no header' => null, 'wrong token' => 'wrong-token', 'empty token' => '']);
+
+it('answers callers that send the right token', function () {
+    useFakeChecks(['database' => true]);
+    config(['health.token' => 'right-token']);
+
+    $this->getJson('/api/v1/health', ['X-Health-Token' => 'right-token'])->assertOk();
+});
+
+it('is closed outside the local PC and tests when no token is set', function () {
+    useFakeChecks(['database' => true]);
+    config(['health.token' => null]);
+    app()->detectEnvironment(fn (): string => 'production');
+
+    $this->getJson('/api/v1/health')->assertNotFound();
+});
+
+it('reuses results for a few seconds instead of re-running the checks', function () {
+    $counter = new class implements HealthCheck
+    {
+        public int $runs = 0;
+
+        public function name(): string
+        {
+            return 'database';
+        }
+
+        public function run(): void
+        {
+            $this->runs++;
+        }
+    };
+    app()->instance(HealthReport::class, new HealthReport([$counter]));
+
+    $this->getJson('/api/v1/health')->assertOk();
+    $this->getJson('/api/v1/health')->assertOk();
+
+    expect($counter->runs)->toBe(1);
+});

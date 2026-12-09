@@ -30,4 +30,10 @@ return [
     // Requests per minute per IP address.
     'rate_limit_per_minute' => 30,
 
+    // Callers must send this in the X-Health-Token header. Empty = only local and tests may call.
+    'token' => env('HEALTH_TOKEN'),
+
+    // Results are reused for this many seconds, so repeated calls do not re-run the checks.
+    'cache_seconds' => 10,
+
 ];
