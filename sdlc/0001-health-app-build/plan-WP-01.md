@@ -1,8 +1,8 @@
 # Plan: WP-01 Repo skeleton (server app, local services, checks)
 
 - Change id: 0001-health-app-build, work package WP-01 (reads build-readiness.md accepted 9 Dec 2026; spec.md accepted 6 Dec 2026)
-- Status: draft (9 Dec 2026), waiting for "accept plan"
-- Branch: `wp/01-repo-skeleton`, cut from `main` after PR #1 (spec) and PR #2 (build readiness + this plan) are merged
+- Status: accepted (9 Dec 2026, 13:30 Dhaka, Joy, his words: "accept plan")
+- Branch: `wp/01-repo-skeleton`. Departure (9 Dec): PR #1 and PR #2 were still open at "accept plan", so the branch is cut from `sdlc/0001-build-readiness` (stacked); its PR targets main and shows only WP-01 commits once #1 and #2 are merged
 - Size: M (one to two days). Needs nothing from Joy except "accept plan" and the merges: no accounts, no keys
 
 ## What you get at the end (plain words)
