@@ -838,3 +838,11 @@ Joy's answers of 6 Dec (JQ-01..14) and the new CRs (CR-03..CR-14) in requirement
 | all | all | money on screens = amount first, then the taka sign, no space: "500৳" (Joy, 6 Dec) |
 
 The Figma component for CR-14 is "Rx timing" (node 109:2442, page 03; variants Before food, After food, With food, Bedtime, Dose marks; props Minutes, Morning, Noon, Night, Show label, Show English). Build order (CR-13): website and patient web, then patient app, then doctor app.
+
+## 12. CR-15 (9 Dec): site map and sidebar
+
+- New Figma page `11 Site Map`: every screen in this file, one card per section ("Surface - Area"), each screen with its state letters and its sheets and dialogs; built from this file, so this file stays the source of truth (a screen added here is added there).
+- Global component `Sidebar` (page 03): 3 levels (group > item > sub-item); variants expanded (240 wide) and rail (72 wide, icons, tooltip on hover); each group folds; the open/closed state is saved per user; only items the role may open are shown (AD-03); the active item and its parents are highlighted; keyboard: Tab through items, Enter or Space opens a group; at 360 wide it becomes a drawer behind a menu button.
+- Used by: admin panel (all AD screens after sign-in), doctor console (all DC screens after sign-in), signed-in patient web (WB account area). Not used by: public website pages (top menu) or the phone apps (bottom tabs).
+- Built in WP-06 (layouts).
+
