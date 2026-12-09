@@ -139,3 +139,20 @@ it('reuses results for a few seconds instead of re-running the checks', function
 
     expect($counter->runs)->toBe(1);
 });
+
+it('answers a repeat call from the cache through a store that serializes, like Valkey does', function () {
+    // The array store keeps objects as they are and hid a 500 here (verifier, 9 Dec).
+    // The file store serializes like the real redis store and obeys cache.serializable_classes.
+    config(['cache.default' => 'file']);
+    Illuminate\Support\Facades\Cache::store('file')->forget('health:report');
+    useFakeChecks(['database' => true, 'storage' => false]);
+
+    $first = $this->getJson('/api/v1/health');
+    $second = $this->getJson('/api/v1/health');
+
+    $first->assertStatus(503);
+    $second->assertStatus(503)
+        ->assertJsonPath('checks.database.status', 'ok')
+        ->assertJsonPath('checks.storage.status', 'fail');
+});
+
