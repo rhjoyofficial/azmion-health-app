@@ -28,4 +28,5 @@ app 58000, Reverb 58080, PostgreSQL 55432, Valkey 56379, Garage S3 53900 (admin 
 - `vendor/` lives in a Docker volume (speed). The `vendor/` folder on Windows is a stale copy for the editor only.
 - `php artisan install:broadcasting` fails when `BROADCAST_CONNECTION=reverb` is set before the REVERB keys exist.
 - Pest arch rules check classes only; a file holding bare functions is not checked.
+- `vp check` (Vite+) sometimes exits 5 with no message, inside `check.ps1` only (2 of about 9 runs on 9 Dec, never when run alone): rerun once; if it repeats, investigate, never skip it.
 - A command chain that ends in `grep` hides a failing check: never commit in the same chain as `check.ps1` without testing its exit code.

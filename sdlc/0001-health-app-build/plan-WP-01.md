@@ -80,3 +80,17 @@ An empty but complete Laravel + React project in `apps/server` that starts with 
 ## Rollback
 
 Nothing is live and main only changes when you merge. Before merge: close the PR and delete the branch; `docker compose -f infra/local/compose.yaml down -v` removes the containers and their test data. After merge: `git revert -m 1 <merge commit>`.
+
+## Departures during the build (9 Dec 2026, recorded as they happened)
+
+1. Branch stacked on `sdlc/0001-build-readiness` (PR #1 and #2 still open at "accept plan").
+2. The React starter kit already ships Pest 5.4 (not PHPUnit), so no swap was needed.
+3. The kit uses pnpm and Vite+ (`vp check` = oxlint + oxfmt) instead of npm and ESLint/Prettier: kept as shipped.
+4. App time zone stays UTC (spec/02: store UTC, show Asia/Dhaka through `DhakaTime` in WP-02). The plan's `APP_TIMEZONE=Asia/Dhaka` was wrong; PHP and PostgreSQL are UTC too.
+5. Garage creates its layout, key and bucket itself (`server --single-node --default-bucket`, Garage 2.3+), so no `init.sh`.
+6. Health code lives in `app/Core/Health` (spec/01 layout has no `app/Support`). Check names: database, cache, queue, storage, mail, realtime (Reverb), calls (LiveKit).
+7. Security review finding: `/health` was public and expensive. Now it needs the `X-Health-Token` header (closed outside local and tests when no token is set, 404 otherwise) and reuses results for 10 s; Laravel's `/up` stays the public liveness answer.
+8. "OpenAPI lint" is a Pest test that validates the whole file with the parser already installed, instead of a separate tool.
+9. Reverb scaling over Valkey pub/sub turned on, so D-15 is proven for Horizon, Reverb and LiveKit.
+10. Speed check failed on the plain Windows mount (median 5.1 s); fallback 1 (`vendor` in a Docker volume) brought it to 0.22 s. The WSL fallback was not needed.
+11. The storage check fails in about 4 s when Garage is down (two S3 calls of up to 2 s each), not 2 s.

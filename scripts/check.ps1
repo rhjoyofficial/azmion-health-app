@@ -7,13 +7,14 @@ $root = Split-Path -Parent $PSScriptRoot
 $compose = Join-Path $root 'infra/local/compose.yaml'
 $server = Join-Path $root 'apps/server'
 
+# Order matters: the page tests need the Vite manifest, so the build runs before the PHP tests.
 $steps = @(
-    @{ Name = 'PHP style (Pint)';            Php = @('./vendor/bin/pint', '--test') }
-    @{ Name = 'PHP static analysis (Larastan level 7)'; Php = @('./vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G') }
-    @{ Name = 'PHP tests (Pest, parallel)';  Php = @('php', 'artisan', 'test', '--parallel') }
     @{ Name = 'JS lint + format (Vite+)';    Js = @('check') }
     @{ Name = 'TypeScript types';            Js = @('types:check') }
     @{ Name = 'Production build';            Js = @('build') }
+    @{ Name = 'PHP style (Pint)';            Php = @('./vendor/bin/pint', '--test') }
+    @{ Name = 'PHP static analysis (Larastan level 7)'; Php = @('./vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G') }
+    @{ Name = 'PHP tests (Pest, parallel)';  Php = @('php', 'artisan', 'test', '--parallel') }
 )
 
 $failed = @()

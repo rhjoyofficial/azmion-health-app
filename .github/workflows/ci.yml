@@ -81,6 +81,9 @@ jobs:
       - name: Install JS packages
         run: pnpm install --frozen-lockfile
 
+      - name: Production build (page tests need the Vite manifest)
+        run: pnpm build
+
       - name: PHP style (Pint)
         run: vendor/bin/pint --test
 
@@ -95,6 +98,3 @@ jobs:
 
       - name: TypeScript types
         run: pnpm types:check
-
-      - name: Production build
-        run: pnpm build
