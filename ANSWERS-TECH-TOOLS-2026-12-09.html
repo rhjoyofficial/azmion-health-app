@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Health app: answers needed, technologies, tools (9 Dec 2026)</title>
+<style>
+:root { --ink:#0F1B2A; --muted:#5b6675; --line:#dde3ea; --brand:#0E7C74; --bg:#F7F9FA; --warn:#fff8e6; --warnline:#f0dfb0; }
+* { box-sizing:border-box; }
+body { margin:0; font:15px/1.55 Inter, "Segoe UI", system-ui, sans-serif; color:var(--ink); background:var(--bg); }
+.layout { display:grid; grid-template-columns:230px 1fr; gap:22px; max-width:1180px; margin:0 auto; padding:24px 18px 80px; }
+nav { position:sticky; top:16px; align-self:start; background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; }
+nav a { display:block; padding:5px 8px; border-radius:6px; color:var(--ink); text-decoration:none; font-size:13px; }
+nav a:hover { background:#e6f3f2; }
+.top, section { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 22px; margin-bottom:14px; }
+.chip { display:inline-block; background:#e6f3f2; color:var(--brand); font-weight:600; font-size:12px; padding:3px 10px; border-radius:99px; margin-right:6px; }
+.chip.now { background:#fde8e8; color:#a32020; } .chip.later { background:#eef1f5; color:#44505e; } .chip.done { background:#e6f3f2; color:var(--brand); }
+h1 { font-size:22px; margin:10px 0 6px; } h2 { font-size:17px; margin:0 0 10px; color:var(--brand); } h3 { font-size:15px; margin:16px 0 4px; }
+ul { margin:4px 0 0; padding-left:20px; } li { margin:3px 0; font-size:14px; }
+.card { border:1px solid var(--line); border-radius:12px; padding:12px 16px; margin:12px 0; }
+.card.now { border-left:4px solid #c0392b; } .card.later { border-left:4px solid #8a96a3; } .card.def { border-left:4px solid var(--brand); }
+.card .t { font-weight:700; font-size:15px; }
+.lbl { font-weight:600; color:var(--muted); font-size:12.5px; text-transform:uppercase; letter-spacing:.03em; margin-top:8px; }
+.how { margin-top:10px; font-size:13.5px; background:var(--warn); border:1px solid var(--warnline); border-radius:10px; padding:10px 14px; }
+.tech { border-top:1px solid var(--line); padding:10px 0; } .tech:first-of-type { border-top:0; }
+.tech b { color:var(--brand); } .tech .why { font-size:14px; margin-top:2px; color:#2a3644; }
+code { background:#f1f5f8; padding:1px 6px; border-radius:5px; font-size:13px; }
+.ok { color:var(--brand); font-weight:700; } .miss { color:#a32020; font-weight:700; }
+.muted { color:var(--muted); font-size:13.5px; }
+@media (max-width:900px) { .layout { grid-template-columns:1fr; } nav { position:static; } }
+</style></head><body>
+<div class="layout">
+<nav>
+<a href="#s0">Short version</a>
+<a href="#s1">1. Answers needed now</a>
+<a href="#s2">2. Every work package</a>
+<a href="#s3">3. Asked later</a>
+<a href="#s4">4. Already decided</a>
+<a href="#s5">5. Technologies + why</a>
+<a href="#s6">6. Your PC: ready / missing</a>
+<a href="#s7">7. Accounts</a>
+<a href="#s8">8. Laragon</a>
+</nav>
+<main>
+
+<div class="top" id="s0">
+<span class="chip">SDLC: T2, Stage 3a Build readiness</span><span class="chip">9 Dec 2026, 12:45 Dhaka</span>
+<h1>Health app (BioHealth): answers I need, technologies, tools</h1>
+<p><b>Short version.</b> Of the 11 questions on this morning's form, only <b>1 answer</b> and <b>1 click</b> are needed now:</p>
+<ul>
+<li><b>Type in chat:</b> <code>accept build readiness</code> (section 1).</li>
+<li><b>Click on GitHub:</b> merge PR #1 (section 1), or tell me "merge PR 1" and I merge it.</li>
+</ul>
+<p class="muted">Everything else is either solved (Docker, virtualization), already decided with a default you can change any time (section 4), or asked later, just before the work package that needs it (section 3). You do not need to fill in the old form.</p>
+</div>
+
+<section id="s1">
+<h2>1. Answers needed now (before any code)</h2>
+
+<div class="card now">
+<span class="chip now">Now</span><span class="t">Q1. Do you accept the build-readiness file?</span>
+<div class="lbl">What it is</div>
+<p>The rulebook for building: the exact technology versions (section 5 below), 21 decisions, the 36 work packages in order, and how each one is checked before you see it. File: <code>sdlc/0001-health-app-build/build-readiness.md</code> (about 10 minutes to read).</p>
+<div class="lbl">Two points inside it that your same word confirms</div>
+<ul>
+<li><b>D-03 "website first"</b> means all four web parts: public site, patient web, doctor console and admin. Then a full consultation (patient books, doctor sees, prescription, payment) can be tested in two browser windows before any phone app exists.</li>
+<li><b>D-21 (new today):</b> the Laravel server runs inside Docker (Linux), not on Windows. Reason: Laravel Horizon, the job queue tool, needs two Linux-only PHP parts (<code>pcntl</code>, <code>posix</code>). I checked this today on Packagist and on your PC. Bonus: the real server later will also be Linux, so what works here works there.</li>
+</ul>
+<div class="lbl">What happens after</div>
+<p>I tick the gate, then write <code>plan-WP-01.md</code> (empty project skeleton, tests, Docker services, health check) and stop for your "accept plan".</p>
+<div class="how"><b>How to answer:</b> type <code>accept build readiness</code>. To change something: <code>accept build readiness with changes: ...</code>. Not ready: <code>not yet</code>.</div>
+</div>
+
+<div class="card now">
+<span class="chip now">Now</span><span class="t">Q2. Merge PR #1 (a click, not a question)</span>
+<div class="lbl">Why</div>
+<p>The accepted spec (your "accept spec", 6 Dec) is still on a side branch. Main must have it before WP-01 starts from main. GitHub says it merges cleanly, no conflicts.</p>
+<div class="how"><b>How:</b> github.com, repo <code>rhjoyofficial/azmion-health-app</code> &gt; Pull requests &gt; #1 "Spec 0001" &gt; <b>Merge pull request</b> &gt; <b>Confirm merge</b>. Keep the branch (do not delete). Or type <code>merge PR 1</code> and I do it. After that I open PR #2 for the build-readiness file; you merge it after your gate word.</div>
+</div>
+</section>
+
+<section id="s2">
+<h2>2. The one word you give for every work package</h2>
+<div class="card def">
+<span class="t">"accept plan" (36 times, one per work package)</span>
+<ul>
+<li>I write <code>plan-WP-NN.md</code>: what gets built, which files, which tests, risks. One page, plain words.</li>
+<li>You read it and type <code>accept plan</code> (or ask for changes).</li>
+<li>I build on its own branch, run tests, take screenshots next to the Figma frames, a fresh verifier checks it, and I open a PR.</li>
+<li>You merge the PR. Alhaz and Rahul may review it first.</li>
+</ul>
+</div>
+</section>
+
+<section id="s3">
+<h2>3. Asked later: nothing to do today</h2>
+<p class="muted">I will ask each one a little before the work package that needs it. Listed so you are not surprised.</p>
+
+<div class="card later"><span class="chip later">Before WP-13, payments</span><span class="t">K1. SSLCommerz sandbox store (free)</span>
+<p>You register a sandbox (test) store on SSLCommerz's developer site and put the store id and password into the <code>.env</code> file yourself. Claude never types secrets. Why: payments are tested with fake cards and fake bKash only. I also install a small free tunnel (cloudflared, no account) so the sandbox can send its "payment confirmed" message to your PC.</p></div>
+
+<div class="card later"><span class="chip later">After WP-20, AI</span><span class="t">K3. Which AI vendor to test with, and its key</span>
+<p>Until then the AI is a fake that returns fixed sample text, so everything else can be built and tested. When we want a real AI test, you choose the vendor, create a key and put it into <code>.env</code>. Made-up patient data only.</p></div>
+
+<div class="card later"><span class="chip later">Before WP-27/28, patient app</span><span class="t">K4. Your Android phone with USB debugging on, and the Android Studio fix in section 6</span>
+<p>The emulator covers most tests. A real phone is needed for camera, calls and push.</p></div>
+
+<div class="card later"><span class="chip later">Start around WP-28, needed by WP-30</span><span class="t">K5. Paid Apple Developer account (USD 99 a year), plus 2 Mac questions</span>
+<ul>
+<li>Why: without it the iPhone app runs, but cannot get push messages or ring for an incoming call on a locked iPhone. Apple sign-up can take several days.</li>
+<li>Your Mac model and macOS version, to check it can run Xcode 26 (Apple requires it for iPhone builds since 28 Apr 2026).</li>
+<li>How I work on the Mac: install Claude Code there, or you run the commands I give.</li>
+</ul></div>
+
+<div class="card later"><span class="chip later">WP-30</span><span class="t">K2. Firebase test project (free)</span>
+<p>Made with your Google account. It gives push messages on Android and iPhone. I install the tools; you sign in once.</p></div>
+
+<div class="card later"><span class="chip later">Not in this build</span><span class="t">K6 SMS sender, lawyer, accountant, hosting, domain, going live</span>
+<p>Parked by your 5 Dec word: build everything on test data first. Sign-in codes show on a log screen instead of SMS.</p></div>
+</section>
+
+<section id="s4">
+<h2>4. Already decided: no answer needed, change any time</h2>
+<p class="muted">These were questions on this morning's form. Each already has the default below. To change one, just tell me.</p>
+<div class="card def"><span class="t">How you see results</span><p>Screenshots after every work package, next to the Figma frame, plus a short demo after each phase (A website, B patient app, C doctor app).</p></div>
+<div class="card def"><span class="t">Code reviews</span><p>Alhaz and Rahul may review any PR. You merge. Their approval is not required.</p></div>
+<div class="card def"><span class="t">Pace</span><p>One work package at a time; at most 2 in parallel when they touch different files. Less for you to review at once, fewer mistakes.</p></div>
+<div class="card def"><span class="t">Spec assumptions AS-01 to AS-08 (accepted with the spec on 6 Dec)</span>
+<ul>
+<li>AS-01: caregiver and supervisor keep two-step sign-in on (they see other people's health data).</li>
+<li>AS-02: a wallet credit is never more than the money actually paid.</li>
+<li>AS-03: loyalty counts per paying account, not per family member.</li>
+<li>AS-04: perk and loyalty discounts do not stack; the better one wins.</li>
+<li>AS-05: if the token value changes, all open tokens get the new value at once.</li>
+<li>AS-06: health videos are for signed-in patients only, no comments.</li>
+<li>AS-07: the bedtime dose reminder is at 22:00; the patient may move it.</li>
+<li>AS-08: dose timing in minutes only for "before food" and "after food".</li>
+</ul></div>
+<div class="card def"><span class="t">Solved today</span><p>BIOS virtualization (you turned it on), Docker (works), and "install PostgreSQL directly on the PC" (not needed, Docker runs it).</p></div>
+</section>
+
+<section id="s5">
+<h2>5. Technologies we will use, and why</h2>
+<p class="muted">Versions checked 6 Dec 2026 against the official sources. The full list with source links is in <code>build-readiness-versions-2026-12-06.md</code>. A version changes only by a change request.</p>
+
+<h3>Server (the brain: rules, money, data)</h3>
+<div class="tech"><b>PHP 8.5 + Laravel 13</b><div class="why">You already know Laravel from the ERP and HQ, so you can read and explain the code. Largest PHP ecosystem; Laravel 13 gets security fixes until March 2028. PHP 8.5 is the newest version Laravel 13 supports.</div></div>
+<div class="tech"><b>Laravel Horizon, Reverb, Sanctum</b><div class="why">Made by the Laravel team. Horizon runs and shows background jobs (PDFs, recordings, AI, notifications). Reverb pushes live updates to the screen, such as "the doctor is ready". Sanctum gives the phone apps secure login tokens.</div></div>
+<div class="tech"><b>Pest, Larastan, Pint</b><div class="why">Pest: readable tests, especially on the money paths. Larastan: finds type mistakes before the code runs. Pint: one code style, so Alhaz, Rahul and I write alike.</div></div>
+
+<h3>Web (public site, patient web, doctor console, admin)</h3>
+<div class="tech"><b>React 19 + Inertia 3 + TypeScript 5.9 + Vite 8 + Tailwind CSS 4</b><div class="why">Laravel's official React starter kit. One Laravel app serves all four web parts with no separate API project to keep in sync. TypeScript catches mistakes while typing. Tailwind maps directly to the Figma design tokens. TypeScript 7 waits until it is tested.</div></div>
+<div class="tech"><b>Node.js 24 LTS</b><div class="why">Long-term-support version; Vite 8 needs 22.12 or newer. Already on your PC.</div></div>
+
+<h3>Data and files</h3>
+<div class="tech"><b>PostgreSQL 18.7</b><div class="why">Health and money need the strictest database: hard constraints, row-level security (a doctor sees only their own patients), exact numbers. 18.7 is mature; 19.0 is too new (we move after 19.1 or 19.2).</div></div>
+<div class="tech"><b>Valkey 9.2</b> (fallback Redis 8)<div class="why">Fast memory store for queues, cache and live updates. Open-source (BSD) copy of Redis, so there is no licence question for a commercial product.</div></div>
+<div class="tech"><b>Garage 2.6</b><div class="why">Stores files (call recordings, prescription PDFs, lab reports) using the S3 standard that every cloud speaks, so a later move to any host is only a settings change. MinIO's free edition was abandoned in Oct 2025, so we avoid it.</div></div>
+
+<h3>Calls and AI</h3>
+<div class="tech"><b>LiveKit 1.13 + Egress 1.15 (self-hosted)</b><div class="why">Video and audio calls, recorded in full on our own server (your rule: recordings stay with us). Open source, with official Flutter and web libraries.</div></div>
+<div class="tech"><b>Python 3.14 + FastAPI + livekit-agents</b><div class="why">The small AI service (silent listener, transcript, drafts for the doctor). It uses Python because LiveKit's official agent tools are in Python. It never writes to the database: Laravel stores everything and the doctor signs.</div></div>
+
+<h3>Phone apps (patient app + doctor app, Android and iPhone)</h3>
+<div class="tech"><b>Flutter 3.50 + Dart 3.14, Melos</b><div class="why">One code base for Android and iPhone. The two apps share a core package. Melos runs tests on both apps at once. Already on your PC.</div></div>
+<div class="tech"><b>Riverpod 3, go_router, dio, secure storage, local_auth</b><div class="why">Riverpod: screen state with little boilerplate, and testable without drawing screens. go_router: moves between screens. dio: talks to the server. Secure storage and local_auth: keep the login safe and unlock with PIN or fingerprint.</div></div>
+<div class="tech"><b>Firebase Messaging, livekit_client, flutter_callkit_incoming, Apple PushKit</b><div class="why">Push messages; calls inside the app; a full ringing screen for incoming calls. A locked iPhone only rings through Apple's own VoIP push, which is why the paid Apple account is needed.</div></div>
+<div class="tech"><b>Xcode 26 on your Mac</b><div class="why">Apple allows iPhone builds only from a Mac with Xcode 26 or newer.</div></div>
+
+<h3>Payments and local setup</h3>
+<div class="tech"><b>SSLCommerz API v4 (sandbox), our own small client</b><div class="why">Bangladesh's main gateway (bKash, Nagad, cards). Its official Laravel library is outdated (Laravel 5.6 to 10), so we write a small, tested client. The server confirms every payment through SSLCommerz's validation service and never trusts the browser.</div></div>
+<div class="tech"><b>Docker Desktop + Compose, Mailpit</b><div class="why">One command starts every service (database, cache, files, calls, AI, mail catcher) at the same versions as the future server. Mailpit catches test emails so none go out.</div></div>
+<div class="tech"><b>GitHub, Figma, Chrome/Playwright</b><div class="why">Private repo with one PR per work package. Figma is the design source (315 screens). Chrome and Playwright take the screenshots that are compared with Figma.</div></div>
+</section>
+
+<section id="s6">
+<h2>6. Your PC: what is ready, what is missing</h2>
+<p class="muted">Checked live on 9 Dec 2026, 12:20 to 12:45 Dhaka. PC: Ryzen 5 5600G, 32 GB RAM, 205 GB free on C (Docker lives there), 677 GB free on H.</p>
+<h3><span class="ok">Ready</span></h3>
+<ul>
+<li>CPU virtualization ON; Docker Desktop 4.102 running on WSL 2; a PostgreSQL 18.7 test container ran.</li>
+<li>Android emulator acceleration (WHPX) usable; Android Studio and Android SDK 36 installed.</li>
+<li>Flutter 3.50.2 / Dart 3.14.2, Chrome, Visual Studio Build Tools.</li>
+<li>Node 24.21, npm 11.19, pnpm, Python 3.14 + uv, Composer 2.10, Git 2.55, GitHub CLI (signed in).</li>
+</ul>
+<h3><span class="miss">Missing</span>: who installs it, and by when</h3>
+<div class="card later"><span class="chip later">You, by WP-27</span><span class="t">Android SDK command-line tools + SDK licences</span>
+<p>Flutter shows both as missing. Without them, Flutter cannot build Android apps.</p>
+<div class="how"><b>How (5 minutes):</b> Android Studio &gt; More Actions (or Settings) &gt; <b>SDK Manager</b> &gt; tab <b>SDK Tools</b> &gt; tick <b>Android SDK Command-line Tools (latest)</b> &gt; Apply. Then in your own terminal run <code>flutter doctor --android-licenses</code> and press <b>y</b> at each question. It is interactive, so it has to be you. Then tell me "android ready".</div></div>
+<div class="card later"><span class="chip later">Me, when needed</span><span class="t">Small tools I install myself (no account, nothing for you to do)</span>
+<ul>
+<li>WP-13: cloudflared, a free tunnel so the payment sandbox can reach your PC.</li>
+<li>WP-16: LiveKit CLI, optional, for testing calls.</li>
+<li>WP-27: Melos, plus an Android emulator image (Pixel, with Google Play).</li>
+<li>WP-30: Firebase CLI + FlutterFire CLI (you sign in once with your Google account).</li>
+</ul></div>
+<div class="card later"><span class="chip later">No longer needed</span><span class="t">PHP 8.5 on Windows, PostgreSQL installed on Windows</span>
+<p>Both run inside Docker now (D-21, D-17), so there is less to install and keep updated.</p></div>
+<div class="card later"><span class="chip later">Cannot check from here</span><span class="t">Your Mac</span>
+<p>Xcode 26+, Flutter 3.50.2, and Claude Code if I should work there. Asked before WP-30 (section 3, K5).</p></div>
+</section>
+
+<section id="s7">
+<h2>7. Accounts</h2>
+<ul>
+<li><span class="ok">Have:</span> GitHub (private repo; Alhaz has write access), Figma (design file ZwupI8SFRsgTUa8nXdtSSp).</li>
+<li><span class="miss">You create later:</span> SSLCommerz sandbox (WP-13), AI vendor key (after WP-20), Firebase test project (WP-30), Apple Developer USD 99/year (start around WP-28).</li>
+<li><b>Not needed:</b> Docker Hub (free pulls without an account are enough; only if downloads get limited), ngrok (cloudflared needs no account), Google Play / App Store publishing (parked, no going live in this build).</li>
+<li>Rule: Claude never creates accounts or types passwords or keys. You create them and put the secrets into <code>.env</code> yourself.</li>
+</ul>
+</section>
+
+<section id="s8">
+<h2>8. Laragon: can you stop it?</h2>
+<ul>
+<li><b>This project does not need Laragon at all.</b> Everything runs in Docker, and we use our own ports (such as 55432), so Laragon running or stopped never affects it.</li>
+<li><b>Stopping it is safe:</b> Laragon &gt; <b>Stop All</b>, and in Preferences untick start with Windows. It frees memory: right now it runs Apache, Nginx, MySQL, PostgreSQL, MongoDB, Redis, Memcached and Mailpit together.</li>
+<li><b>Do not uninstall it or delete <code>C:\laragon</code>.</b> It holds your local databases <code>hq</code>, <code>hq_test</code> (+5 copies), <code>erp_db</code> and <code>bdgso</code>, plus MySQL data. The <code>php</code> that Windows and Composer use for your other projects also lives in its folder (PHP 8.4.12). Stopped, all of that stays on disk and starts again in one click when you need HQ or ERP locally.</li>
+</ul>
+</section>
+
+</main></div>
+</body></html>
