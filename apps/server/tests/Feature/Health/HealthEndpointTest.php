@@ -220,3 +220,89 @@ it('really reads the cache through a serializing store instead of re-running the
 
     expect($counter->runs)->toBe(1);
 });
+
+/**
+ * Cache (Valkey) down: every cache call throws, including the rate limiter's.
+ */
+function breakTheCache(): void
+{
+    Cache::extend('broken', fn () => Cache::repository(new class implements Illuminate\Contracts\Cache\Store
+    {
+        public function get($key): mixed
+        {
+            throw new RuntimeException('cache down');
+        }
+
+        public function many(array $keys): array
+        {
+            throw new RuntimeException('cache down');
+        }
+
+        public function put($key, $value, $seconds): bool
+        {
+            throw new RuntimeException('cache down');
+        }
+
+        public function putMany(array $values, $seconds): bool
+        {
+            throw new RuntimeException('cache down');
+        }
+
+        public function increment($key, $value = 1): int|bool
+        {
+            throw new RuntimeException('cache down');
+        }
+
+        public function decrement($key, $value = 1): int|bool
+        {
+            throw new RuntimeException('cache down');
+        }
+
+        public function forever($key, $value): bool
+        {
+            throw new RuntimeException('cache down');
+        }
+
+        public function forget($key): bool
+        {
+            throw new RuntimeException('cache down');
+        }
+
+        public function flush(): bool
+        {
+            throw new RuntimeException('cache down');
+        }
+
+        public function touch($key, $seconds): bool
+        {
+            throw new RuntimeException('cache down');
+        }
+
+        public function getPrefix(): string
+        {
+            return '';
+        }
+    }));
+    config([
+        'cache.stores.broken' => ['driver' => 'broken'],
+        'cache.default' => 'broken',
+        'cache.limiter' => 'broken',
+    ]);
+    app()->forgetInstance(Illuminate\Cache\RateLimiter::class);
+    RateLimiter::clearResolvedInstance(Illuminate\Cache\RateLimiter::class);
+}
+
+it('answers 503 naming the cache, not 500, when the cache is down', function () {
+    // Verifier round 3, 9 Dec: the rate limiter threw before any check ran.
+    useFakeChecks(['database' => true, 'cache' => false]);
+    config(['health.token' => 'right-token']);
+    breakTheCache();
+
+    $this->getJson('/api/v1/health', ['X-Health-Token' => 'right-token'])
+        ->assertStatus(503)
+        ->assertJsonPath('checks.database.status', 'ok')
+        ->assertJsonPath('checks.cache.status', 'fail');
+    $this->getJson('/api/v1/health', ['X-Health-Token' => 'wrong-token'])->assertNotFound();
+    $this->getJson('/api/v1/health')->assertNotFound();
+});
+
