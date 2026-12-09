@@ -2,7 +2,7 @@
 
 - Change folder: `sdlc/0001-health-app-build/` · Stage: 3a Build readiness (once per product, before the first plan.md) · Owner: Joy
 - Reads: requirements.md (accepted 5 Dec 2026, CR-01..CR-14 to 6 Dec), intent.md (accepted 5 Dec 2026, CR-13 note 6 Dec), spec.md (accepted 6 Dec 2026, 14:25 Dhaka)
-- Status: draft (6 Dec 2026), waiting for "accept build readiness"
+- Status: accepted (9 Dec 2026, 12:47 Dhaka, Joy). Updated 9 Dec before the gate: D-17 Docker, D-21 server in Docker, environment recheck
 
 ## 1. Read-back (understanding check)
 
@@ -192,4 +192,4 @@ Things only Joy can do (Claude never types secrets or creates accounts):
 | K6 | SMS sender | not needed now | codes show in the log screen |
 
 ## Gate
-- [ ] Accepted by Joy on <date>. His words: "<...>"
+- [x] Accepted by Joy on 9 Dec 2026, 12:47 Dhaka (chat). His words: "accept build readiness and others all accept plan". Read as: build readiness accepted, D-03 and D-21 confirmed, and every default on ANSWERS-TECH-TOOLS-2026-12-09.html section 4 accepted (results cadence, reviews optional, pace, AS-01..AS-08). Not read as an advance "accept plan" for plans not yet written: SDLC rule 1, each plan-WP-NN.md still gets its own "accept plan".
