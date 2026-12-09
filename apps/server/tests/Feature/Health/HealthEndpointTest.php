@@ -7,6 +7,7 @@ use App\Core\Health\HealthReport;
 use Illuminate\Contracts\Cache\Store;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
 
 function fakeCheck(string $name, bool $passes): HealthCheck
 {
@@ -57,7 +58,7 @@ it('answers 200 with every check ok when all pass', function (string $url) {
         ->assertJsonPath('checks.database.status', 'ok')
         ->assertJsonPath('checks.cache.status', 'ok')
         ->assertJsonStructure(['status', 'checks' => ['database' => ['status', 'ms']], 'version']);
-})->with(['/health', '/api/v1/health']);
+})->with(['/api/v1/health']);
 
 it('answers 503 and marks only the failing check', function () {
     useFakeChecks(['database' => true, 'storage' => false, 'mail' => true]);
@@ -305,4 +306,27 @@ it('answers 503 naming the cache, not 500, when the cache is down', function () 
         ->assertJsonPath('checks.cache.status', 'fail');
     $this->getJson('/api/v1/health', ['X-Health-Token' => 'wrong-token'])->assertNotFound();
     $this->getJson('/api/v1/health')->assertNotFound();
+});
+
+it('has one health route, outside the web group so a session store outage cannot break it', function () {
+    // Verifier round 4, 9 Dec: web /health died with the Valkey session before any health code ran.
+    useFakeChecks(['database' => true]);
+    config(['health.token' => 'right-token']);
+
+    expect(Route::has('api.health'))->toBeTrue()
+        ->and(Route::has('health'))->toBeFalse();
+    $this->getJson('/health', ['X-Health-Token' => 'right-token'])->assertNotFound();
+});
+
+it('keeps limiting wrong tokens while the cache is down', function () {
+    // Security review, 9 Dec: the counts lived in Valkey, so guessing went unlimited during an outage.
+    useFakeChecks(['database' => true, 'cache' => false]);
+    config(['health.token' => 'right-token', 'health.failed_tokens_per_minute' => 3]);
+    breakTheCache();
+
+    foreach (range(1, 3) as $ignored) {
+        $this->getJson('/api/v1/health', ['X-Health-Token' => 'wrong-token'])->assertNotFound();
+    }
+
+    $this->getJson('/api/v1/health', ['X-Health-Token' => 'right-token'])->assertNotFound();
 });
