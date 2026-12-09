@@ -24,7 +24,7 @@ Apps: patient app and a SEPARATE doctor app (DR-16), each for Android and iPhone
 | Operations staff | Azmion support | complaints, support chat, recording requests, doctor approval (if granted) |
 | Finance staff | Azmion finance | reconciliation, refunds, doctor payouts, reports |
 | Content editor | Azmion marketing | website CMS, blog, message templates (never patient data) |
-| Medical lead | Dr. Newton or named doctor | medicine rule data, danger-sign list, AI rule text, quality review |
+| Medical lead | a named doctor, appointed later (none needed now, CR-02); until then Admin holds this role on sample data | medicine rule data, danger-sign list, AI rule text, quality review |
 | Admin (super) | Joy / named admin | everything incl. roles, settings, AI settings, brand |
 | Approver (read) | management (Dr. Moin) | dashboards and reports, read only |
 
@@ -39,7 +39,7 @@ Priority: M = Must for this build, S = Should, C = Could (built behind a switch,
 | FR-FND-01 | have one role-and-permission model used by every app and API | M | F106 | a role without a permission gets 403 on API and UI for 10 sampled actions |
 | FR-FND-02 | write an audit log entry for every create/change/delete of health, money, consent and role data (who, when, what, before/after) | M | F131 | each sampled action appears in the audit log with before/after |
 | FR-FND-03 | encrypt data in transit (HTTPS/WSS/SRTP) and sensitive fields and files at rest | M | F129 | packet capture shows no plain text; DB column holds ciphertext |
-| FR-FND-04 | turn two-step login ON by default for every user of every role; a user may turn it off for their own account (setting "roles that may turn it off", default = all roles, JR mm01); turning off and on is logged | M | F130, JR mm01 | a new user of each role gets the second step; turning it off needs the current second step and leaves an audit row |
+| FR-FND-04 | turn two-step login ON by default for every user of every role; only patients, family adults, doctors and duty doctors may turn it off for their own account (setting "roles that may turn it off", default = those four, CR-05); every other staff role keeps it on; turning off and on is logged; a new device still asks the PIN (FR-ACC-13) | M | F130, JR mm01, CR-05 | a new user of each role gets the second step; a patient or doctor can turn it off only with the current second step and leaves an audit row; a supervisor, admin or finance user finds no off switch |
 | FR-FND-05 | rate-limit logins, OTP sends, forms and public APIs | M | F137 | the 6th OTP request in the window is refused with a clear message |
 | FR-FND-06 | back up the database and files on a schedule and prove a restore | M | F135 | restore of last backup into a scratch DB matches row counts |
 | FR-FND-07 | monitor uptime of web, API, call server and AI service | S | F136 | stopping a service raises an alert within 5 minutes |
@@ -66,12 +66,13 @@ Priority: M = Must for this build, S = Should, C = Could (built behind a switch,
 | FR-ACC-09 | switch every screen between Bangla and English | M | F7 | all strings come from translation files; no missing key |
 | FR-ACC-10 | give privacy controls: who sees what in family and with doctors | M | F8 | a hidden item is not visible to the linked adult |
 | FR-ACC-11 | give data rights: download my data, ask for correction, ask for deletion (tracked to closure) | M | F9 | export file holds the patient's records; request reaches ops queue |
-| FR-ACC-12 | lock the app with a PIN or fingerprint | M | A1 | app opened from background asks for PIN |
+| FR-ACC-12 | lock the patient app AND the doctor app with a PIN or fingerprint / face (same account PIN, CR-03) | M | A1, CR-03 | either app opened from background asks for PIN or biometric |
 | FR-ACC-13 | list the devices logged in; a new device needs code + PIN | M | A2 | second phone login shows on the list; can be logged out |
 | FR-ACC-14 | move an account safely to a new phone number | M | A3 | change needs codes on old or support check, logged |
 | FR-ACC-15 | log every consent given or withdrawn | M | F132 | consent history shows each change with time and version |
 | FR-ACC-16 | let a family group hold several adults, each with their OWN login, who all manage the family's dependant profiles (max members per family = setting); several family accounts may be logged in on one phone with a quick account switch | M | F3, JR mm01 | 2 adults of one family both book for the same child; switching accounts on one phone asks the app lock, not a new sign-up |
 | FR-ACC-17 | show a profile completeness percentage from the fields filled; under 100% shows a "complete your profile" prompt | S | JR DR-04 | filling the missing fields moves the bar to 100% and the prompt goes |
+| FR-ACC-18 | let a patient (or the family adult for a dependant) withdraw AI listening alone, as its own consent purpose per person, and keep using the service; the doctor then works without AI for that person; D1 stays (consent at registration, no per-call prompt) | M | JQ-04, CR-07 | after withdrawal the next consult runs with no transcript or AI draft and the consent history shows the change |
 
 ### M03 Doctors and schedules
 | ID | The system shall | Pri | Source | Acceptance |
@@ -114,7 +115,7 @@ Priority: M = Must for this build, S = Should, C = Could (built behind a switch,
 | FR-CALL-06 | share and view documents during the call | M | F35 | uploaded file opens for both |
 | FR-CALL-07 | text chat during the call, saved to the consult | M | F36 | chat lines saved |
 | FR-CALL-08 | let invited people join only as registered users with a code (no link guests) | M | F37, P3 | link without login is refused |
-| FR-CALL-09 | record the FULL call, start to end, securely on our own server (encrypted, separate audio/video tracks per person; default mode = audio + video, mode per speciality setting); patient replay 7 days, stream only; admin / operations may review any recording for service and call quality, every view logged with a reason (DR-23) | M | F38, ans E1, P8, JR mm05 | recording plays; download blocked; day 8 patient replay refused; an admin quality view leaves a log row with the reason |
+| FR-CALL-09 | record the FULL call, start to end, securely on our own server (encrypted, separate audio/video tracks per person); default mode = audio + video for every speciality and consult type; admin may change the mode for any speciality or consult type (setting, no preset exceptions, CR-10); patient replay 7 days, stream only; admin / operations may review any recording for service and call quality, every view logged with a reason (DR-23) | M | F38, ans E1, P8, JR mm05, CR-10 | recording plays; download blocked; day 8 patient replay refused; an admin quality view leaves a log row with the reason; changing one speciality to audio only records audio only for its next consult |
 | FR-CALL-10 | measure call quality (bitrate, drops) per consult | S | F39 | quality line stored per consult |
 | FR-CALL-11 | show an in-call checklist to the doctor: say name and degree, confirm patient age and identity, adult present for a child | M | A13 | consult cannot close until checklist done |
 | FR-CALL-12 | show the AI/recording indicator only when the indicator switch is on (default off) | M | F50, D1 | switch on shows indicator; off hides it |
@@ -135,7 +136,7 @@ Priority: M = Must for this build, S = Should, C = Could (built behind a switch,
 | FR-RX-11 | schedule follow-ups from the prescription | M | F62 | follow-up booking created |
 | FR-RX-12 | allow a free report follow-up window after a consult (days = setting) | M | F63, P14 | report upload in window reaches the doctor free |
 | FR-RX-13 | let the patient choose any pharmacy and consent before a prescription is sent to one | M | BMDC 5.7.5, ans I1 | sending needs a consent tap |
-| FR-RX-14 | keep the prescription flexible and light for busy doctors: only the legal minimum is required (diagnosis, medicines; FR-RX-02/07), everything else optional; the PDF is a clean, well-organised, light design on A4 by default (paper size = setting) and prints only the sections that have content | M | JR mm06 | a prescription with only diagnosis + 1 medicine signs and prints on one A4 page with no empty sections |
+| FR-RX-14 | keep the prescription flexible and light for busy doctors: only the legal minimum is required (diagnosis, medicines; FR-RX-02/07), everything else optional; the PDF is a clean, well-organised, light design on A4 by default (paper size = setting) and prints only the sections that have content; under each medicine line a row of simple timing pictograms (medicine, clock, meal) shows when to take it, e.g. "30 min before food", drawn print-safe in black and white (CR-14) | M | JR mm06, CR-14 | a prescription with only diagnosis + 1 medicine signs and prints on one A4 page with no empty sections; a "30 min before food" line prints the medicine, clock and meal pictograms under it |
 
 ### M07 Health record vault
 | ID | The system shall | Pri | Source | Acceptance |
@@ -156,13 +157,15 @@ Priority: M = Must for this build, S = Should, C = Could (built behind a switch,
 | FR-PAY-01 | take payment through SSLCommerz sandbox (cards, bKash, Nagad inside it) | M | F86, ans G6, K1 | sandbox payment confirms the booking |
 | FR-PAY-02 | support both money models by setting: platform collects and pays doctors, or doctor fee passed through | M | F91, ans G1, P12 | switching the setting changes the ledger lines |
 | FR-PAY-03 | refund automatically when the rules say so, to the original method by default | M | F88 | doctor no-show triggers a sandbox refund |
-| FR-PAY-04 | keep a wallet / credit balance | S | F89 | credit used at checkout |
+| FR-PAY-04 | keep a wallet / credit balance in whole taka; refunds of fee differences land here; usable at checkout (CR-08) | M | F89, CR-08 | credit used at checkout; a fee-difference refund shows in the wallet ledger |
 | FR-PAY-05 | issue invoices and receipts | M | F90 | PDF receipt per payment |
 | FR-PAY-06 | reconcile gateway reports against payments | M | F112 | mismatch shows in a queue |
 | FR-PAY-07 | calculate and record doctor payouts | M | F113, F103 | payout run lists each doctor's amount |
 | FR-PAY-08 | store all money as integer WHOLE TAKA with a ledger (no poisha, no floats); every fee, percentage or split is rounded to whole taka by one shared rule (half up), so totals always add up | M | NFR rule, JR s4 | ledger sums match payments to the taka; a 7.5% fee on BDT 499 is stored as BDT 37 |
 | FR-PAY-09 | direct bKash / Nagad gateways | C | F87 | built behind a switch on their sandbox if available |
 | FR-PAY-10 | let a doctor withdraw earnings only when the available balance reaches the minimum withdrawal amount (setting), like a freelance marketplace | M | JR mm08 | a withdrawal below the minimum is refused with the amount still needed; at or above it the request reaches finance |
+| FR-PAY-11 | settle a fee difference when a consult is passed to a doctor with a higher fee: the patient sees the new doctor and the new fee first; the difference is taken from the wallet first, then paid now, or else recorded as a due; an open due is added to the patient's next booking and must be paid with it (ASSUMPTION: the patient agrees on screen before a higher-fee pass becomes final; declining keeps the original doctor's cancel / reschedule path) | M | JQ-11, CR-08 | higher-fee pass with enough wallet takes it from the wallet; with no wallet and no payment it records a due; the next booking's total shows the due and cannot confirm without it |
+| FR-PAY-12 | run reward tokens across the whole service on one token ledger (shared with FR-BNC-06): token value is a setting (default 120 tokens = 1 taka); admin sets earn rules by payment amount, doctor, consult type, service and transaction type; admin sets usage-based discount tiers (for example by spend or paid consults in a period) so frequent patients get a discount, like ride-hailing loyalty; at redeem the amount rounds DOWN to whole taka and only the tokens needed are spent | M | JQ-12, CR-09 | a paid consult earns tokens by the rule; 250 tokens at 120 = 1 taka redeem BDT 2 and spend 240; reaching a tier applies its discount on the next booking; the token ledger balances |
 
 ### M09 Notifications, trust and support
 | ID | The system shall | Pri | Source | Acceptance |
@@ -187,7 +190,7 @@ Priority: M = Must for this build, S = Should, C = Could (built behind a switch,
 | FR-DPT-06 | show the doctor's own performance (consults, times, ratings if on) | S | F104 | numbers match the data |
 | FR-DPT-07 | answer doctor-reviewed chats in an inbox | M | F101, F70 | chat answered in doctor's name |
 | FR-DPT-08 | work in a phone browser for queue, chat and signing (the doctor app FR-WEB-08 is the main phone route) | M | A18, P16 | all three done on a phone screen |
-| FR-DPT-09 | let a doctor in an emergency cancel, pass to another available doctor, or reschedule a booked consult (with a reason); the patient gets a notification at once and a customer-care call task is created to phone the patient | M | JR mm10 | each of the 3 actions notifies the patient and puts a call task in the support queue; a passed consult appears in the new doctor's queue |
+| FR-DPT-09 | let a doctor in an emergency cancel, pass to another available doctor, or reschedule a booked consult (with a reason); the patient gets a notification at once and a customer-care call task is created to phone the patient; on a pass the fee difference follows FR-PAY-11 (lower fee = difference into the wallet; higher fee = the patient pays it) (CR-08) | M | JR mm10, CR-08 | each of the 3 actions notifies the patient and puts a call task in the support queue; a passed consult appears in the new doctor's queue; a pass to a cheaper doctor puts the difference in the wallet |
 
 ### M11 Admin and settings
 | ID | The system shall | Pri | Source | Acceptance |
@@ -200,7 +203,7 @@ Priority: M = Must for this build, S = Should, C = Could (built behind a switch,
 | FR-ADM-06 | run quality review of sampled consults (medical lead) | S | F118 | reviewer score stored |
 | FR-ADM-07 | edit website pages and blog (CMS) | M | F119, F126 | page change visible on the site |
 | FR-ADM-08 | report and export (CSV/XLSX) on consults, money, doctors, complaints | M | F122 | export matches screen totals |
-| FR-ADM-09 | set brand: product name, logo, colours (name = setting, working "BioHealth") | M | F123, P21 | name change shows in apps, PDF, site |
+| FR-ADM-09 | set brand from settings: product name (default "BioHealth"), Bangla display name (empty = "BioHealth" is shown in Bangla screens too), logo, and colours as design tokens; every app, the website, consoles and PDFs read them at run time, so one change shows everywhere without a new release (CR-12) | M | F123, P21, CR-12 | changing the primary colour or the name in settings changes the apps, site and PDF on next load; Bangla screens show "BioHealth" until a Bangla name is set |
 | FR-ADM-10 | keep a clinical incident log: report, investigate, close | M | A6 | incident moves through statuses |
 
 ### M12 The two AIs (fake AI first, then a test vendor; test data only)
@@ -217,7 +220,7 @@ Priority: M = Must for this build, S = Should, C = Could (built behind a switch,
 | FR-AIP-01 | answer general health information as a chat, labelled AI | M | F64, D2 | answer carries the AI label |
 | FR-AIP-02 | help find the right type of doctor by open criteria (never "better doctor" opinions) | M | F65, D2 | finder returns doctors by criteria |
 | FR-AIP-03 | read back the patient's own report values with the report's range, behind a switch default OFF | S | F66, ans D3, P9 | switch off = refused politely |
-| FR-AIP-04 | explain a medicine the patient already has; never start, stop or change a dose | M | F67, ans D4 | dose-change question is refused with a doctor link |
+| FR-AIP-04 | explain in general what a medicine on the patient's own prescription is for, as a helpful guide, and set dose-time alarms / reminders from that prescription; never start, stop or change a dose (his D4 words); switch default ON in this test build (CR-06; adviser check C-13 before real patients) | M | F67, ans D4, CR-06 | a "what is this medicine for" question gets a general answer with the AI label; a dose-change question is refused with a doctor link; a reminder is set from the prescription |
 | FR-AIP-05 | sort every chat into normal / beyond normal / danger; danger shows the emergency screen FIRST | M | D2, F68 | seeded danger phrase triggers the emergency screen |
 | FR-AIP-06 | send a chat to a duty doctor in one tap; the doctor replies in own name | M | F69, F70, BMDC 7.4 | reply shows doctor name + BMDC no. |
 | FR-AIP-07 | have one on/off switch per AI capability, defaults per P9 | M | F121, P9 | each switch tested on and off |
@@ -243,8 +246,18 @@ Priority: M = Must for this build, S = Should, C = Could (built behind a switch,
 | FR-BNC-02 | apply perk tiers (settings) | M | F82 | tier discount applies at checkout |
 | FR-BNC-03 | keep data one way: perks flow in, health data never flows out | M | F83 | no API returns health data to the shop side |
 | FR-BNC-04 | run coupons and promo codes | M | F84 | coupon applies within its rules |
-| FR-BNC-05 | run invite rewards | S | F85 | invited sign-up credits the inviter |
-| FR-BNC-06 | sort customers into customer types (setting) and give reward tokens on purchases, kept in a token ledger and usable on later purchases (earn rate, value, expiry = settings) | M | JR mm14 | a sandbox purchase adds tokens; the next checkout can spend them; the token ledger balances |
+| FR-BNC-05 | run invite rewards: the inviter is rewarded only after the invited friend's first paid purchase (CR-04) | S | F85, CR-04 | a sign-up alone credits nothing; the friend's first paid sandbox purchase credits the inviter once |
+| FR-BNC-06 | sort customers into customer types (setting) and give reward tokens on shop purchases, kept in the one token ledger of FR-PAY-12 and usable on later purchases (earn rule, token value, expiry = settings) | M | JR mm14, CR-09 | a sandbox purchase adds tokens; the next checkout can spend them; the token ledger balances |
+
+### M16 Health videos (CR-11)
+| ID | The system shall | Pri | Source | Acceptance |
+|---|---|---|---|---|
+| FR-EDU-01 | give patients a Health videos area (patient app and patient web): general videos about health, life and lifestyle, by topic and language, streamed, with a low-data option | M | CR-11 | a patient browses by topic and plays a video; low-data mode plays the smaller version |
+| FR-EDU-02 | let a doctor publish own health videos from the doctor app or console (title, topic, language, cover image) | M | CR-11 | a doctor upload appears in the admin review list |
+| FR-EDU-03 | let admin publish videos from the admin panel and review doctor videos before patients see them (ASSUMPTION: doctor videos need admin approval, like reviews FR-NTF-06) | M | CR-11 | an unapproved doctor video is not visible to patients; approval publishes it; admin's own upload publishes at once |
+| FR-EDU-04 | show the publisher on every video (doctor name + BMDC no., or the company) and the line "general information, not personal medical advice" | M | CR-11, BMDC 7.4 | each video page shows publisher and the line |
+| FR-EDU-05 | let admin unpublish a video and let patients report one; reports reach admin | S | CR-11 | a report shows in the admin queue; unpublished video disappears for patients |
+| FR-EDU-06 | store videos on our own storage with size and length limits (settings), make a smaller low-data version, stream only | S | CR-11 | an upload over the limit is refused with the limit shown |
 
 ### M15 Website and apps
 | ID | The system shall | Pri | Source | Acceptance |
@@ -308,7 +321,7 @@ Sensitive marks: every clinical entity, recordings, transcripts, consents. Reten
 | Bionic shop | perks | sample shop data only | perks skipped, checkout works |
 
 ## 8. Settings catalogue (admin, no code; every change logged)
-Product name, logo, colours · languages and default digits · coverage areas · specialities · consult types and fees per speciality · platform fee % · payment model (a/b) · refund rules · no-show rules · slot hold time after a doctor drop · reschedule/cancel windows · reminder times · follow-up window days · recording mode per speciality · retention per data type · patient replay days · upload size/types · OTP limits · AI switches per capability + vendor · AI indicator switch · ratings switch · danger-sign list (medical lead) · medicine rule data (medical lead) · helplines · nearest hospitals per upazila · perk tiers · coupons · invite reward · packages and plans · shift rates · payout schedule · message templates · session timeout · low-data defaults · roles that may turn off two-step login · max members per family · own-account age (16) · upload compression target · prescription paper size (A4) · doctor minimum withdrawal amount · customer types · token earn rate, value and expiry · consent texts and versions.
+Product name, Bangla display name, logo, colour tokens (CR-12) · roles that may turn off two-step (CR-05) · token value, earn rules, usage discount tiers (CR-09) · dues on fee difference (CR-08) · recording mode per speciality and consult type (CR-10) · health video limits and approval (CR-11) · languages and default digits · coverage areas · specialities · consult types and fees per speciality · platform fee % · payment model (a/b) · refund rules · no-show rules · slot hold time after a doctor drop · reschedule/cancel windows · reminder times · follow-up window days · retention per data type · patient replay days · upload size/types · OTP limits · AI switches per capability + vendor · AI indicator switch · ratings switch · danger-sign list (medical lead) · medicine rule data (medical lead) · helplines · nearest hospitals per upazila · perk tiers · coupons · invite reward · packages and plans · shift rates · payout schedule · message templates · session timeout · low-data defaults · max members per family · own-account age (16) · upload compression target · prescription paper size (A4) · doctor minimum withdrawal amount · customer types · token expiry · consent texts and versions.
 
 ## 9. Test data
 20 sample doctors across 8 specialities with "Sample" BMDC numbers, some expiring; 50 patients with families (children, linked adults, a caregiver); a duty roster for a week; 200 sample medicines with O / A / B-1 / B-2 / blocked tags; a sample danger-sign list; sample reports with normal and critical values; 2 partner labs, 2 pharmacies, 1 nursing partner, 2 clinics; sample packages and plans; a sample Bionic customer list with tiers; Barguna upazilas with sample hospitals and helplines; sample prices in every setting; acted call scripts in Bangla for AI tests; one ready test login per role, all 15 roles (FR-FND-15, his gate note); families with 2 and 3 adults sharing one phone; a doctor balance just under and just over the minimum withdrawal; large sample photos and PDFs for the compression test.
@@ -358,9 +371,22 @@ Read as (Joy corrects at the intent review if wrong): his note on "FR-FND-12" is
 | CR | Date | Change | Asked by / OK | Affects |
 |---|---|---|---|---|
 | CR-01 | 5 Dec 2026 | Build iPhone (iOS) versions of BOTH apps now, not later: a Mac and an iPhone are available; patient app first, then doctor app | Joy, intent review form 14:47 (his words: "I wanna build for Android + IOS both. i have both device no problem") | section 1, FR-WEB-05, FR-WEB-08, NFR-06 |
+| CR-02 | 5 Dec 2026 | No named medical lead now (Dr. Newton dropped from the project for now); the role stays in the system, Admin holds it on sample data | Joy, chat 5 Dec ("no need dr. newton now") | section 2 roles |
+| CR-03 | 6 Dec 2026 | The doctor app gets the same app lock as the patient app (PIN or biometric, same account PIN); screens DA-53, DA-54 | Joy, spec review JQ-05 (recommended) | FR-ACC-12 |
+| CR-04 | 6 Dec 2026 | Invite reward paid only after the friend's first paid purchase, not at sign-up | Joy, spec review JQ-06 (recommended) | FR-BNC-05 |
+| CR-05 | 6 Dec 2026 | Two-step: only patients, family adults, doctors and duty doctors may turn it off; all other staff keep it on | Joy, spec review JQ-01 CHANGED (his words: "doctors and patients can do turn off, others are not, cause their roles if too important") | FR-FND-04 |
+| CR-06 | 6 Dec 2026 | Medicine explainer ships ON (test build) within his D4 limits: general purpose of a medicine on the own prescription + dose reminders, never a dose change | Joy, spec review JQ-03 CHANGED ("as i said" = his 3 Dec answer D4) | FR-AIP-04 |
+| CR-07 | 6 Dec 2026 | A patient may withdraw AI listening alone and keep the service; D1 unchanged | Joy, spec review JQ-04 (recommended) | FR-ACC-18 (new) |
+| CR-08 | 6 Dec 2026 | Pass to another doctor: lower fee = difference into the app wallet; higher fee = patient pays (wallet first, then pay now, else a due added to the next booking) | Joy, spec review JQ-11 CHANGED (his words: "lower fee differences refunds in app wallet, if higher patient must pay it, or with will dedcut from wallet, or show dues, next book patient must pay with that amount") | FR-DPT-09, FR-PAY-04 (now Must), FR-PAY-11 (new) |
+| CR-09 | 6 Dec 2026 | Reward tokens across the whole service: value set by admin (default 120 tokens = 1 taka), earn rules by payment, doctor, type and transaction, usage-based discount tiers like ride-hailing apps; redeem rounds down to whole taka | Joy, spec review JQ-12 CHANGED (his words: "we default set 120 token = 1 taka ... how much he taking our service based on that we make discount for that patient, like Uber") | FR-PAY-12 (new), FR-BNC-06 |
+| CR-10 | 6 Dec 2026 | Video recording is the default for every speciality; admin can change the mode for any type; no audio-only presets | Joy, spec review JQ-13 CHANGED ("Keep video as the default. admin can change it for any type.") | FR-CALL-09 |
+| CR-11 | 6 Dec 2026 | NEW module Health videos: patients watch general health and lifestyle videos; doctors publish their own; admin publishes from the admin panel | Joy, spec review overview note | M16 FR-EDU-01..06 (new) |
+| CR-12 | 6 Dec 2026 | Brand fully from settings (name, colours, logo change everywhere at once); the name shows "BioHealth" in Bangla screens too until admin sets a Bangla name | Joy, spec review Figma pages 02 + 04 notes | FR-ADM-09 |
+| CR-13 | 6 Dec 2026 | Build order: website first, then the patient app, then the doctor app (replaces "patient app first" in CR-01 and intent) | Joy, spec review Figma page 06 note ("we will first complete, website then app") | build order in build-readiness, CR-01 |
+| CR-14 | 6 Dec 2026 | Prescription: timing pictograms (medicine, clock, meal) under each medicine line, print-safe | Joy, spec review Figma page 09 note | FR-RX-14 |
 
 ## Traceability check
-Features F1-F144: every number appears in a Source column above. Audit-added A1-A18: every number appears. Checked by script `build/check_requirements_trace.py`: FR 165, BR 14, DR 25, NFR 12. Features covered 144 of 144 (missing none); audit-added covered 18 of 18 (missing none); duplicate ids: none.
+Features F1-F144: every number appears in a Source column above. Audit-added A1-A18: every number appears. Checked by script `build/check_requirements_trace.py`: FR 174, BR 14, DR 25, NFR 12. Features covered 144 of 144 (missing none); audit-added covered 18 of 18 (missing none); duplicate ids: none.
 
 ## Gate
 - [x] Accepted by Joy on 5 Dec 2026 (form saved 14:07 Dhaka). His words: gate decision "Accept with the changes I wrote" + "also i am building so must i have all the roles in default." Changes applied in section 12a (FR-FND-15 covers the roles note). Later changes = CR-NN in section 12.

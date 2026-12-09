@@ -53,3 +53,6 @@ Deployment and hosting, the Bangladesh server, real doctors and patients, licenc
 ## Gate
 - [x] Accepted by Joy on 5 Dec 2026 (form saved 14:47 Dhaka). His words: gate decision "Accept with the changes I wrote"; notes applied above (Android + iOS both, patient app first, all work by Claude, his GitHub account, Alhaz collaborator, sync first, deployment by the team).
 - [ ] Management OK: not needed for this intent (question 2 = default); Dr. Moin sees the spec.
+
+## Changed after acceptance
+- 6 Dec 2026, CR-13 (spec review, Figma page 06 note: "we will first complete, website then app"): build order is now website first, then the patient app, then the doctor app. Replaces "patient app first" above. Record: requirements.md section 12.
