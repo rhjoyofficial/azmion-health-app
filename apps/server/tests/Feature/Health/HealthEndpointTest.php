@@ -40,7 +40,11 @@ function useFakeChecks(array $checks): void
     app()->instance(HealthReport::class, new HealthReport($fakes));
 }
 
-beforeEach(fn () => RateLimiter::clear('health'));
+beforeEach(function () {
+    foreach (['health', 'health:ok:127.0.0.1', 'health:fail:127.0.0.1'] as $key) {
+        RateLimiter::clear($key);
+    }
+});
 
 it('answers 200 with every check ok when all pass', function (string $url) {
     useFakeChecks(['database' => true, 'cache' => true]);
@@ -156,3 +160,64 @@ it('answers a repeat call from the cache through a store that serializes, like V
         ->assertJsonPath('checks.database.status', 'ok')
         ->assertJsonPath('checks.storage.status', 'fail');
 });
+
+it('does not let callers without a token use up the token holder\'s allowance', function () {
+    // Verifier, 9 Dec: a no-token burst made the next right-token call answer 429.
+    useFakeChecks(['database' => true]);
+    config(['health.token' => 'right-token', 'health.rate_limit_per_minute' => 3]);
+
+    foreach (range(1, 5) as $ignored) {
+        $this->getJson('/api/v1/health')->assertNotFound();
+    }
+
+    $this->getJson('/api/v1/health', ['X-Health-Token' => 'right-token'])->assertOk();
+});
+
+it('stops token guessing: after too many wrong tokens even the right one gets 404 for a minute', function () {
+    // Security review, 9 Dec: wrong-token attempts must be limited, without revealing the route.
+    useFakeChecks(['database' => true]);
+    config(['health.token' => 'right-token', 'health.failed_tokens_per_minute' => 3]);
+
+    foreach (range(1, 3) as $ignored) {
+        $this->getJson('/api/v1/health', ['X-Health-Token' => 'wrong-token'])->assertNotFound();
+    }
+
+    $this->getJson('/api/v1/health', ['X-Health-Token' => 'right-token'])->assertNotFound();
+});
+
+it('limits callers with the right token too', function () {
+    useFakeChecks(['database' => true]);
+    config(['health.token' => 'right-token', 'health.rate_limit_per_minute' => 2]);
+    $headers = ['X-Health-Token' => 'right-token'];
+
+    $this->getJson('/api/v1/health', $headers)->assertOk();
+    $this->getJson('/api/v1/health', $headers)->assertOk();
+    $this->getJson('/api/v1/health', $headers)->assertStatus(429)->assertHeader('Retry-After');
+});
+
+it('really reads the cache through a serializing store instead of re-running the checks', function () {
+    // Verifier nit, 9 Dec: a 503 twice would also pass if every cache read failed silently.
+    config(['cache.default' => 'file']);
+    Cache::store('file')->forget('health:report');
+    $counter = new class implements HealthCheck
+    {
+        public int $runs = 0;
+
+        public function name(): string
+        {
+            return 'database';
+        }
+
+        public function run(): void
+        {
+            $this->runs++;
+        }
+    };
+    app()->instance(HealthReport::class, new HealthReport([$counter]));
+
+    $this->getJson('/api/v1/health')->assertOk();
+    $this->getJson('/api/v1/health')->assertOk();
+
+    expect($counter->runs)->toBe(1);
+});
+
