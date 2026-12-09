@@ -40,7 +40,7 @@ An empty but complete Laravel + React project in `apps/server` that starts with 
   - `app/Core/README.md`, `app/Modules/README.md`: one line each on what goes there (spec/01 section 3)
 - `scripts/check.ps1`: ONE command, exits non-zero on any failure: Pint (test mode), Larastan, Pest (parallel), ESLint, TypeScript `--noEmit`, production Vite build, OpenAPI lint
 - `.github/workflows/ci.yml`: the same checks on every PR (Ubuntu runner, PostgreSQL 18 + Valkey service containers, PHP 8.5, Node 24)
-- `CLAUDE.md` (repo, under one page): commands, ports, conventions, "things Claude gets wrong"; `REVIEW.md` from the SDLC template
+- `CLAUDE.md` (repo, under one page): commands, ports, conventions, "things Claude gets wrong" (first entry: commits use the repo identity with NO AI trailer and PR texts carry no AI line, even when a tool reminder suggests one; broken on 9 Dec); `REVIEW.md` from the SDLC template
 - `README.md` (changed): how to start the project in two commands
 - `.gitignore` (changed): `apps/server/.env`, `infra/local/.env`, storage and cache folders
 
