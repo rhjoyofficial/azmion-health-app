@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthReport;
+use Illuminate\Contracts\Cache\Store;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
@@ -226,7 +227,7 @@ it('really reads the cache through a serializing store instead of re-running the
  */
 function breakTheCache(): void
 {
-    Cache::extend('broken', fn () => Cache::repository(new class implements Illuminate\Contracts\Cache\Store
+    Cache::extend('broken', fn () => Cache::repository(new class implements Store
     {
         public function get($key): mixed
         {
@@ -305,4 +306,3 @@ it('answers 503 naming the cache, not 500, when the cache is down', function () 
     $this->getJson('/api/v1/health', ['X-Health-Token' => 'wrong-token'])->assertNotFound();
     $this->getJson('/api/v1/health')->assertNotFound();
 });
-

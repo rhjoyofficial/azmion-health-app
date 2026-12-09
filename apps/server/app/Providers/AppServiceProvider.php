@@ -40,9 +40,6 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Named rate limits used by routes (FR-FND-05).
-     */
-    /**
      * Configure default behaviors for production-ready applications.
      */
     protected function configureDefaults(): void

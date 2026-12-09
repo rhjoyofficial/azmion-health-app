@@ -27,7 +27,6 @@ return [
     // The file store disk the storage check writes to.
     'storage_disk' => env('HEALTH_STORAGE_DISK', 's3'),
 
-    // Requests per minute per IP address.
     // Per IP, callers with the right token.
     'rate_limit_per_minute' => 30,
 

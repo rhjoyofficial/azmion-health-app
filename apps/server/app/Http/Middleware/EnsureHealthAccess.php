@@ -7,8 +7,10 @@ namespace App\Http\Middleware;
 use Closure;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
+use Throwable;
 
 /**
  * The detailed health answer runs real checks and shows timings, so it is not public.
@@ -22,6 +24,7 @@ use Symfony\Component\HttpFoundation\Response;
  * - wrong token: counted per IP; past the limit every token from that IP gets 404 for a minute
  *   (stops guessing, still hides the route; a guesser on the monitor's IP can lock it out briefly);
  * - right token: its own per-IP allowance, then 429.
+ * If the cache holding the counts is down, the limits step aside (see whileCacheUp).
  */
 final class EnsureHealthAccess
 {
@@ -42,10 +45,14 @@ final class EnsureHealthAccess
         abort_unless(is_string($given) && $given !== '', 404);
 
         $failKey = 'health:fail:'.$ip;
-        abort_if(RateLimiter::tooManyAttempts($failKey, config()->integer('health.failed_tokens_per_minute')), 404);
+        $locked = self::whileCacheUp(
+            fn (): bool => RateLimiter::tooManyAttempts($failKey, config()->integer('health.failed_tokens_per_minute')),
+            false,
+        );
+        abort_if($locked, 404);
 
         if (! hash_equals($token, $given)) {
-            RateLimiter::hit($failKey, self::WINDOW_SECONDS);
+            self::whileCacheUp(fn (): int => RateLimiter::hit($failKey, self::WINDOW_SECONDS), 0);
             abort(404);
         }
 
@@ -56,14 +63,41 @@ final class EnsureHealthAccess
     {
         $key = 'health:ok:'.$ip;
 
-        if (RateLimiter::tooManyAttempts($key, config()->integer('health.rate_limit_per_minute'))) {
-            throw new ThrottleRequestsException('Too Many Attempts.', null, [
-                'Retry-After' => RateLimiter::availableIn($key),
-            ]);
+        $retryAfter = self::whileCacheUp(function () use ($key): ?int {
+            if (RateLimiter::tooManyAttempts($key, config()->integer('health.rate_limit_per_minute'))) {
+                return RateLimiter::availableIn($key);
+            }
+            RateLimiter::hit($key, self::WINDOW_SECONDS);
+
+            return null;
+        }, null);
+
+        if ($retryAfter !== null) {
+            throw new ThrottleRequestsException('Too Many Attempts.', null, ['Retry-After' => $retryAfter]);
         }
 
-        RateLimiter::hit($key, self::WINDOW_SECONDS);
-
         return $next($request);
+    }
+
+    /**
+     * The limits are kept in the cache (Valkey). When the cache is down the limits step aside,
+     * so the checks still run and the answer is 503 naming `cache` instead of a bare 500.
+     * The token rules above still apply.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $call
+     * @param  T  $whenDown
+     * @return T
+     */
+    private static function whileCacheUp(Closure $call, mixed $whenDown): mixed
+    {
+        try {
+            return $call();
+        } catch (Throwable $e) {
+            Log::warning('Health rate limit skipped: cache unavailable', ['error' => $e->getMessage()]);
+
+            return $whenDown;
+        }
     }
 }
