@@ -5,12 +5,11 @@ declare(strict_types=1);
 namespace App\Http\Middleware;
 
 use Closure;
+use Illuminate\Cache\RateLimiter;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Cache;
 use Symfony\Component\HttpFoundation\Response;
-use Throwable;
 
 /**
  * The detailed health answer runs real checks and shows timings, so it is not public.
@@ -24,7 +23,9 @@ use Throwable;
  * - wrong token: counted per IP; past the limit every token from that IP gets 404 for a minute
  *   (stops guessing, still hides the route; a guesser on the monitor's IP can lock it out briefly);
  * - right token: its own per-IP allowance, then 429.
- * If the cache holding the counts is down, the limits step aside (see whileCacheUp).
+ * The counts live in their own store (`health.limiter_store`, the file store), not in Valkey,
+ * so a Valkey outage neither breaks this answer nor lifts the guessing limit. With several app
+ * servers each keeps its own count (the limit is per server).
  */
 final class EnsureHealthAccess
 {
@@ -32,72 +33,42 @@ final class EnsureHealthAccess
 
     public function handle(Request $request, Closure $next): Response
     {
+        $limiter = new RateLimiter(Cache::store(config()->string('health.limiter_store')));
         $ip = (string) $request->ip();
         $token = config('health.token');
 
         if (! is_string($token) || $token === '') {
             abort_unless(app()->environment('local', 'testing'), 404);
 
-            return $this->withinAllowance($ip, $request, $next);
+            return $this->withinAllowance($limiter, $ip, $request, $next);
         }
 
         $given = $request->header('X-Health-Token');
         abort_unless(is_string($given) && $given !== '', 404);
 
         $failKey = 'health:fail:'.$ip;
-        $locked = self::whileCacheUp(
-            fn (): bool => RateLimiter::tooManyAttempts($failKey, config()->integer('health.failed_tokens_per_minute')),
-            false,
-        );
-        abort_if($locked, 404);
+        abort_if($limiter->tooManyAttempts($failKey, config()->integer('health.failed_tokens_per_minute')), 404);
 
         if (! hash_equals($token, $given)) {
-            self::whileCacheUp(fn (): int => RateLimiter::hit($failKey, self::WINDOW_SECONDS), 0);
+            $limiter->hit($failKey, self::WINDOW_SECONDS);
             abort(404);
         }
 
-        return $this->withinAllowance($ip, $request, $next);
+        return $this->withinAllowance($limiter, $ip, $request, $next);
     }
 
-    private function withinAllowance(string $ip, Request $request, Closure $next): Response
+    private function withinAllowance(RateLimiter $limiter, string $ip, Request $request, Closure $next): Response
     {
         $key = 'health:ok:'.$ip;
 
-        $retryAfter = self::whileCacheUp(function () use ($key): ?int {
-            if (RateLimiter::tooManyAttempts($key, config()->integer('health.rate_limit_per_minute'))) {
-                return RateLimiter::availableIn($key);
-            }
-            RateLimiter::hit($key, self::WINDOW_SECONDS);
-
-            return null;
-        }, null);
-
-        if ($retryAfter !== null) {
-            throw new ThrottleRequestsException('Too Many Attempts.', null, ['Retry-After' => $retryAfter]);
+        if ($limiter->tooManyAttempts($key, config()->integer('health.rate_limit_per_minute'))) {
+            throw new ThrottleRequestsException('Too Many Attempts.', null, [
+                'Retry-After' => $limiter->availableIn($key),
+            ]);
         }
+
+        $limiter->hit($key, self::WINDOW_SECONDS);
 
         return $next($request);
-    }
-
-    /**
-     * The limits are kept in the cache (Valkey). When the cache is down the limits step aside,
-     * so the checks still run and the answer is 503 naming `cache` instead of a bare 500.
-     * The token rules above still apply.
-     *
-     * @template T
-     *
-     * @param  Closure(): T  $call
-     * @param  T  $whenDown
-     * @return T
-     */
-    private static function whileCacheUp(Closure $call, mixed $whenDown): mixed
-    {
-        try {
-            return $call();
-        } catch (Throwable $e) {
-            Log::warning('Health rate limit skipped: cache unavailable', ['error' => $e->getMessage()]);
-
-            return $whenDown;
-        }
     }
 }

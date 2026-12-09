@@ -33,6 +33,10 @@ return [
     // Per IP, wrong tokens before every token from that IP gets 404 for a minute.
     'failed_tokens_per_minute' => 10,
 
+    // Where the two counts above live: never Valkey, so a Valkey outage cannot break /health
+    // or lift the guessing limit. Tests use the array store (fresh per test).
+    'limiter_store' => env('HEALTH_LIMITER_STORE', 'file'),
+
     // Callers must send this in the X-Health-Token header. Empty = only local and tests may call.
     'token' => env('HEALTH_TOKEN'),
 
