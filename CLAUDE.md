@@ -11,7 +11,7 @@ Read this first in every session. Keep it under one page.
 - Start: `docker compose -f infra/local/compose.yaml up -d`, then `cd apps/server; pnpm dev`. App: http://localhost:58000
 - All checks (must pass before a PR): `pwsh scripts/check.ps1`
 - Artisan / Composer: `docker compose -f infra/local/compose.yaml exec app php artisan <cmd>` (PHP runs only in Docker, D-21)
-- Health: `curl -H "X-Health-Token: <HEALTH_TOKEN from apps/server/.env>" http://localhost:58000/health`; public liveness: `/up`
+- Health: `curl -H "X-Health-Token: <HEALTH_TOKEN from apps/server/.env>" http://127.0.0.1:58000/api/v1/health` (monitors use the API route: no session); public liveness: `/up`. Use 127.0.0.1, not localhost: ports listen on IPv4 only and `localhost` tries IPv6 first (+0.2 s).
 
 ## Ports (127.0.0.1 only; Laragon owns the defaults)
 app 58000, Reverb 58080, PostgreSQL 55432, Valkey 56379, Garage S3 53900 (admin 53903), Mailpit 58025 / SMTP 51025, LiveKit 57880 (RTC 57881 tcp, 57882 udp).
@@ -29,4 +29,5 @@ app 58000, Reverb 58080, PostgreSQL 55432, Valkey 56379, Garage S3 53900 (admin 
 - `php artisan install:broadcasting` fails when `BROADCAST_CONNECTION=reverb` is set before the REVERB keys exist.
 - Pest arch rules check classes only; a file holding bare functions is not checked.
 - `vp check` (Vite+) sometimes exits 5 with no message, inside `check.ps1` only (2 of about 9 runs on 9 Dec, never when run alone): rerun once; if it repeats, investigate, never skip it.
+- Tests use the array cache, which never serializes: anything stored in the cache must be tested through a serializing store (`cache.default = file`), because `cache.serializable_classes` is false and objects come back broken (a 500 slipped through on 9 Dec; caught by the verifier).
 - A command chain that ends in `grep` hides a failing check: never commit in the same chain as `check.ps1` without testing its exit code.

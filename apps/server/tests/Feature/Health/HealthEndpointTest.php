@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthReport;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
 
 function fakeCheck(string $name, bool $passes): HealthCheck
@@ -144,7 +145,7 @@ it('answers a repeat call from the cache through a store that serializes, like V
     // The array store keeps objects as they are and hid a 500 here (verifier, 9 Dec).
     // The file store serializes like the real redis store and obeys cache.serializable_classes.
     config(['cache.default' => 'file']);
-    Illuminate\Support\Facades\Cache::store('file')->forget('health:report');
+    Cache::store('file')->forget('health:report');
     useFakeChecks(['database' => true, 'storage' => false]);
 
     $first = $this->getJson('/api/v1/health');
@@ -155,4 +156,3 @@ it('answers a repeat call from the cache through a store that serializes, like V
         ->assertJsonPath('checks.database.status', 'ok')
         ->assertJsonPath('checks.storage.status', 'fail');
 });
-

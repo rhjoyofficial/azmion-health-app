@@ -94,3 +94,10 @@ Nothing is live and main only changes when you merge. Before merge: close the PR
 9. Reverb scaling over Valkey pub/sub turned on, so D-15 is proven for Horizon, Reverb and LiveKit.
 10. Speed check failed on the plain Windows mount (median 5.1 s); fallback 1 (`vendor` in a Docker volume) brought it to 0.22 s. The WSL fallback was not needed.
 11. The storage check fails in about 4 s when Garage is down (two S3 calls of up to 2 s each), not 2 s.
+12. Verifier finding (fixed): a repeat health call within 10 s returned 500, because cached `CheckResult` objects cannot be rebuilt (`cache.serializable_classes` = false, kept on purpose as an APP_KEY-leak guard). The cache now holds plain values; a test through the serializing file store was written first, failed for that reason (1e8cef9), then passed with the test file unchanged.
+13. The token check runs before the rate limit, so others cannot use up a monitor's allowance.
+14. No screenshot of `/health`: it is a JSON answer behind a header token, proven with curl output in verify-WP-01.md instead.
+15. Root `.gitignore` unchanged: its `.env` rule and the kit's `apps/server/.gitignore` already cover every file the plan named (verifier checked `git ls-files`).
+16. The database and cache checks rely on the drivers' own time limits (no explicit 2 s), only the network checks use `health.timeout_seconds`. Revisit if a slow database ever stalls the answer.
+17. `livekit` and `scheduler` have no compose health check: LiveKit is covered by the `calls` check, and the scheduler has no jobs until WP-02.
+

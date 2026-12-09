@@ -37,7 +37,8 @@ final class HealthController
     }
 
     /**
-     * Reuse the last results for a few seconds. If the cache itself is down,
+     * Reuse the last results for a few seconds. The cache holds plain values only
+     * (it never rebuilds objects). If the cache is down or holds something unexpected,
      * run the checks directly (the cache check will then show the failure).
      *
      * @return list<CheckResult>
@@ -45,12 +46,22 @@ final class HealthController
     private function results(HealthReport $report): array
     {
         try {
-            /** @var list<CheckResult> */
-            return Cache::remember(
+            // On a cache hit this is whatever the store holds, not what the closure returns.
+            /** @var mixed $rows */
+            $rows = Cache::remember(
                 'health:report',
                 config()->integer('health.cache_seconds'),
-                fn (): array => $report->run(),
+                fn (): array => array_map(
+                    fn (CheckResult $result): array => $result->toCache(),
+                    $report->run(),
+                ),
             );
+
+            if (! is_array($rows) || ! array_is_list($rows)) {
+                return $report->run();
+            }
+
+            return array_map(CheckResult::fromCache(...), $rows);
         } catch (Throwable) {
             return $report->run();
         }
