@@ -6,6 +6,13 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
+// D-21: on Windows, PHP runs only inside Docker, so Wayfinder calls artisan in the
+// running `app` container. On Linux (CI, or inside a container) PHP is local.
+const wayfinderCommand =
+    process.platform === 'win32'
+        ? 'docker compose -f ../../infra/local/compose.yaml exec -T app php artisan wayfinder:generate'
+        : 'php artisan wayfinder:generate';
+
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
@@ -22,6 +29,7 @@ export default defineConfig({
         tailwindcss(),
         wayfinder({
             formVariants: true,
+            command: wayfinderCommand,
         }),
     ]),
     server: {

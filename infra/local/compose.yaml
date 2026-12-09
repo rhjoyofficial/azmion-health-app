@@ -1,0 +1,127 @@
+# Local services for the health app (D-16, D-17, D-21).
+# Start:  docker compose -f infra/local/compose.yaml up -d
+# Host ports avoid the defaults (5432, 6379, 8025, 1025) that Laragon uses on this PC.
+# All ports listen on 127.0.0.1 only. Values come from infra/local/.env (made by scripts/setup-local.ps1).
+name: biohealth
+
+x-server: &server
+  image: biohealth-php:8.5.13
+  build:
+    context: ./php
+  working_dir: /var/www/server
+  volumes:
+    - ../../apps/server:/var/www/server
+    # Speed (D-21, measured 9 Dec): vendor read through the Windows mount made every page take about 5 s.
+    # It lives in a Docker volume instead; fill it with: docker compose run --rm app composer install
+    - vendor:/var/www/server/vendor
+  depends_on:
+    postgres:
+      condition: service_healthy
+    valkey:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  postgres:
+    image: postgres:18.7
+    environment:
+      POSTGRES_USER: ${DB_USERNAME:-biohealth}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?run scripts/setup-local.ps1 first}
+      POSTGRES_DB: ${DB_DATABASE:-biohealth}
+    ports:
+      - "127.0.0.1:${PG_PORT:-55432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./postgres/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  valkey:
+    image: valkey/valkey:9.2.1
+    command: ["valkey-server", "--appendonly", "yes"]
+    ports:
+      - "127.0.0.1:${VALKEY_PORT:-56379}:6379"
+    volumes:
+      - valkeydata:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  garage:
+    image: dxflrs/garage:v2.6.0
+    command: ["/garage", "server", "--single-node", "--default-bucket"]
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?run scripts/setup-local.ps1 first}
+      GARAGE_ADMIN_TOKEN: ${GARAGE_ADMIN_TOKEN:?run scripts/setup-local.ps1 first}
+      GARAGE_DEFAULT_ACCESS_KEY: ${S3_ACCESS_KEY:?run scripts/setup-local.ps1 first}
+      GARAGE_DEFAULT_SECRET_KEY: ${S3_SECRET_KEY:?run scripts/setup-local.ps1 first}
+      GARAGE_DEFAULT_BUCKET: ${S3_BUCKET:-local-smoke}
+    ports:
+      - "127.0.0.1:${S3_PORT:-53900}:3900"
+      - "127.0.0.1:${GARAGE_ADMIN_PORT:-53903}:3903"
+    volumes:
+      - ./garage/garage.toml:/etc/garage.toml:ro
+      - garagedata:/var/lib/garage
+    healthcheck:
+      test: ["CMD", "/garage", "status"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - "127.0.0.1:${MAIL_UI_PORT:-58025}:8025"
+      - "127.0.0.1:${MAIL_SMTP_PORT:-51025}:1025"
+    restart: unless-stopped
+
+  livekit:
+    image: livekit/livekit-server:v1.13.11
+    command: ["--config", "/etc/livekit.yaml"]
+    environment:
+      LIVEKIT_KEYS: "${LIVEKIT_API_KEY:?run scripts/setup-local.ps1 first}: ${LIVEKIT_API_SECRET:?run scripts/setup-local.ps1 first}"
+    ports:
+      - "127.0.0.1:${LIVEKIT_PORT:-57880}:7880"
+      - "127.0.0.1:57881:57881"
+      - "127.0.0.1:57882:57882/udp"
+    volumes:
+      - ./livekit/livekit.yaml:/etc/livekit.yaml:ro
+    depends_on:
+      valkey:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # The Laravel server (apps/server). These four need the app to exist (WP-01 step 3 onward).
+  app:
+    <<: *server
+    command: ["php", "artisan", "serve", "--host=0.0.0.0", "--port=8000"]
+    ports:
+      - "127.0.0.1:${APP_PORT:-58000}:8000"
+
+  horizon:
+    <<: *server
+    command: ["php", "artisan", "horizon"]
+
+  reverb:
+    <<: *server
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    ports:
+      - "127.0.0.1:${REVERB_PORT:-58080}:8080"
+
+  scheduler:
+    <<: *server
+    command: ["php", "artisan", "schedule:work"]
+
+volumes:
+  vendor:
+  pgdata:
+  valkeydata:
+  garagedata:
