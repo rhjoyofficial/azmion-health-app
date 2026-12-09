@@ -28,7 +28,7 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/HealthReport'
                 '404':
-                    description: No access (missing or wrong X-Health-Token).
+                    description: No access (missing or wrong X-Health-Token, or this IP is locked out for a minute after too many wrong tokens).
                 '429':
                     description: Too many requests.
                 '503':
