@@ -1,0 +1,80 @@
+openapi: 3.1.0
+info:
+    title: BioHealth API
+    version: 0.1.0
+    description: >
+        The one REST API the patient and doctor apps use (FR-FND-13). Every path is under /api/v1.
+        Errors use one shape (spec/05). This file is the contract: the mobile client is generated
+        from it and tests check real responses against it.
+servers:
+    - url: /api/v1
+paths:
+    /health:
+        get:
+            operationId: getHealth
+            summary: Is every service the server needs reachable?
+            description: 200 when every check passes, 503 when any fails. No error details are shown.
+            tags: [System]
+            responses:
+                '200':
+                    description: All checks passed.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/HealthReport'
+                '429':
+                    description: Too many requests.
+                '503':
+                    description: At least one check failed.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/HealthReport'
+components:
+    schemas:
+        HealthReport:
+            type: object
+            additionalProperties: false
+            required: [status, checks, version]
+            properties:
+                status:
+                    type: string
+                    enum: [ok, fail]
+                checks:
+                    type: object
+                    additionalProperties:
+                        $ref: '#/components/schemas/HealthCheckResult'
+                version:
+                    type: string
+        HealthCheckResult:
+            type: object
+            additionalProperties: false
+            required: [status, ms]
+            properties:
+                status:
+                    type: string
+                    enum: [ok, fail]
+                ms:
+                    type: integer
+                    minimum: 0
+        Error:
+            description: The one error shape for every API error (spec/05).
+            type: object
+            additionalProperties: false
+            required: [error]
+            properties:
+                error:
+                    type: object
+                    additionalProperties: false
+                    required: [code, message]
+                    properties:
+                        code:
+                            type: string
+                        message:
+                            type: string
+                        fields:
+                            type: object
+                            additionalProperties:
+                                type: array
+                                items:
+                                    type: string

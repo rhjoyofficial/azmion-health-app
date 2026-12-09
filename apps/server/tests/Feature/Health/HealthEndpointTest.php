@@ -1,0 +1,93 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Health\HealthCheck;
+use App\Core\Health\HealthReport;
+use Illuminate\Support\Facades\RateLimiter;
+
+function fakeCheck(string $name, bool $passes): HealthCheck
+{
+    return new class($name, $passes) implements HealthCheck
+    {
+        public function __construct(private string $checkName, private bool $passes) {}
+
+        public function name(): string
+        {
+            return $this->checkName;
+        }
+
+        public function run(): void
+        {
+            if (! $this->passes) {
+                throw new RuntimeException('secret detail that must never reach the answer');
+            }
+        }
+    };
+}
+
+/**
+ * @param  array<string, bool>  $checks  name => passes
+ */
+function useFakeChecks(array $checks): void
+{
+    $fakes = [];
+    foreach ($checks as $name => $passes) {
+        $fakes[] = fakeCheck($name, $passes);
+    }
+
+    app()->instance(HealthReport::class, new HealthReport($fakes));
+}
+
+beforeEach(fn () => RateLimiter::clear('health'));
+
+it('answers 200 with every check ok when all pass', function (string $url) {
+    useFakeChecks(['database' => true, 'cache' => true]);
+
+    $this->getJson($url)
+        ->assertOk()
+        ->assertHeader('Cache-Control', 'no-store, private')
+        ->assertJsonPath('status', 'ok')
+        ->assertJsonPath('checks.database.status', 'ok')
+        ->assertJsonPath('checks.cache.status', 'ok')
+        ->assertJsonStructure(['status', 'checks' => ['database' => ['status', 'ms']], 'version']);
+})->with(['/health', '/api/v1/health']);
+
+it('answers 503 and marks only the failing check', function () {
+    useFakeChecks(['database' => true, 'storage' => false, 'mail' => true]);
+
+    $this->getJson('/api/v1/health')
+        ->assertStatus(503)
+        ->assertJsonPath('status', 'fail')
+        ->assertJsonPath('checks.database.status', 'ok')
+        ->assertJsonPath('checks.storage.status', 'fail')
+        ->assertJsonPath('checks.mail.status', 'ok');
+});
+
+it('never shows the error text of a failing check', function () {
+    useFakeChecks(['storage' => false]);
+
+    $body = $this->getJson('/api/v1/health')->getContent();
+
+    expect($body)->not->toContain('secret detail');
+});
+
+it('limits requests per minute', function () {
+    useFakeChecks(['database' => true]);
+    config(['health.rate_limit_per_minute' => 3]);
+
+    foreach (range(1, 3) as $ignored) {
+        $this->getJson('/api/v1/health')->assertOk();
+    }
+
+    $this->getJson('/api/v1/health')->assertStatus(429);
+});
+
+it('runs the configured checks in the documented order', function () {
+    $names = array_map(
+        fn (string $class): string => app($class)->name(),
+        config()->array('health.checks'),
+    );
+
+    expect($names)->toBe(['database', 'cache', 'queue', 'storage', 'mail', 'realtime', 'calls']);
+});

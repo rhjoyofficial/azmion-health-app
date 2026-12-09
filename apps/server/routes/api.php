@@ -1,7 +1,12 @@
 <?php
 
+use App\Http\Controllers\HealthController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+
+// Every API route lives under /api/v1 (apiPrefix in bootstrap/app.php, FR-FND-13).
+
+Route::get('/health', HealthController::class)->middleware('throttle:health')->name('api.health');
 
 Route::get('/user', function (Request $request) {
     return $request->user();

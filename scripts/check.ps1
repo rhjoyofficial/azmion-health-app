@@ -1,0 +1,42 @@
+# Every test and code check in one command. Exits non-zero on the first failure.
+#   pwsh scripts/check.ps1
+# Needs the local services running: docker compose -f infra/local/compose.yaml up -d
+# PHP checks run inside the `app` container (D-21); JS checks run on this PC with pnpm.
+$ErrorActionPreference = 'Stop'
+$root = Split-Path -Parent $PSScriptRoot
+$compose = Join-Path $root 'infra/local/compose.yaml'
+$server = Join-Path $root 'apps/server'
+
+$steps = @(
+    @{ Name = 'PHP style (Pint)';            Php = @('./vendor/bin/pint', '--test') }
+    @{ Name = 'PHP static analysis (Larastan level 7)'; Php = @('./vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G') }
+    @{ Name = 'PHP tests (Pest, parallel)';  Php = @('php', 'artisan', 'test', '--parallel') }
+    @{ Name = 'JS lint + format (Vite+)';    Js = @('check') }
+    @{ Name = 'TypeScript types';            Js = @('types:check') }
+    @{ Name = 'Production build';            Js = @('build') }
+)
+
+$failed = @()
+foreach ($step in $steps) {
+    Write-Host ''
+    Write-Host "==> $($step.Name)" -ForegroundColor Cyan
+    if ($step.Php) {
+        & docker compose -f $compose exec -T app @($step.Php)
+    } else {
+        Push-Location $server
+        try { & pnpm @($step.Js) } finally { Pop-Location }
+    }
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "FAILED: $($step.Name) (exit $LASTEXITCODE)" -ForegroundColor Red
+        $failed += $step.Name
+        break
+    }
+}
+
+Write-Host ''
+if ($failed.Count -gt 0) {
+    Write-Host "CHECK FAILED: $($failed -join ', ')" -ForegroundColor Red
+    exit 1
+}
+Write-Host 'ALL CHECKS PASSED' -ForegroundColor Green
+exit 0
