@@ -22,7 +22,7 @@ Checked 6 Dec 2026 against the official registries and release pages (full table
 
 | Layer | Tool | Version fixed | Why / constraint |
 |---|---|---|---|
-| Server language | PHP | 8.5.x (8.5.13 now) | Laravel 13 supports 8.3 to 8.5; 8.6 is too new; Pest 5 needs 8.4+. This PC has 8.4.12: PHP 8.5 is added in WP-01 (Laragon) |
+| Server language | PHP | 8.5.x (8.5.13 now) | Laravel 13 supports 8.3 to 8.5; 8.6 is too new; Pest 5 needs 8.4+. Runs in the Docker server image (D-21, 9 Dec); the PC's Windows PHP 8.4.12 is not used for this project |
 | Server framework | Laravel | 13.x (13.45.0 now), from the official React starter kit | security fixes to 17 Mar 2028 |
 | Server packages | Horizon / Reverb / Sanctum | 5.52 / 1.14 / 4.5 | queues dashboard, realtime, mobile tokens |
 | Server tests + quality | Pest 5.3 + pest-plugin-laravel 5.0, Larastan 3.16 (PHPStan 2.4), Pint 1.32 | as listed | the starter kit ships PHPUnit; we add Pest in WP-01 |
@@ -75,6 +75,7 @@ Every decision the build needs, with its answer and source. Business decisions a
 | D-17 | Where Docker runs | On this PC, Docker from WP-01 on (no native PostgreSQL install). Host ports differ from Laragon's 5432/6379/8025/1025, see section 10 | BR-1 (spec/09 part C); 6 Dec: virtualization OFF; 9 Dec: ON, Docker + PostgreSQL 18.7 container proven |
 | D-18 | iPhone builds | on Joy's Mac with Xcode; push on iPhone needs a paid Apple Developer account (APNs); without it the iPhone app runs but gets no push | BR-3, K5 |
 | D-20 | Incoming calls on a locked iPhone | CallKit rung by an Apple PushKit VoIP push (APNs), not by FCM; needs the paid Apple Developer account (K5); Android uses an FCM high-priority message + full-screen call notification | lead; confirm in the plan of WP-30 against Apple docs |
+| D-21 | Where the Laravel server runs locally | In a Linux Docker container (PHP 8.5 image with pcntl, posix, pdo_pgsql, redis, intl, gd, zip): web, Horizon, Reverb, scheduler and the Pest tests. Node/Vite stays on Windows. WP-01 measures page time on the Windows bind mount; if too slow, `vendor` goes into a Docker volume, then (last step) the repo moves into the WSL file system. Laragon and Windows PHP are not used by this project | lead, 9 Dec: Packagist shows laravel/horizon 5.52 requires ext-pcntl + ext-posix; Laravel 13 docs: Pail and job timeouts need PCNTL; Windows PHP has no pcntl (checked: not loaded). Also gives dev/prod parity (the real server will be Linux) |
 | D-19 | Repo layout | one private repo, `apps/server`, `apps/mobile` (pub workspace: patient_app, doctor_app, packages/core, packages/ui), `services/ai`, `infra/local` | spec/01 section 3 |
 
 Open decisions that block the build: 0.
@@ -170,6 +171,8 @@ Tests green with the command output pasted in verify-WP-NN.md; lint and static a
 Checked on this PC 6 Dec 2026: PHP 8.4.12 (Laragon also has 8.3.33), Composer 2.10.3, Node 24.21.0, npm 11.19.0, Python 3.14.7, Git 2.55.0, Flutter 3.50.2 / Dart 3.14.2, Docker CLI 29.8.0 (daemon cannot run: CPU virtualization is OFF in the firmware), no local PostgreSQL or Redis, 32 GB RAM.
 
 Rechecked 9 Dec 2026, 12:20 Dhaka: CPU virtualization is now ON (AMD SVM, hypervisor present). Docker Desktop 4.102.0 runs (engine 29.10.1, Compose 5.8.1, WSL 2 `docker-desktop`, 12 CPUs, about 16 GB for WSL by default). Proven: `hello-world` ran, and a `postgres:18` container started and answered `PostgreSQL 18.7`, then was removed. Android emulator: WHPX installed and usable. Correction to the 6 Dec line: Laragon already runs its own PostgreSQL (5432), Redis 5 (6379) and Mailpit (8025/1025) for other projects, so `infra/local/compose.yaml` must publish this project's services on other host ports (for example 55432, 56379, 58025, 51025); WP-01 fixes the exact numbers and keeps them in `.env`.
+
+Still missing on this PC (9 Dec), each with the WP that needs it: Android SDK command-line tools + accepted SDK licences (`flutter doctor` shows both; Joy ticks the tools in Android Studio SDK Manager and runs `flutter doctor --android-licenses` himself, by WP-27); an emulator image (Claude, WP-27); Melos (Claude, WP-27); cloudflared quick tunnel, no account, so the SSLCommerz sandbox can reach this PC for payment confirmations (Claude, WP-13); Firebase CLI + FlutterFire CLI (Claude installs, Joy signs in once, WP-30); LiveKit CLI `lk` (optional, Claude, WP-16). Not checkable from here: the Mac (Xcode 26+, Flutter 3.50.2, how Claude works on it), asked before WP-30. Disk 205 GB free on C (Docker), 677 GB on H; 32 GB RAM.
 
 - Repo: private github.com/rhjoyofficial/azmion-health-app; main protected by habit (PR only).
 - Local run (after WP-01): `docker compose -f infra/local/compose.yaml up -d`, then `php artisan serve` + `npm run dev` + Horizon + Reverb (one `composer dev` script).
