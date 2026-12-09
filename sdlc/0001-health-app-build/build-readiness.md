@@ -72,7 +72,7 @@ Every decision the build needs, with its answer and source. Business decisions a
 | D-14 | Local object storage | Garage 2.6 (single binary, S3 API); runs unmodified as its own service (AGPLv3 is fine for that); SeaweedFS 4.56 (Apache 2.0) is the fallback | lead: MinIO community is dead (archived Oct 2025); storage stays behind the S3 settings so hosting can change by config (FR-FND-10) |
 | D-15 | Cache and queues store | Valkey 9.2 (BSD licence); WP-01 proves Horizon, Reverb and LiveKit on it; if any fails, Redis 8.12 (unmodified, its AGPLv3 option) | lead: no licence question for a commercial product |
 | D-16 | Local services | Docker compose (`infra/local`) for PostgreSQL, Redis, object storage, LiveKit, Egress, mail catcher, AI service | spec/01 section 10 |
-| D-17 | Where Docker runs | ASSUMPTION: on this PC after Joy turns on CPU virtualization in the BIOS (one restart, section 10 E1). Until then phase A starts with PostgreSQL installed natively and Laravel's database queue and file cache; LiveKit, Egress and recording (WP-16) wait for Docker | BR-1 (spec/09 part C); checked 6 Dec: Docker 29.8 CLI installed, firmware virtualization OFF |
+| D-17 | Where Docker runs | On this PC, Docker from WP-01 on (no native PostgreSQL install). Host ports differ from Laragon's 5432/6379/8025/1025, see section 10 | BR-1 (spec/09 part C); 6 Dec: virtualization OFF; 9 Dec: ON, Docker + PostgreSQL 18.7 container proven |
 | D-18 | iPhone builds | on Joy's Mac with Xcode; push on iPhone needs a paid Apple Developer account (APNs); without it the iPhone app runs but gets no push | BR-3, K5 |
 | D-20 | Incoming calls on a locked iPhone | CallKit rung by an Apple PushKit VoIP push (APNs), not by FCM; needs the paid Apple Developer account (K5); Android uses an FCM high-priority message + full-screen call notification | lead; confirm in the plan of WP-30 against Apple docs |
 | D-19 | Repo layout | one private repo, `apps/server`, `apps/mobile` (pub workspace: patient_app, doctor_app, packages/core, packages/ui), `services/ai`, `infra/local` | spec/01 section 3 |
@@ -169,6 +169,8 @@ Tests green with the command output pasted in verify-WP-NN.md; lint and static a
 
 Checked on this PC 6 Dec 2026: PHP 8.4.12 (Laragon also has 8.3.33), Composer 2.10.3, Node 24.21.0, npm 11.19.0, Python 3.14.7, Git 2.55.0, Flutter 3.50.2 / Dart 3.14.2, Docker CLI 29.8.0 (daemon cannot run: CPU virtualization is OFF in the firmware), no local PostgreSQL or Redis, 32 GB RAM.
 
+Rechecked 9 Dec 2026, 12:20 Dhaka: CPU virtualization is now ON (AMD SVM, hypervisor present). Docker Desktop 4.102.0 runs (engine 29.10.1, Compose 5.8.1, WSL 2 `docker-desktop`, 12 CPUs, about 16 GB for WSL by default). Proven: `hello-world` ran, and a `postgres:18` container started and answered `PostgreSQL 18.7`, then was removed. Android emulator: WHPX installed and usable. Correction to the 6 Dec line: Laragon already runs its own PostgreSQL (5432), Redis 5 (6379) and Mailpit (8025/1025) for other projects, so `infra/local/compose.yaml` must publish this project's services on other host ports (for example 55432, 56379, 58025, 51025); WP-01 fixes the exact numbers and keeps them in `.env`.
+
 - Repo: private github.com/rhjoyofficial/azmion-health-app; main protected by habit (PR only).
 - Local run (after WP-01): `docker compose -f infra/local/compose.yaml up -d`, then `php artisan serve` + `npm run dev` + Horizon + Reverb (one `composer dev` script).
 - Test command (after WP-01): `php artisan test` (Pest, parallel), `npm run lint && npm run typecheck`; later `melos run test`.
@@ -178,7 +180,7 @@ Things only Joy can do (Claude never types secrets or creates accounts):
 
 | # | What | Needed by | Note |
 |---|---|---|---|
-| E1 | Turn on CPU virtualization (Intel VT-x / AMD SVM) in the BIOS, then Docker Desktop with WSL 2 | WP-16 (calls and recording); best before WP-01 | one restart; also enables the Android emulator. Until then phase A uses native PostgreSQL (D-17) |
+| E1 | Turn on CPU virtualization (Intel VT-x / AMD SVM) in the BIOS, then Docker Desktop with WSL 2 | WP-16 (calls and recording); best before WP-01 | DONE, checked 9 Dec 2026: virtualization ON, Docker runs, emulator acceleration usable |
 | K1 | SSLCommerz sandbox store (store id + password into `.env`) | WP-13 | free test account |
 | K2 | Firebase test project (Android `google-services.json`, iOS `GoogleService-Info.plist`) | WP-30 | free |
 | K3 | AI test vendor key | after WP-20 (fake AI first) | made-up data only |
