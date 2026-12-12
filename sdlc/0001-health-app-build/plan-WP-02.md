@@ -1,7 +1,7 @@
 # Plan: WP-02 Core kit (`app/Core`)
 
 - Change id: 0001-health-app-build, work package WP-02 (reads build-readiness.md accepted 9 Dec 2026; spec.md accepted 6 Dec 2026; CR-15 merged 9 Dec)
-- Status: DRAFT, waits for Joy's "accept plan"
+- Status: ACCEPTED 12 Dec 2026 (Joy: "resume the BioHealth work, accept plan, proceed"). BUILT 12 Dec on `wp/02-core-kit`; departures below
 - Branch: `wp/02-core-kit`, cut from `main` at 24e02a7 (all earlier PRs merged)
 - Size: L (about three to four days). Needs nothing from Joy except "accept plan" and the merge: no accounts, no keys
 
@@ -105,3 +105,22 @@ Docs: `CLAUDE.md` (MODIFIED: "use the kit" lines), `sdlc/0001-health-app-build/v
 ## Rollback
 
 Close the PR without merging; `main` stays at 24e02a7. Locally: `php artisan migrate:fresh` on the previous branch rebuilds the database (local only; no other database has these tables).
+
+## Departures during the build (12 Dec 2026)
+
+How it was built: the lead did step 1 and a shared skeleton (Clock/TestClock, CoreServiceProvider, `config/core.php`, one `core_refuse_change()` append-only function in migration 000010, CoreSeeder hub, fixed AuditLogger signature), then parallel agents built one tool group each on its own test database (`-e DB_DATABASE=biohealth_test_<group>`), the lead reviewed, reran and committed each group, then wrote step 12 and ran step 13.
+
+1. **Step 1:** besides the three migrations, `ProfileValidationRules` and the TS `User.id` type take a string id (the 80 tests caught it).
+2. **Money:** `split` is a method on the total (`$total->split($bp)`) returning a `MoneySplit`; a signed result is `difference(): int`. ASSUMPTIONS for Joy: international digit grouping "1,250,000৳" (not lakh "12,50,000৳"); clock shown 12 h with am/pm.
+3. **Audit:** the seal day is a Dhaka calendar day (spec/01 section 7, 00:10 Dhaka); `audit:verify-seals` also scheduled daily 00:40 (spec/03 8.7); partitions from `core.partitions.first_month` (2026-12) to now + 3 months, NO default partition (a row for a month without a partition is refused); TRUNCATE refused on the parent tables; `SealAuditDay` on the `default` queue (Horizon runs only `default` today); `core:partitions` monthly (spec/01 says daily; safe either way).
+4. **Settings:** `int_list` added to the type CHECK (spec/08 uses it, spec/02 lists it not); the value in force is read from `setting_changes` (newest passed `effective_from`); fallback follows spec/08's full order doctor > speciality > area > role > global; `rule_sets` RT-14 CHECK also requires `published_by IS NOT NULL`; published versions frozen except active to retired.
+5. **Kit:** list envelope `{data, meta: {limit, has_more, next_cursor}, links: {next}}` (spec/01 6.1) while spec/05 1.5 writes `{data, next_cursor, has_more}`: spec/05 text to align; `limit` default 20 (spec/05); status changed outside `transitionTo()` is refused, not only detected; own keyset paging instead of Laravel `cursorPaginate` (keeps microseconds); BasePolicy is the one abstract Core class.
+6. **Ledger:** account book/code/type/owner frozen; the database stamps `created_at`; lines only in the transaction that created their entry; `BalanceAudit` added; account 1100 may always go negative (a trigger cannot know "during refunds before settlement"); 2400 and 4130 seeded switched off (C-22); NO unique key on a posting's source yet: modules guard against double posting (lock own row, check `journal_entry_id`). ASSUMPTION for the accountant: token-book types T1000 expense, T2000 liability, T3000/T3100 revenue.
+7. **Idempotency:** a reused key with a different body is 409 `idempotency_key_reused` (spec/05 1.4 and 1.6), not 422 as this plan said; missing or non-uuid key 400; expiry from the setting `api.idempotency_hours` (default 24, spec/08) instead of this plan's 48 h; only answers below 400 are stored (errors release the key); replay is equal JSON, not identical bytes.
+8. **Files:** links are signed app routes for every bucket (no presigned S3 links), the module owns the route; `store()` for uploads, `storeGenerated()` for server-made files; encryption per spec/01 9.1 (envelope only for vault and exports; the lead's brief first said envelope for clinical-docs and recordings too, corrected); bucket `health-videos` added (spec/01 9.1 has it, spec/02 `files.bucket` CHECK did not); not built here: antivirus queue, image re-encode, EXIF strip (upload WP); an object stored inside a transaction that later rolls back stays as an orphan until a sweep job (later WP).
+9. **Notifications:** column `notifications.delivered_channels text[]` added (spec/02 only had `push_status`; needed for "run twice, send once"); published templates frozen; seeded templates use the nil uuid as `edited_by` until a system user exists (WP-03).
+10. **Sample:** `sample:reset` asks the operator to type RESET (spec/05 M01); status CHECK on `sample_data_runs`.
+11. **Architecture:** strict types now required in ALL of `app/` (16 starter-kit files updated); ledger models may also be used by `Database\Seeders\Core`; time and float rules read the source with PHP's tokenizer (`tests/Architecture/Support/SourceScan.php`).
+12. **Seeder:** `DatabaseSeeder` runs `CoreSeeder` first.
+13. **Spec fixes to carry at the next gate (CR list):** spec/05 1.5 envelope text; spec/02 `files.bucket` CHECK + `health-videos`; spec/02 `notifications.delivered_channels`; spec/02 `setting_definitions.type` + `int_list`.
+14. **For WP-03:** `User` uses Laravel `Notifiable`, whose `notifications()` relation points at our differently shaped table: remove it there. Nothing sets `AuditContext::setActorRole` yet, so `AccessLogger` refuses until auth roles exist (WP-03/04).

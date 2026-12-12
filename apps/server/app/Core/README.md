@@ -3,12 +3,14 @@
 Shared building blocks every module uses (spec/01 section 6.1, build-readiness section 7). Built once here, never copied into a module. Core never depends on `app/Modules`, every Core class is final (only `BasePolicy` is a base class), and the architecture tests in `tests/Architecture/RulesTest.php` enforce the rules below. `Health` (WP-01) holds the /health checks.
 
 ## Rules the build enforces
+
 - Time comes only from `Clock`: no `now()`, `today()`, `time()`, `date()` or `Carbon::now()` outside `Core/Time`.
 - Money code (`Core/Money`, `Core/Ledger`) never uses floating point, `round()`, `floor()`, `ceil()` or `number_format()`.
 - Only `Core/Ledger` touches the ledger tables and models; only `Core/Audit` touches `audit_logs` and `audit_seals`.
 - Strict types in every file under `app/`.
 
 ## Tools (how to use)
+
 - **Clock** (`Time/Clock`): inject it and call `now()` (UTC). Tests: `$clock = TestClock::install('2027-01-15 06:00:00'); $clock->advance('30 minutes');` (also moves Eloquent timestamps; database `now()` defaults do not follow it). Rows written at one frozen instant have no defined order: advance the clock between them when order matters.
 - **Money** (`Money/Money`): whole taka, int only. `Money::of(499)->split(750)` gives fee 37 and rest 462 (half up, FR-PAY-08; parts always add up). `add`, `subtract` (refuses below zero), `difference` (signed int), `timesBasisPoints`, `sum`.
 - **MoneyFormat**: `MoneyFormat::short($money, DigitStyle::from($langDigits))` gives "1,250৳"; `prose()` gives "BDT 1,250" for prose and export headers only. The caller reads `lang.digits`.
@@ -33,6 +35,7 @@ Shared building blocks every module uses (spec/01 section 6.1, build-readiness s
 - **FileStore** (`Files/FileStore`): `store(ObjectPath::vault($personId), $upload, uploadedBy: $id)` for uploads: the real type is read from the bytes and checked against `uploads.allowed_types`, size against `uploads.max_original_mb`, PDFs with active content refused. `storeGenerated($path, $bytes, $mime)` for server-made PDFs, exports and tracks. Encryption per spec/01 9.1: vault and exports get a per-file XChaCha20-Poly1305 key wrapped by `APP_KEY`; clinical-docs, recordings, replay-cache, staging, backups, health-videos use bucket encryption; public-media none. Links are signed app routes: `link($file, 'module.route')` lives `files.url_minutes`; the module's route answers with `serve($request, $file, fn ($f) => $policyCheck)`. Also `read`, `chunks`, `duplicates($sha256)`, `delete($file, $reason)` (removes the object, keeps the row). Recordings and health videos play inline only. Keys come only from `ObjectPath` (uuids, never user names). Not built yet: antivirus queue, image re-encode and EXIF strip (spec/03 8.5, upload WP).
 
 ## FKs added later (the WP that creates the target table adds them)
+
 - `access_logs.person_id` -> `persons` (WP-03)
 - `access_logs.emergency_access_id` -> `emergency_accesses`
 - `access_logs.user_id` -> `users`: left out on purpose (insert cost on a very large append-only table); decide at WP-03.
