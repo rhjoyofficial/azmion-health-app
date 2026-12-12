@@ -1,20 +1,20 @@
 # Verify: WP-02 Core kit (`app/Core`)
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-02.md accepted 12 Dec 2026 (Joy: "resume the BioHealth work, accept plan, proceed")
-- Branch checked: `wp/02-core-kit` at 1cd074a (code) · PR: opened after the verifier
+- Branch checked: `wp/02-core-kit` at afc7f52 (code) · PR: opened after the verifier
 - Checked on Joy's PC, 12 Dec 2026, about 15:00 to 16:40 Dhaka (verifier after). Departures from the plan: plan-WP-02.md, section "Departures during the build" (14 items).
 
 ## Checks run
 
 | Check | Command | Expected | Result |
 |---|---|---|---|
-| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at 1cd074a (`evidence/wp-02/check-2026-12-12.txt`) |
+| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at afc7f52 (`evidence/wp-02/check-2026-12-12.txt`) |
 | JS lint + format | `pnpm check` (Vite+) | clean | 73 files formatted, 0 lint errors in 64 files |
 | TypeScript | `pnpm types:check` | 0 errors | 0 errors |
 | Build | `pnpm build` | succeeds | succeeds |
-| PHP style | `vendor/bin/pint --test` | clean | PASS, 280 files |
+| PHP style | `vendor/bin/pint --test` | clean | PASS, 281 files |
 | Static analysis | `vendor/bin/phpstan analyse` (Larastan level 7) | 0 errors | `[OK] No errors` |
-| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **906 passed (18,641 assertions)**, 50.9 s (WP-01 ended at 80) |
+| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **986 passed (18,721 assertions)**, 69.5 s (WP-01 ended at 80) |
 | Repeat runs | full suite twice on a fresh database | same result | second run passes (proves `CREATE OR REPLACE` functions; one flaky test found and fixed, 020e3d9) |
 
 ## Proof items from the plan
@@ -41,7 +41,7 @@
 2. A settings audit test was flaky (rows at one frozen test-clock instant have no order); the test now moves the clock (020e3d9).
 3. Two test files declared the same global helper; the full suite crashed. Renamed; trap in CLAUDE.md.
 4. The lead's brief asked envelope encryption for clinical-docs and recordings; spec/01 9.1 says bucket encryption. Corrected; bucket `health-videos` added (spec/02 CHECK lacked it).
-5. Security reviews of the file checks (3 rounds): PDF active-content check rebuilt as a tokenizer (object streams decoded with caps, fail closed `pdf_unreadable`, xref offsets must land on object headers the check read, direct or verified indirect `/Length`, filter parameters direct only, only whitespace before `%PDF-`, polyglots refused, download name from the real type, password-protected PDFs `pdf_encrypted`). Real sample of 150 PDFs from Joy's work folders: 144 clean, 6 password-protected bank statements refused as `pdf_encrypted`; a CamScanner phone scan accepted.
+5. Security reviews of the file checks (3 rounds): PDF active-content check rebuilt as a tokenizer (object streams decoded with caps, fail closed `pdf_unreadable`, xref offsets must land on object headers the check read, direct or verified indirect `/Length`, filter parameters direct only, only whitespace before `%PDF-`, polyglots refused, download name from the real type, password-protected PDFs `pdf_encrypted`). Real sample of 150 PDF paths from Joy's work folders (92 distinct files; the rest are byte-identical copies, counted twice in the 144): 144 clean, 6 password-protected bank statements refused as `pdf_encrypted`; a CamScanner phone scan accepted.
 6. A stale `public/hot` made every page blank in the browser; removed; trap in CLAUDE.md.
 7. Verifier round 1 (tests 5f98545 failed first, fix f64dd86):
    - D1 HIGH: `timestampTz()` makes `timestamp(0)`; idempotency matched its owner by a microsecond time, so under the real clock nothing was stored and a retry ran the handler again. The owner is now a random `lock_token`.
@@ -83,7 +83,9 @@ None in this WP (the kit has no screens or routes). Sign-in screens checked only
   - PDF (tests a45ae65, 27 failed first; fix 1cd074a): every compressed entry must be listed in its object stream at its index; links decoded whole and allowed only for http, https, mailto, tel (also `/Base`); UTF-16LE/BE decoded; non-string link values refused.
   - Sample unchanged: 144 clean, 6 `pdf_encrypted`.
   - `check.ps1` green at 1cd074a.
-- Round 4 at the head: (filled in after the run)
+- Round 4 at 7921d85 (delta only): **NOT VERIFIED.** All four round-3 findings now refused (padding, line joins, UTF-16LE, type 2 at the wrong index, two streams claiming one object, non-string links); honest files accepted; 7 rule plants caught. New Medium of the same class: a catalog without `/Pages` (or `/Pages null`, or a bad `/Kids`) makes pdf.js 6.5 rebuild the file from raw bytes and load a catalog with a script hidden in image data. Low: an escaped `\!` in a date format.
+- After round 4, the class is closed instead of the variant (tests ffe0729, 76 failed first; fix afc7f52; rule 5f59189): object headers, `trailer`, `xref`, `startxref` hidden in raw stream bytes, strings or comments are refused (`PdfHiddenStructure`, split-safe); only the last `startxref` may exist; `/Root` must be a catalog whose `/Pages` resolves; brackets must match in object syntax; link check on any string after `/URI` or `/Base`. Real sample: 92 distinct files, 86 clean, 6 `pdf_encrypted`, no new refusal; slowest 3.1 s (8.7 MB). `check.ps1` green at afc7f52.
+- Round 5 at the head: (filled in after the run)
 
 ## Not checked
 - Real SMS, push and email providers (log channel only); antivirus scan, image re-encode, EXIF strip and the PDF rewrite (CDR) step: upload WP. Bytes inside image and other binary PDF streams are not read by the kit check: the upload WP must run antivirus + CDR before a vault file is marked available.
