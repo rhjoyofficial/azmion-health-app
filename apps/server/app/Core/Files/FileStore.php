@@ -28,6 +28,7 @@ use RuntimeException;
 use Symfony\Component\HttpFoundation\HeaderUtils;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\Mime\MimeTypes;
 use Throwable;
 
 /**
@@ -49,6 +50,17 @@ final class FileStore
     private const int MEMORY_BYTES = 8 * self::MB;
 
     private const int CHUNK = 65536;
+
+    // Download extensions for the upload safe list; server-made types fall back to Symfony's MIME table.
+    private const array EXTENSIONS = [
+        'image/jpeg' => 'jpg',
+        'image/png' => 'png',
+        'image/heic' => 'heic',
+        'application/pdf' => 'pdf',
+        'audio/aac' => 'aac',
+        'audio/ogg' => 'ogg',
+        'audio/mp4' => 'm4a',
+    ];
 
     /** @var array<string, Filesystem> */
     private array $disks = [];
@@ -94,8 +106,8 @@ final class FileStore
             if ($mime === null || ! in_array($mime, $allowed, true)) {
                 throw FileRefused::type($mime, $allowed);
             }
-            if ($mime === 'application/pdf' && PdfActiveContent::found($intake['stream'])) {
-                throw FileRefused::activeContent();
+            if ($mime === 'application/pdf' && ($refusal = PdfActiveContent::check($intake['stream'])) !== null) {
+                throw $refusal;
             }
 
             return $this->keep($path, $intake, $mime, $originalName, $ownerPersonId, $uploadedBy);
@@ -468,10 +480,17 @@ final class FileStore
             return 'inline';
         }
 
-        $name = str_replace(['/', '\\'], '_', $this->originalName($file) ?? 'file-'.$file->id);
+        // The person's base name, but the extension of the real type: a PNG named report.html downloads as report.png.
+        $base = pathinfo(str_replace(['/', '\\'], '_', $this->originalName($file) ?? ''), PATHINFO_FILENAME);
+        $name = (trim($base, ' .') === '' ? 'file' : $base).'.'.self::extension($file->mime);
         $fallback = preg_replace('/[^A-Za-z0-9 ._-]/', '_', Str::ascii($name));
 
         return HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $name, is_string($fallback) ? $fallback : 'file');
+    }
+
+    private static function extension(string $mime): string
+    {
+        return self::EXTENSIONS[$mime] ?? MimeTypes::getDefault()->getExtensions($mime)[0] ?? 'bin';
     }
 
     private function disk(Bucket $bucket): Filesystem

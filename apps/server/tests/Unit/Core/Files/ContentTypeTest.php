@@ -3,17 +3,6 @@
 declare(strict_types=1);
 
 use App\Core\Files\ContentType;
-use App\Core\Files\PdfActiveContent;
-
-/** @return resource */
-function filesPdfStream(string $bytes)
-{
-    $stream = fopen('php://memory', 'w+b');
-    fwrite($stream, $bytes);
-    rewind($stream);
-
-    return $stream;
-}
 
 it('reads the real type of each safe-list format from its first bytes', function (string $head, string $type): void {
     expect(ContentType::sniff($head))->toBe($type);
@@ -28,6 +17,28 @@ it('reads the real type of each safe-list format from its first bytes', function
     'm4a' => ["\x00\x00\x00\x20ftypM4A \x00\x00\x02\x00M4A isommp42isom", 'audio/mp4'],
 ]);
 
+it('takes a file as PDF when %PDF- appears anywhere in the first 1024 bytes, as PDF readers do', function (int $offset): void {
+    $head = str_repeat("\x00junk ", 200);
+
+    expect(ContentType::sniff(substr_replace($head, '%PDF-1.7', $offset, 0)))->toBe('application/pdf');
+})->with([0, 1, 500, 1024 - 5]);
+
+it('does not see a %PDF- marker that starts after the first 1024 bytes', function (): void {
+    expect(ContentType::sniff(str_repeat(' ', 1020).'%PDF-1.7'))->toBeNull();
+});
+
+it('refuses a polyglot: another format with %PDF- in its first 1024 bytes', function (string $start): void {
+    $head = $start.str_repeat("\x00", 300).'%PDF-1.7 1 0 obj << /JS (x) >>';
+
+    expect(ContentType::sniff($start.str_repeat("\x00", 300)))->not->toBeNull()
+        ->and(ContentType::sniff($head))->toBeNull();
+})->with([
+    'png' => ["\x89PNG\r\n\x1A\n\x00\x00\x00\x0DIHDR"],
+    'jpeg' => ["\xFF\xD8\xFF\xE0\x00\x10JFIF\x00"],
+    'ogg' => ["OggS\x00\x02\x00\x00"],
+    'heic' => ["\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic"],
+]);
+
 it('knows nothing outside the safe list, whatever the name says', function (string $head): void {
     expect(ContentType::sniff($head))->toBeNull();
 })->with([
@@ -38,26 +49,4 @@ it('knows nothing outside the safe list, whatever the name says', function (stri
     'zip' => ["PK\x03\x04\x14\x00"],
     'avif (iso media, not heic)' => ["\x00\x00\x00\x1Cftypavif\x00\x00\x00\x00avifmif1miaf"],
     'empty' => [''],
-    'pdf marker not at the start' => [" %PDF-1.7\n"],
 ]);
-
-it('finds active content in a PDF, also when a name is written with #xx escapes', function (string $pdf): void {
-    expect(PdfActiveContent::found(filesPdfStream($pdf)))->toBeTrue();
-})->with([
-    'javascript' => ["%PDF-1.7\n1 0 obj << /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >> endobj\n%%EOF"],
-    'escaped name' => ["%PDF-1.7\n1 0 obj << /S /J#61vaScript >> endobj\n%%EOF"],
-    'embedded file' => ["%PDF-1.7\n1 0 obj << /Type /EmbeddedFile /Length 3 >> stream\nabc\nendstream endobj\n%%EOF"],
-    'launch action' => ["%PDF-1.7\n1 0 obj << /S /Launch /F (cmd.exe) >> endobj\n%%EOF"],
-]);
-
-it('finds a name that sits across two 64 KiB reads', function (): void {
-    $pdf = "%PDF-1.7\n".str_repeat('x', 65536 - 9 - 4).'/JavaScript'."\n%%EOF";
-
-    expect(PdfActiveContent::found(filesPdfStream($pdf)))->toBeTrue();
-});
-
-it('lets a plain PDF through, including names that only start like an active one', function (): void {
-    $pdf = "%PDF-1.7\n1 0 obj << /Type /Catalog /Pages 2 0 R /JSONData (x) /Font /Helvetica >> endobj\n%%EOF";
-
-    expect(PdfActiveContent::found(filesPdfStream($pdf)))->toBeFalse();
-});

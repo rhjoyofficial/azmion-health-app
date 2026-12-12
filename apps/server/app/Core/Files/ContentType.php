@@ -8,11 +8,16 @@ namespace App\Core\Files;
  * Finds a file's real type from its first bytes (spec/03 section 8.5 step 3: by signature, never by the name or
  * the type the client sent). Knows only the fixed safe list the uploads.allowed_types setting chooses from;
  * anything else is "unknown" and refused.
+ *
+ * PDF readers accept "%PDF-" anywhere in the first 1024 bytes. So such a file is a PDF here too (and gets the PDF
+ * checks), and a file that looks like another type but carries that marker is a polyglot and is refused.
  */
 final class ContentType
 {
     /** Bytes sniff() needs to see. */
-    public const int HEAD_BYTES = 64;
+    public const int HEAD_BYTES = 1024;
+
+    private const string PDF_MARKER = '%PDF-';
 
     private const array HEIC_BRANDS = ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx'];
 
@@ -20,10 +25,22 @@ final class ContentType
 
     public static function sniff(string $head): ?string
     {
+        $head = substr($head, 0, self::HEAD_BYTES);
+        $other = self::signature($head);
+        $pdf = str_contains($head, self::PDF_MARKER);
+
+        return match (true) {
+            $other !== null && $pdf => null,
+            $pdf => 'application/pdf',
+            default => $other,
+        };
+    }
+
+    private static function signature(string $head): ?string
+    {
         return match (true) {
             str_starts_with($head, "\xFF\xD8\xFF") => 'image/jpeg',
             str_starts_with($head, "\x89PNG\r\n\x1A\n") => 'image/png',
-            str_starts_with($head, '%PDF-') => 'application/pdf',
             str_starts_with($head, 'OggS') => 'audio/ogg',
             substr($head, 4, 4) === 'ftyp' => self::isoMedia($head),
             // ADTS frame: 12 sync bits, then MPEG version, layer 00 (AAC). A JPEG (FF D8) never matches.

@@ -159,6 +159,39 @@ it('refuses a PDF with JavaScript in it', function (): void {
     expect(StoredFile::query()->count())->toBe(0);
 });
 
+it('refuses a PDF whose JavaScript hides in a compressed object stream', function (): void {
+    $js = (string) gzcompress('5 0 << /S /JavaScript /JS (app.alert(1)) >>');
+    $pdf = "%PDF-1.7\n4 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length ".strlen($js)." >>\nstream\n{$js}\nendstream\nendobj\n%%EOF\n";
+
+    expect(fn () => $this->files->store(ObjectPath::vault($this->personId), $pdf))
+        ->toThrow(fn (FileRefused $e) => expect($e->reason)->toBe('active_content'));
+    expect(StoredFile::query()->count())->toBe(0);
+});
+
+it('keeps a normal compressed PDF', function (): void {
+    $content = (string) gzcompress('BT /F1 12 Tf 72 712 Td ('.REPORT_TEXT.') Tj ET');
+    $pdf = "%PDF-1.7\n4 0 obj\n<< /Filter /FlateDecode /Length ".strlen($content)." >>\nstream\n{$content}\nendstream\nendobj\n%%EOF\n";
+
+    $file = $this->files->store(ObjectPath::vault($this->personId), $pdf);
+
+    expect($file->mime)->toBe('application/pdf')
+        ->and($this->files->read($file))->toBe($pdf);
+});
+
+it('serves the file under the extension of its real type', function (string $clientName, string $bytes, string $servedName): void {
+    $file = $this->files->store(ObjectPath::vault($this->personId), UploadedFile::fake()->createWithContent($clientName, $bytes));
+
+    $response = $this->get($this->files->link($file, 'kit.files.show'));
+
+    expect($response->headers->get('Content-Disposition'))->toBe('attachment; filename='.$servedName);
+})->with([
+    'html name, png bytes' => ['report.html', "\x89PNG\r\n\x1A\n".str_repeat('p', 32), 'report.png'],
+    'no extension, jpeg bytes' => ['scan', "\xFF\xD8\xFF\xE0".str_repeat('j', 32), 'scan.jpg'],
+    'two extensions' => ['lab.pdf.exe', '%PDF-1.7 plain', 'lab.pdf.pdf'],
+    'only an extension' => ['.htaccess', 'OggS'.str_repeat('o', 32), 'file.ogg'],
+    'm4a' => ['voice.mp3', "\x00\x00\x00\x20ftypM4A \x00\x00\x02\x00M4A isommp42isom", 'voice.m4a'],
+]);
+
 it('refuses an upload one byte over uploads.max_original_mb and keeps one exactly at it', function (): void {
     app(SettingsService::class)->set('uploads.max_original_mb', 2, SettingScope::global(), 'Small pilot limit');
     $atLimit = '%PDF-1.7'.str_repeat('x', 2 * 1048576 - 8);
