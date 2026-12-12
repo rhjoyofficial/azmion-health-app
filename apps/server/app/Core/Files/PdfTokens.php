@@ -26,6 +26,12 @@ final class PdfTokens
         'Launch', 'AA', 'XFA', 'RichMedia', 'OnInstantiate', '3D', 'Rendition', 'Movie', 'Sound', 'SubmitForm',
         'ImportData', 'GoToE', 'GoToR'];
 
+    /** Link schemes that run something or open a local file instead of a web page (security review 12 Dec). */
+    public const array UNSAFE_URI_SCHEMES = ['javascript:', 'vbscript:', 'data:', 'file:'];
+
+    /** Only the start of a /URI string is decoded: the scheme is all that is checked. */
+    private const int URI_PREFIX_BYTES = 4096;
+
     public const int MAX_DEPTH = 64;
 
     public const int MAX_CONTAINER_TOKENS = 10_000;
@@ -123,6 +129,9 @@ final class PdfTokens
 
     private bool $awaitStartxref = false;
 
+    /** The last token was the name /URI: a string after it is a link address. */
+    private bool $uriNext = false;
+
     /**
      * @param  bool  $recordStructure  the file itself: note object headers, xref tables, trailers, startxref
      * @param  bool  $pageContent  page content: inline image data ("ID" to "EI") is data, not syntax
@@ -172,6 +181,9 @@ final class PdfTokens
                 if ($end === null) {
                     return $final ? throw FileRefused::pdfUnreadable('a text string is never closed') : $at;
                 }
+                if ($this->uriNext) {
+                    self::checkUri(self::literal(substr($bytes, $at + 1, min($end - $at - 2, self::URI_PREFIX_BYTES))));
+                }
                 $this->value('(string)');
                 $at = $end;
 
@@ -192,6 +204,9 @@ final class PdfTokens
                     $end = strpos($bytes, '>', $at);
                     if ($end === false) {
                         return $final ? throw FileRefused::pdfUnreadable('a hex string is never closed') : $at;
+                    }
+                    if ($this->uriNext) {
+                        self::checkUri(self::hex(substr($bytes, $at + 1, min($end - $at - 1, 2 * self::URI_PREFIX_BYTES))));
                     }
                     $this->value('<hex>');
                     $at = $end + 1;
@@ -218,6 +233,7 @@ final class PdfTokens
                     throw FileRefused::activeContent();
                 }
                 $this->value('/'.$name);
+                $this->uriNext = $name === 'URI';
                 $at += 1 + $size;
 
                 continue;
@@ -298,6 +314,9 @@ final class PdfTokens
 
     private function word(string $word, int $offset): void
     {
+        if ($this->uriNext && ctype_digit($word)) {
+            throw FileRefused::pdfUnreadable('a link address given by reference');
+        }
         $topLevel = $this->depth === 0 && $this->arrayDepth === 0;
 
         if ($this->recordStructure && $topLevel) {
@@ -431,6 +450,7 @@ final class PdfTokens
     private function open(): void
     {
         $this->spend();
+        $this->uriNext = false;
         if ($this->tableAt !== null) {
             throw FileRefused::pdfUnreadable('a broken xref table');
         }
@@ -476,6 +496,7 @@ final class PdfTokens
     private function value(string $token, bool $word = false): void
     {
         $this->spend();
+        $this->uriNext = false;
         if ($this->tableAt !== null) {
             throw FileRefused::pdfUnreadable('a broken xref table');
         }
@@ -502,6 +523,59 @@ final class PdfTokens
         if ($this->depth > 0) {
             $this->tokens[] = $token;
         }
+    }
+
+    /**
+     * Refuses a link address whose scheme runs a script, carries a document, or opens a local file. Leading
+     * whitespace and control bytes are skipped and tabs and line ends dropped, as URL parsers do; a UTF-16BE
+     * string (byte order mark FE FF) is read as text.
+     */
+    private static function checkUri(string $uri): void
+    {
+        if (str_starts_with($uri, "\xFE\xFF")) {
+            $text = '';
+            foreach (str_split(substr($uri, 2), 2) as $unit) {
+                $text .= strlen($unit) === 2 && $unit[0] === "\0" ? $unit[1] : '?';
+            }
+            $uri = $text;
+        }
+        if (str_starts_with($uri, "\xEF\xBB\xBF")) {
+            $uri = substr($uri, 3);
+        }
+        $uri = strtolower(str_replace(["\t", "\n", "\r"], '', ltrim($uri, implode('', array_map(chr(...), range(0, 32))))));
+        foreach (self::UNSAFE_URI_SCHEMES as $scheme) {
+            if (str_starts_with($uri, $scheme)) {
+                throw FileRefused::activeContent();
+            }
+        }
+    }
+
+    /** The bytes of a literal string's content (without its parentheses): escapes, octal codes, line joins. */
+    private static function literal(string $raw): string
+    {
+        return (string) preg_replace_callback(
+            '/\\\\(?:([0-7]{1,3})|(\r\n|\r|\n)|(.))/s',
+            fn (array $match): string => match (true) {
+                $match[1] !== '' => chr(octdec($match[1]) & 0xFF),
+                $match[2] !== '' => '',
+                default => match ($match[3]) {
+                    'n' => "\n", 'r' => "\r", 't' => "\t", 'b' => "\x08", 'f' => "\f",
+                    default => $match[3],
+                },
+            },
+            $raw,
+        );
+    }
+
+    /** The bytes of a hex string's content: whitespace ignored, a missing last digit read as 0. */
+    private static function hex(string $raw): string
+    {
+        $digits = (string) preg_replace('/[^0-9A-Fa-f]/', '', $raw);
+        if (strlen($digits) % 2 === 1) {
+            $digits .= '0';
+        }
+
+        return (string) hex2bin($digits);
     }
 
     /** Offset just after the ")" that closes the string opened at $at; strings nest and "\" escapes one byte. */

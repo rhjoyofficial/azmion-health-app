@@ -26,7 +26,9 @@ use InflateContext;
  *    and at the end every in-use entry must land on an "N G obj" header this pass read; the object stream of every
  *    compressed entry, found as a reader finds it (newest section first, along /Prev), must be the very stream
  *    this pass decoded and read; and the last startxref, every /Prev and /XRefStm must land on an xref section it
- *    read. A file with no usable xref is refused: readers would rebuild it by scanning bytes this check does not
+ *    read. Every object reference in the trailers along that chain (/Root, required in the newest one, /Info and
+ *    any other) must resolve the same way to an object this pass read: a reader that can not find the catalog
+ *    rebuilds the file from raw bytes, image data included. A file with no usable xref is refused: readers would rebuild it by scanning bytes this check does not
  *    read (image data, for one).
  * Decoding is capped per stream and per file and fed in small slices, so a zip bomb stops at the cap.
  *
@@ -116,6 +118,9 @@ final class PdfActiveContent
 
     /** @var array<int, array<string, int>> section offset => its /Prev and /XRefStm */
     private array $sectionLinks = [];
+
+    /** @var array<int, array<string, list<string>>> section offset => its trailer or xref stream dictionary */
+    private array $sectionDicts = [];
 
     /** @var array{int, int}|null the [number, generation] of the current stream's /Length object */
     private ?array $lengthObject = null;
@@ -505,6 +510,7 @@ final class PdfActiveContent
 
         if ($this->streamHeader !== null) {
             $this->xrefStreams[$this->streamHeader[2]] = true;
+            $this->sectionDicts[$this->streamHeader[2]] = $entries;
         }
         $this->pointers($entries, $this->streamHeader[2] ?? null);
     }
@@ -525,7 +531,11 @@ final class PdfActiveContent
             throw FileRefused::pdfUnreadable('no xref: the file has no startxref');
         }
         foreach ($this->syntax->trailers as [$section, $trailer]) {
-            $this->pointers(self::entries($trailer), $section);
+            $entries = self::entries($trailer);
+            $this->pointers($entries, $section);
+            if ($section !== null) {
+                $this->sectionDicts[$section] = $entries;
+            }
         }
 
         // A reader starts at the last startxref and follows /Prev and /XRefStm. An earlier startxref is read by no
@@ -557,8 +567,12 @@ final class PdfActiveContent
             }
         }
 
-        // Every entry for those object streams and for /Length objects, and every place they are defined.
+        // Every entry for those object streams, the trailer references and /Length objects; where streams are defined.
+        $references = $this->trailerReferences($order);
         $wanted = $objectStreams;
+        foreach ($references as [$number]) {
+            $wanted[$number] = true;
+        }
         foreach ($this->pendingLengths as [$number]) {
             $wanted[$number] = true;
         }
@@ -582,6 +596,20 @@ final class PdfActiveContent
             $at = $this->objectStreamAt($number, $listed[$number] ?? [], $order, $headers);
             if (! isset($this->objectStreams[$at])) {
                 throw FileRefused::pdfUnreadable("objects are listed in object {$number}, which is no object stream read");
+            }
+        }
+
+        // Each reference resolves, newest section first, to an in-use entry: on a header this pass read (checked
+        // above), or in an object stream this pass read (checked just before).
+        foreach ($references as [$number, $generation, $key]) {
+            $entry = self::newestEntry($listed[$number] ?? [], $order);
+            $resolves = match ($entry[0] ?? 0) {
+                1 => $entry[3] === $generation,
+                2 => $generation === 0,
+                default => false,
+            };
+            if (! $resolves) {
+                throw FileRefused::pdfUnreadable("the trailer's /{$key} ({$number} {$generation} R) is no object this check read");
             }
         }
 
@@ -630,6 +658,24 @@ final class PdfActiveContent
      */
     private function objectStreamAt(int $number, array $entries, array $order, array $headers): int
     {
+        $best = self::newestEntry($entries, $order);
+        if ($best === null || $best[0] !== 1 || $best[3] !== 0) {
+            throw FileRefused::pdfUnreadable("object stream {$number} is missing, free or itself compressed in the xref");
+        }
+
+        return (int) self::firstAtOrAfter($headers, $best[2]);
+    }
+
+    /**
+     * The entry a reader uses for an object: from the newest section group that lists it; in a group an in-use
+     * entry before a free one, the table before its /XRefStm. Entries outside the /Prev chain are not read.
+     *
+     * @param  list<array{int, int, int, int, int}>  $entries
+     * @param  array<int, array{int, int}>  $order
+     * @return array{int, int, int, int, int}|null
+     */
+    private static function newestEntry(array $entries, array $order): ?array
+    {
         [$best, $bestRank] = [null, null];
         foreach ($entries as $entry) {
             if (! isset($order[$entry[4]])) {
@@ -641,11 +687,36 @@ final class PdfActiveContent
                 [$best, $bestRank] = [$entry, $rank];
             }
         }
-        if ($best === null || $best[0] !== 1 || $best[3] !== 0) {
-            throw FileRefused::pdfUnreadable("object stream {$number} is missing, free or itself compressed in the xref");
+
+        return $best;
+    }
+
+    /**
+     * Object references in the trailers a reader reads (newest first, along /Prev). The newest must name /Root;
+     * /Root and /Info must be references wherever they appear.
+     *
+     * @param  array<int, array{int, int}>  $order
+     * @return list<array{int, int, string}> [number, generation, key]
+     */
+    private function trailerReferences(array $order): array
+    {
+        $references = [];
+        foreach (array_keys($order) as $at => $section) {
+            $dictionary = $this->sectionDicts[$section] ?? [];
+            if ($at === 0 && ! isset($dictionary['Root'])) {
+                throw FileRefused::pdfUnreadable('the newest trailer names no /Root');
+            }
+            foreach ($dictionary as $key => $value) {
+                $reference = count($value) === 3 && ctype_digit($value[0]) && ctype_digit($value[1]) && $value[2] === 'R';
+                if ($reference) {
+                    $references[] = [(int) $value[0], (int) $value[1], $key];
+                } elseif ($key === 'Root' || $key === 'Info') {
+                    throw FileRefused::pdfUnreadable("the trailer's /{$key} is not a reference");
+                }
+            }
         }
 
-        return (int) self::firstAtOrAfter($headers, $best[2]);
+        return $references;
     }
 
     /** @return iterable<array{int, int, int, int, int}> [kind, number, offset or object stream, generation, section] */
