@@ -61,7 +61,9 @@ return new class extends Migration
                 ADD CONSTRAINT emergency_accesses_expires_at_check CHECK (expires_at > opened_at),
                 ADD CONSTRAINT emergency_accesses_review_outcome_check CHECK (review_outcome IN
                     ('justified','not_justified','needs_followup')),
-                ADD CONSTRAINT emergency_accesses_review_pair_check CHECK ((reviewed_at IS NULL) = (review_outcome IS NULL));
+                ADD CONSTRAINT emergency_accesses_review_pair_check CHECK ((reviewed_at IS NULL) = (review_outcome IS NULL)),
+                -- A review always names its reviewer (verifier round 1).
+                ADD CONSTRAINT emergency_accesses_reviewer_check CHECK (reviewed_at IS NULL OR reviewed_by IS NOT NULL);
             -- Q: emergency openings of one person (access history, audits).
             CREATE INDEX emergency_accesses_person_index ON emergency_accesses (person_id, opened_at DESC);
             -- Q: review queue.

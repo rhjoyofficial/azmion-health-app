@@ -117,7 +117,7 @@ Close the PR without merging; `wp/02-core-kit` and `main` are untouched. Locally
 
 ## Spec changes this plan carries (CR list for the next gate)
 
-spec/02: `roles.code` + `roles.account_kind` (decision 3); kind triggers on `persons.user_id` and `doctors.user_id` (decision 4); the two-step-on-role-grant rule moves from a trigger to the GrantRole Action (decision 5); starter sign-in columns live until WP-07 (decision 6); the system user (decision 7). spec/08: new setting `lang.number_grouping` (decision J1). Added during the build: `consent_current` per purpose (departure 4), the wider consent freeze (5), the last-adult trigger shape (6), the FKs spec/02 omits (9).
+spec/02: `roles.code` + `roles.account_kind` (decision 3); kind triggers on `persons.user_id` and `doctors.user_id` (decision 4); the two-step-on-role-grant rule moves from a trigger to the GrantRole Action (decision 5); starter sign-in columns live until WP-07 (decision 6); the system user (decision 7). spec/08: new setting `lang.number_grouping` (decision J1). Added during the build: `consent_current` per purpose (departure 4), the wider consent freeze (5), the last-adult trigger shape (6), the FKs spec/02 omits (9), guard 2 status list (15), the slot and booking agreement triggers (16), the role kind freeze (18).
 
 ## Departures during the build (lead decisions, 12 Dec 2026)
 
@@ -136,12 +136,25 @@ spec/02: `roles.code` + `roles.account_kind` (decision 3); kind triggers on `per
 13. **WP-02 tests touched:** AccessLoggerTest, AppendOnlyTest and FileStoreTest now create real persons (and an emergency access), because `files.owner_person_id` and `access_logs.person_id` are real FKs since 000500.
 14. **Formatting:** `scripts/spec-columns.py` writes 4-space JSON so `vp fmt` (scripts/check.ps1) accepts the regenerated yardstick.
 
+From verifier round 1 (tests first, 1e6e716):
+
+15. **Guard 2 covers every status that holds a slot:** the partial UNIQUE is now `WHERE status IN ('pending_payment','confirmed','in_queue','assigned','in_call','completed')`. spec/02 listed four, so a slotted booking in `assigned` or `in_queue` could sit next to a confirmed one. Spec change.
+16. **Slot and booking always agree** (triggers `bookings_slot_guard`, `slots_booking_guard`): a booking with a slot names that slot's doctor; a live booking never sits on a void slot; a slot carrying a live booking cannot be voided; `slots.booking_id` only names a booking of that same slot. The booking side locks the slot row FOR SHARE, so a void in flight is waited for. Spec change.
+17. **Last-adult rule holds at every isolation level:** the trigger now makes a no-op UPDATE of the group row instead of only locking it. At READ COMMITTED the second leaver waits and then sees the first leave; at REPEATABLE READ it gets a serialization error. Proven by a two-connection race at both levels.
+18. **Role kind is frozen while held:** `roles_kind_change_guard` refuses changing `account_kind` or `has_login` of a role with active holders; `user_roles_kind_guard` reads the role and user rows FOR SHARE.
+19. **Consent and emergency gaps closed:** a draft cannot go straight to retired; a published text cannot change its id; an emergency access stored as reviewed must name its reviewer (`emergency_accesses_reviewer_check`).
+20. **IndexUseTest accepts either of two spec indexes** that serve "roles at login" (`user_roles_user_active_index`, `user_roles_active_unique`); which one the planner picks depends on table statistics. It failed in a serial full run.
+21. **Plan file list vs build:** 47 module models, not 48 (`role_permissions` is a pure pivot reached through `belongsToMany`, no model or factory); `DoctorSpeciality` is a Pivot without ModuleRecord (documented arch-rule exception); the planned `tests/Feature/Accounts/EncryptionTest.php` lives in `FoundationSchemaTest` (phone ciphertext, blind index lookup); the CI env change for `BLIND_INDEX_KEY` was not needed (phpunit.xml supplies the test key); `notification_templates.edited_by` -> users is in migration 000500 with the departure-9 FKs.
+
 ### Carried to later plans (found in this build, not fixed here)
 - **RT-27 reverse gap (WP-11/12):** the duty guard stops a shift over a held or booked slot, but an open slot inside a duty window can still be held later; the slot-hold Action (or a reverse trigger on slots) must refuse it.
 - **Guard 2 covers slot bookings only:** instant bookings (`in_queue`, `assigned`, no slot) are guarded by `queue_entries.booking_id UNIQUE` and the queue Actions (WP-12).
 - No CHECK that a `booked` slot has a `booking_id`, that `expires_on >= issued_on`, or on `rate_setting_key` (WP-11 change request if wanted).
 - `voice_notes.summary_draft_id` gets FK ai_drafts SET NULL in WP-05; `bookings.cancelled_by` and `booking_status_history.changed_by` stay without an FK (spec names none).
 - WP-07: the role-grant two-step rule (decision 5), the starter columns to drop (`app/Modules/Foundation/README.md`).
+- **Family groups (spec decision, WP-08):** deleting a group CASCADEs its members, so a dependant can end with no family; a child row can be relabelled `adult` and the last real adult can then leave. Both need a rule in the family Actions (or a spec change to RESTRICT).
+- **FKs served only by partial indexes** (12 columns, e.g. `family_members.family_group_id`, `device_sessions.user_id`, `slots.doctor_id`): a parent delete scans the child table. Parents are mostly never deleted (users, doctors tombstone); revisit if a delete path appears.
+- The extensions (citext, btree_gist, pg_trgm) stay after a full reset by design (migration header).
 
 ## Gate
 

@@ -11,6 +11,11 @@ use Illuminate\Support\Facades\Schema;
  * M04 bookings (spec/02 section 5, FR-BKG-01 to 04, 13): bookings, the slots.booking_id FK, booking_status_history,
  * queue_entries.
  * - Double-booking guard 2 lives here: one slot carries at most one live booking (partial UNIQUE on slot_id).
+ *   "Live" = every status that holds the slot, the queue statuses included (verifier round 1: spec/02 listed four,
+ *   which let a slotted booking in 'assigned' or 'in_queue' sit next to a confirmed one).
+ * - The slot and its booking always agree (verifier round 1): a booking with a slot names that slot's doctor; a live
+ *   booking never sits on a void slot; a slot carrying a live booking cannot be voided; slots.booking_id only names
+ *   a booking of that same slot. The booking side locks the slot row FOR SHARE, so a void in flight is waited for.
  *   Guard 1 (no overlapping live slots of one doctor) is the EXCLUDE on slots (2026_12_12_000320).
  * - slots and bookings point at each other: slots came first, so slots.booking_id gets its FK here, and down()
  *   drops that FK before the tables.
@@ -120,7 +125,7 @@ return new class extends Migration
             -- No double booking, guard 2: one slot carries at most one live booking, even under parallel requests.
             -- A cancelled, expired, no-show or rescheduled booking frees the slot for the next one.
             CREATE UNIQUE INDEX bookings_one_live_per_slot_unique ON bookings (slot_id)
-                WHERE status IN ('pending_payment','confirmed','in_call','completed');
+                WHERE status IN ('pending_payment','confirmed','in_queue','assigned','in_call','completed');
             -- Q: my bookings (also serves the person_id foreign key).
             CREATE INDEX bookings_person_index ON bookings (person_id, scheduled_start DESC);
             -- Q: doctor today queue (FR-DPT-01).
@@ -133,6 +138,64 @@ return new class extends Migration
 
             ALTER TABLE slots
                 ADD CONSTRAINT slots_booking_id_foreign FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE SET NULL;
+
+            CREATE OR REPLACE FUNCTION bookings_slot_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            DECLARE
+                slot record;
+            BEGIN
+                IF NEW.slot_id IS NULL THEN
+                    RETURN NEW;
+                END IF;
+                -- FOR SHARE: a void of this slot in flight in another transaction is waited for, then re-read.
+                SELECT doctor_id, status INTO slot FROM slots WHERE id = NEW.slot_id FOR SHARE;
+                IF NOT FOUND THEN
+                    RETURN NEW; -- the slot FK reports it
+                END IF;
+                IF NEW.doctor_id IS DISTINCT FROM slot.doctor_id THEN
+                    RAISE EXCEPTION 'booking doctor % is not the doctor of slot %', NEW.doctor_id, NEW.slot_id
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                IF slot.status = 'void'
+                   AND NEW.status IN ('pending_payment','confirmed','in_queue','assigned','in_call','completed') THEN
+                    RAISE EXCEPTION 'slot % is void and cannot carry a live booking', NEW.slot_id
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER bookings_slot_guard BEFORE INSERT OR UPDATE OF slot_id, doctor_id, status ON bookings
+                FOR EACH ROW EXECUTE FUNCTION bookings_slot_guard();
+
+            CREATE OR REPLACE FUNCTION slots_booking_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            DECLARE
+                live_id uuid;
+                booking_slot uuid;
+            BEGIN
+                IF NEW.booking_id IS NOT NULL AND NEW.booking_id IS DISTINCT FROM OLD.booking_id THEN
+                    SELECT slot_id INTO booking_slot FROM bookings WHERE id = NEW.booking_id;
+                    -- A booking id that does not exist is left to the FK, which names it.
+                    IF FOUND AND booking_slot IS DISTINCT FROM NEW.id THEN
+                        RAISE EXCEPTION 'booking % belongs to slot %, not to slot %', NEW.booking_id, booking_slot, NEW.id
+                            USING ERRCODE = 'check_violation';
+                    END IF;
+                END IF;
+                IF NEW.status = 'void' AND OLD.status <> 'void' THEN
+                    SELECT id INTO live_id FROM bookings
+                        WHERE slot_id = NEW.id
+                          AND status IN ('pending_payment','confirmed','in_queue','assigned','in_call','completed')
+                        LIMIT 1;
+                    IF live_id IS NOT NULL THEN
+                        RAISE EXCEPTION 'slot % carries live booking % and cannot be voided', NEW.id, live_id
+                            USING ERRCODE = 'check_violation';
+                    END IF;
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER slots_booking_guard BEFORE UPDATE OF booking_id, status ON slots
+                FOR EACH ROW EXECUTE FUNCTION slots_booking_guard();
 
             CREATE TRIGGER booking_status_history_append_only BEFORE UPDATE OR DELETE ON booking_status_history
                 FOR EACH ROW EXECUTE FUNCTION core_refuse_change();
@@ -155,10 +218,15 @@ return new class extends Migration
 
     public function down(): void
     {
-        DB::unprepared('ALTER TABLE slots DROP CONSTRAINT IF EXISTS slots_booking_id_foreign');
+        DB::unprepared(<<<'SQL'
+            DROP TRIGGER IF EXISTS slots_booking_guard ON slots;
+            DROP FUNCTION IF EXISTS slots_booking_guard();
+            ALTER TABLE slots DROP CONSTRAINT IF EXISTS slots_booking_id_foreign;
+            SQL);
         Schema::dropIfExists('queue_entries');
         // The append-only triggers go with the table; core_refuse_change() belongs to the WP-02 kit and stays.
         Schema::dropIfExists('booking_status_history');
         Schema::dropIfExists('bookings');
+        DB::unprepared('DROP FUNCTION IF EXISTS bookings_slot_guard()');
     }
 };

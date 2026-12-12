@@ -16,8 +16,10 @@ use Illuminate\Support\Facades\Schema;
  * any insert, update or delete of a member row, so it also covers deleting the adult row, changing its member_role
  * and moving it to another group. It is a constraint trigger, DEFERRABLE INITIALLY IMMEDIATE: it fires at the end
  * of each statement (so normal tests see it), and an Action that reshuffles a family in steps may defer it to
- * commit with SET CONSTRAINTS. It locks the group row (FOR NO KEY UPDATE, which does not block FK checks), so two
- * adults leaving at the same moment cannot both pass. The LeaveFamily Action also checks it under the same lock.
+ * commit with SET CONSTRAINTS. It touches the group row (a no-op UPDATE; a non-key update does not block FK checks),
+ * so two adults leaving at the same moment cannot both pass: at READ COMMITTED the second waits and then sees the
+ * first one's leave; at REPEATABLE READ or SERIALIZABLE the second gets a serialization error (a lock alone would
+ * not do that: verifier round 1 proved both leaves committing). The LeaveFamily Action also checks it.
  */
 return new class extends Migration
 {
@@ -86,8 +88,9 @@ return new class extends Migration
                 END IF;
 
                 FOREACH group_id IN ARRAY group_ids LOOP
-                    -- Serialise member changes of one group; NO KEY UPDATE does not block FK checks on the group.
-                    PERFORM 1 FROM family_groups WHERE id = group_id FOR NO KEY UPDATE;
+                    -- Serialise member changes of one group. A real (no-op) UPDATE, not only a lock: at REPEATABLE
+                    -- READ a concurrent change of the same group then raises a serialization error.
+                    UPDATE family_groups SET updated_at = updated_at WHERE id = group_id;
                     IF EXISTS (SELECT 1 FROM family_members
                                WHERE family_group_id = group_id AND left_at IS NULL AND member_role = 'dependant')
                        AND NOT EXISTS (SELECT 1 FROM family_members

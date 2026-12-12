@@ -74,6 +74,11 @@ return new class extends Migration
             LANGUAGE plpgsql AS $$
             BEGIN
                 IF OLD.status = 'draft' THEN
+                    -- A draft is published first; it never goes straight to retired (verifier round 1).
+                    IF TG_OP = 'UPDATE' AND NEW.status = 'retired' THEN
+                        RAISE EXCEPTION 'consent document % cannot go from draft to retired', OLD.id
+                            USING ERRCODE = 'restrict_violation';
+                    END IF;
                     RETURN CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
                 END IF;
                 IF TG_OP = 'DELETE' THEN
@@ -81,9 +86,9 @@ return new class extends Migration
                         USING ERRCODE = 'restrict_violation';
                 END IF;
                 -- What the person agreed to includes whether it was required, which tick it sat under, and who published it when.
-                IF (NEW.title, NEW.body, NEW.version, NEW.key, NEW.locale, NEW.audience, NEW.purposes,
+                IF (NEW.id, NEW.title, NEW.body, NEW.version, NEW.key, NEW.locale, NEW.audience, NEW.purposes,
                     NEW.is_required, NEW.signup_tick, NEW.published_at, NEW.published_by)
-                   IS DISTINCT FROM (OLD.title, OLD.body, OLD.version, OLD.key, OLD.locale, OLD.audience, OLD.purposes,
+                   IS DISTINCT FROM (OLD.id, OLD.title, OLD.body, OLD.version, OLD.key, OLD.locale, OLD.audience, OLD.purposes,
                     OLD.is_required, OLD.signup_tick, OLD.published_at, OLD.published_by) THEN
                     RAISE EXCEPTION 'consent document % is %: its text is frozen; publish a new version', OLD.id, OLD.status
                         USING ERRCODE = 'restrict_violation';

@@ -21,17 +21,21 @@ function indexUsePlan(string $sql, array $bindings = []): string
     return collect(DB::select('EXPLAIN '.$sql, $bindings))->map(fn (object $row): string => $row->{'QUERY PLAN'})->implode("\n");
 }
 
-it('serves each hot query with its own index', function (string $sql, array $bindings, string $index): void {
+it('serves each hot query with its own index', function (string $sql, array $bindings, string|array $index): void {
     $plan = indexUsePlan($sql, $bindings);
 
-    expect($plan)->toContain($index);
+    // Where spec/02 builds two indexes that both serve the query, either is right; which one the planner picks
+    // depends on the table statistics left by earlier tests (verifier round 1: order-dependent failure).
+    expect(collect((array) $index)->contains(fn (string $name): bool => str_contains($plan, $name)))
+        ->toBeTrue("no expected index in the plan:\n{$plan}");
 })->with([
     'latest OTP code to verify (FR-FND-05)' => [
         "SELECT * FROM otp_codes WHERE phone_hash = '\\x00'::bytea AND purpose = 'login' ORDER BY created_at DESC LIMIT 1",
         [], 'otp_codes_lookup_index',
     ],
     'roles of a user at login' => [
-        'SELECT * FROM user_roles WHERE user_id = ? AND revoked_at IS NULL', [INDEX_USE_ID], 'user_roles_user_active_index',
+        'SELECT * FROM user_roles WHERE user_id = ? AND revoked_at IS NULL', [INDEX_USE_ID],
+        ['user_roles_user_active_index', 'user_roles_active_unique'],
     ],
     'devices logged in' => [
         'SELECT * FROM device_sessions WHERE user_id = ? AND revoked_at IS NULL', [INDEX_USE_ID], 'device_sessions_user_active_index',

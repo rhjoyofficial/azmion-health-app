@@ -1,33 +1,33 @@
 # Verify: WP-03 Schema part 1 (M01 Foundation, M02 Accounts, M03 Doctors, M04 Booking)
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-03.md accepted 12 Dec 2026, 20:43 Dhaka (Joy: "accept plan")
-- Branch checked: `wp/03-schema-part-1` (stacked on `wp/02-core-kit` 5bdbec7) at ff84355 (code) · PR: opened after the verifier, base `wp/02-core-kit`
-- Checked on Joy's PC, 12 Dec 2026, evening Dhaka. Departures from the plan: plan-WP-03.md, section "Departures during the build" (14 items + carried notes).
+- Branch checked: `wp/03-schema-part-1` (stacked on `wp/02-core-kit` 5bdbec7) at 1e6e716 + verifier-round-1 fixes (code; sha in the PR) · PR: opened after the verifier, base `wp/02-core-kit`
+- Checked on Joy's PC, 12 Dec 2026, evening Dhaka. Departures from the plan: plan-WP-03.md, section "Departures during the build" (21 items + carried notes).
 
 ## Checks run
 
 | Check | Command | Expected | Result |
 |---|---|---|---|
-| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at ff84355 |
+| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" (first at ff84355; again after the verifier-round-1 fixes) |
 | JS lint + format | `pnpm check` (Vite+) | clean | clean (first run found the generated `tests/Schema/spec02-columns.json` in 2-space style; generator now writes 4-space) |
 | TypeScript | `pnpm types:check` | 0 errors | 0 errors |
 | Build | `pnpm build` | succeeds | `built in 11.94s` |
 | PHP style | `vendor/bin/pint --test` | clean | PASS, 411 files (first run: 2 style issues in two committed files, fixed) |
 | Static analysis | `vendor/bin/phpstan analyse` (Larastan level 7) | 0 errors | `[OK] No errors` |
-| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **1,301 passed (19,480 assertions)** (WP-02 ended at 1,002) |
+| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **1,314 passed (19,514 assertions)** in parallel AND in a serial full run (WP-02 ended at 1,002; round 1 found a serial-only failure) |
 | CI (GitHub) | `ci` workflow on the PR | green | runs when the PR opens (the workflow triggers on pull_request only); result added there |
 
 Per file (DB `biohealth_test_lead`):
 
 | File | Result |
 |---|---|
-| `tests/Feature/Schema/FoundationSchemaTest.php` | 31 passed (100 assertions) |
-| `tests/Feature/Schema/AccountsSchemaTest.php` | 97 passed (252 assertions) |
+| `tests/Feature/Schema/FoundationSchemaTest.php` | 32 passed (105 assertions) |
+| `tests/Feature/Schema/AccountsSchemaTest.php` | 100 passed (258 assertions) |
 | `tests/Feature/Schema/DoctorsSchemaTest.php` | 56 passed (158 assertions) |
-| `tests/Feature/Schema/BookingSchemaTest.php` | 64 passed (159 assertions) |
+| `tests/Feature/Schema/BookingSchemaTest.php` | 71 passed (178 assertions) |
 | `tests/Feature/Schema/SpecColumnsTest.php` | 4 passed: 49 spec tables, 407 columns, no extra column, allow-list = D3 + D6 only |
 | `tests/Feature/Schema/PendingForeignKeysTest.php` | 1 passed (13 pending columns plain indexed uuid; fails once a target exists without its FK) |
-| `tests/Feature/Schema/ConcurrencyTest.php` | 4 passed (11 assertions) |
+| `tests/Feature/Schema/ConcurrencyTest.php` | 6 passed (15 assertions): the 4 guard races + the last-adult race at READ COMMITTED and REPEATABLE READ |
 | `tests/Feature/Schema/IndexUseTest.php` | 10 passed |
 | `SchemaConventionsTest` + `tests/Unit/Core/Crypto` | 12 passed (19 assertions) |
 
@@ -61,9 +61,14 @@ None in this WP. Sign-in screens checked only for the users table change (item 8
 
 ## Verifier subagent (fresh context)
 
-(added below after the run)
+- **Round 1 at 4385811: NOT VERIFIED.** Its own runs matched every claimed number (check.ps1 exit 0, 1,301 parallel, per-file counts, yardstick byte-identical), the race tests judged real (two committing connections), about 25 tables checked by hand against spec/02, and many raw-SQL attacks refused. Findings:
+  - M1: `IndexUseTest` failed in a serial full run (`1 failed, 1300 passed`): two spec indexes serve "roles at login" and the planner picks either. Fixed in the test (departure 20).
+  - M2: guard 2 had side doors (raw SQL, rolled back): a second slotted booking in `assigned` / `in_queue`; a confirmed booking on a void slot; a booking whose doctor is not the slot's doctor; a slot pointing at another slot's booking. Fixed in the schema (departures 15, 16).
+  - M3: last-adult rule broken at REPEATABLE READ (both leaves committed in a two-session race). Fixed (departure 17).
+  - LOW: role kind changeable while held (fixed, 18); draft -> retired, published id change, reviewed emergency without reviewer (fixed, 19); family group cascade and child relabel, partial-index FKs, extensions after reset, file-list differences (recorded: departure 21 and "Carried to later plans").
+  - Tests first: 1e6e716 committed the 13 failing tests (`13 failed, 267 passed` on the Schema folder; the family race failed only at REPEATABLE READ, `Expecting null not to be null`); the fixes made them pass without editing them (one fix also had to leave a missing booking id to the FK, which an older test expects).
+- **Round 2:** (added below after the run)
 
 ## Not checked
 - CI on GitHub until the PR opens.
-- The last-adult rule under two real connections (row lock is in place; the test comes with the family Actions, WP-08).
 - Load: booking time under load is WP-12.

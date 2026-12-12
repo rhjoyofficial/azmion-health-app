@@ -106,8 +106,9 @@ return new class extends Migration
                 role_code text;
                 user_kind text;
             BEGIN
-                SELECT account_kind, has_login, code INTO role_kind, role_login, role_code FROM roles WHERE id = NEW.role_id;
-                SELECT account_kind INTO user_kind FROM users WHERE id = NEW.user_id;
+                -- FOR SHARE on both rows: a kind change of the role or the user in flight is waited for, then re-read.
+                SELECT account_kind, has_login, code INTO role_kind, role_login, role_code FROM roles WHERE id = NEW.role_id FOR SHARE;
+                SELECT account_kind INTO user_kind FROM users WHERE id = NEW.user_id FOR SHARE;
                 IF NOT role_login THEN
                     RAISE EXCEPTION 'role % has no login and cannot be granted', role_code USING ERRCODE = 'check_violation';
                 END IF;
@@ -135,6 +136,21 @@ return new class extends Migration
             $$;
             CREATE TRIGGER users_kind_change_guard BEFORE UPDATE OF account_kind ON users
                 FOR EACH ROW EXECUTE FUNCTION users_kind_change_guard();
+
+            -- The kind or login flag of a role cannot change while active users hold it (verifier round 1).
+            CREATE OR REPLACE FUNCTION roles_kind_change_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                IF (NEW.account_kind, NEW.has_login) IS DISTINCT FROM (OLD.account_kind, OLD.has_login)
+                   AND EXISTS (SELECT 1 FROM user_roles WHERE role_id = NEW.id AND revoked_at IS NULL) THEN
+                    RAISE EXCEPTION 'role % is held by active users; its account kind and login flag cannot change', NEW.code
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER roles_kind_change_guard BEFORE UPDATE OF account_kind, has_login ON roles
+                FOR EACH ROW EXECUTE FUNCTION roles_kind_change_guard();
             SQL);
 
         foreach (self::SYSTEM_ROLES as $code => [$key, $kind, $nameEn, $nameBn]) {
@@ -152,6 +168,6 @@ return new class extends Migration
         Schema::dropIfExists('role_permissions');
         Schema::dropIfExists('permissions');
         Schema::dropIfExists('roles');
-        DB::unprepared('DROP FUNCTION IF EXISTS user_roles_kind_guard(); DROP FUNCTION IF EXISTS users_kind_change_guard();');
+        DB::unprepared('DROP FUNCTION IF EXISTS user_roles_kind_guard(); DROP FUNCTION IF EXISTS users_kind_change_guard(); DROP FUNCTION IF EXISTS roles_kind_change_guard();');
     }
 };
