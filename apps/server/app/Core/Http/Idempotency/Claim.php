@@ -6,7 +6,7 @@ namespace App\Core\Http\Idempotency;
 
 /**
  * What IdempotencyKeys::claim() found. Only a Run claim may call the handler; it carries the row id and the
- * locked_until value that proves the claim is still ours when we complete or release it.
+ * random lock_token that proves the claim is still ours when we complete or release it.
  */
 final readonly class Claim
 {

@@ -113,7 +113,7 @@ final readonly class Money
 
         $fee = $this->timesBasisPoints($feeBasisPoints);
 
-        return new MoneySplit($fee, $this->subtract($fee));
+        return MoneySplit::of($this, $fee);
     }
 
     public function isZero(): bool

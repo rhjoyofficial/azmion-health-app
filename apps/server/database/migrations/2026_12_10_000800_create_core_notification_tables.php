@@ -107,6 +107,12 @@ return new class extends Migration
 
             CREATE INDEX notifications_user_created_index ON notifications (user_id, created_at DESC);
             CREATE INDEX notifications_unread_index ON notifications (user_id) WHERE read_at IS NULL;
+
+            -- Not append-only (read_at, delivery), but never emptied at once: retention deletes rows or drops a
+            -- whole month. Each partition gets the same trigger from the Partitions tool (statement triggers are
+            -- not cloned to partitions).
+            CREATE TRIGGER notifications_no_truncate BEFORE TRUNCATE ON notifications
+                FOR EACH STATEMENT EXECUTE FUNCTION core_refuse_change();
             SQL);
 
         // Real clock here: core.partitions.first_month through this month plus the months ahead.

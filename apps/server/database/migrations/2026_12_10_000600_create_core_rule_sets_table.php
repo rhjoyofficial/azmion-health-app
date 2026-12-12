@@ -25,11 +25,11 @@ return new class extends Migration
             $table->foreignUuid('created_by')->index()->constrained('users')->restrictOnDelete();
             $table->foreignUuid('reviewed_by')->nullable()->index()->constrained('users')->restrictOnDelete();
             $table->foreignUuid('published_by')->nullable()->index()->constrained('users')->restrictOnDelete();
-            $table->timestampTz('published_at')->nullable();
+            $table->timestampTz('published_at', 6)->nullable();
             $table->uuid('copied_from_id')->nullable()->index();
             $table->boolean('sample_mode');
-            $table->timestampTz('created_at')->default(DB::raw('now()'));
-            $table->timestampTz('updated_at')->default(DB::raw('now()'));
+            $table->timestampTz('created_at', 6)->default(DB::raw('now()'));
+            $table->timestampTz('updated_at', 6)->default(DB::raw('now()'));
 
             $table->unique(['kind', 'version_no']);
         });

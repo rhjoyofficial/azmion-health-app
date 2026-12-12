@@ -6,12 +6,14 @@ namespace App\Core\Http\Idempotency;
 
 use App\Core\Time\Clock;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use stdClass;
 
 /**
  * The idempotency_keys table, claimed atomically. INSERT ... ON CONFLICT DO NOTHING lets exactly one of two
  * concurrent first requests own a key; every later state change is a conditional UPDATE or DELETE that matches
- * the owner's locked_until, so a request whose lock ran out cannot overwrite the request that took over.
+ * the owner's random lock_token, so a request whose lock ran out cannot overwrite the request that took over.
+ * locked_until only says how long the claim may run; it is never used to recognise the owner.
  */
 final class IdempotencyKeys
 {
@@ -27,15 +29,16 @@ final class IdempotencyKeys
         for ($attempt = 1; $attempt <= self::ATTEMPTS; $attempt++) {
             $now = $this->clock->now();
             $nowText = $now->format(self::TIME);
-            $lockToken = $now->addSeconds($lockSeconds)->format(self::TIME);
+            $lockedUntil = $now->addSeconds($lockSeconds)->format(self::TIME);
+            $lockToken = (string) Str::uuid();
             $expiresAt = $now->addHours($keepHours)->format(self::TIME);
 
             $inserted = DB::selectOne(<<<'SQL'
-                INSERT INTO idempotency_keys (user_id, key, route, request_hash, locked_until, expires_at, created_at, updated_at)
-                VALUES (?, ?, ?, decode(?, 'hex'), CAST(? AS timestamptz), CAST(? AS timestamptz), CAST(? AS timestamptz), CAST(? AS timestamptz))
+                INSERT INTO idempotency_keys (user_id, key, route, request_hash, locked_until, lock_token, expires_at, created_at, updated_at)
+                VALUES (?, ?, ?, decode(?, 'hex'), CAST(? AS timestamptz), CAST(? AS uuid), CAST(? AS timestamptz), CAST(? AS timestamptz), CAST(? AS timestamptz))
                 ON CONFLICT (user_id, key) DO NOTHING
                 RETURNING id
-                SQL, [$userId, $key, $route, $requestHashHex, $lockToken, $expiresAt, $nowText, $nowText]);
+                SQL, [$userId, $key, $route, $requestHashHex, $lockedUntil, $lockToken, $expiresAt, $nowText, $nowText]);
 
             if ($inserted instanceof stdClass) {
                 return Claim::run((string) $inserted->id, $lockToken);
@@ -59,7 +62,7 @@ final class IdempotencyKeys
 
             if ($row->expired && ! $row->running) {
                 // Past its window the key is free again, for any request (spec/05 1.6).
-                if ($this->takeOverExpired($rowId, $route, $requestHashHex, $lockToken, $expiresAt, $nowText)) {
+                if ($this->takeOverExpired($rowId, $route, $requestHashHex, $lockedUntil, $lockToken, $expiresAt, $nowText)) {
                     return Claim::run($rowId, $lockToken);
                 }
 
@@ -76,7 +79,7 @@ final class IdempotencyKeys
             }
             // The first run ended without an answer and without releasing (process killed): its lock ran out,
             // so this retry of the same request takes over.
-            if ($this->takeOverStale($rowId, $lockToken, $nowText)) {
+            if ($this->takeOverStale($rowId, $lockedUntil, $lockToken, $nowText)) {
                 return Claim::run($rowId, $lockToken);
             }
         }
@@ -89,8 +92,9 @@ final class IdempotencyKeys
     {
         return DB::update(<<<'SQL'
             UPDATE idempotency_keys
-            SET response_status = ?, response_body = CAST(? AS jsonb), locked_until = NULL, updated_at = CAST(? AS timestamptz)
-            WHERE id = ? AND locked_until = CAST(? AS timestamptz)
+            SET response_status = ?, response_body = CAST(? AS jsonb), locked_until = NULL, lock_token = NULL,
+                updated_at = CAST(? AS timestamptz)
+            WHERE id = ? AND lock_token = CAST(? AS uuid)
             SQL, [$status, $jsonBody, $this->clock->now()->format(self::TIME), $claim->rowId, $claim->lockToken]) === 1;
     }
 
@@ -98,30 +102,30 @@ final class IdempotencyKeys
     public function release(Claim $claim): void
     {
         DB::delete(
-            'DELETE FROM idempotency_keys WHERE id = ? AND response_status IS NULL AND locked_until = CAST(? AS timestamptz)',
+            'DELETE FROM idempotency_keys WHERE id = ? AND response_status IS NULL AND lock_token = CAST(? AS uuid)',
             [$claim->rowId, $claim->lockToken],
         );
     }
 
-    private function takeOverExpired(string $rowId, string $route, string $requestHashHex, string $lockToken, string $expiresAt, string $now): bool
+    private function takeOverExpired(string $rowId, string $route, string $requestHashHex, string $lockedUntil, string $lockToken, string $expiresAt, string $now): bool
     {
         return DB::update(<<<'SQL'
             UPDATE idempotency_keys
             SET route = ?, request_hash = decode(?, 'hex'), response_status = NULL, response_body = NULL,
-                locked_until = CAST(? AS timestamptz), expires_at = CAST(? AS timestamptz),
+                locked_until = CAST(? AS timestamptz), lock_token = CAST(? AS uuid), expires_at = CAST(? AS timestamptz),
                 created_at = CAST(? AS timestamptz), updated_at = CAST(? AS timestamptz)
             WHERE id = ? AND expires_at <= CAST(? AS timestamptz)
               AND (locked_until IS NULL OR locked_until <= CAST(? AS timestamptz))
-            SQL, [$route, $requestHashHex, $lockToken, $expiresAt, $now, $now, $rowId, $now, $now]) === 1;
+            SQL, [$route, $requestHashHex, $lockedUntil, $lockToken, $expiresAt, $now, $now, $rowId, $now, $now]) === 1;
     }
 
-    private function takeOverStale(string $rowId, string $lockToken, string $now): bool
+    private function takeOverStale(string $rowId, string $lockedUntil, string $lockToken, string $now): bool
     {
         return DB::update(<<<'SQL'
             UPDATE idempotency_keys
-            SET locked_until = CAST(? AS timestamptz), updated_at = CAST(? AS timestamptz)
+            SET locked_until = CAST(? AS timestamptz), lock_token = CAST(? AS uuid), updated_at = CAST(? AS timestamptz)
             WHERE id = ? AND response_status IS NULL
               AND (locked_until IS NULL OR locked_until <= CAST(? AS timestamptz))
-            SQL, [$lockToken, $now, $rowId, $now]) === 1;
+            SQL, [$lockedUntil, $lockToken, $now, $rowId, $now]) === 1;
     }
 }

@@ -24,10 +24,13 @@ return new class extends Migration
             $table->binary('request_hash');
             $table->smallInteger('response_status')->nullable();
             $table->jsonb('response_body')->nullable();
-            $table->timestampTz('locked_until')->nullable();
-            $table->timestampTz('expires_at');
-            $table->timestampTz('created_at')->default(DB::raw('now()'));
-            $table->timestampTz('updated_at')->default(DB::raw('now()'));
+            $table->timestampTz('locked_until', 6)->nullable();
+            // Not in spec/02: a random token per claim. complete() and release() match it, so a request whose lock
+            // ran out cannot touch the claim of the request that took over (matching on a time value broke once).
+            $table->uuid('lock_token')->nullable();
+            $table->timestampTz('expires_at', 6);
+            $table->timestampTz('created_at', 6)->default(DB::raw('now()'));
+            $table->timestampTz('updated_at', 6)->default(DB::raw('now()'));
 
             $table->unique(['user_id', 'key']);
         });

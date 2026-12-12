@@ -14,6 +14,9 @@ use InvalidArgumentException;
  * Keeps the monthly partitions of the partitioned tables ready (spec/02 "PARTITIONED monthly", F7).
  * One partition per calendar month in UTC, named <table>_YYYY_MM, bounds [first of month, first of next month).
  * Idempotent: an existing partition is left alone. There is deliberately no DEFAULT partition (see the audit migration).
+ * Row triggers and indexes of the parent are cloned onto each partition by PostgreSQL; statement triggers are not,
+ * so every partition made here gets its own BEFORE TRUNCATE refusal (TRUNCATE audit_logs_2027_01 would otherwise
+ * empty a month of an append-only log). Old months leave only by DETACH + DROP.
  */
 final class Partitions
 {
@@ -78,13 +81,20 @@ final class Partitions
                 continue;
             }
 
-            DB::statement(sprintf(
-                'CREATE TABLE "%s" PARTITION OF "%s" FOR VALUES FROM (\'%s\') TO (\'%s\')',
-                $name,
-                $table,
-                $month->format('Y-m-d 00:00:00+00'),
-                $month->addMonthNoOverflow()->format('Y-m-d 00:00:00+00'),
-            ));
+            // One transaction: a partition never exists without its trigger (a later run skips existing partitions).
+            DB::transaction(function () use ($name, $table, $month): void {
+                DB::statement(sprintf(
+                    'CREATE TABLE "%s" PARTITION OF "%s" FOR VALUES FROM (\'%s\') TO (\'%s\')',
+                    $name,
+                    $table,
+                    $month->format('Y-m-d 00:00:00+00'),
+                    $month->addMonthNoOverflow()->format('Y-m-d 00:00:00+00'),
+                ));
+                DB::statement(sprintf(
+                    'CREATE TRIGGER no_truncate BEFORE TRUNCATE ON "%s" FOR EACH STATEMENT EXECUTE FUNCTION core_refuse_change()',
+                    $name,
+                ));
+            });
             $created[] = $name;
         }
 

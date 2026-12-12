@@ -27,8 +27,8 @@ return new class extends Migration
             $table->text('takes_effect');
             $table->boolean('is_sensitive');
             $table->text('description_en');
-            $table->timestampTz('created_at')->default(DB::raw('now()'));
-            $table->timestampTz('updated_at')->default(DB::raw('now()'));
+            $table->timestampTz('created_at', 6)->default(DB::raw('now()'));
+            $table->timestampTz('updated_at', 6)->default(DB::raw('now()'));
         });
 
         // text[] has no Blueprint type. int_list is in spec/08's type list (vault.share_window_presets), so it is allowed here too.
@@ -51,8 +51,8 @@ return new class extends Migration
             $table->jsonb('value');
             $table->integer('version');
             $table->foreignUuid('updated_by')->index()->constrained('users')->restrictOnDelete();
-            $table->timestampTz('created_at')->default(DB::raw('now()'));
-            $table->timestampTz('updated_at')->default(DB::raw('now()'));
+            $table->timestampTz('created_at', 6)->default(DB::raw('now()'));
+            $table->timestampTz('updated_at', 6)->default(DB::raw('now()'));
 
             $table->foreign('key')->references('key')->on('setting_definitions')->restrictOnDelete();
         });
@@ -75,9 +75,9 @@ return new class extends Migration
             $table->integer('version');
             $table->foreignUuid('changed_by')->index()->constrained('users')->restrictOnDelete();
             $table->text('reason')->nullable();
-            $table->timestampTz('effective_from');
-            $table->timestampTz('changed_at');
-            $table->timestampTz('created_at')->default(DB::raw('now()'));
+            $table->timestampTz('effective_from', 6);
+            $table->timestampTz('changed_at', 6);
+            $table->timestampTz('created_at', 6)->default(DB::raw('now()'));
         });
 
         DB::statement(<<<'SQL'
@@ -95,6 +95,8 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
             CREATE TRIGGER setting_changes_append_only BEFORE UPDATE OR DELETE ON setting_changes
                 FOR EACH ROW EXECUTE FUNCTION core_refuse_change();
+            CREATE TRIGGER setting_changes_no_truncate BEFORE TRUNCATE ON setting_changes
+                FOR EACH STATEMENT EXECUTE FUNCTION core_refuse_change();
 
             -- Money and bp values are checked again by the database (spec/02 settings, spec/08 section 5):
             -- whole numbers, never negative, bp at most 10000. TG_ARGV[0] names the value column of the table.

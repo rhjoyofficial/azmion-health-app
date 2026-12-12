@@ -29,6 +29,14 @@ use Throwable;
  * key, so a corrected or later retry runs again instead of replaying a refusal such as "step-up required".
  * Keys live for the setting api.idempotency_hours, measured on the Clock. For JSON routes: a non-JSON body is
  * not kept (the status is).
+ *
+ * CONTRACT for every IDEM route's handler (it is what makes releasing on error safe; spec/05 1.6 says "same key =
+ * first response again", we replay only successes):
+ *   1. do ALL its writes in ONE database transaction that commits only on success, so an error or exception
+ *      leaves nothing behind and the retry does the work exactly once;
+ *   2. never return 4xx/5xx after that transaction committed (the key would be released and a retry would
+ *      write a second time). Work outside the database (a gateway call, a queued job) must be keyed by the
+ *      record the transaction wrote, never started before it commits.
  */
 final class Idempotency
 {

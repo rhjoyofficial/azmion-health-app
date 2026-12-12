@@ -27,9 +27,9 @@ return new class extends Migration
             $table->text('original_name_enc')->nullable();
             $table->uuid('owner_person_id')->nullable()->index();
             $table->foreignUuid('uploaded_by')->nullable()->index()->constrained('users')->nullOnDelete();
-            $table->timestampTz('deleted_at')->nullable();
-            $table->timestampTz('created_at')->default(DB::raw('now()'));
-            $table->timestampTz('updated_at')->default(DB::raw('now()'));
+            $table->timestampTz('deleted_at', 6)->nullable();
+            $table->timestampTz('created_at', 6)->default(DB::raw('now()'));
+            $table->timestampTz('updated_at', 6)->default(DB::raw('now()'));
 
             $table->unique(['bucket', 'object_key']);
             // Q: duplicate upload check.

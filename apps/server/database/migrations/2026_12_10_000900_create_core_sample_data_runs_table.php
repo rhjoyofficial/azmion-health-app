@@ -19,13 +19,13 @@ return new class extends Migration
             $table->uuid('id')->primary()->default(DB::raw('uuidv7()'));
             $table->text('action');
             $table->text('seed_version');
-            $table->timestampTz('started_at');
-            $table->timestampTz('finished_at')->nullable();
+            $table->timestampTz('started_at', 6);
+            $table->timestampTz('finished_at', 6)->nullable();
             $table->text('status');
             $table->jsonb('counts')->nullable();
             $table->text('logins_file')->nullable();
-            $table->timestampTz('created_at')->default(DB::raw('now()'));
-            $table->timestampTz('updated_at')->default(DB::raw('now()'));
+            $table->timestampTz('created_at', 6)->default(DB::raw('now()'));
+            $table->timestampTz('updated_at', 6)->default(DB::raw('now()'));
         });
 
         DB::unprepared(<<<'SQL'

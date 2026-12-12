@@ -22,6 +22,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property int|null $response_status
  * @property array<array-key, mixed>|null $response_body
  * @property CarbonImmutable|null $locked_until
+ * @property string|null $lock_token
  * @property CarbonImmutable $expires_at
  */
 final class IdempotencyKey extends Model

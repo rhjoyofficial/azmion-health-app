@@ -99,6 +99,14 @@ return new class extends Migration
                 FOR EACH ROW EXECUTE FUNCTION core_refuse_change();
             CREATE TRIGGER journal_lines_append_only BEFORE UPDATE OR DELETE ON journal_lines
                 FOR EACH ROW EXECUTE FUNCTION core_refuse_change();
+            -- TRUNCATE skips row triggers: refuse it per table. ledger_balances is kept by LedgerPoster only;
+            -- emptying it would lose every balance (BalanceAudit could rebuild it, nothing should need to).
+            CREATE TRIGGER journal_entries_no_truncate BEFORE TRUNCATE ON journal_entries
+                FOR EACH STATEMENT EXECUTE FUNCTION core_refuse_change();
+            CREATE TRIGGER journal_lines_no_truncate BEFORE TRUNCATE ON journal_lines
+                FOR EACH STATEMENT EXECUTE FUNCTION core_refuse_change();
+            CREATE TRIGGER ledger_balances_no_truncate BEFORE TRUNCATE ON ledger_balances
+                FOR EACH STATEMENT EXECUTE FUNCTION core_refuse_change();
 
             -- The entry's created_at is always the transaction time. That lets the line trigger below refuse
             -- a line added to an entry of an EARLIER transaction (adding lines later would be an edit).
