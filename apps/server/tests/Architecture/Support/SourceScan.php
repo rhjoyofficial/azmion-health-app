@@ -44,8 +44,9 @@ final class SourceScan
     }
 
     /**
-     * Calls to the named global functions, e.g. now(), round(). Method calls, static calls,
-     * declarations and namespaced names of the same spelling are not counted.
+     * Calls to the named functions, e.g. now(), round(), however they are written: `now()`, `\now()`,
+     * `\Illuminate\Support\now()`, or an alias from `use function Illuminate\Support\now as clk;`.
+     * The function's own name (last part) is what counts. Method calls, static calls and declarations are not counted.
      *
      * @param  list<string>  $files
      * @param  list<string>  $functions  lower case
@@ -56,11 +57,13 @@ final class SourceScan
         $found = [];
         foreach ($files as $path) {
             $tokens = self::tokens($path);
+            $imported = self::imports($tokens)['function'];
             foreach ($tokens as $i => $token) {
-                if (! is_array($token) || ! in_array($token[0], [T_STRING, T_NAME_FULLY_QUALIFIED], true)) {
+                if (! is_array($token) || ! in_array($token[0], [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
                     continue;
                 }
-                $name = strtolower(ltrim($token[1], '\\'));
+                $written = ltrim($token[1], '\\');
+                $name = strtolower(self::shortName($imported[strtolower($written)] ?? $written));
                 if (! in_array($name, $functions, true) || self::next($tokens, $i) !== '(') {
                     continue;
                 }
@@ -68,7 +71,7 @@ final class SourceScan
                 if (in_array($before, [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW, T_CONST], true)) {
                     continue;
                 }
-                $found[] = self::where($path, $token[2])." {$name}()";
+                $found[] = self::where($path, $token[2])." {$token[1]}()";
             }
         }
 
@@ -76,7 +79,9 @@ final class SourceScan
     }
 
     /**
-     * Static calls like Carbon::now() on the named classes (short or fully qualified names).
+     * Static calls like Carbon::now() on the named classes. The class is matched after the file's `use` imports
+     * are applied, so `use Carbon\CarbonImmutable as Clk; Clk::now()` counts and an unrelated class imported
+     * under a time class's name does not.
      *
      * @param  list<string>  $files
      * @param  list<string>  $classes  short names, e.g. 'Carbon'
@@ -88,6 +93,7 @@ final class SourceScan
         $found = [];
         foreach ($files as $path) {
             $tokens = self::tokens($path);
+            $imported = self::imports($tokens)['class'];
             foreach ($tokens as $i => $token) {
                 if (! is_array($token) || $token[0] !== T_DOUBLE_COLON) {
                     continue;
@@ -97,9 +103,9 @@ final class SourceScan
                 if ($class === null || $method === null) {
                     continue;
                 }
-                $short = substr((string) strrchr('\\'.$class[1], '\\'), 1);
+                $short = self::shortName(self::resolveClass($class[1], $imported));
                 if (in_array($short, $classes, true) && in_array(strtolower($method[1]), $methods, true)) {
-                    $found[] = self::where($path, $method[2])." {$short}::{$method[1]}()";
+                    $found[] = self::where($path, $method[2])." {$class[1]}::{$method[1]}()";
                 }
             }
         }
@@ -121,6 +127,7 @@ final class SourceScan
         $found = [];
         foreach ($files as $path) {
             $tokens = self::tokens($path);
+            $imported = self::imports($tokens)['class'];
             foreach ($tokens as $i => $token) {
                 if (! is_array($token) || $token[0] !== T_NEW) {
                     continue;
@@ -130,9 +137,9 @@ final class SourceScan
                 if (! is_array($class) || ! in_array($class[0], [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
                     continue;
                 }
-                $short = substr((string) strrchr('\\'.$class[1], '\\'), 1);
+                $short = self::shortName(self::resolveClass($class[1], $imported));
                 if (in_array($short, $classes, true) && self::readsNow($tokens, $at)) {
-                    $found[] = self::where($path, $class[2])." new {$short}()";
+                    $found[] = self::where($path, $class[2])." new {$class[1]}()";
                 }
             }
         }
@@ -154,6 +161,7 @@ final class SourceScan
         $found = [];
         foreach ($files as $path) {
             $tokens = self::tokens($path);
+            $imported = self::imports($tokens)['class'];
             foreach ($tokens as $i => $token) {
                 if (! is_array($token) || $token[0] !== T_DOUBLE_COLON) {
                     continue;
@@ -164,10 +172,66 @@ final class SourceScan
                 if ($class === null || ! is_array($method)) {
                     continue;
                 }
-                $short = substr((string) strrchr('\\'.$class[1], '\\'), 1);
+                $short = self::shortName(self::resolveClass($class[1], $imported));
                 if (in_array($short, $classes, true) && in_array(strtolower($method[1]), $methods, true)
                     && self::readsNow($tokens, $at)) {
-                    $found[] = self::where($path, $method[2])." {$short}::{$method[1]}()";
+                    $found[] = self::where($path, $method[2])." {$class[1]}::{$method[1]}()";
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * String literals that are exactly one of the values, e.g. 'REQUEST_TIME' in `$_SERVER['REQUEST_TIME']`
+     * or `request()->server('REQUEST_TIME')`.
+     *
+     * @param  list<string>  $files
+     * @param  list<string>  $values
+     * @return list<string>
+     */
+    public static function literals(array $files, array $values): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            foreach (self::tokens($path) as $token) {
+                if (is_array($token) && $token[0] === T_CONSTANT_ENCAPSED_STRING
+                    && in_array(substr($token[1], 1, -1), $values, true)) {
+                    $found[] = self::where($path, $token[2])." {$token[1]}";
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Fractional numeric strings next to an arithmetic operator: `$taka * '0.5'`, `'1e3' + $x`, `$x *= '2.50'`.
+     * PHP turns them into floats. An integer string ('2') or a string used any other way is not counted.
+     *
+     * @param  list<string>  $files
+     * @return list<string>
+     */
+    public static function fractionalStringMath(array $files): array
+    {
+        $operators = ['*', '+', '-', '%', '/', T_MUL_EQUAL, T_PLUS_EQUAL, T_MINUS_EQUAL, T_MOD_EQUAL, T_DIV_EQUAL, T_POW, T_POW_EQUAL];
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token) || $token[0] !== T_CONSTANT_ENCAPSED_STRING) {
+                    continue;
+                }
+                $text = substr($token[1], 1, -1);
+                if (! is_numeric($text) || strpbrk($text, '.eE') === false) {
+                    continue;
+                }
+                // A one-character token comes back as [0, '*', 0]; any other as [T_MUL_EQUAL, '*=', line].
+                $kind = fn (?array $side): int|string|null => $side === null ? null : ($side[0] === 0 ? $side[1] : $side[0]);
+                if (in_array($kind(self::previousToken($tokens, $i)), $operators, true)
+                    || in_array($kind(self::nextToken($tokens, $i)), $operators, true)) {
+                    $found[] = self::where($path, $token[2])." {$token[1]}";
                 }
             }
         }
@@ -257,6 +321,114 @@ final class SourceScan
     private static function serverRoot(): string
     {
         return dirname(__DIR__, 3);
+    }
+
+    /**
+     * The file's top-level `use` imports, alias (lower case) => full name, for classes and for functions.
+     * Handles `use A\B;`, `use A\B as C;`, `use A\{B, C as D};`, `use A, B;` and `use function A\b as c;`.
+     * Trait `use` inside a class and closure `use (...)` are not imports and are skipped.
+     *
+     * @param  list<array{0:int,1:string,2:int}|string>  $tokens
+     * @return array{class: array<string, string>, function: array<string, string>}
+     */
+    private static function imports(array $tokens): array
+    {
+        $imports = ['class' => [], 'function' => [], 'const' => []];
+        $depth = 0;
+        for ($i = 0, $n = count($tokens); $i < $n; $i++) {
+            $token = $tokens[$i];
+            if ($token === '{' || (is_array($token) && in_array($token[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true))) {
+                $depth++;
+
+                continue;
+            }
+            if ($token === '}') {
+                $depth--;
+
+                continue;
+            }
+            if ($depth > 0 || ! is_array($token) || $token[0] !== T_USE || (self::previousToken($tokens, $i)[1] ?? null) === ')') {
+                continue;
+            }
+
+            $statementKind = $kind = 'class';
+            $prefix = $name = '';
+            $alias = null;
+            $inGroup = $readingAlias = false;
+            for ($i++; $i < $n && $tokens[$i] !== ';'; $i++) {
+                $part = $tokens[$i];
+                if (is_string($part)) {
+                    if ($part === '{') {
+                        $inGroup = true;
+                        $prefix = $name;
+                        $name = '';
+                    } elseif ($part === ',' || $part === '}') {
+                        self::addImport($imports, $kind, $prefix, $name, $alias);
+                        $kind = $statementKind;
+                        $name = '';
+                        $alias = null;
+                        $readingAlias = false;
+                    }
+
+                    continue;
+                }
+                if ($part[0] === T_FUNCTION || $part[0] === T_CONST) {
+                    $kind = $part[0] === T_FUNCTION ? 'function' : 'const';
+                    if (! $inGroup) {
+                        $statementKind = $kind;
+                    }
+                } elseif ($part[0] === T_AS) {
+                    $readingAlias = true;
+                } elseif ($part[0] === T_NS_SEPARATOR) {
+                    $name .= '\\';
+                } elseif (in_array($part[0], [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
+                    if ($readingAlias) {
+                        $alias = $part[1];
+                    } else {
+                        $name .= ltrim($part[1], '\\');
+                    }
+                }
+            }
+            self::addImport($imports, $kind, $prefix, $name, $alias);
+        }
+
+        return ['class' => $imports['class'], 'function' => $imports['function']];
+    }
+
+    /**
+     * Adds one finished import clause (prefix + name, optional alias) to the list of its kind.
+     *
+     * @param  array<string, array<string, string>>  $imports
+     */
+    private static function addImport(array &$imports, string $kind, string $prefix, string $name, ?string $alias): void
+    {
+        if ($name !== '') {
+            $full = $prefix.$name;
+            $imports[$kind][strtolower($alias ?? self::shortName($full))] = $full;
+        }
+    }
+
+    /**
+     * The full class name a written name stands for after the file's imports: `Clk` with
+     * `use Carbon\CarbonImmutable as Clk;` is Carbon\CarbonImmutable. A name with no import stays as written.
+     *
+     * @param  array<string, string>  $imported
+     */
+    private static function resolveClass(string $written, array $imported): string
+    {
+        if (str_starts_with($written, '\\')) {
+            return ltrim($written, '\\');
+        }
+        $parts = explode('\\', $written, 2);
+        $base = $imported[strtolower($parts[0])] ?? $parts[0];
+
+        return isset($parts[1]) ? $base.'\\'.$parts[1] : $base;
+    }
+
+    /** The last part of a name: Carbon\CarbonImmutable gives CarbonImmutable. */
+    private static function shortName(string $name): string
+    {
+        return substr((string) strrchr('\\'.$name, '\\'), 1);
     }
 
     /** @return list<array{0:int,1:string,2:int}|string> */

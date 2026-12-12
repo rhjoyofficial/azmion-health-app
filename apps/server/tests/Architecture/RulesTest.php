@@ -47,23 +47,36 @@ arch('only the audit tool uses the audit models')
 
 test('only the Clock reads the time: no now(), today(), time(), date() or Carbon::now() outside App\Core\Time', function (): void {
     $files = SourceScan::appFiles(skipDirs: ['Core/Time']);
+    // Matched after each file's `use` imports, so an alias (`use Carbon\CarbonImmutable as Clk`) is still caught.
     $timeClasses = ['Carbon', 'CarbonImmutable', 'Date', 'DateTime', 'DateTimeImmutable'];
 
-    expect(SourceScan::globalCalls($files, ['now', 'today', 'time', 'date', 'gmdate', 'mktime', 'microtime', 'strtotime', 'date_create', 'date_create_immutable']))->toBe([])
-        ->and(SourceScan::staticCalls($files, $timeClasses, ['now', 'today', 'tomorrow', 'yesterday']))->toBe([])
-        // new DateTime(), new Carbon('now'), Carbon::parse('+1 day'): the current time by another door.
-        ->and(SourceScan::nowConstructions($files, ['Carbon', 'CarbonImmutable', 'DateTime', 'DateTimeImmutable']))->toBe([])
-        ->and(SourceScan::nowParses($files, $timeClasses, ['parse', 'make']))->toBe([]);
+    // One list, so a failure names every door at once. hrtime() stays allowed: it is a monotonic counter, not the time.
+    expect([
+        ...SourceScan::globalCalls($files, ['now', 'today', 'time', 'date', 'gmdate', 'mktime', 'gmmktime', 'microtime', 'strtotime',
+            'date_create', 'date_create_immutable', 'getdate', 'localtime', 'gettimeofday', 'idate', 'strftime', 'gmstrftime']),
+        // These always read the clock: createFromDate/createFromTime fill the missing half from now.
+        ...SourceScan::staticCalls($files, $timeClasses, ['now', 'today', 'tomorrow', 'yesterday', 'createmidnightdate', 'createfromtime', 'createfromdate']),
+        // new DateTime(), new Carbon('now'): the current time by another door.
+        ...SourceScan::nowConstructions($files, ['Carbon', 'CarbonImmutable', 'DateTime', 'DateTimeImmutable']),
+        // These read the clock only with no argument, null or a relative string: Carbon::create(), Carbon::parse('+1 day').
+        ...SourceScan::nowParses($files, $timeClasses, ['parse', 'make', 'create', 'createfromtimestamp', 'createfromtimestamputc', 'createfromtimestampms']),
+        // $_SERVER['REQUEST_TIME'], request()->server('REQUEST_TIME_FLOAT').
+        ...SourceScan::literals($files, ['REQUEST_TIME', 'REQUEST_TIME_FLOAT']),
+    ])->toBe([]);
 });
 
 test('money code never uses floating point or float rounding', function (): void {
     $money = array_values(array_filter(SourceScan::appFiles(), fn (string $path): bool => (bool) preg_match('#/app/Core/(Money|Ledger)/#', str_replace('\\', '/', $path))));
 
     expect($money)->not->toBe([])
-        ->and(SourceScan::floatUse($money))->toBe([])
-        ->and(SourceScan::globalCalls($money, ['round', 'floor', 'ceil', 'floatval', 'fdiv', 'number_format', 'pow']))->toBe([])
-        // `/` and `**` give a float: money divides with intdiv() only.
-        ->and(SourceScan::divisionUse($money))->toBe([]);
+        ->and([
+            ...SourceScan::floatUse($money),
+            ...SourceScan::globalCalls($money, ['round', 'floor', 'ceil', 'floatval', 'doubleval', 'fdiv', 'fmod', 'fpow', 'sqrt', 'number_format', 'pow']),
+            // `/` and `**` give a float: money divides with intdiv() only.
+            ...SourceScan::divisionUse($money),
+            // `$taka * '0.5'`: PHP turns a fractional numeric string into a float.
+            ...SourceScan::fractionalStringMath($money),
+        ])->toBe([]);
 });
 
 test('only the ledger names the ledger tables, only the audit tool names audit_logs and audit_seals', function (): void {
