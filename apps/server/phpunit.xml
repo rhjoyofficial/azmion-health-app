@@ -30,6 +30,7 @@
         <env name="DB_DATABASE" value="biohealth_test"/>
         <env name="DB_URL" value=""/>
         <env name="HEALTH_TOKEN" value=""/>
+        <env name="AUDIT_HMAC_KEY" value="test-only-audit-hmac-key-not-a-secret"/>
         <env name="HEALTH_LIMITER_STORE" value="array"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
