@@ -15,7 +15,10 @@ use Illuminate\Support\Facades\Schema;
  *   which let a slotted booking in 'assigned' or 'in_queue' sit next to a confirmed one).
  * - The slot and its booking always agree (verifier round 1): a booking with a slot names that slot's doctor; a live
  *   booking never sits on a void slot; a slot carrying a live booking cannot be voided; slots.booking_id only names
- *   a booking of that same slot. The booking side locks the slot row FOR SHARE, so a void in flight is waited for.
+ *   a booking of that same slot; a booking starts when its slot starts; a slot with a live booking cannot change
+ *   doctor or times; a booking cannot leave a slot that still names it (verifier rounds 1 and 2). The booking side
+ *   makes a no-op UPDATE of the slot row, so a void or move in flight is waited for (serialization error at
+ *   REPEATABLE READ).
  *   Guard 1 (no overlapping live slots of one doctor) is the EXCLUDE on slots (2026_12_12_000320).
  * - slots and bookings point at each other: slots came first, so slots.booking_id gets its FK here, and down()
  *   drops that FK before the tables.
@@ -144,16 +147,29 @@ return new class extends Migration
             DECLARE
                 slot record;
             BEGIN
+                -- Moving a booking off a slot that still names it would leave that slot pointing at a booking it
+                -- no longer carries (verifier round 2). Clear slots.booking_id first.
+                IF TG_OP = 'UPDATE' AND OLD.slot_id IS NOT NULL AND NEW.slot_id IS DISTINCT FROM OLD.slot_id
+                   AND EXISTS (SELECT 1 FROM slots WHERE id = OLD.slot_id AND booking_id = OLD.id) THEN
+                    RAISE EXCEPTION 'slot % still names booking %; clear slots.booking_id before moving the booking',
+                        OLD.slot_id, OLD.id USING ERRCODE = 'check_violation';
+                END IF;
                 IF NEW.slot_id IS NULL THEN
                     RETURN NEW;
                 END IF;
-                -- FOR SHARE: a void of this slot in flight in another transaction is waited for, then re-read.
-                SELECT doctor_id, status INTO slot FROM slots WHERE id = NEW.slot_id FOR SHARE;
+                -- A no-op UPDATE of the slot row, not only a lock: a void or move of this slot in flight is waited
+                -- for, and at REPEATABLE READ the later of the two gets a serialization error (repo CLAUDE.md trap).
+                UPDATE slots SET updated_at = updated_at WHERE id = NEW.slot_id
+                    RETURNING doctor_id, status, starts_at INTO slot;
                 IF NOT FOUND THEN
                     RETURN NEW; -- the slot FK reports it
                 END IF;
                 IF NEW.doctor_id IS DISTINCT FROM slot.doctor_id THEN
                     RAISE EXCEPTION 'booking doctor % is not the doctor of slot %', NEW.doctor_id, NEW.slot_id
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                IF NEW.scheduled_start IS DISTINCT FROM slot.starts_at THEN
+                    RAISE EXCEPTION 'booking % does not start when slot % starts (%)', NEW.number, NEW.slot_id, slot.starts_at
                         USING ERRCODE = 'check_violation';
                 END IF;
                 IF slot.status = 'void'
@@ -164,7 +180,7 @@ return new class extends Migration
                 RETURN NEW;
             END;
             $$;
-            CREATE TRIGGER bookings_slot_guard BEFORE INSERT OR UPDATE OF slot_id, doctor_id, status ON bookings
+            CREATE TRIGGER bookings_slot_guard BEFORE INSERT OR UPDATE OF slot_id, doctor_id, scheduled_start, status ON bookings
                 FOR EACH ROW EXECUTE FUNCTION bookings_slot_guard();
 
             CREATE OR REPLACE FUNCTION slots_booking_guard() RETURNS trigger
@@ -181,20 +197,23 @@ return new class extends Migration
                             USING ERRCODE = 'check_violation';
                     END IF;
                 END IF;
-                IF NEW.status = 'void' AND OLD.status <> 'void' THEN
+                -- Voiding a slot, or giving it another doctor or other times, would leave its live booking behind
+                -- (verifier round 2: a moved slot freed the doctor's time for a second booking).
+                IF (NEW.status = 'void' AND OLD.status <> 'void')
+                   OR (NEW.doctor_id, NEW.starts_at, NEW.ends_at) IS DISTINCT FROM (OLD.doctor_id, OLD.starts_at, OLD.ends_at) THEN
                     SELECT id INTO live_id FROM bookings
                         WHERE slot_id = NEW.id
                           AND status IN ('pending_payment','confirmed','in_queue','assigned','in_call','completed')
                         LIMIT 1;
                     IF live_id IS NOT NULL THEN
-                        RAISE EXCEPTION 'slot % carries live booking % and cannot be voided', NEW.id, live_id
-                            USING ERRCODE = 'check_violation';
+                        RAISE EXCEPTION 'slot % carries live booking % and cannot be voided, moved or given to another doctor',
+                            NEW.id, live_id USING ERRCODE = 'check_violation';
                     END IF;
                 END IF;
                 RETURN NEW;
             END;
             $$;
-            CREATE TRIGGER slots_booking_guard BEFORE UPDATE OF booking_id, status ON slots
+            CREATE TRIGGER slots_booking_guard BEFORE UPDATE OF booking_id, status, doctor_id, starts_at, ends_at ON slots
                 FOR EACH ROW EXECUTE FUNCTION slots_booking_guard();
 
             CREATE TRIGGER booking_status_history_append_only BEFORE UPDATE OR DELETE ON booking_status_history

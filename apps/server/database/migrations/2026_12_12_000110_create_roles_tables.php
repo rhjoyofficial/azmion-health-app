@@ -106,6 +106,10 @@ return new class extends Migration
                 role_code text;
                 user_kind text;
             BEGIN
+                -- A revoked grant needs no kind match; restoring one (revoked_at back to NULL) is checked again.
+                IF NEW.revoked_at IS NOT NULL THEN
+                    RETURN NEW;
+                END IF;
                 -- FOR SHARE on both rows: a kind change of the role or the user in flight is waited for, then re-read.
                 SELECT account_kind, has_login, code INTO role_kind, role_login, role_code FROM roles WHERE id = NEW.role_id FOR SHARE;
                 SELECT account_kind INTO user_kind FROM users WHERE id = NEW.user_id FOR SHARE;
@@ -119,7 +123,7 @@ return new class extends Migration
                 RETURN NEW;
             END;
             $$;
-            CREATE TRIGGER user_roles_kind_guard BEFORE INSERT OR UPDATE OF user_id, role_id ON user_roles
+            CREATE TRIGGER user_roles_kind_guard BEFORE INSERT OR UPDATE OF user_id, role_id, revoked_at ON user_roles
                 FOR EACH ROW EXECUTE FUNCTION user_roles_kind_guard();
 
             -- The kind of a login with active roles cannot change under them.

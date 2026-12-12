@@ -146,7 +146,15 @@ From verifier round 1 (tests first, 1e6e716):
 20. **IndexUseTest accepts either of two spec indexes** that serve "roles at login" (`user_roles_user_active_index`, `user_roles_active_unique`); which one the planner picks depends on table statistics. It failed in a serial full run.
 21. **Plan file list vs build:** 47 module models, not 48 (`role_permissions` is a pure pivot reached through `belongsToMany`, no model or factory); `DoctorSpeciality` is a Pivot without ModuleRecord (documented arch-rule exception); the planned `tests/Feature/Accounts/EncryptionTest.php` lives in `FoundationSchemaTest` (phone ciphertext, blind index lookup); the CI env change for `BLIND_INDEX_KEY` was not needed (phpunit.xml supplies the test key); `notification_templates.edited_by` -> users is in migration 000500 with the departure-9 FKs.
 
+From verifier round 2 (tests first, f610cf1):
+
+22. **The slot side of the agreement:** a slot carrying a live booking cannot be voided, given another doctor or moved in time; a booking must start when its slot starts; a booking cannot leave a slot whose `booking_id` still names it. The booking trigger now makes a no-op UPDATE of the slot row (not only FOR SHARE), so a concurrent void at REPEATABLE READ gets a serialization error. Departure 16's "always agree" is true from both sides only after this item.
+23. **Restoring a revoked role is checked again:** `user_roles_kind_guard` also fires on `revoked_at` and skips only revoked rows.
+24. **A consent text is never stored as retired** (INSERT branch of the freeze trigger).
+
 ### Carried to later plans (found in this build, not fixed here)
+- **Role kind change racing a grant at REPEATABLE READ** (verifier round 2): the grant reads the role FOR SHARE; a concurrent kind change at REPEATABLE READ can pass. A no-op UPDATE of the role row on every grant would serialise all grants of PAT, so it is not done; the role admin Action (WP-07) runs at READ COMMITTED and changes kinds only of roles nobody holds.
+- **An emergency access can be reviewed by its own opener:** the review Action (WP-07/08) must refuse `reviewed_by = user_id`.
 - **RT-27 reverse gap (WP-11/12):** the duty guard stops a shift over a held or booked slot, but an open slot inside a duty window can still be held later; the slot-hold Action (or a reverse trigger on slots) must refuse it.
 - **Guard 2 covers slot bookings only:** instant bookings (`in_queue`, `assigned`, no slot) are guarded by `queue_entries.booking_id UNIQUE` and the queue Actions (WP-12).
 - No CHECK that a `booked` slot has a `booking_id`, that `expires_on >= issued_on`, or on `rate_setting_key` (WP-11 change request if wanted).

@@ -73,6 +73,14 @@ return new class extends Migration
             CREATE OR REPLACE FUNCTION consent_documents_freeze_published() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
+                IF TG_OP = 'INSERT' THEN
+                    -- Retired means "was published, then replaced": a text is never stored retired (verifier round 2).
+                    IF NEW.status = 'retired' THEN
+                        RAISE EXCEPTION 'consent document % cannot be stored as retired; publish it first', NEW.id
+                            USING ERRCODE = 'restrict_violation';
+                    END IF;
+                    RETURN NEW;
+                END IF;
                 IF OLD.status = 'draft' THEN
                     -- A draft is published first; it never goes straight to retired (verifier round 1).
                     IF TG_OP = 'UPDATE' AND NEW.status = 'retired' THEN
@@ -100,7 +108,7 @@ return new class extends Migration
                 RETURN NEW;
             END;
             $$;
-            CREATE TRIGGER consent_documents_freeze_published BEFORE UPDATE OR DELETE ON consent_documents
+            CREATE TRIGGER consent_documents_freeze_published BEFORE INSERT OR UPDATE OR DELETE ON consent_documents
                 FOR EACH ROW EXECUTE FUNCTION consent_documents_freeze_published();
 
             ALTER TABLE consent_records
