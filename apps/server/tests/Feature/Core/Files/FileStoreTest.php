@@ -37,9 +37,12 @@ function rawBucket(Bucket $bucket): Filesystem
 
 const REPORT_TEXT = 'Dhaka Lab: HbA1c 8.1 percent, patient Rahima Khatun';
 
+/** A catalog whose page tree is object 9, which storePdf() adds. */
+const STORE_CATALOG = "1 0 obj << /Type /Catalog /Pages 9 0 R >> endobj\n";
+
 /**
- * A small PDF with a correct xref table, as the PDF check requires. Each object starts "N 0 obj"; $padding (a
- * comment line, say) goes right after the header.
+ * A small PDF with a correct xref table, as the PDF check requires, and an empty page tree (object 9). Each object
+ * starts "N 0 obj"; $padding (a comment line, say) goes right after the header.
  *
  * @param  list<string>  $objects
  */
@@ -47,7 +50,7 @@ function storePdf(array $objects, string $padding = ''): string
 {
     $body = "%PDF-1.7\n".$padding;
     $offsets = [];
-    foreach ($objects as $object) {
+    foreach ([...$objects, "9 0 obj << /Type /Pages /Kids [] /Count 0 >> endobj\n"] as $object) {
         preg_match('/^(\d+) 0 obj/', $object, $match);
         $offsets[(int) $match[1]] = strlen($body);
         $body .= $object;
@@ -64,7 +67,7 @@ function storePdf(array $objects, string $padding = ''): string
 
 function pdfReport(): string
 {
-    return storePdf(["1 0 obj << /Type /Catalog >> endobj\n", '2 0 obj ('.REPORT_TEXT.") endobj\n"]);
+    return storePdf([STORE_CATALOG, '2 0 obj ('.REPORT_TEXT.") endobj\n"]);
 }
 
 beforeEach(function (): void {
@@ -203,7 +206,7 @@ it('refuses a PDF whose JavaScript hides in a compressed object stream', functio
 
 it('keeps a normal compressed PDF', function (): void {
     $content = (string) gzcompress('BT /F1 12 Tf 72 712 Td ('.REPORT_TEXT.') Tj ET');
-    $pdf = storePdf(["1 0 obj << /Type /Catalog >> endobj\n",
+    $pdf = storePdf([STORE_CATALOG,
         "4 0 obj\n<< /Filter /FlateDecode /Length ".strlen($content)." >>\nstream\n{$content}\nendstream\nendobj\n"]);
 
     $file = $this->files->store(ObjectPath::vault($this->personId), $pdf);
@@ -221,14 +224,14 @@ it('serves the file under the extension of its real type', function (string $cli
 })->with([
     'html name, png bytes' => ['report.html', "\x89PNG\r\n\x1A\n".str_repeat('p', 32), 'report.png'],
     'no extension, jpeg bytes' => ['scan', "\xFF\xD8\xFF\xE0".str_repeat('j', 32), 'scan.jpg'],
-    'two extensions' => ['lab.pdf.exe', storePdf(["1 0 obj << /Type /Catalog >> endobj\n"]), 'lab.pdf.pdf'],
+    'two extensions' => ['lab.pdf.exe', storePdf([STORE_CATALOG]), 'lab.pdf.pdf'],
     'only an extension' => ['.htaccess', 'OggS'.str_repeat('o', 32), 'file.ogg'],
     'm4a' => ['voice.mp3', "\x00\x00\x00\x20ftypM4A \x00\x00\x02\x00M4A isommp42isom", 'voice.m4a'],
 ]);
 
 it('refuses an upload one byte over uploads.max_original_mb and keeps one exactly at it', function (): void {
     app(SettingsService::class)->set('uploads.max_original_mb', 2, SettingScope::global(), 'Small pilot limit');
-    $catalog = ["1 0 obj << /Type /Catalog >> endobj\n"];
+    $catalog = [STORE_CATALOG];
     // A comment line fills the file to exactly the limit; the offsets in the xref follow it.
     $fill = fn (int $bytes): string => storePdf($catalog, '%'.str_repeat('x', $bytes)."\n");
     $bytes = 2 * 1048576 - strlen($fill(0));

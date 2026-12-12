@@ -15,18 +15,31 @@ function pdfBytesStream(string $bytes)
     return $stream;
 }
 
+/** The catalog (object 1, at offset 9 right after the header) and its empty page tree (object 2). */
+const PDF_CATALOG = "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+
+const PDF_PAGES = "2 0 obj\n<< /Type /Pages /Kids [] /Count 0 >>\nendobj\n";
+
+/** Offset of PDF_PAGES in a file that starts "%PDF-1.7\n".PDF_CATALOG.PDF_PAGES. */
+function pdfPagesAt(): int
+{
+    return 9 + strlen(PDF_CATALOG);
+}
+
 /**
- * A small PDF with a correct classic xref table: a catalog object, then the given objects (each starts "N 0 obj").
- * $adjust may change the offsets written into the table (object number => offset) before they are written.
+ * A small PDF with a correct classic xref table: a catalog object and its page tree, then the given objects (each
+ * starts "N 0 obj"). $adjust may change the offsets written into the table (object number => offset) before they
+ * are written.
  *
  * @param  list<string>  $objects
  * @param  (Closure(string, array<int, int>): array<int, int>)|null  $adjust
  */
-function pdfBuild(array $objects, ?Closure $adjust = null, string $trailerExtra = ''): string
+function pdfBuild(array $objects, ?Closure $adjust = null, string $trailerExtra = '',
+    string $catalog = '<< /Type /Catalog /Pages 2 0 R >>', string $pages = '<< /Type /Pages /Kids [] /Count 0 >>'): string
 {
     $body = "%PDF-1.7\n";
     $offsets = [];
-    foreach (["1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n", ...$objects] as $object) {
+    foreach (["1 0 obj\n{$catalog}\nendobj\n", "2 0 obj\n{$pages}\nendobj\n", ...$objects] as $object) {
         preg_match('/^(\d+) 0 obj/', $object, $match);
         $offsets[(int) $match[1]] = strlen($body);
         $body .= $object;
@@ -69,13 +82,15 @@ function pdfStreamObject(int $number, string $dict, string $data): string
  * @param  array<int, array{int, int, int}>  $rows
  * @param  array<int, string>  $extra
  */
-function pdfWithXrefStream(array $rows = [], string $extraDict = '', int $predictor = 12, array $extra = []): string
+function pdfWithXrefStream(array $rows = [], string $extraDict = '', int $predictor = 12, array $extra = [],
+    string $object5 = '<< /Type /Font /BaseFont /Helvetica >>'): string
 {
     $body = "%PDF-1.7\n";
     $offsets = [];
-    $objStm = (string) gzcompress('5 0 << /Type /Font /BaseFont /Helvetica >>');
+    $objStm = (string) gzcompress("5 0 {$object5}");
     foreach ([
-        1 => "1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n",
+        1 => PDF_CATALOG,
+        2 => PDF_PAGES,
         4 => pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode', $objStm),
     ] + $extra as $number => $object) {
         $offsets[$number] = strlen($body);
@@ -83,7 +98,7 @@ function pdfWithXrefStream(array $rows = [], string $extraDict = '', int $predic
     }
     $offsets[6] = strlen($body);
 
-    $table = [0 => [0, 0, 65535], 1 => [1, $offsets[1], 0], 2 => [0, 0, 0], 3 => [0, 0, 0], 4 => [1, $offsets[4], 0],
+    $table = [0 => [0, 0, 65535], 1 => [1, $offsets[1], 0], 2 => [1, $offsets[2], 0], 3 => [0, 0, 0], 4 => [1, $offsets[4], 0],
         5 => [2, 4, 0], 6 => [1, $offsets[6], 0]];
     foreach (array_keys($extra) as $number) {
         $table[$number] = [1, $offsets[$number], 0];
@@ -184,15 +199,15 @@ function pdfXrefStreamObject(int $number, array $table, string $extraDict = ''):
 
 /**
  * A file whose only xref is a compressed xref stream of $rows rows of $width bytes: all free, except that 7-byte
- * rows list the catalog (object 1, at offset 9) so /Root resolves.
+ * rows list the catalog (object 1, at offset 9) and its page tree (object 2) so /Root resolves.
  */
 function pdfFreeRowsXref(string $dict, int $rows, int $width): string
 {
-    $body = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n";
+    $body = "%PDF-1.7\n".PDF_CATALOG.PDF_PAGES;
     $at = strlen($body);
     $data = str_repeat("\0", $width * $rows);
-    if ($width === 7 && $rows > 1) {
-        $data = substr_replace($data, "\x01".pack('N', 9)."\0\0", 7, 7);
+    if ($width === 7 && $rows > 2) {
+        $data = substr_replace($data, "\x01".pack('N', 9)."\0\0\x01".pack('N', pdfPagesAt())."\0\0", 7, 14);
     }
     $body .= pdfStreamObject(6, "/Type /XRef {$dict} /Root 1 0 R /Filter /FlateDecode", (string) gzcompress($data));
 
@@ -208,13 +223,12 @@ function pdfFreeRowsXref(string $dict, int $rows, int $width): string
  */
 function pdfObjectStreamUpdate(?array $older = null, ?array $newest = null): string
 {
-    $body = "%PDF-1.7\n";
-    $offsets = [1 => strlen($body)];
-    $body .= "1 0 obj\n<< /Type /Catalog >>\nendobj\n";
+    $body = "%PDF-1.7\n".PDF_CATALOG.PDF_PAGES;
+    $offsets = [1 => 9, 2 => pdfPagesAt()];
     $offsets[4] = strlen($body);
     $body .= pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4', '5 0 << /Type /Font /BaseFont /Helvetica >>');
     $offsets[6] = strlen($body);
-    $body .= pdfXrefStreamObject(6, [1 => [1, $offsets[1], 0], 4 => $older ?? [1, $offsets[4], 0], 5 => [2, 4, 0],
+    $body .= pdfXrefStreamObject(6, [1 => [1, $offsets[1], 0], 2 => [1, $offsets[2], 0], 4 => $older ?? [1, $offsets[4], 0], 5 => [2, 4, 0],
         6 => [1, $offsets[6], 0]], ' /Root 1 0 R');
     $body .= "startxref\n{$offsets[6]}\n%%EOF\n";
     $offsets[7] = strlen($body);
@@ -261,7 +275,7 @@ it('finds JavaScript hidden in a compressed object stream', function (string $di
     'no /Type, but /First: readers still parse it as objects' => ['/Subtype /Image /N 1 /First 4 /Filter /FlateDecode', (string) gzcompress(OBJSTM_JS)],
     // Inline image data is skipped only in page content; a reader parsing objects does not know "ID".
     'inline image operator in an object stream' => ['/Type /ObjStm /N 1 /First 4', '5 0 << /X ID /JS (x) EI >>'],
-    'dictionary with a string that looks like its end' => ['/X (>> endobj 9 0 obj <<) /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode', (string) gzcompress(OBJSTM_JS)],
+    'dictionary with a string that looks like its end' => ['/X (>> endobj stream <<) /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode', (string) gzcompress(OBJSTM_JS)],
 ]);
 
 it('lets a normal PDF through: compressed and plain page content, fonts, images, metadata, OpenAction to a link', function (): void {
@@ -451,9 +465,9 @@ it('ignores the unused fields of free xref entries, as some writers put 65536 th
 });
 
 it('refuses a stream that claims to be both an xref stream and an object stream', function (string $extra): void {
-    $body = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n";
+    $body = "%PDF-1.7\n".PDF_CATALOG.PDF_PAGES;
     $at = strlen($body);
-    $body .= pdfXrefStreamObject(6, [1 => [1, 9, 0], 6 => [1, $at, 0]], " /Root 1 0 R{$extra}");
+    $body .= pdfXrefStreamObject(6, [1 => [1, 9, 0], 2 => [1, pdfPagesAt(), 0], 6 => [1, $at, 0]], " /Root 1 0 R{$extra}");
 
     expect(pdfCheck($body."startxref\n{$at}\n%%EOF\n"))->toBe('pdf_unreadable')
         ->and(pdfCheck(str_replace($extra, '', $body)."startxref\n{$at}\n%%EOF\n"))->toBeNull();
@@ -500,9 +514,9 @@ it('caps xref stream work before decoding its rows', function (string $dict, int
 it('counts xref stream rows against the shared token budget', function (): void {
     $rows = 600_000;
     $xref = fn (int $at): string => pdfStreamObject(6, "/Type /XRef /Size {$rows} /W [1 4 2] /Root 1 0 R /Filter /FlateDecode",
-        (string) gzcompress("\0\0\0\0\0\0\0\x01".pack('N', 9)."\0\0".str_repeat("\0", 7 * ($rows - 2))));
+        (string) gzcompress("\0\0\0\0\0\0\0\x01".pack('N', 9)."\0\0\x01".pack('N', pdfPagesAt())."\0\0".str_repeat("\0", 7 * ($rows - 3))));
     $file = function (string $filler) use ($xref): string {
-        $body = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n".$filler;
+        $body = "%PDF-1.7\n".PDF_CATALOG.PDF_PAGES.$filler;
         $at = strlen($body);
 
         return $body.$xref($at)."startxref\n{$at}\n%%EOF\n";
@@ -514,16 +528,17 @@ it('counts xref stream rows against the shared token budget', function (): void 
 });
 
 it('checks every classic xref entry lands on an object header the pass read', function (): void {
+    $plain = "3 0 obj\n<< /T (a plain title) >>\nendobj\n";
     $inString = "3 0 obj\n<< /T (4 0 obj << /S /Launch >> endobj) >>\nendobj\n";
 
-    expect(pdfCheck(pdfBuild([$inString])))->toBeNull()
-        ->and(pdfCheck(pdfBuild([$inString], fn (string $body, array $offsets) => [1 => $offsets[1] + 1] + $offsets)))
+    expect(pdfCheck(pdfBuild([$plain])))->toBeNull()
+        ->and(pdfCheck(pdfBuild([$plain], fn (string $body, array $offsets) => [1 => $offsets[1] + 1] + $offsets)))
         ->toBe('pdf_unreadable')
         // An entry pointing at "4 0 obj" written inside a string.
         ->and(pdfCheck(pdfBuild([$inString], fn (string $body, array $offsets) => $offsets + [4 => (int) strpos($body, '4 0 obj')])))
         ->toBe('pdf_unreadable')
         // An entry whose object number differs from the header it points at.
-        ->and(pdfCheck(pdfBuild([$inString], fn (string $body, array $offsets) => $offsets + [4 => $offsets[3]])))
+        ->and(pdfCheck(pdfBuild([$plain], fn (string $body, array $offsets) => $offsets + [4 => $offsets[3]])))
         ->toBe('pdf_unreadable');
 });
 
@@ -531,8 +546,8 @@ it('accepts an xref entry on the whitespace right before its header, as readers 
     $objects = ["3 0 obj\n<< /A 1 >>\nendobj\n", "\r\n 4 0 obj\n<< /B 2 >>\nendobj\n"];
     $shift = fn (int $by): Closure => fn (string $body, array $offsets) => [4 => $offsets[4] - $by] + $offsets;
     $build = function (array $objects, Closure $adjust): string {
-        $body = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n";
-        $offsets = [1 => 9];
+        $body = "%PDF-1.7\n".PDF_CATALOG.PDF_PAGES;
+        $offsets = [1 => 9, 2 => pdfPagesAt()];
         foreach ($objects as $object) {
             preg_match('/(\d+) 0 obj/', $object, $match, PREG_OFFSET_CAPTURE);
             $offsets[(int) $match[1][0]] = strlen($body) + $match[0][1];
@@ -574,12 +589,12 @@ it('checks every section of an incrementally updated file, and where startxref a
 });
 
 it('reads only the last startxref as the reader does: a linearized first page section may say startxref 0', function (): void {
-    $early = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n";
+    $early = "%PDF-1.7\n".PDF_CATALOG.PDF_PAGES;
     $tail = "3 0 obj\n<< /A 1 >>\nendobj\n";
     $build = function (string $earlyValue) use ($early, $tail): string {
         $middle = "startxref\n{$earlyValue}\n%%EOF\n";
         $body = $early.$middle;
-        $offsets = [1 => 9, 3 => strlen($body)];
+        $offsets = [1 => 9, 2 => pdfPagesAt(), 3 => strlen($body)];
         $body .= $tail;
 
         return $body.pdfXrefSection($offsets, strlen($body));
@@ -785,8 +800,153 @@ it('checks the /Root of every trailer along /Prev, not only the newest', functio
 
 it('accepts a /Root and /Info that resolve, also through an object stream', function (): void {
     expect(pdfCheck(pdfBuild(["3 0 obj\n<< /Title (Lab) >>\nendobj\n"], trailerExtra: ' /Info 3 0 R')))->toBeNull()
-        ->and(pdfCheck(str_replace('/Root 1 0 R', '/Root 5 0 R', pdfWithXrefStream())))->toBeNull();
+        ->and(pdfCheck(str_replace('/Root 1 0 R', '/Root 5 0 R', pdfWithXrefStream(object5: '<< /Type /Catalog /Pages 2 0 R >>'))))->toBeNull();
 });
+
+/** An image XObject whose raw bytes (never read as syntax) are $data. */
+function pdfImage(int $number, string $data, string $filter = '/DCTDecode'): string
+{
+    return pdfStreamObject($number, "/Type /XObject /Subtype /Image /Width 8 /Height 8 /BitsPerComponent 8 /Filter {$filter}", $data);
+}
+
+/** Random bytes that can hold no object header and no structure keyword: "o", "t" and "x" are replaced. */
+function pdfNoise(int $bytes): string
+{
+    return strtr(random_bytes($bytes), 'otx', 'puy');
+}
+
+/** Verifier round 4 repro: a catalog with an OpenAction to a script, as raw bytes a repairing reader would find. */
+const PDF_HIDDEN_CATALOG = '1 0 obj << /Type /Catalog /Pages 2 0 R /OpenAction 9 0 R >> endobj 9 0 obj << /S /JavaScript /JS (app.alert\\(1\\)) >> endobj';
+
+it('refuses object syntax hidden in stream bytes, where a reader repairing the file would find it', function (Closure $pdf): void {
+    expect(pdfCheck($pdf()))->toBe('pdf_unreadable');
+})->with([
+    'verifier repro: catalog without /Pages, the real one in image bytes' => [fn () => pdfBuild(
+        [pdfImage(4, "\xFF\xD8\xFF\xE0".PDF_HIDDEN_CATALOG."\xFF\xD9")], catalog: '<< /Type /Catalog >>')],
+    'verifier repro: /Pages null' => [fn () => pdfBuild(
+        [pdfImage(4, "\xFF\xD8\xFF\xE0".PDF_HIDDEN_CATALOG."\xFF\xD9")], catalog: '<< /Type /Catalog /Pages null >>')],
+    'verifier repro: /Kids [3 5 R], the page hidden in image bytes' => [fn () => pdfBuild(
+        [pdfImage(4, "\xFF\xD8\n3 5 obj\n<< /Type /Page /Parent 2 0 R /AA << /O 9 0 R >> >>\nendobj\n9 0 obj << /S /JavaScript /JS (x) >> endobj\n")],
+        pages: '<< /Type /Pages /Kids [3 5 R] /Count 1 >>')],
+    'a sound catalog, hidden objects in image bytes all the same' => [fn () => pdfWith(pdfImage(4, "\xFF\xD8\xFF\xE0".PDF_HIDDEN_CATALOG))],
+    'a JPEG whose bytes hold "12 0 obj"' => [fn () => pdfWith(pdfImage(4, "\xFF\xD8\xFF\xE0".pdfNoise(300).'12 0 obj '.pdfNoise(300)."\xFF\xD9"))],
+    'a font program' => [fn () => pdfWith(pdfStreamObject(4, '/Length1 40', "\x00\x01\x00\x00 7 0 obj << /S /Next >> endobj"))],
+    'metadata' => [fn () => pdfWith(pdfStreamObject(4, '/Type /Metadata /Subtype /XML', "<x:xmpmeta>\n7 0 obj\n</x:xmpmeta>"))],
+    'a colour profile' => [fn () => pdfWith(pdfStreamObject(4, '/N 3', "\x00\x00\x0C\x48 7 0 obj\x00acsp"))],
+    'a calculator function' => [fn () => pdfWith(pdfStreamObject(4, '/FunctionType 4 /Domain [0 1] /Range [0 1]', '{ 7 0 obj }'))],
+    'compressed page content whose raw bytes hold a header' => [fn () => pdfWith(pdfStreamObject(4, '/Filter /FlateDecode', (string) gzcompress("q\n7 0 obj\nQ", 0)))],
+    'compressed page content whose raw bytes hold a trailer' => [fn () => pdfWith(pdfStreamObject(4, '/Filter /FlateDecode', (string) gzcompress("q\ntrailer\n<< /Root 9 0 R >>\nQ", 0)))],
+    'raw bytes holding an xref table' => [fn () => pdfWith(pdfStreamObject(4, '/Filter /FlateDecode', (string) gzcompress("q\nxref\n0 1\n0000000000 65535 f \nQ", 0)))],
+    'raw bytes holding startxref' => [fn () => pdfWith(pdfImage(4, "\xFF\xD8 startxref\n9\n"))],
+    'trailer right after other image bytes' => [fn () => pdfWith(pdfImage(4, "\xFF\xD8\xFF>trailer<< /Root 9 0 R >>"))],
+    'an object stream whose raw bytes hold a header' => [fn () => pdfWith(pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode',
+        (string) gzcompress('5 0 << /T (x 9 0 obj y) >>', 0)))],
+    'plain page content, header in a text string' => [fn () => pdfWith(pdfStreamObject(4, '', "BT (9 0 obj) Tj ET\n"))],
+    'header with a comment between its numbers' => [fn () => pdfWith(pdfImage(4, "\xFF\xD8 7 %c\n0 obj "))],
+    'header after a percent sign' => [fn () => pdfWith(pdfImage(4, "\xFF\xD8 1 % 7 0 obj "))],
+    'header written with signs and decimals' => [fn () => pdfWith(pdfImage(4, "\xFF\xD8 +7 -0 obj "))],
+    'header glued to its keyword' => [fn () => pdfWith(pdfImage(4, "\xFF\xD8 7 0obj<<"))],
+    'number and generation 70,000 spaces apart, across reads' => [fn () => pdfWith(pdfImage(4, "\xFF\xD8 12".str_repeat(' ', 70_000)."0 obj\n"))],
+]);
+
+it('keeps stream bytes that hold no object syntax', function (): void {
+    $pdf = pdfWith(
+        pdfImage(4, "\xFF\xD8\xFF\xE0".pdfNoise(4000)."\xFF\xD9"),
+        // Words and numbers that come close: "2 objectives", "obj" alone, "Xtrailer", "xrefs".
+        pdfStreamObject(5, '/Type /Metadata /Subtype /XML', '<x>Study 2 objectives, 3 0 R, obj, Xtrailer, xrefs</x>'),
+        pdfStreamObject(6, '/Filter /FlateDecode', (string) gzcompress('BT (Page 1 0 of 3) Tj ET', 0)),
+    );
+
+    expect(pdfCheck($pdf))->toBeNull();
+});
+
+it('finds a header split anywhere across two 64 KiB reads', function (int $shift): void {
+    $image = fn (int $noise): string => pdfImage(4, "\xFF\xD8".str_repeat('.', $noise).'12 0 obj '.str_repeat('.', 70_000 - $noise));
+    $dataAt = (int) strpos(pdfWith($image(0)), "stream\n") + 7;
+    // The header starts $shift bytes from the end of the first read.
+    $pdf = pdfWith($image(65536 - $dataAt - 2 - 9 + $shift));
+
+    expect(pdfCheck($pdf))->toBe('pdf_unreadable');
+})->with(range(-4, 12));
+
+it('refuses object syntax inside a text string or a comment, where a line-based repair finds it', function (string $object): void {
+    expect(pdfCheck(pdfWith($object)))->toBe('pdf_unreadable');
+})->with([
+    'header in a literal string' => ["3 0 obj\n<< /Title (x\n9 0 obj\n<< /S /JavaScript /JS (app.alert\\(1\\)) >>\nendobj) >>\nendobj\n"],
+    'header mid-line in a literal string' => ["3 0 obj\n<< /Title (see 9 0 obj [ /JavaScript ]) >>\nendobj\n"],
+    'header in a hex string' => ["3 0 obj\n<< /Title < 9 0 obj [ /JavaScript ] > >>\nendobj\n"],
+    'header in a comment' => ["3 0 obj\n<< /A 1 >> % 9 0 obj << /S /JavaScript >>\nendobj\n"],
+    'trailer at a line start in a string' => ["3 0 obj\n<< /Title (x\ntrailer\n<< /Root 9 0 R /Encrypt 8 0 R >>) >>\nendobj\n"],
+    'xref at a line start in a string' => ["3 0 obj\n<< /Title (x\n  xref\n0 1\n) >>\nendobj\n"],
+    'trailer right after "<" in a string' => ["3 0 obj\n<< /Title (a <trailer << /Root 9 0 R >>) >>\nendobj\n"],
+    'xref right after "endobj " in a string' => ["3 0 obj\n<< /Title (x endobj xref\n0 1) >>\nendobj\n"],
+    'trailer at the start of a hex string' => ["3 0 obj\n<< /Title <trailer << /Root 9 0 R ] > >>\nendobj\n"],
+    'trailer after "endobj " in a comment' => ["3 0 obj\n<< /A 1 >> % endobj trailer\nendobj\n"],
+]);
+
+it('refuses a startxref after the one this check reads: readers take the last one in the file', function (Closure $pdf): void {
+    expect(pdfCheck($pdf()))->toBe('pdf_unreadable');
+})->with([
+    'in a comment after %%EOF' => [fn () => pdfWith()."% startxref\n9\n"],
+    'glued to other bytes' => [fn () => pdfWith().'%xstartxref 9'],
+]);
+
+it('keeps text that only mentions the words', function (): void {
+    $pdf = pdfWith("3 0 obj\n<< /Title (Movie trailer and xref notes: 2 objectives, 10 0 R, startxref) /Subject <FEFF0074> >>\n% a trailer note\nendobj\n");
+
+    expect(pdfCheck($pdf))->toBeNull();
+});
+
+it('requires the /Root to be a catalog whose /Pages resolves to an object the check read', function (Closure $pdf): void {
+    expect(pdfCheck($pdf()))->toBe('pdf_unreadable');
+})->with([
+    'no /Pages' => [fn () => pdfBuild([], catalog: '<< /Type /Catalog >>')],
+    '/Pages null' => [fn () => pdfBuild([], catalog: '<< /Type /Catalog /Pages null >>')],
+    '/Pages written inline' => [fn () => pdfBuild([], catalog: '<< /Type /Catalog /Pages << /Type /Pages /Kids [] /Count 0 >> >>')],
+    '/Pages to a missing object' => [fn () => pdfBuild([], catalog: '<< /Type /Catalog /Pages 7 0 R >>')],
+    '/Pages with another generation' => [fn () => pdfBuild([], catalog: '<< /Type /Catalog /Pages 2 1 R >>')],
+    'not a catalog' => [fn () => pdfBuild([], catalog: '<< /Type /Font /Pages 2 0 R >>')],
+    'no /Type' => [fn () => pdfBuild([], catalog: '<< /Pages 2 0 R >>')],
+    'not a dictionary' => [fn () => pdfBuild([], catalog: '[ /Type /Catalog /Pages 2 0 R ]')],
+    'a catalog in an object stream without /Pages' => [fn () => str_replace('/Root 1 0 R', '/Root 5 0 R', pdfWithXrefStream(object5: '<< /Type /Catalog >>'))],
+]);
+
+it('refuses object syntax whose brackets do not match: fail closed', function (string $value): void {
+    expect(pdfCheck(pdfWith("3 0 obj\n{$value}\nendobj\n")))->toBe('pdf_unreadable');
+})->with([
+    'stray ]' => ['<< /A 1 >> ]'],
+    'stray >>' => ['<< /A 1 >> >>'],
+    'lone >' => ['<< /A 1 > >>'],
+    'open brace' => ['<< /A { 1 } >>'],
+    'close brace' => ['<< /A 1 } >>'],
+    'stray )' => ['<< /A 1 ) >>'],
+    '] closing a dictionary' => ['[ << /A 1 ] >>'],
+    '>> closing an array' => ['<< /A [ 1 >> ]'],
+    'never closed before endobj' => ['<< /A [ 1 ]'],
+]);
+
+it('refuses unmatched brackets inside an object stream and at the end of the file', function (string $pdf): void {
+    expect(pdfCheck($pdf))->toBe('pdf_unreadable');
+})->with([
+    'object stream: ] in a dictionary' => [pdfWith(pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4', '5 0 << /A 1 ] >>'))],
+    'object stream: a brace' => [pdfWith(pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4', '5 0 << /A { 1 } >>'))],
+    'object stream: never closed' => [pdfWith(pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4', '5 0 << /A [ 1 ]'))],
+    'end of the file inside a dictionary' => [pdfWith()."<< /A 1\n"],
+]);
+
+it('keeps braces in page content, which is not object syntax', function (): void {
+    expect(pdfCheck(pdfWith(pdfStreamObject(4, '', "q { 1 0 0 1 0 0 cm } Q\n"))))->toBeNull();
+});
+
+it('checks every string right after /URI or /Base, wherever it stands', function (string $pdf): void {
+    expect(pdfCheck($pdf))->toBe('active_content');
+})->with([
+    'in an array' => [pdfWith("3 0 obj\n[ /URI (javascript:alert(1)) ]\nendobj\n")],
+    'after a comment' => [pdfWith("3 0 obj\n[ /URI % note\n(javascript:alert(1)) ]\nendobj\n")],
+    '/Base in an array' => [pdfWith("3 0 obj\n[ /Base <".bin2hex('javascript:x').'> ]'."\nendobj\n")],
+    'in an object stream array' => [pdfWith(pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4', '5 0 [ /URI (javascript:alert(1)) ]'))],
+    'in page content' => [pdfWith(pdfStreamObject(4, '', "/URI (javascript:alert(1)) BMC EMC\n"))],
+]);
 
 it('returns a FileRefused the store can throw', function (): void {
     expect(PdfActiveContent::check(pdfBytesStream("%PDF-1.7\n<< /JS (x) >>")))->toBeInstanceOf(FileRefused::class);
