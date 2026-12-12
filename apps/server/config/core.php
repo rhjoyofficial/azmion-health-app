@@ -17,6 +17,12 @@ return [
         'seal_timezone' => 'Asia/Dhaka',
     ],
 
+    // Blind indexes (`*_hash` next to `*_enc`, spec/02 section 1): HMAC-SHA256 with this key, separate from APP_KEY
+    // and from the audit key (WP-03). Rotating it means re-hashing every row from its decrypted value.
+    'blind_index' => [
+        'key' => env('BLIND_INDEX_KEY'),
+    ],
+
     // Partitioned tables (monthly, spec/02): core:partitions keeps this many future months ready.
     'partitions' => [
         'months_ahead' => 3,
