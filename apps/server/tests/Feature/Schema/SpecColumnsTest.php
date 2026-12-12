@@ -1,0 +1,131 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\DB;
+
+/*
+ * The live schema against the spec text itself (plan-WP-03 step 3). `tests/Schema/spec02-columns.json` is written
+ * by `python scripts/spec-columns.py` from spec/02 sections 2 to 5 (M01 to M04); never edit it by hand, rerun the
+ * script. Every spec column must exist with the spec type and NULL rule; every extra column must be a common
+ * column (id, created_at, updated_at) or a named departure below. WP-04 and WP-05 add their sections to the run.
+ */
+
+/**
+ * Extra columns the spec does not list, each with the plan decision that allows it.
+ *
+ * @var array<string, array<string, string>>
+ */
+const SPEC_COLUMN_DEPARTURES = [
+    'users' => [
+        // Starter-kit sign-in, kept until WP-07 replaces it (plan-WP-03 decision 6).
+        'name' => 'D6', 'password' => 'D6', 'remember_token' => 'D6', 'email_verified_at' => 'D6',
+        'two_factor_secret' => 'D6', 'two_factor_recovery_codes' => 'D6', 'two_factor_confirmed_at' => 'D6',
+    ],
+    'roles' => ['code' => 'D3', 'account_kind' => 'D3'],
+];
+
+/** @return array<string, array{append_only: bool, has_id: bool, columns: array<string, array{type: string, nullable: bool}>}> */
+function specTables(): array
+{
+    /** @var array<string, array{append_only: bool, has_id: bool, columns: array<string, array{type: string, nullable: bool}>}> */
+    return json_decode((string) file_get_contents(base_path('tests/Schema/spec02-columns.json')), true, flags: JSON_THROW_ON_ERROR);
+}
+
+/** @return array<string, array{type: string, nullable: bool}> */
+function liveColumns(string $table): array
+{
+    $rows = DB::select(
+        "SELECT column_name, udt_name, is_nullable FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = ? ORDER BY ordinal_position",
+        [$table],
+    );
+
+    $columns = [];
+    foreach ($rows as $row) {
+        $columns[$row->column_name] = ['type' => $row->udt_name, 'nullable' => $row->is_nullable === 'YES'];
+    }
+
+    return $columns;
+}
+
+it('reads the spec file: 49 tables of M01 to M04', function (): void {
+    expect(count(specTables()))->toBe(49);
+});
+
+it('has every spec table and column with the spec type and NULL rule', function (): void {
+    $problems = [];
+
+    foreach (specTables() as $table => $spec) {
+        $live = liveColumns($table);
+        if ($live === []) {
+            $problems[] = "{$table}: table missing";
+
+            continue;
+        }
+
+        foreach ($spec['columns'] as $column => $want) {
+            $have = $live[$column] ?? null;
+            if ($have === null) {
+                $problems[] = "{$table}.{$column}: missing";
+            } elseif ($have['type'] !== $want['type']) {
+                $problems[] = "{$table}.{$column}: type {$have['type']}, spec {$want['type']}";
+            } elseif ($have['nullable'] !== $want['nullable']) {
+                $problems[] = "{$table}.{$column}: ".($have['nullable'] ? 'NULL' : 'NOT NULL').', spec '.($want['nullable'] ? 'NULL' : 'NOT NULL');
+            }
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
+it('has no column the spec does not list, except the common columns and named departures', function (): void {
+    $problems = [];
+
+    foreach (specTables() as $table => $spec) {
+        $common = $spec['has_id'] ? ['id', 'created_at'] : ['created_at'];
+        if (! $spec['append_only']) {
+            $common[] = 'updated_at';
+        }
+
+        $allowed = array_merge(array_keys($spec['columns']), $common, array_keys(SPEC_COLUMN_DEPARTURES[$table] ?? []));
+        foreach (array_keys(liveColumns($table)) as $column) {
+            if (! in_array($column, $allowed, true)) {
+                $problems[] = "{$table}.{$column}";
+            }
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
+it('gives every table its common columns: uuid id (unless the key is composite), created_at, updated_at unless append-only', function (): void {
+    $problems = [];
+
+    foreach (specTables() as $table => $spec) {
+        $live = liveColumns($table);
+        if ($live === []) {
+            $problems[] = "{$table}: table missing";
+
+            continue;
+        }
+
+        if ($spec['has_id'] && ($live['id']['type'] ?? null) !== 'uuid') {
+            $problems[] = "{$table}.id: not uuid";
+        }
+        if (! $spec['has_id'] && isset($live['id'])) {
+            $problems[] = "{$table}.id: the spec says composite key, no id";
+        }
+        if (($live['created_at']['type'] ?? null) !== 'timestamptz' || $live['created_at']['nullable']) {
+            $problems[] = "{$table}.created_at: must be timestamptz NOT NULL";
+        }
+        if ($spec['append_only'] && isset($live['updated_at'])) {
+            $problems[] = "{$table}.updated_at: append-only tables have none";
+        }
+        if (! $spec['append_only'] && (($live['updated_at']['type'] ?? null) !== 'timestamptz' || $live['updated_at']['nullable'])) {
+            $problems[] = "{$table}.updated_at: must be timestamptz NOT NULL";
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
