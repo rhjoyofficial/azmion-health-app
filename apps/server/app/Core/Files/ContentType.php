@@ -9,8 +9,9 @@ namespace App\Core\Files;
  * the type the client sent). Knows only the fixed safe list the uploads.allowed_types setting chooses from;
  * anything else is "unknown" and refused.
  *
- * PDF readers accept "%PDF-" anywhere in the first 1024 bytes. So such a file is a PDF here too (and gets the PDF
- * checks), and a file that looks like another type but carries that marker is a polyglot and is refused.
+ * A PDF is a file whose "%PDF-" marker starts in the first 1024 bytes with only whitespace (after an optional UTF-8
+ * BOM) before it. Readers accept other bytes before the marker too, which is how a file is one type to one program
+ * and a PDF to another: a marker with anything else before it, or inside another type, is refused.
  */
 final class ContentType
 {
@@ -18,6 +19,11 @@ final class ContentType
     public const int HEAD_BYTES = 1024;
 
     private const string PDF_MARKER = '%PDF-';
+
+    private const string UTF8_BOM = "\xEF\xBB\xBF";
+
+    // PDF whitespace without NUL: a NUL before the marker means binary, the start of some other format.
+    private const string WHITESPACE = "\t\n\f\r ";
 
     private const array HEIC_BRANDS = ['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx'];
 
@@ -27,10 +33,15 @@ final class ContentType
     {
         $head = substr($head, 0, self::HEAD_BYTES);
         $other = self::signature($head);
-        $pdf = str_contains($head, self::PDF_MARKER);
+        $marker = strpos($head, self::PDF_MARKER);
+        $before = $marker === false ? '' : substr($head, 0, $marker);
+        if (str_starts_with($before, self::UTF8_BOM)) {
+            $before = substr($before, strlen(self::UTF8_BOM));
+        }
+        $pdf = $marker !== false && strspn($before, self::WHITESPACE) === strlen($before);
 
         return match (true) {
-            $other !== null && $pdf => null,
+            $marker !== false && ($other !== null || ! $pdf) => null,
             $pdf => 'application/pdf',
             default => $other,
         };

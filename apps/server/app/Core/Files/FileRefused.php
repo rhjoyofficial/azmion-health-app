@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * An upload FileStore will not keep. $reason is stable for API error codes and tests: type, size, active_content,
- * pdf_unreadable.
+ * pdf_encrypted, pdf_unreadable.
  * Messages never repeat the file's name (spec/03 section 8.6).
  */
 final class FileRefused extends RuntimeException
@@ -35,6 +35,12 @@ final class FileRefused extends RuntimeException
     public static function activeContent(): self
     {
         return new self('active_content', 'PDF holds active content (JavaScript, an embedded file, a form action or a link to run).');
+    }
+
+    /** The PDF is password-protected or encrypted: its content can not be checked until it is saved without one. */
+    public static function pdfEncrypted(): self
+    {
+        return new self('pdf_encrypted', 'PDF is protected with a password or encryption. Save it again without a password and upload that copy.');
     }
 
     /** The PDF could not be fully checked (unknown filter, broken or oversized compressed data): refused, not guessed. */

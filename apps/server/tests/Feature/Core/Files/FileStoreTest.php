@@ -159,6 +159,14 @@ it('refuses a PDF with JavaScript in it', function (): void {
     expect(StoredFile::query()->count())->toBe(0);
 });
 
+it('refuses a password-protected PDF with its own reason', function (): void {
+    $pdf = "%PDF-1.7\n1 0 obj << /Type /Catalog >> endobj\ntrailer\n<< /Root 1 0 R /Encrypt 2 0 R >>\n%%EOF\n";
+
+    expect(fn () => $this->files->store(ObjectPath::vault($this->personId), $pdf))
+        ->toThrow(fn (FileRefused $e) => expect($e->reason)->toBe('pdf_encrypted'));
+    expect(StoredFile::query()->count())->toBe(0);
+});
+
 it('refuses a PDF whose JavaScript hides in a compressed object stream', function (): void {
     $js = (string) gzcompress('5 0 << /S /JavaScript /JS (app.alert(1)) >>');
     $pdf = "%PDF-1.7\n4 0 obj\n<< /Type /ObjStm /N 1 /First 4 /Filter /FlateDecode /Length ".strlen($js)." >>\nstream\n{$js}\nendstream\nendobj\n%%EOF\n";

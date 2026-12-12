@@ -17,11 +17,27 @@ it('reads the real type of each safe-list format from its first bytes', function
     'm4a' => ["\x00\x00\x00\x20ftypM4A \x00\x00\x02\x00M4A isommp42isom", 'audio/mp4'],
 ]);
 
-it('takes a file as PDF when %PDF- appears anywhere in the first 1024 bytes, as PDF readers do', function (int $offset): void {
-    $head = str_repeat("\x00junk ", 200);
+it('takes a file as PDF when only whitespace (or a UTF-8 BOM) comes before %PDF- in the first 1024 bytes', function (string $before): void {
+    expect(ContentType::sniff($before.'%PDF-1.7'."\n1 0 obj"))->toBe('application/pdf');
+})->with([
+    'nothing' => [''],
+    'spaces and line ends' => [" \r\n\t\f "],
+    'utf-8 bom' => ["\xEF\xBB\xBF"],
+    'bom then a new line' => ["\xEF\xBB\xBF\n"],
+    'whitespace up to the limit' => [str_repeat(' ', 1024 - 5)],
+]);
 
-    expect(ContentType::sniff(substr_replace($head, '%PDF-1.7', $offset, 0)))->toBe('application/pdf');
-})->with([0, 1, 500, 1024 - 5]);
+it('refuses a %PDF- marker with anything else before it (polyglot or reader differential)', function (string $before): void {
+    expect(ContentType::sniff($before.'%PDF-1.7'."\n1 0 obj"))->toBeNull();
+})->with([
+    'junk' => ['junk '],
+    'a NUL byte' => ["\x00"],
+    'windows exe' => ["MZ\x90\x00"],
+    'html' => ['<html>'],
+    'postscript' => ["%!PS-Adobe-3.0\n"],
+    'bom then junk' => ["\xEF\xBB\xBFx"],
+    'bom after whitespace' => [" \xEF\xBB\xBF"],
+]);
 
 it('does not see a %PDF- marker that starts after the first 1024 bytes', function (): void {
     expect(ContentType::sniff(str_repeat(' ', 1020).'%PDF-1.7'))->toBeNull();

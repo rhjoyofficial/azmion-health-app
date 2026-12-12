@@ -10,13 +10,25 @@ namespace App\Core\Files;
  * against the active-content list as it is read. Remembers the top-level dictionary that ends right before a
  * "stream" keyword, so the caller can decide how to read that stream.
  *
+ * With $recordStructure (the file itself, not a stream's content) it also notes where each "N G obj" header
+ * starts, every classic xref table, trailer dictionary and startxref value, for PdfActiveContent's xref check.
+ *
+ * Work is capped: 64 levels of nesting, 10,000 tokens in one dictionary or array, and $tokenLimit tokens in all.
  * Fed in pieces: read() stops before a token that may continue in the next piece (unless $final).
  */
 final class PdfTokens
 {
     /** Names that make a PDF do something on its own (spec/03 section 8.5 step 3, security review 12 Dec). */
-    public const array ACTIVE_NAMES = ['JavaScript', 'JS', 'EmbeddedFile', 'EmbeddedFiles', 'Launch', 'AA', 'XFA',
-        'RichMedia', 'SubmitForm', 'ImportData', 'GoToE', 'GoToR'];
+    // Scripts, attached files and embedded media. /EF and /FileAttachment are listed because /Type /EmbeddedFile
+    // is optional: a file spec's /EF key alone attaches a file. OpenAction and URI stay allowed (common in real
+    // reports); a script behind OpenAction is still caught by /JS.
+    public const array ACTIVE_NAMES = ['JavaScript', 'JS', 'EmbeddedFile', 'EmbeddedFiles', 'EF', 'FileAttachment',
+        'Launch', 'AA', 'XFA', 'RichMedia', 'OnInstantiate', '3D', 'Rendition', 'Movie', 'Sound', 'SubmitForm',
+        'ImportData', 'GoToE', 'GoToR'];
+
+    public const int MAX_DEPTH = 64;
+
+    public const int MAX_CONTAINER_TOKENS = 10_000;
 
     private const string WHITESPACE = "\0\t\n\f\r ";
 
@@ -29,13 +41,80 @@ final class PdfTokens
      */
     public ?array $streamDictionary = null;
 
+    /** Tokens read so far, and the most this instance may read (the caller shares one budget per file). */
+    public int $tokenCount = 0;
+
+    public int $tokenLimit = PHP_INT_MAX;
+
+    /** Absolute file offset of $bytes[0] in the next read(), for the structure records. */
+    public int $base = 0;
+
+    /** @var array<int, array{int, int}> header offset => [object number, generation] */
+    public array $objectHeaders = [];
+
+    /**
+     * Header offset => where the plain whitespace right before it begins. A reader reading an object at an offset
+     * skips whitespace first, so an xref offset anywhere in that run reaches the same header.
+     *
+     * @var array<int, int>
+     */
+    public array $headerLeadIn = [];
+
+    /** @var array{int, int, int}|null [number, generation, offset] of the last object header read */
+    public ?array $lastHeader = null;
+
+    /** @var array<int, true> offsets of classic "xref" keywords */
+    public array $xrefTables = [];
+
+    /** @var list<array{int, int, int}> in-use classic xref entries: [number, offset, generation] */
+    public array $xrefEntries = [];
+
+    /** @var list<list<string>> trailer dictionaries, as tokens */
+    public array $trailers = [];
+
+    /** @var list<int> */
+    public array $startxrefs = [];
+
+    /** @var array<int, int> header offset => value, for objects that are one direct whole number ("N G obj 42 endobj") */
+    public array $objectIntegers = [];
+
     private int $depth = 0;
+
+    private int $arrayDepth = 0;
+
+    private int $containerTokens = 0;
 
     /** @var list<string> */
     private array $tokens = [];
 
     /** @var list<string>|null the top-level dictionary that just closed, while nothing but space follows it */
     private ?array $closed = null;
+
+    /** @var list<array{string, int, int}> the last two words at the top level, with their offsets and lead-in */
+    private array $recent = [];
+
+    /** The last whitespace run read, as absolute offsets [start, end), so a run split across reads joins up. */
+    private int $spaceFrom = -1;
+
+    private int $spaceTo = -1;
+
+    /** @var list<string>|null words of the classic xref table being read */
+    private ?array $xrefWords = null;
+
+    private bool $awaitTrailer = false;
+
+    private bool $awaitStartxref = false;
+
+    /**
+     * @param  bool  $recordStructure  the file itself: note object headers, xref tables, trailers, startxref
+     * @param  bool  $pageContent  page content: inline image data ("ID" to "EI") is data, not syntax
+     * @param  bool  $encryptionOnly  look for /Encrypt only; active names are left to the full pass
+     */
+    public function __construct(
+        private readonly bool $recordStructure = false,
+        private readonly bool $pageContent = false,
+        private readonly bool $encryptionOnly = false,
+    ) {}
 
     /**
      * Reads from $at. Returns where it stopped: the end of $bytes, the start of a token that may go on in the next
@@ -50,7 +129,11 @@ final class PdfTokens
             $char = $bytes[$at];
 
             if (str_contains(self::WHITESPACE, $char)) {
+                if ($this->spaceTo !== $this->base + $at) {
+                    $this->spaceFrom = $this->base + $at;
+                }
                 $at += strspn($bytes, self::WHITESPACE, $at);
+                $this->spaceTo = $this->base + $at;
 
                 continue;
             }
@@ -60,6 +143,7 @@ final class PdfTokens
                 if ($end >= $length && ! $final) {
                     return $at;
                 }
+                $this->spend();
                 $at = $end;
 
                 continue;
@@ -80,8 +164,7 @@ final class PdfTokens
                 if ($at + 1 >= $length && ! $final) {
                     return $at;
                 }
-                $double = ($bytes[$at + 1] ?? '') === $char;
-                if ($double) {
+                if (($bytes[$at + 1] ?? '') === $char) {
                     $char === '<' ? $this->open() : $this->close();
                     $at += 2;
 
@@ -97,6 +180,7 @@ final class PdfTokens
 
                     continue;
                 }
+                $this->spend();
                 $at++;
 
                 continue;
@@ -108,7 +192,11 @@ final class PdfTokens
                     return $at;
                 }
                 $name = self::decodeName(substr($bytes, $at + 1, $size));
-                if (in_array($name, self::ACTIVE_NAMES, true)) {
+                if ($name === 'Encrypt') {
+                    // Encrypted strings and streams can not be read by this check.
+                    throw FileRefused::pdfEncrypted();
+                }
+                if (! $this->encryptionOnly && in_array($name, self::ACTIVE_NAMES, true)) {
                     throw FileRefused::activeContent();
                 }
                 $this->value('/'.$name);
@@ -117,7 +205,15 @@ final class PdfTokens
                 continue;
             }
 
-            if (str_contains('[]{})', $char)) {
+            if ($char === '[' || $char === ']') {
+                $this->value($char);
+                $char === '[' ? $this->nest(1) : $this->nest(-1);
+                $at++;
+
+                continue;
+            }
+
+            if (str_contains('{})', $char)) {
                 $this->value($char);
                 $at++;
 
@@ -136,9 +232,10 @@ final class PdfTokens
                 if (($dataAt >= $length || ($bytes[$dataAt] === "\r" && $dataAt + 1 >= $length)) && ! $final) {
                     return $at;
                 }
-                if ($this->depth !== 0 || $this->closed === null) {
+                if ($this->depth !== 0 || $this->arrayDepth !== 0 || $this->closed === null) {
                     throw FileRefused::pdfUnreadable('a stream without its dictionary');
                 }
+                $this->spend();
                 $dataAt += match (true) {
                     substr($bytes, $dataAt, 2) === "\r\n" => 2,
                     in_array($bytes[$dataAt] ?? '', ["\n", "\r"], true) => 1,
@@ -146,11 +243,25 @@ final class PdfTokens
                 };
                 $this->streamDictionary = $this->closed;
                 $this->closed = null;
+                $this->recent = [];
 
                 return $dataAt;
             }
 
-            $this->value($word);
+            if ($word === 'ID' && $this->pageContent) {
+                // Inline image in page content: its bytes run to the "EI" operator and are data, not syntax.
+                $dataAt = $at + $size + 1;
+                if ($dataAt > $length
+                    || preg_match('/\sEI(?=[\0\t\n\f\r \/\[<(%]|$)/', $bytes, $end, PREG_OFFSET_CAPTURE, $dataAt) !== 1) {
+                    return $final ? throw FileRefused::pdfUnreadable('an inline image never ends') : $at;
+                }
+                $this->value('ID');
+                $at = $end[0][1] + 3;
+
+                continue;
+            }
+
+            $this->word($word, $this->base + $at);
             $at += $size;
         }
 
@@ -167,19 +278,136 @@ final class PdfTokens
         );
     }
 
+    private function word(string $word, int $offset): void
+    {
+        $topLevel = $this->depth === 0 && $this->arrayDepth === 0;
+
+        if ($this->recordStructure && $topLevel) {
+            if ($this->xrefWords !== null) {
+                $this->spend();
+                if ($word === 'trailer') {
+                    $this->xrefTableEnds();
+                } else {
+                    $this->xrefWords[] = $word;
+                }
+
+                return;
+            }
+            if ($this->awaitStartxref) {
+                $this->awaitStartxref = false;
+                $this->startxrefs[] = ctype_digit($word) ? (int) $word : throw FileRefused::pdfUnreadable('startxref without an offset');
+            }
+
+            if ($word === 'xref') {
+                $this->xrefTables[$offset] = true;
+                $this->xrefWords = [];
+
+                return;
+            }
+            if ($word === 'startxref') {
+                $this->awaitStartxref = true;
+            } elseif ($word === 'trailer') {
+                $this->awaitTrailer = true;
+            } elseif ($word === 'obj') {
+                $this->objectHeader();
+            } elseif ($word === 'endobj') {
+                // "obj 42 endobj" with nothing else between: the object is one direct whole number.
+                if ($this->lastHeader !== null && count($this->recent) === 2 && $this->recent[0][0] === 'obj'
+                    && ctype_digit($this->recent[1][0])) {
+                    $this->objectIntegers[$this->lastHeader[2]] = (int) $this->recent[1][0];
+                }
+                $this->lastHeader = null;
+            }
+        }
+
+        $this->value($word, word: true);
+        if ($topLevel) {
+            $leadIn = $this->spaceTo === $offset ? $this->spaceFrom : $offset;
+            $this->recent = [...array_slice($this->recent, -1), [$word, $offset, $leadIn]];
+        }
+    }
+
+    private function objectHeader(): void
+    {
+        if (count($this->recent) === 2 && ctype_digit($this->recent[0][0]) && ctype_digit($this->recent[1][0])) {
+            [[$number, $offset], [$generation]] = $this->recent;
+            $this->objectHeaders[$offset] = [(int) $number, (int) $generation];
+            $this->headerLeadIn[$offset] = $this->recent[0][2];
+            $this->lastHeader = [(int) $number, (int) $generation, $offset];
+        }
+    }
+
+    private function xrefTableEnds(): void
+    {
+        $words = $this->xrefWords ?? [];
+        $this->xrefWords = null;
+        $this->awaitTrailer = true;
+
+        $count = count($words);
+        $at = 0;
+        while ($at < $count) {
+            [$first, $entries] = [$words[$at], $words[$at + 1] ?? ''];
+            if (! ctype_digit($first) || ! ctype_digit($entries)) {
+                throw FileRefused::pdfUnreadable('a broken xref table');
+            }
+            $at += 2;
+            for ($i = 0; $i < (int) $entries; $i++) {
+                [$offset, $generation, $kind] = [$words[$at] ?? '', $words[$at + 1] ?? '', $words[$at + 2] ?? ''];
+                if (! ctype_digit($offset) || ! ctype_digit($generation) || ! in_array($kind, ['n', 'f'], true)) {
+                    throw FileRefused::pdfUnreadable('a broken xref table');
+                }
+                if ($kind === 'n') {
+                    $this->xrefEntries[] = [(int) $first + $i, (int) $offset, (int) $generation];
+                }
+                $at += 3;
+            }
+        }
+    }
+
+    private function spend(): void
+    {
+        if (++$this->tokenCount > $this->tokenLimit) {
+            throw FileRefused::pdfUnreadable('too many tokens');
+        }
+    }
+
+    private function nest(int $step): void
+    {
+        if ($step < 0) {
+            $this->arrayDepth = max(0, $this->arrayDepth - 1);
+        } else {
+            $this->arrayDepth++;
+        }
+        if ($this->depth + $this->arrayDepth > self::MAX_DEPTH) {
+            throw FileRefused::pdfUnreadable('nesting deeper than '.self::MAX_DEPTH.' levels');
+        }
+        if ($this->depth === 0 && $this->arrayDepth === 0) {
+            $this->containerTokens = 0;
+        }
+    }
+
     private function open(): void
     {
+        $this->spend();
         if ($this->depth === 0) {
             $this->tokens = [];
+            if ($this->arrayDepth === 0) {
+                // "N G << >> obj" is no object header.
+                $this->recent = [];
+            }
         } else {
-            $this->tokens[] = '<<';
+            $this->containerToken('<<');
         }
         $this->depth++;
         $this->closed = null;
+        if ($this->depth + $this->arrayDepth > self::MAX_DEPTH) {
+            throw FileRefused::pdfUnreadable('nesting deeper than '.self::MAX_DEPTH.' levels');
+        }
     }
 
     private function close(): void
     {
+        $this->spend();
         if ($this->depth === 0) {
             $this->closed = null;
 
@@ -188,17 +416,46 @@ final class PdfTokens
         $this->depth--;
         if ($this->depth === 0) {
             $this->closed = $this->tokens;
+            if ($this->awaitTrailer && $this->recordStructure && $this->arrayDepth === 0) {
+                $this->trailers[] = $this->tokens;
+                $this->awaitTrailer = false;
+            }
+            if ($this->arrayDepth === 0) {
+                $this->containerTokens = 0;
+            }
         } else {
-            $this->tokens[] = '>>';
+            $this->containerToken('>>');
         }
     }
 
-    private function value(string $token): void
+    private function value(string $token, bool $word = false): void
     {
+        $this->spend();
+        if ($this->xrefWords !== null) {
+            throw FileRefused::pdfUnreadable('a broken xref table');
+        }
+        if ($this->awaitStartxref && ! $word) {
+            throw FileRefused::pdfUnreadable('startxref without an offset');
+        }
+        if ($this->depth === 0 && $this->arrayDepth === 0 && ! $word) {
+            // A name, string or bracket between "N G" and "obj" means it is not an object header.
+            $this->recent = [];
+        }
+        if ($this->depth > 0 || $this->arrayDepth > 0 || $token === '[') {
+            $this->containerToken($token);
+        }
+        if ($this->depth === 0) {
+            $this->closed = null;
+        }
+    }
+
+    private function containerToken(string $token): void
+    {
+        if (++$this->containerTokens > self::MAX_CONTAINER_TOKENS) {
+            throw FileRefused::pdfUnreadable('a dictionary or array with more than '.self::MAX_CONTAINER_TOKENS.' items');
+        }
         if ($this->depth > 0) {
             $this->tokens[] = $token;
-        } else {
-            $this->closed = null;
         }
     }
 
