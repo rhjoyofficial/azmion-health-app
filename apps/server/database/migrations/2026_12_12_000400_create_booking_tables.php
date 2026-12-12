@@ -139,8 +139,14 @@ return new class extends Migration
             -- Q: bookings I made for others (also serves the booked_by_user_id foreign key).
             CREATE INDEX bookings_booked_by_index ON bookings (booked_by_user_id, created_at DESC);
 
+            -- slots.booking_id may only name a booking of THAT slot (verifier round 3): a two-column FK makes the
+            -- database itself refuse a mismatch on every write path (INSERT included), and PostgreSQL's FK locking
+            -- (a key update of bookings.slot_id takes FOR UPDATE, the FK check KEY SHARE) serialises a slot and its
+            -- booking changing at the same moment. The triggers below only give friendlier messages first.
+            ALTER TABLE bookings ADD CONSTRAINT bookings_id_slot_unique UNIQUE (id, slot_id);
             ALTER TABLE slots
-                ADD CONSTRAINT slots_booking_id_foreign FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE SET NULL;
+                ADD CONSTRAINT slots_booking_id_foreign FOREIGN KEY (booking_id, id) REFERENCES bookings (id, slot_id)
+                    ON DELETE SET NULL (booking_id);
 
             CREATE OR REPLACE FUNCTION bookings_slot_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
@@ -199,14 +205,15 @@ return new class extends Migration
                 END IF;
                 -- Voiding a slot, or giving it another doctor or other times, would leave its live booking behind
                 -- (verifier round 2: a moved slot freed the doctor's time for a second booking).
-                IF (NEW.status = 'void' AND OLD.status <> 'void')
+                -- Reopening it too: an open slot under a live booking would be offered as free (verifier round 3).
+                IF (NEW.status IN ('void','open') AND OLD.status IS DISTINCT FROM NEW.status)
                    OR (NEW.doctor_id, NEW.starts_at, NEW.ends_at) IS DISTINCT FROM (OLD.doctor_id, OLD.starts_at, OLD.ends_at) THEN
                     SELECT id INTO live_id FROM bookings
                         WHERE slot_id = NEW.id
                           AND status IN ('pending_payment','confirmed','in_queue','assigned','in_call','completed')
                         LIMIT 1;
                     IF live_id IS NOT NULL THEN
-                        RAISE EXCEPTION 'slot % carries live booking % and cannot be voided, moved or given to another doctor',
+                        RAISE EXCEPTION 'slot % carries live booking % and cannot be voided, reopened, moved or given to another doctor',
                             NEW.id, live_id USING ERRCODE = 'check_violation';
                     END IF;
                 END IF;

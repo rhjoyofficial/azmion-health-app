@@ -117,7 +117,7 @@ Close the PR without merging; `wp/02-core-kit` and `main` are untouched. Locally
 
 ## Spec changes this plan carries (CR list for the next gate)
 
-spec/02: `roles.code` + `roles.account_kind` (decision 3); kind triggers on `persons.user_id` and `doctors.user_id` (decision 4); the two-step-on-role-grant rule moves from a trigger to the GrantRole Action (decision 5); starter sign-in columns live until WP-07 (decision 6); the system user (decision 7). spec/08: new setting `lang.number_grouping` (decision J1). Added during the build: `consent_current` per purpose (departure 4), the wider consent freeze (5), the last-adult trigger shape (6), the FKs spec/02 omits (9), guard 2 status list (15), the slot and booking agreement triggers (16), the role kind freeze (18).
+spec/02: `roles.code` + `roles.account_kind` (decision 3); kind triggers on `persons.user_id` and `doctors.user_id` (decision 4); the two-step-on-role-grant rule moves from a trigger to the GrantRole Action (decision 5); starter sign-in columns live until WP-07 (decision 6); the system user (decision 7). spec/08: new setting `lang.number_grouping` (decision J1). Added during the build: `consent_current` per purpose (departure 4), the wider consent freeze (5), the last-adult trigger shape (6), the FKs spec/02 omits (9), guard 2 status list (15), the slot and booking agreement (16, 22, 25, 26), the role kind freeze (18), role restore checked (23), consent never stored retired (24).
 
 ## Departures during the build (lead decisions, 12 Dec 2026)
 
@@ -148,11 +148,18 @@ From verifier round 1 (tests first, 1e6e716):
 
 From verifier round 2 (tests first, f610cf1):
 
-22. **The slot side of the agreement:** a slot carrying a live booking cannot be voided, given another doctor or moved in time; a booking must start when its slot starts; a booking cannot leave a slot whose `booking_id` still names it. The booking trigger now makes a no-op UPDATE of the slot row (not only FOR SHARE), so a concurrent void at REPEATABLE READ gets a serialization error. Departure 16's "always agree" is true from both sides only after this item.
+22. **The slot side of the agreement:** a slot carrying a live booking cannot be voided, given another doctor or moved in time; a booking must start when its slot starts; a booking cannot leave a slot whose `booking_id` still names it. The booking trigger now makes a no-op UPDATE of the slot row (not only FOR SHARE), so a concurrent void at REPEATABLE READ gets a serialization error. Together with item 25 the agreement holds from both sides and on every write path.
 23. **Restoring a revoked role is checked again:** `user_roles_kind_guard` also fires on `revoked_at` and skips only revoked rows.
 24. **A consent text is never stored as retired** (INSERT branch of the freeze trigger).
 
+From verifier round 3 (tests first, dad0488):
+
+25. **`slots.booking_id` is a two-column FK** `(booking_id, id) -> bookings (id, slot_id) ON DELETE SET NULL (booking_id)`, with `bookings_id_slot_unique UNIQUE (id, slot_id)`. The trigger check covered UPDATE only and raced (plain reads); the FK refuses a mismatch on INSERT too, and PostgreSQL's FK locking serialises a slot and its booking changing at once (two-connection race, both orders). The triggers stay for clearer messages.
+26. **A slot cannot be reopened under a live booking** (it would be offered as free). The hold-release job (WP-12) must expire the unpaid booking before it reopens the slot.
+
 ### Carried to later plans (found in this build, not fixed here)
+- **User kind change racing a role grant or restore at REPEATABLE READ** (verifier round 3; the mirror of the role-side item below, likely also `users_person_kind_guard` and the doctor kind lock): the account Actions (WP-07) run at READ COMMITTED, where the FOR SHARE reads hold.
+- **One doctor, two live bookings through a slotless booking:** a `follow_up`, `referral` or `report_followup` booking with a doctor and no slot is not covered by the slot guards. The WP-12 booking Action must check the doctor's time, or the spec must require a slot for those kinds.
 - **Role kind change racing a grant at REPEATABLE READ** (verifier round 2): the grant reads the role FOR SHARE; a concurrent kind change at REPEATABLE READ can pass. A no-op UPDATE of the role row on every grant would serialise all grants of PAT, so it is not done; the role admin Action (WP-07) runs at READ COMMITTED and changes kinds only of roles nobody holds.
 - **An emergency access can be reviewed by its own opener:** the review Action (WP-07/08) must refuse `reviewed_by = user_id`.
 - **RT-27 reverse gap (WP-11/12):** the duty guard stops a shift over a held or booked slot, but an open slot inside a duty window can still be held later; the slot-hold Action (or a reverse trigger on slots) must refuse it.

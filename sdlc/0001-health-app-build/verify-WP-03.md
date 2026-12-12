@@ -1,8 +1,8 @@
 # Verify: WP-03 Schema part 1 (M01 Foundation, M02 Accounts, M03 Doctors, M04 Booking)
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-03.md accepted 12 Dec 2026, 20:43 Dhaka (Joy: "accept plan")
-- Branch checked: `wp/03-schema-part-1` (stacked on `wp/02-core-kit` 5bdbec7) at f610cf1 (round 2 failing tests) + the round 2 fixes (code; final sha in the PR) · PR: opened after the verifier, base `wp/02-core-kit`
-- Checked on Joy's PC, 12 Dec 2026, evening Dhaka. Departures from the plan: plan-WP-03.md, section "Departures during the build" (24 items + carried notes).
+- Branch checked: `wp/03-schema-part-1` (stacked on `wp/02-core-kit` 5bdbec7) at dad0488 (round 3 failing tests) + the round 3 fix (code; final sha in the PR) · PR: opened after the verifier, base `wp/02-core-kit`
+- Checked on Joy's PC, 12 Dec 2026, evening Dhaka. Departures from the plan: plan-WP-03.md, section "Departures during the build" (26 items + carried notes).
 
 ## Checks run
 
@@ -14,7 +14,7 @@
 | Build | `pnpm build` | succeeds | `built in 11.94s` |
 | PHP style | `vendor/bin/pint --test` | clean | PASS, 411 files (first run: 2 style issues in two committed files, fixed) |
 | Static analysis | `vendor/bin/phpstan analyse` (Larastan level 7) | 0 errors | `[OK] No errors` |
-| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **1,323 passed (19,532 assertions)** in parallel AND in a serial full run (WP-02 ended at 1,002; round 1 found a serial-only failure) |
+| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **1,327 passed (19,542 assertions)** in parallel AND in a serial full run (WP-02 ended at 1,002; round 1 found a serial-only failure) |
 | CI (GitHub) | `ci` workflow on the PR | green | runs when the PR opens (the workflow triggers on pull_request only); result added there |
 
 Per file (DB `biohealth_test_lead`):
@@ -24,10 +24,10 @@ Per file (DB `biohealth_test_lead`):
 | `tests/Feature/Schema/FoundationSchemaTest.php` | 33 passed (107 assertions) |
 | `tests/Feature/Schema/AccountsSchemaTest.php` | 101 passed (260 assertions) |
 | `tests/Feature/Schema/DoctorsSchemaTest.php` | 56 passed (158 assertions) |
-| `tests/Feature/Schema/BookingSchemaTest.php` | 77 passed (189 assertions) |
+| `tests/Feature/Schema/BookingSchemaTest.php` | 79 passed (193 assertions) |
 | `tests/Feature/Schema/SpecColumnsTest.php` | 4 passed: 49 spec tables, 407 columns, no extra column, allow-list = D3 + D6 only |
 | `tests/Feature/Schema/PendingForeignKeysTest.php` | 1 passed (13 pending columns plain indexed uuid; fails once a target exists without its FK) |
-| `tests/Feature/Schema/ConcurrencyTest.php` | 7 passed (18 assertions): the 4 guard races, the last-adult race at READ COMMITTED and REPEATABLE READ, and void-vs-booking at REPEATABLE READ |
+| `tests/Feature/Schema/ConcurrencyTest.php` | 9 passed (24 assertions): the 4 guard races, the last-adult race at READ COMMITTED and REPEATABLE READ, void-vs-booking at REPEATABLE READ, and slot-vs-booking pointer races in both orders |
 | `tests/Feature/Schema/IndexUseTest.php` | 10 passed |
 | `SchemaConventionsTest` + `tests/Unit/Core/Crypto` | 12 passed (19 assertions) |
 
@@ -42,7 +42,7 @@ Per file (DB `biohealth_test_lead`):
    - `App\Modules\Planted\Models\NoRecordTrait: does not use ModuleRecord`, `NotFinal: not final`, `NotFinal: does not use ModuleRecord`
    - `Expecting 'App\Modules\Accounts\Models\Person' not to be used on 'App\Modules\Planted\CrossModule'.`
    - `app/Modules/Planted/CrossModule.php:18 hash_hmac()`
-   After removal: architecture suite green (part of the full suite, now 1,323).
+   After removal: architecture suite green (part of the full suite, now 1,327).
 6. **Index use:** with `SET LOCAL enable_seqscan = off`, each hot query plans on its own index: latest OTP code `otp_codes_lookup_index`, roles at login `user_roles_user_active_index`, devices `device_sessions_user_active_index`, emergency review queue `emergency_accesses_review_queue_index`, consent current state `consent_records_current_index`, next open slot `slots_open_index`, first free duty doctor, my bookings `bookings_person_index`, doctor today queue `bookings_doctor_queue_index`, instant queue `queue_entries_waiting_index`.
 7. **Migrations reverse** (scratch DB): `migrate:fresh --seed` clean; `migrate:reset` leaves 1 table (`migrations`); `migrate --seed` again: 87 tables, 15 roles, system user `019b1000-0000-7000-8000-000000000001` present. Each module agent also ran fresh -> rollback of its own migrations -> migrate, clean.
 8. **Browser:** sign-up, email verification through the signed link, log out, log in on the WP-03 database (`evidence/wp-03/browser-check-2026-12-12.md`).
@@ -71,7 +71,9 @@ None in this WP. Sign-in screens checked only for the users table change (item 8
   - M1: changing a booked slot's doctor (or its times) was unchecked; the doctor's time then took a second confirmed booking at 11:00. Fixed: `slots_booking_guard` also watches doctor_id, starts_at, ends_at (departure 22).
   - LOW: void at REPEATABLE READ missed a just-committed booking (fixed: the booking side makes a no-op UPDATE of the slot row, departure 22); moving a booking off a slot that still names it (fixed, 22); a booking start that differs from its slot start (fixed, 22); restoring a revoked role skipped the kind check (fixed, 23); a consent text inserted as retired (fixed, 24); role kind change racing a grant at REPEATABLE READ and an emergency access reviewed by its own opener (carried, see the plan).
   - Tests first: f610cf1 committed 8 failing tests (`8 failed, 281 passed` on the Schema folder, each "QueryException not thrown" or, for the race, `Expecting null not to be null`); the fixes made them pass unchanged. After the fix: serial and parallel `1323 passed (19532 assertions)`, check.ps1 exit 0, migrations fresh -> reset (1 table) -> migrate 87 tables.
-- **Round 3:** (added below after the run)
+- **Round 3 at c8f09c8: NOT VERIFIED, but no double booking found** under any raw-SQL sequence, at READ COMMITTED or REPEATABLE READ, or in two-session races (hold flow without deadlock; ConcurrencyTest still proves its claims; all round 2 fixes hold; serial and parallel 1,323; check.ps1 exit 0; f610cf1 tests unchanged). Blocking: `slots.booking_id` could name another slot's booking through an INSERT (the trigger watched UPDATE only) and through a two-session race in either order at READ COMMITTED. Fixed with a two-column FK (departure 25). Also: a slot reopened under a live booking (fixed, 26); user kind vs grant at REPEATABLE READ and a slotless booking giving a doctor two live bookings (carried).
+  - Tests first: dad0488 committed 4 failing tests (`4 failed`: 2 "QueryException not thrown", 2 races `Expecting null not to be null`); the fix made them pass unchanged. After: serial and parallel `1327 passed (19542 assertions)`, check.ps1 exit 0, migrations fresh -> reset (1 table) -> migrate 87 tables.
+- **Round 4:** (added below after the run)
 
 ## Not checked
 - CI on GitHub until the PR opens.
