@@ -26,11 +26,17 @@ final class PdfTokens
         'Launch', 'AA', 'XFA', 'RichMedia', 'OnInstantiate', '3D', 'Rendition', 'Movie', 'Sound', 'SubmitForm',
         'ImportData', 'GoToE', 'GoToR'];
 
-    /** Link schemes that run something or open a local file instead of a web page (security review 12 Dec). */
-    public const array UNSAFE_URI_SCHEMES = ['javascript:', 'vbscript:', 'data:', 'file:'];
+    /**
+     * The only link schemes allowed (security review 12 Dec): anything else (javascript:, data:, file:, a share, a
+     * bare path) may run something or open a local file, and counts as active content.
+     */
+    public const array ALLOWED_LINK_SCHEMES = ['http:', 'https:', 'mailto:', 'tel:'];
 
-    /** Only the start of a /URI string is decoded: the scheme is all that is checked. */
-    private const int URI_PREFIX_BYTES = 4096;
+    /** Dictionary keys whose value is a link address: an action's /URI, a URI dictionary's /Base. */
+    private const array LINK_KEYS = ['URI', 'Base'];
+
+    /** A link text longer than this is refused unchecked. */
+    private const int MAX_LINK_BYTES = 65536;
 
     public const int MAX_DEPTH = 64;
 
@@ -129,8 +135,13 @@ final class PdfTokens
 
     private bool $awaitStartxref = false;
 
-    /** The last token was the name /URI: a string after it is a link address. */
-    private bool $uriNext = false;
+    /**
+     * One frame per open dictionary or array: [is a dictionary, expects a key next, key of the value being read].
+     * Keys and values are told apart, so /URI as a key is known from /URI as an action type.
+     *
+     * @var list<array{bool, bool, string|null}>
+     */
+    private array $frames = [];
 
     /**
      * @param  bool  $recordStructure  the file itself: note object headers, xref tables, trailers, startxref
@@ -181,10 +192,9 @@ final class PdfTokens
                 if ($end === null) {
                     return $final ? throw FileRefused::pdfUnreadable('a text string is never closed') : $at;
                 }
-                if ($this->uriNext) {
-                    self::checkUri(self::literal(substr($bytes, $at + 1, min($end - $at - 2, self::URI_PREFIX_BYTES))));
+                if ($this->value('(string)') !== null) {
+                    self::checkLink(self::literal(self::linkText($bytes, $at + 1, $end - $at - 2)));
                 }
-                $this->value('(string)');
                 $at = $end;
 
                 continue;
@@ -205,10 +215,9 @@ final class PdfTokens
                     if ($end === false) {
                         return $final ? throw FileRefused::pdfUnreadable('a hex string is never closed') : $at;
                     }
-                    if ($this->uriNext) {
-                        self::checkUri(self::hex(substr($bytes, $at + 1, min($end - $at - 1, 2 * self::URI_PREFIX_BYTES))));
+                    if ($this->value('<hex>') !== null) {
+                        self::checkLink(self::hex(self::linkText($bytes, $at + 1, $end - $at - 1)));
                     }
-                    $this->value('<hex>');
                     $at = $end + 1;
 
                     continue;
@@ -233,7 +242,6 @@ final class PdfTokens
                     throw FileRefused::activeContent();
                 }
                 $this->value('/'.$name);
-                $this->uriNext = $name === 'URI';
                 $at += 1 + $size;
 
                 continue;
@@ -314,9 +322,6 @@ final class PdfTokens
 
     private function word(string $word, int $offset): void
     {
-        if ($this->uriNext && ctype_digit($word)) {
-            throw FileRefused::pdfUnreadable('a link address given by reference');
-        }
         $topLevel = $this->depth === 0 && $this->arrayDepth === 0;
 
         if ($this->recordStructure && $topLevel) {
@@ -436,8 +441,13 @@ final class PdfTokens
     {
         if ($step < 0) {
             $this->arrayDepth = max(0, $this->arrayDepth - 1);
+            if ($this->frames !== [] && ! $this->frames[count($this->frames) - 1][0]) {
+                array_pop($this->frames);
+            }
         } else {
             $this->arrayDepth++;
+            $this->item('array', '[');
+            $this->frames[] = [false, false, null];
         }
         if ($this->depth + $this->arrayDepth > self::MAX_DEPTH) {
             throw FileRefused::pdfUnreadable('nesting deeper than '.self::MAX_DEPTH.' levels');
@@ -450,7 +460,6 @@ final class PdfTokens
     private function open(): void
     {
         $this->spend();
-        $this->uriNext = false;
         if ($this->tableAt !== null) {
             throw FileRefused::pdfUnreadable('a broken xref table');
         }
@@ -463,6 +472,8 @@ final class PdfTokens
         } else {
             $this->containerToken('<<');
         }
+        $this->item('dict', '<<');
+        $this->frames[] = [true, true, null];
         $this->depth++;
         $this->closed = null;
         if ($this->depth + $this->arrayDepth > self::MAX_DEPTH) {
@@ -479,6 +490,9 @@ final class PdfTokens
             return;
         }
         $this->depth--;
+        if ($this->frames !== [] && $this->frames[count($this->frames) - 1][0]) {
+            array_pop($this->frames);
+        }
         if ($this->depth === 0) {
             $this->closed = $this->tokens;
             if ($this->awaitTrailer && $this->recordStructure && $this->arrayDepth === 0) {
@@ -493,10 +507,10 @@ final class PdfTokens
         }
     }
 
-    private function value(string $token, bool $word = false): void
+    /** @return string|null the link key (URI, Base) when this token is a link text to check */
+    private function value(string $token, bool $word = false): ?string
     {
         $this->spend();
-        $this->uriNext = false;
         if ($this->tableAt !== null) {
             throw FileRefused::pdfUnreadable('a broken xref table');
         }
@@ -513,6 +527,13 @@ final class PdfTokens
         if ($this->depth === 0) {
             $this->closed = null;
         }
+
+        return match (true) {
+            $token === '[' || $token === ']' => null,
+            $token === '(string)' || $token === '<hex>' => $this->item('string', $token),
+            $token[0] === '/' && ! $word => $this->item('name', $token),
+            default => $this->item('other', $token),
+        };
     }
 
     private function containerToken(string $token): void
@@ -526,28 +547,71 @@ final class PdfTokens
     }
 
     /**
-     * Refuses a link address whose scheme runs a script, carries a document, or opens a local file. Leading
-     * whitespace and control bytes are skipped and tabs and line ends dropped, as URL parsers do; a UTF-16BE
-     * string (byte order mark FE FF) is read as text.
+     * A value or key inside the innermost dictionary. Returns the link key when the value is a text string under
+     * /URI or /Base; any other value there (a reference, number, name, array, null) can not be checked and is
+     * refused, except the catalog's URI dictionary (a dictionary under /URI), whose /Base is checked in turn.
      */
-    private static function checkUri(string $uri): void
+    private function item(string $kind, string $token): ?string
     {
-        if (str_starts_with($uri, "\xFE\xFF")) {
-            $text = '';
-            foreach (str_split(substr($uri, 2), 2) as $unit) {
-                $text .= strlen($unit) === 2 && $unit[0] === "\0" ? $unit[1] : '?';
+        $top = count($this->frames) - 1;
+        if ($top < 0 || ! $this->frames[$top][0]) {
+            return null;
+        }
+        [, $expectsKey, $key] = $this->frames[$top];
+        if ($expectsKey) {
+            // Only a name is a key; the "0 R" after a reference's number lands here and is skipped.
+            if ($kind === 'name') {
+                $this->frames[$top] = [true, false, substr($token, 1)];
             }
-            $uri = $text;
+
+            return null;
         }
-        if (str_starts_with($uri, "\xEF\xBB\xBF")) {
-            $uri = substr($uri, 3);
+        $this->frames[$top] = [true, true, null];
+        // The encryption pass leaves links to the full pass: encrypted link text is not readable text.
+        if ($this->encryptionOnly || ! in_array($key, self::LINK_KEYS, true)) {
+            return null;
         }
-        $uri = strtolower(str_replace(["\t", "\n", "\r"], '', ltrim($uri, implode('', array_map(chr(...), range(0, 32))))));
-        foreach (self::UNSAFE_URI_SCHEMES as $scheme) {
-            if (str_starts_with($uri, $scheme)) {
-                throw FileRefused::activeContent();
+
+        return match (true) {
+            $kind === 'string' => $key,
+            $kind === 'dict' && $key === 'URI' => null,
+            default => throw FileRefused::pdfUnreadable('a link address that is not a text string'),
+        };
+    }
+
+    /** The raw content of a link string, refused when too long to check. */
+    private static function linkText(string $bytes, int $from, int $length): string
+    {
+        if ($length > 2 * self::MAX_LINK_BYTES) {
+            throw FileRefused::pdfUnreadable('a link text over 64 KB');
+        }
+
+        return substr($bytes, $from, $length);
+    }
+
+    /**
+     * Only web, mail and phone links pass. The text is decoded first (UTF-16BE, UTF-16LE, UTF-8 byte order marks),
+     * then leading whitespace and control bytes are skipped and tabs and line ends dropped, as URL parsers do.
+     */
+    private static function checkLink(string $text): void
+    {
+        if (strlen($text) > self::MAX_LINK_BYTES) {
+            throw FileRefused::pdfUnreadable('a link text over 64 KB');
+        }
+        $text = match (true) {
+            str_starts_with($text, "\xFE\xFF") => (string) mb_convert_encoding(substr($text, 2), 'UTF-8', 'UTF-16BE'),
+            str_starts_with($text, "\xFF\xFE") => (string) mb_convert_encoding(substr($text, 2), 'UTF-8', 'UTF-16LE'),
+            str_starts_with($text, "\xEF\xBB\xBF") => substr($text, 3),
+            default => $text,
+        };
+        $text = strtolower(str_replace(["\t", "\n", "\r"], '', ltrim($text, implode('', array_map(chr(...), range(0, 32))))));
+        foreach (self::ALLOWED_LINK_SCHEMES as $scheme) {
+            if (str_starts_with($text, $scheme)) {
+                return;
             }
         }
+
+        throw FileRefused::activeContent();
     }
 
     /** The bytes of a literal string's content (without its parentheses): escapes, octal codes, line joins. */

@@ -99,7 +99,11 @@ final class PdfActiveContent
     /** @var array{int, int, int}|null */
     private ?array $streamHeader = null;
 
-    /** @var array<int, true> header offsets of the object streams decoded and read */
+    /**
+     * Header offset of each object stream decoded and read => the objects its header lists (number => index).
+     *
+     * @var array<int, array<int, int>>
+     */
     private array $objectStreams = [];
 
     private bool $isObjectStream = false;
@@ -412,8 +416,11 @@ final class PdfActiveContent
             if ($content->streamDictionary !== null) {
                 throw FileRefused::pdfUnreadable('a stream inside another stream');
             }
-            if ($this->isObjectStream && $this->streamHeader !== null) {
-                $this->objectStreams[$this->streamHeader[2]] = true;
+            if ($this->isObjectStream) {
+                $listed = $this->objectStreamHeader();
+                if ($this->streamHeader !== null) {
+                    $this->objectStreams[$this->streamHeader[2]] = $listed;
+                }
             }
         }
         if ($this->mode === self::XREF) {
@@ -422,6 +429,37 @@ final class PdfActiveContent
 
         $this->inflate = null;
         $this->collected = '';
+    }
+
+    /**
+     * The header of the object stream just read: /N pairs "object number, offset" before /First. Returns
+     * number => index. A header that does not list N distinct objects is refused.
+     *
+     * @return array<int, int>
+     */
+    private function objectStreamHeader(): array
+    {
+        $count = $this->streamEntries['N'] ?? [];
+        $first = $this->streamEntries['First'] ?? [];
+        if (count($count) !== 1 || ! ctype_digit($count[0]) || count($first) !== 1 || ! ctype_digit($first[0])
+            || (int) $first[0] > strlen($this->collected)) {
+            throw FileRefused::pdfUnreadable('an object stream without a direct /N and /First');
+        }
+        $words = preg_split('/[\0\t\n\f\r ]+/', trim(substr($this->collected, 0, (int) $first[0]), "\0\t\n\f\r "), -1, PREG_SPLIT_NO_EMPTY);
+        $pairs = (int) $count[0];
+        if ($words === false || count($words) < 2 * $pairs) {
+            throw FileRefused::pdfUnreadable('an object stream whose header does not list its objects');
+        }
+        $listed = [];
+        for ($i = 0; $i < $pairs; $i++) {
+            [$number, $offset] = [$words[2 * $i], $words[2 * $i + 1]];
+            if (! ctype_digit($number) || ! ctype_digit($offset) || strlen($number) > 10 || isset($listed[(int) $number])) {
+                throw FileRefused::pdfUnreadable('an object stream whose header does not list its objects');
+            }
+            $listed[(int) $number] = $i;
+        }
+
+        return $listed;
     }
 
     private function decoded(string $bytes): void
@@ -502,7 +540,7 @@ final class PdfActiveContent
                 $this->xrefLog .= match ($kind) {
                     0 => PdfTokens::xrefEntry(0, $index[$pair] + $k, 0, 0, $section),
                     1 => PdfTokens::xrefEntry(1, $index[$pair] + $k, $fields[1] ?? 0, $fields[2] ?? 0, $section),
-                    2 => PdfTokens::xrefEntry(2, $index[$pair] + $k, $fields[1] ?? 0, 0, $section),
+                    2 => PdfTokens::xrefEntry(2, $index[$pair] + $k, $fields[1] ?? 0, $fields[2] ?? 0, $section),
                     default => throw FileRefused::pdfUnreadable('an xref stream entry of an unknown type'),
                 };
             }
@@ -589,6 +627,7 @@ final class PdfActiveContent
             }
         }
 
+        $streamAt = [];
         foreach (array_keys($objectStreams) as $number) {
             if (count($defined[$number] ?? []) > 1) {
                 throw FileRefused::pdfUnreadable("object {$number}, used as an object stream, is defined twice");
@@ -596,6 +635,15 @@ final class PdfActiveContent
             $at = $this->objectStreamAt($number, $listed[$number] ?? [], $order, $headers);
             if (! isset($this->objectStreams[$at])) {
                 throw FileRefused::pdfUnreadable("objects are listed in object {$number}, which is no object stream read");
+            }
+            $streamAt[$number] = $at;
+        }
+
+        // A reader opens the object stream and takes the object at the entry's index: that slot of the stream's
+        // header must hold this very object number.
+        foreach ($this->xrefEntries() as [$kind, $number, $stream, $index]) {
+            if ($kind === 2 && ($this->objectStreams[$streamAt[$stream] ?? -1][$number] ?? null) !== $index) {
+                throw FileRefused::pdfUnreadable("object {$number} is not at index {$index} of object stream {$stream}");
             }
         }
 
