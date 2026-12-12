@@ -1,20 +1,20 @@
 # Verify: WP-02 Core kit (`app/Core`)
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-02.md accepted 12 Dec 2026 (Joy: "resume the BioHealth work, accept plan, proceed")
-- Branch checked: `wp/02-core-kit` at c19203d (code) · PR: opened after the verifier
+- Branch checked: `wp/02-core-kit` at 1cd074a (code) · PR: opened after the verifier
 - Checked on Joy's PC, 12 Dec 2026, about 15:00 to 16:40 Dhaka (verifier after). Departures from the plan: plan-WP-02.md, section "Departures during the build" (14 items).
 
 ## Checks run
 
 | Check | Command | Expected | Result |
 |---|---|---|---|
-| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at c19203d (`evidence/wp-02/check-2026-12-12.txt`) |
+| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at 1cd074a (`evidence/wp-02/check-2026-12-12.txt`) |
 | JS lint + format | `pnpm check` (Vite+) | clean | 73 files formatted, 0 lint errors in 64 files |
 | TypeScript | `pnpm types:check` | 0 errors | 0 errors |
 | Build | `pnpm build` | succeeds | succeeds |
 | PHP style | `vendor/bin/pint --test` | clean | PASS, 280 files |
 | Static analysis | `vendor/bin/phpstan analyse` (Larastan level 7) | 0 errors | `[OK] No errors` |
-| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **866 passed (18,597 assertions)**, 38.9 s (WP-01 ended at 80) |
+| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **906 passed (18,641 assertions)**, 50.9 s (WP-01 ended at 80) |
 | Repeat runs | full suite twice on a fresh database | same result | second run passes (proves `CREATE OR REPLACE` functions; one flaky test found and fixed, 020e3d9) |
 
 ## Proof items from the plan
@@ -73,6 +73,17 @@ None in this WP (the kit has no screens or routes). Sign-in screens checked only
   - `/Root` and `/Info` must resolve to an in-use object the check read, and `javascript:`, `vbscript:`, `data:` and `file:` links are refused: tests abf44a9 (23 failed first), fix c19203d.
   - Real sample unchanged: 144 clean, 6 `pdf_encrypted`.
   - `check.ps1` green at c19203d.
+- Round 3 at 1d0fd03 (delta only): **NOT VERIFIED.**
+  - Medium: `/Root` given as a compressed (type 2) entry in an object stream that was read but does not hold it; pdf.js repaired the file and ran the script.
+  - Medium: a script link hidden past the 4 KB decode cut (padding, line joins).
+  - Low: UTF-16LE links; a few more clock/money rule forms.
+  - Passed: the round-2 attack and 7 variants refused; 14 encoded script-link forms refused; honest PDFs accepted; 6 creative rule plants caught.
+- After round 3, test-first:
+  - Rules: 4f60d67.
+  - PDF (tests a45ae65, 27 failed first; fix 1cd074a): every compressed entry must be listed in its object stream at its index; links decoded whole and allowed only for http, https, mailto, tel (also `/Base`); UTF-16LE/BE decoded; non-string link values refused.
+  - Sample unchanged: 144 clean, 6 `pdf_encrypted`.
+  - `check.ps1` green at 1cd074a.
+- Round 4 at the head: (filled in after the run)
 
 ## Not checked
 - Real SMS, push and email providers (log channel only); antivirus scan, image re-encode, EXIF strip and the PDF rewrite (CDR) step: upload WP. Bytes inside image and other binary PDF streams are not read by the kit check: the upload WP must run antivirus + CDR before a vault file is marked available.
