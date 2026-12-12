@@ -15,6 +15,7 @@
 | PHP style | `vendor/bin/pint --test` | clean | PASS, 281 files |
 | Static analysis | `vendor/bin/phpstan analyse` (Larastan level 7) | 0 errors | `[OK] No errors` |
 | Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **1,002 passed (18,737 assertions)**, 35.2 s (WP-01 ended at 80) |
+| CI (GitHub) | `ci` workflow on PR #5 | green | first run failed: FileStore tests need real S3 and CI had none; `scripts/ci-garage.sh` now starts Garage 2.6 with the 9 test buckets (rehearsed locally first); run 48977898175 green, `Tests: 1002 passed (18737 assertions)` |
 | Repeat runs | full suite twice on a fresh database | same result | second run passes (proves `CREATE OR REPLACE` functions; one flaky test found and fixed, 020e3d9) |
 
 ## Proof items from the plan
