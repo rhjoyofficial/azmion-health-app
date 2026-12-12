@@ -345,7 +345,7 @@ final class SourceScan
                     continue;
                 }
                 $format = self::firstLiteral($tokens, $call[0]);
-                if (! is_string($format) || strpbrk($format, '!|') === false) {
+                if (! is_string($format) || ! self::resetsMissingFields($format)) {
                     $found[] = self::where($path, $call[2])." {$call[1]}";
                 }
             }
@@ -450,7 +450,27 @@ final class SourceScan
             return false;
         }
 
-        return substr($argument[1], 1, -1);
+        // The string's value, not its source text: '\\' is one backslash, "\\!" is a backslash and a `!`.
+        $inner = substr($argument[1], 1, -1);
+
+        return $argument[1][0] === "'" ? strtr($inner, ['\\\\' => '\\', "\\'" => "'"]) : stripcslashes($inner);
+    }
+
+    /**
+     * True when a date format holds an unescaped `!` or `|`, which set the fields the format leaves out to zero
+     * instead of now. A backslash makes the next character literal: `\!` is text, `\\!` is a backslash and a real `!`.
+     */
+    private static function resetsMissingFields(string $format): bool
+    {
+        for ($i = 0, $n = strlen($format); $i < $n; $i++) {
+            if ($format[$i] === '\\') {
+                $i++;
+            } elseif ($format[$i] === '!' || $format[$i] === '|') {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /** apps/server, found from this file so the scan needs no booted app. */
