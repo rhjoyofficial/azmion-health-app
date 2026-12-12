@@ -1,0 +1,124 @@
+# Plan: WP-03 Schema part 1 (M01 Foundation, M02 Accounts, M03 Doctors, M04 Booking)
+
+- Change id: 0001-health-app-build, work package WP-03 (reads build-readiness.md accepted 9 Dec 2026, section 5 row WP-03; spec.md accepted 6 Dec 2026; spec/02 sections 1 to 5; plan-WP-02 departures 3, 9, 13, 14, 16; `app/Core/README.md` "FKs added later")
+- Status: DRAFT 12 Dec 2026, waits Joy's "accept plan"
+- Branch: `wp/03-schema-part-1`, cut from `wp/02-core-kit` at 5bdbec7 (WP-02 PR #5 is verified but not merged yet). The PR targets `wp/02-core-kit` until #5 is merged, then it is retargeted to `main` (same as CR-15 / PR #4 on 9 Dec). If #5 changes in review, this branch is rebased on it.
+- Size: L (about three days). Needs nothing from Joy except "accept plan" and the merges: no accounts, no keys
+
+## What you get at the end (plain words)
+
+The first half of the real database: every table that holds logins, roles, patients, families, consent, doctors, schedules, slots and bookings, built exactly as the accepted spec says, with the database itself refusing bad data (double-booked slots, a family left with children and no adult, a changed consent text, an edited log row). Each table gets a plain model class so later work packages can use it. Nothing new on screen: sign-up and log-in keep working as today.
+
+## Requirements and layers
+
+- Delivers spec/02 sections 2 to 5: 48 new tables + the full `users` table + the view `consent_current`.
+  - M01 (13 new; the other 6 M01 tables came with the WP-02 kit): roles, permissions, role_permissions, user_roles, user_two_factor, otp_codes, device_sessions, emergency_accesses, deletion_logs, backup_runs, service_checks, fraud_signals, export_jobs; `users` gets its spec columns.
+  - M02 (13): persons, person_identities, person_allergies, person_conditions, family_groups, family_members, caregiver_links, access_grants, privacy_rules, consent_documents, consent_records, phone_change_requests, data_rights_requests.
+  - M03 (12): doctors, doctor_qualifications, doctor_credentials, doctor_approval_reviews, departments, specialities, doctor_specialities, schedule_templates, schedule_exceptions, slots, duty_shifts, duty_shift_members.
+  - M04 (10): bookings, booking_status_history, queue_entries, assist_sessions, intake_form_templates, intake_forms, voice_notes, danger_sign_checks, referrals, no_show_records.
+- Requirement ids served (the data part; each feature WP finishes its own FR): FR-FND-01, 04, 05, 06, 07, 09, 11, 12, 14; FR-ACC-03 to 08, 10 to 18; FR-DOC-01 to 08; FR-BKG-01 to 04, 07 to 09, 11 to 14; BR-03, BR-12; NFR-09 (append-only); RT-03, 04, 06, 08, 09, 11, 17, 18, 27, 30, 31, 40, 42, 43, 50 (each RT rule that spec/02 turns into a constraint).
+- Layers touched: database (migrations, constraints, triggers, indexes), Domain models only (`app/Modules/{Foundation,Accounts,Doctors,Booking}/Models`), factories, one small Core addition (blind index), tests. No Action, controller, route or screen.
+- Global components reused: `HasPublicUuid`, `core_refuse_change()` (append-only), `Clock`, `SchemaConventionsTest`, `AuditContext`, check script and CI from WP-01/02. New shared pieces built once here: `Core\Crypto\BlindIndex`, `Core\Database\Casts\PgArray`.
+
+## Decisions Joy handed to me on 12 Dec ("take the best software end decision, proceed that way")
+
+1. **Digit grouping: a setting, default lakh.** New setting `lang.number_grouping` (enum `lakh` | `international`, default `lakh`, effect now, admin may change). Screens show "12,50,000৳". Why: Bangladeshi patients, banks and accountants read lakh grouping, and BR-08 says business display rules are settings, so a later change needs no code. Exports stay plain integers without separators, so a spreadsheet never misreads them. `MoneyFormat` (WP-02) reads the setting; tests cover both styles and both digit sets. Not in spec/08 yet: listed under spec changes below.
+2. **Clock: 12 h with am/pm**, as already built in WP-02 (`DateFormat::TIME = 'g:i a'`). No change.
+3. **Departure 7 of WP-02 confirmed:** a failed request releases its idempotency key and the retry runs again (it is not replayed). Money and bookings are protected by business uniqueness in the database, not by the key alone: this WP adds the booking guard (one live booking per slot, below); the WP-04 plan adds one payment per gateway transaction id and one refund per payment and reason.
+4. **Token-book account types (C-22)** stay as the WP-02 assumption (T1000 expense, T2000 liability, T3000/T3100 revenue). They only matter when real token money moves (WP-14) and need the accountant's eye before WP-13; not blocking.
+
+## Decisions taken in this plan (yours to overrule at "accept plan")
+
+1. **Foreign keys to tables built later** (consults, checkouts, refunds, critical alerts, areas, AI drafts, entitlement usages) are plain `uuid` columns now; the WP that creates the target adds the FK. Each one is listed in `app/Core/README.md` "FKs added later" and in a test that fails if a listed FK is still missing once its target table exists. List: `persons.upazila_id`, `bookings.upazila_id` -> areas (WP-05); `person_conditions.consult_id`, `consent_records.consult_id`, `bookings.parent_consult_id`, `referrals.from_consult_id`, `assist_sessions.consult_id` -> consults (WP-04); `bookings.checkout_id` -> checkouts (WP-04); `bookings.critical_alert_id` -> critical_alerts (WP-04); `queue_entries.refund_id`, `no_show_records.refund_id` -> refunds (WP-04); `bookings.entitlement_usage_id` -> entitlement_usages (WP-05); `voice_notes.summary_draft_id` -> ai_drafts (WP-05). Polymorphic columns get no FK by design (the Action checks them): `user_roles.scope_id`, `access_grants.grantee_id`, `privacy_rules.item_id`, `consent_records.target_id`, `emergency_accesses.context_id`, `fraud_signals.subject_id`.
+2. **The WP-02 "FKs added later" items:** `files.owner_person_id` -> persons and `access_logs.person_id` -> persons are added now, and `access_logs.emergency_access_id` -> emergency_accesses. `access_logs.user_id` stays WITHOUT a FK, like `audit_logs.actor_user_id`: a FK there needs an extra index on the biggest append-only table only to make user deletes slower, and users are never deleted (they become tombstones, RT-11).
+3. **Roles get two columns spec/02 lacks:** `code` (PAT, FAD, DEP, CG, DOC, DUT, SUP, HW, PU, OPS, FIN, CE, ML, ADM, APR, from spec/03 section 2; settings such as `two_step.roles_may_disable` store these codes) and `account_kind` (which login kind may hold the role). Without them the "role must match the account kind" rule of spec/02 `users` cannot be checked by the database. The 15 system roles are seeded now (RoleSeeder); the permission catalogue and the matrix are seeded in WP-07, where they are enforced.
+4. **Database guards that need only data are triggers now:** role kind matches account kind (`user_roles`); a `persons.user_id` must be a patient account and a `doctors.user_id` a doctor account (spec says so in words, not as a constraint); the last-adult rule (`family_members`); a published consent text is frozen (`consent_documents`); a duty shift may not overlap the doctor's held or booked slot (`duty_shift_members`); append-only on `deletion_logs`, `doctor_approval_reviews`, `booking_status_history`, `consent_records`; `emergency_accesses` refuses DELETE and any UPDATE except the review columns and `patient_notified_at`, each set once.
+5. **Not a trigger: "granting a role outside the may-disable list turns two-step back on".** Spec/02 puts it in a trigger that also writes an audit row; a trigger cannot write a valid audit row (only `AuditLogger` writes `audit_logs`, an architecture rule, and its personal-value HMAC key is kept out of the database). It moves to the GrantRole Action in WP-07, in the same transaction, with a test. Recorded as a spec change.
+6. **The starter kit's sign-in columns stay until WP-07** (`name`, `password`, `remember_token`, `email_verified_at`, `two_factor_secret`, `two_factor_recovery_codes`, `two_factor_confirmed_at`, table `password_reset_tokens`), so sign-up and log-in keep working until the phone code + PIN sign-in replaces them. They are nullable where the spec allows no value, listed in `app/Modules/Foundation/README.md` under "Removed in WP-07", and a test fails if any of them still exists once WP-07's sign-in routes exist. The spec's "no password column" (RT-18) is met at the end of WP-07, not here. Registration sets `account_kind = 'patient'`.
+7. **A system user** (fixed id, kind `staff`, status `locked`, email `system@biohealth.invalid`, no phone, no PIN, no roles) is seeded, so rows written by jobs have a real author. The two seeded notification templates move from the nil uuid to it (WP-02 departure 9).
+8. **Models: one plain model per table** in its module's `Models` folder (final, `HasPublicUuid`, casts, relations inside the same module only). Cross-module links stay uuid attributes, because the module rule says a module never uses another module's models. No business method in a model. Factories in `database/factories`, one per table, `is_sample = true`, sample BMDC numbers `SAMPLE-...`.
+9. **Blind index** `Core\Crypto\BlindIndex::of(purpose, value)`: HMAC-SHA256 with its own key `BLIND_INDEX_KEY` (not the app key, not the audit key), with the purpose mixed in so a phone hash never equals a NID hash of the same digits. Used for `users.phone_hash`, `otp_codes.phone_hash`, `person_identities.nid_hash`, `phone_change_requests.*_phone_hash`. Callers pass an already normalised value (E.164 phone); phone normalising is WP-07. Key rotation means re-hashing every row: a later ops task, recorded in README.
+10. **No row level security in this WP.** spec/01 F8 records the PostgreSQL feature, but spec/02 and spec/03 name no RLS policy; access control is the deny-by-default Policy layer plus the restricted database user at deploy. If a later spec change asks for RLS, it is its own CR.
+11. **Booking numbers** (`BK-2026-000123`): the column and its UNIQUE are built now; the generator (a PostgreSQL sequence, Dhaka calendar year in the prefix, gaps allowed) comes with the booking Action in WP-12.
+12. **Extensions** `citext`, `btree_gist` and `pg_trgm` are created by the first WP-03 migration (local and CI run as the database owner); the deploy WP grants them on the server.
+
+## Files that change (all NEW unless marked)
+
+Database, `apps/server/database/migrations/` (one per group, each reversible, dated 2026_12_12_*):
+- `000010_create_extensions` (citext, btree_gist, pg_trgm)
+- `000100_complete_users_table` (a new ALTER migration, not an in-place edit: the WP-02 migrations are in review and CI has run them. Spec columns, CHECKs, partial UNIQUEs, email to citext, starter `email` UNIQUE replaced by `(email, account_kind)`)
+- `000110_create_roles_tables` (roles, permissions, role_permissions, user_roles + kind trigger), `000120_create_two_factor_and_otp_tables`, `000130_create_device_sessions_table` (+ `personal_access_tokens.device_session_id` FK CASCADE, MODIFIED by ALTER), `000140_create_foundation_ops_tables` (emergency_accesses, deletion_logs, backup_runs, service_checks, fraud_signals, export_jobs)
+- `000200_create_persons_tables` (persons, person_identities, person_allergies, person_conditions + kind trigger), `000210_create_family_tables` (family_groups, family_members + last-adult trigger, caregiver_links), `000220_create_access_tables` (access_grants, privacy_rules), `000230_create_consent_tables` (consent_documents + freeze trigger, consent_records, view `consent_current`), `000240_create_account_request_tables` (phone_change_requests, data_rights_requests)
+- `000300_create_doctor_tables` (doctors + kind trigger, qualifications, credentials, approval reviews), `000310_create_speciality_tables` (departments, specialities, doctor_specialities), `000320_create_schedule_tables` (schedule_templates, schedule_exceptions, slots with the generated `during` range and the EXCLUDE guard), `000330_create_roster_tables` (duty_shifts, duty_shift_members + overlap trigger)
+- `000400_create_booking_tables` (bookings, then `slots.booking_id` FK, booking_status_history, queue_entries), `000410_create_booking_detail_tables` (assist_sessions, intake_form_templates, intake_forms, voice_notes, danger_sign_checks, referrals, no_show_records)
+- `000500_add_kit_foreign_keys` (decision 2)
+- Seeders: `Foundation/RoleSeeder.php`, `Foundation/SystemUserSeeder.php`; `DatabaseSeeder.php` and `Core/NotificationTemplateSeeder.php` (MODIFIED); `Core/SettingDefinitionSeeder.php` (MODIFIED: `lang.number_grouping`)
+- Factories: one per new model, `UserFactory.php` (MODIFIED: kind, phone via BlindIndex)
+
+Server code, `apps/server/app/`:
+- `Core/Crypto/BlindIndex.php`, `Core/Database/Casts/PgArray.php` (text[] and uuid[] to PHP arrays and back), `Core/Money/MoneyFormat.php` (MODIFIED: grouping by setting), `Core/README.md` (MODIFIED: new tools, FK list updated)
+- `Modules/Foundation/Models/*`, `Modules/Accounts/Models/*`, `Modules/Doctors/Models/*`, `Modules/Booking/Models/*` (48 models), `Modules/Foundation/README.md` ("Removed in WP-07" list)
+- `Models/User.php` (MODIFIED: spec casts; Laravel `Notifiable` removed because its `notifications()` relation points at our differently shaped table, WP-02 departure 14). It stays in `App\Models` for now: Fortify, `config/auth.php` and the starter tests point at it, and it moves to `Modules/Accounts/Models` together with the sign-in rewrite in WP-07 (one move, one breakage window)
+- `Actions/Fortify/CreateNewUser.php` (MODIFIED: `account_kind = 'patient'`)
+
+Config and tooling: `config/core.php` (MODIFIED: `blind_index_key`), `.env.example`, `scripts/setup-local.ps1`, `phpunit.xml`, CI env (MODIFIED: `BLIND_INDEX_KEY`); `scripts/spec-columns.py` (reads spec/02 sections 2 to 5 and writes `tests/Schema/spec02-m01-m04.json`, the column list a test compares with the real database).
+
+Tests, `apps/server/tests/`:
+- `Schema/SpecColumnsTest.php` (every spec table and column exists with the spec type and nullability; known departures listed in one allow-list with the departure number)
+- `Schema/SchemaConventionsTest.php` (MODIFIED, runs over EVERY table, so WP-04 and WP-05 inherit it): uuid key with `uuidv7()` default (join tables excepted by name); every FK column is the leading column of an index; every `*_taka` is bigint with a `>= 0` CHECK unless listed as a signed balance; no float, real or numeric column anywhere; every `status` / `kind` / `type` text column has a CHECK; `*_enc` is text, `*_hash` is bytea; tables that hold people, doctors or partners have `is_sample`
+- `Feature/Schema/{Foundation,Accounts,Doctors,Booking}*Test.php`: each CHECK refuses one bad value (data-driven), each partial UNIQUE, each trigger (both the refused and the allowed case), FK RESTRICT on a person with records, tombstone CHECKs, append-only refused for UPDATE, DELETE and TRUNCATE
+- `Feature/Schema/ConcurrencyTest.php` (real commits on two connections, like the WP-02 ledger test): two holds on one open slot, exactly one wins; two live bookings on one slot, exactly one survives; two overlapping slots for one doctor refused by the EXCLUDE guard
+- `Feature/Schema/IndexUseTest.php`: EXPLAIN with `enable_seqscan = off` proves an index serves each "Q:" query of spec/02 for these tables (latest OTP code, my bookings, doctor today queue, next open slot, next patient in the instant queue, consent current state, devices list, review queue)
+- `Unit/Core/BlindIndexTest.php`, `Unit/Core/PgArrayTest.php`, `Unit/Core/MoneyFormatTest.php` (MODIFIED: lakh and international, Latin and Bangla digits)
+- `Feature/Accounts/EncryptionTest.php`: `phone_enc` is ciphertext in the database and plain through the model; lookup by blind index finds the account; same phone with another account kind allowed, same kind refused
+- `Architecture/RulesTest.php` (MODIFIED): models in `app/Modules/*/Models` are final; a module's model never imports another module's model; only `Core\Crypto` calls `hash_hmac` for blind indexes
+
+Docs: `CLAUDE.md` (MODIFIED only if a new trap comes up), `sdlc/0001-health-app-build/verify-WP-03.md`.
+
+## Order of work
+
+1. Extensions, `BlindIndex`, `PgArray`, `BLIND_INDEX_KEY` in env, setup script, phpunit and CI. Tests first.
+2. `lang.number_grouping` setting + `MoneyFormat` change (decision J1). Tests first.
+3. `scripts/spec-columns.py` + `SpecColumnsTest` + the extended `SchemaConventionsTest`, committed failing (they list the 48 missing tables). These two tests are the yardstick for steps 4 to 8.
+4. M01: users ALTER, roles group + RoleSeeder, two-factor and OTP, device sessions + token column, ops tables; system user. Proof: starter-kit tests still green, sign-up and log-in in the browser still work.
+5. M02: persons, family (last-adult trigger), access, consent (freeze trigger, `consent_current` view), requests.
+6. M03: doctors (kind trigger), specialities, schedules and slots (EXCLUDE), roster (overlap trigger).
+7. M04: bookings (+ `slots.booking_id` FK, partial UNIQUE on slot), history, queue, details.
+8. Kit FKs (decision 2) and the "FKs added later" test.
+9. Models, casts, factories for all 48 tables; encryption and blind index tests; `IndexUseTest`; `ConcurrencyTest`.
+10. Architecture rules, each proven by a planted violation that fails and is removed.
+11. `php artisan migrate:fresh --seed`, then `migrate:rollback` to zero, then migrate and seed again, on the local database only.
+12. `pwsh scripts/check.ps1` green, CI green, verify-WP-03.md with the outputs, fresh verifier subagent against this plan, PR (no AI line).
+
+Agents: steps 5, 6 and 7 can run as three parallel agents after step 4, each on its own test database (`-e DB_DATABASE=biohealth_test_<group>`), no commits by agents; the lead reviews, reruns and commits each group in order (M02, M03, M04), as in WP-02.
+
+## Risks
+
+- **Riskiest: the double-booking guards** (EXCLUDE on slots, partial UNIQUE on bookings, the conditional hold UPDATE). A gap here becomes two patients in one slot. Defence: the guard lives in the database, proven by the two-connection `ConcurrencyTest`, not by a single-session test that RefreshDatabase would fool (CLAUDE.md trap: deferred triggers never fire without a commit). Option rejected: an app-level lock only (Valkey lock): it fails open when the cache is down.
+- **The users change breaks the starter kit's sign-in.** Defence: decision 6 keeps its columns; the 1,002 existing tests and a browser sign-up and log-in run after step 4.
+- **Triggers on hot paths slow the booking path.** The overlap and kind triggers each do one indexed lookup. Defence: `IndexUseTest` covers the lookups; WP-12 measures booking time under load.
+- **Spec column drift** (a column missed or typed differently across 48 tables). Defence: `SpecColumnsTest` compares the live database with the spec text itself, with every departure named.
+- **Circular FK** `slots.booking_id` <-> `bookings.slot_id`: slots are created first, bookings next, then the slots FK is added in the bookings migration; the rollback drops it first. Proven by step 11.
+- **Stacked branch:** if PR #5 changes in review, WP-03 is rebased on it before its own PR.
+
+## Proof
+
+- `pwsh scripts/check.ps1` exit 0 (Pint, Larastan level 7, all tests on PostgreSQL, JS checks, build); CI green.
+- `SpecColumnsTest`: 48 tables + users, every spec column present; allow-list = only the departures named in this plan.
+- Literal test output for: two parallel holds on one slot (one wins), overlapping slots refused, last-adult rule, consent text frozen after publish, role kind mismatch refused, append-only refused, tombstone CHECKs, FK RESTRICT, blind index lookup, phone ciphertext in the database.
+- Each new architecture rule shown failing on a planted violation, then passing.
+- `migrate:fresh --seed` -> rollback to zero -> migrate + seed again, all clean.
+- Browser: sign-up and log-in still work after step 4.
+- Fresh-context verifier subagent against this plan; its report pasted in verify-WP-03.md.
+
+## Rollback
+
+Close the PR without merging; `wp/02-core-kit` and `main` are untouched. Locally: `php artisan migrate:fresh` on the previous branch rebuilds the database (local only; no other database has these tables).
+
+## Spec changes this plan carries (CR list for the next gate)
+
+spec/02: `roles.code` + `roles.account_kind` (decision 3); kind triggers on `persons.user_id` and `doctors.user_id` (decision 4); the two-step-on-role-grant rule moves from a trigger to the GrantRole Action (decision 5); starter sign-in columns live until WP-07 (decision 6); the system user (decision 7). spec/08: new setting `lang.number_grouping` (decision J1).
+
+## Gate
+
+- [ ] Accepted by Joy on ____ (his words recorded here)
