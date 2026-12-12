@@ -505,3 +505,23 @@ describe('export_jobs', function (): void {
         schemaRefuses(fn () => DB::table('persons')->where('id', $job->person_id)->delete(), 'export_jobs_person_id_foreign');
     });
 });
+
+describe('consent and emergency gaps (verifier round 1)', function (): void {
+    it('refuses retiring a draft that was never published', function (): void {
+        $draft = ConsentDocument::factory()->create();
+
+        schemaRefuses(fn () => $draft->update(['status' => 'retired']), 'cannot go from draft to retired');
+    });
+
+    it('refuses changing the id of a published text', function (): void {
+        $doc = ConsentDocument::factory()->published()->create();
+
+        schemaRefuses(fn () => DB::table('consent_documents')->where('id', $doc->id)->update(['id' => DB::raw('uuidv7()')]), 'its text is frozen');
+    });
+
+    it('refuses an emergency access stored as reviewed with no reviewer', function (): void {
+        schemaRefuses(fn () => EmergencyAccess::factory()->create([
+            'reviewed_at' => now(), 'review_outcome' => 'justified', 'reviewed_by' => null,
+        ]), 'emergency_accesses_reviewer_check');
+    });
+});

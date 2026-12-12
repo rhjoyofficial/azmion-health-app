@@ -185,3 +185,48 @@ it('does not let a duty shift slip past a hold that is still in flight (RT-27 gu
 
     expect(raceTry($this->b, $member, [$shift, $this->ids['doctor']]))->toContain('duty shift overlaps held or booked slot');
 });
+
+it('keeps an adult in the family when the last two adults leave at the same moment, at either isolation level', function (string $isolation): void {
+    $holder = (string) raceValue($this->a, "INSERT INTO persons (user_id, display_name, birth_date, sex, preferred_language, completeness_pct, created_by, is_sample)
+        VALUES (?, 'Race Holder', '1980-01-01', 'female', 'bn', 50, ?, true) RETURNING id", [null, $this->ids['patient_user']]);
+    $child = (string) raceValue($this->a, "INSERT INTO persons (user_id, display_name, birth_date, sex, preferred_language, completeness_pct, created_by, is_sample)
+        VALUES (NULL, 'Race Child', '2020-01-01', 'male', 'bn', 50, ?, true) RETURNING id", [$this->ids['patient_user']]);
+    $group = (string) raceValue($this->a, "INSERT INTO family_groups (name, holder_user_id, max_members_snapshot) VALUES ('Race family', ?, 6) RETURNING id",
+        [$this->ids['patient_user']]);
+    $member = 'INSERT INTO family_members (family_group_id, person_id, member_role, can_manage_dependants, joined_at) VALUES (?, ?, ?, ?, now()) RETURNING id';
+    $holderRow = (string) raceValue($this->a, $member, [$group, $holder, 'holder', 'true']);
+    $adultRow = (string) raceValue($this->a, $member, [$group, $this->ids['person'], 'adult', 'true']);
+    raceValue($this->a, $member, [$group, $child, 'dependant', 'false']);
+    $leave = 'UPDATE family_members SET left_at = now() WHERE id = ?';
+
+    foreach ([$this->a, $this->b] as $pdo) {
+        $pdo->exec("SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL {$isolation}");
+    }
+    // B takes its snapshot first, so at REPEATABLE READ it cannot see A's leave when it decides.
+    $this->b->beginTransaction();
+    raceValue($this->b, 'SELECT count(*) FROM family_members WHERE family_group_id = ?', [$group]);
+    $this->a->beginTransaction();
+    raceRowCount($this->a, $leave, [$holderRow]);
+    $this->a->commit();
+
+    $error = null;
+    try {
+        raceRowCount($this->b, $leave, [$adultRow]);
+        $this->b->commit();
+    } catch (PDOException $e) {
+        $error = $e->getMessage();
+        $this->b->rollBack();
+    }
+
+    expect($error)->not->toBeNull()
+        ->and((int) raceValue($this->a, "SELECT count(*) FROM family_members WHERE family_group_id = ? AND left_at IS NULL AND member_role IN ('holder','adult')", [$group]))->toBe(1);
+
+    foreach ([$this->a, $this->b] as $pdo) {
+        $pdo->exec('SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL READ COMMITTED');
+    }
+    $this->a->exec('SET session_replication_role = replica');
+    raceRowCount($this->a, 'DELETE FROM family_members WHERE family_group_id = ?', [$group]);
+    raceRowCount($this->a, 'DELETE FROM family_groups WHERE id = ?', [$group]);
+    raceRowCount($this->a, 'DELETE FROM persons WHERE id IN (?, ?)', [$holder, $child]);
+    $this->a->exec('SET session_replication_role = DEFAULT');
+})->with(['READ COMMITTED', 'REPEATABLE READ']);

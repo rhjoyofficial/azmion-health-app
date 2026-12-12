@@ -209,3 +209,13 @@ describe('ops tables', function (): void {
             'score' => 10, 'details' => '{}', 'status' => 'closed'], 'fraud_signals_status_check'],
     ]);
 });
+
+describe('roles held by users (verifier round 1)', function (): void {
+    it('refuses changing the account kind or login flag of a role that active users hold', function (): void {
+        UserRole::factory()->code('PAT')->create(['user_id' => User::factory()->create()->id]);
+
+        schemaRefuses(fn () => Role::query()->where('code', 'PAT')->update(['account_kind' => 'staff']), 'is held by active users');
+        schemaRefuses(fn () => Role::query()->where('code', 'PAT')->update(['has_login' => false]), 'is held by active users');
+        schemaAccepts(fn () => Role::query()->where('code', 'PAT')->update(['name_en' => 'Patient (renamed)']));
+    });
+});

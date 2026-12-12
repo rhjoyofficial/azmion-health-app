@@ -388,3 +388,45 @@ it('lets the health worker and the booking login be plain users of the right kin
         ->and($booking->booked_by_user_id)->toBe(Person::query()->whereKey($booking->person_id)->value('user_id'))
         ->and($booking->doctor_id)->toBe(Slot::query()->whereKey($booking->slot_id)->value('doctor_id'));
 });
+
+describe('slot and booking always agree (verifier round 1)', function (): void {
+    it('refuses a second slotted booking in any status that holds the slot, queue statuses included', function (string $firstStatus, string $secondStatus): void {
+        $first = Booking::factory()->create(['status' => $firstStatus]);
+
+        schemaRefuses(fn () => bookingMakeOnSameSlot($first, $secondStatus), 'bookings_one_live_per_slot_unique');
+    })->with([
+        ['confirmed', 'assigned'],
+        ['confirmed', 'in_queue'],
+        ['assigned', 'pending_payment'],
+    ]);
+
+    it('refuses a live booking on a void slot, keeps an ended one there as history', function (): void {
+        $void = Slot::factory()->create(['status' => 'void']);
+
+        schemaRefuses(fn () => Booking::factory()->create(['slot_id' => $void->id, 'status' => 'confirmed']), 'is void');
+        schemaAccepts(fn () => Booking::factory()->create(['slot_id' => $void->id, 'status' => 'cancelled']));
+    });
+
+    it('refuses a booking whose doctor is not the doctor of its slot', function (): void {
+        schemaRefuses(fn () => Booking::factory()->create(['doctor_id' => Doctor::factory()]), 'is not the doctor of slot');
+        schemaRefuses(fn () => Booking::factory()->create(['doctor_id' => null]), 'is not the doctor of slot');
+    });
+
+    it('refuses voiding a slot that carries a live booking', function (): void {
+        $booking = Booking::factory()->create(['status' => 'confirmed']);
+        $slot = Slot::query()->findOrFail($booking->slot_id);
+
+        schemaRefuses(fn () => $slot->update(['status' => 'void']), 'carries live booking');
+
+        $booking->update(['status' => 'cancelled']);
+        schemaAccepts(fn () => $slot->update(['status' => 'void']));
+    });
+
+    it('refuses pointing a slot at a booking of another slot', function (): void {
+        $booking = Booking::factory()->create();
+        $other = Slot::factory()->create();
+
+        schemaRefuses(fn () => $other->update(['booking_id' => $booking->id]), 'belongs to slot');
+        schemaAccepts(fn () => Slot::query()->whereKey($booking->slot_id)->update(['booking_id' => $booking->id]));
+    });
+});
