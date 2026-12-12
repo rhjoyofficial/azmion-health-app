@@ -1,20 +1,20 @@
 # Verify: WP-02 Core kit (`app/Core`)
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-02.md accepted 12 Dec 2026 (Joy: "resume the BioHealth work, accept plan, proceed")
-- Branch checked: `wp/02-core-kit` at 69e3710 (code) · PR: opened after the verifier
-- Checked on Joy's PC, 12 Dec 2026, about 15:00 to 21:00 Dhaka. Departures from the plan: plan-WP-02.md, section "Departures during the build" (14 items).
+- Branch checked: `wp/02-core-kit` at acc1d45 (code) · PR: opened after the verifier
+- Checked on Joy's PC, 12 Dec 2026, about 15:00 to 16:40 Dhaka (verifier after). Departures from the plan: plan-WP-02.md, section "Departures during the build" (14 items).
 
 ## Checks run
 
 | Check | Command | Expected | Result |
 |---|---|---|---|
-| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at 69e3710 (`evidence/wp-02/check-2026-12-12.txt`) |
+| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at acc1d45 (`evidence/wp-02/check-2026-12-12.txt`) |
 | JS lint + format | `pnpm check` (Vite+) | clean | 73 files formatted, 0 lint errors in 64 files |
 | TypeScript | `pnpm types:check` | 0 errors | 0 errors |
 | Build | `pnpm build` | succeeds | succeeds |
-| PHP style | `vendor/bin/pint --test` | clean | PASS, 279 files |
+| PHP style | `vendor/bin/pint --test` | clean | PASS, 280 files |
 | Static analysis | `vendor/bin/phpstan analyse` (Larastan level 7) | 0 errors | `[OK] No errors` |
-| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **817 passed (18,491 assertions)**, 35.9 s (WP-01 ended at 80) |
+| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **838 passed (18,572 assertions)**, 42.4 s (WP-01 ended at 80) |
 | Repeat runs | full suite twice on a fresh database | same result | second run passes (proves `CREATE OR REPLACE` functions; one flaky test found and fixed, 020e3d9) |
 
 ## Proof items from the plan
@@ -43,13 +43,21 @@
 4. The lead's brief asked envelope encryption for clinical-docs and recordings; spec/01 9.1 says bucket encryption. Corrected; bucket `health-videos` added (spec/02 CHECK lacked it).
 5. Security reviews of the file checks (3 rounds): PDF active-content check rebuilt as a tokenizer (object streams decoded with caps, fail closed `pdf_unreadable`, xref offsets must land on object headers the check read, direct or verified indirect `/Length`, filter parameters direct only, only whitespace before `%PDF-`, polyglots refused, download name from the real type, password-protected PDFs `pdf_encrypted`). Real sample of 150 PDFs from Joy's work folders: 144 clean, 6 password-protected bank statements refused as `pdf_encrypted`; a CamScanner phone scan accepted.
 6. A stale `public/hot` made every page blank in the browser; removed; trap in CLAUDE.md.
+7. Verifier round 1 (tests 5f98545 failed first, fix f64dd86):
+   - D1 HIGH: `timestampTz()` makes `timestamp(0)`; idempotency matched its owner by a microsecond time, so under the real clock nothing was stored and a retry ran the handler again. The owner is now a random `lock_token`.
+   - D2: settings changes counted from up to 0.5 s later (same rounding).
+   - Every time column is now `timestamptz(6)`, and `SchemaConventionsTest` fails the build on any other kind (35 columns failed it first).
+   - D3: TRUNCATE is now refused on the ledger tables, `setting_changes`, `notifications` and every partition the Partitions tool creates.
+   - D4: `MoneySplit` can only be built by `MoneySplit::of`; the rules now also catch `new DateTime*()`, `Carbon::parse('now')`, `date_create()`, and `/`, `**` in money code.
+8. Security review round 3 on the PDF check (tests 1ed1d6e, fix acc1d45): each object stream is now resolved the way a reader does it; the xref caps are checked before any row is decoded; a PDF without a usable xref is refused. On the real sample: 144 clean, 6 `pdf_encrypted`, 0 unreadable.
 
 ## UI
 None in this WP (the kit has no screens or routes). Sign-in screens checked only for the users key change (item 13).
 
 ## Verifier subagent (fresh context)
 
-(filled in after the run)
+- Round 1 at 90afea4: **NOT VERIFIED** (D1 idempotency under the real clock; D2-D4 above). Everything else passed its own re-run: money near `PHP_INT_MAX` and 200,000 random splits (0 bad), the ledger refused by raw SQL, UPDATE/DELETE refused on the 6 append-only tables, tampering caught by the seal check, file encryption against Garage, partition boundary, 7 planted rule violations, migrations reverse.
+- Round 2 at acc1d45: (filled in after the run)
 
 ## Not checked
 - Real SMS, push and email providers (log channel only); antivirus scan, image re-encode, EXIF strip and the PDF rewrite (CDR) step: upload WP. Bytes inside image and other binary PDF streams are not read by the kit check: the upload WP must run antivirus + CDR before a vault file is marked available.
