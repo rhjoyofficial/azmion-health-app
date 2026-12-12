@@ -164,12 +164,56 @@ function pdfLengthsCamScanner(): array
     ];
 }
 
-/** @param list<string> $objects */
-function pdfIndirectLengths(bool $xref, array $objects): string
+/**
+ * An xref stream object (unfiltered, /W [1 4 2]) listing $table: object number => [type, field 2, field 3].
+ *
+ * @param  array<int, array{int, int, int}>  $table
+ */
+function pdfXrefStreamObject(int $number, array $table, string $extraDict = ''): string
 {
-    return $xref
-        ? pdfBuild($objects)
-        : "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n".implode('', $objects)."trailer\n<< /Root 1 0 R >>\n%%EOF\n";
+    ksort($table);
+    [$index, $raw] = ['', ''];
+    foreach ($table as $listed => [$type, $two, $three]) {
+        $index .= "{$listed} 1 ";
+        $raw .= chr($type).pack('N', $two).pack('n', $three);
+    }
+    $size = max(array_keys($table)) + 1;
+
+    return pdfStreamObject($number, "/Type /XRef /Size {$size} /Index [{$index}] /W [1 4 2]{$extraDict}", $raw);
+}
+
+/** A file whose only xref is a compressed xref stream of $rows free (all zero) rows of $width bytes. */
+function pdfFreeRowsXref(string $dict, int $rows, int $width): string
+{
+    $body = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n";
+    $at = strlen($body);
+    $body .= pdfStreamObject(6, "/Type /XRef {$dict} /Filter /FlateDecode", (string) gzcompress(str_repeat("\0", $width * $rows)));
+
+    return $body."startxref\n{$at}\n%%EOF\n";
+}
+
+/**
+ * Object 4 is an object stream holding object 5, listed by xref stream 6; then an update section, xref stream 7
+ * with /Prev, lists object 4 as $newest. $older overrides object 4's entry in the first section.
+ *
+ * @param  array{int, int, int}|null  $older
+ * @param  array{int, int, int}|null  $newest  null: list object 4 at its real offset
+ */
+function pdfObjectStreamUpdate(?array $older = null, ?array $newest = null): string
+{
+    $body = "%PDF-1.7\n";
+    $offsets = [1 => strlen($body)];
+    $body .= "1 0 obj\n<< /Type /Catalog >>\nendobj\n";
+    $offsets[4] = strlen($body);
+    $body .= pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4', '5 0 << /Type /Font /BaseFont /Helvetica >>');
+    $offsets[6] = strlen($body);
+    $body .= pdfXrefStreamObject(6, [1 => [1, $offsets[1], 0], 4 => $older ?? [1, $offsets[4], 0], 5 => [2, 4, 0],
+        6 => [1, $offsets[6], 0]], ' /Root 1 0 R');
+    $body .= "startxref\n{$offsets[6]}\n%%EOF\n";
+    $offsets[7] = strlen($body);
+    $body .= pdfXrefStreamObject(7, [4 => $newest ?? [1, $offsets[4], 0], 7 => [1, $offsets[7], 0]], " /Root 1 0 R /Prev {$offsets[6]}");
+
+    return $body."startxref\n{$offsets[7]}\n%%EOF\n";
 }
 
 const OBJSTM_JS = '5 0 << /Type /Action /S /JavaScript /JS (app.alert(1)) >>';
@@ -352,13 +396,13 @@ it('gives a message that tells the person to save the PDF without a password', f
     expect($refused?->getMessage())->toContain('without a password');
 });
 
-it('accepts indirect stream lengths that resolve to the data length (CamScanner shape)', function (bool $xref): void {
-    expect(pdfCheck(pdfIndirectLengths($xref, pdfLengthsCamScanner())))->toBeNull();
-})->with(['with an xref table' => [true], 'with no xref' => [false]]);
+it('accepts indirect stream lengths that resolve to the data length (CamScanner shape)', function (): void {
+    expect(pdfCheck(pdfBuild(pdfLengthsCamScanner())))->toBeNull();
+});
 
-it('refuses an indirect stream length it can not resolve to the data length', function (bool $xref, Closure $objects): void {
-    expect(pdfCheck(pdfIndirectLengths($xref, $objects())))->toBe('pdf_unreadable');
-})->with(['with an xref table' => [true], 'with no xref' => [false]])->with([
+it('refuses an indirect stream length it can not resolve to the data length', function (Closure $objects): void {
+    expect(pdfCheck(pdfBuild($objects())))->toBe('pdf_unreadable');
+})->with([
     'length object missing' => [fn () => [pdfLengthStream(4, '6 0 R')]],
     'generation differs' => [fn () => [pdfLengthStream(4, '6 1 R'), pdfLengthObject(6, (string) strlen(PDF_LENGTH_DATA))]],
     'not a whole number' => [fn () => [pdfLengthStream(4, '6 0 R'), pdfLengthObject(6, strlen(PDF_LENGTH_DATA).'.0')]],
@@ -371,10 +415,10 @@ it('refuses an indirect stream length it can not resolve to the data length', fu
         pdfStreamObject(5, '/Type /ObjStm /N 1 /First 4', '6 0 '.strlen(PDF_LENGTH_DATA))]],
 ]);
 
-it('refuses, with no xref, a length object defined twice with different values', function (): void {
+it('refuses a length object redefined later with a different value (the xref names the later one)', function (): void {
     $objects = [pdfLengthStream(4, '6 0 R'), pdfLengthObject(6, (string) strlen(PDF_LENGTH_DATA)), pdfLengthObject(6, '2')];
 
-    expect(pdfCheck(pdfIndirectLengths(false, $objects)))->toBe('pdf_unreadable');
+    expect(pdfCheck(pdfBuild($objects)))->toBe('pdf_unreadable');
 });
 
 it('refuses an indirect stream length listed in an object stream by the xref stream', function (): void {
@@ -384,8 +428,77 @@ it('refuses an indirect stream length listed in an object stream by the xref str
         ->and(pdfCheck(pdfWithXrefStream(extra: [7 => pdfStreamObject(7, '', PDF_LENGTH_DATA)])))->toBeNull();
 });
 
-it('accepts a PDF with no xref at all: readers rebuild it by the same linear pass', function (): void {
-    expect(pdfCheck("%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"))->toBeNull();
+it('refuses a PDF with no usable xref: readers would rebuild it from bytes this check does not read', function (string $pdf): void {
+    expect(pdfCheck($pdf))->toBe('pdf_unreadable');
+})->with([
+    'no xref at all' => ["%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\ntrailer\n<< /Root 1 0 R >>\n%%EOF\n"],
+    'an xref table but no startxref' => [(string) preg_replace('/startxref\n\d+\n/', '', pdfWith())],
+]);
+
+it('ignores the unused fields of free xref entries, as some writers put 65536 there', function (): void {
+    expect(pdfCheck(str_replace('0000000000 65535 f', '0000000000 65536 f', pdfWith())))->toBeNull()
+        ->and(pdfCheck(str_replace('0000000009 00000 n', '0000000009 65536 n', pdfWith())))->toBe('pdf_unreadable');
+});
+
+it('refuses a stream that claims to be both an xref stream and an object stream', function (string $extra): void {
+    $body = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n";
+    $at = strlen($body);
+    $body .= pdfXrefStreamObject(6, [1 => [1, 9, 0], 6 => [1, $at, 0]], $extra);
+
+    expect(pdfCheck($body."startxref\n{$at}\n%%EOF\n"))->toBe('pdf_unreadable')
+        ->and(pdfCheck(str_replace($extra, '', $body)."startxref\n{$at}\n%%EOF\n"))->toBeNull();
+})->with([' /First 4', ' /N 1']);
+
+it('resolves the object stream of a compressed entry the way a reader does: newest section first', function (): void {
+    // The newest section lists object 4 at its real place: an older claim that 4 is compressed is overridden.
+    expect(pdfCheck(pdfObjectStreamUpdate(older: [2, 4, 0])))->toBeNull()
+        // The newest section says object 4 is itself compressed: no object stream holds object 5.
+        ->and(pdfCheck(pdfObjectStreamUpdate(newest: [2, 4, 0])))->toBe('pdf_unreadable')
+        // The newest section says object 4 is free.
+        ->and(pdfCheck(pdfObjectStreamUpdate(newest: [0, 0, 0])))->toBe('pdf_unreadable');
+});
+
+it('requires the exact object stream the xref names, not another object with its number', function (): void {
+    // Object 4 is defined twice: the real object stream, and an image the xref points at instead.
+    $image = "7 0 obj\n<< /Type /XObject /Subtype /Image /Width 1 /Height 1 /Length 3 >>\nstream\nabc\nendstream\nendobj\n";
+    $at = (int) strpos(pdfWithXrefStream(extra: [7 => $image]), '7 0 obj');
+    $pdf = substr_replace(pdfWithXrefStream([4 => [1, $at, 0], 7 => [0, 0, 0]], extra: [7 => $image]), '4', $at, 1);
+
+    expect(pdfCheck($pdf))->toBe('pdf_unreadable');
+});
+
+it('refuses an object stream number defined twice, even when both are object streams', function (): void {
+    $second = pdfStreamObject(7, '/Type /ObjStm /N 1 /First 4', '5 0 << /Type /Font /BaseFont /Courier >>');
+    $at = (int) strpos(pdfWithXrefStream(extra: [7 => $second]), '7 0 obj');
+    $pdf = substr_replace(pdfWithXrefStream([4 => [1, $at, 0], 7 => [0, 0, 0]], extra: [7 => $second]), '4', $at, 1);
+
+    expect(pdfCheck($pdf))->toBe('pdf_unreadable');
+});
+
+it('caps xref stream work before decoding its rows', function (string $dict, int $rows, int $width): void {
+    expect(pdfCheck(pdfFreeRowsXref('/Size 7 /W [1 4 2]', 7, 7)))->toBeNull()
+        ->and(pdfCheck(pdfFreeRowsXref($dict, $rows, $width)))->toBe('pdf_unreadable');
+})->with([
+    '/Size over 1,000,000' => ['/Size 1000001 /W [1 4 2]', 1_000_001, 7],
+    '/Size more than the file can hold' => ['/Size 5000 /W [1 4 2]', 5000, 7],
+    '/Index counts more than the file can hold' => ['/Size 7 /Index [0 5000] /W [1 4 2]', 5000, 7],
+    'rows narrower than 2 bytes' => ['/Size 7 /W [1 0 0]', 7, 1],
+]);
+
+it('counts xref stream rows against the shared token budget', function (): void {
+    $rows = 600_000;
+    $xref = fn (int $at): string => pdfStreamObject(6, "/Type /XRef /Size {$rows} /W [1 4 2] /Filter /FlateDecode",
+        (string) gzcompress(str_repeat("\0", 7 * $rows)));
+    $file = function (string $filler) use ($xref): string {
+        $body = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n".$filler;
+        $at = strlen($body);
+
+        return $body.$xref($at)."startxref\n{$at}\n%%EOF\n";
+    };
+
+    // 1,500,000 plain tokens + 600,000 rows is over 2,000,000; the same bytes as one comment are not.
+    expect(pdfCheck($file("3 0 obj\n".str_repeat('1 ', 1_500_000)."\nendobj\n")))->toBe('pdf_unreadable')
+        ->and(pdfCheck($file('%'.str_repeat('1 ', 1_500_000)."\n")))->toBeNull();
 });
 
 it('checks every classic xref entry lands on an object header the pass read', function (): void {
