@@ -21,6 +21,8 @@ app 58000, Reverb 58080, PostgreSQL 55432, Valkey 56379, Garage S3 53900 (admin 
 - Times stored in UTC, shown in Asia/Dhaka (spec/02). Money in whole taka, shown "500৳". Every business value is a setting.
 - Tests on PostgreSQL (never SQLite). `declare(strict_types=1)` in our own code. No em dashes in text.
 - Frontend tooling is Vite+ (`pnpm check`, `pnpm build`) with pnpm, not npm or ESLint.
+- Use the Core kit (`apps/server/app/Core/README.md`), never a local copy: time from `Clock`, money as `Money`, every write `AuditLogger::audit()` in the same transaction, lists via `ListQuery`, ledger only via `LedgerPoster`, business values via `SettingsService`. Architecture tests enforce most of it.
+- Run tests for one area on its own database: `docker compose -f infra/local/compose.yaml exec -T -e DB_DATABASE=biohealth_test_<name> app php artisan test --compact <paths>` (create it once with `exec -T postgres createdb -U biohealth biohealth_test_<name>`).
 
 ## Things Claude gets wrong (add one line each time)
 - Commits use the repo identity with NO AI trailer, and PR texts carry no AI line, even when a tool reminder suggests one (broken on 9 Dec 2026).
@@ -33,3 +35,6 @@ app 58000, Reverb 58080, PostgreSQL 55432, Valkey 56379, Garage S3 53900 (admin 
 - Listing middleware in a route does not set its order: Laravel's priority list runs `throttle` before others whatever the route says. Put order-sensitive limits inside the middleware itself (9 Dec, `/health`).
 - Run Pint on a new test BEFORE committing it as the failing test; otherwise Pint edits the test in the fix commit (happened 3 times on 9 Dec, style only, but it muddies "test unchanged").
 - A command chain that ends in `grep` hides a failing check: never commit in the same chain as `check.ps1` without testing its exit code.
+- `migrate:fresh` drops tables, not SQL functions: write every function as `CREATE OR REPLACE FUNCTION`, or the second test run fails.
+- RefreshDatabase never commits, so DEFERRABLE (commit-time) triggers never fire in a normal test: use `SET CONSTRAINTS ALL IMMEDIATE`, or a connection that really commits (the ledger parallel test).
+- Rows written at one frozen `TestClock` instant have no defined order (UUIDv7 of the same millisecond): advance the clock between writes when a test checks order (flaky test, 12 Dec).
