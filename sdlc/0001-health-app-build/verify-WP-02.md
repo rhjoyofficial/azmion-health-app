@@ -1,20 +1,20 @@
 # Verify: WP-02 Core kit (`app/Core`)
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-02.md accepted 12 Dec 2026 (Joy: "resume the BioHealth work, accept plan, proceed")
-- Branch checked: `wp/02-core-kit` at acc1d45 (code) · PR: opened after the verifier
+- Branch checked: `wp/02-core-kit` at c19203d (code) · PR: opened after the verifier
 - Checked on Joy's PC, 12 Dec 2026, about 15:00 to 16:40 Dhaka (verifier after). Departures from the plan: plan-WP-02.md, section "Departures during the build" (14 items).
 
 ## Checks run
 
 | Check | Command | Expected | Result |
 |---|---|---|---|
-| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at acc1d45 (`evidence/wp-02/check-2026-12-12.txt`) |
+| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at c19203d (`evidence/wp-02/check-2026-12-12.txt`) |
 | JS lint + format | `pnpm check` (Vite+) | clean | 73 files formatted, 0 lint errors in 64 files |
 | TypeScript | `pnpm types:check` | 0 errors | 0 errors |
 | Build | `pnpm build` | succeeds | succeeds |
 | PHP style | `vendor/bin/pint --test` | clean | PASS, 280 files |
 | Static analysis | `vendor/bin/phpstan analyse` (Larastan level 7) | 0 errors | `[OK] No errors` |
-| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **838 passed (18,572 assertions)**, 42.4 s (WP-01 ended at 80) |
+| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **866 passed (18,597 assertions)**, 38.9 s (WP-01 ended at 80) |
 | Repeat runs | full suite twice on a fresh database | same result | second run passes (proves `CREATE OR REPLACE` functions; one flaky test found and fixed, 020e3d9) |
 
 ## Proof items from the plan
@@ -57,7 +57,22 @@ None in this WP (the kit has no screens or routes). Sign-in screens checked only
 ## Verifier subagent (fresh context)
 
 - Round 1 at 90afea4: **NOT VERIFIED** (D1 idempotency under the real clock; D2-D4 above). Everything else passed its own re-run: money near `PHP_INT_MAX` and 200,000 random splits (0 bad), the ledger refused by raw SQL, UPDATE/DELETE refused on the 6 append-only tables, tampering caught by the seal check, file encryption against Garage, partition boundary, 7 planted rule violations, migrations reverse.
-- Round 2 at acc1d45: (filled in after the run)
+- Round 2 at ca69581: **VERIFIED.** It re-checked D1-D4 under the real system clock:
+  - Idempotency: `claim2 same body: Replay status=201`; a stale claim cannot complete over its successor; through the HTTP kernel the handler ran once.
+  - Settings: 20 rounds of set-then-get, 0 mismatches.
+  - TRUNCATE: refused on every history table and on new partitions.
+  - Rules: 11 planted violations caught.
+  - `check.ps1` exit 0; migrations reverse; seeders idempotent; test buckets 0 objects.
+  - PDF check: 23 hostile files tried, 22 refused; all 10 honest files accepted.
+  It also raised:
+  - Medium: a PDF whose trailer `/Root` points at a free object, with the catalog hidden in image bytes, was accepted.
+  - Minor: rule gaps (aliases, `getdate`, `fmod`, ...).
+  - Doubt: `javascript:` links were allowed.
+- After round 2, all fixed test-first:
+  - Rule gaps: 1381d36, the plants caught.
+  - `/Root` and `/Info` must resolve to an in-use object the check read, and `javascript:`, `vbscript:`, `data:` and `file:` links are refused: tests abf44a9 (23 failed first), fix c19203d.
+  - Real sample unchanged: 144 clean, 6 `pdf_encrypted`.
+  - `check.ps1` green at c19203d.
 
 ## Not checked
 - Real SMS, push and email providers (log channel only); antivirus scan, image re-encode, EXIF strip and the PDF rewrite (CDR) step: upload WP. Bytes inside image and other binary PDF streams are not read by the kit check: the upload WP must run antivirus + CDR before a vault file is marked available.
@@ -65,4 +80,5 @@ None in this WP (the kit has no screens or routes). Sign-in screens checked only
 - Horizon queue names beyond `default` (`maintenance`, `critical`): jobs run on `default` until the queues WP.
 - `AccessLogger` with real roles: refuses until WP-03/WP-04 set `AuditContext` roles.
 - A posting's source has no unique key: double posting must be guarded by each module (payments WP).
+- PDF repair behaviour of PDFium / Chrome / pdf.js on crafted files (pypdf only). `unserialize()` can build a `Money` without its constructor: never unserialize untrusted data.
 - Load: settings cache and audit seal timing at 10x volume (seal verify re-hashes every row; switch daily runs to `--since` at volume).
