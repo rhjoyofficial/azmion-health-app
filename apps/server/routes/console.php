@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Audit\SealAuditDay;
+use App\Core\Http\Models\IdempotencyKey;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -18,3 +19,6 @@ Schedule::command('audit:verify-seals')->dailyAt('00:40')->timezone('Asia/Dhaka'
 
 // Partitions (plan-WP-02): keep this month and the next three ready for every partitioned table.
 Schedule::command('core:partitions')->monthlyOn(1, '01:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Idempotency (spec/05 1.6): forget keys past api.idempotency_hours.
+Schedule::command('model:prune', ['--model' => [IdempotencyKey::class]])->hourly()->withoutOverlapping();

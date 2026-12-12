@@ -1,0 +1,512 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Files;
+
+use App\Core\Audit\AuditLogger;
+use App\Core\Files\Models\StoredFile;
+use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
+use Closure;
+use Generator;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Contracts\Encryption\StringEncrypter;
+use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Filesystem\FilesystemManager;
+use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Routing\Exceptions\InvalidSignatureException;
+use Illuminate\Routing\UrlGenerator;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use InvalidArgumentException;
+use League\Flysystem\FilesystemException;
+use LogicException;
+use RuntimeException;
+use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Throwable;
+
+/**
+ * The one way to keep, read, link and delete a file (spec/01 section 6.1 and 9, spec/03 section 8.5, FR-FND-10).
+ *
+ *   $file = $files->store(ObjectPath::vault($personId), $request->file('report'), uploadedBy: $user->id);
+ *   $url  = $files->link($file, 'vault.files.show');             // after the module's Policy check
+ *   return $files->serve($request, $file, fn (StoredFile $f) => $user->can('view', $item));   // in that route
+ *
+ * Health buckets get envelope encryption, so S3 holds only ciphertext and a presigned S3 URL would serve
+ * ciphertext: every link is therefore a signed app route that decrypts while it streams. Its life is the setting
+ * files.url_minutes, measured by the Clock.
+ */
+final class FileStore
+{
+    private const int MB = 1048576;
+
+    // Uploads up to this size stay in memory while checked; larger ones spill to a temp file.
+    private const int MEMORY_BYTES = 8 * self::MB;
+
+    private const int CHUNK = 65536;
+
+    /** @var array<string, Filesystem> */
+    private array $disks = [];
+
+    public function __construct(
+        private readonly Clock $clock,
+        private readonly SettingsService $settings,
+        private readonly AuditLogger $audit,
+        private readonly FilesystemManager $storage,
+        private readonly StringEncrypter $encrypter,
+        private readonly UrlGenerator $url,
+    ) {}
+
+    /**
+     * A person's upload. The real type is read from the bytes and must be in uploads.allowed_types; the size must
+     * stay within uploads.max_original_mb; a PDF with active content is refused.
+     *
+     * @param  UploadedFile|string|resource  $content
+     *
+     * @throws FileRefused
+     */
+    public function store(
+        ObjectPath $path,
+        mixed $content,
+        ?string $originalName = null,
+        ?string $ownerPersonId = null,
+        ?string $uploadedBy = null,
+    ): StoredFile {
+        $allowed = $this->settings->list('uploads.allowed_types');
+        $maxMb = $this->settings->int('uploads.max_original_mb');
+
+        if ($content instanceof UploadedFile) {
+            $originalName ??= $content->getClientOriginalName();
+            // Cheap early refusal; the byte count below is the real check.
+            if ((int) $content->getSize() > $maxMb * self::MB) {
+                throw FileRefused::size($maxMb);
+            }
+        }
+
+        $intake = $this->intake($content, $maxMb);
+        try {
+            $mime = ContentType::sniff($intake['head']);
+            if ($mime === null || ! in_array($mime, $allowed, true)) {
+                throw FileRefused::type($mime, $allowed);
+            }
+            if ($mime === 'application/pdf' && PdfActiveContent::found($intake['stream'])) {
+                throw FileRefused::activeContent();
+            }
+
+            return $this->keep($path, $intake, $mime, $originalName, $ownerPersonId, $uploadedBy);
+        } finally {
+            fclose($intake['stream']);
+        }
+    }
+
+    /**
+     * A file the server made itself (prescription PDF, export, recording track): the type is declared by our code,
+     * so no upload type or size rule applies.
+     *
+     * @param  string|resource  $content
+     */
+    public function storeGenerated(
+        ObjectPath $path,
+        mixed $content,
+        string $mime,
+        ?string $name = null,
+        ?string $ownerPersonId = null,
+        ?string $createdBy = null,
+    ): StoredFile {
+        if (preg_match('~^[a-z]+/[a-z0-9.+-]+$~', $mime) !== 1) {
+            throw new InvalidArgumentException("not a media type: {$mime}");
+        }
+
+        $intake = $this->intake($content, null);
+        try {
+            return $this->keep($path, $intake, $mime, $name, $ownerPersonId, $createdBy);
+        } finally {
+            fclose($intake['stream']);
+        }
+    }
+
+    /** The whole plain content. For big files prefer chunks() or serve(). */
+    public function read(StoredFile $file): string
+    {
+        return implode('', iterator_to_array($this->chunks($file), false));
+    }
+
+    /**
+     * The plain content, chunk by chunk (decrypted for envelope files).
+     *
+     * @return Generator<int, string>
+     *
+     * @throws FileUnavailable deleted (at once), or changed or damaged (while reading)
+     */
+    public function chunks(StoredFile $file): Generator
+    {
+        if ($file->isDeleted()) {
+            throw FileUnavailable::deleted($file->id);
+        }
+
+        return $this->readChunks($file);
+    }
+
+    /** The name the person gave the file, or null. Shown to them; never logged (spec/03 section 8.6). */
+    public function originalName(StoredFile $file): ?string
+    {
+        return $file->original_name_enc;
+    }
+
+    /**
+     * Live files with the same content (Q: duplicate upload check), oldest first.
+     *
+     * @return Collection<int, StoredFile>
+     */
+    public function duplicates(string $sha256, ?Bucket $bucket = null, ?string $ownerPersonId = null): Collection
+    {
+        if (preg_match('/^[0-9a-f]{64}$/', $sha256) !== 1) {
+            throw new InvalidArgumentException('sha256 must be 64 lowercase hex characters');
+        }
+
+        return StoredFile::query()
+            ->whereRaw("sha256 = decode(?, 'hex')", [$sha256])
+            ->whereNull('deleted_at')
+            ->when($bucket !== null, fn ($query) => $query->where('bucket', $bucket?->value))
+            ->when($ownerPersonId !== null, fn ($query) => $query->where('owner_person_id', $ownerPersonId))
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->get();
+    }
+
+    /**
+     * A short-lived signed link to a route of the calling module. That route must take a {file} parameter and
+     * answer with serve(). Issue it only after the module's Policy check (and access log where the module needs one).
+     *
+     * @param  array<string, mixed>  $parameters  the route's other parameters
+     */
+    public function link(StoredFile $file, string $routeName, array $parameters = []): string
+    {
+        if ($file->isDeleted()) {
+            throw FileUnavailable::deleted($file->id);
+        }
+
+        $expires = $this->clock->now()->addMinutes($this->settings->int('files.url_minutes'));
+
+        return $this->url->temporarySignedRoute($routeName, $expires, ['file' => $file->id] + $parameters);
+    }
+
+    /**
+     * Answers a link made by link(): checks the signature, the expiry (by the Clock), that the link names this file,
+     * that the file still exists, then asks $authorize. Streams the plain content; recordings play inline only.
+     *
+     * @param  Closure(StoredFile): bool  $authorize
+     *
+     * @throws InvalidSignatureException 403: changed, expired or for another file
+     * @throws AuthorizationException 403
+     * @throws NotFoundHttpException 404: the file was deleted
+     */
+    public function serve(Request $request, StoredFile $file, Closure $authorize): StreamedResponse
+    {
+        $expires = $request->query('expires');
+        $named = $request->route('file');
+        $namedId = $named instanceof StoredFile ? $named->id : $named;
+
+        if (! $this->url->hasCorrectSignature($request)
+            || ! is_string($expires) || ! ctype_digit($expires)
+            || $this->clock->now()->getTimestamp() > (int) $expires
+            || $namedId !== $file->id) {
+            throw new InvalidSignatureException;
+        }
+        if ($file->isDeleted()) {
+            throw new NotFoundHttpException;
+        }
+        if ($authorize($file) !== true) {
+            throw new AuthorizationException;
+        }
+
+        $chunks = $this->chunks($file);
+
+        return new StreamedResponse(function () use ($chunks): void {
+            foreach ($chunks as $chunk) {
+                echo $chunk;
+            }
+        }, 200, [
+            'Content-Type' => $file->mime,
+            'Content-Length' => (string) $file->size_bytes,
+            'Content-Disposition' => $this->disposition($file),
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+            // A served PDF or image can never run script in our origin.
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
+    }
+
+    /**
+     * Removes the object and marks the row deleted (the row stays: records point at it). Doing it twice is a no-op.
+     * The object is removed inside the transaction, so a storage failure leaves the row live and readable.
+     */
+    public function delete(StoredFile $file, ?string $reason = null): void
+    {
+        $deletedAt = DB::transaction(function () use ($file, $reason) {
+            $row = StoredFile::query()->whereKey($file->id)->lockForUpdate()->firstOrFail();
+            if ($row->isDeleted()) {
+                return $row->deleted_at;
+            }
+
+            $row->deleted_at = $this->clock->now();
+            $row->save();
+            $this->audit->audit('file.deleted', $row, ['deleted_at' => null], ['deleted_at' => $row->deleted_at], $reason);
+            $this->disk($row->bucket)->delete($row->object_key);
+
+            return $row->deleted_at;
+        });
+
+        $file->deleted_at = $deletedAt;
+        $file->syncOriginalAttribute('deleted_at');
+    }
+
+    /**
+     * Copies the content to a private temp stream while counting, hashing and keeping the first bytes.
+     * Stops as soon as the size limit is passed, so an oversize upload is never read to the end.
+     *
+     * @param  mixed  $content  UploadedFile, string or readable stream
+     * @return array{stream: resource, size: int, sha256: string, head: string}
+     */
+    private function intake(mixed $content, ?int $maxMb): array
+    {
+        [$source, $owned] = match (true) {
+            $content instanceof UploadedFile => [$this->open($content), true],
+            is_string($content) => [$this->memory($content), true],
+            is_resource($content) => [$content, false],
+            default => throw new InvalidArgumentException('file content must be an UploadedFile, a string or a stream'),
+        };
+
+        $copy = fopen('php://temp/maxmemory:'.self::MEMORY_BYTES, 'w+b');
+        if ($copy === false) {
+            throw new RuntimeException('could not open a temp stream');
+        }
+        $hash = hash_init('sha256');
+        $size = 0;
+        $head = '';
+
+        try {
+            while (! feof($source)) {
+                $read = fread($source, self::CHUNK);
+                if ($read === false || $read === '') {
+                    break;
+                }
+                $size += strlen($read);
+                if ($maxMb !== null && $size > $maxMb * self::MB) {
+                    throw FileRefused::size($maxMb);
+                }
+                hash_update($hash, $read);
+                if (strlen($head) < ContentType::HEAD_BYTES) {
+                    $head .= substr($read, 0, ContentType::HEAD_BYTES - strlen($head));
+                }
+                if (fwrite($copy, $read) !== strlen($read)) {
+                    throw new RuntimeException('writing a temp stream failed');
+                }
+            }
+        } catch (Throwable $e) {
+            fclose($copy);
+            throw $e;
+        } finally {
+            if ($owned) {
+                fclose($source);
+            }
+        }
+
+        rewind($copy);
+
+        return ['stream' => $copy, 'size' => $size, 'sha256' => hash_final($hash), 'head' => $head];
+    }
+
+    /**
+     * Writes the object, then the row and its audit entry in one transaction. If the row fails, the object goes.
+     *
+     * @param  array{stream: resource, size: int, sha256: string, head: string}  $intake
+     */
+    private function keep(
+        ObjectPath $path,
+        array $intake,
+        string $mime,
+        ?string $originalName,
+        ?string $ownerPersonId,
+        ?string $uploadedBy,
+    ): StoredFile {
+        $now = $this->clock->now();
+        $id = strtolower((string) Str::uuid7($now));
+        $key = $path->key($id, $now);
+        $encryption = $path->bucket->encryption();
+        $owner = $this->owner($path, $ownerPersonId);
+
+        $body = $intake['stream'];
+        $sealed = null;
+        $wrapped = null;
+        if ($encryption === Encryption::Envelope) {
+            $dataKey = EnvelopeCipher::newKey();
+            $wrapped = $this->encrypter->encryptString(base64_encode($dataKey));
+            $sealed = fopen('php://temp/maxmemory:'.self::MEMORY_BYTES, 'w+b');
+            if ($sealed === false) {
+                throw new RuntimeException('could not open a temp stream');
+            }
+            rewind($body);
+            EnvelopeCipher::encrypt($body, $sealed, $dataKey, $id);
+            sodium_memzero($dataKey);
+            $body = $sealed;
+        }
+
+        $disk = $this->disk($path->bucket);
+        try {
+            rewind($body);
+            $disk->writeStream($key, $body, [
+                'ContentType' => $encryption === Encryption::Envelope ? 'application/octet-stream' : $mime,
+            ]);
+        } finally {
+            if ($sealed !== null) {
+                fclose($sealed);
+            }
+        }
+
+        try {
+            return DB::transaction(function () use ($id, $path, $key, $mime, $intake, $encryption, $wrapped, $originalName, $owner, $uploadedBy): StoredFile {
+                $file = new StoredFile;
+                $file->id = $id;
+                $file->bucket = $path->bucket;
+                $file->object_key = $key;
+                $file->mime = $mime;
+                $file->size_bytes = $intake['size'];
+                $file->sha256 = $intake['sha256'];
+                $file->encryption = $encryption;
+                $file->wrapped_data_key = $wrapped;
+                $file->original_name_enc = $originalName;
+                $file->owner_person_id = $owner;
+                $file->uploaded_by = $uploadedBy;
+                $file->save();
+
+                $this->audit->audit('file.stored', $file, after: [
+                    'bucket' => $path->bucket->value,
+                    'object_key' => $key,
+                    'mime' => $mime,
+                    'size_bytes' => $intake['size'],
+                    'sha256' => $intake['sha256'],
+                    'encryption' => $encryption->value,
+                    'owner_person_id' => $owner,
+                    'uploaded_by' => $uploadedBy,
+                    'original_name' => $originalName,
+                ]);
+
+                return $file;
+            });
+        } catch (Throwable $e) {
+            // A failed clean-up is reported, never allowed to hide the real error.
+            rescue(fn () => $disk->delete($key));
+            throw $e;
+        }
+    }
+
+    /** @return Generator<int, string> */
+    private function readChunks(StoredFile $file): Generator
+    {
+        try {
+            $stream = $this->disk($file->bucket)->readStream($file->object_key);
+        } catch (FilesystemException) {
+            $stream = null;
+        }
+        if (! is_resource($stream)) {
+            throw FileUnavailable::damaged($file->id, 'object missing from storage');
+        }
+
+        try {
+            if ($file->encryption === Encryption::Envelope) {
+                $dataKey = $this->unwrap($file);
+                try {
+                    yield from EnvelopeCipher::decrypt($stream, $dataKey, $file->id);
+                } finally {
+                    sodium_memzero($dataKey);
+                }
+
+                return;
+            }
+
+            while (! feof($stream)) {
+                $read = fread($stream, self::CHUNK);
+                if ($read === false || $read === '') {
+                    break;
+                }
+                yield $read;
+            }
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    private function unwrap(StoredFile $file): string
+    {
+        $wrapped = $file->wrapped_data_key ?? throw FileUnavailable::damaged($file->id, 'no data key');
+        $key = base64_decode($this->encrypter->decryptString($wrapped), true);
+
+        return is_string($key) && strlen($key) === SODIUM_CRYPTO_SECRETSTREAM_XCHACHA20POLY1305_KEYBYTES
+            ? $key
+            : throw FileUnavailable::damaged($file->id, 'data key has the wrong shape');
+    }
+
+    private function owner(ObjectPath $path, ?string $ownerPersonId): ?string
+    {
+        $ownerPersonId = $ownerPersonId === null ? null : strtolower($ownerPersonId);
+        if ($path->ownerPersonId !== null && $ownerPersonId !== null && $ownerPersonId !== $path->ownerPersonId) {
+            throw new InvalidArgumentException('owner person differs from the person in the object path');
+        }
+
+        return $path->ownerPersonId ?? $ownerPersonId;
+    }
+
+    private function disposition(StoredFile $file): string
+    {
+        if ($file->bucket->isStreamOnly()) {
+            return 'inline';
+        }
+
+        $name = str_replace(['/', '\\'], '_', $this->originalName($file) ?? 'file-'.$file->id);
+        $fallback = preg_replace('/[^A-Za-z0-9 ._-]/', '_', Str::ascii($name));
+
+        return HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, $name, is_string($fallback) ? $fallback : 'file');
+    }
+
+    private function disk(Bucket $bucket): Filesystem
+    {
+        if (! isset($this->disks[$bucket->value])) {
+            $base = config('filesystems.disks.'.config('core.files.disk'));
+            if (! is_array($base)) {
+                throw new LogicException('core.files.disk does not name a configured disk');
+            }
+            $this->disks[$bucket->value] = $this->storage->build(
+                ['bucket' => $bucket->s3Name(), 'throw' => true, 'report' => false] + $base,
+            );
+        }
+
+        return $this->disks[$bucket->value];
+    }
+
+    /** @return resource */
+    private function open(UploadedFile $file)
+    {
+        $path = $file->getRealPath();
+        $stream = $path === false ? false : fopen($path, 'rb');
+
+        return $stream !== false ? $stream : throw new RuntimeException('could not read the uploaded file');
+    }
+
+    /** @return resource */
+    private function memory(string $content)
+    {
+        $stream = fopen('php://temp/maxmemory:'.self::MEMORY_BYTES, 'w+b');
+        if ($stream === false || fwrite($stream, $content) !== strlen($content)) {
+            throw new RuntimeException('could not buffer the file content');
+        }
+        rewind($stream);
+
+        return $stream;
+    }
+}

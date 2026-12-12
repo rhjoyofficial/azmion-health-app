@@ -15,7 +15,16 @@ use App\Core\Auth\Defaults\NoConsultAccess;
 use App\Core\Auth\Defaults\NoEmergencyAccess;
 use App\Core\Auth\Defaults\NoShares;
 use App\Core\Database\PartitionsCommand;
+use App\Core\Files\FileStore;
+use App\Core\Notify\ChannelRegistry;
+use App\Core\Notify\Channels\InAppChannel;
+use App\Core\Notify\Channels\LogChannel;
+use App\Core\Notify\Notifier;
+use App\Core\Notify\NotifyChannel;
 use App\Core\RuleSets\RuleSetService;
+use App\Core\Sample\SampleMode;
+use App\Core\Sample\SampleResetCommand;
+use App\Core\Sample\SampleSeedCommand;
 use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
 use App\Core\Settings\Checks\UploadTargetBelowOriginal;
 use App\Core\Settings\SettingsService;
@@ -51,6 +60,23 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singletonIf(ConsultAccessResolver::class, NoConsultAccess::class);
         $this->app->singletonIf(ShareResolver::class, NoShares::class);
         $this->app->singletonIf(EmergencyAccessResolver::class, NoEmergencyAccess::class);
+
+        // Notify: in_app is the row itself; push, SMS and email go to the log (and Mail) until their providers' WPs
+        // rebind ChannelRegistry. Notifier is scoped because it reads settings through the scoped SettingsService.
+        $this->app->singleton(ChannelRegistry::class, fn ($app): ChannelRegistry => new ChannelRegistry([
+            NotifyChannel::InApp->value => $app->make(InAppChannel::class),
+            NotifyChannel::Push->value => $app->make(LogChannel::class),
+            NotifyChannel::Sms->value => $app->make(LogChannel::class),
+            NotifyChannel::Email->value => $app->make(LogChannel::class),
+        ]));
+        $this->app->scoped(Notifier::class);
+
+        // FileStore: scoped like the SettingsService it reads; keeps one S3 client per bucket for the request or job.
+        $this->app->scoped(FileStore::class);
+
+        // SampleMode: scoped like the SettingsService it reads. Modules add their sample data (WP-05 onward) with
+        // $this->app->tag([...], SampleMode::DATA); sample:seed and sample:reset run them.
+        $this->app->scoped(SampleMode::class);
     }
 
     public function boot(): void
@@ -58,6 +84,11 @@ final class CoreServiceProvider extends ServiceProvider
         // Audit + Partitions commands
         if ($this->app->runningInConsole()) {
             $this->commands([VerifyAuditSeals::class, PartitionsCommand::class]);
+        }
+
+        // SampleMode commands (artisan only, never HTTP: RT-07)
+        if ($this->app->runningInConsole()) {
+            $this->commands([SampleSeedCommand::class, SampleResetCommand::class]);
         }
         //
     }

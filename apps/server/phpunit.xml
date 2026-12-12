@@ -32,6 +32,16 @@
         <env name="HEALTH_TOKEN" value=""/>
         <env name="AUDIT_HMAC_KEY" value="test-only-audit-hmac-key-not-a-secret"/>
         <env name="HEALTH_LIMITER_STORE" value="array"/>
+        <!-- FileStore tests write to the test buckets only (scripts/setup-local.ps1 creates them). -->
+        <env name="FILES_BUCKET_VAULT" value="biohealth-test-vault"/>
+        <env name="FILES_BUCKET_CLINICAL_DOCS" value="biohealth-test-clinical-docs"/>
+        <env name="FILES_BUCKET_RECORDINGS" value="biohealth-test-recordings"/>
+        <env name="FILES_BUCKET_REPLAY_CACHE" value="biohealth-test-replay-cache"/>
+        <env name="FILES_BUCKET_STAGING" value="biohealth-test-staging"/>
+        <env name="FILES_BUCKET_EXPORTS" value="biohealth-test-exports"/>
+        <env name="FILES_BUCKET_PUBLIC_MEDIA" value="biohealth-test-public-media"/>
+        <env name="FILES_BUCKET_BACKUPS" value="biohealth-test-backups"/>
+        <env name="FILES_BUCKET_HEALTH_VIDEOS" value="biohealth-test-health-videos"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

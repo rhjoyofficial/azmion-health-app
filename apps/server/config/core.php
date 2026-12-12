@@ -26,7 +26,7 @@ return [
         'tables' => [
             'audit_logs' => 'occurred_at',
             'access_logs' => 'occurred_at',
-            // 'notifications' => 'created_at',
+            'notifications' => 'created_at',
         ],
     ],
 
@@ -42,9 +42,17 @@ return [
         'cache_seconds' => 300,
     ],
 
-    // Idempotency-Key fallback before the setting api.idempotency_hours exists.
+    // Idempotency-Key: fallback before the setting api.idempotency_hours exists, and how long a running request
+    // holds its key. The hold must outlast the longest request (web server timeout); after it, a retry may take over.
     'idempotency' => [
         'fallback_hours' => 24,
+        'lock_seconds' => 120,
+    ],
+
+    // Sample data (sample:seed / sample:reset): the version written to sample_data_runs.seed_version.
+    // Bump it whenever the seed content changes (WP-05 sets the first real one).
+    'sample' => [
+        'seed_version' => 'none',
     ],
 
     // Files: our bucket names (spec/02 files.bucket) mapped to the S3 bucket that holds them.
@@ -59,6 +67,7 @@ return [
             'exports' => env('FILES_BUCKET_EXPORTS', 'biohealth-exports'),
             'public-media' => env('FILES_BUCKET_PUBLIC_MEDIA', 'biohealth-public-media'),
             'backups' => env('FILES_BUCKET_BACKUPS', 'biohealth-backups'),
+            'health-videos' => env('FILES_BUCKET_HEALTH_VIDEOS', 'biohealth-health-videos'),
         ],
     ],
 

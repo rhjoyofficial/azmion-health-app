@@ -17,7 +17,7 @@ final class CoreSeeder extends Seeder
         $this->call([
             Core\SettingDefinitionSeeder::class,
             Core\ChartOfAccountsSeeder::class,
-            // Core\NotificationTemplateSeeder::class,
+            Core\NotificationTemplateSeeder::class,
         ]);
     }
 }
