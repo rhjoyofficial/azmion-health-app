@@ -182,12 +182,19 @@ function pdfXrefStreamObject(int $number, array $table, string $extraDict = ''):
     return pdfStreamObject($number, "/Type /XRef /Size {$size} /Index [{$index}] /W [1 4 2]{$extraDict}", $raw);
 }
 
-/** A file whose only xref is a compressed xref stream of $rows free (all zero) rows of $width bytes. */
+/**
+ * A file whose only xref is a compressed xref stream of $rows rows of $width bytes: all free, except that 7-byte
+ * rows list the catalog (object 1, at offset 9) so /Root resolves.
+ */
 function pdfFreeRowsXref(string $dict, int $rows, int $width): string
 {
     $body = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n";
     $at = strlen($body);
-    $body .= pdfStreamObject(6, "/Type /XRef {$dict} /Filter /FlateDecode", (string) gzcompress(str_repeat("\0", $width * $rows)));
+    $data = str_repeat("\0", $width * $rows);
+    if ($width === 7 && $rows > 1) {
+        $data = substr_replace($data, "\x01".pack('N', 9)."\0\0", 7, 7);
+    }
+    $body .= pdfStreamObject(6, "/Type /XRef {$dict} /Root 1 0 R /Filter /FlateDecode", (string) gzcompress($data));
 
     return $body."startxref\n{$at}\n%%EOF\n";
 }
@@ -443,7 +450,7 @@ it('ignores the unused fields of free xref entries, as some writers put 65536 th
 it('refuses a stream that claims to be both an xref stream and an object stream', function (string $extra): void {
     $body = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n";
     $at = strlen($body);
-    $body .= pdfXrefStreamObject(6, [1 => [1, 9, 0], 6 => [1, $at, 0]], $extra);
+    $body .= pdfXrefStreamObject(6, [1 => [1, 9, 0], 6 => [1, $at, 0]], " /Root 1 0 R{$extra}");
 
     expect(pdfCheck($body."startxref\n{$at}\n%%EOF\n"))->toBe('pdf_unreadable')
         ->and(pdfCheck(str_replace($extra, '', $body)."startxref\n{$at}\n%%EOF\n"))->toBeNull();
@@ -487,8 +494,8 @@ it('caps xref stream work before decoding its rows', function (string $dict, int
 
 it('counts xref stream rows against the shared token budget', function (): void {
     $rows = 600_000;
-    $xref = fn (int $at): string => pdfStreamObject(6, "/Type /XRef /Size {$rows} /W [1 4 2] /Filter /FlateDecode",
-        (string) gzcompress(str_repeat("\0", 7 * $rows)));
+    $xref = fn (int $at): string => pdfStreamObject(6, "/Type /XRef /Size {$rows} /W [1 4 2] /Root 1 0 R /Filter /FlateDecode",
+        (string) gzcompress("\0\0\0\0\0\0\0\x01".pack('N', 9)."\0\0".str_repeat("\0", 7 * ($rows - 2))));
     $file = function (string $filler) use ($xref): string {
         $body = "%PDF-1.7\n1 0 obj\n<< /Type /Catalog >>\nendobj\n".$filler;
         $at = strlen($body);
@@ -609,6 +616,81 @@ it('refuses xref stream entries that do not land where they claim', function (ar
 
 it('refuses an xref stream predictor it does not decode', function (): void {
     expect(pdfCheck(pdfWithXrefStream(predictor: 2)))->toBe('pdf_unreadable');
+});
+
+/** A link annotation whose /URI is $uri, written as given (a literal or hex string). */
+function pdfLink(string $uri): string
+{
+    return pdfWith("3 0 obj\n<< /Type /Annot /Subtype /Link /A << /S /URI /URI {$uri} >> >>\nendobj\n");
+}
+
+it('refuses a link to a script, a data URL or a local file, however the string is written', function (string $uri): void {
+    expect(pdfCheck(pdfLink($uri)))->toBe('active_content');
+})->with([
+    'javascript' => ['(javascript:app.alert(1))'],
+    'upper case after spaces' => ['(  JavaScript:alert(1))'],
+    'control character first' => ["(\x01javascript:alert(1))"],
+    'tab escape inside the scheme' => ['(java\\tscript:alert(1))'],
+    'line continuation inside the scheme' => ["(java\\\nscript:alert(1))"],
+    'octal escapes' => ['(\\152\\141vascript:alert(1))'],
+    'hex string' => ['<'.bin2hex('javascript:alert(1)').'>'],
+    'hex string with spaces and an odd end' => ['<6A 61 76 61 73 63 72 69 70 74 3A 3>'],
+    'utf-16 with a byte order mark' => ['<FEFF'.bin2hex((string) mb_convert_encoding('javascript:alert(1)', 'UTF-16BE', 'UTF-8')).'>'],
+    'vbscript' => ['(vbscript:msgbox)'],
+    'data url' => ['(data:text/html;base64,PHNjcmlwdD4=)'],
+    'local file' => ['(file:///C:/Windows/System32/cmd.exe)'],
+]);
+
+it('finds a script link inside a compressed object stream too', function (): void {
+    $objects = '5 0 << /S /URI /URI (javascript:alert(1)) >>';
+
+    expect(pdfCheck(pdfWith(pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode', (string) gzcompress($objects)))))
+        ->toBe('active_content');
+});
+
+it('keeps web, mail and phone links', function (string $uri): void {
+    expect(pdfCheck(pdfLink($uri)))->toBeNull();
+})->with([
+    'https' => ['(https://lab.example/report?id=7)'],
+    'http with "javascript:" later on' => ['(http://lab.example/javascript:help)'],
+    'mailto' => ['(mailto:lab@example.com)'],
+    'tel' => ['<'.bin2hex('tel:+8801700000000').'>'],
+]);
+
+it('refuses a link whose address is given by reference: it can not be checked', function (): void {
+    expect(pdfCheck(pdfLink('7 0 R')))->toBe('pdf_unreadable');
+});
+
+it('refuses a trailer whose /Root does not resolve to an object this check read', function (Closure $pdf): void {
+    expect(pdfCheck($pdf()))->toBe('pdf_unreadable');
+})->with([
+    // The catalog hides in image data; the xref lists object 9 as free, so a reader rebuilds and finds it.
+    'root free, catalog hidden in an image' => [fn () => str_replace(['/Root 1 0 R', "trailer\n"], ['/Root 9 0 R', "9 1\n0000000000 00001 f \ntrailer\n"], pdfWith(
+        pdfStreamObject(4, '/Type /XObject /Subtype /Image /Width 1 /Height 1',
+            "9 0 obj\n<< /Type /Catalog /OpenAction << /S /JavaScript /JS (app.alert(1)) >> >>\nendobj\n"),
+    ))],
+    'root not in the xref' => [fn () => str_replace('/Root 1 0 R', '/Root 9 0 R', pdfWith())],
+    'root with another generation' => [fn () => str_replace('/Root 1 0 R', '/Root 1 1 R', pdfWith())],
+    'no root' => [fn () => str_replace(' /Root 1 0 R', '', pdfWith())],
+    'root not a reference' => [fn () => str_replace('/Root 1 0 R', '/Root << /Type /Catalog >>', pdfWith())],
+    'info not in the xref' => [fn () => pdfBuild([], trailerExtra: ' /Info 8 0 R')],
+    'another reference that does not resolve' => [fn () => pdfBuild([], trailerExtra: ' /Extra 8 0 R')],
+    'xref stream root not listed' => [fn () => str_replace('/Root 1 0 R', '/Root 3 0 R', pdfWithXrefStream())],
+]);
+
+it('checks the /Root of every trailer along /Prev, not only the newest', function (): void {
+    $first = str_replace('/Root 1 0 R', '/Root 9 0 R', pdfWith("3 0 obj\n<< /A 1 >>\nendobj\n"));
+    $object = "7 0 obj\n<< /B 2 >>\nendobj\n";
+    $update = $first.$object.pdfXrefSection([7 => strlen($first)], strlen($first) + strlen($object),
+        ' /Prev '.((int) strpos($first, "\nxref\n") + 1));
+
+    expect(pdfCheck($update))->toBe('pdf_unreadable')
+        ->and(pdfCheck(str_replace('/Root 9 0 R', '/Root 1 0 R', $update)))->toBeNull();
+});
+
+it('accepts a /Root and /Info that resolve, also through an object stream', function (): void {
+    expect(pdfCheck(pdfBuild(["3 0 obj\n<< /Title (Lab) >>\nendobj\n"], trailerExtra: ' /Info 3 0 R')))->toBeNull()
+        ->and(pdfCheck(str_replace('/Root 1 0 R', '/Root 5 0 R', pdfWithXrefStream())))->toBeNull();
 });
 
 it('returns a FileRefused the store can throw', function (): void {
