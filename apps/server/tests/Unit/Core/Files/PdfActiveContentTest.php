@@ -385,6 +385,9 @@ it('refuses an encrypted PDF as pdf_encrypted, found before any stream is inflat
     'encrypted stream before the trailer' => [pdfBuild([pdfStreamObject(4, '/Filter /FlateDecode', random_bytes(300))], trailerExtra: ' /Encrypt 3 0 R')],
     // Honest writers never escape it; the full pass still finds the name.
     'escaped name in the trailer' => [pdfBuild([], trailerExtra: ' /Encr#79pt 3 0 R')],
+    // Encrypted link text is unreadable bytes: the encryption is still what the person is told.
+    'encrypted link text' => [pdfBuild(["3 0 obj\n<< /S /URI /URI <9A3F0C11> >>\nendobj\n"], trailerExtra: ' /Encrypt 3 0 R')],
+    'link by reference' => [pdfBuild(["3 0 obj\n<< /S /URI /URI 7 0 R >>\nendobj\n"], trailerExtra: ' /Encrypt 3 0 R')],
     'active names and encryption: encryption is told first' => [pdfBuild(["3 0 obj\n<< /S /JavaScript /JS (x) >>\nendobj\n"], trailerExtra: ' /Encrypt 3 0 R')],
 ]);
 
@@ -457,8 +460,10 @@ it('refuses a stream that claims to be both an xref stream and an object stream'
 })->with([' /First 4', ' /N 1']);
 
 it('resolves the object stream of a compressed entry the way a reader does: newest section first', function (): void {
-    // The newest section lists object 4 at its real place: an older claim that 4 is compressed is overridden.
-    expect(pdfCheck(pdfObjectStreamUpdate(older: [2, 4, 0])))->toBeNull()
+    // The newest section lists object 4 at its real place: an older entry saying 4 is free is overridden.
+    expect(pdfCheck(pdfObjectStreamUpdate(older: [0, 0, 0])))->toBeNull()
+        // Every compressed entry is checked, superseded or not: object 4 is not in object stream 4's header.
+        ->and(pdfCheck(pdfObjectStreamUpdate(older: [2, 4, 0])))->toBe('pdf_unreadable')
         // The newest section says object 4 is itself compressed: no object stream holds object 5.
         ->and(pdfCheck(pdfObjectStreamUpdate(newest: [2, 4, 0])))->toBe('pdf_unreadable')
         // The newest section says object 4 is free.
@@ -657,9 +662,77 @@ it('keeps web, mail and phone links', function (string $uri): void {
     'tel' => ['<'.bin2hex('tel:+8801700000000').'>'],
 ]);
 
-it('refuses a link whose address is given by reference: it can not be checked', function (): void {
-    expect(pdfCheck(pdfLink('7 0 R')))->toBe('pdf_unreadable');
+it('refuses a link padded so the scheme sits past a decoding limit', function (string $uri): void {
+    expect(pdfCheck(pdfLink($uri)))->toBe('active_content');
+})->with([
+    'hex string after 8200 spaces' => ['<'.str_repeat(' ', 8200).bin2hex('javascript:alert(1)').'>'],
+    'literal after 2100 line joins' => ['('.str_repeat("\\\n", 2100).'javascript:alert(1))'],
+    'literal after 4100 spaces' => ['('.str_repeat(' ', 4100).'javascript:alert(1))'],
+]);
+
+it('reads link text in UTF-16BE, UTF-16LE and UTF-8 with a byte order mark', function (string $uri): void {
+    expect(pdfCheck(pdfLink($uri)))->toBe('active_content');
+})->with([
+    'utf-16le' => ['<FFFE'.bin2hex((string) mb_convert_encoding('javascript:alert(1)', 'UTF-16LE', 'UTF-8')).'>'],
+    'utf-8 bom' => ['<EFBBBF'.bin2hex('javascript:alert(1)').'>'],
+    'utf-16be after spaces' => ['<FEFF'.bin2hex((string) mb_convert_encoding('  javascript:alert(1)', 'UTF-16BE', 'UTF-8')).'>'],
+]);
+
+it('allows only web, mail and phone links: any other scheme or a bare path is refused', function (string $uri): void {
+    expect(pdfCheck(pdfLink($uri)))->toBe('active_content');
+})->with([
+    'ftp' => ['(ftp://files.example/x.exe)'],
+    'smb' => ['(smb://server/share)'],
+    'relative path' => ['(report/page2.html)'],
+    'network path' => ['(//evil.example/x)'],
+    'windows share' => ['(\\\\\\\\server\\\\share)'],
+    'empty' => ['()'],
+    'http written with a non-breaking space first' => ['<FEFF00A0'.bin2hex((string) mb_convert_encoding('http://x', 'UTF-16BE', 'UTF-8')).'>'],
+]);
+
+it('keeps web links however their text is written', function (string $uri): void {
+    expect(pdfCheck(pdfLink($uri)))->toBeNull();
+})->with([
+    'upper case after spaces' => ['(  HTTPS://Lab.Example/R)'],
+    'utf-16be' => ['<FEFF'.bin2hex((string) mb_convert_encoding('https://lab.example/', 'UTF-16BE', 'UTF-8')).'>'],
+    'utf-16le' => ['<FFFE'.bin2hex((string) mb_convert_encoding('mailto:lab@example.com', 'UTF-16LE', 'UTF-8')).'>'],
+    'line join in the middle' => ["(https://lab.\\\nexample/)"],
+]);
+
+it('refuses a link text over 64 KB: it can not be checked', function (): void {
+    expect(pdfCheck(pdfLink('(https://lab.example/'.str_repeat('a', 70_000).')')))->toBe('pdf_unreadable');
 });
+
+it('refuses a link address that is not a text string', function (string $value): void {
+    expect(pdfCheck(pdfLink($value)))->toBe('pdf_unreadable');
+})->with([
+    'reference' => ['7 0 R'],
+    'number' => ['5'],
+    'signed number' => ['-5'],
+    'name' => ['/javascript:alert'],
+    'array' => ['[(javascript:alert(1))]'],
+    'null' => ['null'],
+    // A dictionary under /URI is allowed: it is how the catalog's URI dictionary looks; its /Base is checked.
+]);
+
+it('tells /URI as a key from /URI as the action type, in any order', function (string $dict): void {
+    expect(pdfCheck(pdfWith("3 0 obj\n<< /Type /Annot /A {$dict} >>\nendobj\n")))->toBeNull();
+})->with([
+    'type first' => ['<< /S /URI /URI (https://lab.example/) >>'],
+    'type last' => ['<< /URI (https://lab.example/) /S /URI >>'],
+    'type between' => ['<< /Type /Action /S /URI /Next 9 0 R /URI (https://lab.example/) >>'],
+    'reference before the address' => ['<< /S /URI /Next 9 0 R /URI <'.bin2hex('https://lab.example/').'> >>'],
+]);
+
+it('checks the URI dictionary base of the catalog the same way', function (string $base, ?string $reason): void {
+    expect(pdfCheck(pdfWith("3 0 obj\n<< /URI << /Base {$base} >> >>\nendobj\n")))->toBe($reason);
+})->with([
+    'web base' => ['(https://lab.example/)', null],
+    'script base' => ['(javascript:alert(1))', 'active_content'],
+    'relative base' => ['(reports/)', 'active_content'],
+    'number' => ['5', 'pdf_unreadable'],
+    'dictionary' => ['<< >>', 'pdf_unreadable'],
+]);
 
 it('refuses a trailer whose /Root does not resolve to an object this check read', function (Closure $pdf): void {
     expect(pdfCheck($pdf()))->toBe('pdf_unreadable');
@@ -676,6 +749,28 @@ it('refuses a trailer whose /Root does not resolve to an object this check read'
     'info not in the xref' => [fn () => pdfBuild([], trailerExtra: ' /Info 8 0 R')],
     'another reference that does not resolve' => [fn () => pdfBuild([], trailerExtra: ' /Extra 8 0 R')],
     'xref stream root not listed' => [fn () => str_replace('/Root 1 0 R', '/Root 3 0 R', pdfWithXrefStream())],
+]);
+
+it('requires a compressed object to be listed in the header of the object stream the xref names', function (array $rows, string $root): void {
+    $other = pdfStreamObject(7, '/Type /ObjStm /N 1 /First 4', '8 0 << /A 1 >>');
+    $pdf = str_replace('/Root 1 0 R', $root, pdfWithXrefStream($rows, extra: [7 => $other]));
+
+    expect(pdfCheck(pdfWithXrefStream(extra: [7 => $other])))->toBeNull()
+        ->and(pdfCheck($pdf))->toBe('pdf_unreadable');
+})->with([
+    // Verifier: /Root names object 5 "in" stream 7, which holds only object 8; the real catalog hides in image data.
+    'root in a stream that does not hold it' => [[5 => [2, 7, 0]], '/Root 5 0 R'],
+    'any entry in a stream that does not hold it' => [[5 => [2, 7, 0]], '/Root 1 0 R'],
+    'right stream, wrong index' => [[5 => [2, 4, 1]], '/Root 1 0 R'],
+]);
+
+it('refuses an object stream whose header does not list its N objects', function (string $content): void {
+    expect(pdfCheck(pdfWithXrefStream(extra: [7 => pdfStreamObject(7, '/Type /ObjStm /N 2 /First 8', $content)])))
+        ->toBe('pdf_unreadable');
+})->with([
+    'one pair for N 2' => ['8 0     << /A 1 >>'],
+    'not numbers' => ['8 0 x y << /A 1 >>'],
+    'the same object twice' => ['8 0 8 9 << /A 1 >> 2'],
 ]);
 
 it('checks the /Root of every trailer along /Prev, not only the newest', function (): void {
