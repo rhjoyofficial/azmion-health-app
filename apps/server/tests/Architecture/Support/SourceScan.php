@@ -59,19 +59,9 @@ final class SourceScan
             $tokens = self::tokens($path);
             $imported = self::imports($tokens)['function'];
             foreach ($tokens as $i => $token) {
-                if (! is_array($token) || ! in_array($token[0], [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
-                    continue;
+                if (is_array($token) && self::isFunctionCall($tokens, $i, $imported, $functions)) {
+                    $found[] = self::where($path, $token[2])." {$token[1]}()";
                 }
-                $written = ltrim($token[1], '\\');
-                $name = strtolower(self::shortName($imported[strtolower($written)] ?? $written));
-                if (! in_array($name, $functions, true) || self::next($tokens, $i) !== '(') {
-                    continue;
-                }
-                $before = self::previous($tokens, $i);
-                if (in_array($before, [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW, T_CONST], true)) {
-                    continue;
-                }
-                $found[] = self::where($path, $token[2])." {$token[1]}()";
             }
         }
 
@@ -315,6 +305,152 @@ final class SourceScan
         }
 
         return $found;
+    }
+
+    /**
+     * Parsing by format where PHP fills every field the format leaves out from the current time:
+     * `Carbon::createFromFormat('Y-m-d', $s)`, `date_create_from_format($format, $s)`. Allowed only when the
+     * format is a literal holding `!` or `|` (which reset the missing fields to zero instead).
+     *
+     * @param  list<string>  $files
+     * @param  list<string>  $classes  short names
+     * @param  list<string>  $methods  lower case
+     * @param  list<string>  $functions  lower case
+     * @return list<string>
+     */
+    public static function nowFormats(array $files, array $classes, array $methods, array $functions): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            $imports = self::imports($tokens);
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token)) {
+                    continue;
+                }
+                // $call = [index of the called name, label, line] when this token starts a parse by format.
+                $call = null;
+                if ($token[0] === T_DOUBLE_COLON) {
+                    $class = self::previousToken($tokens, $i);
+                    $at = self::nextIndex($tokens, $i);
+                    $method = $at === null ? null : $tokens[$at];
+                    if ($at !== null && $class !== null && is_array($method) && in_array(strtolower($method[1]), $methods, true)
+                        && in_array(self::shortName(self::resolveClass($class[1], $imports['class'])), $classes, true)) {
+                        $call = [$at, "{$class[1]}::{$method[1]}()", $method[2]];
+                    }
+                } elseif (self::isFunctionCall($tokens, $i, $imports['function'], $functions)) {
+                    $call = [$i, "{$token[1]}()", $token[2]];
+                }
+                if ($call === null) {
+                    continue;
+                }
+                $format = self::firstLiteral($tokens, $call[0]);
+                if (! is_string($format) || strpbrk($format, '!|') === false) {
+                    $found[] = self::where($path, $call[2])." {$call[1]}";
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * `call_user_func('now')`, `call_user_func_array('time', [])`: a refused function handed over by its name.
+     *
+     * @param  list<string>  $files
+     * @param  list<string>  $functions  lower case, the refused ones
+     * @return list<string>
+     */
+    public static function callbackCalls(array $files, array $functions): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            $imported = self::imports($tokens)['function'];
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token) || ! self::isFunctionCall($tokens, $i, $imported, ['call_user_func', 'call_user_func_array'])) {
+                    continue;
+                }
+                $callback = self::firstLiteral($tokens, $i);
+                if (is_string($callback) && in_array(strtolower(self::shortName(ltrim($callback, '\\'))), $functions, true)) {
+                    $found[] = self::where($path, $token[2])." {$token[1]}('{$callback}')";
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Float constants: M_PI, M_E and every other M_*, INF, NAN, PHP_FLOAT_*. Class constants (`self::INF`)
+     * and declarations are not counted.
+     *
+     * @param  list<string>  $files
+     * @return list<string>
+     */
+    public static function floatConstants(array $files): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token) || ! in_array($token[0], [T_STRING, T_NAME_FULLY_QUALIFIED], true)
+                    || preg_match('/^(M_[A-Z0-9_]+|INF|NAN|PHP_FLOAT_[A-Z_]+)$/', ltrim($token[1], '\\')) !== 1
+                    || self::next($tokens, $i) === '('
+                    || in_array(self::previous($tokens, $i), [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_CONST, T_FUNCTION], true)) {
+                    continue;
+                }
+                $found[] = self::where($path, $token[2])." {$token[1]}";
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * True when the name at $i calls one of the functions (after `use function` aliases; last part of the name),
+     * not a method, static call, declaration or construction.
+     *
+     * @param  list<array{0:int,1:string,2:int}|string>  $tokens
+     * @param  array<string, string>  $imported
+     * @param  list<string>  $functions  lower case
+     */
+    private static function isFunctionCall(array $tokens, int $i, array $imported, array $functions): bool
+    {
+        $token = $tokens[$i];
+        if (! is_array($token) || ! in_array($token[0], [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
+            return false;
+        }
+        $written = ltrim($token[1], '\\');
+        $name = strtolower(self::shortName($imported[strtolower($written)] ?? $written));
+
+        return in_array($name, $functions, true) && self::next($tokens, $i) === '('
+            && ! in_array(self::previous($tokens, $i), [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON, T_FUNCTION, T_NEW, T_CONST], true);
+    }
+
+    /**
+     * The first argument of the call whose name is at $nameIndex, when it is a plain string literal (without its
+     * quotes); false for any other argument; null for no parentheses or no argument.
+     *
+     * @param  list<array{0:int,1:string,2:int}|string>  $tokens
+     */
+    private static function firstLiteral(array $tokens, int $nameIndex): string|false|null
+    {
+        $open = self::nextIndex($tokens, $nameIndex);
+        if ($open === null || $tokens[$open] !== '(') {
+            return null;
+        }
+        $first = self::nextIndex($tokens, $open);
+        if ($first === null || $tokens[$first] === ')') {
+            return null;
+        }
+        $argument = $tokens[$first];
+        $after = self::nextIndex($tokens, $first);
+        if (! is_array($argument) || $argument[0] !== T_CONSTANT_ENCAPSED_STRING || $after === null || ! in_array($tokens[$after], [',', ')'], true)) {
+            return false;
+        }
+
+        return substr($argument[1], 1, -1);
     }
 
     /** apps/server, found from this file so the scan needs no booted app. */

@@ -49,11 +49,17 @@ test('only the Clock reads the time: no now(), today(), time(), date() or Carbon
     $files = SourceScan::appFiles(skipDirs: ['Core/Time']);
     // Matched after each file's `use` imports, so an alias (`use Carbon\CarbonImmutable as Clk`) is still caught.
     $timeClasses = ['Carbon', 'CarbonImmutable', 'Date', 'DateTime', 'DateTimeImmutable'];
+    // hrtime() stays allowed: it is a monotonic counter, not the time.
+    $timeFunctions = ['now', 'today', 'time', 'date', 'gmdate', 'mktime', 'gmmktime', 'microtime', 'strtotime',
+        'date_create', 'date_create_immutable', 'getdate', 'localtime', 'gettimeofday', 'idate', 'strftime', 'gmstrftime'];
 
-    // One list, so a failure names every door at once. hrtime() stays allowed: it is a monotonic counter, not the time.
+    // One list, so a failure names every door at once.
     expect([
-        ...SourceScan::globalCalls($files, ['now', 'today', 'time', 'date', 'gmdate', 'mktime', 'gmmktime', 'microtime', 'strtotime',
-            'date_create', 'date_create_immutable', 'getdate', 'localtime', 'gettimeofday', 'idate', 'strftime', 'gmstrftime']),
+        ...SourceScan::globalCalls($files, $timeFunctions),
+        // call_user_func('now'): the same functions handed over by name.
+        ...SourceScan::callbackCalls($files, $timeFunctions),
+        // createFromFormat('Y-m-d', $s) fills the missing fields from now; a format with `!` or `|` does not.
+        ...SourceScan::nowFormats($files, $timeClasses, ['createfromformat'], ['date_create_from_format', 'date_create_immutable_from_format']),
         // These always read the clock: createFromDate/createFromTime fill the missing half from now.
         ...SourceScan::staticCalls($files, $timeClasses, ['now', 'today', 'tomorrow', 'yesterday', 'createmidnightdate', 'createfromtime', 'createfromdate']),
         // new DateTime(), new Carbon('now'): the current time by another door.
@@ -71,7 +77,10 @@ test('money code never uses floating point or float rounding', function (): void
     expect($money)->not->toBe([])
         ->and([
             ...SourceScan::floatUse($money),
-            ...SourceScan::globalCalls($money, ['round', 'floor', 'ceil', 'floatval', 'doubleval', 'fdiv', 'fmod', 'fpow', 'sqrt', 'number_format', 'pow']),
+            ...SourceScan::globalCalls($money, ['round', 'floor', 'ceil', 'floatval', 'doubleval', 'settype', 'fdiv', 'fmod', 'fpow', 'sqrt',
+                'number_format', 'pow', 'log', 'log10', 'log1p', 'exp', 'expm1', 'pi']),
+            // M_PI, M_E, INF, NAN, PHP_FLOAT_EPSILON: float constants.
+            ...SourceScan::floatConstants($money),
             // `/` and `**` give a float: money divides with intdiv() only.
             ...SourceScan::divisionUse($money),
             // `$taka * '0.5'`: PHP turns a fractional numeric string into a float.
