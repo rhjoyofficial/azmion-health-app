@@ -1,7 +1,7 @@
 # Verify: WP-03 Schema part 1 (M01 Foundation, M02 Accounts, M03 Doctors, M04 Booking)
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-03.md accepted 12 Dec 2026, 20:43 Dhaka (Joy: "accept plan")
-- Branch checked: `wp/03-schema-part-1` (stacked on `wp/02-core-kit` 5bdbec7) at dad0488 (round 3 failing tests) + the round 3 fix (code; final sha in the PR) · PR: opened after the verifier, base `wp/02-core-kit`
+- Branch checked: `wp/03-schema-part-1` · PR #6 (stacked on `wp/02-core-kit` 5bdbec7) at dad0488 (round 3 failing tests) + the round 3 fix (code; final sha in the PR) · PR: opened after the verifier, base `wp/02-core-kit`
 - Checked on Joy's PC, 12 Dec 2026, evening Dhaka. Departures from the plan: plan-WP-03.md, section "Departures during the build" (26 items + carried notes).
 
 ## Checks run
@@ -15,7 +15,7 @@
 | PHP style | `vendor/bin/pint --test` | clean | PASS, 411 files (first run: 2 style issues in two committed files, fixed) |
 | Static analysis | `vendor/bin/phpstan analyse` (Larastan level 7) | 0 errors | `[OK] No errors` |
 | Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **1,327 passed (19,542 assertions)** in parallel AND in a serial full run (WP-02 ended at 1,002; round 1 found a serial-only failure) |
-| CI (GitHub) | `ci` workflow on the PR | green | runs when the PR opens (the workflow triggers on pull_request only); result added there |
+| CI (GitHub) | `ci` workflow on the PR | green | PR #6: run 49004846698 **success**, `Tests: 1327 passed (19542 assertions)` (PostgreSQL, parallel) |
 
 Per file (DB `biohealth_test_lead`):
 
@@ -77,5 +77,4 @@ None in this WP. Sign-in screens checked only for the users table change (item 8
   - MEDIUM left to the lead: a live booking can be written onto an `open` slot from the booking side (never a double booking). Lead decision: carried to WP-12 with the reason (plan, "Carried to later plans"). LOW for later plans: one lock order for slot and booking writes (a deadlock aborts one writer, data consistent); rolling back 000400 with data needs the pointers cleared first.
 
 ## Not checked
-- CI on GitHub until the PR opens.
 - Load: booking time under load is WP-12.
