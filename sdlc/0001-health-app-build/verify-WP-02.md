@@ -1,0 +1,60 @@
+# Verify: WP-02 Core kit (`app/Core`)
+
+- Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-02.md accepted 12 Dec 2026 (Joy: "resume the BioHealth work, accept plan, proceed")
+- Branch checked: `wp/02-core-kit` at 69e3710 (code) · PR: opened after the verifier
+- Checked on Joy's PC, 12 Dec 2026, about 15:00 to 21:00 Dhaka. Departures from the plan: plan-WP-02.md, section "Departures during the build" (14 items).
+
+## Checks run
+
+| Check | Command | Expected | Result |
+|---|---|---|---|
+| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at 69e3710 (`evidence/wp-02/check-2026-12-12.txt`) |
+| JS lint + format | `pnpm check` (Vite+) | clean | 73 files formatted, 0 lint errors in 64 files |
+| TypeScript | `pnpm types:check` | 0 errors | 0 errors |
+| Build | `pnpm build` | succeeds | succeeds |
+| PHP style | `vendor/bin/pint --test` | clean | PASS, 279 files |
+| Static analysis | `vendor/bin/phpstan analyse` (Larastan level 7) | 0 errors | `[OK] No errors` |
+| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **817 passed (18,491 assertions)**, 35.9 s (WP-01 ended at 80) |
+| Repeat runs | full suite twice on a fresh database | same result | second run passes (proves `CREATE OR REPLACE` functions; one flaky test found and fixed, 020e3d9) |
+
+## Proof items from the plan
+
+1. **Money** (`tests/Unit/Core/Money`): half up with integers only (499 at 750 bp = 37), every boundary (exact .5, 0 bp, 10000 bp, near `PHP_INT_MAX` refused), split fee + rest = total over a random loop of totals and rates (15,894 assertions in the Time + Money files), "1,250৳" Latin and Bangla digits, "BDT 1,250" for prose. Architecture scan: no `float`, float cast, float literal, `round`/`floor`/`ceil`/`number_format` in `Core/Money` or `Core/Ledger`.
+2. **Ledger unbalanced refused by the database** (raw SQL, bypassing the app), literal output:
+   `[ledger] raw unbalanced entry, COMMIT refused with: SQLSTATE[23514]: Check violation: 7 ERROR:  journal entry 01a2698c-... is unbalanced: debit 500 <> credit 499`
+   Also refused by the app first (`UnbalancedEntry`), mixed books refused, UPDATE/DELETE on entries and lines refused.
+3. **Parallel postings:** `[ledger] parallel: 6 workers, 360 entries committed, deadlocks 0, balances {...}`; balances equal what the workers posted and equal a recompute from the lines. With the lock ordering removed for one run, the test failed with `SQLSTATE[40P01] deadlock detected` (restored).
+4. **Append-only refused by the database:** `audit_logs`, `access_logs`, `audit_seals` (UPDATE and DELETE on the parent and directly on a partition; TRUNCATE on the parents), `setting_changes`, `journal_entries`, `journal_lines`: each raises `append-only table ...: UPDATE refused` from `core_refuse_change()`.
+5. **Seal check fails after tampering:** a row changed (trigger disabled inside the test as the owner) or removed makes `audit:verify-seals` exit non-zero and name the day; clean data passes. With the row-hash check switched off, the "row was changed" test failed (restored).
+6. **Personal values never stored raw:** the audit row JSON is searched for the raw phone/name/health value: absent; stored as `hmac-sha256:<hex>` with `AUDIT_HMAC_KEY` (refused when missing, short, or equal to `APP_KEY`); setting values shown in clear (test "shows old and new setting values in clear").
+7. **Idempotency replay:** same key + same body returns the stored answer with `Idempotent-Replayed: true` and the handler ran once; different body 409; request still running 409; errors release the key; expiry after `api.idempotency_hours` on the test clock; keys isolated per user; prune removes expired rows.
+8. **File encryption round trip** (real Garage): stored bytes differ from and do not contain the plaintext; read returns the original; wrong type (an .exe named .pdf) and oversize refused; signed link works before expiry, fails after (test clock) and with a tampered signature; deleted file not served; test buckets hold 0 objects after the run.
+9. **Settings fallback and effective date:** doctor > speciality > area > role > global > default; a future `effective_from` not served before its time, served after (test clock); invalid values refused; cache never serves an uncommitted value (rollback tests fail when the guard is disabled).
+10. **Partitions:** rows at 2027-01-31 23:59:59.999 UTC and 2027-02-01 00:00 UTC land in their own monthly partitions; a month without a partition is refused (no DEFAULT partition).
+11. **Architecture rules really catch problems:** one planted file per rule; 7 failed (strict types, final, ledger models, audit models, clock calls, float in money, table names), 13 passed again after removal (`evidence/wp-02/planted-violations-2026-12-12.txt`).
+12. **Migrations reverse:** on the dev database `migrate:fresh --seed`, then `migrate:reset` to zero: 1 table left (`migrations`) and 0 of our SQL functions (only the extensions' own); `migrate` again; `CoreSeeder` twice gives the same counts (9 setting definitions, 16 accounts, 2 templates). `core:partitions` idempotent, `audit:verify-seals` exit 0, schedule lists the seal, verify, partitions and prune entries.
+13. **Browser:** sign-up, email verification through the signed link with the UUIDv7 id, log out, log in: all work (`evidence/wp-02/browser-check-2026-12-12.md`).
+
+## Problems found and fixed during the build (tests first where code changed)
+
+1. Step 1: the profile form typed the user id as `int` (4 tests failed); now `string`, TS `User.id` too.
+2. A settings audit test was flaky (rows at one frozen test-clock instant have no order); the test now moves the clock (020e3d9).
+3. Two test files declared the same global helper; the full suite crashed. Renamed; trap in CLAUDE.md.
+4. The lead's brief asked envelope encryption for clinical-docs and recordings; spec/01 9.1 says bucket encryption. Corrected; bucket `health-videos` added (spec/02 CHECK lacked it).
+5. Security reviews of the file checks (3 rounds): PDF active-content check rebuilt as a tokenizer (object streams decoded with caps, fail closed `pdf_unreadable`, xref offsets must land on object headers the check read, direct or verified indirect `/Length`, filter parameters direct only, only whitespace before `%PDF-`, polyglots refused, download name from the real type, password-protected PDFs `pdf_encrypted`). Real sample of 150 PDFs from Joy's work folders: 144 clean, 6 password-protected bank statements refused as `pdf_encrypted`; a CamScanner phone scan accepted.
+6. A stale `public/hot` made every page blank in the browser; removed; trap in CLAUDE.md.
+
+## UI
+None in this WP (the kit has no screens or routes). Sign-in screens checked only for the users key change (item 13).
+
+## Verifier subagent (fresh context)
+
+(filled in after the run)
+
+## Not checked
+- Real SMS, push and email providers (log channel only); antivirus scan, image re-encode, EXIF strip and the PDF rewrite (CDR) step: upload WP. Bytes inside image and other binary PDF streams are not read by the kit check: the upload WP must run antivirus + CDR before a vault file is marked available.
+- The restricted database user (INSERT/SELECT only; no TRUNCATE on partitions): deploy WP.
+- Horizon queue names beyond `default` (`maintenance`, `critical`): jobs run on `default` until the queues WP.
+- `AccessLogger` with real roles: refuses until WP-03/WP-04 set `AuditContext` roles.
+- A posting's source has no unique key: double posting must be guarded by each module (payments WP).
+- Load: settings cache and audit seal timing at 10x volume (seal verify re-hashes every row; switch daily runs to `--since` at volume).
