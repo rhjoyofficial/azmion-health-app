@@ -106,3 +106,59 @@ arch('controllers stay thin: no direct database queries')
     ->not->toUse('Illuminate\Support\Facades\DB');
 
 arch()->preset()->security();
+
+/*
+ * Module model rules (WP-03, plan-WP-03 "Architecture rules"). Each was proven by a planted violation (verify-WP-03.md).
+ */
+
+/** @return list<class-string> every class in app/Modules/<Module>/Models */
+function archModuleModelClasses(): array
+{
+    $classes = [];
+    foreach (glob(dirname(__DIR__, 2).'/app/Modules/*/Models/*.php') ?: [] as $file) {
+        $module = basename(dirname($file, 2));
+        /** @var class-string $class */
+        $class = "App\\Modules\\{$module}\\Models\\".basename($file, '.php');
+        $classes[] = $class;
+    }
+
+    return $classes;
+}
+
+test('every module model is a final Eloquent model that uses ModuleRecord (uuid key, deny-by-default visibility)', function (): void {
+    $problems = [];
+    foreach (archModuleModelClasses() as $class) {
+        $reflection = new ReflectionClass($class);
+        $isPivot = $reflection->isSubclassOf(Illuminate\Database\Eloquent\Relations\Pivot::class);
+        if (! $reflection->isFinal()) {
+            $problems[] = "{$class}: not final";
+        }
+        if (! $reflection->isSubclassOf(Illuminate\Database\Eloquent\Model::class)) {
+            $problems[] = "{$class}: not an Eloquent model";
+        }
+        // A pivot of a composite-key table has no id, so it cannot have a public uuid.
+        if (! $isPivot && ! in_array(App\Core\Database\ModuleRecord::class, class_uses_recursive($class), true)) {
+            $problems[] = "{$class}: does not use ModuleRecord";
+        }
+    }
+
+    expect(archModuleModelClasses())->not->toBe([])
+        ->and($problems)->toBe([]);
+});
+
+// A module reaches another module only through its Actions or Events, never its models (spec/01 section 3).
+foreach (glob(dirname(__DIR__, 2).'/app/Modules/*/Models') ?: [] as $modelsDir) {
+    $module = basename(dirname($modelsDir));
+    arch("only the {$module} module uses its own models")
+        ->expect("App\\Modules\\{$module}\\Models")
+        ->toOnlyBeUsedIn(["App\\Modules\\{$module}", 'Database\Factories', 'Database\Seeders']);
+}
+
+test('only Core\Crypto and Core\Audit compute HMACs (blind indexes and audit hashes have their own keys)', function (): void {
+    $files = SourceScan::appFiles(skipDirs: ['Core/Crypto', 'Core/Audit']);
+
+    expect([
+        ...SourceScan::globalCalls($files, ['hash_hmac', 'hash_hmac_file']),
+        ...SourceScan::callbackCalls($files, ['hash_hmac', 'hash_hmac_file']),
+    ])->toBe([]);
+});

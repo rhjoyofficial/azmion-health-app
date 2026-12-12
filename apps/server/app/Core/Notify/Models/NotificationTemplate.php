@@ -8,6 +8,7 @@ use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\TemplateStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use App\Core\Ids\SystemActor;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 
@@ -31,8 +32,8 @@ final class NotificationTemplate extends Model
 {
     use HasUuids;
 
-    /** edited_by of the versions shipped by NotificationTemplateSeeder: no person wrote them. */
-    public const string SEEDED_BY = '00000000-0000-0000-0000-000000000000';
+    /** edited_by of the versions shipped by NotificationTemplateSeeder: the system user (WP-03), no person wrote them. */
+    public const string SEEDED_BY = SystemActor::ID;
 
     protected $guarded = [];
 
