@@ -37,8 +37,16 @@ Shared building blocks every module uses (spec/01 section 6.1, build-readiness s
 
 ## FKs added later (the WP that creates the target table adds them)
 
-- `access_logs.person_id` -> `persons` (WP-03)
-- `access_logs.emergency_access_id` -> `emergency_accesses`
-- `access_logs.user_id` -> `users`: left out on purpose (insert cost on a very large append-only table); decide at WP-03.
-- `files.owner_person_id` -> `persons` RESTRICT (WP-03)
-- `files.uploaded_by` and other user columns already point at `users`.
+Done in WP-03 (migration 2026_12_12_000500): `files.owner_person_id` and `access_logs.person_id` -> persons RESTRICT; `access_logs.emergency_access_id` -> emergency_accesses; `notification_templates.edited_by` -> users (the system user, `App\Core\Ids\SystemActor`).
+
+Still waiting (listed and checked by `tests/Feature/Schema/PendingForeignKeysTest.php`, which fails once a target exists without its FK): `persons.upazila_id`, `bookings.upazila_id` -> areas (WP-05); `person_conditions.consult_id`, `consent_records.consult_id`, `bookings.parent_consult_id`, `referrals.from_consult_id`, `assist_sessions.consult_id` -> consults (WP-04); `bookings.checkout_id` -> checkouts, `bookings.critical_alert_id` -> critical_alerts, `queue_entries.refund_id`, `no_show_records.refund_id` -> refunds (WP-04); `bookings.entitlement_usage_id` -> entitlement_usages, `voice_notes.summary_draft_id` -> ai_drafts (WP-05).
+
+No FK by design: `access_logs.user_id`, `audit_logs.actor_user_id` / `acting_for_person_id`, `notifications.user_id` / `person_id` (very large partitioned tables; users and persons are tombstoned, never deleted), `deletion_logs.person_id` (outlives what it describes); polymorphic columns `user_roles.scope_id`, `access_grants.grantee_id`, `privacy_rules.item_id`, `consent_records.target_id`, `emergency_accesses.context_id`, `fraud_signals.subject_id` (the Action checks them).
+
+## Other WP-03 tools
+
+- `Crypto\BlindIndex::of(purpose, value)`: the `*_hash` next to a `*_enc` column (HMAC-SHA256, key `BLIND_INDEX_KEY`); pass a normalised value. Rotating the key = re-hash every row from its decrypted value (ops task).
+- `Database\Casts\Bytea` (bytea <-> raw bytes; `Bytea::literal()` for a where()), `Database\Casts\PgArray` (text[] / uuid[] <-> list of strings).
+- `Database\ModuleRecord`: every module model uses it (uuid key + public id, microsecond times, visibility denied until the module's Policy WP overrides `scopeVisibleTo()`).
+- `Ids\SystemActor::ID`: the system user, author of rows written by jobs and seeders.
+- `Money\NumberGrouping`: lakh (default, setting `lang.number_grouping`) or international; `MoneyFormat` takes it.
