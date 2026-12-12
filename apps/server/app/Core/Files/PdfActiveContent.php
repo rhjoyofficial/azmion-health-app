@@ -22,10 +22,12 @@ use InflateContext;
  *    functions) are never read as syntax: binary read as names would refuse honest files;
  *  - any filter other than one FlateDecode on a non-image stream, filter parameters by reference and data in an
  *    external file are refused;
- *  - xref tables and xref streams (PNG predictors) are read, and at the end every in-use entry must land on an
- *    "N G obj" header this pass read, every compressed entry on an object stream it read, and every startxref,
- *    /Prev and /XRefStm on an xref section it read. A file with no xref at all is accepted: readers then rebuild
- *    the object list by a linear scan, which is what this pass is.
+ *  - xref tables and xref streams (PNG predictors; rows capped and counted against the token budget) are read,
+ *    and at the end every in-use entry must land on an "N G obj" header this pass read; the object stream of every
+ *    compressed entry, found as a reader finds it (newest section first, along /Prev), must be the very stream
+ *    this pass decoded and read; and the last startxref, every /Prev and /XRefStm must land on an xref section it
+ *    read. A file with no usable xref is refused: readers would rebuild it by scanning bytes this check does not
+ *    read (image data, for one).
  * Decoding is capped per stream and per file and fed in small slices, so a zip bomb stops at the cap.
  *
  * Out of reach: bytes inside image (and other unread binary) streams are not parsed, so an object a reader could
@@ -64,6 +66,8 @@ final class PdfActiveContent
 
     private const int XREF = 4;
 
+    public const int MAX_XREF_ROWS = 1_000_000;
+
     private readonly PdfTokens $syntax;
 
     private string $buffer = '';
@@ -93,20 +97,25 @@ final class PdfActiveContent
     /** @var array{int, int, int}|null */
     private ?array $streamHeader = null;
 
-    /** @var array<int, true> object numbers of the object streams decoded and read */
+    /** @var array<int, true> header offsets of the object streams decoded and read */
     private array $objectStreams = [];
+
+    private bool $isObjectStream = false;
+
+    /** Size of the whole file when the stream can tell (0 when not): xref streams can list no more than it holds. */
+    private int $fileBytes = 0;
 
     /** @var array<int, true> header offsets of xref streams read */
     private array $xrefStreams = [];
 
-    /** @var list<array{int, int, int}> in-use xref stream entries: [number, offset, generation] */
-    private array $xrefStreamEntries = [];
-
-    /** @var list<array{int, int}> compressed entries: [number, object stream number] */
-    private array $compressedEntries = [];
+    /** Xref stream entries, packed like PdfTokens::$xrefLog. Kind 0 = free, 1 = in use, 2 = in an object stream. */
+    private string $xrefLog = '';
 
     /** @var list<int> /Prev and /XRefStm offsets */
     private array $sectionPointers = [];
+
+    /** @var array<int, array<string, int>> section offset => its /Prev and /XRefStm */
+    private array $sectionLinks = [];
 
     /** @var array{int, int}|null the [number, generation] of the current stream's /Length object */
     private ?array $lengthObject = null;
@@ -118,6 +127,8 @@ final class PdfActiveContent
     private function __construct(private $source)
     {
         $this->syntax = new PdfTokens(recordStructure: true);
+        $stat = fstat($source);
+        $this->fileBytes = is_array($stat) ? (int) $stat['size'] : 0;
     }
 
     /**
@@ -275,7 +286,12 @@ final class PdfActiveContent
         if ($this->lengthObject !== null) {
             $this->pendingLengths[] = [...$this->lengthObject, $this->streamRaw];
         } else {
-            self::lengthMatches($this->streamRaw, (int) $this->streamEntries['Length'][0]);
+            $length = (int) $this->streamEntries['Length'][0];
+            self::lengthMatches($this->streamRaw, $length);
+            if ($this->inflate === null) {
+                // Unfiltered data is exactly /Length bytes; the end of line before "endstream" is not part of it.
+                $this->collected = substr($this->collected, 0, $length);
+            }
         }
 
         $this->finishStream();
@@ -302,6 +318,12 @@ final class PdfActiveContent
         $subtype = $entries['Subtype'] ?? null;
         $objectStream = $type === ['/ObjStm'] || isset($entries['First']);
         $xref = $type === ['/XRef'];
+        if ($xref && ($objectStream || isset($entries['N']))) {
+            throw FileRefused::pdfUnreadable('a stream that is both an xref stream and an object stream');
+        }
+        if ($xref && $this->lengthObject !== null) {
+            throw FileRefused::pdfUnreadable('an xref stream whose length is not direct');
+        }
         $filters = self::filters($entries['Filter'] ?? null);
         $flate = count($filters) === 1 && in_array($filters[0], self::FLATE, true);
         $binary = ! $objectStream && (
@@ -313,17 +335,21 @@ final class PdfActiveContent
         $imageOnly = $filters !== [] && array_diff($filters, self::IMAGE_ONLY_FILTERS) === [];
 
         $this->streamEntries = $entries;
+        $this->isObjectStream = $objectStream;
         $this->streamHeader = $this->syntax->lastHeader;
         $this->streamDecoded = 0;
         $this->streamRaw = 0;
         $this->collected = '';
         $this->inflate = null;
 
+        // An object stream first: readers parse it as objects whatever else its dictionary says.
         $this->mode = match (true) {
+            $objectStream && $filters === [] => self::READ_RAW,
+            $objectStream && $flate => self::INFLATE_AND_READ,
             $xref && ($filters === [] || $flate) => self::XREF,
-            $subtype === ['/Image'] && ! $objectStream, ! $objectStream && ! $xref && $imageOnly => self::SKIP,
-            $filters === [] => $binary ? self::SKIP : self::READ_RAW,
-            $flate && ! $xref => $objectStream ? self::INFLATE_AND_READ : self::INFLATE,
+            ! $objectStream && ! $xref && ($subtype === ['/Image'] || $imageOnly) => self::SKIP,
+            ! $objectStream && ! $xref && $filters === [] => $binary ? self::SKIP : self::READ_RAW,
+            ! $objectStream && ! $xref && $flate => self::INFLATE,
             default => throw FileRefused::pdfUnreadable(
                 ($objectStream ? 'an object stream' : ($xref ? 'an xref stream' : 'a stream')).' uses a filter other than FlateDecode',
             ),
@@ -374,18 +400,15 @@ final class PdfActiveContent
         }
 
         if ($this->mode === self::INFLATE_AND_READ || $this->mode === self::READ_RAW) {
-            $content = new PdfTokens(pageContent: $this->mode === self::READ_RAW && ! isset($this->streamEntries['First'])
-                && ($this->streamEntries['Type'] ?? null) !== ['/ObjStm']);
+            $content = new PdfTokens(pageContent: ! $this->isObjectStream);
             $content->tokenLimit = self::MAX_TOKENS - $this->contentTokens - $this->syntax->tokenCount;
             $content->read($this->collected, 0, final: true);
             $this->contentTokens += $content->tokenCount;
             if ($content->streamDictionary !== null) {
                 throw FileRefused::pdfUnreadable('a stream inside another stream');
             }
-            if ($this->mode === self::INFLATE_AND_READ || isset($this->streamEntries['First']) || ($this->streamEntries['Type'] ?? null) === ['/ObjStm']) {
-                if ($this->streamHeader !== null) {
-                    $this->objectStreams[$this->streamHeader[0]] = true;
-                }
+            if ($this->isObjectStream && $this->streamHeader !== null) {
+                $this->objectStreams[$this->streamHeader[2]] = true;
             }
         }
         if ($this->mode === self::XREF) {
@@ -408,57 +431,73 @@ final class PdfActiveContent
         }
     }
 
-    /** Xref stream (PDF 1.5): rows of /W field widths, optionally PNG-predicted, for the objects in /Index. */
+    /**
+     * Xref stream (PDF 1.5): rows of /W field widths, optionally PNG-predicted, for the objects in /Index. The row
+     * count is capped and spent from the token budget before any row is decoded.
+     */
     private function readXrefStream(): void
     {
         $entries = $this->streamEntries;
         $widths = self::integers($entries['W'] ?? [], bracketed: true);
-        if (count($widths) !== 3 || max($widths) > 8 || array_sum($widths) === 0) {
+        if (count($widths) !== 3 || max($widths) > 8) {
             throw FileRefused::pdfUnreadable('an xref stream with field widths it can not read');
         }
         $rowSize = array_sum($widths);
+        if ($rowSize < 2) {
+            throw FileRefused::pdfUnreadable('an xref stream with rows narrower than 2 bytes');
+        }
         $size = self::number($entries, 'Size', inParameters: false);
         $index = isset($entries['Index']) ? self::integers($entries['Index'], bracketed: true) : [0, $size];
         if ($size < 0 || $index === [] || count($index) % 2 !== 0) {
             throw FileRefused::pdfUnreadable('an xref stream without a readable /Size or /Index');
         }
+        $rows = 0;
+        for ($i = 1; $i < count($index); $i += 2) {
+            $rows += $index[$i];
+        }
 
-        $data = $this->collected;
+        // Every object takes some bytes of the file: a long list in a small file is a decompression trick.
+        $fileBytes = max($this->fileBytes, $this->offset + strlen($this->buffer));
+        if (max($size, $rows) > self::MAX_XREF_ROWS) {
+            throw FileRefused::pdfUnreadable('an xref stream with more than '.self::MAX_XREF_ROWS.' entries');
+        }
+        if (max($size, $rows) > intdiv($fileBytes, 2)) {
+            throw FileRefused::pdfUnreadable('an xref stream that lists more objects than the file can hold');
+        }
+        $this->contentTokens += $rows;
+        if ($this->contentTokens + $this->syntax->tokenCount > self::MAX_TOKENS) {
+            throw FileRefused::pdfUnreadable('too many tokens');
+        }
+
         $predictor = self::number($entries, 'Predictor');
-        if ($predictor >= 10 && $predictor <= 15) {
-            if (self::number($entries, 'Colors') > 1 || ! in_array(self::number($entries, 'BitsPerComponent'), [-1, 8], true)
-                || self::number($entries, 'Columns') !== $rowSize) {
-                throw FileRefused::pdfUnreadable('an xref stream predictor with parameters it does not decode');
-            }
-            $data = self::unpredictPng($data, $rowSize);
-        } elseif ($predictor > 1) {
+        $png = $predictor >= 10 && $predictor <= 15;
+        if ($png && (self::number($entries, 'Colors') > 1 || ! in_array(self::number($entries, 'BitsPerComponent'), [-1, 8], true)
+            || self::number($entries, 'Columns') !== $rowSize)) {
+            throw FileRefused::pdfUnreadable('an xref stream predictor with parameters it does not decode');
+        }
+        if (! $png && $predictor > 1) {
             throw FileRefused::pdfUnreadable('an xref stream predictor it does not decode');
         }
-
-        $rows = intdiv(strlen($data), $rowSize);
-        $expected = 0;
-        for ($i = 1; $i < count($index); $i += 2) {
-            $expected += $index[$i];
-        }
-        if (strlen($data) % $rowSize !== 0 || $rows !== $expected) {
+        if (strlen($this->collected) !== $rows * ($rowSize + ($png ? 1 : 0))) {
             throw FileRefused::pdfUnreadable('an xref stream whose rows do not match its /Index');
         }
+        $data = $png ? self::unpredictPng($this->collected, $rowSize) : $this->collected;
+        $this->collected = '';
 
-        $row = 0;
+        $section = $this->streamHeader[2] ?? PdfTokens::NO_SECTION;
+        $at = 0;
         for ($pair = 0; $pair < count($index); $pair += 2) {
-            for ($k = 0; $k < $index[$pair + 1]; $k++, $row++) {
-                $at = $row * $rowSize;
+            for ($k = 0; $k < $index[$pair + 1]; $k++) {
                 $fields = [];
                 foreach ($widths as $width) {
-                    $fields[] = $width === 0 ? null : (int) hexdec(bin2hex(substr($data, $at, $width)));
+                    $fields[] = $width === 0 ? null : self::field(substr($data, $at, $width));
                     $at += $width;
                 }
                 $kind = $fields[0] ?? 1;
-                $number = $index[$pair] + $k;
-                match ($kind) {
-                    0 => null,
-                    1 => $this->xrefStreamEntries[] = [$number, $fields[1] ?? 0, $fields[2] ?? 0],
-                    2 => $this->compressedEntries[] = [$number, $fields[1] ?? 0],
+                $this->xrefLog .= match ($kind) {
+                    0 => PdfTokens::xrefEntry(0, $index[$pair] + $k, 0, 0, $section),
+                    1 => PdfTokens::xrefEntry(1, $index[$pair] + $k, $fields[1] ?? 0, $fields[2] ?? 0, $section),
+                    2 => PdfTokens::xrefEntry(2, $index[$pair] + $k, $fields[1] ?? 0, 0, $section),
                     default => throw FileRefused::pdfUnreadable('an xref stream entry of an unknown type'),
                 };
             }
@@ -467,13 +506,26 @@ final class PdfActiveContent
         if ($this->streamHeader !== null) {
             $this->xrefStreams[$this->streamHeader[2]] = true;
         }
-        $this->pointers($entries);
+        $this->pointers($entries, $this->streamHeader[2] ?? null);
+    }
+
+    /** A big-endian xref field of up to 8 bytes; values past 32 bits are no real offset or object number. */
+    private static function field(string $bytes): int
+    {
+        if (strlen($bytes) > 4 && trim(substr($bytes, 0, -4), "\0") !== '') {
+            throw FileRefused::pdfUnreadable('an xref entry with values out of range');
+        }
+
+        return (int) hexdec(bin2hex(substr($bytes, -4)));
     }
 
     private function checkXref(): void
     {
-        foreach ($this->syntax->trailers as $trailer) {
-            $this->pointers(self::entries($trailer));
+        if ($this->syntax->startxrefs === []) {
+            throw FileRefused::pdfUnreadable('no xref: the file has no startxref');
+        }
+        foreach ($this->syntax->trailers as [$section, $trailer]) {
+            $this->pointers(self::entries($trailer), $section);
         }
 
         // A reader starts at the last startxref and follows /Prev and /XRefStm. An earlier startxref is read by no
@@ -487,23 +539,54 @@ final class PdfActiveContent
                 throw FileRefused::pdfUnreadable("an xref pointer ({$pointer}) that lands on no xref section");
             }
         }
+        $order = $this->sectionOrder();
+
+        // Every in-use entry lands on a header with its number and generation; note the object streams named.
         $headers = array_keys($this->syntax->objectHeaders);
         sort($headers);
-        foreach ([...$this->syntax->xrefEntries, ...$this->xrefStreamEntries] as [$number, $offset, $generation]) {
-            $header = self::firstAtOrAfter($headers, $offset);
-            $landed = $header !== null && $this->syntax->headerLeadIn[$header] <= $offset;
-            if (! $landed || $this->syntax->objectHeaders[$header] !== [$number, $generation]) {
-                throw FileRefused::pdfUnreadable("xref entry for object {$number} lands on no matching object header");
+        $objectStreams = [];
+        foreach ($this->xrefEntries() as [$kind, $number, $field, $generation]) {
+            if ($kind === 1) {
+                $header = self::firstAtOrAfter($headers, $field);
+                $landed = $header !== null && $this->syntax->headerLeadIn[$header] <= $field;
+                if (! $landed || $this->syntax->objectHeaders[$header] !== PdfTokens::objectKey($number, $generation)) {
+                    throw FileRefused::pdfUnreadable("xref entry for object {$number} lands on no matching object header");
+                }
+            } elseif ($kind === 2) {
+                $objectStreams[$field] = true;
             }
         }
-        foreach ($this->compressedEntries as [$number, $objectStream]) {
-            if (! isset($this->objectStreams[$objectStream])) {
-                throw FileRefused::pdfUnreadable("object {$number} is listed in object {$objectStream}, which is no object stream read");
+
+        // Every entry for those object streams and for /Length objects, and every place they are defined.
+        $wanted = $objectStreams;
+        foreach ($this->pendingLengths as [$number]) {
+            $wanted[$number] = true;
+        }
+        $listed = [];
+        foreach ($this->xrefEntries() as $entry) {
+            if (isset($wanted[$entry[1]])) {
+                $listed[$entry[1]][] = $entry;
+            }
+        }
+        $defined = [];
+        foreach ($this->syntax->objectHeaders as $offset => $key) {
+            if (isset($objectStreams[intdiv($key, 65536)])) {
+                $defined[intdiv($key, 65536)][] = $offset;
+            }
+        }
+
+        foreach (array_keys($objectStreams) as $number) {
+            if (count($defined[$number] ?? []) > 1) {
+                throw FileRefused::pdfUnreadable("object {$number}, used as an object stream, is defined twice");
+            }
+            $at = $this->objectStreamAt($number, $listed[$number] ?? [], $order, $headers);
+            if (! isset($this->objectStreams[$at])) {
+                throw FileRefused::pdfUnreadable("objects are listed in object {$number}, which is no object stream read");
             }
         }
 
         foreach ($this->pendingLengths as [$number, $generation, $raw]) {
-            foreach ($this->lengthObjectHeaders($number, $generation, $headers) as $header) {
+            foreach ($this->lengthObjectHeaders($number, $generation, $listed[$number] ?? [], $headers) as $header) {
                 $value = $this->syntax->objectIntegers[$header] ?? throw FileRefused::pdfUnreadable(
                     "stream length object {$number} is not one direct whole number",
                 );
@@ -513,31 +596,88 @@ final class PdfActiveContent
     }
 
     /**
-     * Where a reader finds a /Length object: by the (already verified) xref entries, or, with no xref, by the
-     * linear pass. Every place must hold the right value. Not found, or kept in an object stream: refused.
+     * Xref sections in the order a reader reads them, from the last startxref along /Prev; a table's /XRefStm
+     * stream belongs to the table's group, read right after it.
      *
+     * @return array<int, array{int, int}> section offset => [group, place in the group]
+     */
+    private function sectionOrder(): array
+    {
+        $order = [];
+        $next = $this->syntax->startxrefs[count($this->syntax->startxrefs) - 1];
+        for ($group = 0; $next !== null; $group++) {
+            $links = $this->sectionLinks[$next] ?? [];
+            foreach (array_filter([$next, $links['XRefStm'] ?? null], is_int(...)) as $place => $section) {
+                if (isset($order[$section])) {
+                    throw FileRefused::pdfUnreadable('xref sections that point back at each other');
+                }
+                $order[$section] = [$group, $place];
+            }
+            $next = $links['Prev'] ?? null;
+        }
+
+        return $order;
+    }
+
+    /**
+     * Where a reader finds object stream $number: the entry of the newest section group that lists it (in a group,
+     * an in-use entry before a free one, the table before its /XRefStm). It must be in use, generation 0, and not
+     * itself compressed.
+     *
+     * @param  list<array{int, int, int, int, int}>  $entries
+     * @param  array<int, array{int, int}>  $order
+     * @param  list<int>  $headers
+     */
+    private function objectStreamAt(int $number, array $entries, array $order, array $headers): int
+    {
+        [$best, $bestRank] = [null, null];
+        foreach ($entries as $entry) {
+            if (! isset($order[$entry[4]])) {
+                continue;
+            }
+            [$group, $place] = $order[$entry[4]];
+            $rank = [$group, $entry[0] === 0 ? 1 : 0, $place];
+            if ($bestRank === null || $rank < $bestRank) {
+                [$best, $bestRank] = [$entry, $rank];
+            }
+        }
+        if ($best === null || $best[0] !== 1 || $best[3] !== 0) {
+            throw FileRefused::pdfUnreadable("object stream {$number} is missing, free or itself compressed in the xref");
+        }
+
+        return (int) self::firstAtOrAfter($headers, $best[2]);
+    }
+
+    /** @return iterable<array{int, int, int, int, int}> [kind, number, offset or object stream, generation, section] */
+    private function xrefEntries(): iterable
+    {
+        foreach ([$this->syntax->xrefLog, $this->xrefLog] as $log) {
+            for ($at = 0, $end = strlen($log); $at < $end; $at += PdfTokens::ENTRY_BYTES) {
+                $entry = unpack('Ckind/Nnumber/Nfield/ngeneration/Nsection', $log, $at);
+                if ($entry !== false) {
+                    yield [(int) $entry['kind'], (int) $entry['number'], (int) $entry['field'], (int) $entry['generation'], (int) $entry['section']];
+                }
+            }
+        }
+    }
+
+    /**
+     * Where a reader finds a /Length object: by its (already verified) in-use xref entries. Every one must hold the
+     * right value. Not listed, or kept in an object stream: refused.
+     *
+     * @param  list<array{int, int, int, int, int}>  $entries
      * @param  list<int>  $headers  sorted header offsets
      * @return non-empty-list<int> header offsets
      */
-    private function lengthObjectHeaders(int $number, int $generation, array $headers): array
+    private function lengthObjectHeaders(int $number, int $generation, array $entries, array $headers): array
     {
         $found = [];
-        if ($this->syntax->xrefTables === [] && $this->xrefStreams === []) {
-            foreach ($this->syntax->objectHeaders as $offset => $header) {
-                if ($header === [$number, $generation]) {
-                    $found[] = $offset;
-                }
+        foreach ($entries as [$kind, , $field, $entryGeneration]) {
+            if ($kind === 2) {
+                throw FileRefused::pdfUnreadable("stream length object {$number} is kept in an object stream");
             }
-        } else {
-            foreach ($this->compressedEntries as [$compressed]) {
-                if ($compressed === $number) {
-                    throw FileRefused::pdfUnreadable("stream length object {$number} is kept in an object stream");
-                }
-            }
-            foreach ([...$this->syntax->xrefEntries, ...$this->xrefStreamEntries] as [$entry, $offset, $entryGeneration]) {
-                if ($entry === $number && $entryGeneration === $generation) {
-                    $found[] = (int) self::firstAtOrAfter($headers, $offset);
-                }
+            if ($kind === 1 && $entryGeneration === $generation) {
+                $found[] = (int) self::firstAtOrAfter($headers, $field);
             }
         }
 
@@ -570,7 +710,7 @@ final class PdfActiveContent
     }
 
     /** @param array<string, list<string>> $entries */
-    private function pointers(array $entries): void
+    private function pointers(array $entries, ?int $section): void
     {
         foreach (['Prev', 'XRefStm'] as $key) {
             if (! isset($entries[$key])) {
@@ -580,6 +720,9 @@ final class PdfActiveContent
                 throw FileRefused::pdfUnreadable("/{$key} that is not a direct offset");
             }
             $this->sectionPointers[] = (int) $entries[$key][0];
+            if ($section !== null) {
+                $this->sectionLinks[$section][$key] = (int) $entries[$key][0];
+            }
         }
     }
 
@@ -600,7 +743,10 @@ final class PdfActiveContent
         $this->buffer .= $read;
     }
 
-    /** PNG row filters (None, Sub, Up, Average, Paeth) with one byte per pixel, as xref streams use them. */
+    /**
+     * PNG row filters (None, Sub, Up, Average, Paeth) with one byte per pixel, as xref streams use them. Works row
+     * by row on strings: memory stays the size of the data.
+     */
     private static function unpredictPng(string $data, int $columns): string
     {
         $stride = $columns + 1;
@@ -608,25 +754,25 @@ final class PdfActiveContent
             throw FileRefused::pdfUnreadable('an xref stream with broken predictor rows');
         }
         $out = '';
-        $above = array_fill(0, $columns, 0);
-        for ($at = 0; $at < strlen($data); $at += $stride) {
+        $above = str_repeat("\0", $columns);
+        for ($at = 0, $end = strlen($data); $at < $end; $at += $stride) {
             $filter = ord($data[$at]);
-            $row = [];
-            for ($i = 0; $i < $columns; $i++) {
-                $raw = ord($data[$at + 1 + $i]);
-                $left = $i > 0 ? $row[$i - 1] : 0;
-                $up = $above[$i];
-                $upLeft = $i > 0 ? $above[$i - 1] : 0;
-                $row[$i] = ($raw + match ($filter) {
-                    0 => 0,
+            if ($filter > 4) {
+                throw FileRefused::pdfUnreadable('an xref stream with an unknown PNG row filter');
+            }
+            $row = substr($data, $at + 1, $columns);
+            for ($i = 0; $i < $columns && $filter !== 0; $i++) {
+                $left = $i > 0 ? ord($row[$i - 1]) : 0;
+                $up = ord($above[$i]);
+                $upLeft = $i > 0 ? ord($above[$i - 1]) : 0;
+                $row[$i] = chr((ord($row[$i]) + match ($filter) {
                     1 => $left,
                     2 => $up,
                     3 => intdiv($left + $up, 2),
-                    4 => self::paeth($left, $up, $upLeft),
-                    default => throw FileRefused::pdfUnreadable('an xref stream with an unknown PNG row filter'),
-                }) & 0xFF;
+                    default => self::paeth($left, $up, $upLeft),
+                }) & 0xFF);
             }
-            $out .= pack('C*', ...$row);
+            $out .= $row;
             $above = $row;
         }
 

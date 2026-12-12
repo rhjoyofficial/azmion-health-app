@@ -49,7 +49,13 @@ final class PdfTokens
     /** Absolute file offset of $bytes[0] in the next read(), for the structure records. */
     public int $base = 0;
 
-    /** @var array<int, array{int, int}> header offset => [object number, generation] */
+    /** Record size of $xrefLog: kind (C), number (N), offset or object stream (N), generation (n), section (N). */
+    public const int ENTRY_BYTES = 15;
+
+    /** Section value of entries whose xref section has no known offset. */
+    public const int NO_SECTION = 0xFFFFFFFF;
+
+    /** @var array<int, int> header offset => objectKey(number, generation) */
     public array $objectHeaders = [];
 
     /**
@@ -66,10 +72,13 @@ final class PdfTokens
     /** @var array<int, true> offsets of classic "xref" keywords */
     public array $xrefTables = [];
 
-    /** @var list<array{int, int, int}> in-use classic xref entries: [number, offset, generation] */
-    public array $xrefEntries = [];
+    /**
+     * Classic xref entries, packed (see ENTRY_BYTES): a million rows stay a few MB, not hundreds of PHP arrays.
+     * Kind 0 = free, 1 = in use.
+     */
+    public string $xrefLog = '';
 
-    /** @var list<list<string>> trailer dictionaries, as tokens */
+    /** @var list<array{int|null, list<string>}> trailer dictionaries as tokens, with the offset of their xref table */
     public array $trailers = [];
 
     /** @var list<int> */
@@ -98,8 +107,17 @@ final class PdfTokens
 
     private int $spaceTo = -1;
 
-    /** @var list<string>|null words of the classic xref table being read */
-    private ?array $xrefWords = null;
+    /** Offset of the classic xref table being read, row by row; null outside one. */
+    private ?int $tableAt = null;
+
+    /** @var list<string> words of the row (or subsection header) being read */
+    private array $tableRow = [];
+
+    private int $tableRemaining = 0;
+
+    private int $tableNumber = 0;
+
+    private ?int $trailerSection = null;
 
     private bool $awaitTrailer = false;
 
@@ -283,13 +301,9 @@ final class PdfTokens
         $topLevel = $this->depth === 0 && $this->arrayDepth === 0;
 
         if ($this->recordStructure && $topLevel) {
-            if ($this->xrefWords !== null) {
+            if ($this->tableAt !== null) {
                 $this->spend();
-                if ($word === 'trailer') {
-                    $this->xrefTableEnds();
-                } else {
-                    $this->xrefWords[] = $word;
-                }
+                $this->tableWord($word);
 
                 return;
             }
@@ -299,15 +313,16 @@ final class PdfTokens
             }
 
             if ($word === 'xref') {
+                $this->spend();
                 $this->xrefTables[$offset] = true;
-                $this->xrefWords = [];
+                [$this->tableAt, $this->tableRow, $this->tableRemaining] = [$offset, [], 0];
 
                 return;
             }
             if ($word === 'startxref') {
                 $this->awaitStartxref = true;
             } elseif ($word === 'trailer') {
-                $this->awaitTrailer = true;
+                [$this->awaitTrailer, $this->trailerSection] = [true, null];
             } elseif ($word === 'obj') {
                 $this->objectHeader();
             } elseif ($word === 'endobj') {
@@ -327,41 +342,68 @@ final class PdfTokens
         }
     }
 
+    /** One number per object: generation in the low 16 bits. */
+    public static function objectKey(int $number, int $generation): int
+    {
+        return $number * 65536 + $generation;
+    }
+
+    /** One packed xref entry (see ENTRY_BYTES); values that can not be real offsets or numbers are refused. */
+    public static function xrefEntry(int $kind, int $number, int $field, int $generation, int $section): string
+    {
+        if ($number > 0xFFFFFFFF || $field > 0xFFFFFFFF || $generation > 0xFFFF) {
+            throw FileRefused::pdfUnreadable('an xref entry with values out of range');
+        }
+
+        return pack('CNNnN', $kind, $number, $field, $generation, $section);
+    }
+
     private function objectHeader(): void
     {
-        if (count($this->recent) === 2 && ctype_digit($this->recent[0][0]) && ctype_digit($this->recent[1][0])) {
+        if (count($this->recent) === 2 && ctype_digit($this->recent[0][0]) && ctype_digit($this->recent[1][0])
+            && strlen($this->recent[0][0]) <= 10 && strlen($this->recent[1][0]) <= 5) {
             [[$number, $offset], [$generation]] = $this->recent;
-            $this->objectHeaders[$offset] = [(int) $number, (int) $generation];
+            if ((int) $number > 0xFFFFFFFF || (int) $generation > 0xFFFF) {
+                return;
+            }
+            $this->objectHeaders[$offset] = self::objectKey((int) $number, (int) $generation);
             $this->headerLeadIn[$offset] = $this->recent[0][2];
             $this->lastHeader = [(int) $number, (int) $generation, $offset];
         }
     }
 
-    private function xrefTableEnds(): void
+    /** A classic xref table, word by word: subsection headers "first count", then "offset generation n|f" rows. */
+    private function tableWord(string $word): void
     {
-        $words = $this->xrefWords ?? [];
-        $this->xrefWords = null;
-        $this->awaitTrailer = true;
+        $section = (int) $this->tableAt;
+        if ($this->tableRemaining === 0) {
+            if ($this->tableRow === [] && $word === 'trailer') {
+                [$this->tableAt, $this->awaitTrailer, $this->trailerSection] = [null, true, $section];
 
-        $count = count($words);
-        $at = 0;
-        while ($at < $count) {
-            [$first, $entries] = [$words[$at], $words[$at + 1] ?? ''];
-            if (! ctype_digit($first) || ! ctype_digit($entries)) {
-                throw FileRefused::pdfUnreadable('a broken xref table');
+                return;
             }
-            $at += 2;
-            for ($i = 0; $i < (int) $entries; $i++) {
-                [$offset, $generation, $kind] = [$words[$at] ?? '', $words[$at + 1] ?? '', $words[$at + 2] ?? ''];
-                if (! ctype_digit($offset) || ! ctype_digit($generation) || ! in_array($kind, ['n', 'f'], true)) {
-                    throw FileRefused::pdfUnreadable('a broken xref table');
-                }
-                if ($kind === 'n') {
-                    $this->xrefEntries[] = [(int) $first + $i, (int) $offset, (int) $generation];
-                }
-                $at += 3;
+            $this->tableRow[] = ctype_digit($word) && strlen($word) <= 10 ? $word : throw FileRefused::pdfUnreadable('a broken xref table');
+            if (count($this->tableRow) === 2) {
+                [$this->tableNumber, $this->tableRemaining, $this->tableRow] = [(int) $this->tableRow[0], (int) $this->tableRow[1], []];
             }
+
+            return;
         }
+
+        $this->tableRow[] = $word;
+        if (count($this->tableRow) < 3) {
+            return;
+        }
+        [$offset, $generation, $kind] = $this->tableRow;
+        if (! ctype_digit($offset) || ! ctype_digit($generation) || strlen($offset) > 10 || strlen($generation) > 5
+            || ! in_array($kind, ['n', 'f'], true)) {
+            throw FileRefused::pdfUnreadable('a broken xref table');
+        }
+        // A free entry's fields are unused (some writers put generation 65536 on object 0): only in-use ones count.
+        $this->xrefLog .= $kind === 'n'
+            ? self::xrefEntry(1, $this->tableNumber, (int) $offset, (int) $generation, $section)
+            : self::xrefEntry(0, $this->tableNumber, 0, 0, $section);
+        [$this->tableRow, $this->tableNumber, $this->tableRemaining] = [[], $this->tableNumber + 1, $this->tableRemaining - 1];
     }
 
     private function spend(): void
@@ -389,6 +431,9 @@ final class PdfTokens
     private function open(): void
     {
         $this->spend();
+        if ($this->tableAt !== null) {
+            throw FileRefused::pdfUnreadable('a broken xref table');
+        }
         if ($this->depth === 0) {
             $this->tokens = [];
             if ($this->arrayDepth === 0) {
@@ -417,8 +462,8 @@ final class PdfTokens
         if ($this->depth === 0) {
             $this->closed = $this->tokens;
             if ($this->awaitTrailer && $this->recordStructure && $this->arrayDepth === 0) {
-                $this->trailers[] = $this->tokens;
-                $this->awaitTrailer = false;
+                $this->trailers[] = [$this->trailerSection, $this->tokens];
+                [$this->awaitTrailer, $this->trailerSection] = [false, null];
             }
             if ($this->arrayDepth === 0) {
                 $this->containerTokens = 0;
@@ -431,7 +476,7 @@ final class PdfTokens
     private function value(string $token, bool $word = false): void
     {
         $this->spend();
-        if ($this->xrefWords !== null) {
+        if ($this->tableAt !== null) {
             throw FileRefused::pdfUnreadable('a broken xref table');
         }
         if ($this->awaitStartxref && ! $word) {
