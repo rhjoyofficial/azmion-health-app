@@ -15,8 +15,8 @@ final class CoreSeeder extends Seeder
     public function run(): void
     {
         $this->call([
-            // Core\SettingDefinitionSeeder::class,
-            // Core\ChartOfAccountsSeeder::class,
+            Core\SettingDefinitionSeeder::class,
+            Core\ChartOfAccountsSeeder::class,
             // Core\NotificationTemplateSeeder::class,
         ]);
     }

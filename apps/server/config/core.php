@@ -13,23 +13,33 @@ return [
     // Audit: personal and health values are stored only as HMAC-SHA256 with this key, separate from APP_KEY (RT-11).
     'audit' => [
         'hmac_key' => env('AUDIT_HMAC_KEY'),
+        // audit_seals.day is a calendar day in this zone (spec/01 section 7: AuditSealJob 00:10 Dhaka seals the previous day).
+        'seal_timezone' => 'Asia/Dhaka',
     ],
 
     // Partitioned tables (monthly, spec/02): core:partitions keeps this many future months ready.
     'partitions' => [
         'months_ahead' => 3,
+        // The migration that creates a partitioned table makes every month from here on (no row is older than the product).
+        'first_month' => '2026-12',
         // table => partition column. Each tool that owns a partitioned table adds its line.
         'tables' => [
-            // 'audit_logs' => 'occurred_at',
-            // 'access_logs' => 'occurred_at',
+            'audit_logs' => 'occurred_at',
+            'access_logs' => 'occurred_at',
             // 'notifications' => 'created_at',
         ],
     ],
 
-    // Lists: hard ceiling on page size, whatever the client asks (spec/05).
+    // Lists (ListQuery): ?limit default and hard ceiling, whatever the client asks (spec/05 1.5: 20 and 100).
     'pagination' => [
-        'default_size' => 25,
+        'default_size' => 20,
         'max_size' => 100,
+    ],
+
+    // Settings and rule sets: how long a cached read may live. A change replaces the cache token at commit,
+    // so this only bounds the cost of a lost token update (for example a crash right after the commit).
+    'settings' => [
+        'cache_seconds' => 300,
     ],
 
     // Idempotency-Key fallback before the setting api.idempotency_hours exists.
