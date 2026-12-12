@@ -117,7 +117,31 @@ Close the PR without merging; `wp/02-core-kit` and `main` are untouched. Locally
 
 ## Spec changes this plan carries (CR list for the next gate)
 
-spec/02: `roles.code` + `roles.account_kind` (decision 3); kind triggers on `persons.user_id` and `doctors.user_id` (decision 4); the two-step-on-role-grant rule moves from a trigger to the GrantRole Action (decision 5); starter sign-in columns live until WP-07 (decision 6); the system user (decision 7). spec/08: new setting `lang.number_grouping` (decision J1).
+spec/02: `roles.code` + `roles.account_kind` (decision 3); kind triggers on `persons.user_id` and `doctors.user_id` (decision 4); the two-step-on-role-grant rule moves from a trigger to the GrantRole Action (decision 5); starter sign-in columns live until WP-07 (decision 6); the system user (decision 7). spec/08: new setting `lang.number_grouping` (decision J1). Added during the build: `consent_current` per purpose (departure 4), the wider consent freeze (5), the last-adult trigger shape (6), the FKs spec/02 omits (9).
+
+## Departures during the build (lead decisions, 12 Dec 2026)
+
+1. **System user and the 15 system roles are inserted by migrations** (000105, 000110), not seeders: tests run migrations, never seeders, and both are structural (FKs and triggers depend on them). `NotificationTemplate::SEEDED_BY` now points at the system user instead of the nil uuid.
+2. **Two Core pieces not in the file list:** `Core/Database/Casts/Bytea` (PDO cannot bind raw bytes safely; written as `\x` hex like WP-02's StoredFile) and the `Core/Database/ModuleRecord` trait (uuid key, microsecond times, deny-by-default `scopeVisibleTo()`), used by every module model and enforced by an architecture rule.
+3. **`SchemaConventionsTest` stays at its WP-02 path** (`tests/Feature/Core/Database/`), extended with the WP-03 rules; the `is_sample` rule is enforced through `SpecColumnsTest` (the spec text names which tables carry it).
+4. **`consent_current` keeps one current row per person, key AND purpose** (RT-42). As spec/02 words it (`DISTINCT ON (person_id, key)`), a withdrawal of `ai_listening` alone would read as the whole document withdrawn. Spec change, CR list below.
+5. **Consent freeze is wider than asked:** besides the 7 named columns, `is_required`, `signup_tick`, `published_at` and `published_by` are frozen once published (they are part of what the person agreed to); published cannot go back to draft, retired cannot be republished, and a published or retired text cannot be deleted ("never deleted (evidence)").
+6. **Last-adult rule is an AFTER constraint trigger** (INSERT, UPDATE, DELETE; DEFERRABLE INITIALLY IMMEDIATE), not "BEFORE UPDATE OF left_at": a constraint trigger cannot be BEFORE, and checking the group's state after the change also covers deleting, demoting or moving the adult row. It locks the group row (`FOR NO KEY UPDATE`) so two adults leaving at once cannot both pass; that race has no two-connection test yet (WP-08 Actions plan).
+7. **Extra guard triggers:** `users_person_kind_guard` (a login with a persons row stays a patient), a doctor's login cannot change `account_kind`, and moving a duty shift's times re-checks the RT-27 overlap.
+8. **Extra CHECKs** (pair rules, non-negative counts, `valid_until > valid_from`, purpose lists, hash lengths, `review_pair` on emergency_accesses), each named `<table>_..._check`, each tested; the full list is in each migration's header.
+9. **FKs spec/02 omits:** `consent_records.given_by_user_id` -> users RESTRICT; `consent_documents.published_by` -> users SET NULL; `doctors.approved_by` and `doctor_credentials.verified_by` -> users SET NULL (migration 000500). `consent_records.device_session_id` has NO FK on purpose (device sessions are pruned, consent records kept for years).
+10. **Extra indexes:** full `bookings(slot_id)` next to the guard-2 partial UNIQUE (the slot prune job's RESTRICT check must find cancelled bookings too); full `family_members(person_id)` and `caregiver_links(person_id)` for the persons RESTRICT check. The "Q: family list" index is not duplicated: the partial unique `family_members_active_unique` serves it.
+11. **`emergency_accesses.reviewed_by` SET NULL is in effect refused:** the review-only trigger refuses a value-to-NULL change. Accepted: users are tombstoned, never deleted.
+12. **TRUNCATE on an append-only table that another table references** (consent_records, emergency_accesses) is refused by PostgreSQL's FK rule before the trigger; `TRUNCATE ... CASCADE` reaches the append-only trigger. Both are tested.
+13. **WP-02 tests touched:** AccessLoggerTest, AppendOnlyTest and FileStoreTest now create real persons (and an emergency access), because `files.owner_person_id` and `access_logs.person_id` are real FKs since 000500.
+14. **Formatting:** `scripts/spec-columns.py` writes 4-space JSON so `vp fmt` (scripts/check.ps1) accepts the regenerated yardstick.
+
+### Carried to later plans (found in this build, not fixed here)
+- **RT-27 reverse gap (WP-11/12):** the duty guard stops a shift over a held or booked slot, but an open slot inside a duty window can still be held later; the slot-hold Action (or a reverse trigger on slots) must refuse it.
+- **Guard 2 covers slot bookings only:** instant bookings (`in_queue`, `assigned`, no slot) are guarded by `queue_entries.booking_id UNIQUE` and the queue Actions (WP-12).
+- No CHECK that a `booked` slot has a `booking_id`, that `expires_on >= issued_on`, or on `rate_setting_key` (WP-11 change request if wanted).
+- `voice_notes.summary_draft_id` gets FK ai_drafts SET NULL in WP-05; `bookings.cancelled_by` and `booking_status_history.changed_by` stay without an FK (spec names none).
+- WP-07: the role-grant two-step rule (decision 5), the starter columns to drop (`app/Modules/Foundation/README.md`).
 
 ## Gate
 
