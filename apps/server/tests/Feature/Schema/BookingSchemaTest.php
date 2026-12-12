@@ -469,3 +469,21 @@ describe('slot and booking agreement from the slot side (verifier round 2)', fun
         schemaRefuses(fn () => $booking->update($values), 'still names booking');
     })->with(['another slot' => ['slot'], 'no slot' => [null]]);
 });
+
+describe('slots.booking_id from every write path (verifier round 3)', function (): void {
+    it('refuses inserting a slot that names a booking of another slot', function (): void {
+        $booking = Booking::factory()->create(['status' => 'confirmed']);
+
+        schemaRefuses(fn () => Slot::factory()->create([
+            'starts_at' => '2031-05-01 16:00:00+00', 'ends_at' => '2031-05-01 16:15:00+00', 'status' => 'booked', 'booking_id' => $booking->id,
+        ]), 'slots_booking_id_foreign');
+    });
+
+    it('refuses opening a slot again while a live booking sits on it', function (): void {
+        $booking = Booking::factory()->create(['status' => 'confirmed']);
+        $slot = Slot::query()->findOrFail($booking->slot_id);
+        $slot->update(['status' => 'booked', 'booking_id' => $booking->id]);
+
+        schemaRefuses(fn () => $slot->update(['status' => 'open', 'booking_id' => null]), 'carries live booking');
+    });
+});

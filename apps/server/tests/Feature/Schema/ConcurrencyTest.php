@@ -255,3 +255,39 @@ it('refuses voiding a slot when a booking on it committed after the void transac
     expect($voidError)->not->toBeNull()
         ->and(raceValue($this->a, 'SELECT status FROM slots WHERE id = ?', [$this->ids['slot']]))->toBe('open');
 });
+
+it('keeps slots.booking_id naming a booking of that same slot when the slot and the booking change at once', function (string $first): void {
+    $book = "INSERT INTO bookings (number, person_id, booked_by_user_id, acting_for, kind, mode, label, speciality_id,
+        doctor_id, slot_id, scheduled_start, status, fee_taka)
+        VALUES (?, ?, ?, false, 'scheduled', 'video', 'first', ?, ?, ?, '2030-01-02 10:00+00', 'confirmed', 500) RETURNING id";
+    $booking = (string) raceValue($this->a, $book, ['BK-2030-900020', $this->ids['person'], $this->ids['patient_user'],
+        $this->ids['speciality'], $this->ids['doctor'], $this->ids['slot']]);
+    $other = (string) raceValue($this->a, "INSERT INTO slots (doctor_id, starts_at, ends_at, modes, status)
+        VALUES (?, '2030-01-04 10:00+00', '2030-01-04 10:30+00', '{video}', 'open') RETURNING id", [$this->ids['doctor']]);
+    $nameIt = "UPDATE slots SET status = 'booked', booking_id = ? WHERE id = ?";
+    $moveIt = "UPDATE bookings SET kind = 'follow_up', slot_id = ?, scheduled_start = '2030-01-04 10:00+00' WHERE id = ?";
+
+    [$opener, $openSql, $openArgs, $racer, $raceSql, $raceArgs] = $first === 'slot names the booking first'
+        ? [$this->a, $nameIt, [$booking, $this->ids['slot']], $this->b, $moveIt, [$other, $booking]]
+        : [$this->b, $moveIt, [$other, $booking], $this->a, $nameIt, [$booking, $this->ids['slot']]];
+    $racer->exec("SET lock_timeout = '300ms'");
+    $opener->exec("SET lock_timeout = '0'");
+
+    $opener->beginTransaction();
+    raceRowCount($opener, $openSql, $openArgs);
+    $whileOpen = raceTry($racer, $raceSql, $raceArgs);
+    $opener->commit();
+    $afterCommit = raceTry($racer, $raceSql, $raceArgs);
+
+    $named = DB::connection('race_a')->selectOne('SELECT s.id AS slot_id, b.slot_id AS booking_slot FROM slots s JOIN bookings b ON b.id = s.booking_id WHERE s.booking_id = ?', [$booking]);
+
+    expect($whileOpen)->not->toBeNull()
+        ->and($afterCommit)->not->toBeNull()
+        ->and($named === null || $named->slot_id === $named->booking_slot)->toBeTrue();
+
+    $this->a->exec("SET lock_timeout = '0'");
+    $this->a->exec('SET session_replication_role = replica');
+    raceRowCount($this->a, 'UPDATE slots SET booking_id = NULL WHERE booking_id = ?', [$booking]);
+    raceRowCount($this->a, 'DELETE FROM slots WHERE id = ?', [$other]);
+    $this->a->exec('SET session_replication_role = DEFAULT');
+})->with(['slot names the booking first', 'booking moves first']);
