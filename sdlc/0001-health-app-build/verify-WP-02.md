@@ -1,20 +1,20 @@
 # Verify: WP-02 Core kit (`app/Core`)
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-02.md accepted 12 Dec 2026 (Joy: "resume the BioHealth work, accept plan, proceed")
-- Branch checked: `wp/02-core-kit` at afc7f52 (code) · PR: opened after the verifier
+- Branch checked: `wp/02-core-kit` at 7a185fd (code) · PR: opened after the verifier
 - Checked on Joy's PC, 12 Dec 2026, about 15:00 to 16:40 Dhaka (verifier after). Departures from the plan: plan-WP-02.md, section "Departures during the build" (14 items).
 
 ## Checks run
 
 | Check | Command | Expected | Result |
 |---|---|---|---|
-| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at afc7f52 (`evidence/wp-02/check-2026-12-12.txt`) |
+| All checks, one command | `pwsh scripts/check.ps1` | exit 0 | exit 0, "ALL CHECKS PASSED" at 7a185fd (`evidence/wp-02/check-2026-12-12.txt`) |
 | JS lint + format | `pnpm check` (Vite+) | clean | 73 files formatted, 0 lint errors in 64 files |
 | TypeScript | `pnpm types:check` | 0 errors | 0 errors |
 | Build | `pnpm build` | succeeds | succeeds |
 | PHP style | `vendor/bin/pint --test` | clean | PASS, 281 files |
 | Static analysis | `vendor/bin/phpstan analyse` (Larastan level 7) | 0 errors | `[OK] No errors` |
-| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **986 passed (18,721 assertions)**, 69.5 s (WP-01 ended at 80) |
+| Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **1,002 passed (18,737 assertions)**, 35.2 s (WP-01 ended at 80) |
 | Repeat runs | full suite twice on a fresh database | same result | second run passes (proves `CREATE OR REPLACE` functions; one flaky test found and fixed, 020e3d9) |
 
 ## Proof items from the plan
@@ -85,7 +85,11 @@ None in this WP (the kit has no screens or routes). Sign-in screens checked only
   - `check.ps1` green at 1cd074a.
 - Round 4 at 7921d85 (delta only): **NOT VERIFIED.** All four round-3 findings now refused (padding, line joins, UTF-16LE, type 2 at the wrong index, two streams claiming one object, non-string links); honest files accepted; 7 rule plants caught. New Medium of the same class: a catalog without `/Pages` (or `/Pages null`, or a bad `/Kids`) makes pdf.js 6.5 rebuild the file from raw bytes and load a catalog with a script hidden in image data. Low: an escaped `\!` in a date format.
 - After round 4, the class is closed instead of the variant (tests ffe0729, 76 failed first; fix afc7f52; rule 5f59189): object headers, `trailer`, `xref`, `startxref` hidden in raw stream bytes, strings or comments are refused (`PdfHiddenStructure`, split-safe); only the last `startxref` may exist; `/Root` must be a catalog whose `/Pages` resolves; brackets must match in object syntax; link check on any string after `/URI` or `/Base`. Real sample: 92 distinct files, 86 clean, 6 `pdf_encrypted`, no new refusal; slowest 3.1 s (8.7 MB). `check.ps1` green at afc7f52.
-- Round 5 at the head: (filled in after the run)
+- Round 5 at 9d97b0f (delta only): **NOT VERIFIED.**
+  - Passed: the round-4 repair attacks refused; 12 new hiding variants either refused or harmless in pdf.js 6.5, MuPDF 1.28 and pypdf 7.1; honest files accepted (18.8 MB, 40 pages, in 0.28 s); clock rule plant caught.
+  - High: an object stream's header offsets were never matched to the objects the check read, so an offset into a string or comment smuggled an OpenAction script that all three readers expose without repair.
+- After round 5 (tests 3056ca3, 10 failed first; fix 7a185fd): every header offset must land on the k-th top-level value the check read, one to one in order; exactly 2N numbers before `/First` and N values after. An offset on whitespace or a comment just before its object is accepted (readers land on the same object). Sample: 86 clean, 6 `pdf_encrypted`, the 24 files with object streams pass. `check.ps1` green at 7a185fd.
+- Round 6 at the head: (filled in after the run)
 
 ## Not checked
 - Real SMS, push and email providers (log channel only); antivirus scan, image re-encode, EXIF strip and the PDF rewrite (CDR) step: upload WP. Bytes inside image and other binary PDF streams are not read by the kit check: the upload WP must run antivirus + CDR before a vault file is marked available.
