@@ -89,7 +89,11 @@ None in this WP (the kit has no screens or routes). Sign-in screens checked only
   - Passed: the round-4 repair attacks refused; 12 new hiding variants either refused or harmless in pdf.js 6.5, MuPDF 1.28 and pypdf 7.1; honest files accepted (18.8 MB, 40 pages, in 0.28 s); clock rule plant caught.
   - High: an object stream's header offsets were never matched to the objects the check read, so an offset into a string or comment smuggled an OpenAction script that all three readers expose without repair.
 - After round 5 (tests 3056ca3, 10 failed first; fix 7a185fd): every header offset must land on the k-th top-level value the check read, one to one in order; exactly 2N numbers before `/First` and N values after. An offset on whitespace or a comment just before its object is accepted (readers land on the same object). Sample: 86 clean, 6 `pdf_encrypted`, the 24 files with object streams pass. `check.ps1` green at 7a185fd.
-- Round 6 at the head: (filled in after the run)
+- Round 6 at a288f0d (delta only): **VERIFIED.**
+  - Both round-5 repros refused (`object 6 does not start where its object stream header says`; `fewer objects than its header lists`). All three readers expose the script from those files, so the refusal matters.
+  - 8 new object-stream ideas: `/First` inside a comment, `/N` too large, a stream inside an object stream, swapped indexes refused; `/Extends` chains, duplicate definitions, generation tricks accepted with no script in any reader.
+  - Honest files: 8 of 8 PyMuPDF / pypdf files with object streams accepted; 1,500 pages in 149 ms.
+  - No reader repaired any file (pdf.js 6.5.438, MuPDF 1.28.2, pypdf 7.1.1).
 
 ## Not checked
 - Real SMS, push and email providers (log channel only); antivirus scan, image re-encode, EXIF strip and the PDF rewrite (CDR) step: upload WP. Bytes inside image and other binary PDF streams are not read by the kit check: the upload WP must run antivirus + CDR before a vault file is marked available.
@@ -98,4 +102,5 @@ None in this WP (the kit has no screens or routes). Sign-in screens checked only
 - `AccessLogger` with real roles: refuses until WP-03/WP-04 set `AuditContext` roles.
 - A posting's source has no unique key: double posting must be guarded by each module (payments WP).
 - PDF repair behaviour of PDFium / Chrome / pdf.js on crafted files (pypdf only). `unserialize()` can build a `Money` without its constructor: never unserialize untrusted data.
+- A `/Length` kept inside an object stream is refused (since round 2). The spec allows it; Ghostscript output may use it (not tested: Ghostscript not installed). The upload WP must measure false refusals on real uploads and resolve such lengths if they appear.
 - Load: settings cache and audit seal timing at 10x volume (seal verify re-hashes every row; switch daily runs to `--since` at volume).
