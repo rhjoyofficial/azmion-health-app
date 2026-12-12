@@ -20,7 +20,6 @@ use Illuminate\Support\Facades\Auth;
  *
  * @mixin Model
  */
-// @phpstan-ignore trait.unused (no app model uses it before WP-03; tests/Fixtures/Core/KitNote does. Remove with the first user.)
 trait HasPublicUuid
 {
     use HasUuids {

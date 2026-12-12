@@ -16,7 +16,7 @@ use InvalidArgumentException;
  * Usage in a model: `'modes' => PgArray::class`. Elements are always quoted on write, so commas, quotes, braces
  * and the word NULL inside a value survive. A NULL element is refused: none of our array columns allows one.
  *
- * @implements CastsAttributes<list<string>|null, list<string>|null>
+ * @implements CastsAttributes<list<string>|null, mixed>
  */
 final class PgArray implements CastsAttributes
 {
