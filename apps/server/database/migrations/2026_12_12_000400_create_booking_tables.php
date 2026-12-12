@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/*
+ * M04 bookings (spec/02 section 5, FR-BKG-01 to 04, 13): bookings, the slots.booking_id FK, booking_status_history,
+ * queue_entries.
+ * - Double-booking guard 2 lives here: one slot carries at most one live booking (partial UNIQUE on slot_id).
+ *   Guard 1 (no overlapping live slots of one doctor) is the EXCLUDE on slots (2026_12_12_000320).
+ * - slots and bookings point at each other: slots came first, so slots.booking_id gets its FK here, and down()
+ *   drops that FK before the tables.
+ * - Columns whose target table is built later are plain indexed uuids (plan-WP-03 decision 1; the WP that builds
+ *   the target adds the FK): checkout_id (checkouts, WP-04), critical_alert_id (critical_alerts, WP-04),
+ *   parent_consult_id (consults, WP-04), entitlement_usage_id (entitlement_usages, WP-05), upazila_id (areas, WP-05),
+ *   queue_entries.refund_id (refunds, WP-04). bookings.danger_check_id gets its FK in 2026_12_12_000410, where
+ *   danger_sign_checks is created.
+ * - cancelled_by and booking_status_history.changed_by have no FK: spec/02 names none.
+ * - Booking numbers (BK-2026-000123): the column and its UNIQUE are built here; the generator is WP-12 (decision 11).
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        Schema::create('bookings', function (Blueprint $table): void {
+            $table->uuid('id')->primary()->default(DB::raw('uuidv7()'));
+            $table->text('number')->unique();
+            // Indexed by bookings_person_index below.
+            $table->foreignUuid('person_id')->constrained('persons')->restrictOnDelete();
+            // Indexed by bookings_booked_by_index below.
+            $table->foreignUuid('booked_by_user_id')->constrained('users')->restrictOnDelete();
+            $table->boolean('acting_for');
+            $table->foreignUuid('assisted_by_user_id')->nullable()->index()->constrained('users')->restrictOnDelete();
+            $table->text('kind');
+            $table->uuid('critical_alert_id')->nullable()->index();
+            $table->text('mode');
+            $table->text('label');
+            $table->foreignUuid('speciality_id')->index()->constrained('specialities')->restrictOnDelete();
+            // Indexed by bookings_doctor_queue_index below (doctors are never deleted, only suspended).
+            $table->foreignUuid('doctor_id')->nullable()->constrained('doctors')->restrictOnDelete();
+            // Full index as well as the guard-2 partial UNIQUE: the slot retention job deletes old slots, and each
+            // delete must find cancelled or expired bookings on the slot too (RESTRICT check).
+            $table->foreignUuid('slot_id')->nullable()->index()->constrained('slots')->restrictOnDelete();
+            $table->timestampTz('scheduled_start', 6)->nullable();
+            $table->text('status');
+            $table->bigInteger('fee_taka');
+            $table->uuid('checkout_id')->nullable()->index();
+            $table->uuid('parent_consult_id')->nullable()->index();
+            $table->uuid('rescheduled_from_id')->nullable()->index();
+            // FK danger_sign_checks RESTRICT is added by 2026_12_12_000410 (the table is created there).
+            $table->uuid('danger_check_id')->nullable()->index();
+            $table->uuid('entitlement_usage_id')->nullable()->index();
+            $table->uuid('upazila_id')->nullable()->index();
+            $table->timestampTz('cancelled_at', 6)->nullable();
+            $table->uuid('cancelled_by')->nullable();
+            $table->text('cancel_reason')->nullable();
+            $table->timestampTz('created_at', 6)->default(DB::raw('now()'));
+            $table->timestampTz('updated_at', 6)->default(DB::raw('now()'));
+        });
+
+        // A self reference must wait for the primary key, which Laravel adds after the table.
+        Schema::table('bookings', function (Blueprint $table): void {
+            $table->foreign('rescheduled_from_id')->references('id')->on('bookings')->restrictOnDelete();
+        });
+
+        Schema::create('booking_status_history', function (Blueprint $table): void {
+            $table->uuid('id')->primary()->default(DB::raw('uuidv7()'));
+            // CASCADE as spec/02 says; a delete of the booking is still refused, because the cascade tries to
+            // delete history rows and the append-only trigger refuses that. Correct: bookings are never deleted.
+            $table->foreignUuid('booking_id')->constrained('bookings')->cascadeOnDelete();
+            $table->text('from_status')->nullable();
+            $table->text('to_status');
+            $table->uuid('changed_by')->nullable();
+            $table->text('reason')->nullable();
+            $table->timestampTz('changed_at', 6);
+            $table->timestampTz('created_at', 6)->default(DB::raw('now()'));
+
+            // Q: a booking's timeline (also serves the booking_id foreign key).
+            $table->index(['booking_id', 'changed_at']);
+        });
+
+        Schema::create('queue_entries', function (Blueprint $table): void {
+            $table->uuid('id')->primary()->default(DB::raw('uuidv7()'));
+            $table->foreignUuid('booking_id')->unique()->constrained('bookings')->cascadeOnDelete();
+            $table->foreignUuid('duty_shift_id')->nullable()->index()->constrained('duty_shifts')->restrictOnDelete();
+            // Indexed by queue_entries_waiting_index below (specialities are retired, not deleted).
+            $table->foreignUuid('speciality_id')->constrained('specialities')->restrictOnDelete();
+            $table->timestampTz('entered_at', 6);
+            $table->smallInteger('priority')->default(0);
+            $table->text('status');
+            $table->foreignUuid('offered_doctor_id')->nullable()->index()->constrained('doctors')->restrictOnDelete();
+            $table->timestampTz('offer_expires_at', 6)->nullable();
+            $table->rawColumn('declined_doctor_ids', 'uuid[]')->default(DB::raw("'{}'::uuid[]"));
+            $table->foreignUuid('assigned_doctor_id')->nullable()->index()->constrained('doctors')->restrictOnDelete();
+            $table->timestampTz('assigned_at', 6)->nullable();
+            $table->timestampTz('max_wait_until', 6);
+            $table->uuid('refund_id')->nullable()->index();
+            $table->integer('estimated_wait_s')->nullable();
+            $table->text('assigned_how')->nullable();
+            $table->timestampTz('created_at', 6)->default(DB::raw('now()'));
+            $table->timestampTz('updated_at', 6)->default(DB::raw('now()'));
+        });
+
+        DB::unprepared(<<<'SQL'
+            ALTER TABLE bookings
+                ADD CONSTRAINT bookings_kind_check CHECK (kind IN
+                    ('scheduled','instant','follow_up','referral','report_followup','alert_followup')),
+                ADD CONSTRAINT bookings_mode_check CHECK (mode IN ('video','audio')),
+                ADD CONSTRAINT bookings_label_check CHECK (label IN ('first','follow_up','bmdc_follow_up')),
+                ADD CONSTRAINT bookings_status_check CHECK (status IN ('pending_payment','confirmed','in_queue','assigned',
+                    'in_call','completed','cancelled','no_show_patient','no_show_doctor','expired','rescheduled')),
+                ADD CONSTRAINT bookings_fee_taka_check CHECK (fee_taka >= 0),
+                ADD CONSTRAINT bookings_scheduled_slot_check CHECK (kind <> 'scheduled' OR slot_id IS NOT NULL),
+                ADD CONSTRAINT bookings_alert_followup_check CHECK (kind <> 'alert_followup' OR critical_alert_id IS NOT NULL);
+
+            -- No double booking, guard 2: one slot carries at most one live booking, even under parallel requests.
+            -- A cancelled, expired, no-show or rescheduled booking frees the slot for the next one.
+            CREATE UNIQUE INDEX bookings_one_live_per_slot_unique ON bookings (slot_id)
+                WHERE status IN ('pending_payment','confirmed','in_call','completed');
+            -- Q: my bookings (also serves the person_id foreign key).
+            CREATE INDEX bookings_person_index ON bookings (person_id, scheduled_start DESC);
+            -- Q: doctor today queue (FR-DPT-01).
+            CREATE INDEX bookings_doctor_queue_index ON bookings (doctor_id, scheduled_start)
+                WHERE status IN ('confirmed','assigned','in_call');
+            -- Q: expiry job for unpaid bookings.
+            CREATE INDEX bookings_pending_payment_index ON bookings (status, created_at) WHERE status = 'pending_payment';
+            -- Q: bookings I made for others (also serves the booked_by_user_id foreign key).
+            CREATE INDEX bookings_booked_by_index ON bookings (booked_by_user_id, created_at DESC);
+
+            ALTER TABLE slots
+                ADD CONSTRAINT slots_booking_id_foreign FOREIGN KEY (booking_id) REFERENCES bookings (id) ON DELETE SET NULL;
+
+            CREATE TRIGGER booking_status_history_append_only BEFORE UPDATE OR DELETE ON booking_status_history
+                FOR EACH ROW EXECUTE FUNCTION core_refuse_change();
+            CREATE TRIGGER booking_status_history_no_truncate BEFORE TRUNCATE ON booking_status_history
+                FOR EACH STATEMENT EXECUTE FUNCTION core_refuse_change();
+
+            ALTER TABLE queue_entries
+                ADD CONSTRAINT queue_entries_status_check CHECK (status IN ('waiting','offered','assigned','left','timed_out')),
+                ADD CONSTRAINT queue_entries_offer_expiry_check CHECK (status <> 'offered' OR offer_expires_at IS NOT NULL),
+                ADD CONSTRAINT queue_entries_assigned_how_check CHECK (assigned_how IN ('offer_accepted','supervisor'));
+            -- Q: next patient in line.
+            CREATE INDEX queue_entries_waiting_index ON queue_entries (speciality_id, status, priority DESC, entered_at)
+                WHERE status = 'waiting';
+            -- Q: timeout + auto refund job.
+            CREATE INDEX queue_entries_max_wait_index ON queue_entries (max_wait_until) WHERE status IN ('waiting','offered');
+            -- Q: re-offer job.
+            CREATE INDEX queue_entries_offer_expiry_index ON queue_entries (offer_expires_at) WHERE status = 'offered';
+            SQL);
+    }
+
+    public function down(): void
+    {
+        DB::unprepared('ALTER TABLE slots DROP CONSTRAINT IF EXISTS slots_booking_id_foreign');
+        Schema::dropIfExists('queue_entries');
+        // The append-only triggers go with the table; core_refuse_change() belongs to the WP-02 kit and stays.
+        Schema::dropIfExists('booking_status_history');
+        Schema::dropIfExists('bookings');
+    }
+};

@@ -361,7 +361,10 @@ describe('consent_records', function (): void {
 
         schemaRefuses(fn () => DB::table('consent_records')->where('id', $record->id)->update(['action' => 'withdrawn']), 'append-only table consent_records');
         schemaRefuses(fn () => DB::table('consent_records')->where('id', $record->id)->delete(), 'append-only table consent_records');
-        schemaRefuses(fn () => DB::statement('TRUNCATE consent_records'), 'append-only table consent_records');
+        // Other tables point at consent_records, so a plain TRUNCATE is refused by PostgreSQL's FK rule first; CASCADE reaches
+        // the append-only triggers, which refuse it (on this table or on a referencing log table).
+        schemaRefuses(fn () => DB::statement('TRUNCATE consent_records'), 'cannot truncate a table referenced in a foreign key');
+        schemaRefuses(fn () => DB::statement('TRUNCATE consent_records CASCADE'), 'TRUNCATE refused');
     });
 
     it('refuses deleting a document that a record pins', function (): void {
@@ -462,7 +465,10 @@ describe('emergency_accesses', function (): void {
         $access = EmergencyAccess::factory()->create();
 
         schemaRefuses(fn () => DB::table('emergency_accesses')->where('id', $access->id)->delete(), 'append-only table emergency_accesses: DELETE refused');
-        schemaRefuses(fn () => DB::statement('TRUNCATE emergency_accesses'), 'append-only table emergency_accesses');
+        // Other tables point at emergency_accesses, so a plain TRUNCATE is refused by PostgreSQL's FK rule first; CASCADE reaches
+        // the append-only triggers, which refuse it (on this table or on a referencing log table).
+        schemaRefuses(fn () => DB::statement('TRUNCATE emergency_accesses'), 'cannot truncate a table referenced in a foreign key');
+        schemaRefuses(fn () => DB::statement('TRUNCATE emergency_accesses CASCADE'), 'TRUNCATE refused');
         schemaRefuses(fn () => $access->update(['reason' => 'A different reason written afterwards']), 'only the review columns');
         schemaRefuses(fn () => $access->update(['expires_at' => now()->addDay()]), 'only the review columns');
     });
