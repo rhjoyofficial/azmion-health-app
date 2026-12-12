@@ -83,15 +83,16 @@ function pdfStreamObject(int $number, string $dict, string $data): string
  * @param  array<int, string>  $extra
  */
 function pdfWithXrefStream(array $rows = [], string $extraDict = '', int $predictor = 12, array $extra = [],
-    string $object5 = '<< /Type /Font /BaseFont /Helvetica >>'): string
+    string $object5 = '<< /Type /Font /BaseFont /Helvetica >>', ?string $objStm = null, string $objStmCounts = '/N 1 /First 4',
+    string $catalog = PDF_CATALOG): string
 {
     $body = "%PDF-1.7\n";
     $offsets = [];
-    $objStm = (string) gzcompress("5 0 {$object5}");
+    $objStm = (string) gzcompress($objStm ?? "5 0 {$object5}");
     foreach ([
-        1 => PDF_CATALOG,
+        1 => $catalog,
         2 => PDF_PAGES,
-        4 => pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode', $objStm),
+        4 => pdfStreamObject(4, "/Type /ObjStm {$objStmCounts} /Filter /FlateDecode", $objStm),
     ] + $extra as $number => $object) {
         $offsets[$number] = strlen($body);
         $body .= $object;
@@ -382,11 +383,15 @@ it('caps one dictionary or array at 10,000 tokens', function (): void {
 });
 
 it('caps the whole file at 2,000,000 tokens, object streams included', function (): void {
-    $objStm = (string) gzcompress('5 0 '.str_repeat('1 ', 1_000_000));
+    // 101 objects of 9,997 tokens each (one value stays under 10,000): about 1,010,000 tokens in the object stream.
+    $value = '['.str_repeat('1 ', 9995).']';
+    $header = implode(' ', array_map(fn (int $k): string => (100 + $k).' '.($k * (strlen($value) + 1)), range(0, 100))).' ';
+    $objStm = (string) gzcompress($header.implode(' ', array_fill(0, 101, $value)));
+    $dict = '/Type /ObjStm /N 101 /First '.strlen($header).' /Filter /FlateDecode';
     $plain = "3 0 obj\n".str_repeat('1 ', 1_000_000)."\nendobj\n";
 
-    expect(pdfCheck(pdfWith(pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode', $objStm))))->toBeNull()
-        ->and(pdfCheck(pdfWith($plain, pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4 /Filter /FlateDecode', $objStm))))
+    expect(pdfCheck(pdfWith(pdfStreamObject(4, $dict, $objStm))))->toBeNull()
+        ->and(pdfCheck(pdfWith($plain, pdfStreamObject(4, $dict, $objStm))))
         ->toBe('pdf_unreadable');
 });
 
@@ -946,6 +951,43 @@ it('checks every string right after /URI or /Base, wherever it stands', function
     '/Base in an array' => [pdfWith("3 0 obj\n[ /Base <".bin2hex('javascript:x').'> ]'."\nendobj\n")],
     'in an object stream array' => [pdfWith(pdfStreamObject(4, '/Type /ObjStm /N 1 /First 4', '5 0 [ /URI (javascript:alert(1)) ]'))],
     'in page content' => [pdfWith(pdfStreamObject(4, '', "/URI (javascript:alert(1)) BMC EMC\n"))],
+]);
+
+/**
+ * Objects 5 and 3 in object stream 4 (decoded $content, /N $n, /First $first), listed by the xref stream at indexes
+ * 0 and 1; the catalog's OpenAction is object 3.
+ */
+function pdfTwoObjectStream(string $content, int $n = 2, int $first = 9): string
+{
+    return pdfWithXrefStream([3 => [2, 4, 1]], objStm: $content, objStmCounts: "/N {$n} /First {$first}",
+        catalog: "1 0 obj\n<< /Type /Catalog /Pages 2 0 R /OpenAction 3 0 R >>\nendobj\n");
+}
+
+it('refuses an object stream whose header offsets do not start its objects one to one', function (string $content, int $first): void {
+    expect(pdfCheck(pdfTwoObjectStream($content, first: $first)))->toBe('pdf_unreadable');
+})->with([
+    // Verifier round 5 repros: object 3 starts inside a string or a comment the token pass skipped as a whole.
+    'offset into a string' => ['5 0 3 14 << /T (x) >> (<< /S /JavaScript /JS (app.alert\\(1\\)) >> 0 0)', 9],
+    'offset into a comment' => ["5 0 3 14 << /T (x) >>\n%<< /S /JavaScript /JS (app.alert\\(1\\)) >>\n", 9],
+    "offset into a dictionary's middle" => ['5 0 3 13 << /T (x) /A << /B 1 >> >> << /C 2 >>', 9],
+    'offset into a hex string' => ['5 0 3 1 <3C3C> << /C 2 >>', 8],
+    'offsets out of order' => ['5 11 3 0 << /A 1 >> << /B 2 >>', 9],
+    'two entries on one offset' => ['5 0 3 0 << /A 1 >> << /B 2 >>', 8],
+    'an extra value no entry lists' => ['5 0 3 11 << /A 1 >> << /B 2 >> << /S /Next >>', 9],
+    'a value missing' => ['5 0 3 11 << /A 1 >>', 9],
+    '/First inside a number' => ['5 0 3 11 << /A 1 >> << /B 2 >>', 7],
+    '/First inside the first value' => ['5 0 3 11 << /A 1 >> << /B 2 >>', 10],
+    'a header that is not only numbers' => ['5 0 3 /X 11 << /A 1 >> << /B 2 >>', 12],
+]);
+
+it('keeps object streams whose header offsets start their objects', function (string $content, int $first): void {
+    expect(pdfCheck(pdfTwoObjectStream($content, first: $first)))->toBeNull();
+})->with([
+    'spaces between objects (MuPDF style)' => ['5 0 3 11 << /A 1 >> << /B 2 >>', 9],
+    'line ends between objects' => ["5 0 3 11\n<< /A 1 >>\n<< /B 2 >>\n", 9],
+    'numbers and arrays' => ['5 0 3 3 42 [1 2]', 8],
+    'an offset on the space before its object' => ['5 0 3 10 << /A 1 >> << /B 2 >>', 9],
+    'a reference as an object' => ['5 0 3 6 7 0 R << /B 2 >>', 8],
 ]);
 
 it('returns a FileRefused the store can throw', function (): void {
