@@ -13,6 +13,11 @@ namespace App\Core\Files;
  * With $recordStructure (the file itself, not a stream's content) it also notes where each "N G obj" header
  * starts, every classic xref table, trailer dictionary and startxref value, for PdfActiveContent's xref check.
  *
+ * In object syntax (all but page content) brackets must match: a "]" or ">>" that closes nothing open, a lone ">",
+ * "{", "}" or ")", a structure keyword inside an open dictionary or array, or one left open at the end is refused.
+ * In the file itself, every string and comment is searched for hidden structure (PdfHiddenStructure), and every
+ * catalog dictionary is noted with its /Pages value.
+ *
  * Work is capped: 64 levels of nesting, 10,000 tokens in one dictionary or array, and $tokenLimit tokens in all.
  * Fed in pieces: read() stops before a token that may continue in the next piece (unless $final).
  */
@@ -144,6 +149,29 @@ final class PdfTokens
     private array $frames = [];
 
     /**
+     * Catalog dictionaries read, by the object they are the value of (header offset in the file; their own offset
+     * in an object stream's content) => the tokens of their /Pages value ([] when there is none).
+     *
+     * @var array<int, list<string>>
+     */
+    public array $catalogs = [];
+
+    /** @var list<int> offsets of the startxref keywords recorded in */
+    public array $startxrefAt = [];
+
+    /** Keywords that can not stand inside a dictionary or array. */
+    private const array STRUCTURE_WORDS = ['obj', 'endobj', 'xref', 'trailer', 'startxref', 'endstream'];
+
+    /** See $catalogs: the object the top-level dictionary being read belongs to. */
+    private ?int $dictionaryOf = null;
+
+    /** The last token was the name /URI or /Base. */
+    private bool $afterLinkName = false;
+
+    /** Object syntax (the file, object streams): brackets must match. Page content is another language. */
+    private readonly bool $strict;
+
+    /**
      * @param  bool  $recordStructure  the file itself: note object headers, xref tables, trailers, startxref
      * @param  bool  $pageContent  page content: inline image data ("ID" to "EI") is data, not syntax
      * @param  bool  $encryptionOnly  look for /Encrypt only; active names are left to the full pass
@@ -152,7 +180,21 @@ final class PdfTokens
         private readonly bool $recordStructure = false,
         private readonly bool $pageContent = false,
         private readonly bool $encryptionOnly = false,
-    ) {}
+    ) {
+        $this->strict = ! $pageContent;
+    }
+
+    /**
+     * After the last read: object syntax must have closed every dictionary and array.
+     *
+     * @throws FileRefused
+     */
+    public function finish(): void
+    {
+        if ($this->strict && $this->frames !== []) {
+            throw FileRefused::pdfUnreadable('a dictionary or array that is never closed');
+        }
+    }
 
     /**
      * Reads from $at. Returns where it stopped: the end of $bytes, the start of a token that may go on in the next
@@ -182,6 +224,9 @@ final class PdfTokens
                     return $at;
                 }
                 $this->spend();
+                if ($this->recordStructure) {
+                    PdfHiddenStructure::text(substr($bytes, $at + 1, $end - $at - 1), comment: true);
+                }
                 $at = $end;
 
                 continue;
@@ -192,7 +237,11 @@ final class PdfTokens
                 if ($end === null) {
                     return $final ? throw FileRefused::pdfUnreadable('a text string is never closed') : $at;
                 }
-                if ($this->value('(string)') !== null) {
+                if ($this->recordStructure) {
+                    PdfHiddenStructure::text(substr($bytes, $at + 1, $end - $at - 2), comment: false);
+                }
+                $afterLinkName = $this->afterLinkName;
+                if ($this->value('(string)') !== null || $afterLinkName) {
                     self::checkLink(self::literal(self::linkText($bytes, $at + 1, $end - $at - 2)));
                 }
                 $at = $end;
@@ -205,7 +254,7 @@ final class PdfTokens
                     return $at;
                 }
                 if (($bytes[$at + 1] ?? '') === $char) {
-                    $char === '<' ? $this->open() : $this->close();
+                    $char === '<' ? $this->open($this->base + $at) : $this->close();
                     $at += 2;
 
                     continue;
@@ -215,14 +264,19 @@ final class PdfTokens
                     if ($end === false) {
                         return $final ? throw FileRefused::pdfUnreadable('a hex string is never closed') : $at;
                     }
-                    if ($this->value('<hex>') !== null) {
+                    if ($this->recordStructure) {
+                        PdfHiddenStructure::text(substr($bytes, $at, $end - $at), comment: false);
+                    }
+                    $afterLinkName = $this->afterLinkName;
+                    if ($this->value('<hex>') !== null || $afterLinkName) {
                         self::checkLink(self::hex(self::linkText($bytes, $at + 1, $end - $at - 1)));
                     }
                     $at = $end + 1;
 
                     continue;
                 }
-                $this->spend();
+                // A lone ">" is no PDF syntax.
+                $this->stray('>');
                 $at++;
 
                 continue;
@@ -242,6 +296,8 @@ final class PdfTokens
                     throw FileRefused::activeContent();
                 }
                 $this->value('/'.$name);
+                // Whatever the dictionary tracking makes of it, a string right after /URI or /Base is checked.
+                $this->afterLinkName = ! $this->encryptionOnly && in_array($name, self::LINK_KEYS, true);
                 $at += 1 + $size;
 
                 continue;
@@ -256,7 +312,8 @@ final class PdfTokens
             }
 
             if (str_contains('{})', $char)) {
-                $this->value($char);
+                // Braces belong to PostScript calculator functions and page content; a lone ")" to nothing.
+                $this->stray($char);
                 $at++;
 
                 continue;
@@ -324,6 +381,9 @@ final class PdfTokens
     {
         $topLevel = $this->depth === 0 && $this->arrayDepth === 0;
 
+        if ($this->strict && $this->frames !== [] && in_array($word, self::STRUCTURE_WORDS, true)) {
+            throw FileRefused::pdfUnreadable("\"{$word}\" inside a dictionary or array that is never closed");
+        }
         if ($this->recordStructure && $topLevel) {
             if ($this->tableAt !== null) {
                 $this->spend();
@@ -345,6 +405,7 @@ final class PdfTokens
             }
             if ($word === 'startxref') {
                 $this->awaitStartxref = true;
+                $this->startxrefAt[] = $offset;
             } elseif ($word === 'trailer') {
                 [$this->awaitTrailer, $this->trailerSection] = [true, null];
             } elseif ($word === 'obj') {
@@ -384,6 +445,8 @@ final class PdfTokens
 
     private function objectHeader(): void
     {
+        // An "obj" that is no header ends whatever object came before.
+        $this->lastHeader = null;
         if (count($this->recent) === 2 && ctype_digit($this->recent[0][0]) && ctype_digit($this->recent[1][0])
             && strlen($this->recent[0][0]) <= 10 && strlen($this->recent[1][0]) <= 5) {
             [[$number, $offset], [$generation]] = $this->recent;
@@ -430,6 +493,76 @@ final class PdfTokens
         [$this->tableRow, $this->tableNumber, $this->tableRemaining] = [[], $this->tableNumber + 1, $this->tableRemaining - 1];
     }
 
+    /** A ">", "{", "}" or ")" outside any string: refused in object syntax, a plain token in page content. */
+    private function stray(string $char): void
+    {
+        if ($this->strict) {
+            throw FileRefused::pdfUnreadable("a stray \"{$char}\" in object syntax");
+        }
+        $this->value($char);
+    }
+
+    /**
+     * The top-level entries of a dictionary: key (without "/") => its value tokens. A key given twice is refused:
+     * readers differ on which one wins.
+     *
+     * @param  list<string>  $tokens
+     * @return array<string, list<string>>
+     */
+    public static function entries(array $tokens): array
+    {
+        $entries = [];
+        $count = count($tokens);
+        $at = 0;
+        while ($at < $count) {
+            $key = $tokens[$at];
+            if (! str_starts_with($key, '/')) {
+                throw FileRefused::pdfUnreadable('a dictionary that is not key and value pairs');
+            }
+            $key = substr($key, 1);
+            if (isset($entries[$key])) {
+                throw FileRefused::pdfUnreadable("a dictionary names /{$key} twice");
+            }
+            $at++;
+            $size = self::valueSize($tokens, $at);
+            $entries[$key] = array_slice($tokens, $at, $size);
+            $at += $size;
+        }
+
+        return $entries;
+    }
+
+    /** @param list<string> $tokens */
+    private static function valueSize(array $tokens, int $at): int
+    {
+        $first = $tokens[$at] ?? null;
+        if ($first === null) {
+            throw FileRefused::pdfUnreadable('a dictionary key without a value');
+        }
+
+        if ($first === '[' || $first === '<<') {
+            $depth = 0;
+            for ($i = $at; $i < count($tokens); $i++) {
+                $depth += match ($tokens[$i]) {
+                    '[', '<<' => 1,
+                    ']', '>>' => -1,
+                    default => 0,
+                };
+                if ($depth === 0) {
+                    return $i - $at + 1;
+                }
+            }
+            throw FileRefused::pdfUnreadable('a dictionary value is never closed');
+        }
+
+        // An indirect reference "12 0 R" is one value of three tokens.
+        if (ctype_digit($first) && ctype_digit($tokens[$at + 1] ?? '') && ($tokens[$at + 2] ?? null) === 'R') {
+            return 3;
+        }
+
+        return 1;
+    }
+
     private function spend(): void
     {
         if (++$this->tokenCount > $this->tokenLimit) {
@@ -440,8 +573,12 @@ final class PdfTokens
     private function nest(int $step): void
     {
         if ($step < 0) {
+            $isArray = $this->frames !== [] && ! $this->frames[count($this->frames) - 1][0];
+            if ($this->strict && ! $isArray) {
+                throw FileRefused::pdfUnreadable('a "]" that closes no array');
+            }
             $this->arrayDepth = max(0, $this->arrayDepth - 1);
-            if ($this->frames !== [] && ! $this->frames[count($this->frames) - 1][0]) {
+            if ($isArray) {
                 array_pop($this->frames);
             }
         } else {
@@ -457,17 +594,28 @@ final class PdfTokens
         }
     }
 
-    private function open(): void
+    private function open(int $offset): void
     {
         $this->spend();
+        $this->afterLinkName = false;
         if ($this->tableAt !== null) {
             throw FileRefused::pdfUnreadable('a broken xref table');
         }
         if ($this->depth === 0) {
             $this->tokens = [];
             if ($this->arrayDepth === 0) {
+                // The object this dictionary is the value of: the header just read in the file, or (in an object
+                // stream's content) its own offset, which the header of the object stream names.
+                $last = $this->recent[count($this->recent) - 1][0] ?? null;
+                $this->dictionaryOf = match (true) {
+                    ! $this->recordStructure => $offset,
+                    $last === 'obj' && $this->lastHeader !== null => $this->lastHeader[2],
+                    default => null,
+                };
                 // "N G << >> obj" is no object header.
                 $this->recent = [];
+            } else {
+                $this->dictionaryOf = null;
             }
         } else {
             $this->containerToken('<<');
@@ -484,17 +632,29 @@ final class PdfTokens
     private function close(): void
     {
         $this->spend();
+        $this->afterLinkName = false;
+        $isDictionary = $this->frames !== [] && $this->frames[count($this->frames) - 1][0];
+        if ($this->strict && ! $isDictionary) {
+            throw FileRefused::pdfUnreadable('a ">>" that closes no dictionary');
+        }
         if ($this->depth === 0) {
             $this->closed = null;
 
             return;
         }
         $this->depth--;
-        if ($this->frames !== [] && $this->frames[count($this->frames) - 1][0]) {
+        if ($isDictionary) {
             array_pop($this->frames);
         }
         if ($this->depth === 0) {
             $this->closed = $this->tokens;
+            if ($this->dictionaryOf !== null && $this->arrayDepth === 0 && in_array('/Catalog', $this->tokens, true)) {
+                $entries = self::entries($this->tokens);
+                if (($entries['Type'] ?? null) === ['/Catalog']) {
+                    // Only the /Pages value is kept: a few tokens, never the whole dictionary.
+                    $this->catalogs[$this->dictionaryOf] = array_slice($entries['Pages'] ?? [], 0, 4);
+                }
+            }
             if ($this->awaitTrailer && $this->recordStructure && $this->arrayDepth === 0) {
                 $this->trailers[] = [$this->trailerSection, $this->tokens];
                 [$this->awaitTrailer, $this->trailerSection] = [false, null];
@@ -511,6 +671,7 @@ final class PdfTokens
     private function value(string $token, bool $word = false): ?string
     {
         $this->spend();
+        $this->afterLinkName = false;
         if ($this->tableAt !== null) {
             throw FileRefused::pdfUnreadable('a broken xref table');
         }
