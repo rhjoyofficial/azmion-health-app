@@ -32,7 +32,7 @@ function registerProbes(bool $secondFails = false): void
     app()->tag(['test.sample.a', 'test.sample.b'], SampleMode::DATA);
 }
 
-function switchSampleModeOff(): void
+function turnSampleModeOffForCommands(): void
 {
     test()->actingAs(User::factory()->create());
     app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
@@ -53,7 +53,7 @@ it('refuses both commands outside local and testing, and writes nothing', functi
 
 it('refuses both commands when system.sample_mode is off, and writes nothing', function (): void {
     registerProbes();
-    switchSampleModeOff();
+    turnSampleModeOffForCommands();
 
     $this->artisan('sample:seed')->expectsOutputToContain('system.sample_mode is off')->assertExitCode(1);
     $this->artisan('sample:reset')->expectsOutputToContain('system.sample_mode is off')->assertExitCode(1);
