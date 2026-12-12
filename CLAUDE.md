@@ -39,3 +39,4 @@ app 58000, Reverb 58080, PostgreSQL 55432, Valkey 56379, Garage S3 53900 (admin 
 - RefreshDatabase never commits, so DEFERRABLE (commit-time) triggers never fire in a normal test: use `SET CONSTRAINTS ALL IMMEDIATE`, or a connection that really commits (the ledger parallel test).
 - Rows written at one frozen `TestClock` instant have no defined order (UUIDv7 of the same millisecond): advance the clock between writes when a test checks order (flaky test, 12 Dec).
 - Pest helper functions declared at file level are global: two test files with the same function name crash the whole suite (12 Dec). Prefix helpers with their area, e.g. `ledgerPost()`.
+- Every page blank in the browser while the server answers 200: a stale `apps/server/public/hot` points at a Vite dev server that is not running. Delete the file (it is generated), or start `pnpm dev` (12 Dec).
