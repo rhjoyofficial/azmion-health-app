@@ -10,6 +10,7 @@ use App\Core\Audit\AuditSealer;
 use App\Core\Database\Partitions;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -29,6 +30,8 @@ beforeEach(function (): void {
     $this->actingAs(User::factory()->create());
     app(AuditContext::class)->setActorRole('doc');
     app(AuditLogger::class)->audit('booking.created', PlainSubject::fixture(), [], ['status' => 'held']);
+    // access_logs.person_id points at a real person since WP-03.
+    Person::factory()->create(['id' => '0194b3a0-0000-7000-8000-0000000000dd']);
     app(AccessLogger::class)->log('0194b3a0-0000-7000-8000-0000000000dd', PlainSubject::fixture(), AccessBasis::Consult);
     $clock->set('2027-01-16 00:00:00');
     app(AuditSealer::class)->sealThrough('2027-01-15');

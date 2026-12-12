@@ -13,6 +13,7 @@ use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Models\Person;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\QueryException;
@@ -78,7 +79,8 @@ beforeEach(function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $this->user = User::factory()->create();
     $this->actingAs($this->user);
-    $this->personId = (string) Str::uuid7();
+    // files.owner_person_id points at a real person since WP-03.
+    $this->personId = Person::factory()->create()->id;
     $this->files = app(FileStore::class);
 
     // A module's route: it loads the row, then lets FileStore check the link and stream.
