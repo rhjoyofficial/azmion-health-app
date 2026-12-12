@@ -1,8 +1,20 @@
 <?php
 
+declare(strict_types=1);
+
+use App\Core\Audit\SealAuditDay;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
 })->purpose('Display an inspiring quote');
+
+// Audit (spec/01 section 7, NFR-09): seal yesterday's Dhaka day at 00:10 Dhaka, then re-check every seal.
+// The job works out "yesterday" when it runs, not when this file is loaded.
+Schedule::job(new SealAuditDay)->dailyAt('00:10')->timezone('Asia/Dhaka');
+Schedule::command('audit:verify-seals')->dailyAt('00:40')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Partitions (plan-WP-02): keep this month and the next three ready for every partitioned table.
+Schedule::command('core:partitions')->monthlyOn(1, '01:00')->timezone('Asia/Dhaka')->withoutOverlapping();
