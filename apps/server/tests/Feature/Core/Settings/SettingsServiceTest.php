@@ -289,8 +289,11 @@ it('seeds the kit definitions from spec/08, and reseeding keeps what an admin sa
 });
 
 it('shows old and new setting values in clear in the audit log, never as hashes', function (): void {
+    // One second apart: rows written at the same frozen instant have no defined order.
     $this->settings->set('lang.digits', 'bangla', SettingScope::global(), 'Bangla screens');
+    $this->clock->advance('1 second');
     $this->settings->set('uploads.allowed_types', ['image/png'], SettingScope::global(), 'PNG only');
+    $this->clock->advance('1 second');
     $this->settings->set('uploads.allowed_types', ['image/png', 'application/pdf'], SettingScope::global(), 'PDF too');
 
     $rows = DB::table('audit_logs')->where('action', 'setting.changed')->orderBy('occurred_at')->orderBy('id')->get();
@@ -298,7 +301,7 @@ it('shows old and new setting values in clear in the audit log, never as hashes'
     $after = $rows->map(fn ($row): mixed => json_decode((string) $row->after, true))->all();
 
     expect($before)->toBe([['value' => null], ['value' => null], ['value' => ['image/png']]])
-        ->and($after[0])->toBe(['effective_from' => '2027-01-15T06:00:00.000000Z', 'value' => 'bangla'])
+        ->and($after[0])->toEqual(['value' => 'bangla', 'effective_from' => '2027-01-15T06:00:00.000000Z'])
         ->and($after[2]['value'])->toBe(['image/png', 'application/pdf'])
         ->and(implode(' ', $rows->pluck('after')->all()))->not->toContain('hmac-sha256:');
 });
