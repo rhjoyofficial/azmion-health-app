@@ -219,3 +219,14 @@ describe('roles held by users (verifier round 1)', function (): void {
         schemaAccepts(fn () => Role::query()->where('code', 'PAT')->update(['name_en' => 'Patient (renamed)']));
     });
 });
+
+describe('restoring a revoked role (verifier round 2)', function (): void {
+    it('checks the role and account kind again when a revoked role comes back', function (): void {
+        $doctor = User::factory()->kind('doctor')->create();
+        $grant = UserRole::factory()->code('DOC')->create(['user_id' => $doctor->id]);
+        $grant->update(['revoked_at' => now()]);
+        Role::query()->where('code', 'DOC')->update(['account_kind' => 'staff']);
+
+        schemaRefuses(fn () => $grant->update(['revoked_at' => null]), 'role DOC needs a staff account');
+    });
+});

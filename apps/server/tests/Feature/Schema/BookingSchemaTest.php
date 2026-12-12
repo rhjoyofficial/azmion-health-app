@@ -430,3 +430,42 @@ describe('slot and booking always agree (verifier round 1)', function (): void {
         schemaAccepts(fn () => Slot::query()->whereKey($booking->slot_id)->update(['booking_id' => $booking->id]));
     });
 });
+
+describe('slot and booking agreement from the slot side (verifier round 2)', function (): void {
+    it('refuses changing the doctor or the times of a slot that carries a live booking', function (array $change): void {
+        $booking = Booking::factory()->create(['status' => 'confirmed']);
+        $slot = Slot::query()->findOrFail($booking->slot_id);
+        if (($change['doctor_id'] ?? null) === 'other') {
+            $change['doctor_id'] = Doctor::factory()->create()->id;
+        }
+
+        schemaRefuses(fn () => $slot->update($change), 'carries live booking');
+    })->with([
+        'doctor' => [['doctor_id' => 'other']],
+        'times' => [['starts_at' => '2031-03-01 12:00:00+00', 'ends_at' => '2031-03-01 12:30:00+00']],
+    ]);
+
+    it('lets an open slot without bookings move', function (): void {
+        $slot = Slot::factory()->create();
+
+        schemaAccepts(fn () => $slot->update(['starts_at' => '2031-03-02 12:00:00+00', 'ends_at' => '2031-03-02 12:30:00+00']));
+    });
+
+    it('refuses a booking whose start is not the start of its slot', function (): void {
+        $slot = Slot::factory()->create();
+
+        schemaRefuses(fn () => Booking::factory()->create(['slot_id' => $slot->id, 'scheduled_start' => CarbonImmutable::parse($slot->starts_at)->addHour()]), 'does not start when slot');
+    });
+
+    it('refuses moving a booking away from a slot that still names it', function (?string $target): void {
+        $booking = Booking::factory()->create(['kind' => 'follow_up']);
+        Slot::query()->whereKey($booking->slot_id)->update(['booking_id' => $booking->id]);
+        $newSlotId = $target === null ? null : Slot::factory()->create(['doctor_id' => $booking->doctor_id, 'starts_at' => '2031-04-01 09:00:00+00', 'ends_at' => '2031-04-01 09:30:00+00'])->id;
+        $values = ['slot_id' => $newSlotId];
+        if ($newSlotId !== null) {
+            $values['scheduled_start'] = '2031-04-01 09:00:00+00';
+        }
+
+        schemaRefuses(fn () => $booking->update($values), 'still names booking');
+    })->with(['another slot' => ['slot'], 'no slot' => [null]]);
+});

@@ -525,3 +525,9 @@ describe('consent and emergency gaps (verifier round 1)', function (): void {
         ]), 'emergency_accesses_reviewer_check');
     });
 });
+
+describe('consent text inserted as retired (verifier round 2)', function (): void {
+    it('refuses storing a text as retired without publishing it first', function (): void {
+        schemaRefuses(fn () => ConsentDocument::factory()->create(['status' => 'retired', 'published_at' => now()]), 'cannot be stored as retired');
+    });
+});

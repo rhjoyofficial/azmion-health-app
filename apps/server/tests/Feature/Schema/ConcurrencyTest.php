@@ -230,3 +230,28 @@ it('keeps an adult in the family when the last two adults leave at the same mome
     raceRowCount($this->a, 'DELETE FROM persons WHERE id IN (?, ?)', [$holder, $child]);
     $this->a->exec('SET session_replication_role = DEFAULT');
 })->with(['READ COMMITTED', 'REPEATABLE READ']);
+
+it('refuses voiding a slot when a booking on it committed after the void transaction began, at REPEATABLE READ', function (): void {
+    $this->a->exec('SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL REPEATABLE READ');
+    $this->a->beginTransaction();
+    raceValue($this->a, 'SELECT status FROM slots WHERE id = ?', [$this->ids['slot']]);
+
+    $error = raceTry($this->b, "INSERT INTO bookings (number, person_id, booked_by_user_id, acting_for, kind, mode, label, speciality_id,
+        doctor_id, slot_id, scheduled_start, status, fee_taka)
+        VALUES ('BK-2030-900010', ?, ?, false, 'scheduled', 'video', 'first', ?, ?, ?, '2030-01-02 10:00+00', 'confirmed', 500)",
+        [$this->ids['person'], $this->ids['patient_user'], $this->ids['speciality'], $this->ids['doctor'], $this->ids['slot']]);
+    expect($error)->toBeNull();
+
+    $voidError = null;
+    try {
+        raceRowCount($this->a, "UPDATE slots SET status = 'void' WHERE id = ?", [$this->ids['slot']]);
+        $this->a->commit();
+    } catch (PDOException $e) {
+        $voidError = $e->getMessage();
+        $this->a->rollBack();
+    }
+    $this->a->exec('SET SESSION CHARACTERISTICS AS TRANSACTION ISOLATION LEVEL READ COMMITTED');
+
+    expect($voidError)->not->toBeNull()
+        ->and(raceValue($this->a, 'SELECT status FROM slots WHERE id = ?', [$this->ids['slot']]))->toBe('open');
+});
