@@ -53,12 +53,16 @@ it('refuses active content written in plain text, also with #xx escapes', functi
     'escaped name' => ["%PDF-1.7\n1 0 obj << /S /J#61vaScript >> endobj\n%%EOF"],
     'embedded file' => ["%PDF-1.7\n1 0 obj << /Type /EmbeddedFile /Length 3 >> stream\nabc\nendstream endobj\n%%EOF"],
     'launch action' => ["%PDF-1.7\n1 0 obj << /S /Launch /F (cmd.exe) >> endobj\n%%EOF"],
+    // /Type is optional on an embedded file stream: the file spec's /EF key is what attaches it.
+    'attached file without /Type' => ["%PDF-1.7\n1 0 obj << /Type /Filespec /F (a.exe) /EF << /F 2 0 R >> >> endobj\n2 0 obj << /Length 3 >> stream\nabc\nendstream endobj\n%%EOF"],
+    'file attachment annotation' => ["%PDF-1.7\n1 0 obj << /Type /Annot /Subtype /FileAttachment /FS 3 0 R >> endobj\n%%EOF"],
+    'sound annotation' => ["%PDF-1.7\n1 0 obj << /Type /Annot /Subtype /Sound /Sound 3 0 R >> endobj\n%%EOF"],
 ]);
 
 it('refuses every active name on the list', function (string $name): void {
     expect(pdfCheck("%PDF-1.7\n1 0 obj << /{$name} 4 0 R >> endobj\n%%EOF"))->toBe('active_content');
-})->with(['JavaScript', 'JS', 'EmbeddedFile', 'EmbeddedFiles', 'Launch', 'AA', 'XFA', 'RichMedia', 'SubmitForm',
-    'ImportData', 'GoToE', 'GoToR']);
+})->with(['JavaScript', 'JS', 'EmbeddedFile', 'EmbeddedFiles', 'EF', 'FileAttachment', 'Launch', 'AA', 'XFA',
+    'RichMedia', 'OnInstantiate', '3D', 'Rendition', 'Movie', 'Sound', 'SubmitForm', 'ImportData', 'GoToE', 'GoToR']);
 
 it('finds a name that sits across two 64 KiB reads', function (): void {
     $pdf = "%PDF-1.7\n".str_repeat('x', 65536 - 9 - 4).'/JavaScript'."\n%%EOF";
