@@ -47,9 +47,13 @@ arch('only the audit tool uses the audit models')
 
 test('only the Clock reads the time: no now(), today(), time(), date() or Carbon::now() outside App\Core\Time', function (): void {
     $files = SourceScan::appFiles(skipDirs: ['Core/Time']);
+    $timeClasses = ['Carbon', 'CarbonImmutable', 'Date', 'DateTime', 'DateTimeImmutable'];
 
-    expect(SourceScan::globalCalls($files, ['now', 'today', 'time', 'date', 'gmdate', 'mktime', 'microtime', 'strtotime']))->toBe([])
-        ->and(SourceScan::staticCalls($files, ['Carbon', 'CarbonImmutable', 'Date', 'DateTime', 'DateTimeImmutable'], ['now', 'today', 'tomorrow', 'yesterday']))->toBe([]);
+    expect(SourceScan::globalCalls($files, ['now', 'today', 'time', 'date', 'gmdate', 'mktime', 'microtime', 'strtotime', 'date_create', 'date_create_immutable']))->toBe([])
+        ->and(SourceScan::staticCalls($files, $timeClasses, ['now', 'today', 'tomorrow', 'yesterday']))->toBe([])
+        // new DateTime(), new Carbon('now'), Carbon::parse('+1 day'): the current time by another door.
+        ->and(SourceScan::nowConstructions($files, ['Carbon', 'CarbonImmutable', 'DateTime', 'DateTimeImmutable']))->toBe([])
+        ->and(SourceScan::nowParses($files, $timeClasses, ['parse', 'make']))->toBe([]);
 });
 
 test('money code never uses floating point or float rounding', function (): void {
@@ -57,7 +61,9 @@ test('money code never uses floating point or float rounding', function (): void
 
     expect($money)->not->toBe([])
         ->and(SourceScan::floatUse($money))->toBe([])
-        ->and(SourceScan::globalCalls($money, ['round', 'floor', 'ceil', 'floatval', 'fdiv', 'number_format']))->toBe([]);
+        ->and(SourceScan::globalCalls($money, ['round', 'floor', 'ceil', 'floatval', 'fdiv', 'number_format', 'pow']))->toBe([])
+        // `/` and `**` give a float: money divides with intdiv() only.
+        ->and(SourceScan::divisionUse($money))->toBe([]);
 });
 
 test('only the ledger names the ledger tables, only the audit tool names audit_logs and audit_seals', function (): void {

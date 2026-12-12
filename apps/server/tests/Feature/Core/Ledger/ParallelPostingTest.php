@@ -32,7 +32,14 @@ afterEach(function (): void {
 
 function ledgerParallelWipe(Connection $db): void
 {
-    $db->statement('TRUNCATE ledger_balances, journal_lines, journal_entries, ledger_accounts CASCADE');
+    // The ledger refuses TRUNCATE (append-only triggers). Test cleanup only: replica role skips ordinary triggers
+    // for this one session (the local database user is a superuser and may set it), then the role goes back.
+    $db->statement('SET session_replication_role = replica');
+    try {
+        $db->statement('TRUNCATE ledger_balances, journal_lines, journal_entries, ledger_accounts CASCADE');
+    } finally {
+        $db->statement('SET session_replication_role = DEFAULT');
+    }
 }
 
 /** @return array<string, array{id: string, type: string}> */

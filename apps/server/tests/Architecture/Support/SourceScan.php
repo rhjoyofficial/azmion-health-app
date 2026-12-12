@@ -108,6 +108,104 @@ final class SourceScan
     }
 
     /**
+     * Constructions that read the current time: `new DateTime()`, `new DateTime`, `new Carbon('now')`,
+     * `new CarbonImmutable('+1 day')`, `new DateTimeImmutable(null)`. An argument that is a variable or any other
+     * expression is not judged (that parses a time the code was given).
+     *
+     * @param  list<string>  $files
+     * @param  list<string>  $classes  short names, e.g. 'DateTime'
+     * @return list<string>
+     */
+    public static function nowConstructions(array $files, array $classes): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token) || $token[0] !== T_NEW) {
+                    continue;
+                }
+                $at = self::nextIndex($tokens, $i);
+                $class = $at === null ? null : $tokens[$at];
+                if (! is_array($class) || ! in_array($class[0], [T_STRING, T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED], true)) {
+                    continue;
+                }
+                $short = substr((string) strrchr('\\'.$class[1], '\\'), 1);
+                if (in_array($short, $classes, true) && self::readsNow($tokens, $at)) {
+                    $found[] = self::where($path, $class[2])." new {$short}()";
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Static calls that read the current time through a parser: `Carbon::parse()`, `Carbon::parse('now')`,
+     * `CarbonImmutable::make('tomorrow')`. A variable or other expression as the argument is not judged.
+     *
+     * @param  list<string>  $files
+     * @param  list<string>  $classes  short names
+     * @param  list<string>  $methods  lower case
+     * @return list<string>
+     */
+    public static function nowParses(array $files, array $classes, array $methods): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token) || $token[0] !== T_DOUBLE_COLON) {
+                    continue;
+                }
+                $class = self::previousToken($tokens, $i);
+                $at = self::nextIndex($tokens, $i);
+                $method = $at === null ? null : $tokens[$at];
+                if ($class === null || ! is_array($method)) {
+                    continue;
+                }
+                $short = substr((string) strrchr('\\'.$class[1], '\\'), 1);
+                if (in_array($short, $classes, true) && in_array(strtolower($method[1]), $methods, true)
+                    && self::readsNow($tokens, $at)) {
+                    $found[] = self::where($path, $method[2])." {$short}::{$method[1]}()";
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * Division and power operators (`/`, `/=`, `**`, `**=`): in money code they give a float. Use intdiv().
+     *
+     * @param  list<string>  $files
+     * @return list<string>
+     */
+    public static function divisionUse(array $files): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            $line = 1;
+            foreach (self::tokens($path) as $token) {
+                if (is_array($token)) {
+                    $line = $token[2];
+                    if (in_array($token[0], [T_DIV_EQUAL, T_POW, T_POW_EQUAL], true)) {
+                        $found[] = self::where($path, $line)." {$token[1]}";
+                    }
+                    $line += substr_count($token[1], "\n");
+
+                    continue;
+                }
+                if ($token === '/') {
+                    $found[] = self::where($path, $line).' /';
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Floating point in any form: the float type, (float) casts, float literals.
      *
      * @param  list<string>  $files
@@ -182,6 +280,61 @@ final class SourceScan
         $token = self::previousToken($tokens, $i);
 
         return $token === null ? null : $token[0];
+    }
+
+    /**
+     * True when the call or construction whose name is at $nameIndex reads the current time: no parentheses,
+     * no argument, null, or a first argument that is a literal string PHP reads relative to now.
+     *
+     * @param  list<array{0:int,1:string,2:int}|string>  $tokens
+     */
+    private static function readsNow(array $tokens, int $nameIndex): bool
+    {
+        $open = self::nextIndex($tokens, $nameIndex);
+        if ($open === null || $tokens[$open] !== '(') {
+            return true;
+        }
+        $first = self::nextIndex($tokens, $open);
+        if ($first === null) {
+            return false;
+        }
+        $argument = $tokens[$first];
+        if ($argument === ')') {
+            return true;
+        }
+        $after = self::nextIndex($tokens, $first);
+        if ($after === null || ! in_array($tokens[$after], [',', ')'], true) || ! is_array($argument)) {
+            return false;
+        }
+        if ($argument[0] === T_STRING && strtolower($argument[1]) === 'null') {
+            return true;
+        }
+
+        return $argument[0] === T_CONSTANT_ENCAPSED_STRING && self::isRelativeTime(substr($argument[1], 1, -1));
+    }
+
+    /** '', 'now', 'today', '+1 day', 'next monday', '3 days ago', 'first day of next month' and the like. */
+    private static function isRelativeTime(string $text): bool
+    {
+        $text = strtolower(trim($text));
+
+        return $text === '' || preg_match(
+            '/^(now|today|tomorrow|yesterday|midnight|noon|next\b|last\b|this\b|first day of|[+-]\s*\d|\d+\s*[a-z]+\s+ago\b)/',
+            $text,
+        ) === 1;
+    }
+
+    /** @param list<array{0:int,1:string,2:int}|string> $tokens */
+    private static function nextIndex(array $tokens, int $i): ?int
+    {
+        for ($j = $i + 1, $n = count($tokens); $j < $n; $j++) {
+            $token = $tokens[$j];
+            if (is_string($token) || ! in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                return $j;
+            }
+        }
+
+        return null;
     }
 
     /**

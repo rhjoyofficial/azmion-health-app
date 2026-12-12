@@ -51,6 +51,9 @@ it('refuses to change or remove a row', function (string $sql): void {
     'update access_logs' => ["UPDATE access_logs SET basis = 'own'"],
     'delete from the access partition directly' => ['DELETE FROM access_logs_2027_01'],
     'truncate access_logs' => ['TRUNCATE access_logs'],
+    // A statement trigger on the parent is not cloned to partitions: each partition carries its own.
+    'truncate the audit partition directly' => ['TRUNCATE audit_logs_2027_01'],
+    'truncate the access partition directly' => ['TRUNCATE access_logs_2027_01'],
 ]);
 
 it('leaves every row as it was after the refusals', function (): void {

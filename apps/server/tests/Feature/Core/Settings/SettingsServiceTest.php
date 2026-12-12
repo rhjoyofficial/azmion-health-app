@@ -156,6 +156,8 @@ it('keeps the history append-only in the database', function (): void {
         ->toThrow(QueryException::class, 'append-only')
         ->and(fn () => DB::transaction(fn () => DB::table('setting_changes')->delete()))
         ->toThrow(QueryException::class, 'append-only')
+        ->and(fn () => DB::transaction(fn () => DB::statement('TRUNCATE setting_changes')))
+        ->toThrow(QueryException::class, 'append-only table setting_changes: TRUNCATE refused')
         ->and(SettingChange::query()->sole()->reason)->toBe('r');
 });
 
@@ -189,6 +191,16 @@ it('does not serve a future value before its time, then serves it with no job', 
     $this->clock->set('2027-01-16 00:00:00');
     expect($this->settings->int('files.url_minutes'))->toBe(20)
         ->and($this->settings->fresh('files.url_minutes', at: CarbonImmutable::parse('2027-01-15 12:00:00')))->toBe(10);
+});
+
+it('serves a change made now right away under a clock with microseconds', function (): void {
+    // .7 s: a column rounded to the second would store 06:00:01, half a second in the future.
+    $this->clock->set('2027-01-15 06:00:00.700000');
+
+    $this->settings->set('files.url_minutes', 10, SettingScope::global(), 'now');
+
+    expect($this->settings->int('files.url_minutes'))->toBe(10)
+        ->and(SettingChange::query()->sole()->effective_from->format('Y-m-d H:i:s.u'))->toBe('2027-01-15 06:00:00.700000');
 });
 
 it('lets a doctor value scheduled for later leave the speciality value in force until then', function (): void {

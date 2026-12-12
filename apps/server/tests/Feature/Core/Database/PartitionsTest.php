@@ -79,6 +79,36 @@ it('gives a new partition the indexes and the append-only trigger of its table',
         ->and($indexes)->toContain('(actor_user_id, occurred_at DESC)');
 });
 
+it('gives every new partition its own TRUNCATE refusal (statement triggers are not cloned)', function (string $table): void {
+    app(Partitions::class)->ensure($table, CarbonImmutable::parse('2031-05-01'), CarbonImmutable::parse('2031-05-01'));
+
+    expect(fn () => DB::transaction(fn () => DB::statement("TRUNCATE {$table}_2031_05")))
+        ->toThrow(QueryException::class, "table {$table}_2031_05: TRUNCATE refused");
+})->with(['audit_logs', 'access_logs', 'notifications']);
+
+it('leaves no partition of any partitioned table without its TRUNCATE refusal', function (): void {
+    TestClock::install('2031-05-20 10:00:00');
+    app(Partitions::class)->ensureAll(1);
+
+    $unguarded = DB::select(<<<'SQL'
+        SELECT c.relname AS name
+        FROM pg_inherits i
+        JOIN pg_class c ON c.oid = i.inhrelid
+        JOIN pg_class parent ON parent.oid = i.inhparent
+        JOIN pg_partitioned_table p ON p.partrelid = parent.oid
+        WHERE NOT EXISTS (
+            SELECT 1 FROM pg_trigger t
+            WHERE t.tgrelid = c.oid AND NOT t.tgisinternal
+              AND (t.tgtype & 32) <> 0
+              AND t.tgfoid = 'core_refuse_change'::regproc
+        )
+        ORDER BY 1
+        SQL);
+
+    expect(DB::scalar('SELECT count(*) FROM pg_inherits'))->toBeGreaterThan(10)
+        ->and(array_column($unguarded, 'name'))->toBe([]);
+});
+
 it('refuses a table that is not partitioned, a bad name and a backwards range', function (string $table, string $from, string $to, string $message): void {
     expect(fn () => app(Partitions::class)->ensure($table, CarbonImmutable::parse($from), CarbonImmutable::parse($to)))
         ->toThrow(InvalidArgumentException::class, $message);

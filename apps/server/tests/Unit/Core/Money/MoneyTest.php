@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Money\Money;
 use App\Core\Money\MoneyException;
+use App\Core\Money\MoneySplit;
 
 /** Half up of taka * bp / 10000 in arbitrary precision: an independent reference for the integer code. */
 function halfUpReference(int $taka, int $basisPoints): string
@@ -165,6 +166,16 @@ describe('split(total, feeBp)', function (): void {
             expect($split->fee->taka + $split->rest->taka)->toBe($total, "total {$total} at {$feeBasisPoints} bp")
                 ->and((string) $split->fee->taka)->toBe(halfUpReference($total, $feeBasisPoints));
         }
+    });
+
+    it('cannot be built from parts that do not add up: only from a total and its fee', function (): void {
+        expect((new ReflectionMethod(MoneySplit::class, '__construct'))->isPrivate())->toBeTrue();
+
+        $split = MoneySplit::of(Money::of(100), Money::of(30));
+        expect($split->fee->taka)->toBe(30)
+            ->and($split->rest->taka)->toBe(70)
+            ->and($split->total()->taka)->toBe(100);
+        expect(fn () => MoneySplit::of(Money::of(100), Money::of(101)))->toThrow(MoneyException::class);
     });
 
     it('refuses a fee rate above 100%', function (): void {

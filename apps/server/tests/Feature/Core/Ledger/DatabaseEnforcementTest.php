@@ -52,9 +52,12 @@ function ledgerCommitRaw(Closure $write): ?string
     $left->execute([$owner]);
     $remaining = (int) $left->fetchColumn();
     if ($error === null) {
-        // A committed entry can never be deleted (append-only), so the committed rows go by TRUNCATE.
+        // A committed entry can never be deleted (append-only), so the committed rows go by TRUNCATE, which the
+        // ledger refuses too: replica role skips ordinary triggers for this session only (test cleanup, superuser).
         // Safe here: the test transaction has not touched the ledger tables, and nothing else commits to them.
+        $pdo->exec('SET session_replication_role = replica');
         $pdo->exec('TRUNCATE ledger_balances, journal_lines, journal_entries, ledger_accounts CASCADE');
+        $pdo->exec('SET session_replication_role = DEFAULT');
     }
     DB::purge('ledger_raw');
     expect($remaining)->toBe($error === null ? 3 : 0);
@@ -153,6 +156,12 @@ it('refuses UPDATE and DELETE on posted entries and lines (append-only)', functi
     'update line amount' => ['UPDATE journal_lines SET debit_amount = 9999 WHERE entry_id = ? AND debit_amount > 0'],
     'delete lines' => ['DELETE FROM journal_lines WHERE entry_id = ?'],
 ]);
+
+it('refuses TRUNCATE of the posted ledger', function (string $table): void {
+    // TRUNCATE skips row triggers, so each table carries a statement trigger of its own.
+    expect(fn () => DB::transaction(fn () => DB::statement("TRUNCATE {$table} CASCADE")))
+        ->toThrow(QueryException::class, "append-only table {$table}: TRUNCATE refused");
+})->with(['journal_entries', 'journal_lines', 'ledger_balances']);
 
 it('refuses a reversal link on anything but a correction', function (): void {
     TestClock::install();

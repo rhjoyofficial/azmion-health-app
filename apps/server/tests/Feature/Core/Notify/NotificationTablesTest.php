@@ -71,6 +71,10 @@ it('is not append-only: a notification is marked read, and retention may delete 
     expect(Notification::query()->count())->toBe(0);
 });
 
+it('refuses TRUNCATE on the table and on a month partition: rows leave by DELETE or by dropping a whole month', function (string $table): void {
+    refusedBy(fn () => DB::statement("TRUNCATE {$table}"), "table {$table}: TRUNCATE refused");
+})->with(['notifications', 'notifications_2027_01']);
+
 it('refuses a delivery record or push status that does not match the channels asked for', function (): void {
     F::seedSettings();
     F::bookingTemplates();
