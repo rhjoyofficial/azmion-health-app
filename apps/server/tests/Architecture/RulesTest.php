@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\BasePolicy;
 use App\Core\Health\HealthCheck;
+use Tests\Architecture\Support\SourceScan;
 
 /*
  * Layer and hygiene rules (NFR-11). More rules join as modules arrive (WP-02 onward):
@@ -22,8 +24,49 @@ arch('shared building blocks never depend on feature modules')
     ->not->toUse('App\Modules');
 
 arch('our own code uses strict types')
-    ->expect('App\Core')
+    ->expect('App')
     ->toUseStrictTypes();
+
+/*
+ * Core kit rules (WP-02). Each was proven by a planted violation that failed this file (verify-WP-02.md).
+ */
+
+arch('every Core class is final; only BasePolicy is a base for module policies')
+    ->expect('App\Core')
+    ->classes()
+    ->toBeFinal()
+    ->ignoring(BasePolicy::class);
+
+arch('only the ledger uses the ledger models')
+    ->expect('App\Core\Ledger\Models')
+    ->toOnlyBeUsedIn(['App\Core\Ledger', 'Database\Seeders\Core']);
+
+arch('only the audit tool uses the audit models')
+    ->expect('App\Core\Audit\Models')
+    ->toOnlyBeUsedIn('App\Core\Audit');
+
+test('only the Clock reads the time: no now(), today(), time(), date() or Carbon::now() outside App\Core\Time', function (): void {
+    $files = SourceScan::appFiles(skipDirs: ['Core/Time']);
+
+    expect(SourceScan::globalCalls($files, ['now', 'today', 'time', 'date', 'gmdate', 'mktime', 'microtime', 'strtotime']))->toBe([])
+        ->and(SourceScan::staticCalls($files, ['Carbon', 'CarbonImmutable', 'Date', 'DateTime', 'DateTimeImmutable'], ['now', 'today', 'tomorrow', 'yesterday']))->toBe([]);
+});
+
+test('money code never uses floating point or float rounding', function (): void {
+    $money = array_values(array_filter(SourceScan::appFiles(), fn (string $path): bool => (bool) preg_match('#/app/Core/(Money|Ledger)/#', str_replace('\\', '/', $path))));
+
+    expect($money)->not->toBe([])
+        ->and(SourceScan::floatUse($money))->toBe([])
+        ->and(SourceScan::globalCalls($money, ['round', 'floor', 'ceil', 'floatval', 'fdiv', 'number_format']))->toBe([]);
+});
+
+test('only the ledger names the ledger tables, only the audit tool names audit_logs and audit_seals', function (): void {
+    $notLedger = SourceScan::appFiles(skipDirs: ['Core/Ledger']);
+    $notAudit = SourceScan::appFiles(skipDirs: ['Core/Audit']);
+
+    expect(SourceScan::tableMentions($notLedger, ['ledger_accounts', 'journal_entries', 'journal_lines', 'ledger_balances']))->toBe([])
+        ->and(SourceScan::tableMentions($notAudit, ['audit_logs', 'audit_seals']))->toBe([]);
+});
 
 arch('every health check follows the contract and cannot be extended')
     ->expect('App\Core\Health\Checks')

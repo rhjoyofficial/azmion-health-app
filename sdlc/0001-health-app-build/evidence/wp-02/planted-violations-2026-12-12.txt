@@ -1,0 +1,15 @@
+   FAILED  Tests\Architecture\RulesTest > ou…  ArchExpectationFailedException   
+  Expecting 'app/Core/Probe/NotFinal.php' to use strict types.
+   FAILED  Tests\Architecture\RulesTest > ev…  ArchExpectationFailedException   
+  Expecting 'app/Core/Probe/NotFinal.php' to be final.
+   FAILED  Tests\Architecture\RulesTest > on…  ArchExpectationFailedException   
+  Expecting 'App\Core\Ledger\Models\JournalEntry' not to be used on 'App\Core\Probe\NotFinal'.
+   FAILED  Tests\Architecture\RulesTest > on…  ArchExpectationFailedException   
+  Expecting 'App\Core\Audit\Models\AuditLog' not to be used on 'App\Core\Probe\NotFinal'.
+   FAILED  Tests\Architecture\RulesTest > only the Clock reads the time: no…    
+  Failed asserting that two arrays are identical.
+   FAILED  Tests\Architecture\RulesTest > money code never uses floating poi…   
+  Failed asserting that two arrays are identical.
+   FAILED  Tests\Architecture\RulesTest > only the ledger names the ledger t…   
+  Failed asserting that two arrays are identical.
+  Tests:    7 failed, 6 passed (24 assertions)
