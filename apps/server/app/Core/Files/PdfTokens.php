@@ -165,6 +165,18 @@ final class PdfTokens
     /** See $catalogs: the object the top-level dictionary being read belongs to. */
     private ?int $dictionaryOf = null;
 
+    /**
+     * Object stream content only: every top-level token in order, packed as offset (N) and kind (a: "d" a whole
+     * number, "R" the reference keyword, "o" anything else), five bytes each, so the stream's header can be matched
+     * to where its objects really start.
+     */
+    public string $topLevel = '';
+
+    /** Offset of the token being read. */
+    private int $tokenAt = 0;
+
+    private readonly bool $objectStream;
+
     /** The last token was the name /URI or /Base. */
     private bool $afterLinkName = false;
 
@@ -182,6 +194,7 @@ final class PdfTokens
         private readonly bool $encryptionOnly = false,
     ) {
         $this->strict = ! $pageContent;
+        $this->objectStream = ! $recordStructure && ! $pageContent && ! $encryptionOnly;
     }
 
     /**
@@ -231,6 +244,8 @@ final class PdfTokens
 
                 continue;
             }
+
+            $this->tokenAt = $this->base + $at;
 
             if ($char === '(') {
                 $end = self::stringEnd($bytes, $at);
@@ -604,6 +619,7 @@ final class PdfTokens
         if ($this->depth === 0) {
             $this->tokens = [];
             if ($this->arrayDepth === 0) {
+                $this->topLevel('<<', $offset);
                 // The object this dictionary is the value of: the header just read in the file, or (in an object
                 // stream's content) its own offset, which the header of the object stream names.
                 $last = $this->recent[count($this->recent) - 1][0] ?? null;
@@ -667,11 +683,26 @@ final class PdfTokens
         }
     }
 
+    private function topLevel(string $token, int $offset): void
+    {
+        if ($this->objectStream) {
+            $kind = match (true) {
+                ctype_digit($token) => 'd',
+                $token === 'R' => 'R',
+                default => 'o',
+            };
+            $this->topLevel .= pack('Na', $offset, $kind);
+        }
+    }
+
     /** @return string|null the link key (URI, Base) when this token is a link text to check */
     private function value(string $token, bool $word = false): ?string
     {
         $this->spend();
         $this->afterLinkName = false;
+        if ($this->depth === 0 && $this->arrayDepth === 0) {
+            $this->topLevel($token, $this->tokenAt);
+        }
         if ($this->tableAt !== null) {
             throw FileRefused::pdfUnreadable('a broken xref table');
         }

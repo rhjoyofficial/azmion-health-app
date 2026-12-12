@@ -446,7 +446,7 @@ final class PdfActiveContent
                 throw FileRefused::pdfUnreadable('a stream inside another stream');
             }
             if ($this->isObjectStream) {
-                [$listed, $catalogs] = $this->objectStreamHeader($content->catalogs);
+                [$listed, $catalogs] = $this->objectStreamHeader($content->catalogs, $content->topLevel);
                 if ($this->streamHeader !== null) {
                     $this->objectStreams[$this->streamHeader[2]] = $listed;
                     $this->objectStreamCatalogs[$this->streamHeader[2]] = $catalogs;
@@ -462,15 +462,20 @@ final class PdfActiveContent
     }
 
     /**
-     * The header of the object stream just read: /N pairs "object number, offset" before /First. Returns
-     * number => index, and number => /Pages value for the objects that are catalogs (a reader takes the object at
-     * /First plus its offset; $catalogs is keyed by where a catalog dictionary starts). A header that does not list
-     * N distinct objects is refused.
+     * The header of the object stream just read: /N pairs "object number, offset" before /First. A reader takes
+     * object k at /First plus its offset, skipping whitespace and comments; that must be where the token pass started
+     * the k-th top-level value, one to one and in order, so no object starts inside a string, a comment or another
+     * object. The header is exactly 2N whole numbers ending before /First; after it come exactly N values (a
+     * reference "N G R" is one value). Anything else is refused.
+     *
+     * Returns number => index, and number => /Pages value for the objects that are catalogs ($catalogs is keyed by
+     * where a catalog dictionary starts).
      *
      * @param  array<int, list<string>>  $catalogs
+     * @param  string  $topLevel  PdfTokens::$topLevel of the content
      * @return array{array<int, int>, array<int, list<string>>}
      */
-    private function objectStreamHeader(array $catalogs): array
+    private function objectStreamHeader(array $catalogs, string $topLevel): array
     {
         $count = $this->streamEntries['N'] ?? [];
         $first = $this->streamEntries['First'] ?? [];
@@ -478,27 +483,73 @@ final class PdfActiveContent
             || (int) $first[0] > strlen($this->collected)) {
             throw FileRefused::pdfUnreadable('an object stream without a direct /N and /First');
         }
-        $words = preg_split('/[\0\t\n\f\r ]+/', trim(substr($this->collected, 0, (int) $first[0]), "\0\t\n\f\r "), -1, PREG_SPLIT_NO_EMPTY);
-        $pairs = (int) $count[0];
-        if ($words === false || count($words) < 2 * $pairs) {
-            throw FileRefused::pdfUnreadable('an object stream whose header does not list its objects');
-        }
-        [$listed, $found] = [[], []];
-        for ($i = 0; $i < $pairs; $i++) {
-            [$number, $offset] = [$words[2 * $i], $words[2 * $i + 1]];
-            if (! ctype_digit($number) || ! ctype_digit($offset) || strlen($number) > 10 || strlen($offset) > 10
-                || isset($listed[(int) $number])) {
+        [$objects, $first] = [(int) $count[0], (int) $first[0]];
+        $token = function (int $i) use ($topLevel): array {
+            $entry = 5 * $i + 5 <= strlen($topLevel) ? unpack('Nat/akind', $topLevel, 5 * $i) : false;
+
+            return $entry === false ? [PHP_INT_MAX, ''] : [(int) $entry['at'], (string) $entry['kind']];
+        };
+        $tokens = intdiv(strlen($topLevel), 5);
+
+        $header = [];
+        for ($i = 0; $i < $tokens; $i++) {
+            [$at, $kind] = $token($i);
+            if ($at >= $first) {
+                break;
+            }
+            $size = strspn($this->collected, '0123456789', $at);
+            if ($kind !== 'd' || $at + $size > $first || $size > 10 || count($header) === 2 * $objects) {
                 throw FileRefused::pdfUnreadable('an object stream whose header does not list its objects');
             }
-            $listed[(int) $number] = $i;
-            $start = (int) $first[0] + (int) $offset;
-            $start += strspn($this->collected, "\0\t\n\f\r ", min($start, strlen($this->collected)));
-            if (isset($catalogs[$start])) {
-                $found[(int) $number] = $catalogs[$start];
+            $header[] = (int) substr($this->collected, $at, $size);
+        }
+        if (count($header) !== 2 * $objects) {
+            throw FileRefused::pdfUnreadable('an object stream whose header does not list its objects');
+        }
+
+        $values = [];
+        while ($i < $tokens) {
+            if (count($values) === $objects) {
+                throw FileRefused::pdfUnreadable('an object stream holding more objects than its header lists');
+            }
+            $values[] = $token($i)[0];
+            $reference = $token($i)[1] === 'd' && $token($i + 1)[1] === 'd' && $token($i + 2)[1] === 'R';
+            $i += $reference ? 3 : 1;
+        }
+        if (count($values) !== $objects) {
+            throw FileRefused::pdfUnreadable('an object stream holding fewer objects than its header lists');
+        }
+
+        [$listed, $found] = [[], []];
+        for ($k = 0; $k < $objects; $k++) {
+            [$number, $offset] = [$header[2 * $k], $header[2 * $k + 1]];
+            if (isset($listed[$number])) {
+                throw FileRefused::pdfUnreadable('an object stream whose header does not list its objects');
+            }
+            if (self::skipSpace($this->collected, $first + $offset) !== $values[$k]) {
+                throw FileRefused::pdfUnreadable("object {$number} does not start where its object stream header says");
+            }
+            $listed[$number] = $k;
+            if (isset($catalogs[$values[$k]])) {
+                $found[$number] = $catalogs[$values[$k]];
             }
         }
 
         return [$listed, $found];
+    }
+
+    /** Where a reader starting at $at finds the next token: whitespace and comments skipped. */
+    private static function skipSpace(string $bytes, int $at): int
+    {
+        while ($at < strlen($bytes)) {
+            $at += strspn($bytes, "\0\t\n\f\r ", $at);
+            if (($bytes[$at] ?? '') !== '%') {
+                break;
+            }
+            $at += strcspn($bytes, "\r\n", $at);
+        }
+
+        return $at;
     }
 
     private function decoded(string $bytes): void
