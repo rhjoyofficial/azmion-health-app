@@ -1,7 +1,7 @@
 # Plan: WP-03 Schema part 1 (M01 Foundation, M02 Accounts, M03 Doctors, M04 Booking)
 
 - Change id: 0001-health-app-build, work package WP-03 (reads build-readiness.md accepted 9 Dec 2026, section 5 row WP-03; spec.md accepted 6 Dec 2026; spec/02 sections 1 to 5; plan-WP-02 departures 3, 9, 13, 14, 16; `app/Core/README.md` "FKs added later")
-- Status: DRAFT 12 Dec 2026, waits Joy's "accept plan"
+- Status: ACCEPTED 12 Dec 2026, 20:43 Dhaka (Joy: "accept plan"). Building on `wp/03-schema-part-1`
 - Branch: `wp/03-schema-part-1`, cut from `wp/02-core-kit` at 5bdbec7 (WP-02 PR #5 is verified but not merged yet). The PR targets `wp/02-core-kit` until #5 is merged, then it is retargeted to `main` (same as CR-15 / PR #4 on 9 Dec). If #5 changes in review, this branch is rebased on it.
 - Size: L (about three days). Needs nothing from Joy except "accept plan" and the merges: no accounts, no keys
 
@@ -121,4 +121,4 @@ spec/02: `roles.code` + `roles.account_kind` (decision 3); kind triggers on `per
 
 ## Gate
 
-- [ ] Accepted by Joy on ____ (his words recorded here)
+- [x] Accepted by Joy on 12 Dec 2026, 20:43 Dhaka (chat). His words: "accept plan" (after "take the best software end decision, proceed that way" for decisions J1 to J4)
