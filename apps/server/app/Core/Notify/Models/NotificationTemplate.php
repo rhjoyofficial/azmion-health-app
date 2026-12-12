@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Core\Notify\Models;
 
+use App\Core\Ids\SystemActor;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\TemplateStatus;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
-use App\Core\Ids\SystemActor;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 

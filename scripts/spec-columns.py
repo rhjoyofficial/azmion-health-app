@@ -170,7 +170,8 @@ def main(sections: list[int]) -> int:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     # newline="\n": on Windows, text mode would write CRLF.
     with OUT.open("w", encoding="utf-8", newline="\n") as fh:
-        json.dump(result, fh, indent=2, ensure_ascii=False, sort_keys=True)
+        # indent=4 matches the repo formatter (vp fmt), so scripts/check.ps1 stays green after a regenerate.
+        json.dump(result, fh, indent=4, ensure_ascii=False, sort_keys=True)
         fh.write("\n")
     print(f"{len(result)} tables, {sum(len(t['columns']) for t in result.values())} columns -> {OUT.relative_to(ROOT)}")
     return 0

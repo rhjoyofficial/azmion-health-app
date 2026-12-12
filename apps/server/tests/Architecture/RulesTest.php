@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Core\Auth\BasePolicy;
+use App\Core\Database\ModuleRecord;
 use App\Core\Health\HealthCheck;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\Pivot;
 use Tests\Architecture\Support\SourceScan;
 
 /*
@@ -129,15 +132,15 @@ test('every module model is a final Eloquent model that uses ModuleRecord (uuid 
     $problems = [];
     foreach (archModuleModelClasses() as $class) {
         $reflection = new ReflectionClass($class);
-        $isPivot = $reflection->isSubclassOf(Illuminate\Database\Eloquent\Relations\Pivot::class);
+        $isPivot = $reflection->isSubclassOf(Pivot::class);
         if (! $reflection->isFinal()) {
             $problems[] = "{$class}: not final";
         }
-        if (! $reflection->isSubclassOf(Illuminate\Database\Eloquent\Model::class)) {
+        if (! $reflection->isSubclassOf(Model::class)) {
             $problems[] = "{$class}: not an Eloquent model";
         }
         // A pivot of a composite-key table has no id, so it cannot have a public uuid.
-        if (! $isPivot && ! in_array(App\Core\Database\ModuleRecord::class, class_uses_recursive($class), true)) {
+        if (! $isPivot && ! in_array(ModuleRecord::class, class_uses_recursive($class), true)) {
             $problems[] = "{$class}: does not use ModuleRecord";
         }
     }
