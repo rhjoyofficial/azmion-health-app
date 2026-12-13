@@ -1,7 +1,7 @@
 # Verify: WP-04 Schema part 2 (M05 Calls, M06 Prescriptions, M07 Vault, M08 Payments, M09 Notifications + Support)
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-04.md, accepted in advance by delegation (Joy, 13 Dec 2026: "complete all the works as a owner and take decision ... always verify yourself"; a fresh-context plan reviewer stood in for his read, R1 to R11 folded in before the build)
-- Branch checked: `wp/04-schema-part-2` (from main 68928d2), pushed to origin; PR to `main` opened after the verifier
+- Branch checked: `wp/04-schema-part-2-final` (from main 68928d2), pushed to origin; PR to `main` opened after the verifier. (The first push, `wp/04-schema-part-2`, carried an early journey-doc commit with wording that does not belong in an office repo; the branch was rebuilt with one clean doc commit and pushed under the new name, since a force-push was refused. The old branch is never merged.)
 - Checked on Joy's PC, 13 Dec 2026, after the 11:01 power cut (Docker and PostgreSQL restarted clean, repo `git fsck` clean). Departures from the plan: plan-WP-04.md "Departures during the build" (24 items) and "Carried to later plans".
 
 ## Checks run
@@ -72,7 +72,17 @@ None in this WP (schema only).
 
 ## Verifier subagent (fresh context)
 
-VERIFIER_ROUNDS
+**Round 1** (fresh context, on 73649f3): **NOT VERIFIED**. Gate green (2,050), but raw-SQL attacks found:
+- HIGH 1: a checkout could be created or moved straight to `partially_refunded`/`refunded`, skipping the R6 settle check (no payments, open dues left).
+- HIGH 2: a payout item could be paid on a `failed` request, and the doctor could then open a new request (double pay path).
+- MEDIUM 1: a second plain paid payment, deleting a paid payment, deleting dues: all committed on settled checkouts.
+- MEDIUM 2: a started consult could be moved back to `waiting`, its doctor swapped through the booking, then restarted.
+- MEDIUM 3: `journal_entries_one_per_source` and `patient_dues_booking_person_foreign` enforced but untested.
+- LOW: refund inserted directly as `succeeded`; app role is a superuser table owner (carried to the infra WP); placeholders in this file.
+Holding (reproduced by the verifier): the refund cap on every write path, payouts in a draft run or approved by the maker, every signed-prescription side door (UPDATE, DELETE, moves, TRUNCATE incl. CASCADE), rule-entry freeze and kind change, NULL-safety of every multi-column CHECK, spec fidelity of 25 tables.
+Fix: failing tests committed first (ddbb72d: 16 fail, 3 cover guards that hold), then the fix d826138 (plan departures 25 to 31). The round-1 test block is byte-identical in both commits (sha256 89d1eeca...). After the fix: round-1 tests 19 passed; `tests/Feature/Schema` 1,021 passed; migrate fresh / reset (1 table, 0 functions left) / migrate clean; `check.ps1` ALL CHECKS PASSED, **2,068 passed (21,608 assertions)**.
+
+**Round 2:** ROUND2_RESULT
 
 ## Not checked
 - Production PostgreSQL settings (no production database yet; carried to the infra WP).
