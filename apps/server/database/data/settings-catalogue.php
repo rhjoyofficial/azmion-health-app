@@ -14,7 +14,8 @@ declare(strict_types=1);
  *
  * Named departures from the spec text (plan-WP-05 decision 17, R5, R6, R10): brand.name_bn default দরদী (CR-16);
  * brand.logo_file default null = the bundled mark, nullable; brand.colour_tokens.text #0F1B2A (Figma); the 14
- * rate_limits.* keys; the wider step-up list (R10); allowed lists for accounts.profile_required_fields (ASSUMPTION)
+ * rate_limits.* keys; the wider step-up list (R10, widened again by verifier round 1 to every money and role
+ * setting of spec/08 section 0, the swept list in SettingCatalogueTest); allowed lists for accounts.profile_required_fields (ASSUMPTION)
  * and ai.adapter.* (the three ai_vendors keys). Rules a definition cannot hold are checks in Core/Settings/Checks.
  */
 
@@ -172,7 +173,7 @@ return [
         'default' => [],
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Addresses (IPv4 or CIDR) the payment gateway may call from; empty turns the check off.',
     ],
     [
@@ -188,7 +189,7 @@ return [
         'default' => 'platform_bears',
         'min' => null, 'max' => null, 'allowed' => ['platform_bears'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Who carries the gateway fee on a refund; only the platform today.',
     ],
     // 2.4 Refunds and no-shows
@@ -197,7 +198,7 @@ return [
         'default' => 24,
         'min' => 0, 'max' => 168, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => true,
         'description' => 'A patient who cancels at least this many hours before the start gets a full refund.',
     ],
     [
@@ -237,7 +238,7 @@ return [
         'default' => 'patient_choice',
         'min' => null, 'max' => null, 'allowed' => ['original_method', 'wallet', 'patient_choice'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => true,
         'description' => 'Where refunds go: the original payment method, the wallet, or the patient\'s choice.',
     ],
     [
@@ -245,7 +246,7 @@ return [
         'default' => 10,
         'min' => 0, 'max' => 30, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => true,
         'description' => 'Minutes the doctor waits for the patient before it counts as a patient no-show.',
     ],
     [
@@ -253,7 +254,7 @@ return [
         'default' => 5,
         'min' => 0, 'max' => 30, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => true,
         'description' => 'Minutes the patient waits for the doctor before it counts as a doctor no-show.',
     ],
     [
@@ -261,7 +262,7 @@ return [
         'default' => 10000,
         'min' => 0, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Share of the fee kept when the patient does not join, in basis points.',
     ],
     [
@@ -651,7 +652,7 @@ return [
         'default' => 30,
         'min' => 5, 'max' => 480, 'allowed' => null,
         'scopes' => ['global', 'role'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Minutes of no use before a staff session signs out, per role.',
     ],
     [
@@ -683,7 +684,7 @@ return [
         'default' => 10,
         'min' => 1, 'max' => 60, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Minutes a fresh second step counts for step-up actions.',
     ],
     [
@@ -691,7 +692,7 @@ return [
         'default' => 60,
         'min' => 0, 'max' => 3600, 'allowed' => null,
         'scopes' => ['global', 'role'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Seconds in the background before the app locks, per role.',
     ],
     [
@@ -875,7 +876,7 @@ return [
         'default' => 90,
         'min' => 1, 'max' => 3650, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Window, in days, for one coupon use per coupon and one invite reward per device, family or not.',
     ],
     // 2.11 Doctors, shifts and payouts
@@ -924,7 +925,7 @@ return [
         'default' => 'weekly',
         'min' => null, 'max' => null, 'allowed' => ['weekly', 'fortnightly', 'monthly'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'How often finance is reminded that a payout batch is due; it computes nothing.',
     ],
     [
@@ -932,7 +933,7 @@ return [
         'default' => 4,
         'min' => 1, 'max' => 7, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Weekday of the payout reminder (ISO: 1 = Monday, 7 = Sunday).',
     ],
     [
@@ -948,7 +949,7 @@ return [
         'default' => 7,
         'min' => 0, 'max' => 60, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Days after a consult closes before its earnings become available.',
     ],
     [
@@ -956,7 +957,7 @@ return [
         'default' => 48,
         'min' => 0, 'max' => 336, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'No payout to a bank account changed less than this many hours ago.',
     ],
     // 2.12 The two AIs
@@ -1141,7 +1142,7 @@ return [
         'default' => ['default' => 2000000],
         'min' => 0, 'max' => 1000000000, 'allowed' => ['required_keys' => ['default']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Daily AI budget per capability, in millionths of a US dollar.',
     ],
     [
@@ -1149,7 +1150,7 @@ return [
         'default' => 12250,
         'min' => 1000, 'max' => 100000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'US dollar to taka rate for the AI cost report, in taka x 100.',
     ],
     [
@@ -1320,7 +1321,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Bionic perks switch; when off, checkout skips perks.',
     ],
     [
@@ -1328,7 +1329,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Usage discount tiers switch.',
     ],
     [
@@ -1336,7 +1337,7 @@ return [
         'default' => 90,
         'min' => 30, 'max' => 365, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true,
         'description' => 'Rolling window, in days, over which spend and paid consults count for loyalty.',
     ],
     [

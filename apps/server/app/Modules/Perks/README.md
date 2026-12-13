@@ -13,7 +13,7 @@ Bionic shop customers and links, perk tiers, customer types, coupons and their u
 | Redeem (1t)                      | `checkout_settled` | `('checkout', checkout id)`, checkout paid or free                     | T2000 (payer) Dr = `tokens_spent` / T3000 Cr                                                                                                    |
 | Expiry (14t)                     | `token_expire`     | `('token_lot', lot id)`                                                | T2000 (owner) Dr = what the lot held / T3100 Cr                                                                                                 |
 
-The lot and its entry are written in the same transaction. A lot is born full; afterwards only `remaining` goes down. An expiry is one UPDATE `SET expired_tokens = remaining, remaining = 0` after `expires_at`, plus its entry in the same transaction.
+The lot and its entry are written in the same transaction. A lot is born full; afterwards only `remaining` goes down, and only before `expires_at` (a lot past its expiry is never spent). An expiry is one UPDATE `SET expired_tokens = remaining, remaining = 0` after `expires_at`, plus its entry in the same transaction.
 
 ## What the database refuses (migrations-dev/perks 2026_12_14_001700 and 001710)
 
@@ -21,6 +21,7 @@ The lot and its entry are written in the same transaction. A lot is born full; a
 - Lots, coupon uses, invite redemptions and loyalty status are never deleted or truncated; their key columns never change; `reversed_at`, `qualified_at`, `reward_entry_id` and `unlinked_at` are set once.
 - Coupon uses past `max_uses` or `max_uses_per_user`, outside the validity window, on an inactive coupon, on a checkout that is not open, by a user who is not the payer, or worth more than the coupon gives (value, percent half up, maximum, minimum spend, purpose; re-checked when the checkout changes). At COMMIT a checkout's `coupon_discount_taka` equals the sum of its uses.
 - Changing the terms of a token earn rule or a loyalty tier (a new term is a new row); a loyalty `computed_at` that goes backwards.
+- A loyalty discount (2026_12_14_001900) on a tier that does not apply to the purpose, above the tier cap or above `discount_bp` of the subtotal (half up, re-checked when the subtotal changes), or on a tier that is inactive or outside its validity window when the checkout takes it.
 - A Bionic link whose consent is not a given `bionic_link` consent of the login's own person; two live links per login or per shop customer; the invite code owner as their own invitee.
 
 ## For the Actions (WP-14)

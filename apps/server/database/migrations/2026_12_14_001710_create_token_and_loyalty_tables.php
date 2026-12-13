@@ -446,6 +446,11 @@ return new class extends Migration
                     NEW.expired_at := now();
                 ELSIF NEW.expired_at IS NOT NULL THEN
                     RAISE EXCEPTION 'token lot %: expired_at is stamped with expired_tokens', OLD.id USING ERRCODE = 'check_violation';
+                ELSIF NEW.remaining < OLD.remaining AND OLD.expires_at <= now() THEN
+                    -- Verifier round 1 LOW 3: once expires_at has come (transaction time, R19) the lot is never spent;
+                    -- only the expiry stamp above takes what is left.
+                    RAISE EXCEPTION 'token lot % is past its expiry (%): only the expiry takes what is left', OLD.id, OLD.expires_at
+                        USING ERRCODE = 'check_violation';
                 END IF;
                 RETURN NEW;
             END;

@@ -22,8 +22,11 @@ use Illuminate\Support\Facades\DB;
  * - prescription_shares_partner_kind_guard (decision 3): a prescription is shared only with a pharmacy. partners.kind
  *   never changes (R13), so the read needs no lock.
  * - Loyalty (decision 8): CHECK checkouts_loyalty_tier_check (a loyalty discount names its tier) and
- *   checkouts_loyalty_tier_guard (the tier applies to the checkout's purpose and the discount is not above its cap).
- *   Tier terms never change after insert (R13), so the read needs no lock.
+ *   checkouts_loyalty_tier_guard (the tier applies to the checkout's purpose; the discount is not above its cap nor above
+ *   discount_bp of the subtotal, half up; a tier is taken only while active and inside [valid_from, valid_to)).
+ *   Tier terms never change after insert (R13), so the read needs no lock; a tier switched off in the same instant as
+ *   a checkout takes it may still price that one checkout (the switch is not a money term).
+ * - down() refuses first while users the starter users table cannot hold are left (verifier round 1 LOW 2).
  */
 return new class extends Migration
 {
@@ -88,7 +91,8 @@ return new class extends Migration
                 IF NEW.loyalty_tier_id IS NULL THEN
                     RETURN NEW;
                 END IF;
-                SELECT applies_to, max_discount_taka INTO t FROM loyalty_tiers WHERE id = NEW.loyalty_tier_id;
+                SELECT applies_to, max_discount_taka, discount_bp, is_active, valid_from, valid_to INTO t
+                    FROM loyalty_tiers WHERE id = NEW.loyalty_tier_id;
                 IF NOT FOUND THEN
                     RETURN NEW; -- the tier FK reports it
                 END IF;
@@ -100,11 +104,30 @@ return new class extends Migration
                     RAISE EXCEPTION 'checkout %: loyalty discount % taka is above the tier cap of % taka', NEW.id, NEW.loyalty_discount_taka, t.max_discount_taka
                         USING ERRCODE = 'check_violation';
                 END IF;
+                -- Verifier round 1 LOW 5: never above discount_bp of the subtotal, rounded half up in whole taka as
+                -- coupons (R4): (bp x subtotal + 5000) / 10000.
+                IF NEW.loyalty_discount_taka > (t.discount_bp::bigint * NEW.subtotal_taka + 5000) / 10000 THEN
+                    RAISE EXCEPTION 'checkout %: loyalty discount % taka is above discount_bp % of the subtotal % taka (% taka)',
+                        NEW.id, NEW.loyalty_discount_taka, t.discount_bp, NEW.subtotal_taka, (t.discount_bp::bigint * NEW.subtotal_taka + 5000) / 10000
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                -- The tier must be live when the checkout takes it (transaction time, R19); a checkout keeps the tier it
+                -- was priced with when the tier is switched off later.
+                IF TG_OP = 'INSERT' OR NEW.loyalty_tier_id IS DISTINCT FROM OLD.loyalty_tier_id THEN
+                    IF NOT t.is_active THEN
+                        RAISE EXCEPTION 'checkout %: loyalty tier % is not active', NEW.id, NEW.loyalty_tier_id
+                            USING ERRCODE = 'check_violation';
+                    END IF;
+                    IF now() < t.valid_from OR (t.valid_to IS NOT NULL AND now() >= t.valid_to) THEN
+                        RAISE EXCEPTION 'checkout %: loyalty tier % is not valid now (valid from % to %)', NEW.id, NEW.loyalty_tier_id, t.valid_from, t.valid_to
+                            USING ERRCODE = 'check_violation';
+                    END IF;
+                END IF;
                 RETURN NEW;
             END;
             $$;
             CREATE TRIGGER checkouts_loyalty_tier_guard
-                BEFORE INSERT OR UPDATE OF loyalty_tier_id, loyalty_discount_taka, purpose_type ON checkouts
+                BEFORE INSERT OR UPDATE OF loyalty_tier_id, loyalty_discount_taka, purpose_type, subtotal_taka ON checkouts
                 FOR EACH ROW EXECUTE FUNCTION checkouts_loyalty_tier_guard();
             SQL);
     }
@@ -112,6 +135,20 @@ return new class extends Migration
     public function down(): void
     {
         DB::unprepared(<<<'SQL'
+            -- Verifier round 1 LOW 2: 2026_12_12_000100 down puts users back in the starter shape (name, password and
+            -- email NOT NULL) and fails half way while users without them are left (sample people, PIN-only users).
+            -- Refuse here, first, before any WP-05 object is dropped.
+            DO $$
+            DECLARE
+                n bigint;
+            BEGIN
+                SELECT count(*) INTO n FROM users WHERE name IS NULL OR password IS NULL OR email IS NULL;
+                IF n > 0 THEN
+                    RAISE EXCEPTION 'migrate:reset: % users have no name, password or email, so 2026_12_12_000100 cannot put the users table back in its starter shape; on a local database run php artisan sample:reset first', n
+                        USING ERRCODE = 'check_violation';
+                END IF;
+            END;
+            $$;
             DROP TRIGGER IF EXISTS checkouts_loyalty_tier_guard ON checkouts;
             DROP FUNCTION IF EXISTS checkouts_loyalty_tier_guard();
             ALTER TABLE checkouts DROP CONSTRAINT IF EXISTS checkouts_loyalty_tier_check;
