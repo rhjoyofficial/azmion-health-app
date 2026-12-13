@@ -8,6 +8,7 @@ use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Settings\SettingType;
 use App\Core\Time\Clock;
+use Database\Seeders\Core\AiVendorSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 
@@ -425,10 +426,7 @@ it('seeds exactly the 210 catalogue rows, step-up included', function (): void {
 it('passes every registered save check (cross-setting and format) on the full set of defaults', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     // ai.adapter.* defaults name the seeded `fake` vendor (decision 21); the AI module's check reads ai_vendors.
-    $vendorSeeder = 'Database\Seeders\Core\AiVendorSeeder';
-    if (class_exists($vendorSeeder)) {
-        $this->seed($vendorSeeder);
-    }
+    $this->seed(AiVendorSeeder::class);
     $settings = app(SettingsService::class);
     $now = app(Clock::class)->now();
     $problems = [];
@@ -450,6 +448,6 @@ it('passes every registered save check (cross-setting and format) on the full se
         }
     }
 
-    expect($checks)->toBeGreaterThanOrEqual(2)
+    expect($checks)->toBe(22)
         ->and($problems)->toBe([]);
 });

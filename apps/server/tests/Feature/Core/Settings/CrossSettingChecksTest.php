@@ -33,7 +33,6 @@ use App\Modules\Education\Settings\LowDataBelowStandard;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Schema;
 
 /*
  * The save checks of spec/08 section 4 and the value-format rules of single rows (plan-WP-05 decision 18, R9, R11):
@@ -66,7 +65,7 @@ function crossCheckRefused(string $key, mixed $value, string $message, ?SettingS
     expect(fn () => crossCheckSave($key, $value, $scope, $from))->toThrow(InvalidSettingValue::class, $message);
 }
 
-it('registers the spec/08 section 4 checks and the format checks in the Core provider', function (): void {
+it('registers the spec/08 section 4 checks and the format checks in the Core provider, then the AI and Education ones', function (): void {
     $registered = array_map(fn (object $check): string => $check::class, iterator_to_array(app()->tagged(SettingsService::CROSS_CHECKS)));
 
     expect($registered)->toBe([
@@ -76,6 +75,8 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,
         BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, SemanticVersions::class,
         DocumentNumberPrefixes::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
+        // AIServiceProvider and EducationServiceProvider, after the Core provider (bootstrap/providers.php).
+        AdapterIsActiveVendor::class, LowDataBelowStandard::class,
     ]);
 });
 
@@ -333,8 +334,6 @@ it('keeps each rate limit in the shape of its default', function (string $key, m
 ]);
 
 it('refuses a low-data video bitrate not below the standard rendition (check 15, Education module)', function (): void {
-    app()->tag([LowDataBelowStandard::class], SettingsService::CROSS_CHECKS);
-
     crossCheckSave('videos.standard_max_height', 360);
     crossCheckRefused('videos.low_data_kbps', 800, 'would make the low-data rendition (800 kbps) not below the standard one (360 px = 800 kbps)');
     crossCheckSave('videos.low_data_kbps', 700);
@@ -348,8 +347,7 @@ it('refuses a low-data video bitrate not below the standard rendition (check 15,
         ->and((new LowDataBelowStandard)->problem('videos.low_data_kbps', 300, SettingScope::global(), $this->clock->now(), $this->settings))->toBeNull();
 });
 
-it('refuses an AI adapter that names an inactive or unknown vendor (Education and AI checks are registered by their modules)', function (): void {
-    app()->tag([AdapterIsActiveVendor::class], SettingsService::CROSS_CHECKS);
+it('refuses an AI adapter that names an inactive or unknown vendor (registered by the AI module)', function (): void {
     $this->seed(CROSS_CHECK_AI_VENDOR_SEEDER);
     DB::table('ai_vendors')->where('key', 'test_vendor')->update(['is_active' => false]);
 
@@ -358,8 +356,7 @@ it('refuses an AI adapter that names an inactive or unknown vendor (Education an
 
     expect($this->settings->enum('ai.adapter.llm'))->toBe('fake')
         ->and((new AdapterIsActiveVendor)->problem('ai.adapter.ocr', 'fake', SettingScope::global(), $this->clock->now(), $this->settings))->toBeNull();
-})->skip(fn (): bool => ! Schema::hasTable('ai_vendors') || ! class_exists(CROSS_CHECK_AI_VENDOR_SEEDER),
-    'needs the ai_vendors table (group B) and AiVendorSeeder (decision 21): proven by the lead after the merge');
+});
 
 it('refuses brand colours whose text pairs fail WCAG AA, missing tokens taking design values (check 14)', function (): void {
     // #777777 on white is 4.48:1, #767676 is 4.54:1.
