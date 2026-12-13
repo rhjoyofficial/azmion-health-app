@@ -37,6 +37,35 @@ describe('t()', () => {
         expect(t('common.emergency')).toBe('এখনই 999 নম্বরে ফোন করুন');
     });
 
+    // Verifier round 1, LOW 6: only `count` is grouped; other numbers (a year, a version) keep their
+    // digits as written but follow the digit setting; no number ever makes t() throw.
+    it('groups only count; other numbers keep their digits, never grouped', () => {
+        const messages = {
+            'x.year': 'Since {year}',
+            'x.both': '{count} visits since {year}',
+        };
+        const tEn = createTranslator('en', messages, 'latin', 'lakh');
+        const tBn = createTranslator('bn', messages, 'bangla', 'lakh');
+
+        expect(tEn('x.year', { year: 2026 })).toBe('Since 2026');
+        expect(tBn('x.year', { year: 2026 })).toBe('Since ২০২৬');
+        expect(tEn('x.both', { count: 125000, year: 2026 })).toBe(
+            '1,25,000 visits since 2026',
+        );
+    });
+
+    it('never throws on a number it cannot group', () => {
+        const messages = { 'x.v': 'Value {v}', 'x.c': '{count} left' };
+        const tEn = createTranslator('en', messages, 'latin', 'lakh');
+        const tBn = createTranslator('bn', messages, 'bangla', 'lakh');
+
+        expect(tEn('x.v', { v: 2.5 })).toBe('Value 2.5');
+        expect(tBn('x.v', { v: 2.5 })).toBe('Value ২.৫');
+        expect(tEn('x.c', { count: 1.5 })).toBe('1.5 left');
+        expect(tEn('x.c', { count: Number.NaN })).toBe('NaN left');
+        expect(tEn('x.c', { count: 2 ** 60 })).toBe(`${2 ** 60} left`);
+    });
+
     it('shows the key itself and logs an error for a missing key', () => {
         const error = vi.spyOn(console, 'error').mockImplementation(() => {});
         const t = createTranslator('en', en, 'latin', 'lakh');

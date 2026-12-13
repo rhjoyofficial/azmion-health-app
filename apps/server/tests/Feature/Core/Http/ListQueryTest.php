@@ -209,3 +209,48 @@ it('lets an endpoint refuse a filter value in the same 422 shape', function (): 
 
     expect($errors)->toBe(['filter.status' => ['Use open or closed.']]);
 });
+
+// Verifier round 1, LOW 7: every setter returns a copy, so a shared base query is never changed.
+it('returns a copy from defaultLimit, like every other setter', function (): void {
+    $base = ListQuery::from(Request::create('/x'))->sorts('created_at');
+    $small = $base->defaultLimit(5);
+
+    expect($small->pages(KitListItem::query())->toArray()['meta']['limit'])->toBe(5)
+        ->and($base->pages(KitListItem::query())->toArray()['meta']['limit'])->toBe(20);
+});
+
+// Verifier round 1, LOW 8: a browser that opens a list URL with a bad sort or filter gets the
+// page back without the bad part and the list error, never raw problem+json. JSON keeps the 422.
+function kitWebList(): void
+{
+    Route::middleware('web')->get('/_kit/web-items', fn (Request $r) => ListQuery::from($r)
+        ->filters(['status' => 'status'])
+        ->sorts('created_at', 'rank')
+        ->pages(KitListItem::query())
+        ->toArray());
+    Route::getRoutes()->refreshNameLookups();
+}
+
+it('sends a plain browser visit back to the list without the bad sort, keeping the rest', function (): void {
+    kitWebList();
+
+    $this->get('/_kit/web-items?sort=foo&filter[status]=open&lang=bn')
+        ->assertRedirect('/_kit/web-items?'.http_build_query(['filter' => ['status' => 'open'], 'lang' => 'bn']))
+        ->assertSessionHasErrors(['list' => __('common.errors.list_invalid')]);
+});
+
+it('drops only the unknown filter of a plain browser visit', function (): void {
+    kitWebList();
+
+    $this->get('/_kit/web-items?filter[nope]=x&filter[status]=open&sort=rank')
+        ->assertRedirect('/_kit/web-items?'.http_build_query(['filter' => ['status' => 'open'], 'sort' => 'rank']))
+        ->assertSessionHasErrors('list');
+});
+
+it('keeps the 422 problem for a JSON client of the same list', function (): void {
+    kitWebList();
+
+    $this->getJson('/_kit/web-items?sort=foo')
+        ->assertStatus(422)
+        ->assertJsonPath('errors.sort.0', 'Sort by one of: created_at, rank.');
+});

@@ -15,6 +15,14 @@ function uiFormatCases(): array
     return json_decode((string) file_get_contents(base_path('tests/Fixtures/format-cases.json')), true, flags: JSON_THROW_ON_ERROR);
 }
 
+it('reads a case file with enough cases of each kind (an empty file must not pass)', function (): void {
+    $cases = uiFormatCases();
+
+    expect(count($cases['money']))->toBeGreaterThanOrEqual(10)
+        ->and(count($cases['number']))->toBeGreaterThanOrEqual(5)
+        ->and(count($cases['moment']))->toBeGreaterThanOrEqual(6);
+});
+
 it('formats money exactly as the case file says', function (): void {
     foreach (uiFormatCases()['money'] as $case) {
         expect(MoneyFormat::short(Money::of($case['taka']), DigitStyle::from($case['digits']), NumberGrouping::from($case['grouping'])))

@@ -32,6 +32,26 @@ const cases = JSON.parse(
     readFileSync(resolve('tests/Fixtures/format-cases.json'), 'utf8'),
 ) as Cases;
 
+describe('the case file', () => {
+    // Verifier round 1, LOW 9: an empty or cut file would make the parity tests pass on nothing.
+    it('holds enough cases of each kind', () => {
+        expect(cases.money.length).toBeGreaterThanOrEqual(10);
+        expect(cases.number.length).toBeGreaterThanOrEqual(5);
+        expect(cases.moment.length).toBeGreaterThanOrEqual(6);
+    });
+});
+
+describe('digit strings with leading zeros', () => {
+    // A digit string is read as the number it writes: "007" is 7 taka.
+    it('drops leading zeros', () => {
+        expect(formatMoney('007')).toBe('7৳');
+        expect(formatMoney('000')).toBe('0৳');
+        expect(formatMoney('0012345')).toBe('12,345৳');
+        expect(formatNumber('-007')).toBe('-7');
+        expect(formatNumber('-000')).toBe('0');
+    });
+});
+
 describe('formatters match the server exactly', () => {
     it('formats money', () => {
         for (const c of cases.money) {

@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Models\User;
 use Illuminate\Session\TokenMismatchException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
 use Inertia\Support\SessionKey;
@@ -84,4 +87,34 @@ it('leaves the developer error page alone on a local machine with debug on', fun
 
     // Laravel's own page, not the Inertia root view.
     expect($response->original)->not->toBeInstanceOf(View::class);
+});
+
+// Verifier round 1, LOW 5: an error page shares the same five user columns as every page.
+it('shares exactly the allow-listed user keys on an error page', function (): void {
+    $this->actingAs(User::factory()->create())
+        ->get('/_errors/forbidden')
+        ->assertForbidden()
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('error')
+            ->where('auth.user', fn ($user): bool => array_keys(collect($user)->all()) === ['id', 'name', 'email', 'email_verified_at', 'account_kind'])
+            ->etc());
+});
+
+// Verifier round 1, LOW 4: when the settings cannot be read (database gone), the error page still
+// renders with the design defaults instead of failing inside the error handler.
+it('renders the error page with design defaults when the settings cannot be read', function (): void {
+    Log::spy();
+    DB::statement('ALTER TABLE setting_definitions RENAME TO setting_definitions_gone');
+
+    $this->get('/_errors/broken')
+        ->assertStatus(500)
+        ->assertHeader('Content-Type', 'text/html; charset=UTF-8')
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('error')
+            ->where('status', 500)
+            ->has('prefs.locale')
+            ->where('brand.name_en', 'Dorodi')
+            ->etc());
+
+    Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, 'settings could not be read'));
 });
