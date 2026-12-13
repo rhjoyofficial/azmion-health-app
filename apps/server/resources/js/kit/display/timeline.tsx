@@ -58,7 +58,7 @@ export function TimelineItem({
                     className={cn('mt-1.5 size-2.5 rounded-full', dots[state])}
                 />
                 {last ? null : (
-                    <span className="absolute top-5 bottom-0 w-px bg-line-200" />
+                    <span className="absolute top-5 bottom-0 w-px bg-border-default" />
                 )}
             </span>
             <div className="flex min-w-0 flex-1 flex-col gap-0.5">

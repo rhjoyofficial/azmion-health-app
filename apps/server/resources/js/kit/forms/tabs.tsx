@@ -59,7 +59,7 @@ export function Tabs<T extends string>({
                     >
                         {tab.label}{' '}
                         {tab.count === undefined ? null : (
-                            <span className="rounded-full bg-surface-sunken px-1.5 text-caption text-text-secondary group-data-[state=active]:bg-primary-100 group-data-[state=active]:text-primary-700">
+                            <span className="rounded-full bg-surface-sunken px-1.5 text-caption text-text-secondary group-data-[state=active]:bg-surface-primary-subtle-hover group-data-[state=active]:text-text-link">
                                 {formatNumber(tab.count, { digits, grouping })}
                             </span>
                         )}

@@ -51,6 +51,21 @@ export async function preloadMessages(locale: Locale): Promise<void> {
     }
 }
 
+/**
+ * The notice above the page when its words could not load. Theme tokens only, so it reads in
+ * Light and Night (verifier round 3: a raw warning/50 surface under white Night text was 1.09:1).
+ */
+export function WordsFailedNotice({ locale }: { locale: Locale }) {
+    return (
+        <p
+            role="alert"
+            className="border-b border-border-warning bg-surface-warning-subtle px-4 py-2 text-small text-text-primary"
+        >
+            {WORDS_FAILED[locale]}
+        </p>
+    );
+}
+
 export function KitRoot({ children }: { children: ReactNode }) {
     const { props } = usePage();
     const { brand, prefs } = props;
@@ -115,12 +130,7 @@ export function KitRoot({ children }: { children: ReactNode }) {
                 grouping={prefs.number_grouping}
             >
                 {wordsFailed ? (
-                    <p
-                        role="alert"
-                        className="border-b border-border-default bg-warning-50 px-4 py-2 text-small text-text-primary"
-                    >
-                        {WORDS_FAILED[prefs.locale]}
-                    </p>
+                    <WordsFailedNotice locale={prefs.locale} />
                 ) : null}
                 {children}
                 <KitToaster />

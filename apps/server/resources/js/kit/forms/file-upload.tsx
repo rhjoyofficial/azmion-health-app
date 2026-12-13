@@ -115,9 +115,9 @@ export function FileUploadView({
                         'flex w-full max-w-sm flex-col items-center gap-2 rounded-lg border-2 border-dashed px-4 py-6 text-center transition-colors disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-sunken motion-reduce:transition-none',
                         dragging || error
                             ? dragging
-                                ? 'border-border-focus bg-primary-100'
+                                ? 'border-border-focus bg-surface-primary-subtle-hover'
                                 : 'border-border-danger bg-surface-primary-subtle'
-                            : 'border-primary-300 bg-surface-primary-subtle hover:border-border-focus',
+                            : 'border-border-primary-subtle bg-surface-primary-subtle hover:border-border-focus',
                     )}
                 >
                     <Icon

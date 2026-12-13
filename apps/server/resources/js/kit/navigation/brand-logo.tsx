@@ -51,7 +51,9 @@ export function BrandLogo({
                 <span
                     className={cn(
                         sizes[size].name,
-                        tone === 'ink' ? 'text-text-primary' : 'text-white',
+                        tone === 'ink'
+                            ? 'text-text-primary'
+                            : 'text-text-on-inverse',
                     )}
                 >
                     {brand.name}

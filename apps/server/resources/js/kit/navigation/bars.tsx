@@ -59,17 +59,17 @@ export function ActingForBar({
             : 'nav.acting_for.switch_back',
     );
     const actionClass =
-        'inline-flex min-h-touch shrink-0 items-center rounded-sm px-3 text-label text-info-900 underline underline-offset-4 hover:bg-info-100';
+        'inline-flex min-h-touch shrink-0 items-center rounded-sm px-3 text-label text-text-primary underline underline-offset-4 hover:bg-surface-info-hover';
 
     return (
         <div
             data-acting-for={kind}
             className={cn(
-                'flex flex-wrap items-center gap-x-3 gap-y-1 bg-info-50 px-6 py-1.5 text-body text-ink-900 max-md:px-4',
+                'flex flex-wrap items-center gap-x-3 gap-y-1 bg-surface-info-subtle px-6 py-1.5 text-body text-text-primary max-md:px-4',
                 className,
             )}
         >
-            <Icon icon={actingIcons[kind]} className="text-info-600" />
+            <Icon icon={actingIcons[kind]} className="text-text-info" />
             <p className="min-w-0 flex-1">
                 {t(`nav.acting_for.${kind}`, { name })}
             </p>
@@ -102,7 +102,7 @@ export function SampleDataRibbon({ show }: { show?: boolean }) {
         <section aria-label={t('nav.sample_ribbon')}>
             <p
                 data-sample-ribbon=""
-                className="flex items-center justify-center gap-2 border-b border-dashed border-warning-400 bg-warning-50 py-1 text-overline text-warning-700"
+                className="flex items-center justify-center gap-2 border-b border-dashed border-border-warning bg-surface-warning-subtle py-1 text-overline text-text-warning"
             >
                 <Icon icon={FlaskConical} size="sm" />
                 {t('nav.sample_ribbon')}

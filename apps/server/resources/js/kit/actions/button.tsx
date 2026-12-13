@@ -16,12 +16,12 @@ export const buttonVariants = cva(
         variants: {
             variant: {
                 primary:
-                    'bg-surface-primary text-text-on-primary hover:bg-primary-700 active:bg-primary-800 disabled:bg-surface-sunken disabled:text-text-disabled',
+                    'bg-surface-primary text-text-on-primary hover:bg-surface-primary-hover active:bg-surface-primary-pressed disabled:bg-surface-sunken disabled:text-text-disabled',
                 secondary:
                     'border border-border-strong bg-surface-card text-text-primary hover:bg-surface-primary-subtle active:bg-surface-sunken disabled:border-border-default disabled:text-text-disabled',
                 ghost: 'text-text-link hover:bg-surface-primary-subtle active:bg-surface-sunken disabled:text-text-disabled',
-                danger: 'bg-surface-danger text-white hover:bg-danger-700 active:bg-danger-900 disabled:bg-surface-sunken disabled:text-text-disabled',
-                ai: 'bg-ai-600 text-white hover:bg-ai-700 active:bg-ai-700 disabled:bg-surface-sunken disabled:text-text-disabled',
+                danger: 'bg-surface-danger text-text-on-danger hover:bg-surface-danger-hover active:bg-surface-danger-pressed disabled:bg-surface-sunken disabled:text-text-disabled',
+                ai: 'bg-surface-ai text-text-on-ai hover:bg-surface-ai-hover active:bg-surface-ai-hover disabled:bg-surface-sunken disabled:text-text-disabled',
             },
             size: {
                 md: 'min-h-touch px-5 text-button',

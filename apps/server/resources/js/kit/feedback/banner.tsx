@@ -25,25 +25,29 @@ const kinds: Record<
 > = {
     offline: {
         icon: CloudOff,
-        surface: 'bg-warning-50',
-        title: 'text-warning-700',
+        surface: 'bg-surface-warning-subtle',
+        title: 'text-text-warning',
     },
     ai_unavailable: {
         icon: Sparkles,
-        surface: 'bg-ai-50',
-        title: 'text-ai-700',
+        surface: 'bg-surface-ai-subtle',
+        title: 'text-text-ai',
     },
     sandbox: {
         icon: FlaskConical,
-        surface: 'bg-warning-100',
-        title: 'text-warning-700',
+        surface: 'bg-surface-warning',
+        title: 'text-text-warning',
     },
     call_service_down: {
         icon: PhoneOff,
-        surface: 'bg-danger-50',
-        title: 'text-danger-700',
+        surface: 'bg-surface-danger-subtle',
+        title: 'text-text-danger',
     },
-    info: { icon: Info, surface: 'bg-info-50', title: 'text-info-600' },
+    info: {
+        icon: Info,
+        surface: 'bg-surface-info-subtle',
+        title: 'text-text-info',
+    },
 };
 
 export type BannerProps = {
@@ -88,7 +92,7 @@ export function Banner({
                             : '')}
                 </p>
                 {message || fallback ? (
-                    <p className="text-caption-regular text-ink-900">
+                    <p className="text-caption-regular text-text-primary">
                         {message ?? t(`feedback.banner.${fallback}.body`)}
                     </p>
                 ) : null}
@@ -96,7 +100,7 @@ export function Banner({
                     <button
                         type="button"
                         onClick={action.onClick}
-                        className="-mx-1 min-h-touch rounded-sm px-1 text-body-strong text-primary-700 hover:underline"
+                        className="-mx-1 min-h-touch rounded-sm px-1 text-body-strong text-text-link hover:underline"
                     >
                         {action.label}
                     </button>

@@ -25,9 +25,9 @@ export type ToastOptions = {
 };
 
 const tones: Record<ToastTone, { icon: LucideIcon; iconClass: string }> = {
-    neutral: { icon: Info, iconClass: 'text-white' },
-    success: { icon: Check, iconClass: 'text-success-100' },
-    error: { icon: TriangleAlert, iconClass: 'text-danger-100' },
+    neutral: { icon: Info, iconClass: 'text-text-on-inverse' },
+    success: { icon: Check, iconClass: 'text-icon-success-on-inverse' },
+    error: { icon: TriangleAlert, iconClass: 'text-icon-danger-on-inverse' },
 };
 
 function ToastCard({
@@ -47,14 +47,16 @@ function ToastCard({
         <div
             data-testid="kit-toast"
             data-tone={tone}
-            className="flex w-full items-center gap-3 rounded-md bg-night-800 px-4 py-3 shadow-raised"
+            className="flex w-full items-center gap-3 rounded-md bg-surface-inverse px-4 py-3 shadow-raised"
         >
             <Icon icon={icon} size="sm" className={cn('size-5', iconClass)} />
-            <p className="min-w-0 flex-1 text-body text-white">{message}</p>
+            <p className="min-w-0 flex-1 text-body text-text-on-inverse">
+                {message}
+            </p>
             {action ? (
                 <button
                     type="button"
-                    className="-my-2 min-h-touch shrink-0 rounded-sm px-1 text-body-strong text-primary-300 hover:underline"
+                    className="-my-2 min-h-touch shrink-0 rounded-sm px-1 text-body-strong text-text-link-on-inverse hover:underline"
                     onClick={() => {
                         action.onClick();
                         sonner.dismiss(id);

@@ -124,7 +124,7 @@ export function AuditTrail({
                                     )}
                                 />
                                 {index === list.rows.length - 1 ? null : (
-                                    <span className="absolute top-5 bottom-0 w-px bg-line-200" />
+                                    <span className="absolute top-5 bottom-0 w-px bg-border-default" />
                                 )}
                             </span>
                             <div className="flex min-w-0 flex-1 flex-col gap-1">

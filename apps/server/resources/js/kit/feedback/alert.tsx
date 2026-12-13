@@ -18,20 +18,28 @@ const tones: Record<
 > = {
     danger: {
         icon: TriangleAlert,
-        surface: 'border-[1.5px] border-danger-600 bg-danger-50',
-        title: 'text-danger-600',
+        surface: 'border-[1.5px] border-border-danger bg-surface-danger-subtle',
+        title: 'text-text-danger',
     },
     warning: {
         icon: TriangleAlert,
-        surface: 'bg-warning-50',
-        title: 'text-warning-700',
+        surface: 'bg-surface-warning-subtle',
+        title: 'text-text-warning',
     },
-    info: { icon: Info, surface: 'bg-info-50', title: 'text-info-600' },
-    ai: { icon: Sparkles, surface: 'bg-ai-50', title: 'text-ai-700' },
+    info: {
+        icon: Info,
+        surface: 'bg-surface-info-subtle',
+        title: 'text-text-info',
+    },
+    ai: {
+        icon: Sparkles,
+        surface: 'bg-surface-ai-subtle',
+        title: 'text-text-ai',
+    },
     success: {
         icon: Check,
-        surface: 'bg-success-50',
-        title: 'text-success-600',
+        surface: 'bg-surface-success-subtle',
+        title: 'text-text-success',
     },
 };
 
@@ -77,7 +85,9 @@ export function Alert({
                     {title}
                 </p>
                 {children ? (
-                    <div className="text-body text-ink-700">{children}</div>
+                    <div className="text-body text-text-secondary">
+                        {children}
+                    </div>
                 ) : null}
             </div>
         </div>

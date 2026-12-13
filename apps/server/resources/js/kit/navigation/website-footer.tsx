@@ -25,17 +25,17 @@ export function WebsiteFooter({
     const [thisYear] = useState(() => new Date().getFullYear());
 
     return (
-        <footer className="bg-night-900 text-white">
+        <footer className="bg-surface-inverse-deep text-text-on-inverse">
             <div className="mx-auto flex max-w-[90rem] flex-col gap-10 px-30 pt-14 pb-8 max-xl:px-6 max-md:px-4">
                 <div className="flex flex-wrap gap-x-16 gap-y-10">
                     <div className="flex max-w-64 flex-col gap-4">
                         <BrandLogo tone="light" />
-                        <p className="text-caption-regular text-ink-300">
+                        <p className="text-caption-regular text-text-on-inverse-muted">
                             {t('nav.footer.tagline')}
                         </p>
                         <a
                             href={EMERGENCY_TEL}
-                            className="inline-flex min-h-touch w-fit items-center gap-2 rounded-full bg-danger-600 px-4 text-label text-white hover:bg-danger-700"
+                            className="inline-flex min-h-touch w-fit items-center gap-2 rounded-full bg-surface-danger px-4 text-label text-text-on-danger hover:bg-surface-danger-hover"
                         >
                             <Icon icon={Siren} size="sm" />
                             {t('nav.footer.emergency')}
@@ -50,7 +50,7 @@ export function WebsiteFooter({
                                 key={column.titleKey}
                                 className="flex flex-col gap-3"
                             >
-                                <h2 className="text-label text-ink-300">
+                                <h2 className="text-label text-text-on-inverse-muted">
                                     {t(column.titleKey)}
                                 </h2>
                                 <ul className="flex flex-col">
@@ -58,7 +58,7 @@ export function WebsiteFooter({
                                         <li key={link.href}>
                                             <Link
                                                 href={link.href}
-                                                className="inline-flex min-h-touch items-center text-body text-white underline-offset-4 hover:underline md:min-h-8"
+                                                className="inline-flex min-h-touch items-center text-body text-text-on-inverse underline-offset-4 hover:underline md:min-h-8"
                                             >
                                                 {t(link.labelKey)}
                                             </Link>
@@ -69,7 +69,7 @@ export function WebsiteFooter({
                         ))}
                     </nav>
                 </div>
-                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-night-700 pt-6 text-small text-ink-300">
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-border-inverse pt-6 text-small text-text-on-inverse-muted">
                     <p>
                         {t('nav.footer.copyright', {
                             year: String(year ?? thisYear),

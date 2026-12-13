@@ -5,22 +5,57 @@ import type { Locale, Messages } from './i18n';
 
 type FileLoader = () => Promise<{ default: Messages }>;
 
+type FetchJson = (url: string) => Promise<Messages>;
+
+const fetchJson: FetchJson = (url) =>
+    fetch(url, { cache: 'no-store' }).then((response) => {
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status} for ${url}`);
+        }
+
+        return response.json() as Promise<Messages>;
+    });
+
 /**
  * A loader over a set of translation files. A successful load is kept (one fetch per language).
  * A failed load is retried once, and a failure is never kept, so the next call tries again
- * (verifier round 2, LOW 5).
+ * (verifier round 2, LOW 5). The retry fetches each file's built URL with a fresh `?retry=`
+ * query (verifier round 3, LOW 6): a browser may keep a failed module import in its module map,
+ * so importing the same chunk again could fail without asking the network.
  */
 export function createMessageLoader(
     files: Record<string, FileLoader>,
+    urls: Record<string, string> = {},
+    fetchFile: FetchJson = fetchJson,
 ): (locale: Locale) => Promise<Messages> {
     const cache = new Map<Locale, Promise<Messages>>();
+    const ofLocale = (locale: Locale) =>
+        Object.entries(files).filter(([path]) =>
+            path.endsWith(`/${locale}.json`),
+        );
+    const merge = (parts: Messages[]) =>
+        Object.assign({}, ...parts) as Messages;
 
-    const fetchAll = (locale: Locale): Promise<Messages> =>
+    const firstTry = (locale: Locale): Promise<Messages> =>
         Promise.all(
-            Object.entries(files)
-                .filter(([path]) => path.endsWith(`/${locale}.json`))
-                .map(([, load]) => load().then((module) => module.default)),
-        ).then((parts) => Object.assign({}, ...parts) as Messages);
+            ofLocale(locale).map(([, load]) =>
+                load().then((module) => module.default),
+            ),
+        ).then(merge);
+
+    const retry = (locale: Locale): Promise<Messages> => {
+        const fresh = Date.now().toString(36);
+
+        return Promise.all(
+            ofLocale(locale).map(([path, load]) => {
+                const url = urls[path];
+
+                return url
+                    ? fetchFile(`${url}?retry=${fresh}`)
+                    : load().then((module) => module.default);
+            }),
+        ).then(merge);
+    };
 
     return (locale) => {
         const kept = cache.get(locale);
@@ -29,7 +64,7 @@ export function createMessageLoader(
             return kept;
         }
 
-        const attempt = fetchAll(locale).catch(() => fetchAll(locale));
+        const attempt = firstTry(locale).catch(() => retry(locale));
         cache.set(locale, attempt);
         attempt.catch(() => {
             if (cache.get(locale) === attempt) {
@@ -43,4 +78,10 @@ export function createMessageLoader(
 
 export const loadMessages = createMessageLoader(
     import.meta.glob<{ default: Messages }>('../../../../lang/json/*/*.json'),
+    // The built file URLs, for the retry only (a few short strings, no file is fetched up front).
+    import.meta.glob<string>('../../../../lang/json/*/*.json', {
+        query: '?url',
+        import: 'default',
+        eager: true,
+    }),
 );

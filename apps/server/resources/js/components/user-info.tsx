@@ -15,7 +15,10 @@ export function UserInfo({
     const { t } = useI18n();
     // Name and email are both nullable (a patient who signed up with a phone only): show the name,
     // else the email, else a placeholder. The phone is never shared with the browser (R2).
-    const shown = user.name ?? user.email;
+    // A blank name or email counts as missing (verifier round 3).
+    const shown = [user.name, user.email]
+        .map((value) => value?.trim() ?? '')
+        .find((value) => value !== '');
     const initials = shown ? getInitials(shown) : '';
 
     return (
@@ -31,7 +34,7 @@ export function UserInfo({
                 <span className="truncate font-medium">
                     {shown ?? t('nav.account.no_name')}
                 </span>
-                {showEmail && user.email && user.name ? (
+                {showEmail && user.email?.trim() && user.name?.trim() ? (
                     <span className="truncate text-xs text-muted-foreground">
                         {user.email}
                     </span>

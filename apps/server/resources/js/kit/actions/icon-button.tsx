@@ -17,10 +17,10 @@ export const iconButtonVariants = cva(
     {
         variants: {
             variant: {
-                filled: 'bg-surface-primary text-text-on-primary hover:bg-primary-700 active:bg-primary-800 disabled:bg-surface-sunken disabled:text-text-disabled',
-                tonal: 'bg-surface-primary-subtle text-text-link hover:bg-primary-100 active:bg-primary-200 disabled:bg-surface-sunken disabled:text-text-disabled',
+                filled: 'bg-surface-primary text-text-on-primary hover:bg-surface-primary-hover active:bg-surface-primary-pressed disabled:bg-surface-sunken disabled:text-text-disabled',
+                tonal: 'bg-surface-primary-subtle text-text-link hover:bg-surface-primary-subtle-hover active:bg-surface-primary-subtle-pressed disabled:bg-surface-sunken disabled:text-text-disabled',
                 ghost: 'text-icon-default hover:bg-surface-sunken active:bg-surface-sunken disabled:text-text-disabled',
-                danger: 'bg-surface-danger-subtle text-text-danger hover:bg-danger-100 active:bg-danger-100 disabled:bg-surface-sunken disabled:text-text-disabled',
+                danger: 'bg-surface-danger-subtle text-text-danger hover:bg-surface-danger-subtle-hover active:bg-surface-danger-subtle-hover disabled:bg-surface-sunken disabled:text-text-disabled',
             },
         },
         defaultVariants: { variant: 'ghost' },

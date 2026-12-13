@@ -7,7 +7,6 @@ namespace App\Core\Http;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
@@ -61,8 +60,11 @@ final class InvalidListQuery extends RuntimeException
         }
 
         $targets = [$this->withoutBadParts($request)];
-        if ($request->hasHeader('X-Inertia')) {
-            array_unshift($targets, url()->previous());
+        // The Referer is the client's word: only a previous page on this site is a place to go
+        // back to (verifier round 3, LOW 1); anything else gets the cleaned current URL.
+        $previous = $request->headers->get('referer');
+        if ($request->hasHeader('X-Inertia') && is_string($previous) && self::sameOrigin($previous, $request)) {
+            array_unshift($targets, $previous);
         }
 
         foreach ($targets as $target) {
@@ -76,26 +78,55 @@ final class InvalidListQuery extends RuntimeException
 
     /**
      * The request URL minus every query part an error names ("sort", "filter.status", "limit" ...).
-     * A filter name is a plain array key, never a dot path: "filter.a.b" removes filter["a.b"].
+     * Built from the raw query string, so every other part comes back byte for byte (PHP would turn
+     * "utm.source" into "utm_source"; verifier round 3, LOW 2). A filter name is the text between
+     * the brackets, never a dot path: "filter.a.b" removes filter[a.b].
      */
     private function withoutBadParts(Request $request): string
     {
-        $query = $request->query();
+        $raw = $request->server->get('QUERY_STRING');
+        $kept = [];
+
+        foreach (explode('&', is_string($raw) ? $raw : '') as $pair) {
+            if ($pair !== '' && ! $this->isBadPart(urldecode(explode('=', $pair, 2)[0]))) {
+                $kept[] = $pair;
+            }
+        }
+
+        return $kept === [] ? $request->url() : $request->url().'?'.implode('&', $kept);
+    }
+
+    /** Whether a raw query key ("sort", "sort[]", "filter[a.b]", "filter[a][b]") is named by an error. */
+    private function isBadPart(string $key): bool
+    {
+        $top = explode('[', $key, 2)[0];
+        $filter = preg_match('/^filter\[([^\]]*)\]/', $key, $match) === 1 ? $match[1] : null;
 
         foreach (array_keys($this->errors) as $field) {
             if (str_starts_with($field, 'filter.')) {
-                if (is_array($query['filter'] ?? null)) {
-                    unset($query['filter'][substr($field, strlen('filter.'))]);
+                $name = substr($field, strlen('filter.'));
+                // "filter[]=x" reaches the list as filter[0]: PHP numbers an empty bracket.
+                if ($filter === $name || ($filter === '' && ctype_digit($name))) {
+                    return true;
                 }
-            } else {
-                unset($query[$field]);
+            } elseif ($top === $field) {
+                return true;
             }
         }
-        if (isset($query['filter']) && $query['filter'] === []) {
-            unset($query['filter']);
-        }
 
-        return $query === [] ? $request->url() : $request->url().'?'.Arr::query($query);
+        return false;
+    }
+
+    /** A URL with the scheme, host and port of this request. */
+    private static function sameOrigin(string $url, Request $request): bool
+    {
+        $parts = parse_url($url);
+
+        return is_array($parts)
+            && isset($parts['scheme'], $parts['host'])
+            && strtolower($parts['scheme']) === $request->getScheme()
+            && strtolower($parts['host']) === strtolower($request->getHost())
+            && ($parts['port'] ?? ($parts['scheme'] === 'https' ? 443 : 80)) === $request->getPort();
     }
 
     /** Same path and the same query, whatever the order or encoding of the query parts. */

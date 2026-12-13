@@ -26,8 +26,8 @@ const tones: Record<BadgeTone, string> = {
     danger: 'bg-surface-danger-subtle text-text-danger',
     info: 'bg-surface-info-subtle text-text-info',
     // Figma has no Night text token for AI: ai/100 keeps 10.9:1 on the Night surface.
-    ai: 'bg-surface-ai-subtle text-ai-700 dark:text-ai-100',
-    perk: 'bg-perk-50 text-perk-700',
+    ai: 'bg-surface-ai-subtle text-text-ai',
+    perk: 'bg-surface-perk-subtle text-text-perk',
     sample: 'border border-dashed border-border-warning bg-surface-warning-subtle text-text-warning',
     assisted: 'bg-surface-info-subtle text-text-info',
     'follow-up': 'bg-surface-primary-subtle text-text-link',

@@ -60,7 +60,8 @@ export function LanguageToggle({
         );
     }
 
-    const textTone = tone === 'ink' ? 'text-text-primary' : 'text-ink-300';
+    const textTone =
+        tone === 'ink' ? 'text-text-primary' : 'text-text-on-inverse-muted';
 
     if (variant === 'link') {
         const other = locales.find((code) => code !== locale) ?? locale;

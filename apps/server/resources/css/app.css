@@ -95,6 +95,91 @@
     --sidebar-ring: var(--border-focus);
 }
 
+/* Kit theme tokens the Figma Theme collection does not hold yet (verifier round 3, departure 30):
+   hover and pressed surfaces, the AI and perk tones, form-control states, and the inverse surface
+   (toast, website footer, tooltip) that keeps one dark look in both themes. Built only from the
+   palette, so a brand change still flows through. The kit uses these, never a raw palette step
+   (kit/theme/no-raw-colours.test.ts). Listed for the designer to add to Figma. */
+@theme inline {
+    --color-surface-primary-hover: var(--surface-primary-hover);
+    --color-surface-primary-pressed: var(--surface-primary-pressed);
+    --color-surface-primary-subtle-hover: var(--surface-primary-subtle-hover);
+    --color-surface-primary-subtle-pressed: var(--surface-primary-subtle-pressed);
+    --color-surface-danger-hover: var(--surface-danger-hover);
+    --color-surface-danger-pressed: var(--surface-danger-pressed);
+    --color-surface-danger-subtle-hover: var(--surface-danger-subtle-hover);
+    --color-surface-ai: var(--surface-ai);
+    --color-surface-ai-hover: var(--surface-ai-hover);
+    --color-surface-perk-subtle: var(--surface-perk-subtle);
+    --color-surface-warning: var(--surface-warning);
+    --color-surface-info-hover: var(--surface-info-hover);
+    --color-surface-control-off: var(--surface-control-off);
+    --color-surface-control-thumb: var(--surface-control-thumb);
+    --color-surface-control-on-disabled: var(--surface-control-on-disabled);
+    --color-surface-inverse: var(--surface-inverse);
+    --color-surface-inverse-deep: var(--surface-inverse-deep);
+    --color-text-on-danger: var(--text-on-danger);
+    --color-text-on-ai: var(--text-on-ai);
+    --color-text-ai: var(--text-ai);
+    --color-text-perk: var(--text-perk);
+    --color-text-on-inverse: var(--text-on-inverse);
+    --color-text-on-inverse-muted: var(--text-on-inverse-muted);
+    --color-text-link-on-inverse: var(--text-link-on-inverse);
+    --color-icon-success-on-inverse: var(--icon-success-on-inverse);
+    --color-icon-danger-on-inverse: var(--icon-danger-on-inverse);
+    --color-border-hover: var(--border-hover);
+    --color-border-primary-subtle: var(--border-primary-subtle);
+    --color-border-inverse: var(--border-inverse);
+}
+
+:root {
+    --surface-primary-hover: var(--dorodi-primary-700);
+    --surface-primary-pressed: var(--dorodi-primary-800);
+    --surface-primary-subtle-hover: var(--dorodi-primary-100);
+    --surface-primary-subtle-pressed: var(--dorodi-primary-200);
+    --surface-danger-hover: var(--dorodi-danger-700);
+    --surface-danger-pressed: var(--dorodi-danger-900);
+    --surface-danger-subtle-hover: var(--dorodi-danger-100);
+    --surface-ai: var(--dorodi-ai-600);
+    --surface-ai-hover: var(--dorodi-ai-700);
+    --surface-perk-subtle: var(--dorodi-perk-50);
+    --surface-warning: var(--dorodi-warning-100);
+    --surface-info-hover: var(--dorodi-info-100);
+    --surface-control-off: var(--dorodi-ink-300);
+    --surface-control-thumb: var(--dorodi-white);
+    --surface-control-on-disabled: var(--dorodi-primary-200);
+    --surface-inverse: var(--dorodi-night-800);
+    --surface-inverse-deep: var(--dorodi-night-900);
+    --text-on-danger: var(--dorodi-white);
+    --text-on-ai: var(--dorodi-white);
+    --text-ai: var(--dorodi-ai-700);
+    --text-perk: var(--dorodi-perk-700);
+    --text-on-inverse: var(--dorodi-white);
+    --text-on-inverse-muted: var(--dorodi-ink-300);
+    --text-link-on-inverse: var(--dorodi-primary-300);
+    --icon-success-on-inverse: var(--dorodi-success-100);
+    --icon-danger-on-inverse: var(--dorodi-danger-100);
+    --border-hover: var(--dorodi-ink-500);
+    --border-primary-subtle: var(--dorodi-primary-300);
+    --border-inverse: var(--dorodi-night-700);
+}
+
+.dark {
+    --surface-primary-hover: var(--dorodi-primary-300);
+    --surface-primary-pressed: var(--dorodi-primary-200);
+    --surface-primary-subtle-hover: var(--dorodi-night-600);
+    --surface-primary-subtle-pressed: var(--dorodi-night-600);
+    --surface-danger-subtle-hover: var(--dorodi-night-600);
+    --surface-perk-subtle: var(--dorodi-night-700);
+    --surface-warning: var(--dorodi-warning-900);
+    --surface-info-hover: var(--dorodi-night-600);
+    --surface-control-on-disabled: var(--dorodi-night-500);
+    --text-ai: var(--dorodi-ai-100);
+    --text-perk: var(--dorodi-perk-100);
+    --border-hover: var(--dorodi-night-300);
+    --border-primary-subtle: var(--dorodi-night-500);
+}
+
 /* FR-WEB-07: large text. Every kit size is in rem, so 130% scales the whole page (NFR-08). */
 html.large-text {
     font-size: 130%;

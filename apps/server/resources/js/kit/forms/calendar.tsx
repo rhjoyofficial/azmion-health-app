@@ -250,7 +250,7 @@ export function Calendar({
                                                 iso === today &&
                                                     'font-semibold text-text-link ring-1 ring-border-focus ring-inset',
                                                 iso === value &&
-                                                    'bg-surface-primary text-text-on-primary hover:bg-primary-700',
+                                                    'bg-surface-primary text-text-on-primary hover:bg-surface-primary-hover',
                                             )}
                                         >
                                             {number(fromIso(iso).day)}

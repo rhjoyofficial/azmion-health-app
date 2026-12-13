@@ -283,7 +283,7 @@ function RailItem({
                 </TooltipTrigger>
                 <TooltipContent
                     side="right"
-                    className="px-3 py-2 text-label text-white [--tooltip-bg:var(--color-night-900)]"
+                    className="px-3 py-2 text-label text-text-on-inverse [--tooltip-bg:var(--color-surface-inverse-deep)]"
                 >
                     {label}
                 </TooltipContent>
