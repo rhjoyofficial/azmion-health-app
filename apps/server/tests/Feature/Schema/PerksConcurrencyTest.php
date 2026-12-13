@@ -2,9 +2,15 @@
 
 declare(strict_types=1);
 
+use App\Core\Ledger\Book;
+use App\Core\Ledger\EntryKind;
+use App\Core\Ledger\JournalLine;
+use App\Core\Ledger\LedgerPoster;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\Refund;
 use App\Modules\Perks\Models\Coupon;
 use App\Modules\Perks\Models\TokenLot;
 use Carbon\CarbonImmutable;
@@ -307,4 +313,90 @@ it('never lets one payer pass max_uses_per_user', function (string $isolation): 
 
     perksRaceOneWins($outcome, ['already has 1 live use(s) of at most 1 per user', 'could not serialize']);
     expect((int) perksRaceValue($this->pdo, 'SELECT count(*) FROM coupon_redemptions WHERE coupon_id = ?', [$coupon]))->toBe(1);
+})->with(['READ COMMITTED', 'REPEATABLE READ']);
+
+/*
+ * Security review of 13 Dec 2026 (plan-WP-05 departure 51): the token release of a checkout's refunds and the
+ * re-issue lots of those refunds are capped per checkout, serialised on the checkout row.
+ */
+
+/**
+ * A committed paid checkout of a user that spent 2,400 tokens (20 taka at 120), redeemed from a lot of 2,400.
+ *
+ * @return array{user: string, checkout: string, payment: string, t1000: string, t2000: string}
+ */
+function perksRaceRedeemedCheckout(): array
+{
+    return perksRaceCommitted(function (): array {
+        $lot = TokenLot::factory()->create(['amount' => 2400]);
+        $user = (string) $lot->user_id;
+        $person = (string) Person::factory()->create(['user_id' => $user])->getKey();
+        $checkout = Checkout::factory()->paid()->create(['person_id' => $person, 'payer_user_id' => $user,
+            'subtotal_taka' => 500, 'token_discount_taka' => 20, 'tokens_per_taka_snapshot' => 120, 'tokens_spent' => 2400,
+            'total_taka' => 480]);
+        $payment = Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 480]);
+        $t2000 = TokenLotFactory::account('T2000-user-tokens', $user);
+        app(LedgerPoster::class)->post(Book::RewardTokens, EntryKind::CheckoutSettled, 'checkout', (string) $checkout->id, [
+            JournalLine::debit($t2000, 2400),
+            JournalLine::credit(TokenLotFactory::account('T3000-tokens-redeemed'), 2400),
+        ]);
+        $lot->update(['remaining' => 0]);
+
+        return ['user' => $user, 'checkout' => (string) $checkout->id, 'payment' => (string) $payment->id,
+            't1000' => TokenLotFactory::account('T1000-tokens-issued'), 't2000' => $t2000];
+    });
+}
+
+/** A requested refund of 100 taka cash that releases $tokenTaka of the checkout's token discount. */
+function perksRaceTokenRefundSql(array $ids, int $tokenTaka): string
+{
+    return "INSERT INTO refunds (checkout_id, payment_id, amount_taka, cash_taka, wallet_taka, fraction_bp,
+        coupon_released_taka, token_released_taka, doctor_clawback_taka, platform_part_taka, destination, reason_code,
+        rule_snapshot, status) VALUES ('{$ids['checkout']}', '{$ids['payment']}', 100, 100, 0, 2000, 0, {$tokenTaka}, 0, 0,
+        'original_method', 'admin', '{}', 'requested');";
+}
+
+/** The re-issue of a refund (row 6t): its 'refund' entry (T1000 Dr / T2000 Cr) and the lot, in one statement. */
+function perksRaceReissueSql(array $ids, string $refund, int $tokens): string
+{
+    return "WITH e AS (INSERT INTO journal_entries (book, kind, source_type, source_id, occurred_at)
+            VALUES ('reward_tokens', 'refund', 'refund', '{$refund}', now()) RETURNING id),
+        l AS (INSERT INTO journal_lines (entry_id, account_id, debit_amount, credit_amount)
+            SELECT e.id, v.account_id, v.debit, v.credit FROM e,
+                (VALUES ('{$ids['t1000']}'::uuid, {$tokens}::bigint, 0::bigint), ('{$ids['t2000']}'::uuid, 0::bigint, {$tokens}::bigint))
+                AS v(account_id, debit, credit))
+        INSERT INTO token_lots (user_id, earned_entry_id, source, amount, remaining, expires_at)
+        SELECT '{$ids['user']}', e.id, 'refund_reissue', {$tokens}, {$tokens}, now() + interval '1 year' FROM e;";
+}
+
+it('never lets the refunds of one checkout release more token discount than it had', function (string $isolation): void {
+    $ids = perksRaceRedeemedCheckout();
+
+    $outcome = perksRaceTwoWriters($this->pdo, perksRaceTokenRefundSql($ids, 20), perksRaceTokenRefundSql($ids, 20), $isolation);
+
+    perksRaceOneWins($outcome, ['would release 40 taka of token discount, more than the 20 taka', 'could not serialize']);
+    expect($outcome['waited'])->toBeTrue()
+        ->and((int) perksRaceValue($this->pdo, 'SELECT sum(token_released_taka) FROM refunds WHERE checkout_id = ?', [$ids['checkout']]))->toBe(20);
+})->with(['READ COMMITTED', 'REPEATABLE READ']);
+
+it('never lets two refunds of one checkout re-issue more tokens than it spent', function (string $isolation): void {
+    $ids = perksRaceRedeemedCheckout();
+    // Two succeeded refunds that each released the whole 20 taka: written with the triggers off (the release cap
+    // above refuses this state), so the re-issue cap is raced on its own.
+    [$first, $second] = perksRaceCommitted(function () use ($ids): array {
+        DB::connection('perks_race_a')->statement('SET session_replication_role = replica');
+        try {
+            $make = fn (): string => (string) Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $ids['checkout'],
+                'payment_id' => $ids['payment'], 'token_released_taka' => 20, 'completed_at' => CarbonImmutable::now()])->getKey();
+
+            return [$make(), $make()];
+        } finally {
+            DB::connection('perks_race_a')->statement('SET session_replication_role = DEFAULT');
+        }
+    });
+
+    $outcome = perksRaceTwoWriters($this->pdo, perksRaceReissueSql($ids, $first, 2400), perksRaceReissueSql($ids, $second, 2400), $isolation);
+
+    perksRaceOneWins($outcome, ['would re-issue 4800 tokens, more than the 2400 tokens it spent', 'could not serialize']);
+    expect((int) perksRaceValue($this->pdo, "SELECT sum(amount) FROM token_lots WHERE user_id = ? AND source = 'refund_reissue'", [$ids['user']]))->toBe(2400);
 })->with(['READ COMMITTED', 'REPEATABLE READ']);

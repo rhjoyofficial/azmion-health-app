@@ -202,7 +202,8 @@ describe('the full flow holds the book (decision 6, rows 13t, 1t, 14t, 6t, 15)',
 
         // 6t: a refund releases the 20 taka of token discount: up to 2,400 tokens come back as a new lot.
         $payment = Payment::query()->where('checkout_id', $redeemCheckout->id)->value('id');
-        $refund = Refund::factory()->create(['checkout_id' => $redeemCheckout->id, 'payment_id' => $payment, 'token_released_taka' => 20]);
+        $refund = Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $redeemCheckout->id, 'payment_id' => $payment, 'token_released_taka' => 20,
+            'completed_at' => CarbonImmutable::now()]);
         tokenBookReissueLot($user, (string) $refund->id, 2400);
 
         // 15: an invite reward credits the inviter and the invitee, one lot each, on one entry.
@@ -291,7 +292,8 @@ describe('R1 attack (b): a refund_reissue lot linked to nothing, uncapped', func
         tokenBookRedeemEntry($checkout, 2400);
         $lot->update(['remaining' => 0]);
         $payment = Payment::query()->where('checkout_id', $checkout->id)->value('id');
-        $refund = Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => $payment, 'token_released_taka' => 20]);
+        $refund = Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $checkout->id, 'payment_id' => $payment, 'token_released_taka' => 20,
+            'completed_at' => CarbonImmutable::now()]);
         tokenBookCommitChecks();
 
         tokenBookRefusesAtCommit(fn () => tokenBookReissueLot($user, (string) $refund->id, 2401),
@@ -537,4 +539,93 @@ describe('decision 6: the lots of a user hold the user\'s T2000 balance at commi
         tokenBookRefusesAtCommit(fn () => tokenBookRedeemEntry(tokenBookTokenCheckout((string) $lot->user_id), 2400),
             'the lots hold 3000 tokens but the T2000 account holds 600');
     });
+});
+
+/*
+ * Security review of 13 Dec 2026: two token-minting holes in the re-issue rule (plan-WP-05 departure 51).
+ * (1) The cap was per refund, so several refunds of one checkout could together give back more tokens than it spent.
+ * (2) A re-issue was refused only for a rejected or failed refund, so tokens came back while the refund could still fail.
+ */
+
+/** A paid checkout of the user that spent 2,400 tokens (20 taka at 120) from a lot; returns it and its payment id. */
+function tokenBookRedeemedCheckout(string $user): array
+{
+    $lot = tokenBookUserWithLot(2400, ['user_id' => $user]);
+    $checkout = tokenBookTokenCheckout($user);
+    tokenBookRedeemEntry($checkout, 2400);
+    $lot->update(['remaining' => 0]);
+    tokenBookCommitChecks();
+
+    return [$checkout, (string) Payment::query()->where('checkout_id', $checkout->id)->value('id')];
+}
+
+/**
+ * A succeeded refund written with the triggers off: two of them release more token discount than the checkout had,
+ * a state the release cap refuses, so the re-issue cap per checkout is proven on its own (defence in depth).
+ */
+function tokenBookPlantedRefund(Checkout $checkout, string $payment, int $tokenReleased): Refund
+{
+    DB::statement('SET session_replication_role = replica');
+    try {
+        return Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $checkout->id, 'payment_id' => $payment,
+            'token_released_taka' => $tokenReleased, 'completed_at' => CarbonImmutable::now()]);
+    } finally {
+        DB::statement('SET session_replication_role = DEFAULT');
+    }
+}
+
+describe('security review 13 Dec: a re-issue is capped per checkout and needs a succeeded refund', function (): void {
+    it('caps the token release of the live refunds of a checkout at its token discount', function (): void {
+        $user = (string) User::factory()->create()->id;
+        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
+        $refund = fn (int $taka): Refund => Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => $payment,
+            'token_released_taka' => $taka]);
+
+        schemaAccepts(fn () => $refund(10));
+        $second = $refund(10);
+        schemaRefuses(fn () => $refund(1), 'would release 21 taka of token discount, more than the 20 taka');
+        $second->refresh()->update(['status' => 'rejected']);
+        schemaAccepts(fn () => $refund(10));
+    });
+
+    it('caps the re-issue lots of all refunds of a checkout at the tokens it spent', function (): void {
+        $user = (string) User::factory()->create()->id;
+        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
+        $first = tokenBookPlantedRefund($checkout, $payment, 20);
+        $second = tokenBookPlantedRefund($checkout, $payment, 20);
+
+        tokenBookAcceptsAtCommit(fn () => tokenBookReissueLot($user, (string) $first->id, 2400));
+        tokenBookRefusesAtCommit(fn () => tokenBookReissueLot($user, (string) $second->id, 1),
+            'would re-issue 2401 tokens, more than the 2400 tokens it spent');
+    });
+
+    it('re-issues nothing on a refund that has not succeeded yet', function (string $status): void {
+        $user = (string) User::factory()->create()->id;
+        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
+        $refund = Refund::factory()->walkedTo($status)->create(['checkout_id' => $checkout->id, 'payment_id' => $payment,
+            'token_released_taka' => 20]);
+
+        tokenBookRefusesAtCommit(fn () => tokenBookReissueLot($user, (string) $refund->id, 2400),
+            "is {$status}, it re-issues no tokens (only a succeeded refund does)");
+    })->with(['requested', 'approved', 'initiated']);
+
+    it('re-issues on a succeeded refund', function (): void {
+        $user = (string) User::factory()->create()->id;
+        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
+        $refund = Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $checkout->id, 'payment_id' => $payment,
+            'token_released_taka' => 20, 'completed_at' => CarbonImmutable::now()]);
+
+        tokenBookAcceptsAtCommit(fn () => tokenBookReissueLot($user, (string) $refund->id, 2400));
+    });
+
+    it('never lets a refund with re-issued tokens move to rejected or failed', function (string $from, string $to): void {
+        $user = (string) User::factory()->create()->id;
+        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
+        $refund = Refund::factory()->walkedTo($from)->create(['checkout_id' => $checkout->id, 'payment_id' => $payment,
+            'token_released_taka' => 20]);
+        DB::statement('SET CONSTRAINTS ALL DEFERRED');
+        tokenBookReissueLot($user, (string) $refund->id, 2400);
+
+        schemaRefuses(fn () => $refund->refresh()->update(['status' => $to]), 'has re-issued tokens: it cannot become');
+    })->with([['approved', 'rejected'], ['initiated', 'failed']]);
 });
