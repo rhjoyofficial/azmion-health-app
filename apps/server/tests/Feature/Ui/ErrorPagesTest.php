@@ -118,3 +118,44 @@ it('renders the error page with design defaults when the settings cannot be read
 
     Log::shouldHaveReceived('warning')->withArgs(fn (string $message): bool => str_contains($message, 'settings could not be read'));
 });
+
+// Verifier round 2, LOW 1: a real token failure stops the request inside the web group, before
+// SetLocale runs. The notice must still speak the language of the locale cookie, not APP_LOCALE.
+it('words the expired-page notice in the cookie language on a real token failure', function (string $appLocale, string $cookie): void {
+    Route::middleware('web')->post('/_errors/real-form', fn () => 'saved');
+    Route::getRoutes()->refreshNameLookups();
+    config(['app.locale' => $appLocale]);
+    app()->setLocale($appLocale);
+    // Laravel skips the token check while unit tests run; outside "testing" it runs for real.
+    app()->detectEnvironment(fn (): string => 'production');
+
+    $expected = trans('feedback.error_page.419.message', [], $cookie);
+    expect($expected)->not->toBe(trans('feedback.error_page.419.message', [], $appLocale));
+
+    $this->from('/settings')
+        ->withUnencryptedCookie('locale', $cookie)
+        ->withHeaders(['X-Inertia' => 'true'])
+        ->post('/_errors/real-form')
+        ->assertRedirect('/settings')
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', ['type' => 'error', 'message' => $expected]);
+})->with([
+    'APP_LOCALE bn, cookie en' => ['bn', 'en'],
+    'APP_LOCALE en, cookie bn' => ['en', 'bn'],
+]);
+
+it('ignores a locale cookie outside the allow-list on a real token failure', function (): void {
+    Route::middleware('web')->post('/_errors/real-form', fn () => 'saved');
+    Route::getRoutes()->refreshNameLookups();
+    config(['app.locale' => 'en']);
+    app()->setLocale('en');
+    app()->detectEnvironment(fn (): string => 'production');
+
+    $this->from('/settings')
+        ->withUnencryptedCookie('locale', 'xx')
+        ->withHeaders(['X-Inertia' => 'true'])
+        ->post('/_errors/real-form')
+        ->assertRedirect('/settings')
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast.type', 'error');
+
+    expect(app()->getLocale())->toBeIn(['bn', 'en']);
+});

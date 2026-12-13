@@ -51,9 +51,47 @@ function pastTheEdge(): string[] {
         });
 }
 
+/**
+ * A full-page shot (verifier round 2, LOW 3b): the viewport grows to the height of the page, so a
+ * long page at 130 % text is not cut at 780 px.
+ */
 async function shoot(name: string): Promise<void> {
+    let height = 0;
+
+    for (let round = 0; round < 3; round++) {
+        const next = Math.max(
+            780,
+            Math.ceil(document.documentElement.scrollHeight),
+        );
+
+        if (next === height) {
+            break;
+        }
+
+        height = next;
+        await page.viewport(360, height);
+        await expect.poll(() => window.innerHeight).toBe(height);
+    }
+
     const png = await page.screenshot({ base64: true, save: false });
     await kitCommands.writeEvidence(name, png, 'base64');
+}
+
+/** Every image on the page has loaded a real picture (a broken logo has naturalWidth 0). */
+async function expectImagesLoaded(): Promise<void> {
+    await expect
+        .poll(() =>
+            [...document.images].map((image) => ({
+                src: image.getAttribute('src'),
+                loaded: image.complete && image.naturalWidth > 0,
+            })),
+        )
+        .toEqual(
+            [...document.images].map((image) => ({
+                src: image.getAttribute('src'),
+                loaded: true,
+            })),
+        );
 }
 
 describe.each([
@@ -78,6 +116,7 @@ describe.each([
             expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
                 360,
             );
+            await expectImagesLoaded();
 
             await shoot(`layout-${name}-360${suffix}.png`);
         },
@@ -172,5 +211,66 @@ describe.each([{ locale: 'bn' as const }, { locale: 'en' as const }])(
                 });
             },
         );
+    },
+);
+
+// Verifier round 2, LOW 3b: the brand logo of the website and lite layouts is a real picture.
+it.each(['website', 'lite'] as const)(
+    '%s shows the brand logo picture (it loads)',
+    async (name) => {
+        await page.viewport(360, 780);
+        const Layout = layouts[name];
+        await renderKitPage(<Layout state="filled" switches={switches} />, {
+            locale: 'en',
+            url: `/dev/ui-kit/layouts/${name}`,
+            props: { state: 'filled', switches },
+        });
+
+        expect(document.images.length).toBeGreaterThan(0);
+        await expectImagesLoaded();
+    },
+);
+
+// Verifier round 2, MEDIUM B: under 768 px the status chip moves to the second row of the top bar
+// (departure 28) and stays visible: the doctor's duty status in the console, Sandbox in admin and
+// lite.
+describe.each([{ locale: 'en' as const }, { locale: 'bn' as const }])(
+    '360 px phone, $locale: the status chip stays visible',
+    ({ locale }) => {
+        it.each([
+            { name: 'console', key: 'online' },
+            { name: 'admin', key: 'sandbox' },
+            { name: 'lite', key: 'sandbox' },
+        ] as const)('$name shows its status chip', async ({ name, key }) => {
+            await page.viewport(360, 780);
+            const Layout = layouts[name];
+            await renderKitPage(<Layout state="filled" switches={switches} />, {
+                locale,
+                url: `/dev/ui-kit/layouts/${name}`,
+                props: { state: 'filled', switches },
+            });
+
+            const words = {
+                en: { online: 'Online for calls', sandbox: 'Sandbox' },
+                bn: { online: 'কলের জন্য অনলাইন', sandbox: 'স্যান্ডবক্স' },
+            };
+            const label = words[locale][key];
+            // The innermost element holding the words and the dot: the chip itself, not its row.
+            const chip = [
+                ...document.querySelectorAll<HTMLElement>('header *'),
+            ].findLast(
+                (element) =>
+                    element.textContent?.trim() === label &&
+                    element.children.length > 0,
+            );
+
+            expect(chip, `status chip "${label}"`).toBeDefined();
+            expect(chip!.checkVisibility()).toBe(true);
+
+            const box = chip!.getBoundingClientRect();
+            expect(box.width).toBeGreaterThan(0);
+            expect(box.left).toBeGreaterThanOrEqual(0);
+            expect(box.right).toBeLessThanOrEqual(360);
+        });
     },
 );

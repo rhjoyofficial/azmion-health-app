@@ -47,8 +47,8 @@ it('weighs the first Bangla patient-web page view', async () => {
         'bn',
         fonts,
     );
+    // No run timestamp (verifier round 2, LOW 4): the same build gives the same file.
     const record = {
-        measured: new Date().toISOString(),
         ...weight,
         page: 'dev/ui-kit/layouts/patient (bn, Light, 360 px)',
         note: 'Production gallery build. JS and CSS gzip -9, fonts are woff2 as served. The server HTML is not counted.',

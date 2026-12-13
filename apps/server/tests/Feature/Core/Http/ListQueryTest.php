@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use App\Core\Http\InvalidListQuery;
 use App\Core\Http\ListQuery;
+use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Fixtures\Core\KitListItem;
 
 /*
@@ -254,3 +256,92 @@ it('keeps the 422 problem for a JSON client of the same list', function (): void
         ->assertStatus(422)
         ->assertJsonPath('errors.sort.0', 'Sort by one of: created_at, rank.');
 });
+
+// Verifier round 2, MEDIUM A: a filter name is a key, never a dot path. A dotted name, a nested
+// array or an array value is removed like any other bad part, and the redirect never points
+// back at the same URL (a browser would loop).
+it('drops a dotted filter name of a plain browser visit', function (string $query, string $target): void {
+    kitWebList();
+
+    $this->get('/_kit/web-items?'.$query)
+        ->assertRedirect($target)
+        ->assertSessionHasErrors('list');
+})->with([
+    'dotted name alone' => ['filter[a.b]=1', '/_kit/web-items'],
+    'dotted name beside a good filter' => ['filter[a.b]=1&filter[status]=open', '/_kit/web-items?'.http_build_query(['filter' => ['status' => 'open']])],
+    'nested arrays under an unknown name' => ['filter[a][b][c]=1&sort=rank', '/_kit/web-items?sort=rank'],
+    'an array as the value of a known filter' => ['filter[status][]=open&filter[status][]=closed', '/_kit/web-items'],
+    'a nested array as the value' => ['filter[status][x][y]=1', '/_kit/web-items'],
+    'filter sent as a plain string' => ['filter=open&sort=rank', '/_kit/web-items?sort=rank'],
+]);
+
+it('never redirects a plain browser visit to the URL it came from, and the redirects end on the list', function (string $query): void {
+    kitWebList();
+    $url = url('/_kit/web-items?'.$query);
+
+    // Each bad part costs at most one hop (the list reports the first bad part it meets), so a
+    // request with n query keys settles within n hops. Every hop must move to a new URL.
+    $seen = [urldecode($url)];
+    for ($hop = 0; $hop < 5; $hop++) {
+        $response = $this->get($url);
+        if (! $response->isRedirect()) {
+            break;
+        }
+        $url = (string) $response->headers->get('Location');
+        expect(urldecode($url))->not->toBeIn($seen);
+        $seen[] = urldecode($url);
+    }
+
+    expect($hop)->toBeGreaterThan(0)->toBeLessThan(5);
+    $this->get($url)->assertOk();
+})->with([
+    'filter[a.b]=1',
+    'filter[a.b.c]=1&filter[status]=open',
+    'filter[.]=1',
+    'filter[]=x',
+    'filter[status]=',
+    'filter[a][b]=1',
+    'filter[status][]=open',
+    'filter=x',
+    'sort=foo',
+    'sort[]=rank',
+    'limit=0',
+    'page=abc',
+    'sort=foo&filter[a.b]=1&limit=-1',
+]);
+
+function kitInertiaHeaders(): array
+{
+    return [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+    ];
+}
+
+it('never sends an Inertia visit back to the same bad URL it came from', function (): void {
+    kitWebList();
+    $url = url('/_kit/web-items?filter[a.b]=1&sort=rank');
+
+    $response = $this->withHeaders(kitInertiaHeaders() + ['Referer' => $url])->get($url);
+
+    $response->assertRedirect(url('/_kit/web-items?sort=rank'))
+        ->assertSessionHasErrors('list');
+});
+
+// An endpoint that names a bad part its URL does not hold (its own code is wrong, not the link):
+// no redirect can help, so the page shows the list error (422) instead of looping.
+it('renders the list error page when no redirect can drop the bad part', function (array $headers): void {
+    $this->withoutVite();
+    Route::middleware('web')->get('/_kit/odd-items', fn () => throw InvalidListQuery::filter('elsewhere', 'Not in the link.'));
+    Route::getRoutes()->refreshNameLookups();
+    $url = url('/_kit/odd-items?sort=rank');
+
+    $response = $this->withHeaders($headers + ['Referer' => $url])->get($url);
+
+    expect($response->isRedirect())->toBeFalse();
+    $response->assertStatus(422)
+        ->assertInertia(fn (Assert $page) => $page->component('error')->where('status', 422)->has('brand')->etc());
+})->with([
+    'plain browser visit' => [[]],
+    'Inertia visit' => fn (): array => kitInertiaHeaders(),
+]);

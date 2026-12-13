@@ -23,6 +23,18 @@ export const evidenceDir = resolve(
     '../../sdlc/0001-health-app-build/evidence/wp-06',
 );
 
+/**
+ * A normal run (the gate, CI) writes its shots and records here, outside git, so it never
+ * dirties the tree (verifier round 2, LOW 4). `KIT_RECORD_EVIDENCE=1 pnpm test:browser`
+ * refreshes the committed evidence on purpose.
+ */
+export const scratchEvidenceDir = join(
+    serverRoot,
+    'node_modules/.cache/dorodi-evidence',
+);
+
+const recording = process.env.KIT_RECORD_EVIDENCE === '1';
+
 const EVIDENCE_NAME = /^[a-z0-9][a-z0-9-]*\.(png|json)$/;
 const FONT_NAME = /^[a-z0-9-]+\.woff2$/;
 
@@ -60,10 +72,13 @@ const writeEvidence: BrowserCommand<
         throw new Error(`Refused evidence file name: ${name}`);
     }
 
-    mkdirSync(evidenceDir, { recursive: true });
-    writeFileSync(join(evidenceDir, name), Buffer.from(content, encoding));
+    const dir = recording ? evidenceDir : scratchEvidenceDir;
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, name), Buffer.from(content, encoding));
 
-    return `sdlc/0001-health-app-build/evidence/wp-06/${name}`;
+    return recording
+        ? `sdlc/0001-health-app-build/evidence/wp-06/${name}`
+        : `node_modules/.cache/dorodi-evidence/${name}`;
 };
 
 /**

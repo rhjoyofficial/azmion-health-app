@@ -49,7 +49,8 @@ export async function renderKitPage(
                 name_en: 'Dorodi',
                 name_bn: 'দরদী',
                 name: locale === 'bn' ? 'দরদী' : 'Dorodi',
-                logo_url: '/brand/logo.svg',
+                // The real bundled mark (BrandTheme::DEFAULT_LOGO, served from public/brand/).
+                logo_url: '/brand/dorodi-mark-full-colour.svg',
                 css_vars: cssVars,
                 version: Object.keys(cssVars).length > 0 ? 'alt' : 'design',
             },
