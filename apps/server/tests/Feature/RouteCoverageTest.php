@@ -1,0 +1,179 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Route;
+
+/*
+ * Every route is behind a permission or on a short named public list (plan-WP-07 decision 35, spec/03 section 8.2,
+ * FR-FND-01 deny by default). The lead re-runs this file after the sign-in routes land (plan-WP-07 step 4): a new
+ * guest route belongs on PERMS_ROUTE_PUBLIC with its reason, every other route carries `auth` + a permission (`can:<key>`)
+ * or a policy (`can:<ability>,<model>`).
+ */
+
+/**
+ * Routes anyone may call, each with its reason. Keyed by a regex over "METHOD uri" (uri without the leading slash),
+ * so the sign-in routes of the plan's route table are named before they exist.
+ */
+const PERMS_ROUTE_PUBLIC = [
+    '#^GET /$#' => 'the welcome page (website)',
+    '#^GET up$#' => 'liveness for the load balancer (bootstrap/app.php health)',
+    '#^GET api/v1/health$#' => 'health checks; EnsureHealthAccess asks for the health token',
+    '#^POST locale$#' => 'the language toggle (plan-WP-06 decision 17), CSRF and throttle',
+    '#^(GET|POST) broadcasting/auth$#' => 'the broadcaster authorises each private channel itself (routes/channels.php)',
+    '#^GET sanctum/csrf-cookie$#' => 'Sanctum sets the CSRF cookie only (no stateful API, R8)',
+    '#^(GET|PUT) storage/\{path\}$#' => 'local disk serving: the framework checks a signed URL on every request',
+    // plan-WP-07 route table, guest routes (decisions 6, 7, 36, R1, R12, R14).
+    '#^(GET|POST) (app|console|admin)/sign-in(/.*)?$#' => 'sign-in pages and their steps (guest-surface)',
+    '#^(GET|POST) app/sign-up(/.*)?$#' => 'patient sign-up steps (sign-up ticket in the session)',
+    '#^(GET|POST) app/pin/forgot(/.*)?$#' => 'patient PIN reset by phone code (R1: patient side only)',
+    '#^(GET|POST) freeze/\{[a-z_]+\}$#' => 'the "this was not me" link: signed, single use, confirm page then POST (R12)',
+    '#^POST api/v1/auth/(otp/request|otp/verify|register|pin/verify|pin/reset|staff/otp/verify|two-factor/challenge)$#' => 'app sign-in steps (spec/05 PUBLIC rows, each limited)',
+    '#^GET api/v1/consent-texts/current$#' => 'the published sign-up texts the apps show before register (R14)',
+];
+
+/** Routes a signed-in user may always call on the own session, whatever roles they hold (a user without roles must still sign out). */
+const PERMS_ROUTE_SELF_SERVICE = [
+    '#^POST sign-out$#' => 'ends the own session',
+    '#^POST session/keepalive$#' => 'keeps the own session (decision 27)',
+    '#^POST api/v1/auth/logout$#' => 'ends the own app token',
+];
+
+/** Package routes guarded by the package's own gate middleware (class must be on the route). */
+const PERMS_ROUTE_PACKAGE_GATES = [
+    '#^(GET|POST|DELETE) horizon(/.*)?$#' => 'Laravel\Horizon\Http\Middleware\Authenticate',
+    '#^GET _inertia/devtools(/.*)?$#' => 'Inertia\DevTools\Http\Authorize',
+];
+
+/** Words no route path or name may hold (decision 35, RT-18, T58), with the one place each is allowed. */
+const PERMS_ROUTE_FORBIDDEN_WORDS = [
+    'password' => null,
+    'passkey' => null,
+    'two-factor-challenge' => null,
+    'reset-password' => null,
+    'verify-email' => null,
+    'register' => '#^api/v1/auth/register$#',
+    // The route table's patient PIN reset is the one "forgot" (R1); Fortify's forgot-password is gone.
+    'forgot' => '#^app/pin/forgot(/.*)?$#',
+    'seed' => null,
+    'migrate' => null,
+    'artisan' => null,
+];
+
+function permsRouteMatches(array $patterns, string $subject): ?string
+{
+    foreach ($patterns as $pattern => $value) {
+        if (preg_match($pattern, $subject) === 1) {
+            return $value;
+        }
+    }
+
+    return null;
+}
+
+/** @return list<string> each method of the route as "METHOD uri", HEAD left out (it follows GET) */
+function permsRouteSubjects(RoutingRoute $route): array
+{
+    $uri = $route->uri() === '/' ? '/' : ltrim($route->uri(), '/');
+
+    return array_values(array_map(
+        fn (string $method): string => "{$method} {$uri}",
+        array_filter($route->methods(), fn (string $m): bool => $m !== 'HEAD'),
+    ));
+}
+
+/** @return list<string> the problems of a set of routes (empty = every route covered) */
+function permsRouteProblems(iterable $routes): array
+{
+    $problems = [];
+    foreach ($routes as $route) {
+        $uri = ltrim($route->uri(), '/');
+        $name = (string) $route->getName();
+        $middleware = array_map('strval', $route->gatherMiddleware());
+
+        foreach (PERMS_ROUTE_FORBIDDEN_WORDS as $word => $allowedAt) {
+            $inPath = str_contains(strtolower($uri), $word);
+            $inName = str_contains(strtolower($name), $word);
+            if (($inPath || $inName) && ($allowedAt === null || preg_match($allowedAt, $uri) !== 1)) {
+                $problems[] = "{$uri} ({$name}): holds the forbidden word '{$word}'";
+            }
+        }
+        if (preg_match('#sample.*reset|reset.*sample#i', $uri.' '.$name) === 1) {
+            $problems[] = "{$uri} ({$name}): a sample reset route (T58: shell only)";
+        }
+
+        $hasAuth = array_filter($middleware, fn (string $m): bool => $m === 'auth' || str_starts_with($m, 'auth:')
+            || str_starts_with($m, 'Illuminate\Auth\Middleware\Authenticate')) !== [];
+        $hasPermission = array_filter($middleware, fn (string $m): bool => str_starts_with($m, 'can:')
+            || str_starts_with($m, 'Illuminate\Auth\Middleware\Authorize:')) !== [];
+
+        foreach (permsRouteSubjects($route) as $subject) {
+            if (str_starts_with($name, 'dev.') && str_starts_with($uri, 'dev/')) {
+                continue; // dev-only routes: registered only on a developer PC behind their own locks (plan-WP-06 R10, WP-07 R22)
+            }
+            if (permsRouteMatches(PERMS_ROUTE_PUBLIC, $subject) !== null) {
+                continue;
+            }
+            $gate = permsRouteMatches(PERMS_ROUTE_PACKAGE_GATES, $subject);
+            if ($gate !== null) {
+                if (! in_array($gate, $middleware, true)) {
+                    $problems[] = "{$subject}: the package gate {$gate} is missing";
+                }
+
+                continue;
+            }
+            if (permsRouteMatches(PERMS_ROUTE_SELF_SERVICE, $subject) !== null) {
+                if (! $hasAuth) {
+                    $problems[] = "{$subject}: a self-service route without auth";
+                }
+
+                continue;
+            }
+            if (! $hasAuth || ! $hasPermission) {
+                $problems[] = "{$subject} ({$name}): needs auth and a permission or policy middleware, or a place on the public list";
+            }
+        }
+    }
+
+    return $problems;
+}
+
+it('finds every registered route public by name or behind auth and a permission (decision 35)', function (): void {
+    // The dev routes register only on a developer PC: open their locks so they are walked too.
+    uiKitEnvironment('local', true, true);
+    uiKitRegister();
+
+    $routes = Route::getRoutes()->getRoutes();
+
+    expect(count($routes))->toBeGreaterThan(5)
+        ->and(permsRouteProblems($routes))->toBe([]);
+});
+
+it('fails a planted route with no permission, a forbidden word and a sample reset route', function (): void {
+    Route::middleware('web')->get('/admin/perms-planted', fn () => 'x')->name('perms.planted');
+    Route::middleware(['web', 'auth'])->get('/admin/perms-auth-only', fn () => 'x')->name('perms.auth-only');
+    Route::middleware(['web', 'auth', 'can:foundation.roles.manage'])->post('/admin/forgot-password', fn () => 'x');
+    Route::middleware(['web', 'auth', 'can:foundation.roles.manage'])->post('/admin/sample/reset', fn () => 'x');
+    Route::middleware('web')->post('/sign-out', fn () => 'x');
+    Route::middleware(['web', 'auth', 'can:foundation.roles.manage'])->get('/admin/perms-covered', fn () => 'x');
+
+    $planted = array_filter(Route::getRoutes()->getRoutes(), fn (RoutingRoute $r): bool => in_array($r->uri(), [
+        'admin/perms-planted', 'admin/perms-auth-only', 'admin/forgot-password', 'admin/sample/reset', 'sign-out', 'admin/perms-covered',
+    ], true));
+
+    expect(permsRouteProblems($planted))->toEqualCanonicalizing([
+        'GET admin/perms-planted (perms.planted): needs auth and a permission or policy middleware, or a place on the public list',
+        'GET admin/perms-auth-only (perms.auth-only): needs auth and a permission or policy middleware, or a place on the public list',
+        "admin/forgot-password (): holds the forbidden word 'password'",
+        "admin/forgot-password (): holds the forbidden word 'forgot'",
+        'admin/sample/reset (): a sample reset route (T58: shell only)',
+        'POST sign-out: a self-service route without auth',
+    ]);
+});
+
+it('keeps the starter kit sign-in routes out (RT-18)', function (): void {
+    $uris = array_map(fn (RoutingRoute $r): string => $r->uri(), Route::getRoutes()->getRoutes());
+
+    expect(array_values(array_filter($uris, fn (string $u): bool => preg_match('#^(login|logout|register|dashboard|settings|user|api/v1/user|two-factor|forgot-password|reset-password|email|confirm-password|passkeys?)(/|$)#', $u) === 1)))->toBe([]);
+});

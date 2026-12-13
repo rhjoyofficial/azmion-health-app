@@ -1,0 +1,3557 @@
+{
+    "roles": [
+        "PAT",
+        "FAD",
+        "DEP",
+        "CG",
+        "DOC",
+        "DUT",
+        "SUP",
+        "HW",
+        "PU",
+        "OPS",
+        "FIN",
+        "CE",
+        "ML",
+        "ADM",
+        "APR"
+    ],
+    "modules": {
+        "M01": {
+            "title": "Foundation and security",
+            "notes": "ADM* = only the artisan commands on the server shell, refused unless `APP_ENV` is local/testing (or the named sample server) AND `SAMPLE_MODE=true`; no HTTP endpoint, job or button can seed or reset (lead RT-07, FR-FND-11). FIN S = refund and coupon signals only. Break-glass R* = lead RT-04: only the duty doctor or duty supervisor of an active shift, only for a patient in an open consult, queue entry or danger alert of that shift, reason required, 30 minutes, instant alert to admin, patient told afterwards (RL-03). Review A* = never the person who opened it.",
+            "rows": [
+                {
+                    "action": "See own menus and permissions",
+                    "letters": {
+                        "PAT": "A",
+                        "FAD": "A",
+                        "DEP": "-",
+                        "CG": "A",
+                        "DOC": "A",
+                        "DUT": "A",
+                        "SUP": "A",
+                        "HW": "A",
+                        "PU": "A",
+                        "OPS": "A",
+                        "FIN": "A",
+                        "CE": "A",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "A"
+                    }
+                },
+                {
+                    "action": "See who opened my record (my access log)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Read the audit log",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "R",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Manage roles, permission sets, role assignment",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Open a record by emergency access (break-glass)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "R*",
+                        "SUP": "R*",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Review emergency access entries",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A*",
+                        "ADM": "A*",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Work the fraud queue",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "S",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See deletion log, backup and restore status",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See service status (uptime, queues)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Seed or reset sample data (server shell only: `sample:seed`, `sample:reset`)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A*",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See the read-only \"Sample data\" status page",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Export one consult as FHIR-shaped bundle",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "R",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M02": {
+            "title": "Accounts, family and consent",
+            "notes": "DOC A* = applicant registration (FR-DOC-01); the account stays \"applicant\" until approved. Invite/remove O* = family holder invites and removes; a family adult may only leave (Gap G-01). Data rights S* = a doctor or the medical lead handles correction requests about their own clinical notes (by amendment, never by silent edit). Two-step O* = only when EVERY role the user holds is in `two_step.roles_may_disable` (default PAT, FAD, DOC, DUT; staff codes cannot be saved there; CR-05, section 5.1). N = the off switch is not shown; the screen says \"Required by your role\". CG N* = caregiver is not in his CR-05 list, so a patient account that also holds the caregiver role keeps two-step on (owner question, spec.md section 8). Number move R* = needs a second person (OPS or ADM) to confirm (proposal, Concern C-07). HW S* = only inside an active assist session (RL-06); no patient search, no list. Withdraw AI listening = FR-ACC-18, CR-07 (D1 unchanged: consent at registration, silent listening; this is a withdrawal, not a per-call prompt).",
+            "rows": [
+                {
+                    "action": "Self sign-up",
+                    "letters": {
+                        "PAT": "A",
+                        "FAD": "A",
+                        "DEP": "-",
+                        "CG": "A",
+                        "DOC": "A*",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Edit own profile",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "O",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "O",
+                        "PU": "O",
+                        "OPS": "O",
+                        "FIN": "O",
+                        "CE": "O",
+                        "ML": "O",
+                        "ADM": "O",
+                        "APR": "O"
+                    }
+                },
+                {
+                    "action": "Create or edit a dependant profile",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "R",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Invite or remove a family adult",
+                    "letters": {
+                        "PAT": "O*",
+                        "FAD": "O*",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "R",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Link a caregiver and set the sharing scope",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Act for a patient (\"acting for\" bar)",
+                    "letters": {
+                        "PAT": "-",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S*",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Check one exact phone number (yes/no + initials) and open an assist session by the patient's code",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S*",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Register a new patient for assisted care (patient's own code and ticks)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S*",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Give the doctor onboarding consent (own voice, face, AI)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Withdraw AI listening alone for own or dependant's consults (keep the service)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Give or withdraw own consent",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "O",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "O",
+                        "PU": "O",
+                        "OPS": "O",
+                        "FIN": "O",
+                        "CE": "O",
+                        "ML": "O",
+                        "ADM": "O",
+                        "APR": "O"
+                    }
+                },
+                {
+                    "action": "Give consent for a dependant (guardian)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Read a user's consent history",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "O",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "O",
+                        "PU": "O",
+                        "OPS": "R",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Publish a new consent text version",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Make a data rights request (export, correct, delete)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "O",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "O",
+                        "PU": "O",
+                        "OPS": "O",
+                        "FIN": "O",
+                        "CE": "O",
+                        "ML": "O",
+                        "ADM": "O",
+                        "APR": "O"
+                    }
+                },
+                {
+                    "action": "Process data rights requests",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S*",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "S*",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See own devices, sign a device out",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "O",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "O",
+                        "PU": "O",
+                        "OPS": "O",
+                        "FIN": "O",
+                        "CE": "O",
+                        "ML": "O",
+                        "ADM": "O",
+                        "APR": "O"
+                    }
+                },
+                {
+                    "action": "Sign out another user's devices (lock account)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "R",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "R",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Turn own two-step login off",
+                    "letters": {
+                        "PAT": "O*",
+                        "FAD": "O*",
+                        "DEP": "-",
+                        "CG": "N*",
+                        "DOC": "O*",
+                        "DUT": "O*",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Move own account to a new phone number",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "O",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "O",
+                        "PU": "O",
+                        "OPS": "O",
+                        "FIN": "O",
+                        "CE": "O",
+                        "ML": "O",
+                        "ADM": "O",
+                        "APR": "O"
+                    }
+                },
+                {
+                    "action": "Approve a support-checked number move (old SIM lost)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "R*",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "R",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Switch between family accounts on one phone",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "O",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M03": {
+            "title": "Doctors and schedules",
+            "notes": "OPS S* = only if the \"doctor approval\" permission is granted to that operations user (role table in requirements section 2). SUP S = reassign within own shift.",
+            "rows": [
+                {
+                    "action": "View a doctor's public profile and free slots",
+                    "letters": {
+                        "PAT": "A",
+                        "FAD": "A",
+                        "DEP": "-",
+                        "CG": "A",
+                        "DOC": "A",
+                        "DUT": "A",
+                        "SUP": "A",
+                        "HW": "A",
+                        "PU": "A",
+                        "OPS": "A",
+                        "FIN": "A",
+                        "CE": "A",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "A"
+                    }
+                },
+                {
+                    "action": "Apply as a doctor, upload documents",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Approve or reject a doctor (checklist + reason)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "S*",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Suspend or hide a doctor",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "R",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Upload a credential renewal",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Approve a credential renewal",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "S*",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Edit own schedule, slot length, breaks, leave",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Edit another doctor's schedule",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "R",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "R",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Manage the duty roster",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "S",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Manage departments and specialities",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See a doctor's bank and payout details",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "A",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "R",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M04": {
+            "title": "Find and book",
+            "notes": "PU S* = the clinic sees bookings made at its own clinic only.",
+            "rows": [
+                {
+                    "action": "Search and filter doctors",
+                    "letters": {
+                        "PAT": "A",
+                        "FAD": "A",
+                        "DEP": "-",
+                        "CG": "A",
+                        "DOC": "A",
+                        "DUT": "A",
+                        "SUP": "A",
+                        "HW": "A",
+                        "PU": "A",
+                        "OPS": "A",
+                        "FIN": "A",
+                        "CE": "A",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "A"
+                    }
+                },
+                {
+                    "action": "Answer the danger-sign check",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Book a scheduled consult",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Join the instant GP queue",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Reschedule or cancel a booking (patient side)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "R",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Fill the intake form, record a voice note",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Read the intake form and voice note",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "R",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "R",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Refer or ask for a second opinion",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Consent to a referral",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Book an in-person visit at a partner clinic",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "S*",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Override a no-show result",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "R",
+                        "FIN": "R",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Doctor emergency cancel, pass, reschedule",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "R",
+                        "DUT": "R",
+                        "SUP": "R",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "R",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M05": {
+            "title": "Calls",
+            "notes": "CG S* = only with the caregiver scope `consult_on_behalf` that the patient chose (lead RT-03); without it the patient consents in the app, or the doctor records the spoken consent at call start. HW S* = only with a `consent_proof` code sent to the patient's own phone and read back (method `patient_otp`, RT-40); the consent row names the patient, not the HW. SUP N* = no silent joining of a live consult (Concern C-10). PAT/FAD O* = within `recordings.patient_replay_days` (default 7) for own or dependant consults. CG N* = default; the patient may add \"recordings\" to the caregiver scope (setting `caregiver.may_share_recordings`, default false). Staff views (SUP, OPS, ML, ADM) need a purpose + reason and leave a log row (FR-CALL-09, DR-23). R* (RT-41) = OPS only for a linked complaint or an approved recording request, SUP only for an incident on own shift, both AUDIO ONLY; video for them only through an approved recording request (ML or ADM). ML and ADM only for a quality-sample consult, a complaint or an incident (section 13).",
+            "rows": [
+                {
+                    "action": "Give the per-consult consent",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S*",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S*",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Record the patient's spoken consent at call start",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "End the call (always allowed)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Get a call join token",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N*",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Invite another registered user into the call",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Chat and share files in the call",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Fill the in-call checklist, record the drop outcome",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Watch a call recording (stream only)",
+                    "letters": {
+                        "PAT": "O*",
+                        "FAD": "O*",
+                        "DEP": "-",
+                        "CG": "N*",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "R*",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "R*",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "R",
+                        "ADM": "R",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Download a recording file",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Ask for a recording older than the replay window",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Approve a recording request",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Deliver an approved recording request",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See call quality numbers",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "S",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Change the recording mode for a speciality, a consult type or both (CR-10)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M06": {
+            "title": "Prescription",
+            "notes": "S* amend/cancel = only the signing doctor. PU S* = a pharmacy sees a prescription only after the patient sent it there with consent (FR-RX-13). ADM N* = admin edits medicine data only while holding the medical lead role (CR-02); the action is logged under the ML role.",
+            "rows": [
+                {
+                    "action": "Draft or edit a prescription (unsigned)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Sign a prescription",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Amend a signed prescription (new version + reason)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S*",
+                        "DUT": "S*",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Cancel a signed prescription (reason)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S*",
+                        "DUT": "S*",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "R",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "View a prescription",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "R",
+                        "HW": "S",
+                        "PU": "S*",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "R",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Verify a prescription by QR (public page)",
+                    "letters": {
+                        "PAT": "A",
+                        "FAD": "A",
+                        "DEP": "-",
+                        "CG": "A",
+                        "DOC": "A",
+                        "DUT": "A",
+                        "SUP": "A",
+                        "HW": "A",
+                        "PU": "A",
+                        "OPS": "A",
+                        "FIN": "A",
+                        "CE": "A",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "A"
+                    }
+                },
+                {
+                    "action": "Send a prescription to a pharmacy (consent tap)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Search the medicine database",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "A",
+                        "DUT": "A",
+                        "SUP": "A",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Edit medicine rule data, import the medicine list",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "N*",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Keep own templates and favourites",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M07": {
+            "title": "Health record vault",
+            "notes": "PU S* = a lab uploads the report for its own order. FAD O* = dependants of the own family; another adult's record only through that adult's share (FR-ACC-10).",
+            "rows": [
+                {
+                    "action": "Upload a report or image",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "S*",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "View a health record (vault, timeline, history)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O*",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "R",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "R",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Share chosen items with a doctor, time-limited",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Revoke a share",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Delete an own upload (not signed clinical documents)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Keep a wellness log",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Confirm values read from a report",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Receive and acknowledge a critical value alert",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "S",
+                        "SUP": "S",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M08": {
+            "title": "Payments",
+            "notes": "OPS R* = opens a refund request for a patient (support case). R* refunds and adjustments = above `money.two_person_threshold_taka` (default BDT 2,000) a second FIN or ADM user must approve. FIN A* = never the same user who created the batch. One payout mechanism (lead RT-10): a doctor asks to withdraw when the AVAILABLE balance is at least `payouts.min_withdrawal_taka`; FIN approves (balance re-checked under a lock); a finance batch (`payout_runs` + `payout_items`, 05 `/admin/payout-batches`) holds approved requests only; there is no payout-run job that pays \"all balances\"; a negative doctor balance (refund clawback, RT-01/02) is netted from later earnings and never paid.",
+            "rows": [
+                {
+                    "action": "Pay (sandbox)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See own payments, receipts, invoices, wallet",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Ask for a refund",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "R*",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Issue a manual refund",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "R*",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "R*",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Reconcile gateway reports",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "A",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Create a payout run from APPROVED withdrawal requests only",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "A",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Approve a payout run (second person)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "A*",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Mark payout items paid (bank / MFS reference)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "A",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Ask to withdraw earnings",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Decide a withdrawal",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "A",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Adjust a wallet or token balance by hand",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "R*",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Accept or decline a pass to a dearer doctor; pay the difference or keep it as a due (CR-08)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See and pay own open dues",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See the dues list",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "S",
+                        "FIN": "A",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "A"
+                    }
+                },
+                {
+                    "action": "Waive a patient due (reason required)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "R*",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "R*",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See the ledger and money reports",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "A",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "A"
+                    }
+                },
+                {
+                    "action": "Change money settings (fees, model, refund rules)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M09": {
+            "title": "Notifications, trust and support",
+            "notes": "ML S* = complaints tagged clinical.",
+            "rows": [
+                {
+                    "action": "Read own notification centre",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "O",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "O",
+                        "PU": "O",
+                        "OPS": "O",
+                        "FIN": "O",
+                        "CE": "O",
+                        "ML": "O",
+                        "ADM": "O",
+                        "APR": "O"
+                    }
+                },
+                {
+                    "action": "Edit message templates",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "A",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "File a complaint",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "O",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "O",
+                        "PU": "O",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Handle a complaint",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "S",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "S*",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Use support chat, ask for a call-back",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "O",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "O",
+                        "PU": "O",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Answer support chats",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Give a rating or consult feedback",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Moderate reviews",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Edit helplines and hospital lists",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Work customer-care call tasks",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M10": {
+            "title": "Doctor portal",
+            "notes": "SUP S* = the whole shift queue with patient name, consult type and wait time; clinical detail only by opening the consult with a reason (R). DUT S* = lead RT-06: the server offers each waiting patient to ONE free duty doctor at a time for `queue.instant.accept_seconds`, then the next; only the offered doctor can accept; no broadcast list to all doctors.",
+            "rows": [
+                {
+                    "action": "See own queue",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "S",
+                        "SUP": "S*",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Accept or decline an instant offer made to me",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "S*",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Assign a queue entry by hand (manual assign)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "R",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Claim a duty-queue doctor-reviewed chat case",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See patient history for the consult",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Close a consult (after sign or \"no prescription\")",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See own earnings and payouts",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "A",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See doctor performance",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "A"
+                    }
+                },
+                {
+                    "action": "Answer doctor-reviewed chats",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Publish own health videos (upload, edit, withdraw own; CR-11)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M11": {
+            "title": "Admin and settings",
+            "notes": "ML S* = clinical keys only (danger list, medicine rules, AI rule text, clinical AI switches). ADM N* = only while holding ML (CR-02). Rule data publish (lead RT-14): the publisher must differ from the author; single-person publish only while `SAMPLE_MODE=true`, and every such version carries the flag `rule_sets.sample_mode`; a named medical lead (ML role, BMDC number on file) and a second clinician are required before real use. Content editors may not edit `ai.helper.rule_text` alone: CE drafts, ML approves. APR A* = aggregate reports; no patient-level health data. OPS/FIN/ML S = tiles and reports of their own area; ML reports are de-identified.",
+            "rows": [
+                {
+                    "action": "See the admin dashboard",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "S",
+                        "FIN": "S",
+                        "CE": "N",
+                        "ML": "S",
+                        "ADM": "A",
+                        "APR": "A"
+                    }
+                },
+                {
+                    "action": "Edit business settings",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "S*",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Manage medicine rule data and the danger-sign list",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "N*",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Manage coverage areas",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Run a quality review of sampled consults",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Edit website pages and blog",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "A",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Run reports and exports",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "S",
+                        "FIN": "S",
+                        "CE": "N",
+                        "ML": "S",
+                        "ADM": "A",
+                        "APR": "A*"
+                    }
+                },
+                {
+                    "action": "Set brand (name, Bangla display name, logo, colour tokens; step-up, CR-12)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Report a clinical incident",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "A",
+                        "DUT": "A",
+                        "SUP": "A",
+                        "HW": "A",
+                        "PU": "A",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Investigate and close an incident",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "S",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M12": {
+            "title": "The two AIs",
+            "notes": "ML S* = clinical capability switches and rule text; vendor and cost switches are ADM. FIN S = cost only.",
+            "rows": [
+                {
+                    "action": "See AI brief, live transcript, drafts, doctor prompts",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "R",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Accept or edit AI drafts",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "S",
+                        "DUT": "S",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See what the doctor changed in AI drafts",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Use the patient helper",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Send a helper chat to the duty doctor",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Change AI switches and vendor",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "S*",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See AI usage and cost",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "S",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Run the AI evaluation set",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M13": {
+            "title": "Services",
+            "notes": "FIN S = money fields only. PU S* = the partner insurer of that claim.",
+            "rows": [
+                {
+                    "action": "Order lab collection, medicine, nursing",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See and update orders of own partner",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "S",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Upload a lab report for an order",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "S",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Manage partners and partner users",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Track all orders",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "A",
+                        "FIN": "S",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Buy a package or plan",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Manage packages and plans",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "File an insurance claim (sample)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "S*",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M14": {
+            "title": "Bionic perks",
+            "notes": "FIN S = view only. The last row is enforced by design: no endpoint returns health data to the shop side (FR-BNC-03).",
+            "rows": [
+                {
+                    "action": "Link a Bionic customer account (consent)",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Use coupon, reward tokens, wallet at checkout",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "S",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See own reward token ledger",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "A",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See own loyalty tier and discount",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "A",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Manage perk tiers, coupons, invite rewards, token value, earn rules, loyalty tiers, customer types (step-up for token value, earn rules and tiers, CR-09)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "S",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Shop side reads any health data",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                }
+            ]
+        },
+        "M15": {
+            "title": "Website and apps",
+            "notes": "HW S* = admin web \"Health worker\" menu only (lead G8). PU S* = admin web \"Partner\" menu only (lead G9). A doctor who is also a patient uses a separate patient account in the patient app; the doctor app refuses any login without DOC, DUT or SUP (lead RT-17 / G-05, RL-13).",
+            "rows": [
+                {
+                    "action": "Read public website, blog, legal pages",
+                    "letters": {
+                        "PAT": "A",
+                        "FAD": "A",
+                        "DEP": "-",
+                        "CG": "A",
+                        "DOC": "A",
+                        "DUT": "A",
+                        "SUP": "A",
+                        "HW": "A",
+                        "PU": "A",
+                        "OPS": "A",
+                        "FIN": "A",
+                        "CE": "A",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "A"
+                    }
+                },
+                {
+                    "action": "Edit pages, blog, legal drafts",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "A",
+                        "ML": "N",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Sign in to the patient app or patient web",
+                    "letters": {
+                        "PAT": "A",
+                        "FAD": "A",
+                        "DEP": "-",
+                        "CG": "A",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Sign in to the doctor app",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "A",
+                        "DUT": "A",
+                        "SUP": "A",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Sign in to the doctor console",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "A",
+                        "DUT": "A",
+                        "SUP": "A",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Sign in to the admin panel",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "S*",
+                        "PU": "S*",
+                        "OPS": "A",
+                        "FIN": "A",
+                        "CE": "A",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "A"
+                    }
+                }
+            ]
+        },
+        "M16": {
+            "title": "Health videos (CR-11)",
+            "notes": "doctor videos need approval while `videos.doctor_needs_approval` is true (ASSUMPTION); a doctor can never approve own videos. CE S* = company videos only; doctor videos are unpublished by ML or ADM. CE A* = topics only; ML A* = `videos.disclaimer_text` (safety text). DOC O on play numbers = own videos. A suspended doctor or one whose BMDC expired has the videos hidden automatically.",
+            "rows": [
+                {
+                    "action": "Watch health videos (patient app, patient web)",
+                    "letters": {
+                        "PAT": "A",
+                        "FAD": "A",
+                        "DEP": "-",
+                        "CG": "A",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Report a video",
+                    "letters": {
+                        "PAT": "O",
+                        "FAD": "O",
+                        "DEP": "-",
+                        "CG": "O",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Upload, edit and withdraw own videos",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "N",
+                        "ADM": "N",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Upload company videos (publish at once)",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "A",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Approve or reject doctor videos",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "N",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Unpublish any video, handle reports",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "S*",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "Manage topics and video settings",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "N",
+                        "DUT": "N",
+                        "SUP": "N",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "A*",
+                        "ML": "A*",
+                        "ADM": "A",
+                        "APR": "N"
+                    }
+                },
+                {
+                    "action": "See video reports and play numbers",
+                    "letters": {
+                        "PAT": "N",
+                        "FAD": "N",
+                        "DEP": "-",
+                        "CG": "N",
+                        "DOC": "O",
+                        "DUT": "O",
+                        "SUP": "O",
+                        "HW": "N",
+                        "PU": "N",
+                        "OPS": "N",
+                        "FIN": "N",
+                        "CE": "A",
+                        "ML": "A",
+                        "ADM": "A",
+                        "APR": "A"
+                    }
+                }
+            ]
+        }
+    }
+}
