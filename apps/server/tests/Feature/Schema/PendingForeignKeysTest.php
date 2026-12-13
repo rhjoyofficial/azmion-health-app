@@ -11,9 +11,8 @@ use Illuminate\Support\Facades\DB;
  * Remove a line only together with the migration that adds its FK.
  */
 const PENDING_FOREIGN_KEYS = [
-    // column => target table (WP that builds the target). The WP-04 targets were joined in migration 2026_12_13_001100.
-    'persons.upazila_id' => 'areas', // WP-05
-    'bookings.upazila_id' => 'areas', // WP-05
+    // column => target table (WP that builds the target). The WP-04 targets were joined in migration 2026_12_13_001100,
+    // the four area columns in 2026_12_14_001200 (plan-WP-05 decision 2).
     'bookings.entitlement_usage_id' => 'entitlement_usages', // WP-05
     'voice_notes.summary_draft_id' => 'ai_drafts', // WP-05
     // plan-WP-04 decision 1
@@ -25,8 +24,6 @@ const PENDING_FOREIGN_KEYS = [
     'critical_alerts.doctor_chat_id' => 'doctor_chats', // WP-05
     'checkouts.loyalty_tier_id' => 'loyalty_tiers', // WP-05
     'patient_dues.booking_intervention_id' => 'booking_interventions', // WP-05
-    'helplines.area_id' => 'areas', // WP-05
-    'hospitals.upazila_id' => 'areas', // WP-05
 ];
 
 function pendingFkExists(string $table, string $column, string $target): bool
