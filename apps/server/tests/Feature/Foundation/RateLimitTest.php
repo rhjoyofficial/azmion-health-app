@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Crypto\BlindIndex;
+use App\Core\Http\RateLimits;
+use App\Core\Settings\Checks\RateLimitShape;
+use App\Core\Settings\SettingsService;
+use App\Core\Time\TestClock;
+use App\Models\User;
+use Database\Seeders\Core\SettingDefinitionSeeder;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
+
+// plan-WP-07 decision 29, R18, spec/03 8.3, spec/05 1.4 and 1.8: the 14 named limiters, read from settings.
+
+beforeEach(function (): void {
+    $this->seed(SettingDefinitionSeeder::class);
+    $this->clock = TestClock::install('2027-01-15 06:00:00');
+    RateLimits::register();
+});
+
+/** @return list<Limit> */
+function codesLimitsFor(string $name, Request $request): array
+{
+    $limiter = RateLimiter::limiter($name);
+    expect($limiter)->not->toBeNull("limiter {$name} is not registered");
+
+    return array_values(array_filter(Arr::wrap($limiter($request)), fn (mixed $l): bool => $l instanceof Limit));
+}
+
+function codesLimitRequest(string $ip = '203.0.113.7', array $input = [], array $headers = [], ?User $user = null): Request
+{
+    $request = Request::create('/x', 'POST', $input, [], [], ['REMOTE_ADDR' => $ip]);
+    foreach ($headers as $name => $value) {
+        $request->headers->set($name, $value);
+    }
+    if ($user !== null) {
+        $request->setUserResolver(fn () => $user);
+    }
+
+    return $request;
+}
+
+function codesLimitSetting(string $key, mixed $value): void
+{
+    DB::table('setting_definitions')->where('key', $key)->update(['default_value' => json_encode($value)]);
+    app(SettingsService::class)->forget([$key]);
+}
+
+it('registers all 14 limiters of spec/03 8.3, each read from its rate_limits setting', function (string $name, array $expected): void {
+    $limits = codesLimitsFor($name, codesLimitRequest(headers: ['X-Device-Id' => 'install-1'], input: ['phone' => '01712345678']));
+
+    expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
+})->with([
+    'otp_send (per IP and per device; the phone part is counted in the Action)' => ['otp_send', [[60, 3600], [10, 3600]]],
+    'otp_verify' => ['otp_verify', [[5, 1800]]],
+    'pin_verify' => ['pin_verify', [[5, 1800]]],
+    'second_step' => ['second_step', [[5, 1800]]],
+    'two_factor' => ['two_factor', [[5, 300]]],
+    'api' => ['api', [[120, 60]]],
+    'public' => ['public', [[60, 60]]],
+    'qr_verify' => ['qr_verify', [[30, 60]]],
+    'booking_write' => ['booking_write', [[10, 3600]]],
+    'upload' => ['upload', [[30, 3600]]],
+    'ai_helper (per hour and per day)' => ['ai_helper', [[30, 3600], [200, 86400]]],
+    'hw_lookup (per health worker; the phone part is counted in the lookup Action)' => ['hw_lookup', [[20, 3600]]],
+    'webhooks' => ['webhooks', [[300, 60]]],
+    'exports' => ['exports', [[5, 86400]]],
+]);
+
+it('names exactly the 14 limiters of the settings catalogue', function (): void {
+    expect(RateLimits::LIMITERS)->toHaveCount(14)
+        ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
+});
+
+it('reads the setting at each request, so an admin change applies at once', function (): void {
+    expect(codesLimitsFor('api', codesLimitRequest())[0]->maxAttempts)->toBe(120);
+
+    codesLimitSetting('rate_limits.api', [30, 2]);
+
+    $limit = codesLimitsFor('api', codesLimitRequest())[0];
+    expect([$limit->maxAttempts, $limit->decaySeconds])->toBe([30, 120]);
+});
+
+it('keys by user id when signed in, else by IP', function (): void {
+    $user = User::factory()->create();
+    $key = fn (Request $r): string => codesLimitsFor('api', $r)[0]->key;
+
+    expect($key(codesLimitRequest('203.0.113.7')))->not->toBe($key(codesLimitRequest('198.51.100.9')))
+        ->and($key(codesLimitRequest('203.0.113.7', user: $user)))->toBe($key(codesLimitRequest('198.51.100.9', user: $user)))
+        ->and($key(codesLimitRequest('203.0.113.7', user: $user)))->not->toBe($key(codesLimitRequest('203.0.113.7')));
+});
+
+it('keys otp_send by IP and by device id, and skips the device part without one', function (): void {
+    $with = codesLimitsFor('otp_send', codesLimitRequest('203.0.113.7', headers: ['X-Device-Id' => 'install-1']));
+    $other = codesLimitsFor('otp_send', codesLimitRequest('203.0.113.7', headers: ['X-Device-Id' => 'install-2']));
+    $without = codesLimitsFor('otp_send', codesLimitRequest('203.0.113.7'));
+
+    expect($with)->toHaveCount(2)->and($without)->toHaveCount(1)
+        ->and($with[0]->key)->toBe($other[0]->key)
+        ->and($with[1]->key)->not->toBe($other[1]->key)
+        ->and($with[1]->key)->not->toContain('install-1');
+});
+
+it('keys otp_verify by phone hash and IP, never by account, and never with the plain number (R3, R18)', function (): void {
+    $key = fn (string $ip, string $phone): string => codesLimitsFor('otp_verify', codesLimitRequest($ip, ['phone' => $phone]))[0]->key;
+
+    expect($key('203.0.113.7', '01712345678'))->toBe($key('203.0.113.7', '+880 1712-345678'))
+        ->and($key('203.0.113.7', '01712345678'))->not->toBe($key('203.0.113.7', '01812345678'))
+        ->and($key('203.0.113.7', '01712345678'))->not->toBe($key('198.51.100.9', '01712345678'))
+        ->and($key('203.0.113.7', '01712345678'))->not->toContain('1712345678');
+});
+
+it('takes the phone hash for otp_verify from the session when the form sends only the code', function (): void {
+    $request = codesLimitRequest('203.0.113.7');
+    $request->setLaravelSession(app('session.store'));
+    $request->session()->put(RateLimits::SESSION_PHONE_HASH, bin2hex(BlindIndex::of(BlindIndex::PHONE, '+8801712345678')));
+
+    expect(codesLimitsFor('otp_verify', $request)[0]->key)
+        ->toBe(codesLimitsFor('otp_verify', codesLimitRequest('203.0.113.7', ['phone' => '01712345678']))[0]->key);
+});
+
+it('answers 429 problem+json with Retry-After and retry_after_seconds over the limit (spec/05 1.4)', function (): void {
+    app()->setLocale('en');
+    codesLimitSetting('rate_limits.otp_verify', [2, 30]);
+    Route::post('/_codes-test/verify', fn () => response('ok'))->middleware('throttle:otp_verify');
+
+    $this->postJson('/_codes-test/verify', ['phone' => '01712345678'])->assertOk()->assertHeader('X-RateLimit-Limit', '2');
+    $this->postJson('/_codes-test/verify', ['phone' => '01712345678'])->assertOk()->assertHeader('X-RateLimit-Remaining', '0');
+
+    $refused = $this->postJson('/_codes-test/verify', ['phone' => '01712345678']);
+    $refused->assertStatus(429)
+        ->assertHeader('Content-Type', 'application/problem+json')
+        ->assertJsonPath('code', 'too_many_attempts')
+        ->assertJsonPath('status', 429);
+    expect($refused->json('retry_after_seconds'))->toBeInt()->toBeGreaterThan(0)->toBeLessThanOrEqual(1800)
+        ->and($refused->headers->get('Retry-After'))->toBe((string) $refused->json('retry_after_seconds'))
+        ->and($refused->json('title'))->toBe('Too many tries. Try again in 30 minutes.');
+
+    // Another number from the same address has its own count (keyed by phone hash + IP).
+    $this->postJson('/_codes-test/verify', ['phone' => '01812345678'])->assertOk();
+
+    // Free again after the window.
+    $this->clock->advance('31 minutes');
+    $this->postJson('/_codes-test/verify', ['phone' => '01712345678'])->assertOk();
+});
+
+it('counts the phone part of a limiter in the Action through hitPhone', function (): void {
+    $hash = BlindIndex::of(BlindIndex::PHONE, '+8801712345678');
+
+    $answers = [];
+    for ($i = 0; $i < 6; $i++) {
+        $answers[] = RateLimits::hitPhone('otp_send', 'per_phone', $hash);
+    }
+
+    expect(array_slice($answers, 0, 5))->toBe([null, null, null, null, null])
+        ->and($answers[5])->toBeInt()->toBeGreaterThan(0)->toBeLessThanOrEqual(3600)
+        ->and(RateLimits::hitPhone('otp_send', 'per_phone', BlindIndex::of(BlindIndex::PHONE, '+8801812345678')))->toBeNull()
+        ->and(RateLimits::hitPhone('hw_lookup', 'per_phone', $hash))->toBeNull();
+});
+
+it('keys the per-account limiters by the ticket of a guest at the second step', function (string $name): void {
+    $a = codesLimitsFor($name, codesLimitRequest('203.0.113.7', ['ticket' => 'ticket-a']))[0]->key;
+    $b = codesLimitsFor($name, codesLimitRequest('203.0.113.7', ['ticket' => 'ticket-b']))[0]->key;
+
+    expect($a)->not->toBe($b)->and($a)->not->toContain('ticket-a');
+})->with(['pin_verify', 'second_step', 'two_factor']);
