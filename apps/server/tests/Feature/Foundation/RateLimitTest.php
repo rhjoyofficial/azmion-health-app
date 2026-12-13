@@ -61,10 +61,10 @@ it('registers all 14 limiters of spec/03 8.3, each read from its rate_limits set
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
 })->with([
     'otp_send (per IP and per device; the phone part is counted in the Action)' => ['otp_send', [[60, 3600], [10, 3600]]],
-    'otp_verify (per phone and per IP)' => ['otp_verify', [[5, 1800], [5, 1800]]],
-    'pin_verify' => ['pin_verify', [[5, 1800]]],
-    'second_step' => ['second_step', [[5, 1800]]],
-    'two_factor' => ['two_factor', [[5, 300]]],
+    'otp_verify (per phone, and per IP from per_ip)' => ['otp_verify', [[5, 1800], [60, 3600]]],
+    'pin_verify (a guest without a ticket: per IP only)' => ['pin_verify', [[60, 3600]]],
+    'second_step (a guest without a ticket: per IP only)' => ['second_step', [[60, 3600]]],
+    'two_factor (a guest without a ticket: per IP only)' => ['two_factor', [[60, 3600]]],
     'api' => ['api', [[120, 60]]],
     'public' => ['public', [[60, 60]]],
     'qr_verify' => ['qr_verify', [[30, 60]]],
@@ -74,6 +74,28 @@ it('registers all 14 limiters of spec/03 8.3, each read from its rate_limits set
     'hw_lookup (per health worker; the phone part is counted in the lookup Action)' => ['hw_lookup', [[20, 3600]]],
     'webhooks' => ['webhooks', [[300, 60]]],
     'exports' => ['exports', [[5, 86400]]],
+]);
+
+it('reads the per-IP count of the sign-in limiters from their own per_ip member, never the per-account one (B-A5)', function (string $name, string $main, array $mainPair): void {
+    $request = codesLimitRequest('203.0.113.7', ['phone' => '01712345678', 'ticket' => codesLimitTicket('a')]);
+    $pairs = fn (): array => array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], codesLimitsFor($name, $request));
+
+    expect($pairs())->toBe([[$mainPair[0], $mainPair[1] * 60], [60, 3600]]);
+
+    // An admin change of per_ip applies at the next request, and leaves the per-account count alone.
+    codesLimitSetting("rate_limits.{$name}", [$main => $mainPair, 'per_ip' => [7, 15]]);
+    expect($pairs())->toBe([[$mainPair[0], $mainPair[1] * 60], [7, 900]]);
+
+    // A value without per_ip (a pair, or an object without the member) falls back to 60 per 60 minutes.
+    codesLimitSetting("rate_limits.{$name}", $mainPair);
+    expect($pairs())->toBe([[$mainPair[0], $mainPair[1] * 60], [60, 3600]]);
+    codesLimitSetting("rate_limits.{$name}", [$main => [4, 10]]);
+    expect($pairs())->toBe([[4, 600], [60, 3600]]);
+})->with([
+    'otp_verify' => ['otp_verify', 'per_phone', [5, 30]],
+    'pin_verify' => ['pin_verify', 'per_account', [5, 30]],
+    'second_step' => ['second_step', 'per_account', [5, 30]],
+    'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
 it('names exactly the 14 limiters of the settings catalogue', function (): void {
@@ -162,7 +184,8 @@ it('refuses with 422 phone_invalid a form phone that differs from the session ph
 ]);
 
 it('does not let a rotated phone field escape the otp_verify limit, web or API (B-A4)', function (): void {
-    codesLimitSetting('rate_limits.otp_verify', [3, 30]);
+    // API: a high per-phone count, so only the per-IP count can stop the rotation.
+    codesLimitSetting('rate_limits.otp_verify', ['per_phone' => [50, 30], 'per_ip' => [3, 30]]);
     Route::post('/_codes-test/api-verify', fn () => response('ok'))->middleware('throttle:otp_verify');
     Route::middleware('web')->post('/_codes-test/web-verify', fn () => response('ok'))->middleware('throttle:otp_verify');
 
@@ -175,6 +198,7 @@ it('does not let a rotated phone field escape the otp_verify limit, web or API (
 
     // Web: the session phone is the key; another number in the form is refused, never a fresh count.
     $this->clock->advance('31 minutes');
+    codesLimitSetting('rate_limits.otp_verify', ['per_phone' => [3, 30], 'per_ip' => [60, 60]]);
     $this->withSession([RateLimits::SESSION_PHONE_HASH => bin2hex(BlindIndex::of(BlindIndex::PHONE, '+8801712345678'))]);
     $web = [];
     foreach (['', '01712345678', '01812345678', '', '01912345678', ''] as $phone) {
@@ -185,7 +209,7 @@ it('does not let a rotated phone field escape the otp_verify limit, web or API (
 
 it('answers 429 problem+json with Retry-After and retry_after_seconds over the limit (spec/05 1.4)', function (): void {
     app()->setLocale('en');
-    codesLimitSetting('rate_limits.otp_verify', [2, 30]);
+    codesLimitSetting('rate_limits.otp_verify', ['per_phone' => [2, 30], 'per_ip' => [2, 30]]);
     Route::post('/_codes-test/verify', fn () => response('ok'))->middleware('throttle:otp_verify');
 
     $this->postJson('/_codes-test/verify', ['phone' => '01712345678'])->assertOk()->assertHeader('X-RateLimit-Limit', '2');
@@ -255,7 +279,8 @@ it('keys a web guest by the session ticket and ignores any ticket in the form (B
 })->with(['pin_verify', 'second_step', 'two_factor']);
 
 it('does not let a rotated ticket escape the per-account limit, web or API (B-A3)', function (): void {
-    codesLimitSetting('rate_limits.pin_verify', [3, 30]);
+    // API: a high per-ticket count, so only the per-IP count can stop the rotation.
+    codesLimitSetting('rate_limits.pin_verify', ['per_account' => [50, 30], 'per_ip' => [3, 30]]);
     Route::post('/_codes-test/api-pin', fn () => response('ok'))->middleware('throttle:pin_verify');
     Route::middleware('web')->post('/_codes-test/web-pin', fn () => response('ok'))->middleware('throttle:pin_verify');
 
@@ -265,7 +290,9 @@ it('does not let a rotated ticket escape the per-account limit, web or API (B-A3
     }
     expect($api)->toBe([200, 200, 200, 429]);
 
+    // Web: a high per-IP count, so the session ticket's count stops it whatever ticket the form sends.
     $this->clock->advance('31 minutes');
+    codesLimitSetting('rate_limits.pin_verify', ['per_account' => [3, 30], 'per_ip' => [60, 60]]);
     $this->withSession([RateLimits::SESSION_TICKET => codesLimitTicket('session')]);
     $web = [];
     foreach (['e', 'f', 'g', 'h'] as $seed) {

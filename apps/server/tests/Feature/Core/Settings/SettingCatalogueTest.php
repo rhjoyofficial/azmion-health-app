@@ -50,6 +50,11 @@ const CATALOGUE_DEFAULT_CHANGES = [
     'brand.logo_file' => null,       // null = the bundled mark in public/brand (R6)
     // plan-WP-07 O2: 60 code sends per IP per hour (mobile carrier NAT); spec/08's example says 10.
     'rate_limits.otp_send' => ['per_device' => [10, 60], 'per_ip' => [60, 60], 'per_phone' => [5, 60]],
+    // plan-WP-07 B-A5: the sign-in checks also count per IP, with their own number (carrier NAT, as O2).
+    'rate_limits.otp_verify' => ['per_phone' => [5, 30], 'per_ip' => [60, 60]],
+    'rate_limits.pin_verify' => ['per_account' => [5, 30], 'per_ip' => [60, 60]],
+    'rate_limits.second_step' => ['per_account' => [5, 30], 'per_ip' => [60, 60]],
+    'rate_limits.two_factor' => ['per_account' => [5, 5], 'per_ip' => [60, 60]],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */
@@ -453,6 +458,18 @@ it('sends codes 60 times per IP per hour by default, a named change from spec/08
         ->and($row['default']['per_phone'])->toBe($spec['per_phone'])
         ->and($row['default']['per_device'])->toBe($spec['per_device']);
 });
+
+it('counts the sign-in checks per IP at 60 per hour by default, the spec pair kept per phone or account (plan-WP-07 B-A5)', function (string $limiter, string $main): void {
+    $spec = catalogueSpecRows()['rate_limits.<limiter>']['limiters'][$limiter];
+    $row = catalogueRows()["rate_limits.{$limiter}"];
+
+    expect($row['default'])->toBe([$main => $spec, 'per_ip' => [60, 60]]);
+})->with([
+    ['otp_verify', 'per_phone'],
+    ['pin_verify', 'per_account'],
+    ['second_step', 'per_account'],
+    ['two_factor', 'per_account'],
+]);
 
 it('has the spec defaults, ranges and allowed lists, apart from the named default changes', function (): void {
     $problems = [];
