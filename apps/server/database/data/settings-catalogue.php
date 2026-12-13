@@ -426,7 +426,7 @@ return [
         'default' => 7,
         'min' => 0, 'max' => 30, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Days a patient (and the family adults of a dependant) may replay a recording; below the recording retention.',
     ],
     [
@@ -548,7 +548,7 @@ return [
         'default' => 16,
         'min' => 12, 'max' => 18, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Age from which a person may have an own account.',
     ],
     [
@@ -701,7 +701,7 @@ return [
         'default' => 12,
         'min' => 0, 'max' => 72, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Longest prescription signing session, in hours; 0 turns signing sessions off.',
     ],
     [
@@ -717,7 +717,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Tell the patient when emergency access to their record was used.',
     ],
     [
@@ -725,7 +725,7 @@ return [
         'default' => 1,
         'min' => 1, 'max' => 7, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Days within which an emergency access must be reviewed.',
     ],
     [
