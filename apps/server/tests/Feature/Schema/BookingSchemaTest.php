@@ -18,10 +18,10 @@ use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Slot;
 use App\Modules\Doctors\Models\Speciality;
+use App\Modules\Vault\Models\CriticalAlert;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Modules\Vault\Models\CriticalAlert;
 
 /*
  * M04 Find and book (spec/02 section 5, plan-WP-03 step 7): what the database itself refuses.

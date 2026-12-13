@@ -21,13 +21,13 @@ use App\Modules\Prescriptions\Models\PrescriptionShare;
 use App\Modules\Prescriptions\Models\PrescriptionTest;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use App\Modules\Prescriptions\Models\PrescriptionWarning;
+use App\Modules\Vault\Models\VaultItem;
 use Carbon\CarbonImmutable;
 use Database\Factories\Booking\VoiceNoteFactory;
 use Database\Factories\Prescriptions\MedicineRuleFactory;
 use Database\Factories\Prescriptions\PrescriptionVersionFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Modules\Vault\Models\VaultItem;
 
 /*
  * M06 Prescriptions (spec/02 section 7, plan-WP-04 decisions 4, 6, 7, 11, review items R3, R4, R8, R9): what the

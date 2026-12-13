@@ -5,11 +5,10 @@ declare(strict_types=1);
 namespace Database\Factories\Booking;
 
 use App\Modules\Booking\Models\Referral;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
-use App\Modules\Calls\Models\Consult;
 
 /**
  * Default: a doctor proposes a referral to a speciality, from a real consult.

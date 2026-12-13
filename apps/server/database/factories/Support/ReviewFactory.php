@@ -5,10 +5,9 @@ declare(strict_types=1);
 namespace Database\Factories\Support;
 
 use App\Models\User;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Support\Models\Review;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
-use App\Modules\Calls\Models\Consult;
 
 /**
  * Default: a pending 5-star patient review of a consult.

@@ -10,6 +10,7 @@ use App\Core\Notify\Models\ScheduledNotification;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Models\ComplaintEvent;
 use App\Modules\Support\Models\DangerSign;
@@ -24,7 +25,6 @@ use Database\Factories\Support\SupportRuleSets;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
-use App\Modules\Calls\Models\Consult;
 
 /*
  * M09 Notifications, trust and support (spec/02 section 10, plan-WP-04 group D): what the database itself refuses.
