@@ -16,7 +16,7 @@
 | Production autoload (R23) | `sh scripts/no-dev-autoload.sh` (in `check.ps1` and CI) | no sample class in a `--no-dev` install | `OK: composer dump-autoload --no-dev has no Database\Sample; the dev autoloader has it.` |
 | Tests on PostgreSQL 18, parallel | `php artisan test --parallel` | all pass | **3,063 passed (24,561 assertions)** on bb7a96c; **3,072 passed (24,614 assertions)** on a2db95a after verifier round 1; **3,090 passed (24,666 assertions)** on e6e74f5 after round 2 (WP-04 ended at 2,082) |
 | Migrations reverse + sample round trip | step 7 below, on the local dev database `dorodi` | clean | 66 migrations each way; after `migrate:reset` only the `migrations` table, 0 migrations, 0 functions |
-| CI (GitHub) | `ci` workflow on the PR | green | CI_RESULT |
+| CI (GitHub) | `ci` workflow on the PR | green | PR #9, run 49153554978: all steps passed, PHP `3090 passed (24666 assertions)` in 97.55 s |
 
 ### Test files (serial, `dorodi_test_lead`)
 
@@ -181,7 +181,7 @@ Fix: failing tests first (ec3e4d7: 18 fail; four earlier tests that reversed a u
 - After: `check.ps1` ALL CHECKS PASSED, **3,090 passed (24,666 assertions)** (on af0b74c).
 
 ## Not checked
-- CI on GitHub (branch not pushed; CI_RESULT above).
+- CI on GitHub: green on PR #9 (run 49153554978).
 - The Bangla journey document's WP-05 section (plan "Docs" list): not written in this step.
 - Production PostgreSQL settings (no production database yet).
 - The Actions that will use these tables and the sample parts of later WPs; the carried items list what they must do.
