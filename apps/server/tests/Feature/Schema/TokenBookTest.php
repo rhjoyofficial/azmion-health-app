@@ -303,10 +303,11 @@ describe('R1 attack (b): a refund_reissue lot linked to nothing, uncapped', func
 
     it('re-issues only to the payer, and nothing on a rejected refund', function (): void {
         $user = (string) User::factory()->create()->id;
-        $checkout = tokenBookPaidCheckout($user);
-        $payment = Payment::query()->where('checkout_id', $checkout->id)->value('id');
-        $refund = Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => $payment, 'token_released_taka' => 20]);
+        // A checkout with a 20 taka token discount: its live refunds may release at most 20 taka (departure 51), so the
+        // rejected refund is made (and rejected) before the live one.
+        [$checkout, $payment] = tokenBookRedeemedCheckout($user);
         $rejected = Refund::factory()->walkedTo('rejected')->create(['checkout_id' => $checkout->id, 'payment_id' => $payment, 'token_released_taka' => 20]);
+        $refund = Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => $payment, 'token_released_taka' => 20]);
         tokenBookCommitChecks();
 
         tokenBookRefusesAtCommit(fn () => tokenBookReissueLot((string) User::factory()->create()->id, (string) $refund->id, 10),

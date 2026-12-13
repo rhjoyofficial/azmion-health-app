@@ -55,6 +55,12 @@ use Illuminate\Support\Facades\DB;
  *   write), so two transactions touching one user's tokens serialise at READ COMMITTED and the second gets a
  *   serialization error at REPEATABLE READ (repo CLAUDE.md). Never below zero: remaining >= 0 on every lot.
  *
+ * - Re-issue caps (security review 13 Dec, departure 51): a refund_reissue lot needs a succeeded refund; the lots of
+ *   all refunds of one checkout never pass its tokens_spent (perks_assert_checkout_reissue, no-op UPDATE of the
+ *   checkout row); the live refunds of a checkout never release more than its token_discount_taka
+ *   (refunds_token_release_guard); a refund with a re-issue lot never becomes rejected or failed
+ *   (refunds_reissue_final_guard).
+ *
  * token_earn_rules: spec CHECKs (booking_kind from the full bookings.kind list, R15) plus max_amount_taka >= 0; terms
  *   are immutable after insert (R13; only name, priority, valid_to and is_active change: a new term is a new row).
  *   partner_service_id points at a WP-05 table of group C: plain indexed uuid (the lead adds the FK in 001900).
@@ -280,6 +286,29 @@ return new class extends Migration
             END;
             $$;
 
+            -- Security review 13 Dec: the re-issue lots of ALL refunds of one checkout never pass the tokens it spent (the
+            -- cap per refund alone let several refunds together mint more). A no-op UPDATE of the checkout row first, not
+            -- only a lock (repo CLAUDE.md): two re-issues on two refunds of one checkout serialise, and at REPEATABLE READ
+            -- the later one gets a serialization error. Every lot counts, whatever its refund's status now.
+            CREATE OR REPLACE FUNCTION perks_assert_checkout_reissue(p_checkout uuid) RETURNS void
+            LANGUAGE plpgsql AS $$
+            DECLARE
+                v_spent bigint;
+                v_reissued bigint;
+            BEGIN
+                UPDATE checkouts SET updated_at = updated_at WHERE id = p_checkout RETURNING tokens_spent INTO v_spent;
+                SELECT coalesce(sum(l.amount), 0) INTO v_reissued
+                  FROM token_lots l
+                  JOIN journal_entries e ON e.id = l.earned_entry_id
+                  JOIN refunds f ON f.id = e.source_id
+                 WHERE l.source = 'refund_reissue' AND e.source_type = 'refund' AND f.checkout_id = p_checkout;
+                IF v_reissued > coalesce(v_spent, 0) THEN
+                    RAISE EXCEPTION 'checkout %: its refunds would re-issue % tokens, more than the % tokens it spent', p_checkout, v_reissued, coalesce(v_spent, 0)
+                        USING ERRCODE = 'check_violation';
+                END IF;
+            END;
+            $$;
+
             -- R1: a lot is backed by its own entry, of the right kind, for its own cause, for exactly its amount.
             CREATE OR REPLACE FUNCTION perks_assert_lot_cause(p_lot uuid) RETURNS void
             LANGUAGE plpgsql AS $$
@@ -344,15 +373,17 @@ return new class extends Migration
                             USING ERRCODE = 'check_violation';
                     END IF;
                 ELSE
-                    SELECT f.status, f.token_released_taka, k.payer_user_id, k.tokens_per_taka_snapshot INTO r
+                    SELECT f.status, f.token_released_taka, f.checkout_id, k.payer_user_id, k.tokens_per_taka_snapshot INTO r
                       FROM refunds f JOIN checkouts k ON k.id = f.checkout_id
                      WHERE e.source_type = 'refund' AND f.id = e.source_id;
                     IF NOT FOUND OR r.payer_user_id IS DISTINCT FROM l.user_id THEN
                         RAISE EXCEPTION 'lot %: its entry is not the token re-issue of a refund of a checkout paid by user %', p_lot, l.user_id
                             USING ERRCODE = 'check_violation';
                     END IF;
-                    IF r.status IN ('rejected','failed') THEN
-                        RAISE EXCEPTION 'lot %: refund % is %, it re-issues no tokens', p_lot, e.source_id, r.status
+                    -- Security review 13 Dec: only a refund that has succeeded gives tokens back (a requested, approved
+                    -- or initiated one may still be rejected or fail; refunds_reissue_final_guard keeps it succeeded).
+                    IF r.status <> 'succeeded' THEN
+                        RAISE EXCEPTION 'lot %: refund % is %, it re-issues no tokens (only a succeeded refund does)', p_lot, e.source_id, r.status
                             USING ERRCODE = 'check_violation';
                     END IF;
                     IF l.amount > r.token_released_taka * coalesce(r.tokens_per_taka_snapshot, 0) THEN
@@ -360,6 +391,7 @@ return new class extends Migration
                             r.token_released_taka, coalesce(r.tokens_per_taka_snapshot, 0)
                             USING ERRCODE = 'check_violation';
                     END IF;
+                    PERFORM perks_assert_checkout_reissue(r.checkout_id);
                 END IF;
             END;
             $$;
@@ -502,6 +534,50 @@ return new class extends Migration
                 WHEN (NEW.status IN ('paid','free') AND OLD.status IS DISTINCT FROM NEW.status)
                 EXECUTE FUNCTION checkouts_token_redeem_check();
 
+            -- Security review 13 Dec, the refund side of the re-issue caps (WP-04's refunds_money_guard caps money and
+            -- wallet, not the token release). The live refunds of a checkout never release more token discount than it
+            -- had. AFTER, not deferrable; a no-op UPDATE of the checkout row first, so two refunds of one checkout
+            -- serialise (refunds_money_guard runs first, by name, and makes the same UPDATE).
+            CREATE OR REPLACE FUNCTION refunds_token_release_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            DECLARE
+                v_discount bigint;
+                v_released bigint;
+            BEGIN
+                UPDATE checkouts SET updated_at = updated_at WHERE id = NEW.checkout_id RETURNING token_discount_taka INTO v_discount;
+                IF NOT FOUND THEN
+                    RETURN NULL; -- the checkout FK reports it
+                END IF;
+                SELECT coalesce(sum(token_released_taka), 0) INTO v_released FROM refunds
+                 WHERE checkout_id = NEW.checkout_id AND status IN ('requested','approved','initiated','succeeded');
+                IF v_released > v_discount THEN
+                    RAISE EXCEPTION 'refunds of checkout % would release % taka of token discount, more than the % taka it had', NEW.checkout_id, v_released, v_discount
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NULL;
+            END;
+            $$;
+            CREATE TRIGGER refunds_token_release_guard AFTER INSERT OR UPDATE OF status, token_released_taka, checkout_id ON refunds
+                FOR EACH ROW EXECUTE FUNCTION refunds_token_release_guard();
+
+            -- Security review 13 Dec (belt and braces): a refund that re-issued tokens never becomes rejected or failed.
+            -- A re-issue needs a succeeded refund, and WP-04 keeps succeeded final, so this guards the window inside one
+            -- transaction (lot written, refund then failed) and any later change to the WP-04 status machine.
+            CREATE OR REPLACE FUNCTION refunds_reissue_final_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                IF NEW.status IN ('rejected','failed') AND EXISTS (
+                    SELECT 1 FROM journal_entries e JOIN token_lots l ON l.earned_entry_id = e.id
+                     WHERE e.book = 'reward_tokens' AND e.kind = 'refund' AND e.source_type = 'refund' AND e.source_id = OLD.id) THEN
+                    RAISE EXCEPTION 'refund % has re-issued tokens: it cannot become %', OLD.id, NEW.status
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER refunds_reissue_final_guard BEFORE UPDATE OF status ON refunds
+                FOR EACH ROW WHEN (NEW.status IS DISTINCT FROM OLD.status) EXECUTE FUNCTION refunds_reissue_final_guard();
+
             CREATE TABLE loyalty_tiers (
                 id uuid PRIMARY KEY DEFAULT uuidv7(),
                 key text NOT NULL,
@@ -593,6 +669,8 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
             DROP TABLE IF EXISTS loyalty_status;
             DROP TABLE IF EXISTS loyalty_tiers;
+            DROP TRIGGER IF EXISTS refunds_reissue_final_guard ON refunds;
+            DROP TRIGGER IF EXISTS refunds_token_release_guard ON refunds;
             DROP TRIGGER IF EXISTS checkouts_token_redeem_check ON checkouts;
             DROP TRIGGER IF EXISTS checkouts_token_redeem_check_insert ON checkouts;
             DROP TRIGGER IF EXISTS journal_lines_token_book_check ON journal_lines;
@@ -605,6 +683,9 @@ return new class extends Migration
             DROP FUNCTION IF EXISTS token_lots_book_check();
             DROP FUNCTION IF EXISTS token_lots_guard();
             DROP FUNCTION IF EXISTS perks_assert_lot_cause(uuid);
+            DROP FUNCTION IF EXISTS perks_assert_checkout_reissue(uuid);
+            DROP FUNCTION IF EXISTS refunds_reissue_final_guard();
+            DROP FUNCTION IF EXISTS refunds_token_release_guard();
             DROP FUNCTION IF EXISTS perks_assert_lot_expiry(uuid);
             DROP FUNCTION IF EXISTS perks_assert_checkout_redeem(uuid);
             DROP FUNCTION IF EXISTS perks_assert_token_totals(uuid);
