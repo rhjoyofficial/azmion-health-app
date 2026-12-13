@@ -90,7 +90,9 @@ export function ActingForBar({
 export function SampleDataRibbon({ show }: { show?: boolean }) {
     const { t } = useI18n();
     const { props } = usePage();
-    const on = show ?? (props as { sampleMode?: boolean }).sampleMode === true;
+    // Typed read: if the server type lost `sampleMode`, this line fails tsc (plan-WP-06 R2).
+    const shared: boolean = props.sampleMode;
+    const on = show ?? shared === true;
 
     if (!on) {
         return null;

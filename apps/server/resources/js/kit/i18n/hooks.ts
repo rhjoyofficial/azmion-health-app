@@ -24,7 +24,8 @@ const fallbackPrefs: UiPrefs = {
 export function usePrefs(): UiPrefs {
     const { props } = usePage();
 
-    return (props as { prefs?: UiPrefs }).prefs ?? fallbackPrefs;
+    // `?? fallback`: component tests may render without the shared props.
+    return props.prefs ?? fallbackPrefs;
 }
 
 /** FR-WEB-06: the low-data preference (smaller list pages, no decorative images). */

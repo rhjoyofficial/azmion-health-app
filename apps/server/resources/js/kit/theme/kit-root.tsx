@@ -7,7 +7,7 @@ import { syncAppearance } from '@/hooks/use-appearance';
 import { I18nProvider } from '@/kit/i18n/i18n';
 import type { Messages } from '@/kit/i18n/i18n';
 import { loadMessages } from '@/kit/i18n/messages';
-import type { BrandProp, Locale, UiPrefs } from '@/types/ui-kit';
+import type { Locale } from '@/types/ui-kit';
 import { KitToaster } from '@/kit/feedback/toast';
 import { BrandThemeProvider } from './brand-theme';
 
@@ -19,7 +19,7 @@ export async function preloadMessages(locale: Locale): Promise<void> {
 }
 
 export function KitRoot({ children }: { children: ReactNode }) {
-    const { props } = usePage<{ brand: BrandProp; prefs: UiPrefs }>();
+    const { props } = usePage();
     const { brand, prefs } = props;
     // The words live in React state, not only in the module map: the React Compiler memoises a
     // read of a module-level Map, so a language loaded after a visit would never show (round 1

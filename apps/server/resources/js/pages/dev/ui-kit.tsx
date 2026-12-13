@@ -4,7 +4,6 @@ import { Head, Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
-import type { UiPrefs } from '@/types/ui-kit';
 import BasicsSection from './ui-kit/sections/basics';
 import DataSection from './ui-kit/sections/data';
 import FeedbackSection from './ui-kit/sections/feedback';
@@ -98,7 +97,7 @@ export default function UiKit({ switches }: { switches: Switches }) {
     const { t } = useI18n();
     // Language, theme and digits mark what the page really uses (the server settings), also
     // before any switch is followed (round 1 bug 2).
-    const { prefs } = usePage<{ prefs: UiPrefs }>().props;
+    const { prefs } = usePage().props;
     const theme =
         prefs.theme === 'dark'
             ? 'night'

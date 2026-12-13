@@ -1,3 +1,4 @@
+import type { Auth, User } from './auth';
 // Shared Inertia props of the UI kit (allow-list of App\Core\Ui\SharedUiProps, plan-WP-06 decision 33).
 import type { Digits, Grouping } from '@/kit/i18n/format';
 
@@ -22,17 +23,8 @@ export type BrandProp = {
     version: string;
 };
 
-export type SharedUser = {
-    id: string;
-    name: string;
-    email: string;
-    email_verified_at: string | null;
-    account_kind: string;
-};
-
-export type SharedAuth = {
-    user: SharedUser | null;
-    permissions: string[];
-};
+/** Same types as types/auth.ts (one definition of the shared user). */
+export type SharedUser = User;
+export type SharedAuth = Auth;
 
 export type SidebarState = 'expanded' | 'rail';

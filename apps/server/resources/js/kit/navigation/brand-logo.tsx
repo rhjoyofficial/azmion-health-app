@@ -12,7 +12,7 @@ const fallback = {
 
 export function useBrand(): Pick<BrandProp, 'name' | 'logo_url'> {
     const { props } = usePage();
-    const brand = (props as { brand?: BrandProp }).brand;
+    const brand = props.brand as BrandProp | undefined;
 
     return brand ? { name: brand.name, logo_url: brand.logo_url } : fallback;
 }

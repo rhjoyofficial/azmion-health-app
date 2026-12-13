@@ -46,7 +46,7 @@ const WIDE_QUERY = '(min-width: 1280px)';
  */
 export function useInitialSidebarOpen(): boolean {
     const { props } = usePage();
-    const server = (props as { sidebar?: SidebarState }).sidebar ?? 'expanded';
+    const server: SidebarState = props.sidebar ?? 'expanded';
     const [open] = useState(() => {
         const chosen = document.cookie
             .split(';')
@@ -323,7 +323,7 @@ export function NavSidebar({
     const { t } = useI18n();
     const format = useFormat();
     const page = usePage();
-    const auth = (page.props as unknown as { auth?: Partial<SharedAuth> }).auth;
+    const auth = page.props.auth as Partial<SharedAuth> | undefined;
     const permissions = permissionsOverride ?? auth?.permissions;
     const shown = useMemo(
         () => visibleNodes(nodes, permissions ?? []),
