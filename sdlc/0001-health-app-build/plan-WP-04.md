@@ -128,9 +128,38 @@ R10 (MEDIUM, changes the order of work) **Parallel agents without stepping on ea
 R11 (MEDIUM) The posting-rules test already exists since WP-02 (`tests/Feature/Core/Ledger/PostingRulesTest.php`, each row posted after a funding entry, RT-01 done). Dropped from this WP's file list.
 LOW: `fee_schedules CHECK (valid_to IS NULL OR valid_to > valid_from)`; all append-only tables named: `call_messages`, `recording_access_logs`, `payment_events`, `complaint_events`, `support_messages`; the invoice counter's first use is an `INSERT ... ON CONFLICT` in the WP-13 Action (noted there); a race at REPEATABLE READ counts a serialization error as the loser.
 
-## Departures during the build
+## Departures during the build (lead decisions, 13 Dec 2026)
 
-(none yet)
+Lead and tooling:
+1. **The posting-rules test was already built in WP-02** (R11); not rebuilt.
+2. **`scripts/spec-columns.py` learned four reading rules:** numeric(p,s), char(n) and time[] types; "APPEND-ONLY." written as a body sentence (call_messages); `complaint_events.from_status` NULL / `to_status` NOT NULL (spec states neither; lead decision); a note sentence spec/02 writes INSIDE the `payments` column list is cut out before reading (it had hidden 10 columns). The accepted spec text is not edited.
+3. **The shared rule-entry guard is its own migration** (2026_12_13_000590) built by the lead before the agents, so the three groups with rule data could all attach it; it also adds `rule_sets_kind_guard`.
+4. **Parallel build tool (R10) left no trace:** the `EXTRA_MIGRATION_PATH` loader was reverted before any commit; the dev folders were moved into `database/migrations`.
+5. **`refunds.cause_ref`** is listed in `SPEC_COLUMN_DEPARTURES` (R7); `call_invites.code_hash` bytea and nullable `consults.doctor_id` in `SPEC_COLUMN_CHANGES` (decisions 12 and 5).
+6. **Signed taka columns** allowed by name in `SchemaConventionsTest`: `checkout_lines.amount_taka`, `invoice_lines.amount_taka`, `settlement_rows.amount_taka`; every other `*_taka` needs `>= 0` or `> 0`.
+7. **WP-03 tests and factories updated** for the new FKs: `ReferralFactory` makes a real consult; the booking test that accepted any uuid now accepts only the WP-05 columns and proves the three joined FKs refuse a made-up id.
+
+M05 + M06 (agent A):
+8. Extra CHECKs: a closed consult has `close_kind` and `closed_at`; an `audio_consult` source records audio only; the signature columns are all or nothing; signed and superseded rows carry `signed_at`, the mode and the video-seconds snapshot; `content_hash` and `code_hash` are 32 bytes; quality minutes are whole UTC minutes, one per participant.
+9. Extra composite FKs: `consults (consent_record_id, person_id) -> consent_records` (the consent is the patient's own; adds `UNIQUE (id, person_id)` on consent_records), `recording_tracks (call_participant_id, call_session_id) -> call_participants`; `prescription_warnings (item_id, version_id)` replaces the single `item_id` FK.
+10. Versions: always inserted as draft, signing is an UPDATE; a cancelled draft is frozen; `prescription_id` and `version_no` never change; at most one signed and one draft version per prescription; the rule set is of kind `medicine_rules`. Prescriptions and consults freeze their identity columns (consult, person, doctor, number, QR token; booking and person).
+11. A pharmacy share's consent record must be the patient's own (trigger).
+12. `recording_access_logs` is append-only except `ended_at`, written once (a viewing ends after it starts).
+13. Two spec CHECKs that let NULL through were spelled out with IS NOT NULL (`recording_access_logs` reason; `prescription_items` minutes need a kind).
+14. One active `medicine_import_batches` row at a time; full FK indexes next to partial ones (`call_invites`, `medication_reminders`).
+15. The dose text ("1+0+1" vs "1-0-1" in spec/02) is not checked; the WP-17 Action writes it from the dose marks. `recording_mode_rules.booking_kind` follows the full `bookings.kind` list (the spec example omits `referral`).
+
+M07 (agent B):
+16. Extra full index `vault_items (person_id)` for the person RESTRICT check (the spec index is partial); `vault_items` status `deleted` exactly when `deleted_at` is set; `upload_sessions` sizes > 0, a refused session gives a reason, a confirmed one names its vault item, `vault_item_id` UNIQUE; `ref_low <= ref_high`, `low_critical < high_critical`; alert escalation pair and outcome-needs-acknowledgement CHECKs; `upload_sessions.user_id` CASCADE as spec/02 says (overrides decision 3); `timeline_entries.ref_type` has no CHECK list (spec names no values).
+
+M08 (agent C):
+17. Three spec CHECKs that let NULL through were made NULL-safe (`checkouts` token rate and tokens spent; `patient_dues` waiver reason). Spec change.
+18. The R6 settle check also runs when a checkout becomes `free`; "no open due left" applies only to `booking` checkouts (spec/02 Dues rule); the payment sum counts paid, partially_refunded and refunded payments that are not `late_after_hold`.
+19. Guards beyond the plan: a paid checkout's basket and money are frozen and its status only moves paid -> partially_refunded -> refunded; payments and dues follow status machines; an initiated or succeeded refund cannot be deleted; the invoice counter only moves up by one; a withdrawal becomes `paid` only with its item paid; payout runs follow a status machine with batch, maker and approver frozen after draft; small CHECKs (line signs, payee pair, `paid_at`, `completed_at`, invoice number prefix per kind, settlement counts).
+20. No model or factory for `invoice_number_counters` (keyed table, like `role_permissions`).
+
+M09 (agent D):
+21. `scheduled_notifications.snoozed_from_id` SET NULL and UNIQUE (a row is snoozed once); `scheduled_notifications.user_id` CASCADE as spec/02 says; `message_logs.to_hash` 32 bytes and provider fits channel; closed complaints and threads say when; a support message carries text or a file; a rejected review gives a reason, a moderated one has `moderated_at`; national helplines have no area, district and upazila ones must; hospital coordinates in range and paired; extra indexes for "my threads" and helplines order.
 
 ## Gate
 
