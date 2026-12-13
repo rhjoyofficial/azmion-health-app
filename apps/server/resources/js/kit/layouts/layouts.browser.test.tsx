@@ -107,7 +107,12 @@ function firstWordOfTitle() {
     const box = title.getBoundingClientRect();
     const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
 
+    const wordLines = new Set(
+        [...range.getClientRects()].map((rect) => Math.round(rect.top)),
+    ).size;
+
     return {
+        wordLines,
         word: text!.data.slice(start, start + length),
         inside:
             word.width > 0 &&
@@ -142,6 +147,29 @@ describe.each([{ locale: 'bn' as const }, { locale: 'en' as const }])(
                     inside: true,
                 });
                 expect(title.lines).toBeLessThanOrEqual(2);
+            },
+        );
+
+        it.each(Object.entries(layouts))(
+            '%s never splits the first word of its title across lines',
+            async (name, Layout) => {
+                await page.viewport(360, 780);
+                await renderKitPage(
+                    <Layout state="filled" switches={switches} />,
+                    {
+                        locale,
+                        largeText: true,
+                        url: `/dev/ui-kit/layouts/${name}`,
+                        props: { state: 'filled', switches },
+                    },
+                );
+
+                const title = firstWordOfTitle();
+
+                expect({ word: title.word, lines: title.wordLines }).toEqual({
+                    word: title.word,
+                    lines: 1,
+                });
             },
         );
     },
