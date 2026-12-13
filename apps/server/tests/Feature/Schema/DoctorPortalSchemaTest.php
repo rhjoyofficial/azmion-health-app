@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\AI\Models\AiChatSession;
+use App\Modules\AI\Models\AiDraft;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\DoctorPortal\Models\BookingIntervention;
@@ -162,12 +164,14 @@ describe('doctor_chats: shape', function (): void {
         'missing doctor' => [fn () => DoctorChat::factory()->create(['assigned_doctor_id' => portalMissingId()]), 'doctor_chats_assigned_doctor_id_foreign'],
     ]);
 
-    it('accepts a free chat, a chat with a fee, a report follow-up and a chat linked to any AI session id', function (): void {
+    it('accepts a free chat, a chat with a fee, a report follow-up and a chat linked to an AI session; refuses a missing session', function (): void {
         schemaAccepts(fn () => DoctorChat::factory()->create());
         schemaAccepts(fn () => DoctorChat::factory()->withFee(150)->create());
         schemaAccepts(fn () => DoctorChat::factory()->reportFollowup()->create());
         // ai_chat_sessions belongs to the AI group: the FK is the lead's (2026_12_14_001900).
-        schemaAccepts(fn () => DoctorChat::factory()->create(['ai_chat_session_id' => portalMissingId()]));
+        $session = AiChatSession::factory()->create();
+        schemaAccepts(fn () => DoctorChat::factory()->create(['ai_chat_session_id' => $session->id, 'person_id' => $session->person_id]));
+        schemaRefuses(fn () => DoctorChat::factory()->create(['ai_chat_session_id' => portalMissingId()]), 'doctor_chats_ai_chat_session_id_foreign');
     });
 
     it('ties a report follow-up to a consult of the same patient (composite FK, decision 5)', function (): void {
@@ -365,7 +369,9 @@ describe('consult_notes (decision 12)', function (): void {
     it('lets an unsigned note be edited or deleted, never moved to another consult or version', function (): void {
         $note = ConsultNote::factory()->create();
 
-        schemaAccepts(fn () => $note->fresh()?->update(['assessment_enc' => 'Dengue fever', 'ai_draft_id' => portalMissingId()]));
+        // The draft must be of the same consult (composite FK of 2026_12_14_001900).
+        $draft = AiDraft::factory()->forConsult()->create(['consult_id' => $note->consult_id]);
+        schemaAccepts(fn () => $note->fresh()?->update(['assessment_enc' => 'Dengue fever', 'ai_draft_id' => $draft->id]));
         schemaRefuses(fn () => $note->fresh()?->update(['consult_id' => Consult::factory()->create()->id]), 'consult_id and version_no never change');
         schemaRefuses(fn () => $note->fresh()?->update(['version_no' => 2, 'amend_reason' => 'x']), 'consult_id and version_no never change');
         schemaAccepts(fn () => DB::table('consult_notes')->where('id', $note->id)->delete());
@@ -575,7 +581,10 @@ describe('booking_interventions: guards (decision 11, R2)', function (): void {
         $intervention = portalIntervention('cancel');
 
         schemaRefuses(fn () => DB::table('booking_interventions')->where('id', $intervention->id)->delete(), 'an intervention is never deleted');
-        schemaRefuses(fn () => DB::statement('TRUNCATE booking_interventions'), 'booking_interventions: TRUNCATE refused');
+        // TRUNCATE waits for no deferred event, and patient_dues points here since 2026_12_14_001900: fire the pending
+        // checks first and CASCADE, so the table's own refusal is what answers.
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        schemaRefuses(fn () => DB::statement('TRUNCATE booking_interventions CASCADE'), 'TRUNCATE refused');
     });
 
     it('keeps the targets later composite FKs need', function (): void {

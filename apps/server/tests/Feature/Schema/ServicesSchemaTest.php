@@ -746,7 +746,10 @@ describe('entitlement_usages', function (): void {
         $usage = EntitlementUsage::factory()->create();
 
         schemaRefuses(fn () => EntitlementUsage::query()->whereKey($usage->id)->delete(), 'entitlement_usages: DELETE refused');
-        schemaRefuses(fn () => DB::statement('TRUNCATE entitlement_usages'), 'entitlement_usages: TRUNCATE refused');
+        // bookings points here since 2026_12_14_001900, so a plain TRUNCATE is refused by PostgreSQL's FK rule first:
+        // CASCADE reaches the table's own refusal.
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        schemaRefuses(fn () => DB::statement('TRUNCATE entitlement_usages CASCADE'), 'TRUNCATE refused');
         expect(DB::table('pg_constraint')->where('conname', 'entitlement_usages_id_booking_unique')->value('contype'))->toBe('u')
             ->and(DB::table('pg_indexes')->where('indexname', 'entitlement_usages_source_index')->value('indexdef'))
             ->toContain('(source_type, source_id, benefit_key)');

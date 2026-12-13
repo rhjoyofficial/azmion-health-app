@@ -16,6 +16,7 @@ use App\Modules\Booking\Models\DangerSignCheck;
 use App\Modules\Calls\Models\CallParticipant;
 use App\Modules\Calls\Models\CallSession;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\Doctors\Models\Doctor;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -364,11 +365,14 @@ describe('ai_chat_messages', function (): void {
         'missing danger check' => [['danger_check_id' => aiMissingId()], 'ai_chat_messages_danger_check_id_foreign'],
     ]);
 
-    it('accepts an assistant answer with its job and danger check, and any doctor chat uuid until 001900', function (): void {
+    it('accepts an assistant answer with its job, danger check and the doctor chat it was handed to', function (): void {
+        // The doctor chat must name this session (composite FK of 2026_12_14_001900, proven in CrossForeignKeysTest).
+        $session = AiChatSession::factory()->create();
+        $chat = DoctorChat::factory()->create(['ai_chat_session_id' => $session->id, 'person_id' => $session->person_id]);
         schemaAccepts(fn () => AiChatMessage::factory()->create([
-            'role' => 'assistant', 'capability' => 'health_info', 'triage_class' => 'danger',
+            'session_id' => $session->id, 'role' => 'assistant', 'capability' => 'health_info', 'triage_class' => 'danger',
             'ai_job_id' => AiJob::factory()->create(['kind' => 'patient_chat_answer']), 'danger_check_id' => DangerSignCheck::factory(),
-            'doctor_chat_id' => aiMissingId(),
+            'doctor_chat_id' => $chat->id,
         ]));
     });
 
