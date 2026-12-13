@@ -297,7 +297,15 @@ Not changed: nothing was declined.
 
 ## Departures during the build
 
-(Empty. Every lead decision taken while building that differs from this plan is written here with its reason.)
+Every lead decision taken while building that differs from this plan is written here with its reason.
+
+1. **Two Figma pairs fail AA; Figma not changed by the build (amends R24).** The token test found Light `text/muted` (#667085) on `surface/sunken` (#EEF2F4) at 4.42:1 and Night `border/danger` (#C62828) on `surface/raised` (#1C2636) at 2.71:1 (3:1 needed for a field border). R24 says the lead changes the Figma variable; the coordinator's brief for this build allows read-only Figma use only, so the values stay as exported and the test lists exactly these two pairs as open (any other failing pair, or one of these fixed in Figma, turns it red). Proposed Figma change for Joy / the coordinator: ink/500 #667085 -> #636D82 (4.61:1 on bg/100, 4.92:1 on bg/50); a new primitive danger/400 #E5484D as Night `border/danger` (3.89:1 on night/700, 4.36:1 on night/800). Until then the kit never puts muted text on a sunken surface. Logged in DESIGN-SYSTEM-INDEX section 11.
+2. **`size/icon-sm` is 16 in Figma, not 20** (decision 7 said 20). The export wins: the small icon is 16 px.
+3. **The `@theme inline` mapping of the tokens is generated** into `tokens.css` by `build-tokens.mjs` (with the type utilities), not hand-written in `app.css`; `app.css` keeps the imports, the shadcn bridge, large text, focus ring and reduced motion. Why: one generator, nothing to keep in step by hand.
+4. **jest-dom types**: `tsconfig.json` maps the bare `vitest` module to pnpm's hoisted copy (`node_modules/.pnpm/node_modules/vitest`, the same instance vite-plus re-exports) so `@testing-library/jest-dom/vitest` types augment `expect` from `vite-plus/test`; `kit/test/jest-dom.d.ts` references them. No extra package.
+5. **`vp test` loads React only** (no Laravel, Inertia or Wayfinder plugin when `VITEST` is set), and the `@` alias moved to `resolve.alias` because the Laravel plugin no longer sets it in tests.
+6. **`check.ps1` takes `-EnvFile` and `-TestDatabase` besides `-ServerPath`** (R12): a worktree has no `infra/local/.env` of its own, so the main checkout's file is passed in.
+7. **pnpm added `minimumReleaseAgeExclude`** for `@fontsource-variable/inter` 5.3.2, `jsdom` 31.3.0 and `whatwg-url` 17.3.2 (younger than the release-age rule); committed so `pnpm install --frozen-lockfile` works in CI.
 
 ## Carried to later plans
 
