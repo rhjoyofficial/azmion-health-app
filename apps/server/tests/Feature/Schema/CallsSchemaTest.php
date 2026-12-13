@@ -493,3 +493,50 @@ describe('recording_replays', function (): void {
         schemaAccepts(fn () => RecordingReplay::factory()->create(['status' => 'ready', 'hls_prefix' => 'replays/abc/']));
     });
 });
+
+describe('verifier round 1 (WP-04): consult status machine', function (): void {
+    it('never moves a started consult back, so its doctor cannot be swapped by a round trip (MEDIUM 2)', function (string $back): void {
+        $consult = callsInstantConsult(Doctor::factory()->create(), 'in_progress');
+
+        schemaRefuses(fn () => $consult->refresh()->update(['status' => $back]), "consult {$consult->id} may not move from in_progress to {$back}");
+    })->with(['waiting', 'pending_payment']);
+
+    it('refuses the reported three-step bypass as a whole (MEDIUM 2)', function (): void {
+        $consult = callsInstantConsult(Doctor::factory()->create(), 'in_progress');
+        $other = Doctor::factory()->create();
+
+        schemaRefuses(function () use ($consult, $other): void {
+            Consult::query()->whereKey($consult->id)->update(['status' => 'waiting']);
+            Booking::query()->whereKey($consult->booking_id)->update(['doctor_id' => $other->id]);
+            Consult::query()->whereKey($consult->id)->update(['status' => 'in_progress']);
+        }, 'may not move from in_progress to waiting');
+    });
+
+    it('keeps closed and cancelled final', function (string $from): void {
+        $consult = Consult::factory()->create(['status' => $from === 'closed' ? 'cancelled' : $from]);
+        if ($from === 'closed') {
+            $consult = callsInstantConsult(Doctor::factory()->create(), 'in_progress');
+            $consult->refresh()->update(['status' => 'ended', 'ended_at' => now()]);
+            $consult->refresh()->update(['status' => 'closed', 'close_kind' => 'no_prescription', 'closed_at' => now(), 'checklist_done_at' => now()]);
+        }
+
+        schemaRefuses(fn () => $consult->refresh()->update(['status' => 'waiting']), "may not move from {$from} to waiting");
+    })->with(['closed', 'cancelled']);
+
+    it('walks the allowed path: waiting, in_progress, interrupted, in_progress, ended, closed', function (): void {
+        $consult = callsInstantConsult(Doctor::factory()->create(), 'in_progress');
+
+        schemaAccepts(function () use ($consult): void {
+            $consult->refresh()->update(['status' => 'interrupted']);
+            $consult->refresh()->update(['status' => 'in_progress']);
+            $consult->refresh()->update(['status' => 'ended', 'ended_at' => now()]);
+            $consult->refresh()->update(['status' => 'closed', 'close_kind' => 'signed', 'closed_at' => now(), 'checklist_done_at' => now()]);
+        });
+    });
+
+    it('never changes or clears started_at once set', function (): void {
+        $consult = callsInstantConsult(Doctor::factory()->create(), 'in_progress');
+
+        schemaRefuses(fn () => $consult->refresh()->update(['started_at' => null]), 'started_at never changes once set');
+    });
+});

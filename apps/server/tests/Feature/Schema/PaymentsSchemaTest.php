@@ -1095,3 +1095,65 @@ describe('settlement imports and rows', function (): void {
         expect(SettlementRow::query()->whereKey($row->id)->exists())->toBeFalse();
     });
 });
+
+describe('verifier round 1 (WP-04): settled money stays settled', function (): void {
+    it('enters the settled family only through paid or free, so the settle check always runs (HIGH 1)', function (string $status): void {
+        $checkout = Checkout::factory()->create();
+
+        schemaRefuses(fn () => $checkout->refresh()->update(['status' => $status, 'money_paid_taka' => 500]), "may not move to {$status}");
+        schemaRefuses(fn () => Checkout::factory()->create(['status' => $status, 'money_paid_taka' => 500]), "is created {$status}");
+    })->with(['partially_refunded', 'refunded']);
+
+    it('refuses a second plain paid payment on a settled checkout; a late one is allowed (MEDIUM 1)', function (): void {
+        $checkout = paymentsPaidCheckout();
+
+        schemaRefuses(fn () => Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 500]), 'must be marked late_after_hold');
+        schemaAccepts(fn () => Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 500, 'late_after_hold' => true]));
+    });
+
+    it('refuses an unpaid payment turning plain paid on a settled checkout (MEDIUM 1)', function (): void {
+        $checkout = paymentsPaidCheckout();
+        $late = Payment::factory()->create(['checkout_id' => $checkout->id, 'amount_taka' => 500]);
+
+        schemaRefuses(fn () => $late->refresh()->update(['status' => 'paid', 'paid_at' => now()]), 'must be marked late_after_hold');
+    });
+
+    it('never deletes a payment that received money (MEDIUM 1)', function (): void {
+        $checkout = paymentsPaidCheckout();
+
+        schemaRefuses(fn () => Payment::query()->where('checkout_id', $checkout->id)->delete(), 'received money and is never deleted');
+        schemaRefuses(fn () => DB::statement('TRUNCATE payments CASCADE'), 'TRUNCATE');
+    });
+
+    it('never deletes a due: an open due is waived, a paid one is history (MEDIUM 1)', function (): void {
+        $due = PatientDue::factory()->create();
+
+        schemaRefuses(fn () => $due->delete(), 'is never deleted');
+        schemaRefuses(fn () => DB::statement('TRUNCATE patient_dues CASCADE'), 'TRUNCATE');
+    });
+
+    it('pays a payout item only while its request is in payout (HIGH 2)', function (): void {
+        $item = PayoutItem::factory()->create();
+        PayoutRun::query()->whereKey($item->payout_run_id)->update(['status' => 'approved', 'approved_by' => User::factory()->create()->id]);
+
+        schemaRefuses(fn () => WithdrawalRequest::query()->whereKey($item->withdrawal_request_id)->update(['status' => 'failed']), 'cannot be failed');
+        schemaRefuses(fn () => WithdrawalRequest::query()->whereKey($item->withdrawal_request_id)->update(['status' => 'approved']), 'cannot be approved');
+    });
+
+    it('creates a refund only as requested (LOW)', function (string $status): void {
+        schemaRefuses(fn () => paymentsCashRefund(paymentsPaidCheckout(), 100, ['status' => $status]), 'a refund is created requested');
+    })->with(['approved', 'initiated', 'succeeded']);
+
+    it('posts one ledger entry per source, except corrections (R5 journal_entries_one_per_source)', function (): void {
+        $source = paymentsMissingId();
+        $insert = fn () => DB::statement("INSERT INTO journal_entries (book, kind, source_type, source_id, occurred_at) VALUES ('money_bdt', 'refund', 'refund', ?, now())", [$source]);
+        $insert();
+
+        schemaRefuses($insert, 'journal_entries_one_per_source');
+        schemaAccepts(fn () => DB::statement("INSERT INTO journal_entries (book, kind, source_type, source_id, occurred_at) VALUES ('reward_tokens', 'refund', 'refund', ?, now())", [$source]));
+    });
+
+    it("ties a due to its own booking's patient (R9 patient_dues_booking_person_foreign)", function (): void {
+        schemaRefuses(fn () => PatientDue::factory()->create(['booking_id' => Booking::factory()->create()->id]), 'patient_dues_booking_person_foreign');
+    });
+});
