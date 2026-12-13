@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
 use App\Modules\AI\Models\AiChatMessage;
 use App\Modules\AI\Models\AiChatSession;
 use App\Modules\AI\Models\AiDraft;
@@ -17,6 +18,7 @@ use App\Modules\Services\Models\EntitlementUsage;
 use App\Modules\Services\Models\Partner;
 use App\Modules\Services\Models\ServiceOrder;
 use App\Modules\Vault\Models\VaultItem;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /*
@@ -181,7 +183,8 @@ describe('2026_12_14_001900: loyalty discounts (decision 8)', function (): void 
 
     it('refuses a tier that does not apply to the checkout\'s purpose, and a discount above its cap', function (): void {
         $chatOnly = LoyaltyTier::factory()->create(['applies_to' => ['doctor_chat']]);
-        $booking = LoyaltyTier::factory()->create(['applies_to' => ['booking', 'plan'], 'max_discount_taka' => 50]);
+        // discount_bp 2000 (100 taka of 500), so the 50 taka cap is the bound that bites here.
+        $booking = LoyaltyTier::factory()->create(['applies_to' => ['booking', 'plan'], 'max_discount_taka' => 50, 'discount_bp' => 2000]);
 
         schemaRefuses(fn () => Checkout::factory()->create(['subtotal_taka' => 500, 'loyalty_tier_id' => $chatOnly->id,
             'loyalty_discount_taka' => 3, 'total_taka' => 497]), 'does not apply to booking');
@@ -192,10 +195,67 @@ describe('2026_12_14_001900: loyalty discounts (decision 8)', function (): void 
     });
 
     it('accepts a tier with no cap, and a tier named with no discount', function (): void {
-        $uncapped = LoyaltyTier::factory()->create(['max_discount_taka' => null]);
+        $uncapped = LoyaltyTier::factory()->create(['max_discount_taka' => null, 'discount_bp' => 4000]);
 
         schemaAccepts(fn () => Checkout::factory()->create(['subtotal_taka' => 500, 'loyalty_tier_id' => $uncapped->id,
             'loyalty_discount_taka' => 200, 'total_taka' => 300]));
         schemaAccepts(fn () => Checkout::factory()->create(['loyalty_tier_id' => $uncapped->id]));
+    });
+
+    it('bounds the discount by discount_bp x subtotal, rounded half up in whole taka as coupons (verifier round 1 LOW 5)', function (): void {
+        $third = LoyaltyTier::factory()->create(['max_discount_taka' => null, 'discount_bp' => 333]);
+        $quarter = LoyaltyTier::factory()->create(['max_discount_taka' => null, 'discount_bp' => 2500]);
+
+        // 3.33% of 500 = 16.65 -> 17 taka; 25% of 10 = 2.5 -> 3 taka (half up).
+        schemaRefuses(fn () => Checkout::factory()->create(['subtotal_taka' => 500, 'loyalty_tier_id' => $third->id,
+            'loyalty_discount_taka' => 18, 'total_taka' => 482]), 'above discount_bp');
+        schemaAccepts(fn () => Checkout::factory()->create(['subtotal_taka' => 500, 'loyalty_tier_id' => $third->id,
+            'loyalty_discount_taka' => 17, 'total_taka' => 483]));
+        schemaRefuses(fn () => Checkout::factory()->create(['subtotal_taka' => 10, 'loyalty_tier_id' => $quarter->id,
+            'loyalty_discount_taka' => 4, 'total_taka' => 6]), 'above discount_bp');
+        schemaAccepts(fn () => Checkout::factory()->create(['subtotal_taka' => 10, 'loyalty_tier_id' => $quarter->id,
+            'loyalty_discount_taka' => 3, 'total_taka' => 7]));
+    });
+
+    it('checks the bound again when the subtotal or the discount changes', function (): void {
+        $tier = LoyaltyTier::factory()->create(['max_discount_taka' => null, 'discount_bp' => 1000]);
+        $checkout = Checkout::factory()->create(['subtotal_taka' => 500, 'loyalty_tier_id' => $tier->id,
+            'loyalty_discount_taka' => 50, 'total_taka' => 450]);
+
+        schemaRefuses(fn () => $checkout->refresh()->update(['subtotal_taka' => 400, 'total_taka' => 350]), 'above discount_bp');
+        schemaRefuses(fn () => $checkout->refresh()->update(['loyalty_discount_taka' => 51, 'total_taka' => 449]), 'above discount_bp');
+        schemaAccepts(fn () => $checkout->refresh()->update(['subtotal_taka' => 400, 'loyalty_discount_taka' => 40, 'total_taka' => 360]));
+    });
+
+    it('takes only an active tier inside its validity window [valid_from, valid_to) at checkout (verifier round 1 LOW 5)', function (): void {
+        $off = LoyaltyTier::factory()->create(['is_active' => false]);
+        $later = LoyaltyTier::factory()->create(['valid_from' => CarbonImmutable::now()->addDay()]);
+        $ended = LoyaltyTier::factory()->create(['valid_from' => CarbonImmutable::now()->subDays(3), 'valid_to' => CarbonImmutable::now()->subDay()]);
+        $live = LoyaltyTier::factory()->create(['valid_from' => CarbonImmutable::now()->subDays(3), 'valid_to' => CarbonImmutable::now()->addDay()]);
+
+        schemaRefuses(fn () => Checkout::factory()->create(['subtotal_taka' => 500, 'loyalty_tier_id' => $off->id,
+            'loyalty_discount_taka' => 5, 'total_taka' => 495]), 'is not active');
+        schemaRefuses(fn () => Checkout::factory()->create(['subtotal_taka' => 500, 'loyalty_tier_id' => $later->id,
+            'loyalty_discount_taka' => 5, 'total_taka' => 495]), 'is not valid now');
+        schemaRefuses(fn () => Checkout::factory()->create(['subtotal_taka' => 500, 'loyalty_tier_id' => $ended->id,
+            'loyalty_discount_taka' => 5, 'total_taka' => 495]), 'is not valid now');
+        $checkout = Checkout::factory()->create(['subtotal_taka' => 500, 'loyalty_tier_id' => $live->id,
+            'loyalty_discount_taka' => 5, 'total_taka' => 495]);
+        schemaRefuses(fn () => $checkout->refresh()->update(['loyalty_tier_id' => $off->id]), 'is not active');
+
+        // A checkout keeps the tier it was priced with: switching the tier off later does not undo it.
+        $live->update(['is_active' => false]);
+        schemaAccepts(fn () => $checkout->refresh()->update(['loyalty_discount_taka' => 4, 'total_taka' => 496]));
+    });
+});
+
+describe('2026_12_14_001900 down: rolling back to zero (verifier round 1 LOW 2)', function (): void {
+    it('refuses early, naming sample:reset, while users the starter users table cannot hold are left', function (): void {
+        $user = User::factory()->create();
+        DB::table('users')->where('id', $user->id)->update(['password' => null]);
+        $migration = require database_path('migrations/2026_12_14_001900_add_wp05_cross_foreign_keys.php');
+
+        schemaRefuses(fn () => $migration->down(), 'run php artisan sample:reset first');
+        expect(DB::scalar("SELECT count(*) FROM pg_constraint WHERE conname = 'checkouts_loyalty_tier_check'"))->toBe(1);
     });
 });

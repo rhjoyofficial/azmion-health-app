@@ -515,15 +515,28 @@ describe('token_lots (single-row rules; the book is TokenBookTest)', function ()
     it('expires a lot only after expires_at, taking exactly what is left, once (R1)', function (): void {
         $future = TokenLot::factory()->create();
         $past = TokenLot::factory()->create(['expires_at' => CarbonImmutable::now()->subMinute()]);
-        $past->update(['remaining' => 400]);
 
         schemaRefuses(fn () => $future->refresh()->update(['remaining' => 0, 'expired_tokens' => 1000]), 'cannot expire before then');
-        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 0, 'expired_tokens' => 1000]), 'expiry takes exactly what is left (400 tokens)');
-        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 100, 'expired_tokens' => 400]), 'expiry takes exactly what is left');
+        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 0, 'expired_tokens' => 999]), 'expiry takes exactly what is left (1000 tokens)');
+        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 100, 'expired_tokens' => 900]), 'expiry takes exactly what is left');
 
-        $past->update(['remaining' => 0, 'expired_tokens' => 400, 'expired_at' => '2000-01-01 00:00:00+00']);
+        $past->update(['remaining' => 0, 'expired_tokens' => 1000, 'expired_at' => '2000-01-01 00:00:00+00']);
         expect(DB::scalar('SELECT expired_at = now() FROM token_lots WHERE id = ?', [$past->id]))->toBeTrue();
         schemaRefuses(fn () => $past->refresh()->update(['expired_tokens' => 300]), 'expired: it is final');
+    });
+
+    it('refuses spending a lot once its expiry time has come: only the expiry takes what is left (verifier round 1 LOW 3)', function (): void {
+        $past = TokenLot::factory()->create(['expires_at' => CarbonImmutable::now()->subMinute()]);
+        // expires_at at the transaction time itself counts as come (expires_at <= now()).
+        $exact = TokenLot::factory()->create(['expires_at' => (string) DB::scalar('SELECT now()')]);
+        $future = TokenLot::factory()->create();
+
+        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 400]), 'is past its expiry');
+        schemaRefuses(fn () => $past->refresh()->update(['remaining' => 0]), 'is past its expiry');
+        schemaRefuses(fn () => $exact->refresh()->update(['remaining' => 999]), 'is past its expiry');
+        schemaAccepts(fn () => $future->refresh()->update(['remaining' => 400]));
+        schemaAccepts(fn () => $past->refresh()->update(['remaining' => 0, 'expired_tokens' => 1000]));
+        expect($past->refresh()->expired_tokens)->toBe(1000)->and($future->refresh()->remaining)->toBe(400);
     });
 
     it('never deletes a lot (R2)', function (): void {

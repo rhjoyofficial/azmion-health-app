@@ -61,11 +61,47 @@ const CATALOGUE_ALLOWED_LISTS = [
     'documents.invoice_purposes' => ['booking', 'doctor_chat', 'package', 'plan', 'service_order', 'wallet_topup', 'fee_difference'],
 ];
 
-/** Step-up beyond the "(step-up)" marks and money_taka rows: every money and role setting and the brand (R10). */
-const CATALOGUE_STEP_UP_PATTERNS = [
-    '/^two_step\.roles_may_disable$/', '/^payments\.(platform_fee_bp|money_model|discount_borne_by)$/',
-    '/^refunds\..*_bp$/', '/^tokens\./', '/^invite\./', '/^brand\./',
+/*
+ * Step-up (R10 as widened by verifier round 1, MEDIUM 1). spec/08 section 0, "Who" column: "Money settings and
+ * role-related settings need a fresh second step". A setting needs step-up when spec/08 marks it "(step-up)", when its
+ * type is money_taka, or when it is in the list below. The list is the whole catalogue swept by that rule:
+ * - money: its value changes an amount of money (a fee, share, refund, kept fee, discount, reward or payout), who bears
+ *   it, where it goes, when or whether it is paid out, or the window or switch that decides whether a fee is kept or
+ *   refunded and whether a discount or reward is given;
+ * - role: its value names roles, may be overridden per role (scope R), or sets how fresh the second step itself is;
+ * - brand: the brand settings (spec/03 M11, CR-12; R10).
+ * The sweep test below keeps the list honest: a new setting in a money section, a new bp setting or a new role-scoped
+ * setting fails the build until it is either listed here or named as not money with its reason.
+ */
+const CATALOGUE_STEP_UP_MONEY = [
+    'payments.money_model', 'payments.platform_fee_bp', 'payments.discount_borne_by', 'payments.gateway_fee_on_refund',
+    'payments.sslcommerz_ipn_ips', // which senders may tell us a payment is paid
+    'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp', 'refunds.doctor_no_show_bp',
+    'refunds.not_enough_service_bp', 'refunds.instant_queue_timeout_bp', 'refunds.destination',
+    'noshow.patient_grace_minutes', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp',
+    'payouts.schedule', 'payouts.run_weekday', 'payouts.earnings_hold_days', 'payouts.bank_change_cooloff_hours',
+    'tokens.per_taka', 'tokens.default_earn_per_taka', 'tokens.expiry_days', 'tokens.max_redeem_bp',
+    'invite.reward_tokens', 'invite.reward_tokens_new_user',
+    'perks.enabled', 'loyalty.enabled', 'loyalty.window_days', 'loyalty.stack_with_perk',
+    'fraud.rewards_per_device_days', // how often one device may take a coupon or an invite reward
+    'ai.daily_budget_usd_micros', 'ai.usd_to_bdt_rate', // company spend on AI vendors
 ];
+
+const CATALOGUE_STEP_UP_ROLE = [
+    'two_step.roles_may_disable', 'sessions.staff_idle_minutes', 'app_lock.background_seconds', 'sessions.step_up_minutes',
+];
+
+/** Settings of the money sections that are not money, each with its reason (the sweep test reads this). */
+const CATALOGUE_NOT_MONEY = [
+    'noshow.doctor_flag_after_count' => 'an alert count for operations; no money moves on it',
+    'pass.decision_minutes' => 'time to answer a pass; no answer takes the cancel path, whose money is refunds.*',
+    'doctors.approval_checklist' => 'doctor onboarding list (section 2.11 is doctors and payouts)',
+    'doctors.credential_warn_days' => 'credential warning window',
+    'quality.sample_bp' => 'share of consults sampled for quality review, not money',
+];
+
+/** spec/08 sections that hold money settings: fees, refunds and no-shows, perks and loyalty, fee difference and dues. */
+const CATALOGUE_MONEY_SECTIONS = ['2.3', '2.4', '2.11', '2.15', '2.19'];
 
 /** Sensitive: money, security and AI vendor settings (spec/08 section 1, decision 17). */
 const CATALOGUE_SENSITIVE_SECTIONS = ['2.3', '2.10', '2.15', '2.19'];
@@ -250,7 +286,8 @@ it('marks step-up and sensitive settings as decision 17 and R10 say', function (
 
     foreach (catalogueRows() as $key => $row) {
         $spec = catalogueSpecFor($key);
-        $stepUp = $spec !== null && ($spec['step_up'] || $spec['type'] === 'money_taka' || catalogueMatches($key, CATALOGUE_STEP_UP_PATTERNS));
+        $stepUp = $spec !== null && ($spec['step_up'] || $spec['type'] === 'money_taka' || str_starts_with($key, 'brand.')
+            || in_array($key, [...CATALOGUE_STEP_UP_MONEY, ...CATALOGUE_STEP_UP_ROLE], true));
         $sensitive = $spec !== null
             && (in_array($spec['section'], CATALOGUE_SENSITIVE_SECTIONS, true) || catalogueMatches($key, CATALOGUE_SENSITIVE_PATTERNS));
 
@@ -263,6 +300,34 @@ it('marks step-up and sensitive settings as decision 17 and R10 say', function (
     }
 
     expect($problems)->toBe([]);
+});
+
+it('sweeps the catalogue for money and role settings: each needs step-up or is named as not money (spec/08 section 0)', function (): void {
+    $listed = [...CATALOGUE_STEP_UP_MONEY, ...CATALOGUE_STEP_UP_ROLE];
+    $problems = [];
+
+    foreach (catalogueRows() as $key => $row) {
+        $spec = catalogueSpecFor($key);
+        $notMoney = array_key_exists($key, CATALOGUE_NOT_MONEY);
+        $money = $spec !== null && ! $notMoney && ($spec['type'] === 'money_taka' || $spec['type'] === 'bp'
+            || in_array($spec['section'], CATALOGUE_MONEY_SECTIONS, true));
+        $role = in_array('role', $row['scopes'], true) || str_contains($key, 'roles');
+
+        if (($money || $role) && ! $row['step_up']) {
+            $problems[] = "{$key}: a money or role setting without step-up";
+        }
+        if ($notMoney && $row['step_up']) {
+            $problems[] = "{$key}: named as not money but needs step-up";
+        }
+    }
+    foreach ([...$listed, ...array_keys(CATALOGUE_NOT_MONEY)] as $key) {
+        if (! array_key_exists($key, catalogueRows())) {
+            $problems[] = "{$key}: listed but not in the catalogue";
+        }
+    }
+
+    expect($problems)->toBe([])
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(49);
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {

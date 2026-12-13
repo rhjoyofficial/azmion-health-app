@@ -181,11 +181,15 @@ function perksRaceOneWins(array $outcome, array $loserErrors): void
  *
  * @return array{user: string, lot: string, t2000: string, t3000: string, t3100: string, checkouts: list<string>}
  */
-function perksRaceTokenUser(int $amount, int $checkouts, int $taka, bool $expired = false): array
+function perksRaceTokenUser(int $amount, int $checkouts, int $taka, bool $expired = false, ?string $expiresIn = null): array
 {
-    return perksRaceCommitted(function () use ($amount, $checkouts, $taka, $expired): array {
-        $lot = TokenLot::factory()->create(['amount' => $amount,
-            'expires_at' => $expired ? CarbonImmutable::now()->subMinute() : CarbonImmutable::now()->addYear()]);
+    return perksRaceCommitted(function () use ($amount, $checkouts, $taka, $expired, $expiresIn): array {
+        $expiresAt = match (true) {
+            $expiresIn !== null => (string) DB::scalar('SELECT clock_timestamp() + ?::interval', [$expiresIn]),
+            $expired => CarbonImmutable::now()->subMinute(),
+            default => CarbonImmutable::now()->addYear(),
+        };
+        $lot = TokenLot::factory()->create(['amount' => $amount, 'expires_at' => $expiresAt]);
         $user = (string) $lot->user_id;
         $person = (string) Person::factory()->create(['user_id' => $user])->getKey();
         $ids = [];
@@ -258,7 +262,7 @@ it('spends the tokens of one lot once (stale absolute update): the totals refuse
     expect((int) perksRaceValue($this->pdo, 'SELECT sum(credit_amount - debit_amount) FROM journal_lines WHERE account_id = ?', [$ids['t2000']]))->toBe(400);
 })->with(['READ COMMITTED', 'REPEATABLE READ']);
 
-it('lets an expiry and a spend of one lot never both happen (both orders)', function (string $isolation, string $order): void {
+it('never spends a lot past its expiry, so the expiry takes all of it (both orders, verifier round 1 LOW 3)', function (string $isolation, string $order): void {
     $ids = perksRaceTokenUser(1000, 1, 5, expired: true);
     $spend = perksRaceSpendSql($ids, $ids['checkouts'][0], 600);
     // The expiry job read 1,000 left: it stamps what it finds and posts the 1,000 it read.
@@ -269,12 +273,48 @@ it('lets an expiry and a spend of one lot never both happen (both orders)', func
         ? perksRaceTwoWriters($this->pdo, $spend, $expire, $isolation)
         : perksRaceTwoWriters($this->pdo, $expire, $spend, $isolation);
 
-    perksRaceOneWins($outcome, ['expired 400 tokens but its token_expire entry takes 1000', 'token_lots_remaining_check',
-        'expired: it is final', 'could not serialize']);
+    // The spend is always the loser: refused past expiry, or (REPEATABLE READ, expiry first) a serialization failure.
+    perksRaceOneWins($outcome, ['is past its expiry', 'expired: it is final', 'could not serialize']);
+    expect($order === 'spend first' ? $outcome['first'] : $outcome['second'])->not->toBeNull();
     $lots = (int) perksRaceValue($this->pdo, 'SELECT remaining FROM token_lots WHERE id = ?', [$ids['lot']]);
     $book = (int) perksRaceValue($this->pdo, 'SELECT sum(credit_amount - debit_amount) FROM journal_lines WHERE account_id = ?', [$ids['t2000']]);
-    expect($lots)->toBe($book)->and($lots)->toBe($order === 'spend first' ? 400 : 0);
+    expect($lots)->toBe($book)->and($lots)->toBe(0);
 })->with(['READ COMMITTED', 'REPEATABLE READ'])->with(['spend first', 'expiry first']);
+
+it('lets a spend that began before the expiry time win over the expiry job, whose stale read is refused (LOW 3 boundary)', function (string $isolation): void {
+    $ids = perksRaceTokenUser(1000, 1, 5, expiresIn: '1500 milliseconds');
+    $this->pdo->exec("SET lock_timeout = '5s'");
+    $this->pdo->beginTransaction();
+    $this->pdo->exec("SET TRANSACTION ISOLATION LEVEL {$isolation}");
+    // The spend's transaction time is before expires_at, so its cut is allowed; it holds the lot row.
+    $this->pdo->exec(perksRaceSpendSql($ids, $ids['checkouts'][0], 600));
+    usleep(1_700_000);
+
+    // The expiry job starts after expires_at, read 1,000 left, and stamps what it finds while the spend is open.
+    $expiry = perksRaceAsyncOpen();
+    try {
+        perksRaceAsyncRun($expiry, "SET lock_timeout = '5s'");
+        perksRaceAsyncRun($expiry, "BEGIN ISOLATION LEVEL {$isolation}");
+        expect(perksRaceAsyncRun($expiry, "SELECT 1 FROM token_lots WHERE id = '{$ids['lot']}' AND expires_at <= now()"))->toBeNull();
+        pg_send_query($expiry, "UPDATE token_lots SET expired_tokens = remaining, remaining = 0 WHERE id = '{$ids['lot']}';"
+            .perksRaceEntrySql('token_expire', 'token_lot', $ids['lot'], $ids['t2000'], $ids['t3100'], 1000));
+        usleep(150_000);
+        $waited = pg_connection_busy($expiry);
+        $this->pdo->commit();
+        $expiryError = perksRaceAsyncCollect($expiry) ?? perksRaceAsyncRun($expiry, 'COMMIT');
+        perksRaceAsyncRun($expiry, 'ROLLBACK');
+    } finally {
+        pg_close($expiry);
+        $this->pdo->exec("SET lock_timeout = '0'");
+    }
+
+    expect($waited)->toBeTrue()
+        ->and(collect(['expired 400 tokens but its token_expire entry takes 1000', 'could not serialize'])
+            ->contains(fn (string $text): bool => str_contains((string) $expiryError, $text)))->toBeTrue("expiry error: {$expiryError}");
+    $lots = (int) perksRaceValue($this->pdo, 'SELECT remaining FROM token_lots WHERE id = ?', [$ids['lot']]);
+    $book = (int) perksRaceValue($this->pdo, 'SELECT sum(credit_amount - debit_amount) FROM journal_lines WHERE account_id = ?', [$ids['t2000']]);
+    expect($lots)->toBe($book)->and($lots)->toBe(400);
+})->with(['READ COMMITTED', 'REPEATABLE READ']);
 
 it('never lets a coupon pass max_uses', function (string $isolation): void {
     [$coupon, $first, $second, $users] = perksRaceCommitted(function (): array {

@@ -183,22 +183,26 @@ describe('the full flow holds the book (decision 6, rows 13t, 1t, 14t, 6t, 15)',
     it('earns on a service and a shop purchase, redeems across two lots, expires one, re-issues on a refund and rewards an invite', function (): void {
         $user = (string) User::factory()->create()->id;
 
-        // 13t: a service purchase (paid checkout) and a shop purchase each earn one lot.
+        // 13t: two service purchases (paid checkouts) and a shop purchase each earn one lot; the older service lot is
+        // already past its expiry (a lot past its expiry is never spent, verifier round 1 LOW 3).
         $purchase = tokenBookPaidCheckout($user);
-        $serviceLot = tokenBookLot($user, TokenLotFactory::earn($user, 2000, EntryKind::TokenEarn, 'checkout', (string) $purchase->id), 2000, [
-            'source' => 'service_purchase', 'shop_order_ref' => null, 'source_checkout_id' => $purchase->id,
+        $serviceLot = tokenBookLot($user, TokenLotFactory::earn($user, 1400, EntryKind::TokenEarn, 'checkout', (string) $purchase->id), 1400, [
+            'source' => 'service_purchase', 'shop_order_ref' => null, 'source_checkout_id' => $purchase->id]);
+        $oldPurchase = tokenBookPaidCheckout($user);
+        $oldLot = tokenBookLot($user, TokenLotFactory::earn($user, 600, EntryKind::TokenEarn, 'checkout', (string) $oldPurchase->id), 600, [
+            'source' => 'service_purchase', 'shop_order_ref' => null, 'source_checkout_id' => $oldPurchase->id,
             'expires_at' => CarbonImmutable::now()->subMinute()]);
         $shopLot = tokenBookUserWithLot(1000, ['user_id' => $user]);
 
-        // 1t: a 20 taka token discount spends 2,400 tokens, the shop lot first, then 1,400 of the service lot.
+        // 1t: a 20 taka token discount spends 2,400 tokens: the shop lot, then the 1,400 of the service lot.
         $redeemCheckout = tokenBookTokenCheckout($user);
         tokenBookRedeemEntry($redeemCheckout, 2400);
         $shopLot->update(['remaining' => 0]);
-        $serviceLot->update(['remaining' => 600]);
+        $serviceLot->update(['remaining' => 0]);
 
-        // 14t: the service lot is past its expiry: it gives up exactly the 600 it holds.
-        $serviceLot->refresh()->update(['remaining' => 0, 'expired_tokens' => 600]);
-        tokenBookExpireEntry($serviceLot, 600);
+        // 14t: the old lot is past its expiry: it gives up exactly the 600 it holds.
+        $oldLot->refresh()->update(['remaining' => 0, 'expired_tokens' => 600]);
+        tokenBookExpireEntry($oldLot, 600);
 
         // 6t: a refund releases the 20 taka of token discount: up to 2,400 tokens come back as a new lot.
         $payment = Payment::query()->where('checkout_id', $redeemCheckout->id)->value('id');
@@ -225,7 +229,7 @@ describe('the full flow holds the book (decision 6, rows 13t, 1t, 14t, 6t, 15)',
         expect(tokenBookBalance($user))->toBe(8400)
             ->and((int) TokenLot::query()->where('user_id', $user)->sum('remaining'))->toBe(8400)
             ->and(tokenBookBalance($invitee))->toBe(3000)
-            ->and($serviceLot->refresh()->expired_tokens)->toBe(600);
+            ->and($oldLot->refresh()->expired_tokens)->toBe(600);
     });
 });
 
