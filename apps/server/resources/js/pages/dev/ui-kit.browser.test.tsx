@@ -69,13 +69,16 @@ describe.each(combinations)('axe, contrast on: $theme, $locale', (combo) => {
         await expectNoAxeViolationsAll();
     });
 
-    it.each([403, 404, 500, 503] as const)('error page %i', async (status) => {
-        await renderKitPage(<ErrorPage status={status} />, {
-            ...combo,
-            url: '/missing',
-            props: { status },
-        });
+    it.each([403, 404, 422, 500, 503] as const)(
+        'error page %i',
+        async (status) => {
+            await renderKitPage(<ErrorPage status={status} />, {
+                ...combo,
+                url: '/missing',
+                props: { status },
+            });
 
-        await expectNoAxeViolationsAll();
-    });
+            await expectNoAxeViolationsAll();
+        },
+    );
 });

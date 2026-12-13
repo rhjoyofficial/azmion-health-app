@@ -6,7 +6,7 @@ import { expectNoAxeViolations } from '@/kit/test/setup';
 import ErrorScreen from './error';
 
 describe.each(['en', 'bn'] as const)('error page, %s', (locale) => {
-    it.each([403, 404, 500, 503] as const)('status %s', async (status) => {
+    it.each([403, 404, 422, 500, 503] as const)('status %s', async (status) => {
         const { container } = renderKit(<ErrorScreen status={status} />, {
             locale,
         });

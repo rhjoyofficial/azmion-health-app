@@ -155,7 +155,12 @@ it('ignores a locale cookie outside the allow-list on a real token failure', fun
         ->withHeaders(['X-Inertia' => 'true'])
         ->post('/_errors/real-form')
         ->assertRedirect('/settings')
-        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast.type', 'error');
+        // Verifier round 3, LOW 4: the exact fallback. No surface on this route counts as a
+        // patient page, whose default language (lang.patient_default) is Bangla.
+        ->assertSessionHas(SessionKey::FLASH_DATA.'.toast', [
+            'type' => 'error',
+            'message' => trans('feedback.error_page.419.message', [], 'bn'),
+        ]);
 
-    expect(app()->getLocale())->toBeIn(['bn', 'en']);
+    expect(app()->getLocale())->toBe('bn');
 });

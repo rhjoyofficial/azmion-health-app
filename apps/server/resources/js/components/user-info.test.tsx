@@ -97,3 +97,26 @@ describe('a user with an email but no name', () => {
         ).toBe('R');
     });
 });
+
+// Verifier round 3, LOW 5: an empty or blank name counts as no name.
+describe('a user with a blank name', () => {
+    it.each(['', '   '])('treats %j as missing and shows the email', (name) => {
+        footerFor({ ...phoneOnly, name, email: 'rahima@example.com' });
+
+        const button = sidebarButton();
+        expect(
+            within(button).getByText('rahima@example.com'),
+        ).toBeInTheDocument();
+        expect(
+            button.querySelector('[data-slot="avatar-fallback"]')?.textContent,
+        ).toBe('R');
+    });
+
+    it('shows the placeholder when the email is blank too', () => {
+        footerFor({ ...phoneOnly, name: '', email: '' });
+
+        const button = sidebarButton();
+        expect(within(button).getByText('Your account')).toBeInTheDocument();
+        expectPlaceholderAvatar(button);
+    });
+});

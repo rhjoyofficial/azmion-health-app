@@ -354,3 +354,45 @@ it('renders the list error page when no redirect can drop the bad part', functio
     'plain browser visit' => [[]],
     'Inertia visit' => fn (): array => kitInertiaHeaders(),
 ]);
+
+// Verifier round 3, LOW 1: the Referer is the client's word. An Inertia visit only goes back to a
+// previous URL on this site; any other gives the cleaned current URL.
+it('never sends an Inertia visit to a previous URL on another site', function (string $referer): void {
+    kitWebList();
+
+    $this->withHeaders(kitInertiaHeaders() + ['Referer' => $referer])
+        ->get('/_kit/web-items?sort=foo&lang=bn')
+        ->assertRedirect(url('/_kit/web-items?lang=bn'))
+        ->assertSessionHasErrors('list');
+})->with([
+    'another host' => 'http://evil.example/x',
+    'same host name, another port' => 'http://localhost:9999/_kit/web-items',
+    'protocol-relative' => '//evil.example/x',
+    'not a URL' => 'javascript:alert(1)',
+]);
+
+it('still sends an Inertia visit back to a same-site previous URL', function (): void {
+    kitWebList();
+
+    $this->withHeaders(kitInertiaHeaders() + ['Referer' => url('/_kit/web-items?sort=rank')])
+        ->get('/_kit/web-items?sort=foo')
+        ->assertRedirect(url('/_kit/web-items?sort=rank'))
+        ->assertSessionHasErrors('list');
+});
+
+// Verifier round 3, LOW 2: the parts of the query nobody complained about come back byte for
+// byte (PHP turns a dot in a top-level name into "_" when it parses; the redirect must not).
+it('keeps every untouched query part exactly as sent', function (string $query, string $kept): void {
+    kitWebList();
+
+    $response = $this->get('/_kit/web-items?'.$query);
+
+    expect($response->headers->get('Location'))->toBe(url('/_kit/web-items').($kept === '' ? '' : '?'.$kept));
+})->with([
+    'dotted top-level name' => ['utm.source=fb&sort=foo', 'utm.source=fb'],
+    'encoded space and plus' => ['q=a%20b+c&filter[nope]=1&x=%2F', 'q=a%20b+c&x=%2F'],
+    'order and repeats kept' => ['b=2&sort=foo&a=1&a=2', 'b=2&a=1&a=2'],
+    'encoded brackets of the bad filter' => ['filter%5Bnope%5D=1&filter[status]=open&utm.id=7', 'filter[status]=open&utm.id=7'],
+    'a bad array sort' => ['sort[]=rank&keep=yes', 'keep=yes'],
+    'only bad parts' => ['sort=foo', ''],
+]);
