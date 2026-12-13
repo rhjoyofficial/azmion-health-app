@@ -173,6 +173,7 @@ Verifier round 1 (fresh context, 13 Dec): NOT VERIFIED, 2 HIGH, 3 MEDIUM, 3 LOW.
 28. **Consult status machine** (MEDIUM 2; spec/02 names the statuses but no moves, lead decision): pending_payment -> waiting | cancelled; waiting -> in_progress | cancelled; in_progress <-> interrupted (FL-10); in_progress | interrupted -> ended; ended -> closed; `started_at` never changes once set; the doctor guard also checks `started_at`.
 29. **A refund is born `requested`** (LOW): INSERT in a later status refused (an unknown value still reaches the CHECK). `RefundFactory::walkedTo()` walks the machine for tests; `InvoiceFactory` reuses the checkout's paying payment.
 30. **Coverage added** (MEDIUM 3): tests for `journal_entries_one_per_source` and `patient_dues_booking_person_foreign` (both already enforced). Six older tests now expect the stricter, earlier refusal of the same bad data (named in the test comments).
+32. **A free checkout is final** (automated security review of d826138, which had let `free -> paid` with a new total skip the settle check): status, basket and money of a `free` checkout never change; the settle trigger skips only moves inside paid -> partially_refunded -> refunded. Failing test first.
 31. **Not fixed here (LOW, carried):** the app connects as a superuser table owner that can disable triggers; the infra WP gives the app a non-owner role.
 
 ### Carried to later plans (found in this build, not fixed here)

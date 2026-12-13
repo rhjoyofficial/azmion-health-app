@@ -180,6 +180,18 @@ return new class extends Migration
                     END IF;
                     RETURN NEW;
                 END IF;
+                -- A free checkout is settled at zero and final: nothing changes after (security review of round 1).
+                IF OLD.status = 'free' THEN
+                    IF ROW(NEW.*) IS DISTINCT FROM ROW(OLD.*) AND (NEW.status IS DISTINCT FROM OLD.status
+                       OR (NEW.subtotal_taka, NEW.total_taka, NEW.money_paid_taka, NEW.wallet_used_taka, NEW.dues_added_taka,
+                           NEW.person_id, NEW.purpose_type, NEW.purpose_id)
+                          IS DISTINCT FROM (OLD.subtotal_taka, OLD.total_taka, OLD.money_paid_taka, OLD.wallet_used_taka,
+                           OLD.dues_added_taka, OLD.person_id, OLD.purpose_type, OLD.purpose_id)) THEN
+                        RAISE EXCEPTION 'checkout % is free: it is final, its status, basket and money never change', OLD.id
+                            USING ERRCODE = 'check_violation';
+                    END IF;
+                    RETURN NEW;
+                END IF;
                 IF OLD.status NOT IN ('paid','partially_refunded','refunded') THEN
                     IF NEW.status IN ('partially_refunded','refunded') THEN
                         RAISE EXCEPTION 'checkout % is %: its status may not move to %', OLD.id, OLD.status, NEW.status
@@ -274,7 +286,9 @@ return new class extends Migration
                 DEFERRABLE INITIALLY DEFERRED
                 FOR EACH ROW
                 WHEN (NEW.status IN ('paid','free','partially_refunded','refunded')
-                      AND OLD.status NOT IN ('paid','free','partially_refunded','refunded'))
+                      AND OLD.status IS DISTINCT FROM NEW.status
+                      AND NOT (OLD.status IN ('paid','partially_refunded','refunded')
+                               AND NEW.status IN ('paid','partially_refunded','refunded')))
                 EXECUTE FUNCTION checkouts_settle_check();
             SQL);
     }
