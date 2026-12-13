@@ -21,7 +21,7 @@
 | Static analysis | Larastan level 7 | 0 errors | `[OK] No errors` |
 | Tests on PostgreSQL 18, parallel | `php artisan test --parallel` | all pass | **`Tests: 2210 passed (22864 assertions)`** (WP-04 ended at 2,082) |
 | vp exit crash (Windows) | `vp test run` 50 times | 0 crashes | 0 of 50 (recorded in CLAUDE.md) |
-| CI (GitHub) | `ci` workflow on the PR | green | CI_RESULT: to be filled after the push |
+| CI (GitHub) | `ci` workflow on the PR | green | PR #10, run 49156413359: all steps passed; JS 418, browser (Linux Chromium) 93, PHP `2254 passed (23035 assertions)` |
 
 Per file (PHP, DB `dorodi_test_wp06_f`):
 
@@ -175,5 +175,5 @@ VERIFIER_RESULT: to be filled after the fresh-context verifier runs against plan
 - The brand from a real settings row in a served page (the browser test uses the server's own variables through the pinned fixture, not a database row).
 - The page weight counts no server HTML and measures the gallery's patient layout, not a real patient page (none exists before WP-07).
 - R19 (no Hind Siliguri file on an English page): not automated; on Linux CI there is no local Bengali font, so the result would differ from a Windows or Android phone.
-- The browser suite on GitHub CI (Linux): runs only after the push (CI_RESULT).
-- CI on GitHub: CI_RESULT placeholder above.
+- The browser suite on GitHub CI (Linux): green, 93 passed (run 49156413359).
+- CI on GitHub: green on PR #10 (run 49156413359).
