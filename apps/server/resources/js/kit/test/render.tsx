@@ -3,6 +3,7 @@ import { render } from '@testing-library/react';
 import type { RenderOptions } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import type { Digits, Grouping } from '@/kit/i18n/format';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { I18nProvider } from '@/kit/i18n/i18n';
 import type { Locale, Messages } from '@/kit/i18n/i18n';
 
@@ -35,15 +36,18 @@ export function renderKit(
 ) {
     // A wrapper, so `rerender()` keeps the provider.
     return render(ui, {
+        // The app mounts one TooltipProvider (app.tsx withApp); pages rendered here get one too.
         wrapper: ({ children }) => (
-            <I18nProvider
-                locale={locale}
-                messages={messagesFor(locale)}
-                digits={digits}
-                grouping={grouping}
-            >
-                {children}
-            </I18nProvider>
+            <TooltipProvider delayDuration={0}>
+                <I18nProvider
+                    locale={locale}
+                    messages={messagesFor(locale)}
+                    digits={digits}
+                    grouping={grouping}
+                >
+                    {children}
+                </I18nProvider>
+            </TooltipProvider>
         ),
         ...options,
     });
