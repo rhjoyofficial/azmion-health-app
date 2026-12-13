@@ -161,6 +161,13 @@ M08 (agent C):
 M09 (agent D):
 21. `scheduled_notifications.snoozed_from_id` SET NULL and UNIQUE (a row is snoozed once); `scheduled_notifications.user_id` CASCADE as spec/02 says; `message_logs.to_hash` 32 bytes and provider fits channel; closed complaints and threads say when; a support message carries text or a file; a rejected review gives a reason, a moderated one has `moderated_at`; national helplines have no area, district and upazila ones must; hospital coordinates in range and paired; extra indexes for "my threads" and helplines order.
 
+### Carried to later plans (found in this build, not fixed here)
+- **Take the row first, then validate (WP-09 publish, WP-17 sign, WP-13 refunds and payouts):** at READ COMMITTED the database keeps only the statement that waited correct; anything the Action read before it may be stale. The Actions lock or update the parent row first, then validate, hash or sum (race-test finding).
+- **Rule sets (WP-09):** in_review -> draft keeps a stale `reviewed_by` (the two-person check could pass on an old review); `critical_alerts.rule_id` may point at a set that is not active (R8).
+- **Payments (WP-13):** the finance retention job needs its own path for succeeded refunds (they cannot be deleted); invoice headers and lines are not frozen after issue; `checkouts.refunded_taka` and the refund statuses are not tied to the sum of refunds by the database (the refund Action updates them under the checkout lock); a second gateway payment on a paid checkout cannot be recorded as plain `paid` (R6), so the payment Action marks it `late_after_hold` and refunds it; the invoice counter's first use per year is an `INSERT ... ON CONFLICT`.
+- **Prescriptions (WP-17):** the dose text is written from the dose marks by the Action (spec/02 shows two formats); a vault item's prescription version is not checked to be the same patient's (no composite FK through the version).
+- **Calls (WP-12/16):** an instant booking's consult keeps `doctor_id` NULL until the assign Action sets it (R4).
+
 ## Gate
 
 - [x] Accepted by delegation on 13 Dec 2026, 09:40 Dhaka. Joy's words (chat, 13 Dec): "complete all the works as a owner and take decision with all roles necessary and always verify yourself okay proceed". Read as: plans are accepted in advance for the work packages that follow, with the owner role taken by the lead. In place of Joy's read, a fresh-context reviewer attacks this plan before the build; its findings and the changes they caused are listed below. Joy can overrule any decision at any time; nothing reaches `main` without a merge.
