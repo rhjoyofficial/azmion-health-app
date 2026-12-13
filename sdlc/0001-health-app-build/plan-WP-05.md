@@ -318,6 +318,14 @@ Group D perks (reviewed and committed by the lead, step 4):
 43. **Three Ledger tests run only the kit's commit checks** (`LedgerFixtures::runLedgerChecksNow`): they post random T2000 lines with no lot, which the token book refuses at COMMIT; the book is proven in `TokenBookTest`. The plan's file list allows this change. Accepted.
 44. **The Perks tests were written after the migrations**, not failing first (group D reported it); D proved each test by mutating the rule it covers. Accepted for this WP with that proof; the verifier round checks the mutation claims.
 
+Group E web and videos (reviewed and committed by the lead, step 4):
+45. **`app_versions.store_url` must be https; `health_video_topics.key` is lower snake case.** Accepted (format rules on stable codes and links the apps open).
+46. **`unpublished -> published` is allowed for a company video**: decision 13 plus "a company video is never reviewed" would leave an unpublished company video with no way back. Accepted.
+47. **Review rounds:** leaving `in_review` needs `reviewed_by` and a `reviewed_at` not before `submitted_at`, and every new round needs a newer `submitted_at`, so an earlier review can never publish a new upload. Accepted (stronger R24).
+48. **`publisher_type`, `doctor_id` and `uploaded_by` never change; `source_file_id` changes only in `draft` or `failed`; a published video is never deleted; TRUNCATE of videos and renditions is refused; a rendition's `video_id` and `kind` never change and its playlist is frozen while published.** Accepted.
+49. **`health_videos.unpublished_by` is RESTRICT, not SET NULL** (an unpublished video must name who did it; the same reasoning as departure 16). Accepted.
+50. **Extra CHECKs** (rendition height and bitrate > 0, ready needs its playlist, failed needs an error; report handled needs `handled_at` and `handled_by`) **and the report status machine** (born open; open -> dismissed | actioned, final; video, reporter, reason, note frozen). Accepted.
+
 ### Carried to later plans
 
 Known now, by design: `dues.max_open_taka` checked in the pass Action under a person row lock (WP-13); coupon and invite device rules (RT-49, WP-14); finance corrections on the token book must create a new lot or be refused (lots only shrink; WP-14 / WP-24); confirm-dialog warnings of spec/08 checks 9 and 13 (WP-09); the "not read yet" settings list must be empty by WP-26 (`checkouts.tokens_spent` is now tied to its redeem entry by the database, R1, no longer carried); no SMS, push or email may ever go to an `is_sample` user, with a test, in WP-07 and WP-15 (R15: the sample phones use the real 013 prefix because Bangladesh has no reserved test range); FIFO order of a redeem across lots is the WP-14 Action's job (the database proves amounts and causes, not the order); each feature WP adds its own `SampleData` class (decision 22). Found in this build: (filled during the build).
