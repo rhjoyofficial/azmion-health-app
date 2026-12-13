@@ -4,14 +4,14 @@ Bionic shop customers and links, perk tiers, customer types, coupons and their u
 
 ## How each token movement is posted (anything else is refused at COMMIT)
 
-| Movement | Entry kind | Entry source | Lines |
-|---|---|---|---|
-| Earn on a service purchase (13t) | `token_earn` | `('checkout', checkout id)`, checkout paid | T1000 Dr / T2000 (payer) Cr, one lot `service_purchase` |
-| Earn on a shop purchase | `token_earn` | `('shop_order', md5(shop_order_ref)::uuid)` | T1000 Dr / T2000 Cr, one lot `shop_purchase` |
-| Invite reward (15) | `invite_reward` | `('invite_redemption', redemption id)`, named by its `reward_entry_id` | T1000 Dr / T2000 Cr for the inviter and/or the invitee, one lot each |
-| Refund re-issue (6t, 7t) | `refund` | `('refund', refund id)`, not rejected or failed | T1000 Dr / T2000 (payer) Cr, at most `token_released_taka x tokens_per_taka_snapshot` |
-| Redeem (1t) | `checkout_settled` | `('checkout', checkout id)`, checkout paid or free | T2000 (payer) Dr = `tokens_spent` / T3000 Cr |
-| Expiry (14t) | `token_expire` | `('token_lot', lot id)` | T2000 (owner) Dr = what the lot held / T3100 Cr |
+| Movement                         | Entry kind         | Entry source                                                           | Lines                                                                                                                                           |
+| -------------------------------- | ------------------ | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Earn on a service purchase (13t) | `token_earn`       | `('checkout', checkout id)`, checkout paid                             | T1000 Dr / T2000 (payer) Cr, one lot `service_purchase`                                                                                         |
+| Earn on a shop purchase          | `token_earn`       | `('shop_order', md5(shop_order_ref)::uuid)`                            | T1000 Dr / T2000 Cr, one lot `shop_purchase`                                                                                                    |
+| Invite reward (15)               | `invite_reward`    | `('invite_redemption', redemption id)`, named by its `reward_entry_id` | T1000 Dr / T2000 Cr for the inviter and/or the invitee, one lot each                                                                            |
+| Refund re-issue (6t, 7t)         | `refund`           | `('refund', refund id)`, refund succeeded                              | T1000 Dr / T2000 (payer) Cr, at most `token_released_taka x tokens_per_taka_snapshot`; all re-issues of one checkout at most its `tokens_spent` |
+| Redeem (1t)                      | `checkout_settled` | `('checkout', checkout id)`, checkout paid or free                     | T2000 (payer) Dr = `tokens_spent` / T3000 Cr                                                                                                    |
+| Expiry (14t)                     | `token_expire`     | `('token_lot', lot id)`                                                | T2000 (owner) Dr = what the lot held / T3100 Cr                                                                                                 |
 
 The lot and its entry are written in the same transaction. A lot is born full; afterwards only `remaining` goes down. An expiry is one UPDATE `SET expired_tokens = remaining, remaining = 0` after `expires_at`, plus its entry in the same transaction.
 
