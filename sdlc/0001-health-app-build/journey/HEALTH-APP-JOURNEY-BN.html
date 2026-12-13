@@ -1,0 +1,979 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<title>BioHealth হেলথ অ্যাপ: শুরু থেকে আজ পর্যন্ত (13/12/2026)</title>
+<style>
+@font-face { font-family: "BH Bangla"; src: local("Noto Sans Bengali"), url("file:///C:/Users/media/AppData/Local/Microsoft/Windows/Fonts/NotoSansBengali-regular.ttf"); font-weight: 400; }
+@font-face { font-family: "BH Bangla"; src: local("Noto Sans Bengali SemiBold"), url("file:///C:/Users/media/AppData/Local/Microsoft/Windows/Fonts/NotoSansBengali-600.ttf"); font-weight: 600; }
+@font-face { font-family: "BH Bangla"; src: local("Noto Sans Bengali Bold"), url("file:///C:/Users/media/AppData/Local/Microsoft/Windows/Fonts/NotoSansBengali-700.ttf"); font-weight: 700; }
+@font-face { font-family: "BH Latin"; src: local("Noto Sans"), url("file:///C:/Users/media/AppData/Local/Microsoft/Windows/Fonts/NotoSans-regular.ttf"); font-weight: 400; }
+@font-face { font-family: "BH Latin"; src: local("Noto Sans SemiBold"), url("file:///C:/Users/media/AppData/Local/Microsoft/Windows/Fonts/NotoSans-600.ttf"); font-weight: 600; }
+@font-face { font-family: "BH Latin"; src: local("Noto Sans Bold"), url("file:///C:/Users/media/AppData/Local/Microsoft/Windows/Fonts/NotoSans-700.ttf"); font-weight: 700; }
+:root { --brand:#0E7C74; --brand2:#0a5f59; --ai:#5B47D6; --gold:#9A6B00; --danger:#C62828; --ink:#1d2725; --muted:#5d6b68; --line:#d6dedc; --soft:#eef6f5; }
+@page { size: A4; margin: 14mm 13mm 15mm 13mm; }
+* { box-sizing: border-box; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: "BH Latin", "BH Bangla", "Noto Sans", "Noto Sans Bengali", "Hind Siliguri", sans-serif; color: var(--ink); font-size: 10.4pt; line-height: 1.62; margin: 0; }
+h1, h2, h3, h4 { color: var(--brand2); line-height: 1.3; margin: 0; }
+h2 { font-size: 17pt; border-bottom: 2.5px solid var(--brand); padding-bottom: 4px; margin: 0 0 10px; }
+h3 { font-size: 12.6pt; margin: 14px 0 6px; }
+h4 { font-size: 11pt; margin: 10px 0 4px; color: var(--ink); }
+p { margin: 5px 0 7px; }
+code { font-family: Consolas, "Cascadia Mono", monospace; font-size: 8.8pt; background: #f1f4f3; border: 1px solid #e1e7e5; border-radius: 3px; padding: 0 3px; word-break: break-word; }
+table { border-collapse: collapse; width: 100%; margin: 6px 0 10px; font-size: 9.1pt; line-height: 1.45; }
+th, td { border: 1px solid var(--line); padding: 4px 6px; vertical-align: top; text-align: left; }
+th { background: var(--soft); color: var(--brand2); font-weight: 700; }
+tr { break-inside: avoid; }
+h2, h3, h4 { break-after: avoid; page-break-after: avoid; }
+h3, h4 { line-height: 1.35; padding-top: 4px; }
+table.vr td:nth-child(2) code, table.vr td:nth-child(1) { white-space: nowrap; }
+h2 { line-height: 1.3; padding-top: 4px; }
+ul, ol { margin: 4px 0 8px; padding-left: 20px; }
+li { margin: 2px 0; }
+section { margin: 0 0 6px; }
+.major { break-before: page; padding-top: 3mm; }
+.cover { height: 250mm; display: flex; flex-direction: column; justify-content: space-between; border-left: 10px solid var(--brand); padding: 18mm 12mm 10mm 14mm; background: linear-gradient(160deg, #f4faf9 0%, #ffffff 60%); }
+.cover h1 { font-size: 26pt; color: var(--brand2); }
+.cover .sub { font-size: 14pt; color: var(--muted); margin-top: 8px; }
+.cover .meta td { border: 0; padding: 3px 8px 3px 0; font-size: 10.5pt; }
+.cover .note { font-size: 9.5pt; color: var(--muted); }
+.chip { display: inline-block; font-size: 8.4pt; font-weight: 700; padding: 0 8px; border-radius: 99px; line-height: 1.7; white-space: nowrap; }
+.done { background: #e3f4e8; color: #1e6b34; border: 1px solid #a8d8b5; }
+.next { background: #e3edfb; color: #1d4f9c; border: 1px solid #a9c4ee; }
+.later { background: #eef0f0; color: #59625f; border: 1px solid #cfd4d3; }
+.warn { background: #fdf0e1; color: #8a4b00; border: 1px solid #efc996; }
+.box { border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px; margin: 8px 0 10px; break-inside: avoid; }
+.box.teach { background: #f4faf9; border-color: #b9dcd8; }
+.box.interview { background: #f5f3ff; border-color: #cbc3f2; }
+.box.interview .t { color: var(--ai); }
+.box.owner { background: #fff8ec; border-color: #efd29a; }
+.box.proof { background: #f7f9f9; }
+.box .t { font-weight: 700; color: var(--brand2); display: block; margin-bottom: 2px; }
+.kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin: 8px 0 10px; }
+.kpi { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; text-align: center; background: #fbfdfd; }
+.kpi b { display: block; font-size: 15pt; color: var(--brand); line-height: 1.2; }
+.kpi span { font-size: 8.4pt; color: var(--muted); }
+.bar { display: inline-block; width: 90px; height: 8px; background: #e5ebea; border-radius: 4px; vertical-align: middle; margin-right: 6px; overflow: hidden; }
+.bar i { display: block; height: 100%; background: var(--brand); }
+.small { font-size: 8.8pt; color: var(--muted); }
+ol.dep { font-size: 9pt; line-height: 1.5; }
+ol.dep li { margin: 1px 0 3px; }
+.toc a { color: var(--ink); text-decoration: none; }
+.toc { list-style: none; padding-left: 4px; }
+.toc b { display: inline-block; width: 34px; color: var(--brand2); }
+table.prog { font-size: 8.7pt; }
+table.prog td { padding: 3px 6px; }
+table.prog .bar { width: 56px; }
+.nw { white-space: nowrap; }
+table.tl { font-size: 8.5pt; line-height: 1.4; }
+table.tl td, table.tl th { padding: 3px 5px; }
+table.tl code { font-size: 7.9pt; }
+table.gl { font-size: 8.7pt; line-height: 1.38; }
+table.gl td { padding: 2px 6px; }
+table.cmp { font-size: 8.6pt; line-height: 1.38; }
+table.cmp td { padding: 1px 5px; }
+table.cmp .chip { line-height: 1.5; }
+#s1 { font-size: 9.6pt; line-height: 1.55; }
+#s1 h3 { margin: 6px 0 3px; padding-top: 2px; }
+#s1 .kpis { margin: 5px 0 6px; }
+#s1 .box { margin: 6px 0 0; padding: 6px 10px; }
+#s1 ol { margin: 2px 0 4px; }
+.toc li { margin: 1px 0; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.gl td:first-child { width: 27%; font-weight: 600; }
+.mark { background: #fff3c4; padding: 0 3px; border-radius: 3px; }
+a { color: var(--brand2); }
+</style>
+</head>
+<body>
+
+<!-- ===================== COVER ===================== -->
+<div class="cover">
+  <div>
+    <div class="small" style="letter-spacing:1px;">AZMION · অফিস প্রজেক্ট · অভ্যন্তরীণ নথি</div>
+    <h1 style="margin-top:10mm;">BioHealth হেলথ অ্যাপ<br>শুরু থেকে আজ পর্যন্ত</h1>
+    <div class="sub">প্রথম দিন (03/12/2026) থেকে আজ (13/12/2026) পর্যন্ত যা যা করা হয়েছে, কেন করা হয়েছে, আর প্রতিটি ধাপের প্রমাণ।</div>
+  </div>
+  <table class="meta">
+    <tr><td><b>পণ্য</b></td><td>টেলিমেডিসিন অ্যাপ, কাজের নাম "BioHealth" (নামটি একটি সেটিং, চূড়ান্ত নয়)</td></tr>
+    <tr><td><b>প্রতিষ্ঠান</b></td><td>Azmion</td></tr>
+    <tr><td><b>পাঠক</b></td><td>প্রজেক্টের মালিক (এই নথিতে "আপনি")</td></tr>
+    <tr><td><b>রিপোজিটরি</b></td><td><code>rhjoyofficial/azmion-health-app</code> (প্রাইভেট), <code>main</code> = <code>68928d2</code></td></tr>
+    <tr><td><b>সর্বশেষ প্রমাণ</b></td><td>CI রান <code>49062168903</code>: সফল, 1,327টি টেস্ট পাস (19,542 assertion), PostgreSQL-এ</td></tr>
+    <tr><td><b>নথির উৎস</b></td><td><code>sdlc/0001-health-app-build/</code> ফোল্ডারের রেকর্ড, git ইতিহাস, GitHub PR তালিকা, প্রজেক্ট মেমরি</td></tr>
+  </table>
+  <div class="note">এই নথিতে কোনো তথ্য বানানো হয়নি। যা নিশ্চিত জানা নেই, সেখানে "জানা নেই" লেখা আছে। সংখ্যা সব ল্যাটিন অঙ্কে। টাকার অঙ্ক "BDT 1,000" আকারে। কারিগরি নাম (টেবিল, কমান্ড, ফাইল, sha) ইংরেজিতে, <code>এই রকম</code> বাক্সে। নতুন কাজ (WP-04 থেকে) শেষ অংশে যোগ হবে।</div>
+</div>
+
+<!-- ===================== TOC ===================== -->
+<section class="major">
+<h2>সূচিপত্র</h2>
+<ul class="toc">
+  <li><b>1.</b><a href="#s1">এক পাতার সারাংশ</a></li>
+  <li><b>2.</b><a href="#s2">কীভাবে কাজ করি (SDLC-এর ধাপ ও গেট শব্দ)</a></li>
+  <li><b>3.</b><a href="#s3">টাইমলাইন: প্রথম দিন থেকে আজ</a></li>
+  <li><b>4.</b><a href="#s4">চাহিদা (requirements)</a></li>
+  <li><b>5.</b><a href="#s5">ডিজাইন (spec ও Figma)</a></li>
+  <li><b>6.</b><a href="#s6">বিল্ড প্রস্তুতি</a></li>
+  <li><b>7a.</b><a href="#wp-01">WP-01: রিপো কঙ্কাল</a></li>
+  <li><b>7b.</b><a href="#wp-02">WP-02: কোর কিট</a></li>
+  <li><b>7c.</b><a href="#wp-03">WP-03: ডাটাবেস স্কিমা, অংশ 1</a></li>
+  <li><b>8.</b><a href="#s8">যা পরে করা হবে (পরের WP-তে তোলা কাজ)</a></li>
+  <li><b>9.</b><a href="#s9">ঝুঁকি ও সতর্কতা</a></li>
+  <li><b>10.</b><a href="#s10">আপনার করণীয়</a></li>
+  <li><b>11.</b><a href="#s11">শব্দকোষ</a></li>
+  <li><b>12.</b><a href="#s12">চলমান কাজ (WP-04 থেকে)</a></li>
+</ul>
+<div class="box teach"><span class="t">এই নথি কীভাবে পড়বেন</span>
+প্রথমে অংশ 1 (এক পাতা) পড়ুন। কোনো শব্দ অচেনা লাগলে অংশ 11-এর শব্দকোষ দেখুন; প্রতিটি কারিগরি শব্দ প্রথমবার আসার সময় বন্ধনীতে সহজ বাংলায় অর্থও দেওয়া আছে। প্রতিটি "সম্পন্ন" দাবির পাশে প্রমাণ আছে: একটি commit sha, PR নম্বর, CI রান নম্বর বা ফাইলের পথ। এগুলো দিয়ে যে কেউ GitHub-এ বা রিপোতে গিয়ে নিজে মিলিয়ে দেখতে পারবেন।</div>
+<p class="small">চিহ্ন: <span class="chip done">সম্পন্ন</span> কাজ শেষ এবং প্রমাণিত · <span class="chip next">পরবর্তী</span> এর পরেই শুরু হবে · <span class="chip later">পরে</span> পরিকল্পনায় আছে, এখনো শুরু হয়নি · <span class="chip warn">মনোযোগ</span> খোলা বিষয়</p>
+</section>
+
+<!-- ===================== 1 SUMMARY ===================== -->
+<section id="s1" class="major">
+<h2>1. এক পাতার সারাংশ</h2>
+<p><b>অ্যাপটি কী।</b> বাংলাদেশের (প্রথম এলাকা বরগুনা) রোগীদের জন্য একটি টেলিমেডিসিন সেবা। রোগী ফোনের অ্যাপে (Android বা iPhone, বাংলা আগে) ফোন নম্বর ও একবারের কোড দিয়ে সাইন আপ করেন, পরিবারের সদস্য যোগ করেন, ডাক্তার খুঁজে বুক করেন বা তাৎক্ষণিক GP সারিতে ঢোকেন, পেমেন্ট করেন (এখন শুধু SSLCommerz-এর পরীক্ষামূলক sandbox), তারপর ভিডিও বা অডিও কলে পরামর্শ নেন। ডাক্তার আলাদা ডক্টর অ্যাপে বা ওয়েব কনসোলে কাজ করেন; একটি নীরব AI সহকারী নোটের খসড়া দেয়, কিন্তু কখনো প্রেসক্রিপশন দেয় না; ডাক্তার নিজে সই করেন। রোগী পান প্রেসক্রিপশন (PDF, QR সহ, ওষুধ খাওয়ার সময়ের ছবি সহ), ওষুধের রিমাইন্ডার, পরিবারের স্বাস্থ্য-ভল্ট, 7 দিনের কল রিপ্লে, সেবা (ল্যাব, ফার্মেসি, নার্সিং), Bionic সুবিধা, স্বাস্থ্য ভিডিও এবং একটি AI সহায়ক যা বিপদের লক্ষণ শুনলে আগে জরুরি সাহায্য দেখায়। অ্যাডমিন অংশে অপারেশন, ক্লিনিক্যাল নিয়ম, টাকা, কনটেন্ট ও রিপোর্ট চলে। <b>এখন সবকিছু শুধু পরীক্ষামূলক (test) ডেটায়</b>; আসল রোগী, আসল ডাক্তার, হোস্টিং ও আইনি কাজ এই পর্বের বাইরে।</p>
+
+<div class="kpis">
+  <div class="kpi"><b>174</b><span>কার্যকরী চাহিদা (FR), 16টি মডিউলে</span></div>
+  <div class="kpi"><b>315</b><span>Figma স্ক্রিন, 63টি ফ্লো</span></div>
+  <div class="kpi"><b>3 / 36</b><span>ওয়ার্ক প্যাকেজ সম্পন্ন ও main-এ</span></div>
+  <div class="kpi"><b>1,327</b><span>স্বয়ংক্রিয় টেস্ট পাস (CI)</span></div>
+</div>
+
+<h3>কোথায় দাঁড়িয়ে আছি (শতাংশে, সময় নয়)</h3>
+<table class="prog">
+<tr><th>অংশ</th><th>অগ্রগতি</th><th>অবস্থা ও প্রমাণ</th></tr>
+<tr><td>পরিকল্পনা: চাহিদা + উদ্দেশ্য</td><td class="nw"><span class="bar"><i style="width:100%"></i></span>100%</td><td><span class="chip done">সম্পন্ন</span> 05/12 গৃহীত; <code>requirements.md</code>, <code>intent.md</code>, commit <code>8094ab4</code></td></tr>
+<tr><td>ডিজাইন: spec + Figma</td><td class="nw"><span class="bar"><i style="width:100%"></i></span>100%</td><td><span class="chip done">সম্পন্ন</span> 06/12 গৃহীত; commit <code>fe87d07</code>, PR #1</td></tr>
+<tr><td>বিল্ড প্রস্তুতি</td><td class="nw"><span class="bar"><i style="width:100%"></i></span>100%</td><td><span class="chip done">সম্পন্ন</span> 09/12 গৃহীত; commit <code>11d5302</code>, PR #2</td></tr>
+<tr><td>বিল্ড ফেজ A: সার্ভার + সব ওয়েব অংশ (WP-01..WP-26)</td><td class="nw"><span class="bar"><i style="width:12%"></i></span>12%</td><td>3 / 26 সম্পন্ন (WP-01, WP-02, WP-03); <span class="chip next">পরবর্তী</span> WP-04</td></tr>
+<tr><td>বিল্ড ফেজ B: পেশেন্ট অ্যাপ (WP-27..WP-32)</td><td class="nw"><span class="bar"><i style="width:0%"></i></span>0%</td><td><span class="chip later">পরে</span> ফেজ A শেষ হলে</td></tr>
+<tr><td>বিল্ড ফেজ C: ডক্টর অ্যাপ + দুই অ্যাপ একসাথে (WP-33..WP-36)</td><td class="nw"><span class="bar"><i style="width:0%"></i></span>0%</td><td><span class="chip later">পরে</span> ফেজ B শেষ হলে</td></tr>
+<tr><td>মোট বিল্ড (36 WP)</td><td class="nw"><span class="bar"><i style="width:8%"></i></span>8%</td><td>3 / 36</td></tr>
+<tr><td>টেস্ট</td><td class="nw"><span class="bar"><i style="width:8%"></i></span>8%</td><td>প্রতিটি শেষ WP নতুন verifier-এর পরীক্ষায় পাস (3 / 3); ফেজ-শেষের end-to-end টেস্ট এখনো বাকি</td></tr>
+<tr><td>ডিপ্লয় (সার্ভারে তোলা)</td><td>প্রযোজ্য নয়</td><td>এই পর্বের বাইরে; টিম পরে হাতে করবে (intent, 05/12)</td></tr>
+<tr><td><b>সামগ্রিক</b></td><td class="nw"><span class="bar"><i style="width:40%"></i></span><b>প্রায় 40%</b></td><td class="small">ওজন (লিডের বিচার, 09/12-এর স্ট্যাটাস পাতার মতোই): পরিকল্পনা 10, ডিজাইন 20, প্রস্তুতি 5, বিল্ড 55, টেস্ট 10। 09/12-এ এটি ছিল 35%।</td></tr>
+</table>
+
+<h3>এরপর কী</h3>
+<ol>
+  <li><b>WP-04: ডাটাবেস স্কিমা অংশ 2</b> (কল, প্রেসক্রিপশন, ভল্ট, পেমেন্ট, নোটিফিকেশন)। প্রথমে <code>plan-WP-04.md</code> লেখা হবে, শুধু আপনার কথায়; তারপর আপনার "accept plan" পেলে কোড।</li>
+  <li>তারপর WP-05 (স্কিমা অংশ 3 + সব 196 সেটিং + নমুনা ডেটা), WP-06 (ওয়েব UI কিট), WP-07 (সাইন-ইন ও নিরাপত্তা)।</li>
+</ol>
+
+<div class="box owner"><span class="t">আপনাকে যা করতে হবে (বিস্তারিত অংশ 10-এ)</span>
+<ol style="margin:2px 0 0;">
+  <li>WP-04-এর পরিকল্পনা শুরু করতে বলুন, পড়ুন, তারপর "accept plan" লিখুন।</li>
+  <li>প্রতিটি WP-এর PR (Pull Request) GitHub-এ দেখে merge করা আপনার কাজ (স্থায়ী নিয়ম)।</li>
+  <li>WP-13-এর আগে: SSLCommerz sandbox অ্যাকাউন্ট (K1) এবং টোকেন-বইয়ের অ্যাকাউন্ট টাইপে হিসাবরক্ষকের মত (C-22)।</li>
+  <li>WP-27-এর আগে: Android SDK command-line tools ও লাইসেন্স গ্রহণ। WP-30-এর আগে: Firebase টেস্ট প্রজেক্ট, Mac ও পেইড Apple Developer অ্যাকাউন্ট।</li>
+</ol></div>
+</section>
+
+<!-- ===================== 2 HOW WE WORK ===================== -->
+<section id="s2" class="major">
+<h2>2. কীভাবে কাজ করি</h2>
+<p>এই প্রজেক্ট চলে একটি নির্দিষ্ট পদ্ধতিতে, যার নাম <b>SDLC</b> (Software Development Life Cycle, মানে সফটওয়্যার বানানোর ধাপে ধাপে জীবনচক্র)। আমাদের সংস্করণটি Anthropic-এর "AI-native SDLC" নির্দেশিকা থেকে নেওয়া এবং এক-দলের কাজের জন্য মানিয়ে নেওয়া। মূল কথা তিনটি:</p>
+<ul>
+  <li><b>প্রতিটি ধাপ একটি লিখিত রেকর্ড রাখে</b> (একটি ফাইল), যাতে পরে কেউ জিজ্ঞেস না করেও বুঝতে পারে কী ঠিক হয়েছিল।</li>
+  <li><b>এক ধাপ শেষ না হলে পরের ধাপ শুরু হয় না।</b> প্রতিটি ধাপের শেষে একটি <b>গেট</b> (দরজা) আছে, আর সেই দরজা খোলে শুধু আপনার লেখা একটি নির্দিষ্ট শব্দে, যেমন "accept spec"। চুপ থাকা মানে হ্যাঁ নয়।</li>
+  <li><b>প্রজেক্টের স্তর (tier) T2</b>: স্বাস্থ্য তথ্য, টাকা আর লগইন জড়িত, তাই সবচেয়ে কড়া স্তর।</li>
+</ul>
+
+<h3>ছয়টি ধাপ, এই প্রজেক্টে কবে পার হলো</h3>
+<table>
+<tr><th style="width:17%">ধাপ</th><th>কী হয়, সহজ কথায়</th><th style="width:18%">রেকর্ড ফাইল</th><th style="width:17%">গেট শব্দ</th><th style="width:15%">কবে পার হলো</th></tr>
+<tr><td>1a. চাহিদা বিশ্লেষণ</td><td>অ্যাপকে ঠিক কী কী করতে হবে, তার পূর্ণ তালিকা: ভূমিকা, ফিচার, ব্যবসার নিয়ম, কোন সিদ্ধান্ত নেওয়া হলো। এমনভাবে সম্পূর্ণ যাতে পরের কোনো ধাপ একে আবার খুলতে না হয়।</td><td><code>requirements.md</code></td><td>"accept requirements"</td><td><span class="chip done">05/12, 14:07</span></td></tr>
+<tr><td>1b. উদ্দেশ্য</td><td>সমস্যা কী, কাজ শেষ মানে কী, কী বাইরে থাকবে, ঝুঁকি কী। এক পাতার "কেন"।</td><td><code>intent.md</code></td><td>"accept intent"</td><td><span class="chip done">05/12, 14:47</span></td></tr>
+<tr><td>2. ডিজাইন</td><td>কীভাবে বানানো হবে: আর্কিটেকচার, ডাটাবেসের নকশা, নিরাপত্তা, API, প্রতিটি স্ক্রিন ও ফ্লো, AI-এর নিয়ম, সব সেটিং। সাথে Figma-তে প্রতিটি স্ক্রিনের ছবি।</td><td><code>spec.md</code> + <code>spec/</code></td><td>"accept spec"</td><td><span class="chip done">06/12, 14:25</span></td></tr>
+<tr><td>3a. বিল্ড প্রস্তুতি</td><td>প্রোডাক্টে একবারই: প্রযুক্তি ও সংস্করণ চূড়ান্ত, কাজ ভাগ (36টি ওয়ার্ক প্যাকেজ), স্তর (layer) ও শেয়ার করা অংশ ঠিক, কী কী এখনো নেই।</td><td><code>build-readiness.md</code></td><td>"accept build readiness"</td><td><span class="chip done">09/12, 12:47</span></td></tr>
+<tr><td>3. বিল্ড (প্রতি WP)</td><td>প্রতিটি ওয়ার্ক প্যাকেজ (WP) আগে একটি পরিকল্পনা পায়; আপনার অনুমোদনের পরই কোড। কাজ চলে আলাদা branch-এ, শেষে একটি PR।</td><td><code>plan-WP-NN.md</code></td><td>"accept plan" (প্রতিটি WP-এ আলাদা)</td><td>WP-01: <span class="chip done">09/12, 13:30</span><br>WP-02: <span class="chip done">12/12, প্রায় 15:00</span><br>WP-03: <span class="chip done">12/12, 20:43</span></td></tr>
+<tr><td>4. টেস্ট / যাচাই</td><td>সব টেস্ট ও চেক চালিয়ে ফল ফাইলে বসানো হয়; তারপর একটি <b>নতুন verifier</b> (আগের কথোপকথন না জানা আলাদা একটি AI পরীক্ষক) পরিকল্পনা ধরে নিজে চালিয়ে দেখে। সে কিছু ঠিক করে না, শুধু রিপোর্ট দেয়। "VERIFIED" না পাওয়া পর্যন্ত PR প্রস্তুত বলা হয় না।</td><td><code>verify-WP-NN.md</code></td><td>(verifier-এর "VERIFIED"; তারপর আপনার merge)</td><td>WP-01: 5 রাউন্ড<br>WP-02: 6 রাউন্ড<br>WP-03: 4 রাউন্ড</td></tr>
+<tr><td>5. ডিপ্লয়</td><td>সার্ভারে তোলা। আপনিই রিলিজ করেন। এই পর্বে হোস্টিং টিম পরে হাতে করবে।</td><td>(পরে)</td><td>আপনার রিলিজ</td><td><span class="chip later">এই পর্বের বাইরে</span></td></tr>
+<tr><td>6. রক্ষণাবেক্ষণ</td><td>চালু হওয়ার পর যা পাওয়া যায়, তা নতুন "উদ্দেশ্য" হয়ে আবার ধাপ 1 থেকে চলে।</td><td>(পরে)</td><td>নতুন intent</td><td><span class="chip later">পরে</span></td></tr>
+</table>
+
+<div class="box teach"><span class="t">কেন এভাবে কাজ করা হয় (ইন্টারভিউতে বলার মতো)</span>
+ভুল যত আগে ধরা পড়ে, ঠিক করা তত সস্তা। চাহিদা আর ডিজাইন লিখিত ও গৃহীত থাকলে কোড লেখার সময় "আসলে কী চাওয়া হয়েছিল" নিয়ে তর্ক হয় না। আর যে বানিয়েছে সে নিজের কাজ নিজে যাচাই করলে নিজের ধারণাগুলোই আবার সত্যি মনে হয়; তাই একজন নতুন, আলাদা পরীক্ষক রাখা হয়।</div>
+
+<h3>প্রতিটি WP-এর ভেতরের ছন্দ</h3>
+<ol>
+  <li><code>git pull</code> (অন্য সহকর্মীর পরিবর্তন আনা), তারপর নতুন branch <code>wp/NN-নাম</code>।</li>
+  <li><code>plan-WP-NN.md</code> লেখা: কী পাবেন, কোন ফাইল বদলাবে, কাজের ক্রম, ঝুঁকি, প্রমাণ কী হবে, ফেরত যাওয়ার (rollback) উপায়।</li>
+  <li>আপনার "accept plan" এর পর কোড। পরিকল্পনা থেকে কোনো বিচ্যুতি হলে তা সাথে সাথে পরিকল্পনার "Departures during the build" অংশে লেখা হয়।</li>
+  <li>বাগ পেলে আগে একটি <b>ফেল করা টেস্ট</b> commit করা হয় (প্রমাণ যে সমস্যাটা আসল), তারপর সমাধান, এবং টেস্ট ফাইল না বদলেই সেটা পাস করে। একে TDD বলে।</li>
+  <li><code>pwsh scripts/check.ps1</code>: এক কমান্ডে সব চেক (কোড স্টাইল, স্ট্যাটিক বিশ্লেষণ, সব টেস্ট, বিল্ড)। তারপর <code>verify-WP-NN.md</code>, verifier, PR। GitHub-এর CI একই চেক আবার চালায়।</li>
+  <li>আপনি PR দেখে merge করেন। commit-এ রিপোর নিজস্ব পরিচয় ব্যবহার হয়, কোনো AI লাইন থাকে না (রিপোর নিয়ম)।</li>
+</ol>
+
+<h3>কে কী করে</h3>
+<table>
+<tr><th>কে</th><th>ভূমিকা</th><th>উৎস</th></tr>
+<tr><td>আপনি</td><td>প্রোডাক্ট মালিক: প্রতিটি গেট শব্দ, প্রতিটি merge, ব্যবসার সিদ্ধান্ত</td><td>intent প্রশ্ন 3</td></tr>
+<tr><td>Dr. Chowdhury Md Moin</td><td>প্রতিষ্ঠাতা; ধারণা ও অনুমোদন আসে আপনার মাধ্যমে</td><td>intent প্রশ্ন 3</td></tr>
+<tr><td>Claude (AI)</td><td>সব ডিজাইন, কোড ও টেস্ট; প্রতিটি গেটে আপনার কথার অপেক্ষা</td><td>intent প্রশ্ন 3 (05/12 বদলানো উত্তর)</td></tr>
+<tr><td>Alhaz Mondal Hredhay</td><td>Flutter দিক থেকে পর্যালোচক ও শিক্ষক; GitHub-এ পূর্ণ অ্যাক্সেসসহ সহযোগী (05/12 আমন্ত্রিত)</td><td>intent প্রশ্ন 6</td></tr>
+<tr><td>Rahul Ornob</td><td>ডিজাইন পর্যালোচক</td><td>intent প্রশ্ন 3</td></tr>
+<tr><td>মেডিক্যাল লিড</td><td>এখন কেউ নির্ধারিত নেই (CR-02); নমুনা ডেটায় অ্যাডমিন এই ভূমিকা রাখে</td><td>CR-02</td></tr>
+</table>
+</section>
+
+<!-- ===================== 3 TIMELINE ===================== -->
+<section id="s3" class="major">
+<h2>3. টাইমলাইন: প্রথম দিন থেকে আজ</h2>
+<p class="small">সময় ঢাকার (UTC+6)। PR-এর merge সময় GitHub থেকে নেওয়া। 03/12 ও 04/12-এর কাজ SDLC চালুর আগের প্রস্তুতি পর্ব; সেই ফাইলগুলো প্রজেক্ট ফোল্ডারের মূল অংশে আছে।</p>
+<table class="tl">
+<tr><th style="width:12%">তারিখ</th><th>কী হলো</th><th style="width:30%">প্রমাণ</th></tr>
+<tr><td>03/12/2026</td><td>প্রথম দিন। আপনার অগোছালো নোট গুছিয়ে রাখা হলো। চারটি গবেষণা (R1 আইন ও নিয়ম, R2 প্রযুক্তি, R3 বাজার ও প্রতিযোগী, R4 স্থানীয় অবকাঠামো) এবং R5: BMDC টেলিমেডিসিন গাইডলাইন (জুলাই 2020, 41 পাতা) সরাসরি পড়ে অডিট। 54টি প্রশ্নের ফর্মে আপনি সব উত্তর দিলেন। লক করা সিদ্ধান্ত D1 ও D2 (অংশ 4)। প্রযুক্তি বাছাই: Flutter, Laravel + PostgreSQL, React, LiveKit। প্রোডাক্ট প্ল্যান PDF (10 পাতা), উপদেষ্টা প্রশ্নপত্র, 144টি ফিচারের তালিকা।</td><td><code>00-SOURCE-INPUT-2026-12-03.md</code>, <code>research/R1..R5</code>, <code>HEALTH-APP-QUESTIONS-2026-12-03.html</code>, <code>ANSWERS-2026-12-03.md</code>, <code>HEALTH-APP-PLAN-2026-12-03.pdf</code>, <code>HEALTH-APP-FEATURE-LIST-BN-2026-12-03.pdf</code></td></tr>
+<tr><td>04/12/2026</td><td>পূর্ণ অডিট: 61টি সমস্যা (1 গুরুতর, 26 উচ্চ, 29 মাঝারি, 5 নিম্ন)। উপদেষ্টা প্রশ্নপত্র v2 (71 প্রশ্ন) ও মেডিক্যাল লিড প্রশ্নপত্র (23 প্রশ্ন)। Figma ফাইল v0.1 শুরু। পূর্ণ প্রজেক্ট প্ল্যান (11 পাতা) ও ব্যাকলগ। কোডের আগের চেকলিস্ট (34 ধাপ)।</td><td><code>HEALTH-APP-AUDIT-2026-12-04.pdf</code>, <code>HEALTH-APP-PROJECT-PLAN-2026-12-04.pdf</code>, Figma <code>ZwupI8SFRsgTUa8nXdtSSp</code></td></tr>
+<tr><td>05/12/2026</td><td>নতুন দিক (আপনার কথা): "আগে সব ফিচার বানাও, টেস্ট করো, তারপর কোথায় ডিপ্লয় হবে সেটা ভাবব"। পরীক্ষামূলক ডেটায় সব ফিচার। এই PC-তে Flutter 3.50.2 ও Android Studio বসানো। <b>SDLC চালু।</b> চাহিদা লেখা ও <b>14:07-এ গৃহীত</b>; উদ্দেশ্য <b>14:47-এ গৃহীত</b>। প্রাইভেট GitHub রিপো তৈরি, প্রথম commit। CR-01 (iPhone-ও এখনই), CR-02 (মেডিক্যাল লিড এখন নেই)। ডিজাইন ধাপ শুরু, PR #1 খোলা।</td><td>commit <code>8094ab4</code> (05/12 14:48), <code>c772951</code>; <code>REQUIREMENTS-REVIEW-0001.html</code>, <code>INTENT-REVIEW-0001.html</code></td></tr>
+<tr><td>06/12/2026</td><td>spec পর্যালোচনা ফর্মে আপনার 14টি উত্তর (JQ-01..JQ-14), সেখান থেকে CR-03..CR-14। Figma-তে মোট 315টি স্ক্রিন ও 63টি ফ্লো। <b>spec গৃহীত 14:25।</b> বিল্ড প্রস্তুতির খসড়া।</td><td>commit <code>5677dc5</code>, <code>943cf9c</code>, <code>fe87d07</code>, <code>5b47976</code>; <code>SPEC-SUMMARY-0001.pdf</code></td></tr>
+<tr><td>09/12/2026</td><td>BIOS-এ CPU virtualization চালু (E1), WSL ও Docker প্রস্তুত (12:20)। সিদ্ধান্ত D-21: সার্ভার Docker-এর ভেতরে চলবে। <b>বিল্ড প্রস্তুতি গৃহীত 12:47।</b> <b>WP-01 পরিকল্পনা গৃহীত 13:30</b>, বানানো, verifier 5 রাউন্ডে VERIFIED। CR-15 (সাইট ম্যাপ ও বহুস্তর সাইডবার)। PR #1, #2, #3, #4 merge (আপনার নির্দেশে)। WP-02 পরিকল্পনার খসড়া।</td><td>commit <code>1d5c6a0</code>, <code>11d5302</code>, <code>ad7fa9b</code>, <code>89bf657</code>; CI রান <code>48266524287</code>; merge <code>c7f1a44</code>, <code>9c33ba4</code>, <code>69d553b</code>, <code>24e02a7</code> (GitHub সময় 18:30)</td></tr>
+<tr><td>12/12/2026</td><td><b>WP-02 পরিকল্পনা গৃহীত</b> (আপনার কথা: "resume the BioHealth work, accept plan, proceed"), বানানো, verifier 6 রাউন্ডে VERIFIED, PR #5। <b>WP-03 পরিকল্পনা গৃহীত 20:43</b>, বানানো, verifier 4 রাউন্ডে VERIFIED, PR #6।</td><td>commit <code>34257ba</code>, <code>a288f0d</code>, <code>5bdbec7</code>; CI <code>48977898175</code> (1,002 টেস্ট); commit <code>0ee833d</code>, <code>4271eaf</code>, <code>00ec6b8</code>; CI <code>49004846698</code> (1,327 টেস্ট)</td></tr>
+<tr><td>13/12/2026</td><td>আপনার কথায় ("merge pr 5 then start pr 6 then merge, go", একবারের ব্যতিক্রম): PR #5 merge, তারপর PR #6-এর লক্ষ্য main করে merge। main-এর CI সফল। <b>WP-01, WP-02, WP-03 এখন সব main-এ।</b></td><td>merge <code>a8ddc49</code> (09:33), <code>68928d2</code> (09:34); CI <code>49062168903</code>: 1,327 পাস, 19,542 assertion</td></tr>
+</table>
+
+<h3>সব PR এক নজরে</h3>
+<table class="tl">
+<tr><th>PR</th><th>কী ছিল</th><th>branch</th><th>খোলা</th><th>merge</th><th>merge commit</th></tr>
+<tr><td>#1</td><td>Spec 0001: ডিজাইন ধাপ (spec, Figma, পর্যালোচনা ফর্ম)</td><td><code>design/0001-spec</code></td><td>05/12</td><td>09/12</td><td><code>c7f1a44</code></td></tr>
+<tr><td>#2</td><td>বিল্ড প্রস্তুতি 0001 + WP-01 পরিকল্পনা</td><td><code>sdlc/0001-build-readiness</code></td><td>09/12</td><td>09/12</td><td><code>9c33ba4</code></td></tr>
+<tr><td>#3</td><td>WP-01: রিপো কঙ্কাল</td><td><code>wp/01-repo-skeleton</code></td><td>09/12</td><td>09/12</td><td><code>69d553b</code></td></tr>
+<tr><td>#4</td><td>CR-15: সাইট ম্যাপ ও বহুস্তর সাইডবার</td><td><code>sdlc/0001-cr-15-sitemap-sidebar</code></td><td>09/12</td><td>09/12</td><td><code>24e02a7</code></td></tr>
+<tr><td>#5</td><td>WP-02: কোর কিট</td><td><code>wp/02-core-kit</code></td><td>12/12</td><td>13/12</td><td><code>a8ddc49</code></td></tr>
+<tr><td>#6</td><td>WP-03: স্কিমা অংশ 1</td><td><code>wp/03-schema-part-1</code></td><td>12/12</td><td>13/12</td><td><code>68928d2</code></td></tr>
+</table>
+<p class="small">সব merge "merge commit" আকারে; branch-গুলো রাখা আছে। বর্তমানে কোনো খোলা PR নেই।</p>
+</section>
+
+<!-- ===================== 4 REQUIREMENTS ===================== -->
+<section id="s4" class="major">
+<h2>4. চাহিদা (requirements)</h2>
+<p>রেকর্ড: <code>sdlc/0001-health-app-build/requirements.md</code>। প্রথম খসড়ায় ছিল 157টি FR (Functional Requirement, মানে "সিস্টেম এই কাজটি করবে" ধরনের একেকটি চাহিদা)। আপনার পর্যালোচনার পর গ্রহণের সময় 165টি, পরের পরিবর্তনগুলোর (CR) পর এখন <b>174টি FR</b>। প্রতিটি FR-এর সাথে আছে অগ্রাধিকার (M = আবশ্যক, S = উচিত, C = সম্ভব হলে), উৎস আর একটি গ্রহণযোগ্যতার পরীক্ষা ("কীভাবে বুঝব কাজটা হয়েছে")।</p>
+
+<table>
+<tr><th>কী</th><th>সংখ্যা</th><th>অর্থ</th></tr>
+<tr><td>FR</td><td>174</td><td>কার্যকরী চাহিদা, 16টি মডিউলে</td></tr>
+<tr><td>BR</td><td>14</td><td>ব্যবসার নিয়ম (Business Rule)</td></tr>
+<tr><td>NFR</td><td>12</td><td>অ-কার্যকরী চাহিদা: নিরাপত্তা, গোপনীয়তা, গতি, ডিভাইস, ভাষা ইত্যাদি</td></tr>
+<tr><td>DR</td><td>25</td><td>চাহিদা পর্যায়ের সিদ্ধান্ত (DR-01..DR-25), সবগুলো 05/12-এ বন্ধ</td></tr>
+<tr><td>CR</td><td>15</td><td>গ্রহণের পরের পরিবর্তন অনুরোধ (Change Request), CR-01..CR-15</td></tr>
+<tr><td>ভূমিকা</td><td>15</td><td>রোগী থেকে অনুমোদক পর্যন্ত (নিচে)</td></tr>
+<tr><td>উৎস ফিচার</td><td>144 + 18</td><td>মূল ফিচার তালিকা F1..F144 এবং অডিট থেকে যোগ হওয়া A1..A18; স্ক্রিপ্ট <code>build/check_requirements_trace.py</code> দেখায় প্রতিটি অন্তত একটি FR-এ আছে, কোনো আইডি দুবার নেই</td></tr>
+</table>
+
+<h3>15টি ভূমিকা (role)</h3>
+<table>
+<tr><th>ভূমিকা</th><th>কে</th><th>কী করতে পারে</th></tr>
+<tr><td>রোগী (অ্যাকাউন্টধারী)</td><td>নিবন্ধিত প্রাপ্তবয়স্ক</td><td>নিজের ও পরিবারের প্রোফাইল, বুকিং, কল, ভল্ট, পেমেন্ট, AI সহায়ক, অভিযোগ, তথ্য-অধিকার</td></tr>
+<tr><td>পরিবারের প্রাপ্তবয়স্ক</td><td>পরিবার গ্রুপের প্রত্যেক প্রাপ্তবয়স্ক, নিজের লগইন</td><td>নিজের প্রোফাইল; পরিবারের নির্ভরশীলদের যৌথভাবে দেখাশোনা</td></tr>
+<tr><td>নির্ভরশীল প্রোফাইল</td><td>16 বছরের কম শিশু (বয়সটি সেটিং) বা সম্মত প্রাপ্তবয়স্ক</td><td>লগইন নেই; পরিবারের প্রাপ্তবয়স্করা হয়ে কাজ করেন</td></tr>
+<tr><td>কেয়ারগিভার</td><td>রোগীর সাথে যুক্ত নিবন্ধিত ব্যক্তি</td><td>রোগী যা ভাগ করতে দিয়েছেন সেই সীমায় রোগীর হয়ে কাজ</td></tr>
+<tr><td>ডাক্তার</td><td>নিবন্ধিত, BMDC নম্বর যাচাইকৃত, অনুমোদিত</td><td>নিজের সময়সূচি, সারি, পরামর্শ, প্রেসক্রিপশন, নিজের রোগীর ইতিহাস, টেমপ্লেট, আয়</td></tr>
+<tr><td>ডিউটি ডাক্তার</td><td>একটি শিফটের রোস্টারে থাকা ডাক্তার</td><td>তাৎক্ষণিক GP সারি, ডাক্তার-পর্যালোচিত চ্যাট, জরুরি মূল্যের সতর্কতা</td></tr>
+<tr><td>ডিউটি সুপারভাইজার</td><td>শিফটের সিনিয়র ডাক্তার</td><td>সারি তদারকি, পুনর্বণ্টন, ক্লিনিক্যাল ঘটনা লেখা</td></tr>
+<tr><td>হেলথ ওয়ার্কার</td><td>সহায়তাকৃত পরামর্শের কর্মী</td><td>রোগীর হয়ে বুক ও কলে যোগ, "সহায়তাকৃত" হিসেবে রেকর্ড</td></tr>
+<tr><td>পার্টনার ইউজার</td><td>ল্যাব, ফার্মেসি, নার্সিং, ক্লিনিকের কর্মী</td><td>শুধু নিজের পার্টনারকে পাঠানো অর্ডার দেখা ও হালনাগাদ</td></tr>
+<tr><td>অপারেশন্স</td><td>Azmion সাপোর্ট</td><td>অভিযোগ, সাপোর্ট চ্যাট, রেকর্ডিং অনুরোধ, ডাক্তার অনুমোদন (অনুমতি থাকলে)</td></tr>
+<tr><td>ফাইন্যান্স</td><td>Azmion ফাইন্যান্স</td><td>মিলিয়ে দেখা (reconciliation), রিফান্ড, ডাক্তারের পেমেন্ট, রিপোর্ট</td></tr>
+<tr><td>কনটেন্ট এডিটর</td><td>Azmion মার্কেটিং</td><td>ওয়েবসাইট CMS, ব্লগ, মেসেজ টেমপ্লেট; কখনো রোগীর তথ্য নয়</td></tr>
+<tr><td>মেডিক্যাল লিড</td><td>পরে নির্ধারিত হবেন (CR-02); এখন অ্যাডমিন</td><td>ওষুধের নিয়ম-ডেটা, বিপদ-লক্ষণ তালিকা, AI নিয়মের লেখা, মান পর্যালোচনা</td></tr>
+<tr><td>অ্যাডমিন (সুপার)</td><td>নির্ধারিত অ্যাডমিন</td><td>সব কিছু: ভূমিকা, সেটিং, AI সেটিং, ব্র্যান্ড</td></tr>
+<tr><td>অনুমোদক (শুধু পড়া)</td><td>ব্যবস্থাপনা</td><td>ড্যাশবোর্ড ও রিপোর্ট, শুধু পড়া</td></tr>
+</table>
+<p>নিয়ম: প্রতিটি কাজ ও প্রতিটি রেকর্ডে অনুমতি যাচাই হয় সার্ভারে (আইডি অনুমান করে অন্যের তথ্য দেখা যায় না)। ডাক্তার রোগীর রেকর্ড দেখেন শুধু সেই রোগীর সাথে পরামর্শ থাকলে, রোগী ভাগ করলে, বা কারণ লিখে জরুরি অ্যাক্সেস নিলে। মার্কেটিং কখনো স্বাস্থ্য তথ্য দেখে না।</p>
+
+<h3>16টি মডিউল ও প্রধান ফিচার</h3>
+<table>
+<tr><th style="width:23%">মডিউল</th><th style="width:7%">FR</th><th>প্রধান ফিচার</th></tr>
+<tr><td>M01 ভিত্তি ও নিরাপত্তা</td><td>15</td><td>এক ভূমিকা-অনুমতি মডেল, সব স্বাস্থ্য/টাকা/সম্মতি/ভূমিকা পরিবর্তনে অডিট লগ, এনক্রিপশন, দুই-ধাপ লগইন ডিফল্ট চালু, রেট লিমিট, ব্যাকআপ, FHIR আকারের রেকর্ড, ধরে রাখার মেয়াদ শেষে স্বয়ংক্রিয় মুছে ফেলা, নমুনা ডেটা মোড, প্রতারণার সংকেত, জরুরি অ্যাক্সেস, প্রতিটি ভূমিকার একটি টেস্ট লগইন</td></tr>
+<tr><td>M02 অ্যাকাউন্ট, পরিবার ও সম্মতি</td><td>18</td><td>ফোন + কোডে সাইন আপ, প্রোফাইল, নির্ভরশীল ও কেয়ারগিভার, শিশু নিয়ম (16), সাইন আপে সর্বোচ্চ দুই টিক, প্রতি পরামর্শে সম্মতি, বাংলা/ইংরেজি, গোপনীয়তা নিয়ন্ত্রণ, তথ্য-অধিকার, অ্যাপ লক, ডিভাইস তালিকা, নম্বর বদল, এক ফোনে একাধিক পারিবারিক অ্যাকাউন্ট, AI শোনা আলাদাভাবে প্রত্যাহার</td></tr>
+<tr><td>M03 ডাক্তার ও সময়সূচি</td><td>8</td><td>BMDC নম্বরসহ নিবন্ধন, চেকলিস্টে অনুমোদন, সনদের মেয়াদ সতর্কতা, সাপ্তাহিক সময়সূচি, ডিউটি রোস্টার, বিভাগ ও বিশেষত্ব, প্রোফাইলে BMDC 7.2-এর তথ্য</td></tr>
+<tr><td>M04 খোঁজা ও বুকিং</td><td>14</td><td>খোঁজ ও ফিল্টার (সবচেয়ে আগে খালি আগে), কোনো স্লট দুবার বুক নয়, তাৎক্ষণিক GP সারি, সৎ প্রাপ্যতা, পুনর্নির্ধারণ/বাতিল, রিমাইন্ডার, আগাম উপসর্গ ফর্ম, বাংলা ভয়েস নোট, রেফারেল, বিপদ-লক্ষণ যাচাই আগে, না-আসার নিয়ম, সহায়তাকৃত পরামর্শ</td></tr>
+<tr><td>M05 কল</td><td>12</td><td>ভিডিও ও অডিও কল (LiveKit, নিজস্ব সার্ভার), দুর্বল নেটে অডিওতে নামা, পুনঃসংযোগ, বন্ধ অ্যাপেও রিং, কলের মধ্যে ডকুমেন্ট ও চ্যাট, শুধু নিবন্ধিত আমন্ত্রিত, পূর্ণ কল রেকর্ডিং, কলের মান মাপা, ডাক্তারের চেকলিস্ট, AI নির্দেশক সুইচ</td></tr>
+<tr><td>M06 প্রেসক্রিপশন</td><td>14</td><td>ডায়াগনসিস ছাড়া সই নয়, ওষুধের নাম বড় হাতের অক্ষরে, তালিকা O/A/B নিয়ম, ওষুধ খোঁজা, মিথস্ক্রিয়া/অ্যালার্জি সতর্কতা, সেশন থেকে সই + QR যাচাই, সংশোধন/বাতিল কারণসহ, ল্যাব অর্ডার, রিমাইন্ডার, ফলো-আপ, যেকোনো ফার্মেসি, হালকা A4 ও সময়ের ছবি (pictogram)</td></tr>
+<tr><td>M07 স্বাস্থ্য-ভল্ট</td><td>9</td><td>বড় ফাইল আগে ছোট করে প্রিভিউ, তারপর আপলোড; ব্যক্তি অনুযায়ী ভল্ট; টাইমলাইন; সময়-সীমিত শেয়ার; অফলাইন; OCR; মানের গ্রাফ; ওয়েলনেস লগ; বিপজ্জনক মানে সতর্কতা</td></tr>
+<tr><td>M08 পেমেন্ট (sandbox)</td><td>12</td><td>SSLCommerz sandbox, দুই টাকার মডেল (সেটিং), স্বয়ংক্রিয় রিফান্ড, ওয়ালেট, রসিদ, মিলিয়ে দেখা, ডাক্তার পেআউট, পূর্ণ টাকায় লেজার, ন্যূনতম উত্তোলন, ফি পার্থক্য ও বকেয়া, রিওয়ার্ড টোকেন</td></tr>
+<tr><td>M09 নোটিফিকেশন, আস্থা ও সাপোর্ট</td><td>8</td><td>পুশ, নোটিফিকেশন কেন্দ্র, টেমপ্লেট, অভিযোগ (BMDC 7.5), সাপোর্ট চ্যাট, অ্যাডমিন-অনুমোদিত রিভিউ, জরুরি হেল্পলাইন, উপজেলাভিত্তিক নিকটতম হাসপাতাল</td></tr>
+<tr><td>M10 ডক্টর পোর্টাল</td><td>9</td><td>সারি, রোগীর ইতিহাস, কল-পরবর্তী কাজের জায়গা, টেমপ্লেট, আয়, পারফরম্যান্স, চ্যাট ইনবক্স, ফোন ব্রাউজারে কাজ, জরুরি বাতিল/হস্তান্তর/পুনর্নির্ধারণ</td></tr>
+<tr><td>M11 অ্যাডমিন ও সেটিং</td><td>10</td><td>ড্যাশবোর্ড, কোড ছাড়া সব সেটিং, নিয়ম-ডেটার সংস্করণ, কভারেজ এলাকা, রেকর্ডিং অনুরোধ, মান পর্যালোচনা, CMS, রিপোর্ট ও এক্সপোর্ট, সেটিং থেকে ব্র্যান্ড, ক্লিনিক্যাল ঘটনা লগ</td></tr>
+<tr><td>M12 দুই AI</td><td>15</td><td>ডাক্তারের জন্য: আগাম সারাংশ, নীরব শোনা ও ট্রান্সক্রিপ্ট, কলের মধ্যে ইঙ্গিত (সুইচ), SOAP নোট ও প্রেসক্রিপশনের খসড়া, বাংলা কেয়ার প্ল্যান, আস্থা ও উৎস লাইন, পরিবর্তনের হিসাব, বদলযোগ্য AI বিক্রেতা। রোগীর জন্য: সাধারণ স্বাস্থ্য তথ্য, সঠিক ধরনের ডাক্তার খোঁজা, রিপোর্টের মান পড়ে শোনানো (সুইচ, ডিফল্ট বন্ধ), নিজের ওষুধের সাধারণ ব্যাখ্যা, তিন স্তরে ভাগ (স্বাভাবিক/স্বাভাবিকের বেশি/বিপদ), এক ট্যাপে ডিউটি ডাক্তারকে পাঠানো</td></tr>
+<tr><td>M13 সেবা (নমুনা পার্টনার)</td><td>10</td><td>বাড়িতে ল্যাবের নমুনা সংগ্রহ, রিপোর্ট ভল্টে, সম্মতিতে ওষুধ অর্ডার, নার্সিং, ক্লিনিক তালিকা, প্যাকেজ, পরিবার ও কর্পোরেট প্ল্যান, ক্লেইম, পার্টনার ব্যবস্থাপনা</td></tr>
+<tr><td>M14 Bionic সুবিধা</td><td>6</td><td>ফোন দিয়ে নমুনা শপ-গ্রাহকের সাথে সংযোগ, সুবিধার স্তর, এক দিকে তথ্য (স্বাস্থ্য তথ্য কখনো শপে যায় না), কুপন, আমন্ত্রণ পুরস্কার, গ্রাহকের ধরন ও টোকেন</td></tr>
+<tr><td>M15 ওয়েবসাইট ও অ্যাপ</td><td>8</td><td>পাবলিক ওয়েবসাইট (বিজ্ঞাপন পিক্সেল নেই), ব্লগ, খসড়া চিহ্নসহ আইনি পাতা, ওয়েবে বুকিং ও কল, Android ও iPhone-এ পেশেন্ট অ্যাপ, কম-ডেটা মোড, সহজ ব্যবহার, আলাদা ডক্টর অ্যাপ</td></tr>
+<tr><td>M16 স্বাস্থ্য ভিডিও (CR-11)</td><td>6</td><td>বিষয় ও ভাষা অনুযায়ী ভিডিও, ডাক্তার ও অ্যাডমিনের প্রকাশ, ডাক্তারের ভিডিও অ্যাডমিন অনুমোদনের পর, প্রকাশকের নাম ও "সাধারণ তথ্য, ব্যক্তিগত পরামর্শ নয়" লাইন, রিপোর্ট করা, নিজস্ব স্টোরেজ</td></tr>
+</table>
+
+<h3>14টি ব্যবসার নিয়ম (BR)</h3>
+<table>
+<tr><th style="width:8%">আইডি</th><th>নিয়ম</th><th style="width:22%">স্থির নাকি সেটিং</th></tr>
+<tr><td>BR-01</td><td>AI শোনার সম্মতি শুধু রেজিস্ট্রেশনে; কলে আলাদা AI প্রশ্ন নেই (পরামর্শের সম্মতি আলাদা)</td><td>স্থির</td></tr>
+<tr><td>BR-02</td><td>AI নিজে প্রেসক্রিপশন বা ব্যক্তিগত পরামর্শ দেয় না; রোগী-নির্দিষ্ট বিষয় ডাক্তারের কাছে যায়, ডাক্তার নিজের নামে উত্তর দেন</td><td>সুইচ (কোম্পানির সিদ্ধান্ত)</td></tr>
+<tr><td>BR-03</td><td>বুক করা যাবে শুধু নিবন্ধিত, অনুমোদিত, মেয়াদের মধ্যে থাকা ডাক্তারকে</td><td>স্থির</td></tr>
+<tr><td>BR-04</td><td>প্রেসক্রিপশনে ডায়াগনসিস লাগবে; ওষুধের নাম বড় হাতের অক্ষরে; তালিকার নিয়ম নিয়ম-ডেটা থেকে</td><td>নিয়ম-ডেটা</td></tr>
+<tr><td>BR-05</td><td>রোগী যেকোনো ফার্মেসি নিতে পারেন; পাঠানোর আগে সম্মতি</td><td>স্থির</td></tr>
+<tr><td>BR-06</td><td>নির্দিষ্ট বয়সের (ডিফল্ট 16) কম হলে শুধু পরিচিত প্রাপ্তবয়স্কের সাথে</td><td>স্থির নিয়ম, বয়স সেটিং</td></tr>
+<tr><td>BR-07</td><td>রেকর্ডিং 5 বছর রেখে স্বয়ংক্রিয় মুছে ফেলা; রোগীর রিপ্লে 7 দিন; পুরনো হলে হাতে অনুরোধ</td><td>সেটিং</td></tr>
+<tr><td>BR-08</td><td>প্রতিটি দাম, ফি, প্ল্যাটফর্মের শতাংশ, রিফান্ড ও না-আসার নিয়ম, সুবিধা, কুপন সেটিং</td><td>সেটিং</td></tr>
+<tr><td>BR-09</td><td>স্বাস্থ্য তথ্য কখনো মার্কেটিংয়ে নয়; অ্যাপ বা রোগীর পাতায় বিজ্ঞাপন পিক্সেল নেই</td><td>স্থির</td></tr>
+<tr><td>BR-10</td><td>বিপদ-লক্ষণে সবসময় আগে জরুরি সাহায্য</td><td>তালিকা মেডিক্যাল লিডের ডেটা</td></tr>
+<tr><td>BR-11</td><td>সব টাকা পূর্ণ টাকায় পূর্ণসংখ্যা (পয়সা নেই), এক নিয়মে অর্ধেক হলে উপরে (half up), লেজারসহ</td><td>স্থির</td></tr>
+<tr><td>BR-12</td><td>তারিখ DD/MM/YYYY, সময় এশিয়া/ঢাকা, অঙ্ক ডিফল্ট ল্যাটিন</td><td>সেটিং (অঙ্ক)</td></tr>
+<tr><td>BR-13</td><td>সই করা প্রেসক্রিপশন কখনো এডিট নয়, শুধু কারণসহ সংশোধন বা বাতিল</td><td>স্থির</td></tr>
+<tr><td>BR-14</td><td>সেবা শুধু কভারেজ এলাকায় (বাংলাদেশের মধ্যে)</td><td>সেটিং (এলাকা)</td></tr>
+</table>
+
+<h3>লক করা ও বন্ধ সিদ্ধান্ত</h3>
+<ul>
+  <li><b>D1 (03/12, উচ্চ কর্তৃপক্ষের আদেশ):</b> AI নীরবে শোনে; রোগীর সম্মতি শুধু রেজিস্ট্রেশনের শর্তে। কলের মধ্যে নির্দেশক একটি সুইচ হিসেবে বানানো, ডিফল্ট বন্ধ।</li>
+  <li><b>D2 (03/12):</b> রোগীর চ্যাটবট দুই স্তরে: তথ্য ও দিক-নির্দেশনা, এবং ডাক্তারের পেছনের পর্যালোচনা। বিন্যাস: স্বাভাবিক হলে AI উত্তর দেয় (AI লেবেলসহ); স্বাভাবিকের বেশি হলে উত্তর + ডাক্তার দেখানোর নোট + এক ট্যাপে ডিউটি ডাক্তারকে পাঠানো; বিপদ-লক্ষণে আগে সতর্কতা ও ডাক্তারের সাথে সংযোগ। প্রতিটি AI ক্ষমতার নিজস্ব সুইচ।</li>
+  <li><b>প্রযুক্তি (03/12, আপনার J1/J2):</b> Flutter অ্যাপ, Laravel + PostgreSQL, React (Inertia দিয়ে Laravel-এর ভেতরে), LiveKit নিজস্ব সার্ভারে, ছোট Python AI সার্ভিস।</li>
+  <li><b>K2 নিয়ম:</b> লাইসেন্স, আইন, দাম, সংখ্যা কোম্পানির কাজ; প্রতিটি ব্যবসার মান একটি অ্যাডমিন সেটিং।</li>
+  <li><b>DR-01..DR-25:</b> সব 05/12-এ বন্ধ। উল্লেখযোগ্য: পরিবার = প্রোফাইল ও যুক্ত অ্যাকাউন্ট দুটোই (DR-01); সাইন আপে সর্বোচ্চ দুই টিক (DR-02); লিংকে অতিথি নয় (DR-03); শিশু 16-এর নিচে (DR-05); পূর্ণ কল রেকর্ড, অডিও + ভিডিও (DR-08); ডাক্তারের লগইন সেশন থেকে সই, PIN নয় (DR-11); আলাদা ডক্টর অ্যাপ (DR-16); রেটিং মডারেশনসহ, সুইচ বন্ধ (DR-17); কল প্রযুক্তি LiveKit (DR-20); নাম "BioHealth" একটি সেটিং (DR-21); রোগীর অংশ বাংলা আগে, ডাক্তার ও অ্যাডমিন ইংরেজি আগে (DR-22); Android 10+ ও 3 GB RAM (DR-24)।</li>
+</ul>
+
+<h3>পরিবর্তন অনুরোধ (CR)</h3>
+<table>
+<tr><th style="width:8%">CR</th><th style="width:10%">তারিখ</th><th>পরিবর্তন</th><th style="width:12%">অবস্থা</th></tr>
+<tr><td>CR-01</td><td>05/12</td><td>দুই অ্যাপেরই iPhone সংস্করণ এখনই (Mac ও iPhone আছে)</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-02</td><td>05/12</td><td>এখন কোনো নির্দিষ্ট মেডিক্যাল লিড নেই; ভূমিকাটি থাকবে, অ্যাডমিন রাখবে</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-03</td><td>06/12</td><td>ডক্টর অ্যাপেও পেশেন্ট অ্যাপের মতো অ্যাপ লক (PIN বা বায়োমেট্রিক)</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-04</td><td>06/12</td><td>আমন্ত্রণ পুরস্কার শুধু বন্ধুর প্রথম পেইড কেনাকাটার পর</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-05</td><td>06/12</td><td>দুই-ধাপ লগইন বন্ধ করতে পারবেন শুধু রোগী, পরিবারের প্রাপ্তবয়স্ক, ডাক্তার ও ডিউটি ডাক্তার</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-06</td><td>06/12</td><td>ওষুধ-ব্যাখ্যাকারী টেস্ট বিল্ডে চালু, আপনার D4-এর সীমায় (ডোজ বদল কখনো নয়)</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-07</td><td>06/12</td><td>রোগী শুধু AI শোনা প্রত্যাহার করেও সেবা চালিয়ে যেতে পারবেন; D1 অপরিবর্তিত</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-08</td><td>06/12</td><td>অন্য ডাক্তারে হস্তান্তর: কম ফি হলে পার্থক্য ওয়ালেটে; বেশি ফি হলে রোগী দেবেন (আগে ওয়ালেট, তারপর এখন পেমেন্ট, নইলে পরের বুকিংয়ে বকেয়া)</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-09</td><td>06/12</td><td>পুরো সেবায় রিওয়ার্ড টোকেন: ডিফল্ট 120 টোকেন = 1 টাকা, আয়ের নিয়ম, ব্যবহারভিত্তিক ছাড়ের স্তর; রিডিমে নিচে পূর্ণ টাকায় গোল</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-10</td><td>06/12</td><td>সব বিশেষত্বে ভিডিও রেকর্ডিং ডিফল্ট; অ্যাডমিন যেকোনো ধরনের জন্য বদলাতে পারবেন</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-11</td><td>06/12</td><td>নতুন মডিউল স্বাস্থ্য ভিডিও (M16, FR-EDU-01..06)</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-12</td><td>06/12</td><td>ব্র্যান্ড পুরোপুরি সেটিং থেকে; বাংলা নাম না দেওয়া পর্যন্ত বাংলা স্ক্রিনেও "BioHealth"</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-13</td><td>06/12</td><td>বিল্ডের ক্রম: আগে ওয়েবসাইট, তারপর পেশেন্ট অ্যাপ, তারপর ডক্টর অ্যাপ</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-14</td><td>06/12</td><td>প্রতিটি ওষুধের লাইনের নিচে সময়ের ছবি (ওষুধ, ঘড়ি, খাবার), সাদা-কালো প্রিন্টে পরিষ্কার</td><td><span class="chip done">গৃহীত</span></td></tr>
+<tr><td>CR-15</td><td>09/12</td><td>Figma-তে নতুন পাতা "11 Site Map" এবং ওয়েবের কাজের অংশে (অ্যাডমিন, ডক্টর কনসোল, রোগীর ওয়েব) 3 স্তরের ভাঁজযোগ্য সাইডবার; কোডে WP-06-এ</td><td><span class="chip done">গৃহীত</span> (PR #4)</td></tr>
+</table>
+<p class="small">বিল্ডের সময় পাওয়া আরও কিছু spec সংশোধন (যেমন <code>lang.number_grouping</code> সেটিং, <code>roles.code</code>) একটি তালিকায় রাখা আছে; এগুলো পরের গেটে আপনার সম্মতির জন্য উঠবে (অংশ 8 ও 10)।</p>
+</section>
+
+<!-- ===================== 5 DESIGN ===================== -->
+<section id="s5" class="major">
+<h2>5. ডিজাইন (spec ও Figma)</h2>
+<p>রেকর্ড: <code>spec.md</code> (মূল ফাইল) এবং <code>spec/</code> ফোল্ডারের 9টি অংশ। 06/12/2026, 14:25-এ "accept spec" দিয়ে গৃহীত (commit <code>fe87d07</code>)। ডিজাইনের সময় একটি আলাদা "রেড টিম" (আক্রমণকারীর চোখে খুঁত খোঁজা পরীক্ষক) 3 রাউন্ডে 42টি সমস্যা (RT-01..RT-42) পেয়েছিল, প্রতিটির সমাধান <code>spec/RED-TEAM-0001.md</code>-এ।</p>
+
+<table>
+<tr><th>অংশ</th><th>ফাইল</th><th>কী ঠিক করে</th><th>আকার</th></tr>
+<tr><td>আর্কিটেকচার</td><td><code>spec/01-architecture.md</code></td><td>অ্যাপ, স্তর, মডিউল, রিপোর বিন্যাস, কল ও AI পাইপলাইন, কিউ, স্টোরেজ</td><td>16 মডিউল</td></tr>
+<tr><td>ডেটা মডেল</td><td><code>spec/02-data-model.md</code></td><td>প্রতিটি টেবিল, কী, নিয়ম, ইনডেক্স, লেজার, অডিট চেইন, ধরে রাখা, বৃদ্ধির পথ</td><td>177 টেবিল</td></tr>
+<tr><td>অনুমতি ও নিরাপত্তা</td><td><code>spec/03-permissions-security.md</code></td><td>15 ভূমিকা x কাজের ছক, সাইন-ইন, সম্মতি, জরুরি অ্যাক্সেস, হুমকি মডেল</td><td>22 উদ্বেগ (C-01..C-22)</td></tr>
+<tr><td>ফ্লো</td><td><code>spec/04-flows.md</code></td><td>প্রতিটি ফিচারের ধাপে ধাপে প্রবাহ, ভুলের পথসহ</td><td>63 ফ্লো (FL-01..FL-63)</td></tr>
+<tr><td>API</td><td><code>spec/05-api.md</code></td><td>প্রতিটি endpoint: পথ, কে ডাকতে পারে, ইনপুট, আউটপুট, ভুল, রেট লিমিট</td><td>405 endpoint</td></tr>
+<tr><td>স্ক্রিন</td><td><code>spec/06-screens.md</code></td><td>প্রতিটি স্ক্রিন: আইডি, FR, উদ্দেশ্য, কাজ, অবস্থা</td><td>315 স্ক্রিন</td></tr>
+<tr><td>AI</td><td><code>spec/07-ai.md</code></td><td>দুই AI-এর সুইচ, ইনপুট, আউটপুট, নিরাপত্তা নিয়ম; আগে নকল (fake) AI</td><td>2 AI</td></tr>
+<tr><td>সেটিং ও নিয়ম</td><td><code>spec/08-settings-rules.md</code></td><td>প্রতিটি ব্যবসার মান অ্যাডমিন সেটিং, ডিফল্টসহ</td><td>196 সেটিং</td></tr>
+<tr><td>উদ্বেগ</td><td><code>spec/09-concerns.md</code></td><td>আপনার 14 সিদ্ধান্ত (JQ), উপদেষ্টার প্রশ্ন, বিল্ড উদ্বেগ, গৃহীত ঝুঁকি, অনুমান AS-01..AS-08</td><td>5 অংশ</td></tr>
+</table>
+<p>ট্রেস চেক (<code>build/build_spec_trace.py</code>): 174টি FR-এর প্রতিটি অন্তত একটি spec অংশে, API-তে ও ডেটা মডেলে আছে; 171টির স্ক্রিন আছে, বাকি 3টি স্বভাবতই শুধু সার্ভারের (এনক্রিপশন, OpenAPI, ডেটা সরানো)।</p>
+
+<h3>Figma ফাইল</h3>
+<p>ফাইল <code>ZwupI8SFRsgTUa8nXdtSSp</code> (https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp)। স্ক্রিন সংখ্যা: পেশেন্ট অ্যাপ PA 109, ডক্টর অ্যাপ DA 59, ওয়েবসাইট WB 32, ডক্টর কনসোল DC 34, অ্যাডমিন AD 75, ডকুমেন্ট DOC 6 = 315। 06/12-এ স্ক্রিপ্টে গোনা: 315/315 স্ক্রিন, 63/63 ফ্লো; সব টাকা "500৳" আকারে (আগে অঙ্ক, তারপর চিহ্ন, ফাঁকা নয়; আপনার নিয়ম 06/12); কোনো বাংলা অঙ্ক নেই।</p>
+<table class="cmp">
+<tr><th>পাতা</th><th>node</th><th>কী আছে</th></tr>
+<tr><td>00 Cover</td><td><code>0:1</code></td><td>কভার, প্রতিটি পাতার লিংকসহ গাইড, ছবির ক্রেডিট (Unsplash / Pexels)</td></tr>
+<tr><td>01 Case Study</td><td><code>76:54177</code></td><td>প্রকাশযোগ্য কেস স্টাডি, 12 অংশ; কোনো বানানো সংখ্যা বা উক্তি নেই (প্রকাশ আপনার কথার অপেক্ষায়)</td></tr>
+<tr><td>02 Brand &amp; Logo</td><td><code>32:2</code></td><td>নিজস্ব লোগো, বাংলা ও ইংরেজি নাম-লেখা, অ্যাপ আইকন, রং, CR-12 নোট</td></tr>
+<tr><td>03 Design System</td><td><code>1:2</code></td><td>v0.3: Light ও Night মোড, 64 কম্পোনেন্ট সেট (336 রূপ), Rx timing <code>109:2442</code>, স্বাস্থ্য ভিডিও <code>115:20111</code>, বহুস্তর সাইডবার <code>163:3225</code></td></tr>
+<tr><td>04 Patient App</td><td><code>1:3</code></td><td>PA-01..PA-109, প্রোটোটাইপ "Patient main journey"</td></tr>
+<tr><td>05 Doctor App</td><td><code>65:2</code></td><td>DA-01..DA-59, Night মোড, দুটি প্রোটোটাইপ</td></tr>
+<tr><td>06 Website</td><td><code>65:5049</code></td><td>WB-01..WB-32 (1440 চওড়া + 4টি 390-এ)</td></tr>
+<tr><td>07 Doctor Console</td><td><code>65:5050</code></td><td>DC-01..DC-34</td></tr>
+<tr><td>08 Admin</td><td><code>65:3788</code></td><td>AD-01..AD-75, প্রতিটি কর্মী-ভূমিকা</td></tr>
+<tr><td>09 Documents</td><td><code>74:53996</code></td><td>A4 প্রেসক্রিপশন (পূর্ণ, ন্যূনতম, সংশোধিত, বাতিল), রসিদ, ইনভয়েস, ডেটা এক্সপোর্ট, QR যাচাই, পেআউট স্টেটমেন্ট</td></tr>
+<tr><td>10 Feature Flows</td><td><code>76:54167</code></td><td>FL-01..FL-63, প্রতিটি ধাপ ও ভুলের পথ, 442টি আসল স্ক্রিনের ছোট ছবি</td></tr>
+<tr><td>11 Site Map (CR-15)</td><td><code>164:16</code></td><td>প্রতিটি এলাকার কার্ড, নিচে প্রতিটি স্ক্রিনের গাছ (315/315 আইডি)</td></tr>
+</table>
+
+<h3>মূল ডিজাইন সিদ্ধান্ত</h3>
+<ul>
+  <li><b>আইডি:</b> UUIDv7 (সময়-ক্রমিক, অনুমান করা যায় না এমন আইডি) সব জায়গায়।</li>
+  <li><b>টাকা:</b> পূর্ণ টাকায় পূর্ণসংখ্যা, স্ক্রিনে "500৳", এক জায়গায় রাউন্ডিং, ডাবল-এন্ট্রি লেজার; রিফান্ড মানে নতুন এন্ট্রি, পুরনোটা মোছা নয়।</li>
+  <li><b>অডিট:</b> শুধু যোগ করা যায় এমন লগ, প্রতিটি সারির হ্যাশ ও প্রতিদিন একটি সিল। সম্মতি: উদ্দেশ্য অনুযায়ী সংস্করণসহ রেকর্ড।</li>
+  <li><b>সাইন-ইন:</b> পাসওয়ার্ড নেই। রোগী: ফোন কোড, তারপর PIN বা বায়োমেট্রিক। কর্মী: ফোন কোড, তারপর অথেনটিকেটর বা PIN। নতুন ডিভাইসে সবসময় PIN (JQ-02)।</li>
+  <li><b>তাৎক্ষণিক সারি:</b> সার্ভার প্রতিটি অপেক্ষমাণ রোগীকে একবারে একজন খালি ডিউটি ডাক্তারকে দেয়; সর্বোচ্চ অপেক্ষার পর স্বয়ংক্রিয় রিফান্ড।</li>
+  <li><b>পেআউট:</b> একটাই পথ: ডাক্তার উত্তোলনের অনুরোধ করেন, ফাইন্যান্স একটি ব্যাচে দেয়।</li>
+  <li><b>জরুরি অ্যাক্সেস:</b> ডিউটি ডাক্তার বা সুপারভাইজার, নিজের শিফটের কেস, 30 মিনিট, অ্যাডমিনকে সতর্কতা, 1 দিনের মধ্যে পর্যালোচনা।</li>
+  <li><b>মুছে ফেলা:</b> ক্লিনিক্যাল ও প্রোফাইল তথ্য মোছা বা পরিচয়হীন করা; আইন যা রাখতে বলে (টাকা, সম্মতি) তা একটি "tombstone" আইডির নিচে থাকে।</li>
+  <li><b>নমুনা ডেটা:</b> শুধু <code>sample:seed</code> ও <code>sample:reset</code> কমান্ড, নমুনা মোডের বাইরে চলে না।</li>
+  <li><b>ভাষা:</b> রোগীর অ্যাপ ও ওয়েবসাইট বাংলা আগে; ডাক্তার ও অ্যাডমিন ইংরেজি আগে; ওষুধের নাম ইংরেজি বড় অক্ষরে; উপদেশ বাংলায়; ল্যাটিন অঙ্ক।</li>
+</ul>
+
+<h3>পর্যালোচনা ফর্ম ও সারাংশ</h3>
+<table class="cmp">
+<tr><th>ফাইল</th><th>কী ছিল</th><th>ফল</th></tr>
+<tr><td><code>HEALTH-APP-QUESTIONS-2026-12-03.html</code></td><td>54 প্রশ্ন, প্রতিটিতে "কেন জরুরি" ও সুপারিশ</td><td>03/12 সব উত্তর</td></tr>
+<tr><td><code>REQUIREMENTS-REVIEW-0001.html</code></td><td>চাহিদা পর্যালোচনা</td><td>05/12 14:07 "Accept with the changes I wrote"</td></tr>
+<tr><td><code>INTENT-REVIEW-0001.html</code></td><td>উদ্দেশ্য ও 7টি খোলা প্রশ্ন</td><td>05/12 14:47 পরিবর্তনসহ গৃহীত</td></tr>
+<tr><td><code>SPEC-REVIEW-0001.html</code></td><td>JQ-01..JQ-14</td><td>06/12 11:11 সংরক্ষিত; 9টি সুপারিশ নেওয়া, 5টি বদলানো (CR হলো)</td></tr>
+<tr><td><code>SPEC-SUMMARY-0001.pdf</code></td><td>5 পাতার সারাংশ, প্রথম পাতা বাংলা</td><td>06/12 পুনর্নির্মিত</td></tr>
+<tr><td><code>STATUS-AND-NEXT-2026-12-09.html</code>, <code>ANSWERS-TECH-TOOLS-2026-12-09.html</code></td><td>অবস্থা, প্রযুক্তির কারণ, যা নেই তার তালিকা</td><td>09/12</td></tr>
+</table>
+<p style="font-size:9pt;line-height:1.45;"><b>অনুমান AS-01..AS-08</b> (spec/09 অংশ E, spec-এর সাথে গৃহীত, আপনি বদলালে প্রতিটি একটি CR হবে): কেয়ারগিভার ও সুপারভাইজার দুই-ধাপ বন্ধ করতে পারবেন না (AS-01); হস্তান্তরে ফি পার্থক্য = তালিকার ফির পার্থক্য, ওয়ালেট ক্রেডিট কখনো দেওয়া টাকার বেশি নয় (AS-02); লয়্যালটি স্তর প্রতি পেমেন্টকারী অ্যাকাউন্টে (AS-03); সুবিধা ও লয়্যালটির ছাড় একসাথে নয়, ভালোটা (AS-04); টোকেনের নতুন মান সব খোলা টোকেনে সাথে সাথে (AS-05); স্বাস্থ্য ভিডিও শুধু সাইন-ইন রোগীদের, মন্তব্য নেই (AS-06); শোয়ার আগের ডোজ রিমাইন্ডার 22:00-এ (AS-07); মিনিট শুধু "খাবারের আগে" ও "খাবারের পরে"-র সাথে (AS-08)।</p>
+</section>
+
+<!-- ===================== 6 BUILD READINESS ===================== -->
+<section id="s6" class="major">
+<h2>6. বিল্ড প্রস্তুতি</h2>
+<p>রেকর্ড: <code>build-readiness.md</code> এবং সংস্করণের পূর্ণ তালিকা ও উৎস <code>build-readiness-versions-2026-12-06.md</code>। 09/12/2026, 12:47-এ গৃহীত। আপনার কথা: "accept build readiness and others all accept plan"। এটি পড়া হয়েছে এভাবে: প্রস্তুতি, D-03 ও D-21 নিশ্চিত, আর ডিফল্টগুলো গৃহীত; কিন্তু যে পরিকল্পনা এখনো লেখা হয়নি তার আগাম "accept plan" নয়, প্রতিটি WP নিজের অনুমোদন পায়। এখানে মোট সিদ্ধান্ত D-01..D-21, আটকে থাকা সিদ্ধান্ত 0।</p>
+
+<h3>প্রযুক্তি ও সংস্করণ (06/12 যাচাই, 09/12 পুনরায় দেখা)</h3>
+<table>
+<tr><th style="width:22%">স্তর</th><th style="width:30%">টুল ও সংস্করণ</th><th>কেন</th></tr>
+<tr><td>সার্ভারের ভাষা</td><td>PHP 8.5.x (চলছে 8.5.13)</td><td>Laravel 13 সমর্থন করে; Pest 5-এর লাগে 8.4+; চলে Docker ইমেজে (D-21)</td></tr>
+<tr><td>সার্ভার ফ্রেমওয়ার্ক</td><td>Laravel 13.x, অফিসিয়াল React starter kit থেকে (বসানো 13.46.0)</td><td>নিরাপত্তা আপডেট 17/03/2028 পর্যন্ত</td></tr>
+<tr><td>সার্ভার প্যাকেজ</td><td>Horizon 5.52, Reverb 1.14, Sanctum 4.5</td><td>কিউ ড্যাশবোর্ড, রিয়েলটাইম, মোবাইল টোকেন</td></tr>
+<tr><td>টেস্ট ও মান</td><td>Pest 5 (kit-এ 5.4 এসেছে), Larastan 3.16 (level 7), Pint 1.32</td><td>টেস্ট, স্ট্যাটিক বিশ্লেষণ, কোড স্টাইল</td></tr>
+<tr><td>ওয়েব</td><td>Inertia 3, React 19.3, TypeScript 5.9, Vite 8.4, Tailwind CSS 4.3</td><td>starter kit-এর স্ট্যাক</td></tr>
+<tr><td>ওয়েব রানটাইম</td><td>Node.js 24 LTS (24.21.0)</td><td>Vite 8-এর লাগে 22.12+</td></tr>
+<tr><td>ডাটাবেস</td><td>PostgreSQL 18.7</td><td>19.0 একেবারে নতুন; 19.1/19.2 এর পরে</td></tr>
+<tr><td>ক্যাশ, কিউ, রিয়েলটাইম</td><td>Valkey 9.2.1 (BSD লাইসেন্স)</td><td>বাণিজ্যিক পণ্যে লাইসেন্সের প্রশ্ন নেই (D-15)</td></tr>
+<tr><td>অবজেক্ট স্টোরেজ (লোকাল)</td><td>Garage 2.6.0 (S3-সামঞ্জস্যপূর্ণ)</td><td>MinIO কমিউনিটি সংস্করণ অক্টোবর 2025 থেকে বন্ধ (D-14)</td></tr>
+<tr><td>কল</td><td>LiveKit server 1.13.11, Egress 1.15.0</td><td>নিজস্ব সার্ভারে; রেকর্ডিং যেকোনো S3 স্টোরে</td></tr>
+<tr><td>Laravel থেকে কল</td><td>নিজস্ব ছোট টোকেন + webhook ক্লায়েন্ট</td><td>অফিসিয়াল LiveKit PHP SDK নেই</td></tr>
+<tr><td>AI সার্ভিস</td><td>Python 3.14, FastAPI 0.165.2, livekit-agents 1.9.1</td><td>অফিসিয়াল LiveKit SDK দিয়ে কলে নীরব শ্রোতা</td></tr>
+<tr><td>মোবাইল</td><td>Flutter 3.50.2 / Dart 3.14.2, Melos 8.10.2</td><td>এক কোডে Android ও iPhone</td></tr>
+<tr><td>মোবাইল প্যাকেজ</td><td>flutter_riverpod 3.5, go_router 18.1, dio 5.11, flutter_secure_storage 11.2, local_auth 3.0, firebase_messaging 17.1, livekit_client 2.15, flutter_callkit_incoming 3.1.6</td><td>D-13: Riverpod 3 (কম বাড়তি কোড, উইজেট ছাড়া টেস্টযোগ্য)</td></tr>
+<tr><td>iPhone বিল্ড</td><td>Mac-এ Xcode 26+ ও iOS 26 SDK</td><td>28/04/2026 থেকে Apple-এর শর্ত (K5)</td></tr>
+<tr><td>পেমেন্ট</td><td>SSLCommerz API v4 sandbox, নিজস্ব ছোট ক্লায়েন্ট</td><td>অফিসিয়াল Laravel লাইব্রেরি পুরনো; প্রতিটি পেমেন্ট সার্ভারে যাচাই</td></tr>
+<tr><td>লোকাল সার্ভিস</td><td>Docker Desktop (চলছে 4.102.0, engine 29.10.1, Compose 5.8.1, WSL 2), Mailpit 1.34.1</td><td>CPU virtualization চালু লাগে (E1, 09/12 চালু)</td></tr>
+</table>
+
+<h3>সব ওয়ার্ক প্যাকেজ (WP-01..WP-36)</h3>
+<p class="small">আকার: S = এক দিনের কম, M = এক থেকে দুই দিন, L = তিন দিন বা বেশি (লিডের বিচার)। নিয়ম "ডাটাবেস আগে": পুরো স্কিমা (WP-03..WP-05) কোনো স্ক্রিনের আগে বানানো ও টেস্ট করা হয়।</p>
+<table class="cmp">
+<tr><th style="width:8%">WP</th><th>কী</th><th style="width:6%">আকার</th><th style="width:13%">অবস্থা</th></tr>
+<tr><td colspan="4"><b>ফেজ A: ওয়েবসাইট (সার্ভার + সব ওয়েব অংশ)</b></td></tr>
+<tr><td>WP-01</td><td>রিপো কঙ্কাল: Laravel, React, টেস্ট, CI, লোকাল Docker সার্ভিস, health endpoint</td><td>M</td><td><span class="chip done">সম্পন্ন</span> <code>69d553b</code></td></tr>
+<tr><td>WP-02</td><td>কোর কিট: টাকা, সেটিং, অডিট, আইডি, পেজিনেশন, idempotency, ঘড়ি, লেজার, ফাইল, নোটিফায়ার ইত্যাদি</td><td>L</td><td><span class="chip done">সম্পন্ন</span> <code>a8ddc49</code></td></tr>
+<tr><td>WP-03</td><td>স্কিমা অংশ 1: M01 ভিত্তি, M02 অ্যাকাউন্ট, M03 ডাক্তার, M04 বুকিং</td><td>L</td><td><span class="chip done">সম্পন্ন</span> <code>68928d2</code></td></tr>
+<tr><td>WP-04</td><td>স্কিমা অংশ 2: M05 কল, M06 প্রেসক্রিপশন, M07 ভল্ট, M08 পেমেন্ট, M09 নোটিফিকেশন</td><td>L</td><td><span class="chip next">পরবর্তী</span></td></tr>
+<tr><td>WP-05</td><td>স্কিমা অংশ 3: M10..M16, সব 196 সেটিং সংজ্ঞা, নমুনা ডেটা (প্রতিটি ভূমিকার লগইন)</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-06</td><td>ওয়েব UI কিট: Figma থেকে ডিজাইন টোকেন, ব্র্যান্ড থিম, লেআউট, টেবিল, ফর্ম, ডায়ালগ, অডিট প্যানেল, বাংলা/ইংরেজি (CR-15 সাইডবার)</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-07</td><td>সাইন-ইন ও নিরাপত্তা: ফোন কোড, PIN, দুই-ধাপ নিয়ম, ডিভাইস, ভূমিকা ও অনুমতি, সেশন, রেট লিমিট</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-08</td><td>অ্যাকাউন্ট: প্রোফাইল, পরিবার, কেয়ারগিভার, সম্মতি, তথ্য-অধিকার</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-09</td><td>অ্যাডমিন কোর: সেটিং এডিটর, নিয়ম-ডেটা, ব্র্যান্ড, এলাকা, CMS, ভূমিকা</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-10</td><td>পাবলিক ওয়েবসাইট</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-11</td><td>ডাক্তার: নিবন্ধন, সনদ, অনুমোদন, ফি, সময়সূচি, স্লট, রোস্টার</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-12</td><td>খোঁজা ও বুকিং, তাৎক্ষণিক সারি, উপসর্গ ফর্ম, বিপদ-লক্ষণ, রেফারেল, না-আসা</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-13</td><td>পেমেন্ট (sandbox): চেকআউট, লেজার, রিফান্ড, ওয়ালেট, বকেয়া, রসিদ, পেআউট, মিলিয়ে দেখা</td><td>L</td><td><span class="chip later">পরে</span> (K1 লাগবে)</td></tr>
+<tr><td>WP-14</td><td>সুবিধা, টোকেন, লয়্যালটি, কুপন, আমন্ত্রণ</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-15</td><td>নোটিফিকেশন, রিমাইন্ডার, সাপোর্ট, অভিযোগ, রিভিউ, হেল্পলাইন</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-16</td><td>কল: LiveKit টোকেন ও webhook, ওয়েব কল স্ক্রিন, Egress দিয়ে পূর্ণ রেকর্ডিং, রিপ্লে</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-17</td><td>প্রেসক্রিপশন: বিল্ডার, সময়ের ছবি, নিয়ম যাচাই, সই, PDF + QR, সংশোধন</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-18</td><td>ভল্ট: আপলোড (ছোট করা, প্রিভিউ, নিশ্চিত), টাইমলাইন, সতর্কতা, শেয়ার</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-19</td><td>ডক্টর কনসোল: সারি, কাজের জায়গা, চ্যাট, টেমপ্লেট, আয়, জরুরি হস্তান্তর</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-20</td><td>AI সার্ভিস (Python): নকল AI, বিক্রেতা ইন্টারফেস, নীরব ট্রান্সক্রাইবার, খসড়া</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-21</td><td>রোগীর AI সহায়ক</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-22</td><td>সেবা: ল্যাব, ফার্মেসি, নার্সিং, ক্লিনিক, প্যাকেজ, প্ল্যান, ক্লেইম</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-23</td><td>স্বাস্থ্য ভিডিও (CR-11)</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-24</td><td>অপারেশন, ফাইন্যান্স ও রিপোর্ট</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-25</td><td>তথ্য-অধিকার, ধরে রাখার কাজ, ব্যাকআপ ও রিস্টোর প্রমাণ, মনিটরিং, প্রতারণা নিয়ম</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-26</td><td>ফেজ A শেষে end-to-end: দুই ব্রাউজারে প্রতিটি ওয়েব ফ্লো, verifier, ডেমো</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td colspan="4"><b>ফেজ B: পেশেন্ট অ্যাপ (Flutter)</b></td></tr>
+<tr><td>WP-27</td><td>মোবাইল ওয়ার্কস্পেস: শেয়ার করা প্যাকেজ, OpenAPI থেকে API ক্লায়েন্ট, ডিজাইন টোকেন, CI বিল্ড</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-28</td><td>পেশেন্ট অ্যাপ: শুরু, সাইন আপ, PIN/অ্যাপ লক, সম্মতি, প্রোফাইল, পরিবার</td><td>L</td><td><span class="chip later">পরে</span> (K4)</td></tr>
+<tr><td>WP-29</td><td>পেশেন্ট অ্যাপ: খোঁজা ও বুকিং, সারি, পেমেন্ট, ওয়ালেট, বকেয়া, টোকেন</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-30</td><td>পেশেন্ট অ্যাপ: কল (Android পূর্ণ-স্ক্রিন, iOS CallKit), রেকর্ডিং নোটিস, রিপ্লে</td><td>L</td><td><span class="chip later">পরে</span> (K2, K5)</td></tr>
+<tr><td>WP-31</td><td>পেশেন্ট অ্যাপ: প্রেসক্রিপশন, রিমাইন্ডার, ভল্ট, AI সহায়ক, সেবা, সুবিধা, ভিডিও, নোটিফিকেশন</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-32</td><td>আসল Android ফোন ও iPhone-এ end-to-end, verifier, ডেমো</td><td>M</td><td><span class="chip later">পরে</span> (K5)</td></tr>
+<tr><td colspan="4"><b>ফেজ C: ডক্টর অ্যাপ ও দুই অ্যাপ একসাথে</b></td></tr>
+<tr><td>WP-33</td><td>ডক্টর অ্যাপ: শেল, সাইন-ইন, অ্যাপ লক, ডিউটি অবস্থা, আজকের সারি</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-34</td><td>ডক্টর অ্যাপ: কল, AI সারাংশ ও খসড়া, প্রেসক্রিপশন ও সই, চ্যাট</td><td>L</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-35</td><td>ডক্টর অ্যাপ: আয়, উত্তোলন, সময়সূচি, ছুটি, ভিডিও, সেটিং, Night মোড</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+<tr><td>WP-36</td><td>দুই ফোনে (Android + iPhone) পূর্ণ পরামর্শ, ট্রেস চেক, verifier, চূড়ান্ত ডেমো</td><td>M</td><td><span class="chip later">পরে</span></td></tr>
+</table>
+
+<h3>স্তর (layer): কোড কীভাবে সাজানো</h3>
+<ul>
+  <li><b>সার্ভার (Laravel):</b> Http স্তর (controller পাতলা, Form Request ইনপুট যাচাই করে, Policy অনুমতি দেয়) &gt; Actions (একটি ব্যবসার কাজ = একটি Action; সব ব্যবসার নিয়ম শুধু এখানে) &gt; Domain model &gt; ডাটাবেস। ধীর কাজ (PDF, AI, নোটিফিকেশন) কিউতে। এক মডিউল অন্য মডিউলকে ছোঁয় শুধু তার Action বা Event দিয়ে; architecture test এটা জোর করে।</li>
+  <li><b>ওয়েব (React via Inertia):</b> প্রতিটি স্ক্রিন আইডির জন্য একটি Page &gt; Layout &gt; শেয়ার করা কম্পোনেন্ট &gt; lib। ব্রাউজারে কোনো ব্যবসার নিয়ম নেই; সিদ্ধান্ত সার্ভারের।</li>
+  <li><b>মোবাইল (Flutter):</b> Presentation (স্ক্রিন) &gt; State (প্রতি স্ক্রিনে একটি controller) &gt; Domain &gt; Data (API ক্লায়েন্ট, অফলাইন ক্যাশ)। স্ক্রিন কখনো সরাসরি API ডাকে না।</li>
+  <li><b>AI সার্ভিস (Python):</b> HTTP API (শুধু Laravel-এর job ডাকে) &gt; use case &gt; বিক্রেতা অ্যাডাপ্টার (নকল, নিজস্ব, বাইরের)। এটি কখনো ডাটাবেসে লেখে না; সব রাখে Laravel।</li>
+</ul>
+
+<h3>শেয়ার করা অংশ (আগে পুনর্ব্যবহার)</h3>
+<p><b>সার্ভার <code>app/Core</code></b> (WP-02-এ বানানো): Money, SettingsService, RuleSetService, AuditLogger, AccessLogger, BasePolicy, HasPublicUuid, Paginated + ListQuery, Idempotency, FileStore, LedgerPoster, StateMachine, Notifier, SampleMode, Clock, DhakaTime/DateFormat; WP-03-এ যোগ: BlindIndex, PgArray, Bytea, ModuleRecord। <b>ওয়েব</b> (WP-06): BrandTheme, DataTable, FormField, StateBlock, ConfirmDialog, AuditTrail, SettingEditor, VideoPlayer, Rx timing ছবি। <b>মোবাইল</b> (WP-27): ApiClient, AuthStore, AppLock, RealtimeClient, কল ইঞ্জিন, ডিজাইন টোকেন। নিয়ম: দুই মডিউলের দরকারি জিনিস একবারই কিটে বানানো হয়; কপি পাওয়া গেলে তা "গুরুত্বপূর্ণ" ত্রুটি।</p>
+
+<h3>এই PC-তে যা এখনো নেই, এবং কে করবেন</h3>
+<table class="cmp">
+<tr><th>কী নেই</th><th>কোন WP-এর আগে</th><th>কে</th></tr>
+<tr><td>Android SDK command-line tools ও SDK লাইসেন্স গ্রহণ</td><td>WP-27</td><td><b>আপনি</b> (Android Studio SDK Manager-এ টিক, তারপর <code>flutter doctor --android-licenses</code>)</td></tr>
+<tr><td>এমুলেটর ইমেজ, Melos</td><td>WP-27</td><td>Claude</td></tr>
+<tr><td>cloudflared (অ্যাকাউন্ট ছাড়া অস্থায়ী টানেল, যাতে SSLCommerz sandbox এই PC-তে পেমেন্টের খবর পাঠাতে পারে)</td><td>WP-13</td><td>Claude</td></tr>
+<tr><td>Firebase CLI ও FlutterFire CLI</td><td>WP-30</td><td>Claude বসাবে, <b>আপনি</b> একবার সাইন ইন করবেন</td></tr>
+<tr><td>LiveKit CLI <code>lk</code> (ঐচ্ছিক)</td><td>WP-16</td><td>Claude</td></tr>
+<tr><td>E1: BIOS-এ CPU virtualization</td><td>WP-01, WP-16</td><td><span class="chip done">সম্পন্ন</span> 09/12 11:54 চালু ও যাচাই; Docker ও এমুলেটর চলে</td></tr>
+<tr><td>Mac-এর অবস্থা (Xcode 26+, Flutter, Mac-এ কীভাবে কাজ হবে)</td><td>WP-30-এর আগে জিজ্ঞেস করা হবে</td><td>জানা নেই (মডেল ও macOS সংস্করণ দেখা হয়নি)</td></tr>
+</table>
+</section>
+
+<!-- ===================== WP-01 ===================== -->
+<section id="wp-01" class="major">
+<h2>7a. WP-01: রিপো কঙ্কাল <span class="chip done">সম্পন্ন</span></h2>
+<table>
+<tr><th>পরিকল্পনা</th><td><code>plan-WP-01.md</code>, গৃহীত 09/12/2026 13:30 ("accept plan")</td><th>যাচাই</th><td><code>verify-WP-01.md</code></td></tr>
+<tr><th>branch</th><td><code>wp/01-repo-skeleton</code></td><th>PR</th><td>#3, merge <code>69d553b</code> (09/12)</td></tr>
+<tr><th>যাচাই করা কোড</th><td><code>89bf657</code></td><th>CI</th><td>রান <code>48266524287</code>, সফল (1 মি 8 সে)</td></tr>
+</table>
+
+<h3>কী বানানো হলো এবং কেন</h3>
+<p>একটি খালি কিন্তু পূর্ণাঙ্গ প্রজেক্ট, যার উপর বাকি সব দাঁড়াবে। কোনো ব্যবসার ফিচার নেই; সেগুলো WP-02 থেকে। কেন আগে কঙ্কাল: শুরুতেই যদি "এক কমান্ডে সব চেক" আর "প্রতিটি PR-এ স্বয়ংক্রিয় CI" না থাকে, তাহলে পরে প্রতিটি ভুল হাতে খুঁজতে হয়।</p>
+<ul>
+  <li><b>সব সার্ভিস Docker-এ</b> (Docker = প্রতিটি প্রোগ্রামকে নিজের আলাদা বাক্সে, যাকে container বলে, চালানোর ব্যবস্থা): PostgreSQL, Valkey, Garage (ফাইল স্টোর), Mailpit (পরীক্ষার মেইল), LiveKit (কল), আর আমাদের অ্যাপ, Horizon (কিউ কর্মী), Reverb (রিয়েলটাইম), scheduler। পোর্ট বেছে নেওয়া হয়েছে এমনভাবে যাতে এই PC-তে আগে থেকে চলা অন্য ডাটাবেসের সাথে সংঘর্ষ না হয়: অ্যাপ 58000, PostgreSQL 55432, Valkey 56379, Garage 53900, Mailpit 58025, LiveKit 57880, Reverb 58080।</li>
+  <li><b>সার্ভার Docker-এর ভেতরে (D-21):</b> Horizon-এর লাগে PHP-র <code>pcntl</code> ও <code>posix</code>, যা Windows-এর PHP-তে নেই। বাড়তি লাভ: আসল সার্ভারও Linux, তাই এখনকার পরিবেশ ভবিষ্যতের মতোই।</li>
+  <li><b>Laravel 13 React starter kit</b>, প্রথম commit একেবারে অপরিবর্তিত kit (<code>fbf1dd7</code>), যাতে পরের প্রতিটি পরিবর্তন আলাদা করে দেখা যায়।</li>
+  <li><b>Health endpoint</b> <code>/api/v1/health</code>: সাতটি নির্ভরতা পরীক্ষা করে (database, cache, queue, storage, mail, realtime, calls)। সব ঠিক থাকলে 200, কোনোটা না থাকলে 503 এবং কোনটা নেই সেটা বলে। টোকেন ছাড়া বন্ধ (404)। সবার জন্য খোলা শুধু <code>/up</code> (বেঁচে আছে কিনা)।</li>
+  <li><b>OpenAPI ফাইল</b> (API-এর লিখিত চুক্তি) ও একটি চুক্তি-টেস্ট; <b>architecture test</b> (কোডের সাজানোর নিয়ম যন্ত্রে যাচাই, যেমন কোথাও <code>dd()</code> নেই, <code>env()</code> শুধু config-এ)।</li>
+  <li><b><code>scripts/check.ps1</code></b>: এক কমান্ডে সব চেক; <b>CI</b> GitHub-এ প্রতিটি PR-এ একই চেক চালায়। রিপোর <code>CLAUDE.md</code> (কাজের নিয়ম ও শেখা ফাঁদ) ও <code>REVIEW.md</code>।</li>
+</ul>
+
+<h3>গতি মাপা: কেন এবং কী পাওয়া গেল</h3>
+<p>Windows-এর ফাইল Docker থেকে পড়া ধীর হতে পারে, তাই পরিকল্পনায় মাপার ধাপ ছিল। প্রথমবার লগইন পাতা নিতে মাঝামাঝি (median) <b>5.1 সেকেন্ড</b>। প্রথম বিকল্প নেওয়া হলো: <code>vendor</code> ফোল্ডার (বাইরের লাইব্রেরি) Docker volume-এ। ফল <b>0.22 সেকেন্ড</b> (লক্ষ্য 0.3-এর নিচে)। WSL-এ সরানোর শেষ বিকল্প লাগেনি।</p>
+
+<h3>পরিকল্পনা থেকে বিচ্যুতি (22টি, সংক্ষেপে)</h3>
+<ol class="dep">
+  <li>branch তৈরি হলো আগের প্রস্তুতি branch থেকে (PR #1, #2 তখনো খোলা)।</li>
+  <li>starter kit-এ আগেই Pest 5.4 ছিল, বদলাতে হয়নি।</li>
+  <li>kit-এ npm/ESLint-এর বদলে pnpm ও Vite+ (<code>vp check</code>), যেমন এসেছে তেমন রাখা।</li>
+  <li>অ্যাপের সময় অঞ্চল UTC (spec/02: রাখা হবে UTC, দেখানো হবে ঢাকা); পরিকল্পনার "Asia/Dhaka" ভুল ছিল।</li>
+  <li>Garage নিজেই লেআউট, কী ও বাকেট বানায়, আলাদা স্ক্রিপ্ট লাগেনি।</li>
+  <li>health কোড <code>app/Core/Health</code>-এ।</li>
+  <li>নিরাপত্তা পর্যালোচনা: health খোলা ও খরুচে ছিল; এখন টোকেন লাগে, ফল 10 সেকেন্ড পুনর্ব্যবহার।</li>
+  <li>"OpenAPI lint" একটি Pest টেস্ট হিসেবে।</li>
+  <li>Reverb-এর স্কেলিং Valkey-তে চালু, D-15 প্রমাণিত।</li>
+  <li>গতি: 5.1 সে থেকে 0.22 সে (উপরে)।</li>
+  <li>Garage বন্ধ থাকলে storage চেক প্রায় 4 সেকেন্ডে ব্যর্থ হয়, 2 নয়।</li>
+  <li>verifier: 10 সেকেন্ডের মধ্যে আবার ডাকলে 500; ক্যাশে এখন সাধারণ মান রাখা হয়।</li>
+  <li>রেট লিমিট middleware-এর ভেতরে সরানো (Laravel নিজের ক্রমে throttle আগে চালায়)।</li>
+  <li>health-এর স্ক্রিনশট নয়, curl আউটপুট (এটি টোকেন-সুরক্ষিত JSON)।</li>
+  <li>মূল <code>.gitignore</code> বদলাতে হয়নি।</li>
+  <li>database ও cache চেক ড্রাইভারের নিজের সময়সীমা মানে।</li>
+  <li><code>livekit</code> ও <code>scheduler</code>-এর নিজস্ব health check নেই।</li>
+  <li><code>app/Modules</code> WP-03 পর্যন্ত খালি।</li>
+  <li>verifier রাউন্ড 3: Valkey বন্ধ থাকলে 500; দুই ধাপে সমাধান।</li>
+  <li>ডিপ্লয় WP-এর জন্য নোট: Valkey বন্ধ থাকলে উত্তর প্রায় 12 সে; প্রক্সির পেছনে TrustProxies লাগবে।</li>
+  <li>health রুট একটিই: <code>/api/v1/health</code>; লিমিটের হিসাব ফাইল স্টোরে।</li>
+  <li>ডিপ্লয় WP-এর জন্য নোট: ফাইল কাউন্টার পরমাণবিক নয়; পুরনো লিমিটার ফাইল মোছার নির্ধারিত কাজ লাগবে।</li>
+</ol>
+
+<h3>verifier কী পেল, কীভাবে ঠিক হলো</h3>
+<table class="vr">
+<tr><th>রাউন্ড</th><th>কোথায়</th><th>ফল</th><th>সমস্যা ও সমাধান</th></tr>
+<tr><td>1</td><td><code>017acc4</code></td><td><span class="chip warn">NOT VERIFIED</span></td><td>10 সে-র মধ্যে আবার ডাকলে 500 (ক্যাশে রাখা বস্তু আবার গড়া যায় না)। আগে ফেল করা টেস্ট <code>1e8cef9</code>, সমাধান <code>3604510</code>: ক্যাশে সাধারণ মান।</td></tr>
+<tr><td>2</td><td><code>3604510</code></td><td><span class="chip warn">NOT VERIFIED</span></td><td>টোকেন চেক throttle-এর আগে সরানোর চেষ্টা কাজ করেনি, টোকেন ছাড়া অনেক অনুরোধে আসল মনিটরও আটকে যেত। টেস্ট <code>fe777f8</code>; লিমিট middleware-এর ভেতরে (<code>4521523</code>); ভুল টোকেন প্রতি IP-তে মিনিটে 10।</td></tr>
+<tr><td>3</td><td><code>4521523</code></td><td><span class="chip warn">NOT VERIFIED</span></td><td>Valkey বন্ধ থাকলে 500 (লিমিটার আগে Valkey পড়ে)। টেস্ট <code>e79f7fb</code>, সমাধান <code>e5e6b47</code>।</td></tr>
+<tr><td>4</td><td><code>e5e6b47</code></td><td><span class="chip warn">NOT VERIFIED</span></td><td>ওয়েব <code>/health</code> Valkey সেশনে মারা যায়; আগের সমাধানে অনুমান-ঠেকানো লিমিটও উঠে যেত। টেস্ট <code>574b512</code>; ওয়েব রুট বাদ, হিসাব ফাইল স্টোরে (<code>89bf657</code>)।</td></tr>
+<tr><td>5</td><td><code>89bf657</code></td><td><span class="chip done">VERIFIED</span></td><td>Valkey বন্ধে 503 (11.88 সে), সঠিক টোকেন মিনিটে 30 তারপর 429, check.ps1 সফল, 80 টেস্ট।</td></tr>
+</table>
+
+<div class="box proof"><span class="t">প্রমাণ</span>
+<ul style="margin:0;">
+  <li><code>pwsh scripts/check.ps1</code>: "ALL CHECKS PASSED"; টেস্ট <b>80 পাস (235 assertion)</b>, PostgreSQL 18.7-এ; Larastan level 7: 0 ত্রুটি; Pint: 81 ফাইল ঠিক।</li>
+  <li>health উত্তর (সব ঠিক): <code>{"status":"ok","checks":{"database":{"status":"ok","ms":25}, ... "calls":{"status":"ok","ms":13}},"version":"dev"}</code></li>
+  <li>নিয়ম আসলেই ধরে কিনা: ইচ্ছা করে <code>dd()</code>, <code>env()</code> ও strict types ছাড়া একটি ক্লাস রাখলে 3টি নিয়ম ফেল করে; OpenAPI ফাইল ভাঙলে চুক্তি-টেস্ট ফেল করে।</li>
+  <li>সংস্করণ (verifier দেখেছে): PHP 8.5.13, Laravel 13.46.0, PostgreSQL 18.7, Valkey 9.2.1।</li>
+  <li>স্ক্রিনশট: <code>evidence/wp-01/wp01-home.png</code>, <code>wp01-login.png</code>, <code>wp01-horizon.png</code>।</li>
+</ul></div>
+
+<div class="box interview"><span class="t">ইন্টারভিউতে কীভাবে বলবেন</span>
+"প্রথম কাজ ছিল এমন একটা কঙ্কাল যেখানে সব সার্ভিস Docker-এ চলে, এক কমান্ডে সব চেক চলে, আর GitHub CI প্রতিটি PR-এ একই চেক চালায়। Windows থেকে Docker-এ ফাইল পড়া ধীর ছিল, অনুমান না করে মেপেছি: 5.1 সেকেন্ড থেকে vendor ফোল্ডার volume-এ সরিয়ে 0.22 সেকেন্ড। আর health endpoint-এর প্রতিটি বাগ আগে একটি ফেল করা টেস্ট দিয়ে প্রমাণ করে তারপর ঠিক করেছি।"</div>
+</section>
+
+<!-- ===================== WP-02 ===================== -->
+<section id="wp-02" class="major">
+<h2>7b. WP-02: কোর কিট (<code>app/Core</code>) <span class="chip done">সম্পন্ন</span></h2>
+<table>
+<tr><th>পরিকল্পনা</th><td><code>plan-WP-02.md</code>, গৃহীত 12/12/2026 (আপনার কথা: "resume the BioHealth work, accept plan, proceed")</td><th>যাচাই</th><td><code>verify-WP-02.md</code></td></tr>
+<tr><th>branch</th><td><code>wp/02-core-kit</code> (main <code>24e02a7</code> থেকে)</td><th>PR</th><td>#5, merge <code>a8ddc49</code> (13/12)</td></tr>
+<tr><th>শেষ VERIFIED</th><td>রাউন্ড 6, <code>a288f0d</code></td><th>CI</th><td>রান <code>48977898175</code>, সফল, 1,002 টেস্ট</td></tr>
+</table>
+
+<h3>কী বানানো হলো এবং কেন</h3>
+<p>একটি শেয়ার করা যন্ত্রপাতির বাক্স, যাতে পরের কোনো মডিউল নিজের মতো করে টাকা, সময়, সেটিং, অডিট বা ফাইল না বানায়। প্রতিটি যন্ত্র একবার বানানো, কড়াভাবে টেস্ট করা (টাকা আর অডিটের নিয়ম সবচেয়ে কড়া), আর architecture rule দিয়ে পাহারা দেওয়া, যাতে পরের কোড এগুলো এড়িয়ে যেতে না পারে। স্ক্রিনে কিছু দেখা যায় না; এটি প্রতিটি স্ক্রিনের নিচের ভিত্তি। প্রতিটি যন্ত্র তার নিজের টেবিলসহ বানানো হয়েছে (মোট 16টি টেবিল, spec/02 যেমন বলে)।</p>
+<table>
+<tr><th style="width:22%">যন্ত্র</th><th>সহজ কথায় কী করে</th></tr>
+<tr><td>Money, MoneyFormat</td><td>সব টাকা পূর্ণ টাকায় পূর্ণসংখ্যা (<code>int</code>)। শতাংশের হিসাব "basis point" দিয়ে (1% = 100 bp), অর্ধেক হলে উপরে গোল। উদাহরণ: BDT 499-এর 7.5% = BDT 37। ভাগ করলে ফি + বাকি সবসময় মোট টাকার সমান। দেখানো "1,250৳"।</td></tr>
+<tr><td>Clock, DhakaTime, DateFormat</td><td>সময় শুধু এক জায়গা থেকে আসে, যাতে টেস্টে সময় থামানো বা এগিয়ে নেওয়া যায়। রাখা UTC-তে, দেখানো ঢাকার সময়ে, DD/MM/YYYY, 12 ঘণ্টা am/pm।</td></tr>
+<tr><td>LedgerPoster (লেজার)</td><td>ডাবল-এন্ট্রি হিসাব খাতা: প্রতিটি এন্ট্রিতে ডেবিট = ক্রেডিট। অ্যাপ আগে যাচাই করে, তারপর ডাটাবেস commit-এর সময় আবার যাচাই করে। দুটি বই: টাকার বই ও টোকেনের বই। ব্যালান্সের সারি সবসময় একই ক্রমে লক করা হয়, যাতে deadlock না হয়।</td></tr>
+<tr><td>AuditLogger, সিল</td><td>প্রতিটি পরিবর্তনের লগ: কে, কখন, কী, আগে-পরে। ব্যক্তিগত ও স্বাস্থ্য তথ্য কাঁচা রাখা হয় না, HMAC (গোপন চাবি দিয়ে বানানো আঙুলের ছাপ) হিসেবে রাখা হয়। প্রতিটি সারির হ্যাশ, আর প্রতিদিন একটি সিল যা আগের দিনের সাথে শিকলে বাঁধা; কেউ পরে একটি সারি বদলালে বা মুছলে <code>audit:verify-seals</code> সেই দিনের নাম বলে দেয়।</td></tr>
+<tr><td>AccessLogger</td><td>কে কোন রেকর্ড দেখল, তার লগ।</td></tr>
+<tr><td>SettingsService, RuleSetService</td><td>প্রতিটি ব্যবসার মান একটি সেটিং। খোঁজার ক্রম: ডাক্তার &gt; বিশেষত্ব &gt; এলাকা &gt; ভূমিকা &gt; সাধারণ &gt; ডিফল্ট। ভবিষ্যৎ তারিখ থেকে কার্যকর সেটিং আগে চালু হয় না। নিয়ম-ডেটার সংস্করণ (খসড়া, জমা, প্রকাশ)।</td></tr>
+<tr><td>Idempotency</td><td>একই অনুরোধ দুবার এলে (যেমন নেট কেটে আবার পাঠানো) কাজ একবারই হয়; দ্বিতীয়বার আগের উত্তর ফেরত যায়, সাথে <code>Idempotent-Replayed: true</code>।</td></tr>
+<tr><td>FileStore</td><td>ফাইলের আসল ধরন বাইট দেখে চেনা (নাম দেখে নয়), আকারের সীমা, ভল্ট ও এক্সপোর্টে envelope এনক্রিপশন (প্রতিটি ফাইলের নিজের চাবি, সেই চাবি আবার মূল চাবিতে মোড়া), স্বল্পমেয়াদি স্বাক্ষরিত লিংক, PDF-এর ভেতরের সক্রিয় কনটেন্ট (স্ক্রিপ্ট, লুকানো ফাইল) প্রত্যাখ্যান।</td></tr>
+<tr><td>Notifier, TemplateRenderer</td><td>নোটিফিকেশনের সারি লিখে প্রতিটি চ্যানেলের জন্য একটি কাজ কিউতে; দুবার চললেও একবারই পাঠানো। এখন চ্যানেল: অ্যাপের ভেতরে ও লগ।</td></tr>
+<tr><td>BasePolicy ও অন্যান্য</td><td>ডিফল্ট "না" (deny by default); HasPublicUuid; HasStateMachine (অনুমোদিত অবস্থা বদলই চলে); ListQuery + Paginated; SampleMode (<code>sample:seed</code>, <code>sample:reset</code>); মাসিক partition (বড় টেবিলকে মাস অনুযায়ী টুকরো করা)।</td></tr>
+</table>
+<p><b>Architecture rule যোগ হলো:</b> সময় শুধু <code>Core\Time</code> থেকে; টাকা ও লেজারের কোডে কোনো <code>float</code> বা <code>round()</code> নেই; লেজারের টেবিলে লেখে শুধু লেজার যন্ত্র, অডিটে শুধু অডিট যন্ত্র; প্রতিটি Core ক্লাস final; সব কোডে strict types।</p>
+
+<h3>পরিকল্পনা থেকে বিচ্যুতি (16টি, সংক্ষেপে)</h3>
+<ol class="dep">
+  <li>প্রোফাইল ফর্ম ও TypeScript-এ ইউজারের আইডি এখন string (UUIDv7)।</li>
+  <li>Money-তে <code>split</code> মোটের উপর একটি method; অঙ্ক সাজানো ও 12 ঘণ্টার ঘড়ি নিয়ে অনুমান (পরে WP-03-এ আপনার দেওয়া ক্ষমতায় সিদ্ধান্ত: লাখ পদ্ধতি সেটিং)।</li>
+  <li>অডিট: সিলের দিন ঢাকার ক্যালেন্ডার দিন; DEFAULT partition নেই (মাসের partition না থাকলে সারি প্রত্যাখ্যাত)।</li>
+  <li>সেটিং: <code>int_list</code> ধরন যোগ; পূর্ণ খোঁজার ক্রম; প্রকাশিত সংস্করণ জমানো।</li>
+  <li>কিট: তালিকার খাম <code>{data, meta, links}</code>; spec/05-এর লেখা মেলাতে হবে।</li>
+  <li>লেজার: অ্যাকাউন্টের মূল তথ্য জমানো; উৎসে এখনো unique key নেই, মডিউল নিজে দ্বিগুণ পোস্টিং ঠেকাবে; টোকেন-বইয়ের অ্যাকাউন্ট টাইপ হিসাবরক্ষকের জন্য অনুমান।</li>
+  <li>Idempotency: ভিন্ন বডিতে একই কী = 409; মেয়াদ সেটিং থেকে (ডিফল্ট 24 ঘণ্টা); ত্রুটির উত্তর রাখা হয় না, কী ছেড়ে দেওয়া হয়।</li>
+  <li>ফাইল: সব লিংক স্বাক্ষরিত অ্যাপ রুট; envelope এনক্রিপশন শুধু ভল্ট ও এক্সপোর্টে; <code>health-videos</code> বাকেট যোগ; অ্যান্টিভাইরাস ও ছবি পুনঃএনকোড আপলোড WP-তে।</li>
+  <li>নোটিফিকেশন: <code>delivered_channels</code> কলাম যোগ।</li>
+  <li>নমুনা: <code>sample:reset</code> চালাতে RESET টাইপ করতে হয়।</li>
+  <li>strict types এখন পুরো <code>app/</code>-এ।</li>
+  <li><code>DatabaseSeeder</code> আগে <code>CoreSeeder</code> চালায়।</li>
+  <li>পরের গেটের জন্য spec সংশোধনের তালিকা (খাম, বাকেট, <code>delivered_channels</code>, <code>int_list</code>, <code>lock_token</code>)।</li>
+  <li>WP-03-এর জন্য নোট: <code>Notifiable</code> সরানো; ভূমিকা না আসা পর্যন্ত AccessLogger প্রত্যাখ্যান করে।</li>
+  <li>verifier-এর সমাধান: সব সময়-কলাম <code>timestamptz(6)</code>; <code>lock_token</code>; TRUNCATE প্রত্যাখ্যান আরও টেবিলে; <code>MoneySplit::of</code>।</li>
+  <li>পেমেন্ট WP-এর জন্য নোট: টাকার আসল পাহারা ব্যবসার UNIQUE নিয়ম (এক গেটওয়ে লেনদেনে একটি পেমেন্ট, এক স্লটে একটি বুকিং), শুধু idempotency নয়।</li>
+</ol>
+
+<h3>verifier কী পেল, কীভাবে ঠিক হলো</h3>
+<table class="vr">
+<tr><th>রাউন্ড</th><th>কোথায়</th><th>ফল</th><th>সমস্যা ও সমাধান</th></tr>
+<tr><td>1</td><td><code>90afea4</code></td><td><span class="chip warn">NOT VERIFIED</span></td><td>উচ্চ: Laravel-এর <code>timestampTz()</code> সেকেন্ডে গোল করে (precision 0); idempotency মালিক মিলাত মাইক্রোসেকেন্ডের সময় দিয়ে, তাই আসল ঘড়িতে কিছু রাখা হতো না, পুনরায় পাঠালে কাজ আবার চলত। টেস্ট <code>5f98545</code>, সমাধান <code>f64dd86</code>: এলোমেলো <code>lock_token</code>, সব সময়-কলাম <code>timestamptz(6)</code>, <code>SchemaConventionsTest</code> অন্য কিছু হলে বিল্ড ফেল করায় (প্রথমে 35টি কলাম ফেল করেছিল)।</td></tr>
+<tr><td>2</td><td><code>ca69581</code></td><td><span class="chip done">VERIFIED</span></td><td>সাথে একটি মাঝারি: লুকানো catalog-সহ PDF গৃহীত হতো। সমাধান <code>c19203d</code> (টেস্ট <code>abf44a9</code>); নিয়মের ফাঁক <code>1381d36</code>।</td></tr>
+<tr><td>3</td><td><code>1d0fd03</code></td><td><span class="chip warn">NOT VERIFIED</span></td><td>PDF: অন্য object stream-এ লুকানো <code>/Root</code>; 4 KB কাটের পরে লুকানো স্ক্রিপ্ট লিংক। টেস্ট <code>a45ae65</code>, সমাধান <code>1cd074a</code>: লিংক শুধু http, https, mailto, tel।</td></tr>
+<tr><td>4</td><td><code>7921d85</code></td><td><span class="chip warn">NOT VERIFIED</span></td><td>একই শ্রেণির: PDF পাঠক ফাইল "মেরামত" করে লুকানো স্ক্রিপ্ট চালায়। এবার পুরো শ্রেণি বন্ধ (<code>PdfHiddenStructure</code>), টেস্ট <code>ffe0729</code> (76টি আগে ফেল), সমাধান <code>afc7f52</code>।</td></tr>
+<tr><td>5</td><td><code>9d97b0f</code></td><td><span class="chip warn">NOT VERIFIED</span></td><td>উচ্চ: object stream-এর শিরোনামের অফসেট মেলানো হতো না, স্ট্রিং বা মন্তব্যের ভেতরে স্ক্রিপ্ট লুকানো যেত। টেস্ট <code>3056ca3</code>, সমাধান <code>7a185fd</code>।</td></tr>
+<tr><td>6</td><td><code>a288f0d</code></td><td><span class="chip done">VERIFIED</span></td><td>আগের আক্রমণ প্রত্যাখ্যাত; 8টি নতুন চেষ্টা প্রত্যাখ্যাত বা ক্ষতিহীন; সৎ ফাইল গৃহীত; তিনটি PDF পাঠক (pdf.js, MuPDF, pypdf) কোনো ফাইল মেরামত করেনি।</td></tr>
+</table>
+<div class="box teach"><span class="t">PDF নিয়ে এত রাউন্ড কেন</span>
+রোগী রিপোর্ট আপলোড করবেন PDF হিসেবে। PDF-এর ভেতরে স্ক্রিপ্ট বা লুকানো ফাইল থাকতে পারে, যা ডাক্তারের কম্পিউটারে চলে যেতে পারে। verifier প্রতিবার আক্রমণকারীর মতো নতুন লুকানোর কৌশল খুঁজেছে। চতুর্থ রাউন্ডে একটি একটি করে না সারিয়ে পুরো শ্রেণি বন্ধ করা হয়। তবে শেষ সিদ্ধান্ত: কিটের এই চেক প্রথম দরজা মাত্র; আসল পাহারা হবে আপলোড WP-তে অ্যান্টিভাইরাস আর PDF পুনর্লিখন (CDR), যা ফাইল ভল্টে দেখানোর আগে চলবে। আসল নমুনা: 92টি ভিন্ন PDF-এর 86টি পরিষ্কার, 6টি পাসওয়ার্ড-সুরক্ষিত তাই <code>pdf_encrypted</code> হিসেবে প্রত্যাখ্যাত, একটি ফোনে স্ক্যান করা ফাইলও গৃহীত।</div>
+
+<div class="box proof"><span class="t">প্রমাণ</span>
+<ul style="margin:0;">
+  <li><code>pwsh scripts/check.ps1</code> সফল; টেস্ট <b>1,002 পাস (18,737 assertion)</b>, 35.2 সে (<code>evidence/wp-02/check-2026-12-12.txt</code>)। CI প্রথমবার ব্যর্থ হয় কারণ সেখানে S3 ছিল না; <code>scripts/ci-garage.sh</code> এখন একটি অস্থায়ী Garage চালায় (<code>069daf7</code>)।</li>
+  <li>লেজার, অ্যাপকে এড়িয়ে সরাসরি SQL দিয়ে ভারসাম্যহীন এন্ট্রি: <code>journal entry ... is unbalanced: debit 500 &lt;&gt; credit 499</code>, COMMIT প্রত্যাখ্যাত।</li>
+  <li>সমান্তরাল পোস্টিং: 6 কর্মী, 360 এন্ট্রি, deadlock 0; লক-ক্রম সরিয়ে একবার চালালে <code>deadlock detected</code> (তারপর ফেরত)।</li>
+  <li>অডিট, অ্যাক্সেস লগ, সিল, সেটিং পরিবর্তন, জার্নাল: UPDATE ও DELETE ডাটাবেস নিজেই প্রত্যাখ্যান করে (<code>append-only table ...: UPDATE refused</code>)।</li>
+  <li>লগে কাঁচা ফোন/নাম/স্বাস্থ্য তথ্য নেই; আছে <code>hmac-sha256:&lt;hex&gt;</code>।</li>
+  <li>ইচ্ছাকৃত 7টি নিয়ম-ভঙ্গ ফাইল রাখলে 7টি নিয়মই ফেল করে (<code>evidence/wp-02/planted-violations-2026-12-12.txt</code>)।</li>
+  <li>migration পুরো উল্টে শূন্যে, আবার উপরে: পরিষ্কার। ব্রাউজারে সাইন আপ, যাচাই, লগআউট, লগইন কাজ করে (<code>evidence/wp-02/browser-check-2026-12-12.md</code>)।</li>
+</ul></div>
+
+<div class="box interview"><span class="t">ইন্টারভিউতে কীভাবে বলবেন</span>
+"টাকার সব হিসাব পূর্ণ টাকায় integer, রাউন্ডিংয়ের নিয়ম একটাই, আর float ব্যবহার করলে architecture test বিল্ড ফেল করায়। লেজার ডাবল-এন্ট্রি, ভারসাম্য অ্যাপ আর ডাটাবেস দুই জায়গায় যাচাই হয়; ছয়টি কর্মী একসাথে 360টি এন্ট্রি পোস্ট করেও deadlock শূন্য, কারণ লক সবসময় একই ক্রমে নেওয়া হয়। অডিট লগ শুধু যোগ করা যায়, প্রতিদিন হ্যাশের শিকলে সিল হয়, তাই কেউ পরে বদলালে ধরা পড়ে।"</div>
+</section>
+
+<!-- ===================== WP-03 ===================== -->
+<section id="wp-03" class="major">
+<h2>7c. WP-03: ডাটাবেস স্কিমা, অংশ 1 <span class="chip done">সম্পন্ন</span></h2>
+<table>
+<tr><th>পরিকল্পনা</th><td><code>plan-WP-03.md</code>, গৃহীত 12/12/2026 20:43 ("accept plan")</td><th>যাচাই</th><td><code>verify-WP-03.md</code></td></tr>
+<tr><th>branch</th><td><code>wp/03-schema-part-1</code> (<code>wp/02-core-kit</code> <code>5bdbec7</code> থেকে)</td><th>PR</th><td>#6, merge <code>68928d2</code> (13/12)</td></tr>
+<tr><th>শেষ VERIFIED</th><td>রাউন্ড 4, <code>4271eaf</code></td><th>CI</th><td>PR-এ <code>49004846698</code>; main-এ <code>49062168903</code>; দুটোই সফল, 1,327 টেস্ট</td></tr>
+</table>
+
+<h3>কী বানানো হলো এবং কেন</h3>
+<p>আসল ডাটাবেসের প্রথম অর্ধেক: লগইন, ভূমিকা, রোগী, পরিবার, সম্মতি, ডাক্তার, সময়সূচি, স্লট আর বুকিংয়ের প্রতিটি টেবিল, ঠিক গৃহীত spec যেমন বলে। <b>48টি নতুন টেবিল</b>, পূর্ণ <code>users</code> টেবিল, আর একটি view <code>consent_current</code>। মূল ভাবনা: খারাপ ডেটা <b>ডাটাবেস নিজেই</b> প্রত্যাখ্যান করবে, অ্যাপের কোডের ভরসায় নয়। কারণ অ্যাপে বাগ থাকতে পারে, কেউ সরাসরি SQL চালাতে পারে, দুটি অনুরোধ একসাথে আসতে পারে; ডাটাবেসের নিয়ম সব পথেই কাজ করে।</p>
+<table>
+<tr><th>মডিউল</th><th>নতুন টেবিল</th><th>উদাহরণ</th></tr>
+<tr><td>M01 ভিত্তি</td><td>13 (+ <code>users</code> সম্পূর্ণ)</td><td><code>roles</code>, <code>user_roles</code>, <code>user_two_factor</code>, <code>otp_codes</code>, <code>device_sessions</code>, <code>emergency_accesses</code>, <code>fraud_signals</code>, <code>export_jobs</code></td></tr>
+<tr><td>M02 অ্যাকাউন্ট</td><td>13</td><td><code>persons</code>, <code>family_groups</code>, <code>family_members</code>, <code>caregiver_links</code>, <code>consent_documents</code>, <code>consent_records</code>, <code>data_rights_requests</code></td></tr>
+<tr><td>M03 ডাক্তার</td><td>12</td><td><code>doctors</code>, <code>doctor_credentials</code>, <code>specialities</code>, <code>schedule_templates</code>, <code>slots</code>, <code>duty_shifts</code></td></tr>
+<tr><td>M04 বুকিং</td><td>10</td><td><code>bookings</code>, <code>booking_status_history</code>, <code>queue_entries</code>, <code>intake_forms</code>, <code>voice_notes</code>, <code>danger_sign_checks</code>, <code>referrals</code></td></tr>
+</table>
+<p>সাথে: প্রতিটি টেবিলের একটি সরল model (মোট 47টি), প্রতিটির factory (টেস্ট ডেটা বানানোর ছাঁচ, সবকিছু <code>is_sample = true</code>, BMDC নম্বর <code>SAMPLE-...</code>); নতুন Core অংশ <code>BlindIndex</code> (ফোন নম্বরকে গোপন চাবি দিয়ে হ্যাশ করে খোঁজা, কাঁচা নম্বর না রেখে), <code>PgArray</code>, <code>Bytea</code>, <code>ModuleRecord</code>; 15টি সিস্টেম ভূমিকা ও একটি "system user" migration দিয়েই ঢোকানো।</p>
+
+<h3>আপনার দেওয়া ক্ষমতায় নেওয়া সিদ্ধান্ত (12/12, "take the best software end decision, proceed that way")</h3>
+<ol>
+  <li><b>অঙ্ক সাজানো একটি সেটিং, ডিফল্ট লাখ:</b> <code>lang.number_grouping</code>, স্ক্রিনে "12,50,000৳"; এক্সপোর্টে বিভাজক ছাড়া সাধারণ সংখ্যা।</li>
+  <li><b>ঘড়ি 12 ঘণ্টা am/pm</b> (WP-02-এ যেমন বানানো)।</li>
+  <li><b>WP-02-এর বিচ্যুতি 7 নিশ্চিত:</b> ব্যর্থ অনুরোধ কী ছেড়ে দেয়; টাকা ও বুকিং পাহারা দেয় ডাটাবেসের UNIQUE নিয়ম (এই WP-এ এক স্লটে একটি জীবিত বুকিং; WP-04-এ এক গেটওয়ে লেনদেনে একটি পেমেন্ট)।</li>
+  <li><b>টোকেন-বইয়ের অ্যাকাউন্ট টাইপ (C-22)</b> অনুমান হিসেবেই থাকছে; WP-13-এর আগে হিসাবরক্ষকের চোখ লাগবে।</li>
+</ol>
+
+<h3>ডাটাবেস নিজে কীভাবে ডাবল বুকিং থামায় (সহজ কথায়)</h3>
+<div class="box teach">
+<p style="margin-top:0;">একজন ডাক্তারের সময় ছোট ছোট <b>স্লটে</b> ভাগ থাকে। রোগী স্লট বেছে নিলে প্রথমে স্লটটি <b>ধরে রাখা</b> (held) হয়, পেমেন্টের পর <b>বুকিং</b> নিশ্চিত হয়। দুজন রোগী একই মুহূর্তে একই স্লট চাইলে কী হবে? এখানে ছয়টি তালা একসাথে কাজ করে:</p>
+<ol style="margin-bottom:0;">
+  <li><b>একজন ডাক্তারের দুটি স্লট সময়ে মিশতে পারে না।</b> <code>slots_doctor_overlap_excl</code> একটি EXCLUDE নিয়ম: একই ডাক্তারের দুটি স্লটের সময়-পরিসর মিশে গেলে ডাটাবেস দ্বিতীয়টি ঢুকতে দেয় না।</li>
+  <li><b>স্লট ধরা শর্তসাপেক্ষ।</b> "স্লট খোলা থাকলে তবেই ধরো" এই এক লাইনের হালনাগাদ; দুজন একসাথে চালালে দ্বিতীয়জন সারির তালার জন্য অপেক্ষা করে, তারপর দেখে স্লট আর খোলা নেই, তাই 0টি সারি বদলায়।</li>
+  <li><b>এক স্লটে একটিই জীবিত বুকিং।</b> <code>bookings_one_live_per_slot_unique</code> একটি partial UNIQUE: যতক্ষণ বুকিং "জীবিত" (<code>pending_payment</code>, <code>confirmed</code>, <code>in_queue</code>, <code>assigned</code>, <code>in_call</code>, <code>completed</code>), ততক্ষণ সেই স্লটে দ্বিতীয় জীবিত বুকিং ঢোকে না। spec-এ চারটি অবস্থা লেখা ছিল; verifier দেখাল বাকি দুটিতে ফাঁক, তাই ছয়টি।</li>
+  <li><b>স্লট আর বুকিং সবসময় একমত।</b> trigger নিশ্চিত করে: বুকিংয়ের ডাক্তার = স্লটের ডাক্তার; বুকিং শুরু হয় স্লট শুরুর সময়ে; বাতিল (void) স্লটে জীবিত বুকিং থাকে না; জীবিত বুকিং থাকা স্লটের ডাক্তার বা সময় বদলানো, বাতিল বা আবার খোলা যায় না।</li>
+  <li><b>দুই কলামের foreign key।</b> স্লটের <code>booking_id</code> শুধু সেই একই স্লটের বুকিংকে দেখাতে পারে: <code>(booking_id, id) -&gt; bookings (id, slot_id)</code>। trigger শুধু UPDATE দেখত এবং একসাথে আসা লেখায় ফসকে যেত; foreign key প্রতিটি লেখার পথে কাজ করে, আর PostgreSQL-এর নিজের তালা দুই দিককে সারিবদ্ধ করে।</li>
+  <li><b>ডিউটি শিফট ধরা বা বুক করা স্লটের সাথে মিশতে পারে না</b> (RT-27)।</li>
+</ol></div>
+<p><b>প্রমাণ কীভাবে:</b> সাধারণ টেস্ট একটি সংযোগে চলে এবং কখনো commit করে না, তাই একসাথে আসার সমস্যা ধরতে পারে না। তাই <code>ConcurrencyTest</code> দুটি আসল সংযোগ খোলে যারা সত্যিই commit করে। 9টি টেস্ট পাস। তারপর পরীক্ষা: তিনটি তালা migration থেকে তুলে দিলে "3 failed, 1 passed" (ধরা-র টেস্টটি সবুজ থাকে কারণ তার পাহারা সারির তালা, স্কিমা নয়); তালা ফেরত দিলে সব পাস। রাউন্ড 4-এ verifier আক্রমণকারী হয়ে চেষ্টা করেছে (দুটি insert, দুটি পুনরুজ্জীবন, বাতিল বনাম বুক, সরানো বনাম বুক, ডাক্তার বদল বনাম বুক, দুটি ধরা), দুই isolation level-এ: <code>overlapping_live_pairs = 0</code>।</p>
+
+<h3>আরও কিছু ডাটাবেস নিয়ম</h3>
+<ul>
+  <li><b>শেষ প্রাপ্তবয়স্কের নিয়ম:</b> শিশুসহ পরিবারে অন্তত একজন প্রাপ্তবয়স্ক থাকতেই হবে। দুজন প্রাপ্তবয়স্ক একসাথে বের হলে? trigger গ্রুপের সারিতে একটি "কিছু-না-বদলানো" UPDATE করে, ফলে দ্বিতীয়জন অপেক্ষা করে (READ COMMITTED) বা ত্রুটি পায় (REPEATABLE READ)। দুই স্তরেই দুই-সংযোগের রেস টেস্টে প্রমাণিত।</li>
+  <li><b>প্রকাশিত সম্মতির লেখা জমানো:</b> প্রকাশের পর লেখা বদলানো যায় না, মোছা যায় না; নতুন সংস্করণ প্রকাশ করতে হয়। <code>consent_current</code> প্রতি ব্যক্তি, প্রতি নথি ও প্রতি উদ্দেশ্যে একটি করে, যাতে শুধু "AI শোনা" প্রত্যাহার পুরো নথি প্রত্যাহার মনে না হয় (CR-07)।</li>
+  <li><b>ভূমিকা ও অ্যাকাউন্টের ধরন মিলতে হবে:</b> যেমন ডাক্তারের ভূমিকা শুধু ডাক্তার অ্যাকাউন্টে।</li>
+  <li><b>শুধু যোগ করা যায়:</b> <code>consent_records</code>, <code>booking_status_history</code>, <code>deletion_logs</code>, <code>doctor_approval_reviews</code>; জরুরি অ্যাক্সেসে শুধু পর্যালোচনার কলাম একবার লেখা যায়।</li>
+  <li><b>ফোন নম্বর:</b> ডাটাবেসে এনক্রিপ্ট করা (<code>phone_enc</code>) আর খোঁজার জন্য blind index (<code>phone_hash</code>, নিজস্ব চাবি <code>BLIND_INDEX_KEY</code>)।</li>
+  <li><b>spec-এর সাথে মিল যন্ত্রে যাচাই:</b> <code>scripts/spec-columns.py</code> spec/02 নিজেই পড়ে (49 টেবিল, 407 কলাম) আর <code>SpecColumnsTest</code> আসল ডাটাবেসের সাথে মেলায়; বিচ্যুতি শুধু নাম দেওয়া দুটি।</li>
+</ul>
+
+<h3>পরিকল্পনা থেকে বিচ্যুতি (26টি, সংক্ষেপে)</h3>
+<ol class="dep">
+  <li>system user ও 15টি ভূমিকা migration দিয়ে ঢোকানো (টেস্ট seeder চালায় না)।</li>
+  <li>দুটি নতুন Core অংশ: <code>Bytea</code> cast ও <code>ModuleRecord</code> trait।</li>
+  <li><code>SchemaConventionsTest</code> WP-02-এর জায়গাতেই, বাড়ানো নিয়মসহ।</li>
+  <li><code>consent_current</code> প্রতি ব্যক্তি, নথি ও উদ্দেশ্যে (spec সংশোধন)।</li>
+  <li>সম্মতি জমানো আরও চওড়া (প্রকাশের তথ্যও জমানো, ফেরত খসড়া নয়)।</li>
+  <li>শেষ প্রাপ্তবয়স্কের নিয়ম AFTER constraint trigger হিসেবে।</li>
+  <li>বাড়তি পাহারা trigger (patient লগইন patient থাকে, ডাক্তারের ধরন বদলায় না, শিফট সরালে আবার যাচাই)।</li>
+  <li>বাড়তি CHECK, প্রতিটি নামসহ ও টেস্টসহ।</li>
+  <li>spec-এ বাদ পড়া foreign key যোগ।</li>
+  <li>বাড়তি ইনডেক্স (যেমন পূর্ণ <code>bookings(slot_id)</code>)।</li>
+  <li>জরুরি অ্যাক্সেসের পর্যালোচক মুছে NULL করা কার্যত প্রত্যাখ্যাত (ইউজার কখনো মোছা হয় না)।</li>
+  <li>অন্য টেবিল যে append-only টেবিলকে দেখায়, তাতে TRUNCATE আগে FK নিয়মে আটকায়।</li>
+  <li>WP-02-এর কিছু টেস্ট এখন আসল ব্যক্তি বানায় (নতুন FK-এর কারণে)।</li>
+  <li>স্পেক-কলামের JSON 4-space আকারে।</li>
+  <li>(verifier 1) এক স্লটে একটি বুকিংয়ের নিয়ম সব "জীবিত" অবস্থায়।</li>
+  <li>(verifier 1) স্লট ও বুকিং একমত থাকার trigger।</li>
+  <li>(verifier 1) শেষ প্রাপ্তবয়স্কের নিয়ম সব isolation level-এ।</li>
+  <li>(verifier 1) কেউ ধরে থাকলে ভূমিকার ধরন জমানো।</li>
+  <li>(verifier 1) সম্মতি ও জরুরি অ্যাক্সেসের ফাঁক বন্ধ।</li>
+  <li>(verifier 1) ইনডেক্স টেস্ট দুটি সঠিক ইনডেক্সের যেকোনোটি মানে।</li>
+  <li>(verifier 1) ফাইল তালিকা বনাম আসল: 47 model, 48 নয়, ইত্যাদি।</li>
+  <li>(verifier 2) স্লটের দিক থেকেও একমত: বুক করা স্লটের ডাক্তার বা সময় বদলানো যায় না।</li>
+  <li>(verifier 2) প্রত্যাহার করা ভূমিকা ফেরত দিলে আবার যাচাই।</li>
+  <li>(verifier 2) সম্মতির লেখা কখনো "retired" হিসেবে ঢোকানো যায় না।</li>
+  <li>(verifier 3) <code>slots.booking_id</code> দুই কলামের foreign key।</li>
+  <li>(verifier 3) জীবিত বুকিংয়ের নিচে স্লট আবার খোলা যায় না।</li>
+</ol>
+
+<h3>verifier কী পেল, কীভাবে ঠিক হলো</h3>
+<table class="vr">
+<tr><th>রাউন্ড</th><th>কোথায়</th><th>ফল</th><th>সমস্যা ও সমাধান</th></tr>
+<tr><td>1</td><td><code>4385811</code></td><td><span class="chip warn">NOT VERIFIED</span></td><td>এক স্লটে একটির নিয়মে পাশের দরজা (assigned / in_queue অবস্থায় দ্বিতীয় বুকিং, বাতিল স্লটে বুকিং, অন্য ডাক্তারের বুকিং, অন্য স্লটের বুকিং দেখানো); শেষ প্রাপ্তবয়স্কের নিয়ম REPEATABLE READ-এ ভাঙে; ইনডেক্স টেস্ট সিরিয়াল চালনায় ফেল। আগে 13টি ফেল করা টেস্ট <code>1e6e716</code>, সমাধান <code>5d15c34</code>।</td></tr>
+<tr><td>2</td><td><code>9ffc6bc</code> (কোড <code>5d15c34</code>)</td><td><span class="chip warn">NOT VERIFIED</span></td><td>বুক করা স্লটের ডাক্তার বা সময় বদলালে ডাক্তারের একই সময়ে দ্বিতীয় নিশ্চিত বুকিং সম্ভব ছিল: আসল ডাবল বুকিং। আরও কয়েকটি ছোট ফাঁক। 8টি ফেল করা টেস্ট <code>f610cf1</code>, সমাধান <code>c8f09c8</code>।</td></tr>
+<tr><td>3</td><td><code>c8f09c8</code></td><td><span class="chip warn">NOT VERIFIED</span> (কোনো ডাবল বুকিং পাওয়া যায়নি)</td><td>আটকে রাখল: <code>slots.booking_id</code> INSERT দিয়ে বা দুই সেশনের রেসে অন্য স্লটের বুকিং দেখাতে পারত। 4টি ফেল করা টেস্ট <code>dad0488</code>, সমাধান <code>4271eaf</code>: দুই কলামের foreign key।</td></tr>
+<tr><td>4</td><td><code>4271eaf</code></td><td><span class="chip done">VERIFIED</span></td><td>সব অমিল প্রত্যাখ্যাত (trigger বন্ধ করেও); সব isolation level-এ রেসের শেষে স্লট ও বুকিং একমত; ডাবল বুকিং শূন্য। একটি মাঝারি বিষয় লিড WP-12-এ তুলে রাখলেন (অংশ 8)।</td></tr>
+</table>
+
+<div class="box proof"><span class="t">প্রমাণ</span>
+<ul style="margin:0;">
+  <li><code>pwsh scripts/check.ps1</code>: "ALL CHECKS PASSED"; টেস্ট <b>1,327 পাস (19,542 assertion)</b>, সমান্তরাল ও সিরিয়াল দুইভাবেই; Pint 411 ফাইল ঠিক; Larastan 0 ত্রুটি।</li>
+  <li>ফাইল অনুযায়ী: Foundation 33, Accounts 101, Doctors 56, Booking 79, SpecColumns 4, PendingForeignKeys 1, Concurrency 9, IndexUse 10 পাস।</li>
+  <li>ইচ্ছাকৃত নিয়ম-ভঙ্গ: <code>app/Modules/Planted</code>-এ ফাইল রাখলে 3টি নিয়ম ফেল ("not final", "does not use ModuleRecord", অন্য মডিউলের model ব্যবহার, <code>hash_hmac()</code>); সরালে সবুজ।</li>
+  <li>ইনডেক্স: <code>enable_seqscan = off</code> দিয়ে প্রতিটি দরকারি প্রশ্ন নিজের ইনডেক্সে চলে (সর্বশেষ OTP, লগইনে ভূমিকা, ডিভাইস, পরের খোলা স্লট, আমার বুকিং, ডাক্তারের আজকের সারি, তাৎক্ষণিক সারি ইত্যাদি)।</li>
+  <li>migration: নতুন করে + seed, শূন্যে reset (শুধু <code>migrations</code> টেবিল থাকে), আবার: 87 টেবিল, 15 ভূমিকা, system user <code>019b1000-0000-7000-8000-000000000001</code>।</li>
+  <li>ব্রাউজার: সাইন আপ, যাচাই, লগআউট, লগইন (<code>evidence/wp-03/browser-check-2026-12-12.md</code>)।</li>
+</ul></div>
+
+<div class="box interview"><span class="t">ইন্টারভিউতে কীভাবে বলবেন</span>
+"ডাবল বুকিং আমি অ্যাপের কোডের ভরসায় রাখিনি, ডাটাবেসের নিয়মে বেঁধেছি: সময় না মেশার জন্য EXCLUDE, এক স্লটে একটি জীবিত বুকিংয়ের জন্য partial UNIQUE, আর দুই টেবিল একে অপরকে দেখালে trigger নয়, দুই-কলামের foreign key। প্রমাণ করেছি দুটি আসল সংযোগে সত্যিকারের commit করা রেস টেস্টে, আর নিয়ম তুলে দিলে টেস্ট যে ফেল করে সেটাও দেখিয়েছি।"</div>
+</section>
+
+<!-- ===================== 8 CARRIED ===================== -->
+<section id="s8" class="major">
+<h2>8. যা পরে করা হবে (পরের WP-তে তোলা কাজ)</h2>
+<p>নিচের বিষয়গুলো বিল্ডের সময় পাওয়া গেছে, কিন্তু ইচ্ছা করে এখন নয়, পরের নির্দিষ্ট WP-তে রাখা হয়েছে, কারণসহ। প্রতিটি সংশ্লিষ্ট পরিকল্পনা ফাইলে লেখা আছে, যাতে সেই WP-এর পরিকল্পনা লেখার সময় বাদ না পড়ে।</p>
+<table class="cmp" style="font-size:8.3pt;">
+<tr><th style="width:13%">কোথায় যাবে</th><th>কাজ</th><th style="width:30%">কেন পরে</th><th style="width:11%">উৎস</th></tr>
+<tr><td>WP-04</td><td>পরামর্শ (consults), চেকআউট, রিফান্ড, জরুরি সতর্কতার টেবিল এলে সেগুলোর foreign key: <code>person_conditions.consult_id</code>, <code>bookings.checkout_id</code>, <code>queue_entries.refund_id</code> ইত্যাদি</td><td>লক্ষ্য টেবিল এখনো নেই; <code>PendingForeignKeysTest</code> ফেল করবে যদি টেবিল আসার পরও FK না থাকে</td><td>WP-03 সিদ্ধান্ত 1</td></tr>
+<tr><td>WP-04</td><td>এক গেটওয়ে লেনদেন আইডিতে একটি পেমেন্ট, এক পেমেন্ট ও কারণে একটি রিফান্ড (UNIQUE)</td><td>টাকার আসল পাহারা; idempotency একা যথেষ্ট নয়</td><td>WP-02 বিচ্যুতি 16; WP-03 J3</td></tr>
+<tr><td>WP-05</td><td>এলাকা, entitlement, AI খসড়ার FK (<code>persons.upazila_id</code>, <code>bookings.entitlement_usage_id</code>, <code>voice_notes.summary_draft_id</code>)</td><td>লক্ষ্য টেবিল WP-05-এ</td><td>WP-03</td></tr>
+<tr><td>WP-06</td><td>সাইডবারের ভাঁজের অবস্থা প্রতি ইউজার কোথায় রাখা হবে; Figma-র পুরনো এক-স্তর সাইডবার <code>50:1141</code> "C14 দিয়ে প্রতিস্থাপিত" চিহ্নিত করা</td><td>লেআউট WP-06-এ</td><td>CR-15</td></tr>
+<tr><td>WP-07</td><td>নতুন ভূমিকা দিলে দুই-ধাপ আবার চালু করার নিয়ম (GrantRole Action-এ, অডিট সারিসহ); starter kit-এর সাইন-ইন কলাম মুছে ফেলা (<code>password</code> ইত্যাদি); ভূমিকা প্রশাসনের Action READ COMMITTED-এ; ইউজারের ধরন বদল বনাম ভূমিকা দেওয়ার রেস</td><td>trigger বৈধ অডিট সারি লিখতে পারে না; সাইন-ইন বদলানো পর্যন্ত পুরনো কলাম লাগে</td><td>WP-03 সিদ্ধান্ত 5, 6</td></tr>
+<tr><td>WP-07 / WP-08</td><td>জরুরি অ্যাক্সেস যে খুলেছে সে নিজে পর্যালোচনা করতে পারবে না</td><td>Action-এর নিয়ম</td><td>WP-03 verifier 2</td></tr>
+<tr><td>WP-08</td><td>পরিবার গ্রুপ মুছলে সদস্যরা মুছে যায় (নির্ভরশীল পরিবারহীন হতে পারে); শিশুর সারি "adult" করে শেষ প্রাপ্তবয়স্ক বের হতে পারে</td><td>পরিবারের Action-এ নিয়ম লাগবে, বা spec বদল</td><td>WP-03 verifier 1</td></tr>
+<tr><td>WP-11 / WP-12</td><td>RT-27 উল্টো ফাঁক: ডিউটি সময়ের ভেতরের খোলা স্লট পরে ধরা যায়; বুক করা স্লটে <code>booking_id</code>, <code>expires_on &gt;= issued_on</code> ইত্যাদি CHECK (চাইলে CR)</td><td>স্লট-ধরার Action-এ</td><td>WP-03</td></tr>
+<tr><td>WP-12</td><td>বুকিংয়ের দিক থেকে "খোলা" স্লটে জীবিত বুকিং লেখা যায় (কখনো ডাবল বুকিং নয়, কিন্তু স্লট খালি দেখায়); স্লট ও বুকিং লেখার একটাই লক-ক্রম (আগে স্লট); স্লটহীন ফলো-আপ বা রেফারেল বুকিংয়ে ডাক্তারের সময় যাচাই; তাৎক্ষণিক সারির বুকিং <code>queue_entries</code>-এ; বুকিং নম্বরের জেনারেটর (<code>BK-2026-000123</code>); লোডে বুকিংয়ের সময় মাপা</td><td>টেস্টের factory ইচ্ছা করে খোলা স্লট বুক করে; বুকিং Action-এ ঠিক জায়গা</td><td>WP-03 verifier 4 (মাঝারি)</td></tr>
+<tr><td>WP-13 (পেমেন্ট)</td><td>লেজার পোস্টিংয়ের উৎসে দ্বিগুণ পোস্টিং ঠেকানো; টোকেন-বইয়ের অ্যাকাউন্ট টাইপে হিসাবরক্ষক (C-22)</td><td>পেমেন্ট মডিউলের দায়িত্ব</td><td>WP-02 বিচ্যুতি 6</td></tr>
+<tr><td>আপলোড WP (WP-18)</td><td>অ্যান্টিভাইরাস ও PDF পুনর্লিখন (CDR) ফাইল ভল্টে দেখানোর আগে; ছবি পুনঃএনকোড, EXIF মোছা; আসল আপলোডে ভুল প্রত্যাখ্যান মাপা (object stream-এর ভেতরে <code>/Length</code>); পাসওয়ার্ড-সুরক্ষিত PDF-এ "পাসওয়ার্ড ছাড়া সেভ করুন" বার্তা; বাতিল লেনদেনে থেকে যাওয়া ফাইল মোছার কাজ</td><td>কিটের চেক প্রথম দরজা; আসল পাহারা এখানে</td><td>WP-02 যাচাই "Not checked"</td></tr>
+<tr><td>কিউ WP</td><td>Horizon-এ <code>default</code> ছাড়া অন্য কিউ (<code>maintenance</code>, <code>critical</code>)</td><td>এখন সব কাজ <code>default</code>-এ</td><td>WP-02</td></tr>
+<tr><td>ডিপ্লয় WP (টিম)</td><td>সীমিত ডাটাবেস ইউজার (শুধু INSERT/SELECT); এক্সটেনশন অনুমতি; health মনিটরের সময়সীমা অন্তত 30 সে; প্রক্সির পেছনে TrustProxies; লিমিটার ফাইল মোছার নির্ধারিত কাজ; বড় পরিমাণে সিল যাচাই <code>--since</code> দিয়ে</td><td>এখন কোনো সার্ভার নেই</td><td>WP-01 বিচ্যুতি 20, 22; WP-02</td></tr>
+<tr><td>পরের গেট</td><td>spec সংশোধনের তালিকা: spec/05 তালিকার খাম ও ত্রুটি-রিপ্লে; spec/02 <code>files.bucket</code> + <code>health-videos</code>, <code>delivered_channels</code>, <code>int_list</code>, <code>lock_token</code>, <code>roles.code</code> + <code>account_kind</code>, system user, ধরনের trigger, <code>consent_current</code> প্রতি উদ্দেশ্যে, বুকিং নিয়মের অবস্থা-তালিকা; spec/08 <code>lang.number_grouping</code></td><td>বিল্ড spec থেকে সরে গেলে spec-কে সত্য রাখতে হয়</td><td>WP-02 বিচ্যুতি 13; WP-03 "Spec changes"</td></tr>
+</table>
+</section>
+
+<!-- ===================== 9 RISKS ===================== -->
+<section id="s9" class="major">
+<h2>9. ঝুঁকি ও সতর্কতা</h2>
+<h3>প্রোডাক্টের খোলা ঝুঁকি</h3>
+<table>
+<tr><th style="width:5%">#</th><th>ঝুঁকি</th><th>পাহারা বা পরিকল্পনা</th></tr>
+<tr><td>1</td><td>প্রায় 160টি ফিচার বানানোর আগে কোনো আসল ব্যবহারকারীর মত নেই, তাই দীর্ঘ সময় প্রতিক্রিয়া ছাড়া কাজ</td><td>প্রতিটি ফেজের শেষে ডেমো; আপনি যেকোনো গেটে কাটছাঁট করতে পারেন (intent ঝুঁকি 1)</td></tr>
+<tr><td>2</td><td>লাইভ বাংলা স্পিচ-টু-টেক্সট ডাক্তারের AI-এর জন্য দুর্বল হতে পারে</td><td>আগে কল-পরবর্তী খসড়া; অভিনীত টেস্ট কল আগেভাগে (intent ঝুঁকি 2)</td></tr>
+<tr><td>3</td><td>পরে আইনি উত্তর (BMDC 7.4, ব্যক্তিগত তথ্য সুরক্ষা আইন 2026, DGDA) AI বা ফার্মেসি অংশ বদলাতে বাধ্য করতে পারে</td><td>নিয়ম কোডে নয়, সুইচ ও সেটিংয়ে (intent ঝুঁকি 3)</td></tr>
+<tr><td>4</td><td>স্বাস্থ্য তথ্য বাংলাদেশে রাখার শর্ত (গবেষণা R1, আইনজীবীর নিশ্চিতকরণ বাকি)</td><td>সব ডেটা ও ফাইল শুধু config বদলে বাংলাদেশের সার্ভারে সরানো যায় (FR-FND-10); হোস্টিং টিমের সিদ্ধান্ত</td></tr>
+<tr><td>5</td><td>কলে AI-এর নীরব শোনা (D1) অ্যাপ স্টোর পর্যালোচনায় প্রশ্ন তুলতে পারে</td><td>ব্যবস্থাপনা কর্তৃক গৃহীত; নির্দেশকটি একটি সুইচ হিসেবে তৈরি</td></tr>
+<tr><td>6</td><td>PDF-এর ক্ষতিকর কনটেন্ট</td><td>কিটের চেক প্রথম দরজা; আপলোড WP-তে অ্যান্টিভাইরাস ও CDR আসল পাহারা</td></tr>
+<tr><td>7</td><td>ফোন নম্বর বদলে অ্যাকাউন্ট দখল (C-07); ভুলে যাওয়া PIN শুধু ফোন কোডে রিসেট (C-16)</td><td>সাপোর্ট যাচাই, দ্বিতীয় কর্মীর অনুমোদন, 72 ঘণ্টা ফ্রিজ; রিসেটে অন্য ডিভাইস সাইন আউট ও 24 ঘণ্টা বিরতি (spec/09 অংশ D)</td></tr>
+<tr><td>8</td><td>মান পর্যালোচনায় কর্মী খুব সংবেদনশীল ভিডিও দেখতে পারেন (C-14)</td><td>সংকীর্ণ ভূমিকা, কারণ লেখা, লগ, মাসিক রিপোর্ট</td></tr>
+<tr><td>9</td><td>GitHub-এর পুরনো প্রথম দুটি commit-এর ইতিহাসে একজন ব্যক্তির ফোন নম্বর আছে (ফাইল থেকে সেদিনই সরানো; রিপো প্রাইভেট)</td><td>আপনার 05/12-এর সিদ্ধান্ত: ইতিহাস পুনর্লিখন নয় (spec/09 BR-4)</td></tr>
+<tr><td>10</td><td>Mac-এর অবস্থা এখনো দেখা হয়নি; পেইড Apple অ্যাকাউন্ট ছাড়া iPhone-এ পুশ ও লক অবস্থায় কলের রিং হবে না</td><td>WP-30-এর আগে জিজ্ঞাসা (K5, D-20)</td></tr>
+<tr><td>11</td><td>বুকিংয়ের সময় লোডে মাপা হয়নি; সেটিং ক্যাশ ও সিল যাচাই 10 গুণ ডেটায় মাপা হয়নি</td><td>WP-12-এ মাপা; সিল যাচাই <code>--since</code></td></tr>
+</table>
+
+<h3>শেখা ফাঁদ (রিপোর <code>CLAUDE.md</code> থেকে, সহজ ভাষায়)</h3>
+<ol class="dep">
+  <li>Laravel-এর সাধারণ <code>timestamp()</code> সময়কে পূর্ণ সেকেন্ডে গোল করে। তাই সবসময় <code>timestampTz('x', 6)</code>; একটি মিলানোর সময় গোল হয়ে idempotency ভেঙেছিল। <code>SchemaConventionsTest</code> এখন অন্য কিছু মানে না।</li>
+  <li>যে ডাটাবেস-পাহারা শুধু একটি সারি লক করে তারপর অন্য সারি দেখে, সেটা REPEATABLE READ-এ ব্যর্থ হয় (দ্বিতীয়জন পুরনো ছবি দেখে)। সারিটি UPDATE করতে হয় (কিছু না বদলালেও), আর দুই স্তরেই দুই-সংযোগের রেসে প্রমাণ করতে হয়।</li>
+  <li>spec থেকে কপি করা অবস্থা-তালিকার partial UNIQUE-কে যে সব অবস্থা জিনিসটা ধরে রাখে সেগুলো সবই ঢাকতে হবে; প্রতিটি অবস্থা ও প্রতিটি অমিল সরাসরি SQL দিয়ে চেষ্টা করে তবে "শেষ" বলা।</li>
+  <li>দুই টেবিল একে অপরকে দেখালে (স্লট ও বুকিং) মিল রাখতে trigger নয়, দুই-কলামের foreign key।</li>
+  <li>একটি নির্দিষ্ট ইনডেক্সের নাম ধরে লেখা EXPLAIN টেস্ট ফেল করে যদি দুটি ইনডেক্সই প্রশ্নটি চালাতে পারে; যেকোনো সঠিকটি মানতে হবে, আর পুরো টেস্ট সিরিয়ালেও চালাতে হবে।</li>
+  <li>সাধারণ টেস্ট কখনো commit করে না, তাই commit-এর সময়ের (DEFERRABLE) trigger সেখানে চলে না; <code>SET CONSTRAINTS ALL IMMEDIATE</code> বা সত্যিকারের commit করা সংযোগ লাগে।</li>
+  <li><code>migrate:fresh</code> টেবিল মোছে, SQL function নয়: প্রতিটি function <code>CREATE OR REPLACE</code>।</li>
+  <li>টেস্টের array cache কখনো serialize করে না; ক্যাশে রাখা জিনিস serialize করা store দিয়ে টেস্ট করতে হয় (09/12-এ একটি 500 এভাবে ফসকেছিল)।</li>
+  <li>রুটে middleware-এর ক্রম লিখলেই সেটা চলার ক্রম হয় না; Laravel throttle আগে চালায়। ক্রম-নির্ভর লিমিট middleware-এর ভেতরে।</li>
+  <li>একই থেমে থাকা টেস্ট-ঘড়িতে লেখা সারির কোনো নির্দিষ্ট ক্রম নেই; ক্রম যাচাই করলে মাঝে ঘড়ি এগোতে হয়।</li>
+  <li>Pest-এর ফাইল-স্তরের helper function সবার জন্য এক; দুই ফাইলে একই নাম হলে পুরো টেস্ট ভেঙে পড়ে। নামের আগে এলাকা জুড়তে হয়।</li>
+  <li>ব্রাউজারে প্রতিটি পাতা ফাঁকা অথচ সার্ভার 200: পুরনো <code>apps/server/public/hot</code> ফাইল। ফাইলটি মুছুন বা <code>pnpm dev</code> চালান।</li>
+  <li>Git Bash কন্টেইনারের পথ (যেমন <code>/garage</code>) বদলে দেয়: <code>MSYS_NO_PATHCONV=1</code> বা PowerShell।</li>
+  <li><code>vendor/</code> Docker volume-এ থাকে; Windows-এর <code>vendor/</code> শুধু এডিটরের জন্য পুরনো কপি।</li>
+  <li><code>vp check</code> মাঝে মাঝে বার্তা ছাড়াই 5 দিয়ে বের হয় (শুধু check.ps1-এর ভেতরে); একবার আবার চালান, বারবার হলে কারণ খুঁজুন, কখনো বাদ দেবেন না।</li>
+  <li><code>grep</code>-এ শেষ হওয়া কমান্ড-শিকল ব্যর্থ চেক লুকিয়ে ফেলে; check.ps1-এর ফল আলাদা করে না দেখে একই শিকলে commit নয়।</li>
+  <li>ফেল করা টেস্ট commit-এর আগে Pint চালান, নইলে সমাধানের commit-এ Pint টেস্ট বদলায় আর "টেস্ট অপরিবর্তিত" প্রমাণ ঘোলা হয়।</li>
+  <li>CI-তে আসল Garage S3 চলে <code>scripts/ci-garage.sh</code> দিয়ে; নতুন বাকেট হলে সেখানে, <code>setup-local.ps1</code>-এ ও phpunit.xml-এ যোগ করতে হয়।</li>
+  <li>commit-এ রিপোর পরিচয়, কোনো AI লাইন নয়; PR লেখাতেও নয় (09/12-এ ভাঙা হয়েছিল)।</li>
+  <li>Windows-এ Python ফাইল লিখলে CRLF ঢুকে যেতে পারে (WP-03-এ 7টি ফাইলে হয়েছিল); <code>newline="\n"</code> দিয়ে লিখতে হয়।</li>
+</ol>
+</section>
+
+<!-- ===================== 10 OWNER ACTIONS ===================== -->
+<section id="s10" class="major">
+<h2>10. আপনার করণীয়</h2>
+<p>নিচের কাজগুলো শুধু আপনিই করতে পারেন। Claude কখনো গোপন চাবি টাইপ করে না, অ্যাকাউন্ট খোলে না, বা আপনার হয়ে গেট শব্দ ধরে নেয় না।</p>
+<table>
+<tr><th style="width:4%">#</th><th style="width:30%">কাজ</th><th style="width:16%">কখন</th><th>কোথায় ও কীভাবে</th></tr>
+<tr><td>1</td><td>WP-04 পরিকল্পনা শুরু করতে বলা, পড়া, "accept plan" লেখা</td><td>এখন</td><td>চ্যাটে বলুন; ফাইল তৈরি হবে <code>sdlc/0001-health-app-build/plan-WP-04.md</code>। পড়ে চ্যাটে "accept plan" লিখুন। এর আগে কোনো কোড হবে না।</td></tr>
+<tr><td>2</td><td>প্রতিটি WP-এর PR দেখে merge করা</td><td>প্রতিটি WP শেষে</td><td>github.com/rhjoyofficial/azmion-health-app &gt; Pull requests &gt; PR খুলুন &gt; CI সবুজ কিনা দেখুন &gt; "Merge pull request"। স্থায়ী নিয়ম অনুযায়ী merge আপনার কাজ। PR #1..#6 আপনার স্পষ্ট নির্দেশে Claude merge করেছিল; 13/12-এর নির্দেশটি একবারের ব্যতিক্রম, স্থায়ী অনুমতি নয়।</td></tr>
+<tr><td>3</td><td>পরের গেটে spec সংশোধনের তালিকায় সম্মতি</td><td>WP-04-এর গেটে</td><td>তালিকা অংশ 8-এর শেষ সারিতে; পূর্ণ লেখা <code>plan-WP-02.md</code> বিচ্যুতি 13 ও <code>plan-WP-03.md</code> "Spec changes"।</td></tr>
+<tr><td>4</td><td>K1: SSLCommerz sandbox স্টোর</td><td>WP-13-এর আগে</td><td>SSLCommerz-এর সাইটে বিনামূল্যের sandbox অ্যাকাউন্ট খুলুন; store id ও password নিজে <code>apps/server/.env</code>-এ বসান (কখনো চ্যাটে নয়)।</td></tr>
+<tr><td>5</td><td>C-22: টোকেন-বইয়ের অ্যাকাউন্ট টাইপে হিসাবরক্ষকের মত</td><td>WP-13-এর আগে</td><td>এখনকার অনুমান: T1000 খরচ, T2000 দায়, T3000/T3100 আয়; টোকেনের মূল্য টাকার বইয়ে যায় শুধু রিডিমের সময়।</td></tr>
+<tr><td>6</td><td>Android SDK command-line tools ও লাইসেন্স</td><td>WP-27-এর আগে</td><td>Android Studio &gt; SDK Manager &gt; SDK Tools &gt; "Android SDK Command-line Tools" টিক দিয়ে Apply; তারপর টার্মিনালে <code>flutter doctor --android-licenses</code> চালিয়ে সব লাইসেন্সে y।</td></tr>
+<tr><td>7</td><td>K4: Android ফোনে USB debugging</td><td>WP-28-এর আগে</td><td>ফোনের Settings &gt; About &gt; Build number সাতবার ট্যাপ করে Developer options; তারপর USB debugging চালু।</td></tr>
+<tr><td>8</td><td>K2: Firebase টেস্ট প্রজেক্ট</td><td>WP-30-এর আগে</td><td>বিনামূল্যে; Claude CLI বসাবে, আপনি একবার সাইন ইন করবেন।</td></tr>
+<tr><td>9</td><td>K5: Mac-এ Xcode 26+ ও পেইড Apple Developer অ্যাকাউন্ট (USD 99 / বছর)</td><td>WP-30 ও WP-32-এর আগে</td><td>অ্যাকাউন্ট ছাড়া iPhone অ্যাপ চলবে, কিন্তু পুশ ও লক অবস্থায় কলের রিং হবে না। Mac-এর মডেল ও macOS জানাতে হবে (এখনো জানা নেই)।</td></tr>
+<tr><td>10</td><td>K3: AI টেস্ট বিক্রেতার চাবি</td><td>WP-20-এর পরে</td><td>আগে নকল AI দিয়ে কাজ; চাবি শুধু বানানো ডেটার জন্য, নিজে <code>.env</code>-এ।</td></tr>
+<tr><td>11</td><td>অনুমান AS-01..AS-08 বা D-07 বদলাতে চাইলে বলা</td><td>যেকোনো সময়</td><td>না বললে ডিফল্ট থাকে; প্রতিটি বদল একটি CR হবে।</td></tr>
+<tr><td>12</td><td>Figma কেস স্টাডি প্রকাশ, চূড়ান্ত নাম</td><td>কোম্পানির সিদ্ধান্তে</td><td>প্রকাশ আপনার স্পষ্ট কথার অপেক্ষায়; নাম এখন একটি সেটিং ("BioHealth")।</td></tr>
+<tr><td>13</td><td>ডিপ্লয় ও হোস্টিং</td><td>সব ফিচার শেষে</td><td>এই পর্বের বাইরে; টিম হাতে করবে (intent)।</td></tr>
+</table>
+<p class="small">K6 (SMS প্রেরক) এখন লাগবে না: কোডগুলো নমুনা মোডে একটি লগ স্ক্রিনে দেখা যায়।</p>
+</section>
+
+<!-- ===================== 11 GLOSSARY ===================== -->
+<section id="s11" class="major">
+<h2>11. শব্দকোষ</h2>
+<table class="gl">
+<tr><th>শব্দ</th><th>সহজ বাংলায় অর্থ</th></tr>
+<tr><td>SDLC</td><td>সফটওয়্যার বানানোর ধাপে ধাপে জীবনচক্র: পরিকল্পনা, ডিজাইন, বিল্ড, টেস্ট, ডিপ্লয়, রক্ষণাবেক্ষণ।</td></tr>
+<tr><td>গেট / গেট শব্দ</td><td>এক ধাপ থেকে পরের ধাপে যাওয়ার দরজা; খোলে শুধু আপনার নির্দিষ্ট শব্দে, যেমন "accept plan"।</td></tr>
+<tr><td>Tier (T2)</td><td>কাজের ঝুঁকির স্তর; T2 = সবচেয়ে কড়া (স্বাস্থ্য তথ্য, টাকা, লগইন)।</td></tr>
+<tr><td>Requirements / FR / BR / NFR</td><td>চাহিদা। FR = সিস্টেম কী করবে; BR = ব্যবসার নিয়ম; NFR = কেমন হবে (গতি, নিরাপত্তা, ভাষা)।</td></tr>
+<tr><td>DR / CR</td><td>DR = চাহিদা পর্যায়ের সিদ্ধান্ত; CR = গ্রহণের পরে আসা পরিবর্তন অনুরোধ।</td></tr>
+<tr><td>Intent</td><td>উদ্দেশ্যের এক পাতা: সমস্যা, ফল, বাইরে কী, ঝুঁকি।</td></tr>
+<tr><td>Spec</td><td>বিস্তারিত নকশা: কীভাবে বানানো হবে।</td></tr>
+<tr><td>Build readiness</td><td>কোড শুরুর আগের প্রস্তুতি: প্রযুক্তি, সংস্করণ, কাজ ভাগ।</td></tr>
+<tr><td>WP (Work Package)</td><td>ওয়ার্ক প্যাকেজ: কাজের একটি আলাদা টুকরো, নিজের পরিকল্পনা, branch ও PR সহ।</td></tr>
+<tr><td>Departure</td><td>পরিকল্পনা থেকে বিচ্যুতি; সাথে সাথে কারণসহ লেখা হয়।</td></tr>
+<tr><td>Carried item</td><td>পাওয়া গেছে কিন্তু ইচ্ছা করে পরের WP-তে তোলা কাজ।</td></tr>
+<tr><td>Verifier</td><td>আগের কথোপকথন না জানা নতুন একটি AI পরীক্ষক; নিজে চালিয়ে দেখে, কিছু ঠিক করে না, শুধু রিপোর্ট দেয়।</td></tr>
+<tr><td>রাউন্ড</td><td>verifier-এর এক দফা পরীক্ষা; NOT VERIFIED হলে সমাধানের পর আবার নতুন দফা।</td></tr>
+<tr><td>রেড টিম</td><td>আক্রমণকারীর চোখে খুঁত খোঁজা পর্যালোচনা।</td></tr>
+<tr><td>Figma</td><td>স্ক্রিন ডিজাইনের অনলাইন টুল; node = ফাইলের ভেতরের একটি নির্দিষ্ট জিনিসের ঠিকানা।</td></tr>
+<tr><td>Repository (রিপো)</td><td>প্রজেক্টের সব কোড ও তার পুরো ইতিহাস রাখার জায়গা (এখানে GitHub-এ প্রাইভেট)।</td></tr>
+<tr><td>Commit</td><td>কোডের একটি সংরক্ষিত ধাপ, বার্তাসহ।</td></tr>
+<tr><td>sha</td><td>প্রতিটি commit-এর অনন্য পরিচয় নম্বর, যেমন <code>68928d2</code>।</td></tr>
+<tr><td>Branch</td><td>মূল কোডকে না ছুঁয়ে আলাদা লাইনে কাজ করার শাখা।</td></tr>
+<tr><td>main</td><td>মূল শাখা; এখানে সরাসরি কাজ হয় না, শুধু PR merge করে আসে।</td></tr>
+<tr><td>PR (Pull Request)</td><td>একটি branch-এর পরিবর্তন মূল শাখায় নেওয়ার অনুরোধ, যেখানে দেখা ও আলোচনা হয়।</td></tr>
+<tr><td>Merge / merge commit</td><td>PR-এর পরিবর্তন মূল শাখায় মিলিয়ে নেওয়া; merge commit সেই মিলনের নিজস্ব commit।</td></tr>
+<tr><td>Stacked branch</td><td>অন্য একটি অ-merge হওয়া branch-এর উপর তৈরি branch।</td></tr>
+<tr><td>git pull</td><td>অন্যদের পরিবর্তন নিজের কপিতে আনা।</td></tr>
+<tr><td>CI</td><td>Continuous Integration: প্রতিটি PR বা push-এ GitHub নিজে সব টেস্ট ও চেক চালায়; "রান" নম্বর দিয়ে খোঁজা যায়।</td></tr>
+<tr><td>Test / assertion</td><td>টেস্ট = কোড ঠিক আছে কিনা যাচাইয়ের ছোট প্রোগ্রাম; assertion = টেস্টের ভেতরের একেকটি "এটা এমন হতেই হবে" দাবি।</td></tr>
+<tr><td>TDD (আগে টেস্ট)</td><td>বাগ পেলে আগে একটি ফেল করা টেস্ট, তারপর সমাধান, টেস্ট না বদলে পাস।</td></tr>
+<tr><td>Race test</td><td>দুটি আসল সংযোগ একই মুহূর্তে একই জিনিস বদলানোর চেষ্টা করে দেখা, নিয়ম টেকে কিনা।</td></tr>
+<tr><td>Planted violation</td><td>ইচ্ছা করে নিয়ম ভাঙা একটি ফাইল রেখে দেখা যে নিয়মটি সত্যিই ধরে; পরে সরানো।</td></tr>
+<tr><td>Architecture test</td><td>কোডের সাজানোর নিয়ম যন্ত্রে যাচাই, যেমন টাকার কোডে float নেই।</td></tr>
+<tr><td>Pest / Larastan / Pint</td><td>Pest = PHP টেস্ট টুল; Larastan = কোড না চালিয়েই ভুল খোঁজা (স্ট্যাটিক বিশ্লেষণ); Pint = কোড স্টাইল ঠিক রাখা।</td></tr>
+<tr><td>Laravel / PHP</td><td>PHP একটি সার্ভার-প্রোগ্রামিং ভাষা; Laravel তার উপর তৈরি একটি ফ্রেমওয়ার্ক (তৈরি কাঠামো)।</td></tr>
+<tr><td>Starter kit</td><td>Laravel-এর তৈরি শুরুর প্রজেক্ট, সাইন-ইন সহ।</td></tr>
+<tr><td>React / Inertia / TypeScript / Vite</td><td>React = ওয়েব স্ক্রিন বানানোর লাইব্রেরি; Inertia = Laravel আর React-কে এক অ্যাপে জোড়া; TypeScript = ধরন-যাচাইসহ JavaScript; Vite = ওয়েবের কোড বিল্ড ও দ্রুত চালানোর টুল।</td></tr>
+<tr><td>Flutter / Dart / Riverpod</td><td>Flutter = এক কোডে Android ও iPhone অ্যাপ; Dart = তার ভাষা; Riverpod = স্ক্রিনের অবস্থা সামলানোর লাইব্রেরি।</td></tr>
+<tr><td>PostgreSQL</td><td>আমাদের ডাটাবেস (তথ্য রাখার সিস্টেম)।</td></tr>
+<tr><td>Docker / container</td><td>প্রতিটি প্রোগ্রামকে তার নিজের আলাদা বাক্সে চালানো, যাতে সব PC-তে একইভাবে চলে।</td></tr>
+<tr><td>WSL / BIOS virtualization</td><td>WSL = Windows-এর ভেতরে Linux; Docker-এর লাগে। BIOS virtualization = CPU-র একটি সুবিধা যা চালু না থাকলে Docker ও এমুলেটর চলে না।</td></tr>
+<tr><td>Valkey</td><td>দ্রুত মেমরি-ভিত্তিক স্টোর; ক্যাশ, কিউ ও রিয়েলটাইমের জন্য।</td></tr>
+<tr><td>Cache</td><td>বারবার লাগা ফল কিছুক্ষণ হাতের কাছে রেখে দেওয়া, যাতে আবার হিসাব না করতে হয়।</td></tr>
+<tr><td>Queue / Horizon</td><td>কিউ = ধীর কাজের লাইন, পরে চালানো হয়; Horizon = সেই কিউ চালানো ও দেখার টুল।</td></tr>
+<tr><td>Reverb</td><td>রিয়েলটাইম বার্তা (পাতা রিফ্রেশ ছাড়াই হালনাগাদ)।</td></tr>
+<tr><td>Sanctum</td><td>মোবাইল অ্যাপের লগইন টোকেন সামলায়।</td></tr>
+<tr><td>Garage / S3</td><td>S3 = ফাইল রাখার প্রচলিত পদ্ধতি; Garage = আমাদের লোকাল S3-সামঞ্জস্যপূর্ণ ফাইল স্টোর।</td></tr>
+<tr><td>Bucket</td><td>ফাইল স্টোরের ভেতরের একটি ফোল্ডারের মতো ভাগ।</td></tr>
+<tr><td>LiveKit / Egress</td><td>LiveKit = নিজস্ব সার্ভারে ভিডিও/অডিও কল; Egress = কল রেকর্ড করে ফাইল স্টোরে রাখে।</td></tr>
+<tr><td>Mailpit</td><td>পরীক্ষার মেইল ধরে রাখে, কাউকে পাঠায় না।</td></tr>
+<tr><td>FastAPI / Python</td><td>AI সার্ভিসের ভাষা ও ফ্রেমওয়ার্ক।</td></tr>
+<tr><td>API / REST / endpoint</td><td>API = অ্যাপ ও সার্ভারের কথা বলার নিয়ম; REST = একটি প্রচলিত ধরন; endpoint = একটি নির্দিষ্ট ঠিকানা, যেমন <code>/api/v1/health</code>।</td></tr>
+<tr><td>OpenAPI</td><td>API-এর লিখিত চুক্তি ফাইল; মোবাইল অ্যাপের ক্লায়েন্ট এখান থেকে বানানো হবে।</td></tr>
+<tr><td>Health endpoint</td><td>সার্ভার ও তার নির্ভরতা ঠিক আছে কিনা জানানোর ঠিকানা।</td></tr>
+<tr><td>Rate limit / 429</td><td>নির্দিষ্ট সময়ে কতবার ডাকা যাবে তার সীমা; সীমা পার হলে উত্তর 429।</td></tr>
+<tr><td>Token</td><td>প্রবেশের গোপন চাবি-স্ট্রিং।</td></tr>
+<tr><td>Migration</td><td>ডাটাবেসের গঠন বদলানোর লিখিত, উল্টানো যায় এমন ধাপ।</td></tr>
+<tr><td>Table / column / row</td><td>টেবিল = তথ্যের ছক; কলাম = একটি ঘর-ধরন; সারি (row) = একটি রেকর্ড।</td></tr>
+<tr><td>Primary key / uuid / UUIDv7</td><td>প্রতিটি সারির অনন্য পরিচয়; uuid = লম্বা এলোমেলো আইডি, অনুমান করা যায় না; v7 = সময়-ক্রমিক uuid।</td></tr>
+<tr><td>Foreign key (FK)</td><td>এক টেবিলের ঘর অন্য টেবিলের একটি সারিকে দেখায়; ডাটাবেস নিশ্চিত করে সেই সারি সত্যিই আছে।</td></tr>
+<tr><td>দুই-কলামের (composite) FK</td><td>দুটি ঘর একসাথে অন্য টেবিলের দুটি ঘরের সাথে মিলতে হবে; যেমন স্লটের বুকিং অবশ্যই সেই স্লটেরই বুকিং।</td></tr>
+<tr><td>RESTRICT / CASCADE / SET NULL</td><td>মূল সারি মুছলে কী হবে: আটকানো / সংশ্লিষ্ট সারিও মোছা / ঘর ফাঁকা করা।</td></tr>
+<tr><td>Constraint / CHECK</td><td>ডাটাবেসের নিয়ম; CHECK = একটি ঘরের মান শর্ত মানে কিনা।</td></tr>
+<tr><td>UNIQUE / partial UNIQUE</td><td>একই মান দুবার নয়; partial = শুধু নির্দিষ্ট অবস্থার সারিতে প্রযোজ্য (যেমন জীবিত বুকিং)।</td></tr>
+<tr><td>EXCLUDE</td><td>দুটি সারির সময়-পরিসর (বা অন্য কিছু) মিশতে না দেওয়ার নিয়ম।</td></tr>
+<tr><td>Trigger</td><td>সারি লেখা বা বদলানোর সময় ডাটাবেস নিজে চালায় এমন ছোট প্রোগ্রাম।</td></tr>
+<tr><td>Index</td><td>বইয়ের সূচির মতো; দ্রুত খোঁজার জন্য।</td></tr>
+<tr><td>EXPLAIN</td><td>ডাটাবেস একটি প্রশ্ন কীভাবে চালাবে তা দেখানো; ইনডেক্স ব্যবহার হচ্ছে কিনা বোঝা যায়।</td></tr>
+<tr><td>View</td><td>অন্য টেবিল থেকে হিসাব করে দেখানো একটি "ভার্চুয়াল" টেবিল, যেমন <code>consent_current</code>।</td></tr>
+<tr><td>Transaction / commit / rollback</td><td>কয়েকটি লেখা একসাথে: হয় সব হবে (commit), নয় কোনোটাই নয় (rollback)।</td></tr>
+<tr><td>Isolation level</td><td>একসাথে চলা লেনদেন একে অপরের কতটা দেখে তার স্তর।</td></tr>
+<tr><td>READ COMMITTED</td><td>প্রতিটি প্রশ্ন সর্বশেষ commit হওয়া তথ্য দেখে (PostgreSQL-এর ডিফল্ট)।</td></tr>
+<tr><td>REPEATABLE READ</td><td>লেনদেন শুরুর মুহূর্তের একটি স্থির ছবি দেখে; মাঝে অন্যের commit দেখে না।</td></tr>
+<tr><td>SERIALIZABLE</td><td>সবচেয়ে কড়া; যেন লেনদেনগুলো একটির পর একটি চলেছে।</td></tr>
+<tr><td>Row lock</td><td>একটি সারি বদলানোর সময় অন্যকে অপেক্ষা করানো।</td></tr>
+<tr><td>Deadlock</td><td>দুটি কাজ একে অপরের তালার জন্য চিরকাল অপেক্ষা; ডাটাবেস একটিকে বাতিল করে।</td></tr>
+<tr><td>Serialization error</td><td>একসাথে চলায় নিয়ম ভাঙার সম্ভাবনা দেখলে ডাটাবেস একটি লেনদেন বাতিল করে দেয়।</td></tr>
+<tr><td>timestamptz(6)</td><td>সময় অঞ্চলসহ সময়, মাইক্রোসেকেন্ড পর্যন্ত।</td></tr>
+<tr><td>Append-only</td><td>শুধু নতুন সারি যোগ করা যায়; বদলানো বা মোছা যায় না।</td></tr>
+<tr><td>Audit log</td><td>কে কখন কী বদলাল তার স্থায়ী খাতা।</td></tr>
+<tr><td>Hash / HMAC</td><td>হ্যাশ = তথ্যের আঙুলের ছাপ, উল্টে মূল পাওয়া যায় না; HMAC = গোপন চাবি দিয়ে বানানো হ্যাশ।</td></tr>
+<tr><td>Seal (সিল)</td><td>প্রতিদিনের সব অডিট সারির একটি মিলিত হ্যাশ, আগের দিনের সাথে শিকলে বাঁধা; পরে কিছু বদলালে ধরা পড়ে।</td></tr>
+<tr><td>Blind index</td><td>গোপন চাবি দিয়ে বানানো হ্যাশ, যা দিয়ে খোঁজা যায় কিন্তু মূল তথ্য (যেমন ফোন নম্বর) রাখতে হয় না।</td></tr>
+<tr><td>Encryption / envelope encryption</td><td>এনক্রিপশন = তথ্যকে চাবি ছাড়া অপাঠ্য করা; envelope = প্রতিটি ফাইলের নিজের চাবি, সেটি আবার মূল চাবিতে মোড়া।</td></tr>
+<tr><td>Idempotency</td><td>একই অনুরোধ একাধিকবার এলেও কাজ একবারই হওয়া।</td></tr>
+<tr><td>Ledger / double-entry</td><td>হিসাবের খাতা; প্রতিটি এন্ট্রিতে ডেবিট ও ক্রেডিট সমান।</td></tr>
+<tr><td>Basis point (bp)</td><td>শতাংশের শতভাগ: 1% = 100 bp; পূর্ণসংখ্যায় শতাংশ হিসাবের জন্য।</td></tr>
+<tr><td>Half up</td><td>অর্ধেক বা বেশি হলে উপরে গোল করা।</td></tr>
+<tr><td>Partition</td><td>বড় টেবিলকে মাস অনুযায়ী টুকরো করে রাখা।</td></tr>
+<tr><td>Tombstone</td><td>মোছা ব্যক্তির জায়গায় রাখা একটি চিহ্ন-আইডি, যাতে আইনের দরকারি রেকর্ড টিকে থাকে।</td></tr>
+<tr><td>Polymorphic column</td><td>যে ঘর বিভিন্ন ধরনের টেবিলের সারিকে দেখাতে পারে; তাই FK দেওয়া যায় না, Action যাচাই করে।</td></tr>
+<tr><td>Model / factory / seeder</td><td>model = টেবিলের কোড-রূপ; factory = টেস্ট ডেটা বানানোর ছাঁচ; seeder = শুরুর ডেটা ঢোকানোর প্রোগ্রাম।</td></tr>
+<tr><td>Sample / seed data</td><td>বানানো পরীক্ষামূলক ডেটা; কোনো আসল মানুষ নয়।</td></tr>
+<tr><td>Policy / deny by default</td><td>অনুমতির নিয়ম; স্পষ্ট অনুমতি না থাকলে "না"।</td></tr>
+<tr><td>Action</td><td>একটি ব্যবসার কাজের কোড (যেমন "স্লট বুক করো"); সব ব্যবসার নিয়ম এখানে।</td></tr>
+<tr><td>Middleware</td><td>প্রতিটি অনুরোধ কাজে পৌঁছানোর আগে যে পাহারাদার কোড চলে (যেমন টোকেন যাচাই)।</td></tr>
+<tr><td>PDF object stream / CDR</td><td>object stream = PDF-এর ভেতরে চাপা অংশ, যেখানে জিনিস লুকানো যায়; CDR = ফাইল খুলে পরিষ্কার নতুন ফাইল আবার লেখা, যাতে লুকানো কিছু না থাকে।</td></tr>
+<tr><td>FHIR</td><td>স্বাস্থ্য তথ্যের আন্তর্জাতিক গঠন-মান।</td></tr>
+<tr><td>BMDC</td><td>বাংলাদেশ মেডিক্যাল অ্যান্ড ডেন্টাল কাউন্সিল; ডাক্তারের নিবন্ধন ও টেলিমেডিসিন নির্দেশিকা।</td></tr>
+<tr><td>SSLCommerz / sandbox</td><td>বাংলাদেশের পেমেন্ট গেটওয়ে; sandbox = আসল টাকা ছাড়া পরীক্ষার পরিবেশ।</td></tr>
+<tr><td>FCM / PushKit / CallKit</td><td>FCM = Android-এ পুশ বার্তা; PushKit ও CallKit = iPhone-এ লক অবস্থায় কলের রিং দেওয়ার ব্যবস্থা।</td></tr>
+<tr><td>SOAP নোট</td><td>ডাক্তারের নোটের প্রচলিত গঠন: উপসর্গ, পরীক্ষা, মূল্যায়ন, পরিকল্পনা।</td></tr>
+<tr><td>OTP</td><td>একবার ব্যবহারের কোড, ফোনে পাঠানো (এখন লগ স্ক্রিনে)।</td></tr>
+</table>
+</section>
+
+<!-- ===================== 12 ONGOING ===================== -->
+<section id="s12" class="major">
+<h2>12. চলমান কাজ (WP-04 থেকে)</h2>
+<p>নতুন প্রতিটি ওয়ার্ক প্যাকেজ শেষ হলে এখানে একটি অংশ যোগ হবে, উপরের WP-01..WP-03-এর একই কাঠামোয়: কী বানানো হলো ও কেন, কীভাবে কাজ করে, পরিকল্পনা থেকে বিচ্যুতি, verifier-এর রাউন্ড, প্রমাণ, আর "ইন্টারভিউতে কীভাবে বলবেন"। সাথে অংশ 1-এর শতাংশ, অংশ 3-এর টাইমলাইন ও PR তালিকা, অংশ 6-এর WP অবস্থা হালনাগাদ হবে।</p>
+
+<section id="wp-04">
+<h3>WP-04: স্কিমা অংশ 2 (M05 কল, M06 প্রেসক্রিপশন, M07 ভল্ট, M08 পেমেন্ট, M09 নোটিফিকেশন) <span class="chip next">পরবর্তী</span></h3>
+<p class="small">এখনো শুরু হয়নি। পরিকল্পনা (<code>plan-WP-04.md</code>) লেখা হবে আপনার কথায়, তারপর "accept plan"। এই অংশ পরে পূরণ হবে।</p>
+</section>
+</section>
+
+</body>
+</html>
