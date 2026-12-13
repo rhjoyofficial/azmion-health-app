@@ -17,7 +17,7 @@
 | Tests on PostgreSQL 18, parallel | `php artisan test --parallel` | all pass | **2,050 passed (21,561 assertions)** (WP-03 ended at 1,327) |
 | Tests, serial | `php artisan test` | all pass | **2,050 passed (21,561 assertions)**, 409 s, exit 0 |
 | Migrations reverse | `migrate:fresh --seed`, `migrate:reset`, `migrate --seed` | clean | 53 migrations each way, 0 pending; after reset only the `migrations` table, no function of ours, no other object (the 4 extensions stay by design, WP-03 decision 12) |
-| CI (GitHub) | `ci` workflow on the PR | green | CI_RESULT |
+| CI (GitHub) | `ci` workflow on the PR | green | CI on PR #7 (run 49097857308, head 5353dba): **pass**, 2,082 passed (21,642 assertions), the same count as local. Recorded on the stacked rename branch so PR #7 needs no extra run. |
 
 Per file (DB `dorodi_test_proof`):
 
