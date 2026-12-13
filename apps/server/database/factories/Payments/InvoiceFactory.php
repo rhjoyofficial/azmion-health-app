@@ -27,7 +27,10 @@ final class InvoiceFactory extends Factory
             'number' => 'RCT-2026-'.fake()->unique()->numerify('######'),
             'kind' => 'receipt',
             'checkout_id' => Checkout::factory()->paid(),
-            'payment_id' => fn (array $attributes) => Payment::factory()->paid()->create(['checkout_id' => $attributes['checkout_id']])->id,
+            // The payment that paid the checkout; a second plain paid payment would pass the total (WP-04 round 1).
+            'payment_id' => fn (array $attributes) => Payment::query()->where('checkout_id', $attributes['checkout_id'])
+                ->whereIn('status', ['paid', 'partially_refunded', 'refunded'])->where('late_after_hold', false)->value('id')
+                ?? Payment::factory()->paid()->create(['checkout_id' => $attributes['checkout_id']])->id,
             'refund_id' => null,
             'person_id' => fn (array $attributes) => Checkout::query()->whereKey($attributes['checkout_id'])->value('person_id'),
             'total_taka' => 500,

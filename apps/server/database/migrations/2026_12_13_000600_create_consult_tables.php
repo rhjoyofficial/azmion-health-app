@@ -117,15 +117,32 @@ return new class extends Migration
                     RAISE EXCEPTION 'consult %: booking_id and person_id never change', OLD.id
                         USING ERRCODE = 'restrict_violation';
                 END IF;
+                -- Verifier round 1: statuses only move forward (spec names no machine; lead decision, plan departure 25):
+                -- pending_payment -> waiting | cancelled; waiting -> in_progress | cancelled; in_progress <-> interrupted
+                -- (FL-10 drop and reconnect); in_progress | interrupted -> ended; ended -> closed; closed, cancelled final.
+                IF NEW.status IS DISTINCT FROM OLD.status AND NOT (
+                    (OLD.status = 'pending_payment' AND NEW.status IN ('waiting','cancelled'))
+                    OR (OLD.status = 'waiting' AND NEW.status IN ('in_progress','cancelled'))
+                    OR (OLD.status = 'in_progress' AND NEW.status IN ('interrupted','ended'))
+                    OR (OLD.status = 'interrupted' AND NEW.status IN ('in_progress','ended'))
+                    OR (OLD.status = 'ended' AND NEW.status = 'closed')) THEN
+                    RAISE EXCEPTION 'consult % may not move from % to %', OLD.id, OLD.status, NEW.status
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                IF OLD.started_at IS NOT NULL AND NEW.started_at IS DISTINCT FROM OLD.started_at THEN
+                    RAISE EXCEPTION 'consult %: started_at never changes once set', OLD.id
+                        USING ERRCODE = 'check_violation';
+                END IF;
                 -- The booking cascade arrives here too, so a pass after the call started fails as a whole (R4).
-                IF NEW.doctor_id IS DISTINCT FROM OLD.doctor_id AND OLD.status NOT IN ('pending_payment','waiting') THEN
+                IF NEW.doctor_id IS DISTINCT FROM OLD.doctor_id
+                   AND (OLD.status NOT IN ('pending_payment','waiting') OR OLD.started_at IS NOT NULL) THEN
                     RAISE EXCEPTION 'consult %: the doctor cannot change once the consult is %', OLD.id, OLD.status
                         USING ERRCODE = 'restrict_violation';
                 END IF;
                 RETURN NEW;
             END;
             $$;
-            CREATE TRIGGER consults_guard BEFORE UPDATE OF booking_id, person_id, doctor_id ON consults
+            CREATE TRIGGER consults_guard BEFORE UPDATE OF booking_id, person_id, doctor_id, status, started_at ON consults
                 FOR EACH ROW EXECUTE FUNCTION consults_guard();
 
             CREATE TABLE consult_checklist_items (

@@ -47,4 +47,41 @@ final class RefundFactory extends Factory
             'approved_by' => null,
         ];
     }
+
+    /**
+     * A refund in a later status, reached the legal way (WP-04 verifier round 1: the database creates refunds only as
+     * `requested`): insert as requested, then walk the status machine. A `completed_at` passed to create() is written
+     * on the last step. A plain create(['status' => ...]) stays a raw insert, which the database refuses.
+     */
+    public function walkedTo(string $status): static
+    {
+        $steps = self::PATHS[$status];
+        /** @var \WeakMap<Refund, mixed> $completedAt */
+        $completedAt = new \WeakMap;
+
+        return $this->state(['status' => 'requested'])
+            ->afterMaking(function (Refund $refund) use ($completedAt): void {
+                $completedAt[$refund] = $refund->getAttribute('completed_at');
+                $refund->setAttribute('status', 'requested');
+                $refund->setAttribute('completed_at', null);
+            })
+            ->afterCreating(function (Refund $refund) use ($steps, $completedAt): void {
+                foreach ($steps as $index => $step) {
+                    $last = $index === array_key_last($steps);
+                    Refund::query()->whereKey($refund->getKey())->update(
+                        $last ? ['status' => $step, 'completed_at' => $completedAt[$refund] ?? null] : ['status' => $step]);
+                }
+                $refund->refresh();
+            });
+    }
+
+    /** @var array<string, list<string>> the legal walk from `requested` to each later status */
+    private const PATHS = [
+        'requested' => [],
+        'approved' => ['approved'],
+        'initiated' => ['approved', 'initiated'],
+        'succeeded' => ['approved', 'initiated', 'succeeded'],
+        'failed' => ['approved', 'initiated', 'failed'],
+        'rejected' => ['rejected'],
+    ];
 }

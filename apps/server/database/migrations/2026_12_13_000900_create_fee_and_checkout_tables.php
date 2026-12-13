@@ -171,7 +171,20 @@ return new class extends Migration
             CREATE OR REPLACE FUNCTION checkouts_paid_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
+                -- Verifier round 1: the refund statuses are reached only from paid, so the settle check (which runs
+                -- when a checkout becomes paid or free) can never be skipped.
+                IF TG_OP = 'INSERT' THEN
+                    IF NEW.status IN ('partially_refunded','refunded') THEN
+                        RAISE EXCEPTION 'checkout % is created %: a checkout reaches the refund statuses only from paid', NEW.id, NEW.status
+                            USING ERRCODE = 'check_violation';
+                    END IF;
+                    RETURN NEW;
+                END IF;
                 IF OLD.status NOT IN ('paid','partially_refunded','refunded') THEN
+                    IF NEW.status IN ('partially_refunded','refunded') THEN
+                        RAISE EXCEPTION 'checkout % is %: its status may not move to %', OLD.id, OLD.status, NEW.status
+                            USING ERRCODE = 'check_violation';
+                    END IF;
                     RETURN NEW;
                 END IF;
                 IF NEW.status IS DISTINCT FROM OLD.status AND NOT (
@@ -197,7 +210,7 @@ return new class extends Migration
                 RETURN NEW;
             END;
             $$;
-            CREATE TRIGGER checkouts_paid_guard BEFORE UPDATE ON checkouts
+            CREATE TRIGGER checkouts_paid_guard BEFORE INSERT OR UPDATE ON checkouts
                 FOR EACH ROW EXECUTE FUNCTION checkouts_paid_guard();
 
             -- The dues half of the settle check, shared with the patient_dues trigger (migration 000910).
@@ -255,12 +268,13 @@ return new class extends Migration
             CREATE CONSTRAINT TRIGGER checkouts_settle_check_insert AFTER INSERT ON checkouts
                 DEFERRABLE INITIALLY DEFERRED
                 FOR EACH ROW
-                WHEN (NEW.status IN ('paid','free'))
+                WHEN (NEW.status IN ('paid','free','partially_refunded','refunded'))
                 EXECUTE FUNCTION checkouts_settle_check();
             CREATE CONSTRAINT TRIGGER checkouts_settle_check AFTER UPDATE OF status ON checkouts
                 DEFERRABLE INITIALLY DEFERRED
                 FOR EACH ROW
-                WHEN (NEW.status IN ('paid','free') AND OLD.status IS DISTINCT FROM NEW.status)
+                WHEN (NEW.status IN ('paid','free','partially_refunded','refunded')
+                      AND OLD.status NOT IN ('paid','free','partially_refunded','refunded'))
                 EXECUTE FUNCTION checkouts_settle_check();
             SQL);
     }

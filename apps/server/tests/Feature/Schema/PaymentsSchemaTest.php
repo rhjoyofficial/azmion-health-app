@@ -83,6 +83,18 @@ function paymentsCashRefund(Checkout $checkout, int $amount, array $attributes =
     ]);
 }
 
+/** A cash refund walked to $status the legal way (it is created requested). */
+function paymentsWalkedCashRefund(Checkout $checkout, int $amount, string $status, array $attributes = []): Refund
+{
+    return Refund::factory()->walkedTo($status)->create([
+        'checkout_id' => $checkout->id,
+        'payment_id' => Payment::query()->where('checkout_id', $checkout->id)->value('id'),
+        'amount_taka' => $amount,
+        'cash_taka' => $amount,
+        ...$attributes,
+    ]);
+}
+
 function paymentsApprovedRun(): PayoutRun
 {
     $run = PayoutRun::factory()->create();
@@ -168,7 +180,8 @@ describe('checkouts', function (): void {
         'negative refunded' => [['refunded_taka' => -1], 'checkouts_refunded_taka_check'],
         'refunded more than paid' => [['money_paid_taka' => 100, 'refunded_taka' => 101], 'checkouts_refunded_taka_check'],
         'paid but money paid is not total + wallet' => [['status' => 'paid', 'money_paid_taka' => 400], 'checkouts_paid_amount_check'],
-        'refunded but money paid is not total + wallet' => [['status' => 'refunded', 'money_paid_taka' => 0], 'checkouts_paid_amount_check'],
+        // A checkout reaches refunded only from paid (round 1), so the insert is refused before the amount CHECK.
+        'refunded but money paid is not total + wallet' => [['status' => 'refunded', 'money_paid_taka' => 0], 'is created refunded'],
         'free but not zero' => [['status' => 'free'], 'checkouts_free_total_check'],
     ]);
 
@@ -233,7 +246,6 @@ describe('checkout settle check at commit (plan R6)', function (): void {
         match ($case) {
             'none' => null,
             'too little' => Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 400]),
-            'too much' => Payment::factory()->paid()->count(2)->create(['checkout_id' => $checkout->id]),
             'pending' => Payment::factory()->create(['checkout_id' => $checkout->id, 'status' => 'pending']),
             'late' => Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'late_after_hold' => true]),
         };
@@ -245,7 +257,6 @@ describe('checkout settle check at commit (plan R6)', function (): void {
     })->with([
         'no payment' => ['none', 0],
         'too little' => ['too little', 400],
-        'too much (two payments)' => ['too much', 1000],
         'only a pending payment' => ['pending', 0],
         'only a late payment after the hold (RT-09)' => ['late', 0],
     ]);
@@ -313,10 +324,10 @@ describe('checkout settle check at commit (plan R6)', function (): void {
     });
 
     it('refuses a free checkout that took a gateway payment', function (): void {
+        // Since round 1 the payment itself is refused: plain paid payments never pass the basket total (0 here).
         $checkout = Checkout::factory()->create(['subtotal_taka' => 0, 'total_taka' => 0]);
-        Payment::factory()->paid()->create(['checkout_id' => $checkout->id]);
 
-        paymentsRefusesAtCommit(fn () => $checkout->refresh()->update(['status' => 'free']), 'gateway payments sum to 500 taka, not the total 0 taka');
+        schemaRefuses(fn () => Payment::factory()->paid()->create(['checkout_id' => $checkout->id]), 'past its total 0 taka');
     });
 
     it('refuses paying a due later into a checkout that is already settled (dues side re-check)', function (): void {
@@ -461,7 +472,6 @@ describe('refunds', function (): void {
         'cash into the wallet (R1)' => [['destination' => 'wallet'], 'refunds_wallet_no_cash_check'],
         'fee difference not to the wallet (R1)' => [['reason_code' => 'fee_difference', 'cause_ref' => '01a26990-0000-7000-8000-000000000001'], 'refunds_fee_difference_wallet_check'],
         'automatic reason without its cause (R7)' => [['reason_code' => 'doctor_no_show'], 'refunds_cause_ref_check'],
-        'succeeded without completed_at' => [['status' => 'succeeded'], 'refunds_completed_at_check'],
     ]);
 
     it('ties the payment to the refund checkout (composite FK, decision 4)', function (): void {
@@ -509,8 +519,8 @@ describe('refunds never return more than was paid (plan decision 8, R1)', functi
 
     it('does not count failed or rejected refunds, and never revives them', function (): void {
         $checkout = paymentsPaidCheckout();
-        $failed = paymentsCashRefund($checkout, 500, ['status' => 'failed']);
-        $rejected = paymentsCashRefund($checkout, 500, ['status' => 'rejected']);
+        $failed = paymentsWalkedCashRefund($checkout, 500, 'failed');
+        $rejected = paymentsWalkedCashRefund($checkout, 500, 'rejected');
 
         schemaAccepts(fn () => paymentsCashRefund($checkout, 500));
         schemaRefuses(fn () => $failed->refresh()->update(['status' => 'requested']), 'may not move from failed to requested');
@@ -601,7 +611,7 @@ describe('refund causes (plan R7)', function (): void {
     it('allows a new row for a cause whose refund failed or was rejected', function (string $endStatus): void {
         $checkout = paymentsPaidCheckout();
         $cause = paymentsMissingId();
-        paymentsCashRefund($checkout, 500, ['reason_code' => 'doctor_no_show', 'cause_ref' => $cause, 'status' => $endStatus]);
+        paymentsWalkedCashRefund($checkout, 500, $endStatus, ['reason_code' => 'doctor_no_show', 'cause_ref' => $cause]);
 
         schemaAccepts(fn () => paymentsCashRefund($checkout, 500, ['reason_code' => 'doctor_no_show', 'cause_ref' => $cause]));
     })->with(['failed', 'rejected']);
@@ -618,8 +628,12 @@ describe('refund causes (plan R7)', function (): void {
 });
 
 describe('refund status machine and freeze (plan R1)', function (): void {
+    it('refuses succeeded without completed_at', function (): void {
+        schemaRefuses(fn () => Refund::factory()->walkedTo('succeeded')->create(), 'refunds_completed_at_check');
+    });
+
     it('allows only the forward moves', function (string $from, string $to): void {
-        $refund = Refund::factory()->create(['status' => $from]);
+        $refund = Refund::factory()->walkedTo($from)->create();
 
         schemaAccepts(fn () => $refund->refresh()->update(['status' => $to, 'completed_at' => $to === 'succeeded' ? CarbonImmutable::now() : null]));
     })->with([
@@ -632,7 +646,7 @@ describe('refund status machine and freeze (plan R1)', function (): void {
     ]);
 
     it('refuses every other move', function (string $from, string $to): void {
-        $refund = Refund::factory()->create(['status' => $from, 'completed_at' => $from === 'succeeded' ? CarbonImmutable::now() : null]);
+        $refund = Refund::factory()->walkedTo($from)->create(['completed_at' => $from === 'succeeded' ? CarbonImmutable::now() : null]);
 
         schemaRefuses(fn () => $refund->refresh()->update(['status' => $to, 'completed_at' => CarbonImmutable::now()]), "may not move from {$from} to {$to}");
     })->with([
@@ -650,7 +664,7 @@ describe('refund status machine and freeze (plan R1)', function (): void {
     ]);
 
     it('freezes amounts, destination, payment, checkout and cause once the refund left requested', function (array $change): void {
-        $refund = Refund::factory()->create(['status' => 'approved']);
+        $refund = Refund::factory()->walkedTo('approved')->create();
 
         schemaRefuses(fn () => $refund->refresh()->update($change), 'are frozen');
     })->with([
@@ -676,8 +690,8 @@ describe('refund status machine and freeze (plan R1)', function (): void {
     });
 
     it('never deletes a refund that moved money, and refuses TRUNCATE', function (): void {
-        $initiated = Refund::factory()->create(['status' => 'initiated']);
-        $succeeded = Refund::factory()->create(['status' => 'succeeded', 'completed_at' => CarbonImmutable::now()]);
+        $initiated = Refund::factory()->walkedTo('initiated')->create();
+        $succeeded = Refund::factory()->walkedTo('succeeded')->create(['completed_at' => CarbonImmutable::now()]);
         $requested = Refund::factory()->create();
 
         schemaRefuses(fn () => $initiated->delete(), 'it moved money and is never deleted');
@@ -1082,7 +1096,8 @@ describe('settlement imports and rows', function (): void {
         schemaRefuses(fn () => SettlementRow::factory()->create(['payment_id' => $payment->id, 'match_status' => 'matched']), 'settlement_rows_matched_payment_unique');
         schemaAccepts(fn () => SettlementRow::factory()->create(['payment_id' => $payment->id, 'match_status' => 'duplicate']));
         schemaRefuses(fn () => SettlementRow::factory()->create(['journal_entry_id' => $row->journal_entry_id]), 'settlement_rows_journal_entry_id_unique');
-        schemaRefuses(fn () => Payment::query()->whereKey($payment->id)->delete(), 'settlement_rows_payment_id_foreign');
+        // A paid payment is never deleted (round 1); that guard fires before the settlement row FK.
+        schemaRefuses(fn () => Payment::query()->whereKey($payment->id)->delete(), 'received money and is never deleted');
     });
 
     it('takes its rows with it (CASCADE) and keeps its file and importer', function (): void {

@@ -166,8 +166,17 @@ return new class extends Migration
                     END IF;
                     -- The payout item insert makes a no-op UPDATE of this row, so this read and that insert are
                     -- serialised (repo CLAUDE.md, lock-only guards).
-                    IF NEW.status IN ('rejected','cancelled') AND EXISTS (
+                    IF NEW.status IN ('rejected','cancelled','failed') AND EXISTS (
                         SELECT 1 FROM payout_items WHERE withdrawal_request_id = OLD.id AND status IN ('pending','paid')) THEN
+                        RAISE EXCEPTION 'withdrawal request % has a pending or paid payout item and cannot be %', OLD.id, NEW.status
+                            USING ERRCODE = 'check_violation';
+                    END IF;
+                    -- Verifier round 1: back to approved only while its item sits in a draft run (taken out of the run
+                    -- before approval). The item itself is paid only while the request is in_payout (payout_items_guard).
+                    IF NEW.status = 'approved' AND EXISTS (
+                        SELECT 1 FROM payout_items i JOIN payout_runs r ON r.id = i.payout_run_id
+                        WHERE i.withdrawal_request_id = OLD.id
+                          AND (i.status = 'paid' OR (i.status = 'pending' AND r.status <> 'draft'))) THEN
                         RAISE EXCEPTION 'withdrawal request % has a pending or paid payout item and cannot be %', OLD.id, NEW.status
                             USING ERRCODE = 'check_violation';
                     END IF;
@@ -317,6 +326,12 @@ return new class extends Migration
                             USING ERRCODE = 'check_violation';
                     END IF;
                     IF NEW.status = 'paid' THEN
+                        UPDATE withdrawal_requests SET updated_at = updated_at WHERE id = NEW.withdrawal_request_id
+                            RETURNING status INTO v_request_status;
+                        IF v_request_status IS DISTINCT FROM 'in_payout' THEN
+                            RAISE EXCEPTION 'payout item % cannot be paid while its request % is %', OLD.id, NEW.withdrawal_request_id,
+                                coalesce(v_request_status, 'missing') USING ERRCODE = 'check_violation';
+                        END IF;
                         UPDATE payout_runs SET updated_at = updated_at WHERE id = NEW.payout_run_id RETURNING status INTO v_run_status;
                         IF v_run_status NOT IN ('approved','paid') THEN
                             RAISE EXCEPTION 'payout item % cannot be paid while its run % is %', OLD.id, NEW.payout_run_id, v_run_status

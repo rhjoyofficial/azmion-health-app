@@ -125,6 +125,53 @@ return new class extends Migration
             CREATE TRIGGER payments_guard BEFORE UPDATE ON payments
                 FOR EACH ROW EXECUTE FUNCTION payments_guard();
 
+            -- Verifier round 1: plain paid payments never add up past the basket total. A second gateway payment
+            -- (double IPN, late after the hold) is recorded with late_after_hold and refunded in full (RT-09).
+            -- The no-op UPDATE of the checkout serialises two payments and the settle (repo CLAUDE.md).
+            CREATE OR REPLACE FUNCTION payments_total_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            DECLARE
+                v_total bigint;
+                v_paid bigint;
+            BEGIN
+                IF NEW.status NOT IN ('paid','partially_refunded','refunded') OR NEW.late_after_hold THEN
+                    RETURN NEW;
+                END IF;
+                IF TG_OP = 'UPDATE' AND OLD.status IN ('paid','partially_refunded','refunded') AND NOT OLD.late_after_hold THEN
+                    RETURN NEW;
+                END IF;
+                UPDATE checkouts SET updated_at = updated_at WHERE id = NEW.checkout_id RETURNING total_taka INTO v_total;
+                SELECT coalesce(sum(amount_taka), 0) INTO v_paid FROM payments
+                    WHERE checkout_id = NEW.checkout_id AND id <> NEW.id
+                      AND status IN ('paid','partially_refunded','refunded') AND NOT late_after_hold;
+                IF v_paid + NEW.amount_taka > v_total THEN
+                    RAISE EXCEPTION 'payment % would bring the paid payments of checkout % to % taka, past its total % taka: it must be marked late_after_hold',
+                        NEW.id, NEW.checkout_id, v_paid + NEW.amount_taka, v_total USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER payments_total_guard BEFORE INSERT OR UPDATE OF status, late_after_hold, amount_taka ON payments
+                FOR EACH ROW EXECUTE FUNCTION payments_total_guard();
+
+            CREATE OR REPLACE FUNCTION payments_delete_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                IF TG_OP = 'TRUNCATE' THEN
+                    RAISE EXCEPTION 'payments: TRUNCATE refused (gateway records of money)' USING ERRCODE = 'restrict_violation';
+                END IF;
+                IF OLD.status IN ('paid','partially_refunded','refunded') THEN
+                    RAISE EXCEPTION 'payment % is %: it received money and is never deleted', OLD.id, OLD.status
+                        USING ERRCODE = 'restrict_violation';
+                END IF;
+                RETURN OLD;
+            END;
+            $$;
+            CREATE TRIGGER payments_delete_guard BEFORE DELETE ON payments
+                FOR EACH ROW EXECUTE FUNCTION payments_delete_guard();
+            CREATE TRIGGER payments_no_truncate BEFORE TRUNCATE ON payments
+                FOR EACH STATEMENT EXECUTE FUNCTION payments_delete_guard();
+
             CREATE TABLE payment_events (
                 id uuid PRIMARY KEY DEFAULT uuidv7(),
                 payment_id uuid NULL,
@@ -235,6 +282,19 @@ return new class extends Migration
                 RETURN NEW;
             END;
             $$;
+            CREATE OR REPLACE FUNCTION refunds_insert_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                -- An unknown status falls through to refunds_status_check.
+                IF NEW.status IN ('approved','initiated','succeeded','failed','rejected') THEN
+                    RAISE EXCEPTION 'a refund is created requested, not %: every later status goes through the status machine', NEW.status
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER refunds_insert_guard BEFORE INSERT ON refunds
+                FOR EACH ROW EXECUTE FUNCTION refunds_insert_guard();
             CREATE TRIGGER refunds_status_guard BEFORE UPDATE ON refunds
                 FOR EACH ROW EXECUTE FUNCTION refunds_status_guard();
 
@@ -409,6 +469,23 @@ return new class extends Migration
             CREATE TRIGGER patient_dues_guard BEFORE INSERT OR UPDATE ON patient_dues
                 FOR EACH ROW EXECUTE FUNCTION patient_dues_guard();
 
+            -- Verifier round 1: a due is money owed or money paid. An open due is waived (with a reason), never
+            -- deleted; a paid one is part of its checkout's settle check. Retention gets its own path (WP-13).
+            CREATE OR REPLACE FUNCTION patient_dues_delete_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                IF TG_OP = 'TRUNCATE' THEN
+                    RAISE EXCEPTION 'patient_dues: TRUNCATE refused' USING ERRCODE = 'restrict_violation';
+                END IF;
+                RAISE EXCEPTION 'due % is %: a due is never deleted (an open due is waived)', OLD.id, OLD.status
+                    USING ERRCODE = 'restrict_violation';
+            END;
+            $$;
+            CREATE TRIGGER patient_dues_delete_guard BEFORE DELETE ON patient_dues
+                FOR EACH ROW EXECUTE FUNCTION patient_dues_delete_guard();
+            CREATE TRIGGER patient_dues_no_truncate BEFORE TRUNCATE ON patient_dues
+                FOR EACH STATEMENT EXECUTE FUNCTION patient_dues_delete_guard();
+
             CREATE OR REPLACE FUNCTION patient_dues_settle_check() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
@@ -435,6 +512,7 @@ return new class extends Migration
             DROP TABLE IF EXISTS refunds;
             DROP TABLE IF EXISTS payment_events;
             DROP TABLE IF EXISTS payments;
+            DROP FUNCTION IF EXISTS patient_dues_delete_guard();
             DROP FUNCTION IF EXISTS patient_dues_settle_check();
             DROP FUNCTION IF EXISTS patient_dues_guard();
             DROP FUNCTION IF EXISTS checkouts_refund_cover_guard();
@@ -442,7 +520,10 @@ return new class extends Migration
             DROP FUNCTION IF EXISTS refunds_assert_covered(uuid, bigint, bigint);
             DROP FUNCTION IF EXISTS refunds_delete_guard();
             DROP FUNCTION IF EXISTS refunds_status_guard();
+            DROP FUNCTION IF EXISTS refunds_insert_guard();
             DROP FUNCTION IF EXISTS payments_guard();
+            DROP FUNCTION IF EXISTS payments_total_guard();
+            DROP FUNCTION IF EXISTS payments_delete_guard();
             SQL);
     }
 };
