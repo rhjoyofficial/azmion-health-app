@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Ui;
+
+use App\Core\Settings\SettingsService;
+use App\Core\Settings\UnknownSetting;
+use Closure;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * Reads a setting for the UI with a built-in default (plan-WP-06 decision 9, R13). The definitions
+ * are seeded by WP-05; until then, and for any value the UI cannot use (wrong type, null, out of
+ * range), the default is used. A missing definition is logged at debug level (expected before WP-05),
+ * an unusable value as one warning line naming the key only, never the value.
+ */
+final class UiSettings
+{
+    public function __construct(private readonly SettingsService $settings) {}
+
+    /**
+     * @template T
+     *
+     * @param  T  $default
+     * @param  Closure(mixed): bool  $usable
+     * @return T|mixed
+     */
+    public function get(string $key, mixed $default, Closure $usable): mixed
+    {
+        try {
+            $value = $this->settings->get($key);
+        } catch (UnknownSetting) {
+            Log::debug("ui: no setting definition for {$key}, built-in default used");
+
+            return $default;
+        }
+
+        if (! $usable($value)) {
+            Log::warning("ui: the stored value of {$key} cannot be used, built-in default used");
+
+            return $default;
+        }
+
+        return $value;
+    }
+
+    /** @param  list<string>  $allowed */
+    public function oneOf(string $key, string $default, array $allowed): string
+    {
+        $value = $this->get($key, $default, fn (mixed $v): bool => is_string($v) && in_array($v, $allowed, true));
+
+        return is_string($value) ? $value : $default;
+    }
+
+    public function bool(string $key, bool $default): bool
+    {
+        return $this->get($key, $default, fn (mixed $v): bool => is_bool($v)) === true;
+    }
+}

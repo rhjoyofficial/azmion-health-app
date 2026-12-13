@@ -1,8 +1,12 @@
 <?php
 
+use App\Http\Controllers\LocaleController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'welcome')->name('home');
+
+// Language toggle (plan-WP-06 decision 17): sets the `locale` cookie, CSRF from the web group.
+Route::post('locale', LocaleController::class)->middleware('throttle:30,1')->name('locale.update');
 
 // Health lives only at /api/v1/health (routes/api.php): the web group starts a session on Valkey,
 // so a Valkey outage would turn a web health route into a 500 before any check runs.
