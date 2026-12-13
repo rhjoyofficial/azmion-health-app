@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Ids\SystemActor;
 use App\Models\User;
 use App\Modules\AI\Models\AiChatMessage;
 use App\Modules\AI\Models\AiChatSession;
@@ -256,6 +257,17 @@ describe('2026_12_14_001900 down: rolling back to zero (verifier round 1 LOW 2)'
         $migration = require database_path('migrations/2026_12_14_001900_add_wp05_cross_foreign_keys.php');
 
         schemaRefuses(fn () => $migration->down(), 'run php artisan sample:reset first');
+        expect(DB::scalar("SELECT count(*) FROM pg_constraint WHERE conname = 'checkouts_loyalty_tier_check'"))->toBe(1);
+    });
+    it('lets the rollback through when only the system actor has no password (its own migration removes it first)', function (): void {
+        expect(DB::table('users')->whereNull('password')->pluck('id')->all())->toBe([SystemActor::ID]);
+        $migration = require database_path('migrations/2026_12_14_001900_add_wp05_cross_foreign_keys.php');
+
+        // down() runs inside a savepoint that is then rolled back on purpose, so the schema stays as it is.
+        expect(fn () => DB::transaction(function () use ($migration): void {
+            $migration->down();
+            throw new RuntimeException('rolled back on purpose');
+        }))->toThrow(RuntimeException::class, 'rolled back on purpose');
         expect(DB::scalar("SELECT count(*) FROM pg_constraint WHERE conname = 'checkouts_loyalty_tier_check'"))->toBe(1);
     });
 });
