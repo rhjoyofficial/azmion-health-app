@@ -31,6 +31,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'device_sessions' => [
         'trust_token_hash' => 'WP-07 21', 'second_step_at' => 'WP-07 22', 'step_up_at' => 'WP-07 25', 'ended_at' => 'WP-07 R4',
     ],
+    // plan-WP-07 departure B-A2: a code is checked only on a surface of the audience it was sent for.
+    'otp_codes' => ['audience' => 'WP-07 B-A2'],
     'roles' => ['code' => 'D3', 'account_kind' => 'D3'],
     // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.
     'refunds' => ['cause_ref' => 'WP-04 R7'],

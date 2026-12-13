@@ -167,8 +167,8 @@ function codesRaceCleanupSince(PDO $pdo, string $marker): void
 function codesRaceCode(PDO $pdo, int $attempts = 0): string
 {
     $id = (string) Str::uuid7();
-    $pdo->prepare("INSERT INTO otp_codes (id, phone_hash, purpose, code_hash, attempts, expires_at)
-        VALUES (?, ?::bytea, 'sign_in', ?, ?, now() + interval '5 minutes')")
+    $pdo->prepare("INSERT INTO otp_codes (id, phone_hash, purpose, audience, code_hash, attempts, expires_at)
+        VALUES (?, ?::bytea, 'sign_in', 'patient', ?, ?, now() + interval '5 minutes')")
         ->execute([$id, Bytea::literal(BlindIndex::of(BlindIndex::PHONE, '+88017'.random_int(10000000, 99999999))), str_repeat('a', 64), $attempts]);
 
     return $id;

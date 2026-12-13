@@ -17,7 +17,10 @@ use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\CodeProblem;
 use App\Modules\Foundation\Support\CodePurpose;
 use Database\Seeders\Core\SettingDefinitionSeeder;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Str;
 
 // plan-WP-07 decisions 5 and 7, R3, R5: checking a phone code.
 
@@ -197,4 +200,82 @@ it('treats a malformed code as a wrong one', function (string $typed): void {
 it('refuses a purpose that is not allowed with 422 purpose_not_allowed', function (): void {
     expect(fn () => $this->verify->handle($this->phone, 'assist_session', Surface::Admin, '123456'))
         ->toThrow(CodeProblem::class, 'purpose_not_allowed');
+});
+
+it('stores the audience of the surface on each code row (B-A2)', function (Surface $surface, string $purpose, string $kind, string $audience): void {
+    User::factory()->withPhone($this->phone)->kind($kind)->create();
+
+    codesVerifyAsk($this->phone, $purpose, $surface);
+
+    expect(DB::table('otp_codes')->where('phone_hash', Bytea::literal($this->hash))->value('audience'))->toBe($audience);
+})->with([
+    'patient web' => [Surface::PatientWeb, 'sign_in', 'patient', 'patient'],
+    'patient app' => [Surface::PatientApp, 'sign_in', 'patient', 'patient'],
+    'console' => [Surface::Console, 'staff_sign_in', 'doctor', 'doctor'],
+    'doctor app' => [Surface::DoctorApp, 'staff_sign_in', 'doctor', 'doctor'],
+    'admin, staff' => [Surface::Admin, 'staff_sign_in', 'staff', 'staff'],
+    'admin, partner' => [Surface::Admin, 'staff_sign_in', 'partner', 'staff'],
+]);
+
+it('refuses a code on a surface of another audience, both ways (B-A2)', function (Surface $issuedOn, Surface $checkedOn, string $purpose): void {
+    foreach (['patient', 'doctor', 'staff'] as $kind) {
+        User::factory()->withPhone($this->phone)->kind($kind)->create();
+    }
+    $code = codesVerifyAsk($this->phone, $purpose, $issuedOn);
+
+    $check = $this->verify->handle($this->phone, $purpose, $checkedOn, $code);
+
+    expect($check->passed)->toBeFalse()
+        ->and(codesVerifyRow($this->hash)->consumed_at)->toBeNull()
+        ->and($this->verify->handle($this->phone, $purpose, $issuedOn, $code)->passed)->toBeTrue();
+})->with([
+    'patient code on the console' => [Surface::PatientWeb, Surface::Console, 'new_device'],
+    'patient code on the admin panel' => [Surface::PatientApp, Surface::Admin, 'new_device'],
+    'console code on the patient web' => [Surface::Console, Surface::PatientWeb, 'new_device'],
+    'admin code on the patient app' => [Surface::Admin, Surface::PatientApp, 'new_device'],
+    'console code on the admin panel' => [Surface::Console, Surface::Admin, 'staff_sign_in'],
+    'admin code on the console' => [Surface::Admin, Surface::Console, 'staff_sign_in'],
+    'doctor app code on the admin panel' => [Surface::DoctorApp, Surface::Admin, 'staff_sign_in'],
+    'admin code on the doctor app' => [Surface::Admin, Surface::DoctorApp, 'staff_sign_in'],
+]);
+
+it('accepts a code on another surface of the same audience (console and doctor app are both doctor)', function (): void {
+    User::factory()->withPhone($this->phone)->kind('doctor')->create();
+    $code = codesVerifyAsk($this->phone, 'staff_sign_in', Surface::DoctorApp);
+
+    expect($this->verify->handle($this->phone, 'staff_sign_in', Surface::Console, $code)->passed)->toBeTrue();
+});
+
+it('refuses a pin_reset check on a staff surface before any write, as delivery never sends one there (B-A2, R1)', function (Surface $surface): void {
+    User::factory()->withPhone($this->phone)->create();
+    codesVerifyAsk($this->phone, 'pin_reset', Surface::PatientWeb);
+
+    expect(fn () => $this->verify->handle($this->phone, 'pin_reset', $surface, '123456'))
+        ->toThrow(CodeProblem::class, 'purpose_not_allowed')
+        ->and(codesVerifyRow($this->hash)->attempts)->toBe(0);
+})->with([Surface::Console, Surface::Admin, Surface::DoctorApp]);
+
+it('keeps the audience NOT NULL and one of patient, doctor, staff in the database (B-A2)', function (): void {
+    $row = fn (?string $audience): array => ['id' => (string) Str::uuid7(), 'phone_hash' => Bytea::literal($this->hash),
+        'purpose' => 'sign_in', 'code_hash' => str_repeat('a', 64), 'expires_at' => $this->clock->now()->addMinutes(5), 'audience' => $audience];
+
+    expect(fn () => DB::transaction(fn () => DB::table('otp_codes')->insert($row('partner'))))->toThrow(QueryException::class, 'otp_codes_audience_check')
+        ->and(fn () => DB::transaction(fn () => DB::table('otp_codes')->insert($row(null))))->toThrow(QueryException::class, 'not-null')
+        ->and(DB::table('otp_codes')->insert($row('doctor')))->toBeTrue();
+});
+
+it('adds the audience by a reversible migration that voids the codes issued without one (B-A2)', function (): void {
+    $migration = require database_path('migrations/2026_12_15_002050_add_otp_codes_audience.php');
+    $hasColumn = fn (): bool => Schema::hasColumn('otp_codes', 'audience');
+
+    $migration->down();
+    expect($hasColumn())->toBeFalse();
+    DB::table('otp_codes')->insert(['id' => $id = (string) Str::uuid7(), 'phone_hash' => Bytea::literal($this->hash),
+        'purpose' => 'sign_in', 'code_hash' => str_repeat('a', 64), 'expires_at' => $this->clock->now()->addMinutes(5)]);
+
+    $migration->up();
+    $old = DB::table('otp_codes')->where('id', $id)->first();
+    expect($hasColumn())->toBeTrue()
+        ->and($old->audience)->toBe('patient')
+        ->and($old->consumed_at)->not->toBeNull();
 });

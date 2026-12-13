@@ -10,6 +10,7 @@ use App\Core\Time\TestClock;
 use App\Models\User;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
@@ -58,7 +59,7 @@ it('registers all 14 limiters of spec/03 8.3, each read from its rate_limits set
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
 })->with([
     'otp_send (per IP and per device; the phone part is counted in the Action)' => ['otp_send', [[60, 3600], [10, 3600]]],
-    'otp_verify' => ['otp_verify', [[5, 1800]]],
+    'otp_verify (per phone and per IP)' => ['otp_verify', [[5, 1800], [5, 1800]]],
     'pin_verify' => ['pin_verify', [[5, 1800]]],
     'second_step' => ['second_step', [[5, 1800]]],
     'two_factor' => ['two_factor', [[5, 300]]],
@@ -107,22 +108,77 @@ it('keys otp_send by IP and by device id, and skips the device part without one'
         ->and($with[1]->key)->not->toContain('install-1');
 });
 
-it('keys otp_verify by phone hash and IP, never by account, and never with the plain number (R3, R18)', function (): void {
-    $key = fn (string $ip, string $phone): string => codesLimitsFor('otp_verify', codesLimitRequest($ip, ['phone' => $phone]))[0]->key;
+it('keys otp_verify by phone hash and, separately, by IP; never by account, never with the plain number (R3, R18, B-A4)', function (): void {
+    $keys = fn (string $ip, string $phone): array => array_map(fn (Limit $l): string => $l->key, codesLimitsFor('otp_verify', codesLimitRequest($ip, ['phone' => $phone])));
 
-    expect($key('203.0.113.7', '01712345678'))->toBe($key('203.0.113.7', '+880 1712-345678'))
-        ->and($key('203.0.113.7', '01712345678'))->not->toBe($key('203.0.113.7', '01812345678'))
-        ->and($key('203.0.113.7', '01712345678'))->not->toBe($key('198.51.100.9', '01712345678'))
-        ->and($key('203.0.113.7', '01712345678'))->not->toContain('1712345678');
+    [$phone, $ip] = $keys('203.0.113.7', '01712345678');
+    expect($phone)->toBe($keys('203.0.113.7', '+880 1712-345678')[0])
+        ->and($phone)->toBe($keys('198.51.100.9', '01712345678')[0])
+        ->and($phone)->not->toBe($keys('203.0.113.7', '01812345678')[0])
+        ->and($ip)->toBe($keys('203.0.113.7', '01812345678')[1])
+        ->and($ip)->not->toBe($keys('198.51.100.9', '01712345678')[1])
+        ->and($phone.$ip)->not->toContain('1712345678');
 });
 
-it('takes the phone hash for otp_verify from the session when the form sends only the code', function (): void {
-    $request = codesLimitRequest('203.0.113.7');
+/** A web-style request: the session holds the phone of the sign-in in progress. */
+function codesLimitWebRequest(array $input = [], array $session = []): Request
+{
+    $request = codesLimitRequest('203.0.113.7', $input);
     $request->setLaravelSession(app('session.store'));
-    $request->session()->put(RateLimits::SESSION_PHONE_HASH, bin2hex(BlindIndex::of(BlindIndex::PHONE, '+8801712345678')));
+    foreach ($session as $key => $value) {
+        $request->session()->put($key, $value);
+    }
 
-    expect(codesLimitsFor('otp_verify', $request)[0]->key)
-        ->toBe(codesLimitsFor('otp_verify', codesLimitRequest('203.0.113.7', ['phone' => '01712345678']))[0]->key);
+    return $request;
+}
+
+it('takes the phone hash for otp_verify from the session when one is there (B-A4)', function (): void {
+    $session = [RateLimits::SESSION_PHONE_HASH => bin2hex(BlindIndex::of(BlindIndex::PHONE, '+8801712345678'))];
+    $api = codesLimitsFor('otp_verify', codesLimitRequest('203.0.113.7', ['phone' => '01712345678']))[0]->key;
+
+    expect(codesLimitsFor('otp_verify', codesLimitWebRequest([], $session))[0]->key)->toBe($api)
+        ->and(codesLimitsFor('otp_verify', codesLimitWebRequest(['phone' => '+880 1712-345678'], $session))[0]->key)->toBe($api)
+        ->and(RateLimits::sessionPhoneHash(codesLimitWebRequest([], $session)))->toBe(BlindIndex::of(BlindIndex::PHONE, '+8801712345678'))
+        ->and(RateLimits::sessionPhoneHash(codesLimitRequest()))->toBeNull();
+});
+
+it('refuses with 422 phone_invalid a form phone that differs from the session phone (B-A4)', function (array $input): void {
+    $session = [RateLimits::SESSION_PHONE_HASH => bin2hex(BlindIndex::of(BlindIndex::PHONE, '+8801712345678'))];
+
+    try {
+        codesLimitsFor('otp_verify', codesLimitWebRequest($input, $session));
+        $this->fail('a different phone was accepted');
+    } catch (HttpResponseException $refused) {
+        expect($refused->getResponse()->getStatusCode())->toBe(422)
+            ->and(json_decode((string) $refused->getResponse()->getContent(), true)['code'])->toBe('phone_invalid')
+            ->and((string) $refused->getResponse()->getContent())->not->toContain('1812345678');
+    }
+})->with([
+    'another number' => [['phone' => '01812345678']],
+    'not a number' => [['phone' => 'abc']],
+    'not a string' => [['phone' => ['01712345678']]],
+]);
+
+it('does not let a rotated phone field escape the otp_verify limit, web or API (B-A4)', function (): void {
+    codesLimitSetting('rate_limits.otp_verify', [3, 30]);
+    Route::post('/_codes-test/api-verify', fn () => response('ok'))->middleware('throttle:otp_verify');
+    Route::middleware('web')->post('/_codes-test/web-verify', fn () => response('ok'))->middleware('throttle:otp_verify');
+
+    // API: every try with a new number still counts against the IP.
+    $api = [];
+    foreach (['01711111111', '01722222222', '01733333333', '01744444444'] as $phone) {
+        $api[] = $this->postJson('/_codes-test/api-verify', ['phone' => $phone])->status();
+    }
+    expect($api)->toBe([200, 200, 200, 429]);
+
+    // Web: the session phone is the key; another number in the form is refused, never a fresh count.
+    $this->clock->advance('31 minutes');
+    $this->withSession([RateLimits::SESSION_PHONE_HASH => bin2hex(BlindIndex::of(BlindIndex::PHONE, '+8801712345678'))]);
+    $web = [];
+    foreach (['', '01712345678', '01812345678', '', '01912345678', ''] as $phone) {
+        $web[] = $this->postJson('/_codes-test/web-verify', $phone === '' ? [] : ['phone' => $phone])->status();
+    }
+    expect($web)->toBe([200, 200, 422, 200, 422, 429]);
 });
 
 it('answers 429 problem+json with Retry-After and retry_after_seconds over the limit (spec/05 1.4)', function (): void {
@@ -142,8 +198,8 @@ it('answers 429 problem+json with Retry-After and retry_after_seconds over the l
         ->and($refused->headers->get('Retry-After'))->toBe((string) $refused->json('retry_after_seconds'))
         ->and($refused->json('title'))->toBe('Too many tries. Try again in 30 minutes.');
 
-    // Another number from the same address has its own count (keyed by phone hash + IP).
-    $this->postJson('/_codes-test/verify', ['phone' => '01812345678'])->assertOk();
+    // Another number from the same address is refused too: the IP has its own count (B-A4).
+    $this->postJson('/_codes-test/verify', ['phone' => '01812345678'])->assertStatus(429);
 
     // Free again after the window.
     $this->clock->advance('31 minutes');
@@ -164,9 +220,54 @@ it('counts the phone part of a limiter in the Action through hitPhone', function
         ->and(RateLimits::hitPhone('hw_lookup', 'per_phone', $hash))->toBeNull();
 });
 
-it('keys the per-account limiters by the ticket of a guest at the second step', function (string $name): void {
-    $a = codesLimitsFor($name, codesLimitRequest('203.0.113.7', ['ticket' => 'ticket-a']))[0]->key;
-    $b = codesLimitsFor($name, codesLimitRequest('203.0.113.7', ['ticket' => 'ticket-b']))[0]->key;
+/** A ticket in the issued format: 43 base64url characters. */
+function codesLimitTicket(string $seed): string
+{
+    return rtrim(strtr(base64_encode(hash('sha256', $seed, true)), '+/', '-_'), '=');
+}
 
-    expect($a)->not->toBe($b)->and($a)->not->toContain('ticket-a');
+it('keys a guest at the second step by the API ticket in its exact format, and by IP (B-A3)', function (string $name): void {
+    $keys = fn (Request $r): array => array_map(fn (Limit $l): string => $l->key, codesLimitsFor($name, $r));
+
+    $a = $keys(codesLimitRequest('203.0.113.7', ['ticket' => codesLimitTicket('a')]));
+    $b = $keys(codesLimitRequest('203.0.113.7', ['ticket' => codesLimitTicket('b')]));
+    $malformed = $keys(codesLimitRequest('203.0.113.7', ['ticket' => 'ticket-a']));
+
+    expect($a)->toHaveCount(2)
+        ->and($a[0])->not->toBe($b[0])
+        ->and($a[1])->toBe($b[1])
+        ->and($a[0])->not->toContain(codesLimitTicket('a'))
+        ->and($malformed)->toBe([$a[1]]);
 })->with(['pin_verify', 'second_step', 'two_factor']);
+
+it('keys a web guest by the session ticket and ignores any ticket in the form (B-A3)', function (string $name): void {
+    $session = [RateLimits::SESSION_TICKET => codesLimitTicket('session')];
+    $keys = fn (Request $r): array => array_map(fn (Limit $l): string => $l->key, codesLimitsFor($name, $r));
+
+    $plain = $keys(codesLimitWebRequest([], $session));
+    $rotated = $keys(codesLimitWebRequest(['ticket' => codesLimitTicket('other')], $session));
+    $api = $keys(codesLimitRequest('203.0.113.7', ['ticket' => codesLimitTicket('session')]));
+
+    expect($plain)->toHaveCount(2)->and($rotated)->toBe($plain)->and($api)->toBe($plain)
+        ->and($keys(codesLimitWebRequest(['ticket' => codesLimitTicket('other')])))->toHaveCount(1);
+})->with(['pin_verify', 'second_step', 'two_factor']);
+
+it('does not let a rotated ticket escape the per-account limit, web or API (B-A3)', function (): void {
+    codesLimitSetting('rate_limits.pin_verify', [3, 30]);
+    Route::post('/_codes-test/api-pin', fn () => response('ok'))->middleware('throttle:pin_verify');
+    Route::middleware('web')->post('/_codes-test/web-pin', fn () => response('ok'))->middleware('throttle:pin_verify');
+
+    $api = [];
+    foreach (['a', 'b', 'c', 'd'] as $seed) {
+        $api[] = $this->postJson('/_codes-test/api-pin', ['ticket' => codesLimitTicket($seed)])->status();
+    }
+    expect($api)->toBe([200, 200, 200, 429]);
+
+    $this->clock->advance('31 minutes');
+    $this->withSession([RateLimits::SESSION_TICKET => codesLimitTicket('session')]);
+    $web = [];
+    foreach (['e', 'f', 'g', 'h'] as $seed) {
+        $web[] = $this->postJson('/_codes-test/web-pin', ['ticket' => codesLimitTicket($seed)])->status();
+    }
+    expect($web)->toBe([200, 200, 200, 429]);
+});
