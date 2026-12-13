@@ -71,7 +71,8 @@ it('shares only active role codes, and the active role only while the user still
 
     expect($chosen['roles'])->toBe(['FIN', 'OPS'])
         ->and($chosen['active_role'])->toBe('FIN')
-        ->and($stale['active_role'])->toBeNull()
+        // SetActiveRole (web group) replaces a role the user no longer holds by the fixed order (decision 34).
+        ->and($stale['active_role'])->toBe('FIN')
         ->and($chosen['name'])->toBe('');
 });
 
