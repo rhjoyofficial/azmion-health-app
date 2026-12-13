@@ -1,0 +1,107 @@
+// Toast 52:1247 over Sonner (decision 26, R21): Neutral, Success, Error on the dark surface of
+// Figma (night/800, white words, primary/300 action) in both themes, at most one action.
+// 4 seconds, 6 when it carries an action or is an error. Sonner's region is the one polite live
+// region; its Alt+T hotkey is off (ui/sonner.tsx). A toast is never the only place an error
+// shows: put the error inline too (field error, Alert or StateBlock).
+import { Check, Info, TriangleAlert } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { toast as sonner } from 'sonner';
+import { Toaster } from '@/components/ui/sonner';
+import { Icon } from '@/kit/icons/icon';
+import { useI18n } from '@/kit/i18n/i18n';
+import { cn } from '@/lib/utils';
+
+export type ToastTone = 'neutral' | 'success' | 'error';
+
+export type ToastAction = { label: string; onClick: () => void };
+
+export type ToastOptions = {
+    action?: ToastAction;
+    /** Milliseconds; default 4000, or 6000 with an action or for an error. */
+    duration?: number;
+    /** Same id = the toast is replaced, not stacked. */
+    id?: string | number;
+};
+
+const tones: Record<ToastTone, { icon: LucideIcon; iconClass: string }> = {
+    neutral: { icon: Info, iconClass: 'text-white' },
+    success: { icon: Check, iconClass: 'text-success-100' },
+    error: { icon: TriangleAlert, iconClass: 'text-danger-100' },
+};
+
+function ToastCard({
+    id,
+    tone,
+    message,
+    action,
+}: {
+    id: string | number;
+    tone: ToastTone;
+    message: string;
+    action?: ToastAction;
+}) {
+    const { icon, iconClass } = tones[tone];
+
+    return (
+        <div
+            data-testid="kit-toast"
+            data-tone={tone}
+            className="flex w-full items-center gap-3 rounded-md bg-night-800 px-4 py-3 shadow-raised"
+        >
+            <Icon icon={icon} size="sm" className={cn('size-5', iconClass)} />
+            <p className="min-w-0 flex-1 text-body text-white">{message}</p>
+            {action ? (
+                <button
+                    type="button"
+                    className="-my-2 min-h-touch shrink-0 rounded-sm px-1 text-body-strong text-primary-300 hover:underline"
+                    onClick={() => {
+                        action.onClick();
+                        sonner.dismiss(id);
+                    }}
+                >
+                    {action.label}
+                </button>
+            ) : null}
+        </div>
+    );
+}
+
+function open(tone: ToastTone, message: string, options: ToastOptions = {}) {
+    const { action, duration, id } = options;
+
+    return sonner.custom(
+        (toastId) => (
+            <ToastCard
+                id={toastId}
+                tone={tone}
+                message={message}
+                action={action}
+            />
+        ),
+        {
+            id,
+            duration: duration ?? (action || tone === 'error' ? 6000 : 4000),
+        },
+    );
+}
+
+/** The kit's toast API. Words come from the caller, already translated with t(). */
+export const toast = {
+    show: (message: string, options?: ToastOptions) =>
+        open('neutral', message, options),
+    success: (message: string, options?: ToastOptions) =>
+        open('success', message, options),
+    error: (message: string, options?: ToastOptions) =>
+        open('error', message, options),
+    dismiss: (id?: string | number) => sonner.dismiss(id),
+};
+
+/**
+ * The toast region with its name in the page language. Mount it once, inside KitRoot (it needs
+ * the I18nProvider); it replaces the bare <Toaster /> in app.tsx.
+ */
+export function KitToaster() {
+    const { t } = useI18n();
+
+    return <Toaster containerAriaLabel={t('feedback.toast.region')} />;
+}
