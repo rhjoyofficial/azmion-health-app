@@ -21,31 +21,38 @@ export async function preloadMessages(locale: Locale): Promise<void> {
 export function KitRoot({ children }: { children: ReactNode }) {
     const { props } = usePage<{ brand: BrandProp; prefs: UiPrefs }>();
     const { brand, prefs } = props;
-    const [, setLoadedCount] = useState(0);
+    // The words live in React state, not only in the module map: the React Compiler memoises a
+    // read of a module-level Map, so a language loaded after a visit would never show (round 1
+    // bug 1). The map keeps them for the next mount.
+    const [byLocale, setByLocale] = useState<Partial<Record<Locale, Messages>>>(
+        () => Object.fromEntries(loaded),
+    );
     // While another language loads, keep showing the one already here (no blank words).
     const messages =
-        loaded.get(prefs.locale) ??
-        loaded.get(prefs.locale === 'bn' ? 'en' : 'bn') ??
+        byLocale[prefs.locale] ??
+        byLocale[prefs.locale === 'bn' ? 'en' : 'bn'] ??
         {};
 
     useEffect(() => {
-        if (loaded.has(prefs.locale)) {
+        const locale = prefs.locale;
+
+        if (byLocale[locale]) {
             return;
         }
 
         let current = true;
-        void loadMessages(prefs.locale).then((next) => {
-            loaded.set(prefs.locale, next);
+        void loadMessages(locale).then((next) => {
+            loaded.set(locale, next);
 
             if (current) {
-                setLoadedCount((count) => count + 1);
+                setByLocale((before) => ({ ...before, [locale]: next }));
             }
         });
 
         return () => {
             current = false;
         };
-    }, [prefs.locale]);
+    }, [prefs.locale, byLocale]);
 
     useEffect(() => {
         const root = document.documentElement;

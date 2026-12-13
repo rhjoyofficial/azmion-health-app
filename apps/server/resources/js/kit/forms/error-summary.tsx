@@ -28,8 +28,20 @@ export function ErrorSummary({
     );
     const count = entries.length;
 
+    // Focus only when a submit brings errors (none before, or a new focusKey), never on the first
+    // render: a page that opens with errors must not jump to them. The ref keeps the values of the
+    // last run, so React's development double effect does not count as a change.
+    const seen = useRef({ count, focusKey });
+
     useEffect(() => {
-        if (count > 0) {
+        const before = seen.current;
+        seen.current = { count, focusKey };
+
+        const submitted =
+            (before.count === 0 && count > 0) ||
+            !Object.is(before.focusKey, focusKey);
+
+        if (count > 0 && submitted) {
             box.current?.focus();
         }
     }, [count, focusKey]);

@@ -1,9 +1,10 @@
 // /dev/ui-kit (plan-WP-06 decision 29): every kit component in every state. The switches are plain
 // links (no Wayfinder helper for /dev, R11); the server applies them to the real shared props.
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
+import type { UiPrefs } from '@/types/ui-kit';
 import BasicsSection from './ui-kit/sections/basics';
 import DataSection from './ui-kit/sections/data';
 import FeedbackSection from './ui-kit/sections/feedback';
@@ -34,18 +35,21 @@ function SwitchGroup({
     name,
     switches,
     options,
+    current = switches[name],
 }: {
     label: string;
     name: keyof Switches;
     switches: Switches;
     options: { value: string | null; label: string }[];
+    /** The value in effect; default the switch in the URL. */
+    current?: string | null;
 }) {
     return (
         <div className="flex flex-col gap-1">
             <span className="text-caption text-text-secondary">{label}</span>
             <div className="flex gap-1">
                 {options.map((option) => {
-                    const active = switches[name] === option.value;
+                    const active = current === option.value;
 
                     return (
                         <Link
@@ -92,6 +96,15 @@ function Section({
 
 export default function UiKit({ switches }: { switches: Switches }) {
     const { t } = useI18n();
+    // Language, theme and digits mark what the page really uses (the server settings), also
+    // before any switch is followed (round 1 bug 2).
+    const { prefs } = usePage<{ prefs: UiPrefs }>().props;
+    const theme =
+        prefs.theme === 'dark'
+            ? 'night'
+            : prefs.theme === 'system'
+              ? 'device'
+              : 'light';
 
     return (
         <>
@@ -116,6 +129,7 @@ export default function UiKit({ switches }: { switches: Switches }) {
                         label={t('dev.switch.lang')}
                         name="lang"
                         switches={switches}
+                        current={prefs.locale}
                         options={[
                             { value: 'bn', label: 'বাংলা' },
                             { value: 'en', label: 'English' },
@@ -125,15 +139,21 @@ export default function UiKit({ switches }: { switches: Switches }) {
                         label={t('dev.switch.theme')}
                         name="theme"
                         switches={switches}
+                        current={theme}
                         options={[
                             { value: 'light', label: t('common.theme.light') },
                             { value: 'night', label: t('common.theme.night') },
+                            {
+                                value: 'device',
+                                label: t('common.theme.system'),
+                            },
                         ]}
                     />
                     <SwitchGroup
                         label={t('dev.switch.digits')}
                         name="digits"
                         switches={switches}
+                        current={prefs.digits}
                         options={[
                             { value: 'latin', label: t('dev.switch.latin') },
                             { value: 'bangla', label: t('dev.switch.bangla') },

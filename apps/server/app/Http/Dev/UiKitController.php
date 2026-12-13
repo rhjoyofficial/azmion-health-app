@@ -16,7 +16,7 @@ use Inertia\Response;
 
 /**
  * The UI kit gallery (plan-WP-06 decision 29). Query switches, each allow-listed: lang=bn|en,
- * theme=light|night, digits=latin|bangla, large=1, low=1, brand=alt (an alternative token set run
+ * theme=light|night|device, digits=latin|bangla, large=1, low=1, brand=alt (an alternative token set run
  * through the real BrandTokens checks, CR-12 end to end) and, on layout pages,
  * state=filled|empty|loading|error|partial|offline.
  */
@@ -111,6 +111,7 @@ final class UiKitController
             theme: match ($theme) {
                 'night' => 'dark',
                 'light' => 'light',
+                'device' => 'system',
                 default => null,
             },
             largeText: $request->query('large') === '1' ? true : null,
