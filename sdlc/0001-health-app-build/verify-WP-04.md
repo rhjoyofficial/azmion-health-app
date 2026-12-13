@@ -60,7 +60,7 @@ Per file (DB `biohealth_test_proof`):
 
 1. The plan reviewer's 2 BLOCKER and 4 HIGH items (refund sum bypasses, payouts without approval, signed-prescription side doors, consult doctor change after start, double posting, checkout arithmetic) were folded into the plan before any code.
 2. Spec parser: four reading rules (numeric/char/time[], body-sentence APPEND-ONLY, complaint_events nullability, a note inside the payments column list that hid 10 columns).
-3. Seven spec CHECKs let NULL through; made NULL-safe (spec change recorded).
+3. Five spec CHECKs let NULL through (plan departures 13 and 17); made NULL-safe (spec change recorded).
 4. 11 WP-03 tests and factories used made-up ids in columns that now have FKs; they now create real parents, and three of them now prove the FK refuses a made-up id.
 5. Core Bytea cast returned empty bytes on a second read: failing test first, then the fix.
 6. `vp check` exit 5 on Windows (thread crash on exit): reproduced 5 of 50, fixed by 4 threads, 0 of 80 after.
