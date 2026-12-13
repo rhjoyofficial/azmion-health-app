@@ -406,3 +406,22 @@ it('keeps every untouched query part exactly as sent', function (string $query, 
     'a bad array sort' => ['sort[]=rank&keep=yes', 'keep=yes'],
     'only bad parts' => ['sort=foo', ''],
 ]);
+
+// Verifier round 4, LOW 3: parse_url reads "http://evil.example\@host/x" as this host, while a
+// browser would go to evil.example. A Referer with a backslash, a control character or userinfo
+// is refused, and the origin must equal this one exactly.
+it('refuses a Referer that only looks like this site', function (string $referer): void {
+    kitWebList();
+
+    $this->withHeaders(kitInertiaHeaders() + ['Referer' => $referer])
+        ->get('/_kit/web-items?sort=foo&lang=bn')
+        ->assertRedirect(url('/_kit/web-items?lang=bn'))
+        ->assertSessionHasErrors('list');
+})->with([
+    'backslash before userinfo' => fn (): string => 'http://evil.example\\@'.parse_url(url('/'), PHP_URL_HOST).':'.parse_url(url('/'), PHP_URL_PORT).'/_kit/web-items?sort=rank',
+    'userinfo' => fn (): string => 'http://someone@'.parse_url(url('/'), PHP_URL_HOST).':'.parse_url(url('/'), PHP_URL_PORT).'/_kit/web-items?sort=rank',
+    'this host as userinfo' => fn (): string => url('/').'@evil.example/_kit/web-items',
+    'control character' => fn (): string => url('/_kit/web-items')."\x01?sort=rank",
+    'backslash in the path' => fn (): string => url('/_kit\\web-items?sort=rank'),
+    'other scheme' => fn (): string => str_replace('http://', 'https://', url('/_kit/web-items?sort=rank')),
+]);

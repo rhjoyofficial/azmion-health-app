@@ -314,3 +314,66 @@ describe('contrast of every theme pair (WCAG 2.2 AA)', () => {
         expect(contrastRatio('#000000', '#FFFFFF')).toBeCloseTo(21, 5);
     });
 });
+
+// Verifier round 4, LOW 2: the boundary of a form control (switch track, checkbox and radio
+// outline, text field border) is how a user finds the control, so it meets 3:1 (WCAG 2.2 1.4.11)
+// against every surface it sits on, in Light and Night. These are the kit tokens hand-written in
+// app.css (departures 30 and 31), resolved through the primitives of tokens.css.
+describe('kit control boundaries (app.css) meet 3:1', () => {
+    const appCss = readFileSync(resolve('resources/css/app.css'), 'utf8');
+    const primitives = new Map(
+        [...css.matchAll(/(--dorodi-[\w-]+):\s*(#[0-9a-fA-F]{6})/g)].map(
+            (m) => [m[1], m[2]],
+        ),
+    );
+    const appBlocks = (selector: string) =>
+        [
+            ...appCss.matchAll(
+                new RegExp(
+                    `\\n${selector.replace('.', '\\.')} \\{([^}]*)\\}`,
+                    'g',
+                ),
+            ),
+        ]
+            .map((m) => declarations(`\n${m[1]}`))
+            .reduce(
+                (all, next) => new Map([...all, ...next]),
+                new Map<string, string>(),
+            );
+    const kitLight = appBlocks(':root');
+    const kitNight = new Map([...kitLight, ...appBlocks('.dark')]);
+    const themeLight = light;
+    const themeNight = new Map([...light, ...night]);
+
+    const hex = (name: string, mode: Mode): string => {
+        const kit = mode === 'Light' ? kitLight : kitNight;
+        const theme = mode === 'Light' ? themeLight : themeNight;
+        const value = kit.get(name) ?? theme.get(name);
+        const variable = value?.match(/^var\((--dorodi-[\w-]+)\)$/)?.[1];
+        const colour = variable ? primitives.get(variable) : undefined;
+
+        expect(colour, `${mode} ${name} = ${value}`).toBeDefined();
+
+        return colour!;
+    };
+
+    const boundaries = ['--surface-control-off', '--border-control'];
+    const surfaces = ['--surface-page', '--surface-card', '--surface-raised'];
+
+    it.each(['Light', 'Night'] as const)('%s', (mode) => {
+        const failing = boundaries.flatMap((boundary) =>
+            surfaces
+                .map((surface) => ({
+                    pair: `${boundary} on ${surface}`,
+                    ratio: contrastRatio(
+                        hex(boundary, mode),
+                        hex(surface, mode),
+                    ),
+                }))
+                .filter(({ ratio }) => ratio < 3)
+                .map(({ pair, ratio }) => `${pair} ${ratio.toFixed(2)}:1`),
+        );
+
+        expect(failing).toEqual([]);
+    });
+});
