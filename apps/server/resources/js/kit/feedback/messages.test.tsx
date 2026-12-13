@@ -126,7 +126,9 @@ describe('Banner', () => {
         expect(screen.getByText('আপনি অফলাইনে আছেন')).toBeInTheDocument();
     });
 
-    it('keeps fixed ink text on a light tint in both themes (no theme tokens for text)', () => {
+    // Owner decision (verifier round 3): banners follow the theme through tokens, never a fixed
+    // ink on a fixed tint (that stayed Light in Night).
+    it('paints with theme tokens only, so it follows Light and Night', () => {
         const kinds: BannerKind[] = [
             'offline',
             'ai_unavailable',
@@ -136,8 +138,11 @@ describe('Banner', () => {
 
         for (const kind of kinds) {
             const { container, unmount } = renderKit(<Banner kind={kind} />);
-            expect(container.innerHTML).toContain('text-ink-900');
-            expect(container.innerHTML).not.toContain('text-text-');
+            expect(container.innerHTML).toContain('text-text-primary');
+            expect(container.innerHTML).toContain('bg-surface-');
+            expect(container.innerHTML).not.toMatch(
+                /text-ink-|bg-(warning|danger|info|ai)-\d/u,
+            );
             unmount();
         }
     });
