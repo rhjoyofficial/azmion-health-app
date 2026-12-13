@@ -1,0 +1,234 @@
+// AD-02 / DC-32 session timeout (plan-WP-07 decision 27, R28) and the signed-in frame of the WP-07
+// pages that carries it. The server ends an idle session after the admin's minutes; the dialog
+// warns 120 seconds before, and only its "Stay signed in" button calls the keepalive URL (a
+// navigation or a form POST also counts as activity, so they restart the clock). When the time is
+// up it says so and offers to sign in again; the server has already ended the session.
+import { router, usePage } from '@inertiajs/react';
+import { House, ShieldCheck, TimerReset } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Button } from '@/kit/actions/button';
+import { Dialog } from '@/kit/feedback/dialog';
+import { useI18n } from '@/kit/i18n/i18n';
+import type { NavNode } from '@/kit/navigation/nav-tree';
+import {
+    AdminLayout,
+    ConsoleLayout,
+    PatientWebLayout,
+} from '@/kit/layouts/work-area-layouts';
+import { createSessionTimer } from '@/lib/session-timer';
+import type { SessionTimer, SessionTimerPhase } from '@/lib/session-timer';
+import type { AuthSurface, SessionTimeoutProps } from '@/types/auth-pages';
+
+export function SessionTimeoutDialog({
+    idleMinutes,
+    warnBeforeSeconds,
+    keepaliveUrl,
+    signOutUrl,
+}: SessionTimeoutProps) {
+    const { t } = useI18n();
+    const [phase, setPhase] = useState<SessionTimerPhase>('idle');
+    const [left, setLeft] = useState<number>(warnBeforeSeconds);
+    const timer = useRef<SessionTimer | null>(null);
+
+    useEffect(() => {
+        const clock = createSessionTimer({
+            idleMinutes,
+            warnBeforeSeconds,
+            onWarn: (seconds) => {
+                setLeft(seconds);
+                setPhase('warning');
+            },
+            onTick: setLeft,
+            onExpire: () => setPhase('expired'),
+        });
+        timer.current = clock;
+        clock.start();
+
+        // R28: every page visit (a navigation or a form POST) is activity; prefetches are not.
+        const stop = router.on('navigate', () => {
+            clock.reset();
+            setPhase(clock.phase());
+        });
+
+        return () => {
+            stop();
+            clock.stop();
+            timer.current = null;
+        };
+    }, [idleMinutes, warnBeforeSeconds]);
+
+    const stay = () => {
+        timer.current?.reset();
+        setPhase('idle');
+        router.post(
+            keepaliveUrl,
+            {},
+            { preserveScroll: true, preserveState: true },
+        );
+    };
+
+    const signInAgain = () => {
+        // The server ended the session: any visit lands on the sign-in page with its notice.
+        router.visit(`${window.location.pathname}${window.location.search}`);
+    };
+
+    if (phase === 'expired') {
+        return (
+            <Dialog
+                open
+                onOpenChange={(open) => {
+                    if (!open) {
+                        signInAgain();
+                    }
+                }}
+                icon={TimerReset}
+                title={t('auth.signed_out')}
+                description={t('auth.session.expired_body', { m: idleMinutes })}
+                closeLabel={t('auth.sign_in_again')}
+            />
+        );
+    }
+
+    return (
+        <Dialog
+            open={phase === 'warning'}
+            onOpenChange={(open) => {
+                // Closing the warning (Escape, the button) is activity: stay signed in.
+                if (!open) {
+                    stay();
+                }
+            }}
+            icon={TimerReset}
+            title={t('auth.session.title')}
+            description={
+                left > 60
+                    ? t('auth.session_ends', { m: Math.ceil(left / 60) })
+                    : t('auth.session_ends_seconds', { s: left })
+            }
+            closeLabel={t('auth.stay_signed_in')}
+        >
+            <Button
+                variant="ghost"
+                block
+                onClick={() => router.post(signOutUrl)}
+            >
+                {t('auth.sign_out')}
+            </Button>
+        </Dialog>
+    );
+}
+
+// The two-item menus of the WP-07 work pages. The real menus come with their WPs (WP-08 patient,
+// WP-09 admin, WP-19 console); these paths are the WP-07 route table's own.
+const menus: Record<AuthSurface, NavNode[]> = {
+    patient_web: [
+        {
+            key: 'home',
+            labelKey: 'nav.patient.home',
+            icon: House,
+            href: '/app',
+        },
+        {
+            key: 'security',
+            labelKey: 'auth.security.title',
+            icon: ShieldCheck,
+            href: '/app/settings/security',
+        },
+    ],
+    console: [
+        {
+            key: 'home',
+            labelKey: 'nav.console.today',
+            icon: House,
+            href: '/console',
+        },
+        {
+            key: 'security',
+            labelKey: 'auth.security.title',
+            icon: ShieldCheck,
+            href: '/console/settings/security',
+        },
+    ],
+    admin: [
+        {
+            key: 'home',
+            labelKey: 'nav.admin.home',
+            icon: House,
+            href: '/admin',
+        },
+        {
+            key: 'security',
+            labelKey: 'auth.security.title',
+            icon: ShieldCheck,
+            href: '/admin/settings/security',
+        },
+    ],
+};
+
+type SharedSignedIn = {
+    auth?: { user?: { name?: string | null } | null } | null;
+    /** The timeout data of a signed-in page (SessionTimeoutProps); absent before sign-in. */
+    sessionTimeout?: SessionTimeoutProps | null;
+};
+
+/**
+ * The signed-in frame of a WP-07 page: the surface's work-area layout (CR-15 sidebar), the menu,
+ * the person, and the session timeout dialog when the server shares `sessionTimeout`.
+ */
+export function AuthWorkArea({
+    surface,
+    title,
+    activeKey,
+    children,
+}: {
+    surface: AuthSurface;
+    title: string;
+    activeKey: 'home' | 'security';
+    children: ReactNode;
+}) {
+    const { t } = useI18n();
+    const { props } = usePage();
+    const shared = props as unknown as SharedSignedIn;
+    const session = shared.sessionTimeout ?? null;
+    const user = {
+        name: shared.auth?.user?.name ?? t('nav.account.no_name'),
+        role:
+            surface === 'patient_web'
+                ? t('auth.role.patient')
+                : surface === 'console'
+                  ? t('auth.role.doctor')
+                  : t('auth.role.staff'),
+    };
+    const common = {
+        title,
+        nav: menus[surface],
+        activeKey,
+        user,
+        signOutHref: session?.signOutUrl,
+    };
+    const body = (
+        <>
+            {children}
+            {session ? <SessionTimeoutDialog {...session} /> : null}
+        </>
+    );
+
+    if (surface === 'patient_web') {
+        return <PatientWebLayout {...common}>{body}</PatientWebLayout>;
+    }
+
+    if (surface === 'console') {
+        return (
+            <ConsoleLayout {...common} search={false}>
+                {body}
+            </ConsoleLayout>
+        );
+    }
+
+    return (
+        <AdminLayout {...common} search={false}>
+            {body}
+        </AdminLayout>
+    );
+}
