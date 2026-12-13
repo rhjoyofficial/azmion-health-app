@@ -134,6 +134,10 @@ return new class extends Migration
                 v_total bigint;
                 v_paid bigint;
             BEGIN
+                IF TG_OP = 'INSERT' AND NEW.status IN ('partially_refunded','refunded') THEN
+                    RAISE EXCEPTION 'a payment is created %: it reaches the refund statuses only from paid', NEW.status
+                        USING ERRCODE = 'check_violation';
+                END IF;
                 IF NEW.status NOT IN ('paid','partially_refunded','refunded') OR NEW.late_after_hold THEN
                     RETURN NEW;
                 END IF;
@@ -324,9 +328,12 @@ return new class extends Migration
                 v_amount bigint;
                 v_wallet bigint;
             BEGIN
-                SELECT coalesce(sum(amount_taka), 0), coalesce(sum(wallet_taka), 0) INTO v_amount, v_wallet
-                    FROM refunds
-                    WHERE checkout_id = p_checkout AND status IN ('requested','approved','initiated','succeeded');
+                -- A refund of a late_after_hold payment (RT-09, double IPN) gives back that payment's own money: it is
+                -- capped by the payment (all cash, see refunds_money_guard), not by the basket (verifier round 2).
+                SELECT coalesce(sum(r.amount_taka) FILTER (WHERE p.late_after_hold IS NOT TRUE), 0), coalesce(sum(r.wallet_taka), 0)
+                    INTO v_amount, v_wallet
+                    FROM refunds r LEFT JOIN payments p ON p.id = r.payment_id
+                    WHERE r.checkout_id = p_checkout AND r.status IN ('requested','approved','initiated','succeeded');
                 IF v_amount > p_money_paid THEN
                     RAISE EXCEPTION 'refunds of checkout % would give back % taka, more than the % taka paid', p_checkout, v_amount, p_money_paid
                         USING ERRCODE = 'check_violation';
@@ -353,6 +360,14 @@ return new class extends Migration
                     RETURN NULL; -- the checkout FK reports it
                 END IF;
                 PERFORM refunds_assert_covered(NEW.checkout_id, c.money_paid_taka, c.wallet_used_taka);
+
+                -- A refund on a late payment is all cash back to that payment, so it can never escape both caps.
+                IF NEW.payment_id IS NOT NULL AND NEW.status IN ('requested','approved','initiated','succeeded')
+                   AND EXISTS (SELECT 1 FROM payments WHERE id = NEW.payment_id AND late_after_hold)
+                   AND NEW.cash_taka IS DISTINCT FROM NEW.amount_taka THEN
+                    RAISE EXCEPTION 'refund % is on late payment %: it must be all cash back to that payment', NEW.id, NEW.payment_id
+                        USING ERRCODE = 'check_violation';
+                END IF;
 
                 IF NEW.cash_taka > 0 AND NEW.status IN ('requested','approved','initiated','succeeded') THEN
                     -- The payment belongs to this checkout (composite FK), so the checkout row lock above also

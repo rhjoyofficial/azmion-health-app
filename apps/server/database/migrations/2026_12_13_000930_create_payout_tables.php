@@ -400,6 +400,19 @@ return new class extends Migration
             CREATE INDEX settlement_rows_import_id_index ON settlement_rows (import_id);
             CREATE INDEX settlement_rows_payment_id_index ON settlement_rows (payment_id) WHERE payment_id IS NOT NULL;
             CREATE INDEX settlement_rows_resolved_by_index ON settlement_rows (resolved_by) WHERE resolved_by IS NOT NULL;
+
+            -- Verifier round 2: money records are never emptied in bulk (payments, refunds and dues refuse it too).
+            CREATE OR REPLACE FUNCTION payouts_no_truncate() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                RAISE EXCEPTION '%: TRUNCATE refused (payout and settlement records)', TG_TABLE_NAME USING ERRCODE = 'restrict_violation';
+            END;
+            $$;
+            CREATE TRIGGER withdrawal_requests_no_truncate BEFORE TRUNCATE ON withdrawal_requests FOR EACH STATEMENT EXECUTE FUNCTION payouts_no_truncate();
+            CREATE TRIGGER payout_runs_no_truncate BEFORE TRUNCATE ON payout_runs FOR EACH STATEMENT EXECUTE FUNCTION payouts_no_truncate();
+            CREATE TRIGGER payout_items_no_truncate BEFORE TRUNCATE ON payout_items FOR EACH STATEMENT EXECUTE FUNCTION payouts_no_truncate();
+            CREATE TRIGGER settlement_imports_no_truncate BEFORE TRUNCATE ON settlement_imports FOR EACH STATEMENT EXECUTE FUNCTION payouts_no_truncate();
+            CREATE TRIGGER settlement_rows_no_truncate BEFORE TRUNCATE ON settlement_rows FOR EACH STATEMENT EXECUTE FUNCTION payouts_no_truncate();
             SQL);
     }
 
@@ -417,6 +430,7 @@ return new class extends Migration
             DROP FUNCTION IF EXISTS payout_runs_assert_total(uuid);
             DROP FUNCTION IF EXISTS payout_runs_guard();
             DROP FUNCTION IF EXISTS withdrawal_requests_guard();
+            DROP FUNCTION IF EXISTS payouts_no_truncate();
             SQL);
     }
 };

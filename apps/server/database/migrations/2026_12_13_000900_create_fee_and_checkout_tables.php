@@ -182,11 +182,8 @@ return new class extends Migration
                 END IF;
                 -- A free checkout is settled at zero and final: nothing changes after (security review of round 1).
                 IF OLD.status = 'free' THEN
-                    IF ROW(NEW.*) IS DISTINCT FROM ROW(OLD.*) AND (NEW.status IS DISTINCT FROM OLD.status
-                       OR (NEW.subtotal_taka, NEW.total_taka, NEW.money_paid_taka, NEW.wallet_used_taka, NEW.dues_added_taka,
-                           NEW.person_id, NEW.purpose_type, NEW.purpose_id)
-                          IS DISTINCT FROM (OLD.subtotal_taka, OLD.total_taka, OLD.money_paid_taka, OLD.wallet_used_taka,
-                           OLD.dues_added_taka, OLD.person_id, OLD.purpose_type, OLD.purpose_id)) THEN
+                    -- Every column but updated_at (a no-op UPDATE from a guard touches only that).
+                    IF to_jsonb(NEW) - 'updated_at' IS DISTINCT FROM to_jsonb(OLD) - 'updated_at' THEN
                         RAISE EXCEPTION 'checkout % is free: it is final, its status, basket and money never change', OLD.id
                             USING ERRCODE = 'check_violation';
                     END IF;

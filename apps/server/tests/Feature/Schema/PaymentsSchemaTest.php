@@ -537,9 +537,10 @@ describe('refunds never return more than was paid (plan decision 8, R1)', functi
     });
 
     it('refuses lowering money_paid_taka or wallet_used_taka below the live refunds (checkout side)', function (): void {
-        // An expired checkout with a late payment (RT-09): not paid, so its money columns may still change.
+        // An expired checkout (not paid, so its money columns may still change) with a plain payment: refunds of a
+        // late_after_hold payment draw on that payment, not on the basket (round 2), so the payment here is not late.
         $checkout = Checkout::factory()->create(['status' => 'expired', 'wallet_used_taka' => 30, 'total_taka' => 470, 'money_paid_taka' => 500]);
-        Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 470, 'late_after_hold' => true]);
+        Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 470]);
         paymentsCashRefund($checkout, 400);
         Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => null, 'amount_taka' => 30, 'cash_taka' => 0,
             'wallet_taka' => 30, 'destination' => 'wallet']);
