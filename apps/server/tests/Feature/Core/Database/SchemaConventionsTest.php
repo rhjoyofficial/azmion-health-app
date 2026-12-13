@@ -87,6 +87,8 @@ it('keys every app table by a uuid id made by uuidv7(), or by a composite key na
         'ledger_balances', // one row per ledger account, keyed by account_id (WP-02)
         'setting_definitions', // keyed by the setting key (WP-02)
         'invoice_number_counters', // PK (kind, year): one counter row per number series (plan-WP-04 decision 9)
+        'doctor_daily_stats', // PK (doctor_id, day) (spec/02 M10, plan-WP-05 decision 16)
+        'daily_metrics', // PK (day, metric, dimension) (spec/02 M11, plan-WP-05 decision 16)
     ];
     $problems = [];
 
@@ -137,10 +139,21 @@ const SCHEMA_NUMERIC_NOT_MONEY = [
 ];
 
 /*
- * Signed taka columns: a line that is a charge (positive) or a discount (negative), and a gateway settlement row that
- * may carry a refund or chargeback as a negative amount. Every other *_taka column has a >= 0 (or > 0) CHECK.
+ * Signed taka columns: a line that is a charge (positive) or a discount (negative), a gateway settlement row that
+ * may carry a refund or chargeback as a negative amount, and the fee difference of an emergency pass (new minus old
+ * list fee: negative when the new doctor is cheaper; spec/02 M10, plan-WP-05 decision 11).
+ * Every other *_taka column has a >= 0 (or > 0) CHECK.
  */
-const SCHEMA_SIGNED_TAKA = ['checkout_lines.amount_taka', 'invoice_lines.amount_taka', 'settlement_rows.amount_taka'];
+const SCHEMA_SIGNED_TAKA = [
+    'checkout_lines.amount_taka', 'invoice_lines.amount_taka', 'settlement_rows.amount_taka',
+    'booking_interventions.fee_difference_taka',
+];
+
+/*
+ * Columns whose name ends in _taka but that hold no money: a rate of tokens per whole taka paid (spec/02 M14
+ * token_earn_rules, integer as the spec says; its own CHECK keeps it >= 0).
+ */
+const SCHEMA_TAKA_NAMED_NOT_MONEY = ['token_earn_rules.tokens_per_taka'];
 
 it('stores money as bigint whole taka with a >= 0 CHECK, and has no float, real or numeric column', function (): void {
     $problems = [];
@@ -152,6 +165,9 @@ it('stores money as bigint whole taka with a >= 0 CHECK, and has no float, real 
 
     foreach ($columns as $column) {
         $name = "{$column->table_name}.{$column->column_name}";
+        if (in_array($name, SCHEMA_TAKA_NAMED_NOT_MONEY, true) && $column->udt_name === 'int4') {
+            continue;
+        }
         $numericAllowed = $column->udt_name === 'numeric' && in_array($name, SCHEMA_NUMERIC_NOT_MONEY, true)
             && ! str_ends_with($column->column_name, '_taka');
         if ($numericAllowed) {

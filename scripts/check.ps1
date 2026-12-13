@@ -1,7 +1,7 @@
 # Every test and code check in one command. Exits non-zero on the first failure.
 #   pwsh scripts/check.ps1
 # Needs the local services running: docker compose -f infra/local/compose.yaml up -d
-# PHP checks run inside the `app` container (D-21); JS checks run on this PC with pnpm.
+# PHP checks run inside the `app` container (D-21); JS checks and the spec yardstick scripts run on this PC.
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $compose = Join-Path $root 'infra/local/compose.yaml'
@@ -9,6 +9,9 @@ $server = Join-Path $root 'apps/server'
 
 # Order matters: the page tests need the Vite manifest, so the build runs before the PHP tests.
 $steps = @(
+    # The test yardsticks are regenerated from the spec text in memory and must equal the committed json (plan-WP-05 R12).
+    @{ Name = 'Spec yardstick spec/02 (columns)';  Py = @('scripts/spec-columns.py', '--check') }
+    @{ Name = 'Spec yardstick spec/08 (settings)'; Py = @('scripts/spec-settings.py', '--check') }
     # Format and lint run as two commands capped at 4 threads, not `vp check`: on Windows, vite-plus 1.8.0
     # sometimes crashes on exit at its default 12 threads (exit 5, after printing "pass"; 5 of 50 runs at 12
     # threads, 0 of 110 at 4 or 1; 13 Dec). CI on Linux keeps `pnpm check`.
@@ -27,6 +30,9 @@ foreach ($step in $steps) {
     Write-Host "==> $($step.Name)" -ForegroundColor Cyan
     if ($step.Php) {
         & docker compose -f $compose exec -T app @($step.Php)
+    } elseif ($step.Py) {
+        Push-Location $root
+        try { & python @($step.Py) } finally { Pop-Location }
     } else {
         Push-Location $server
         try { & pnpm @($step.Js) } finally { Pop-Location }

@@ -6,9 +6,10 @@ use Illuminate\Support\Facades\DB;
 
 /*
  * The live schema against the spec text itself (plan-WP-03 step 3). `tests/Schema/spec02-columns.json` is written
- * by `python scripts/spec-columns.py` from spec/02 sections 2 to 10 (M01 to M09); never edit it by hand, rerun the
- * script. Every spec column must exist with the spec type and NULL rule; every extra column must be a common
- * column (id, created_at, updated_at) or a named departure below. WP-05 adds its sections to the run.
+ * by `python scripts/spec-columns.py` from spec/02 sections 2 to 17 (M01 to M16; WP-05 added 11 to 17); never edit it
+ * by hand, rerun the script (`--check` in scripts/check.ps1 and CI fails when it drifts from the spec text). Every spec
+ * column must exist with the spec type and NULL rule; every extra column must be a common column (id, created_at,
+ * updated_at) or a named departure below. The kit tables built by WP-02 are not in the file (their own tests).
  */
 
 /**
@@ -63,8 +64,8 @@ function liveColumns(string $table): array
     return $columns;
 }
 
-it('reads the spec file: 105 tables of M01 to M09', function (): void {
-    expect(count(specTables()))->toBe(105);
+it('reads the spec file: 161 tables of M01 to M16 (105 of WP-03 and WP-04, 56 of WP-05)', function (): void {
+    expect(count(specTables()))->toBe(161);
 });
 
 it('has every spec table and column with the spec type and NULL rule', function (): void {

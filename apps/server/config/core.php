@@ -35,6 +35,7 @@ return [
             'notifications' => 'created_at',
             'call_quality_stats' => 'minute',
             'message_logs' => 'created_at',
+            'health_video_events' => 'occurred_at',
         ],
     ],
 
@@ -58,9 +59,9 @@ return [
     ],
 
     // Sample data (sample:seed / sample:reset): the version written to sample_data_runs.seed_version.
-    // Bump it whenever the seed content changes (WP-05 sets the first real one).
+    // Bump it whenever the seed content changes (WP-05 set the first real one).
     'sample' => [
-        'seed_version' => 'none',
+        'seed_version' => 'wp05-1',
     ],
 
     // Files: our bucket names (spec/02 files.bucket) mapped to the S3 bucket that holds them.

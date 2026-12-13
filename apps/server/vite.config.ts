@@ -72,6 +72,8 @@ export default defineConfig({
             'composer.json',
             'resources/js/components/ui/*',
             'resources/views/mail/*',
+            // Spec yardsticks: written by scripts/spec-*.py and compared byte for byte by their --check step.
+            'tests/Schema/*.json',
         ],
         sortTailwindcss: {
             functions: ['clsx', 'cn', 'cva'],
