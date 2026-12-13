@@ -133,11 +133,9 @@ describe('bookings', function (): void {
     });
 
     // upazila_id was joined to areas in 2026_12_14_001200 (AreasSchemaTest proves the FK and the level rule).
-    it('takes any uuid in the columns whose target table comes in WP-05 (plan-WP-03 decision 1)', function (): void {
-        schemaAccepts(fn () => Booking::factory()->create([
-            'entitlement_usage_id' => bookingMakeMissingId(),
-            'cancelled_by' => bookingMakeMissingId(),
-        ]));
+    // entitlement_usage_id was joined in 2026_12_14_001900 (deferred composite FK, CrossForeignKeysTest).
+    it('takes any uuid in cancelled_by (plan-WP-03 decision 1)', function (): void {
+        schemaAccepts(fn () => Booking::factory()->create(['cancelled_by' => bookingMakeMissingId()]));
     });
 
     it('refuses a made-up checkout, parent consult or critical alert since WP-04 joined them (001100)', function (): void {

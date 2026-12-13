@@ -22,6 +22,7 @@ use App\Modules\Payments\Models\Refund;
 use App\Modules\Payments\Models\SettlementImport;
 use App\Modules\Payments\Models\SettlementRow;
 use App\Modules\Payments\Models\WithdrawalRequest;
+use App\Modules\Perks\Models\LoyaltyTier;
 use Carbon\CarbonImmutable;
 use Database\Factories\Payments\PatientDueFactory;
 use Illuminate\Support\Facades\DB;
@@ -185,15 +186,18 @@ describe('checkouts', function (): void {
         'free but not zero' => [['status' => 'free'], 'checkouts_free_total_check'],
     ]);
 
+    // The arithmetic only: the coupon sum and the token redeem are checked at COMMIT (PerksSchemaTest, TokenBookTest),
+    // and this basket names no coupon redemption or redeem entry, so it never commits as it stands (R23).
     it('accepts a full basket that adds up (spec/02 posting example, with a due)', function (): void {
+        $tier = LoyaltyTier::factory()->create(['applies_to' => ['booking'], 'max_discount_taka' => 100]);
         $basket = Checkout::factory()->paid()->create([
             'subtotal_taka' => 538, 'dues_added_taka' => 100, 'perk_discount_taka' => 0, 'coupon_discount_taka' => 50,
             'token_discount_taka' => 20, 'tokens_per_taka_snapshot' => 120, 'tokens_spent' => 2400, 'wallet_used_taka' => 30,
-            'entitlement_discount_taka' => 5, 'loyalty_discount_taka' => 3, 'total_taka' => 530,
+            'entitlement_discount_taka' => 5, 'loyalty_discount_taka' => 3, 'loyalty_tier_id' => $tier->id, 'total_taka' => 530,
         ]);
         expect($basket->money_paid_taka)->toBe(560);
         schemaAccepts(fn () => Checkout::factory()->create(['status' => 'free', 'subtotal_taka' => 0, 'total_taka' => 0]));
-        schemaAccepts(fn () => Checkout::factory()->create(['loyalty_tier_id' => paymentsMissingId()]));
+        schemaRefuses(fn () => Checkout::factory()->create(['loyalty_tier_id' => paymentsMissingId()]), 'checkouts_loyalty_tier_id_foreign');
     });
 
     it('freezes a paid checkout: basket, money paid and the way back from paid', function (array $change): void {
