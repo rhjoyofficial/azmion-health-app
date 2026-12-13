@@ -29,6 +29,9 @@ $steps = @(
     @{ Name = 'JS lint (Vite+, type-aware)'; Js = @('check:lint') }
     @{ Name = 'TypeScript types';            Js = @('types:check') }
     @{ Name = 'JS tests (Vite+)';            Js = @('test') }
+    # Real Chromium (Playwright): axe with contrast on, keyboard walks, screenshots, page weight (R16).
+    # Needs the browser once per PC: pnpm exec playwright install chromium
+    @{ Name = 'JS browser tests (Vite+, Chromium)'; Js = @('test:browser') }
     @{ Name = 'Production build';            Js = @('build') }
     @{ Name = 'PHP style (Pint)';            Php = @('./vendor/bin/pint', '--test') }
     @{ Name = 'PHP static analysis (Larastan level 7)'; Php = @('./vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G') }
