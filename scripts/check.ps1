@@ -50,7 +50,12 @@ foreach ($step in $steps) {
     if ($step.Php) {
         if ($ServerPath) {
             $worktreeCompose = Join-Path $ServerPath 'infra/local/compose.yaml'
-            & docker compose -p dorodi -f $worktreeCompose --env-file $envFile run --rm --no-deps -T -e "DB_DATABASE=$TestDatabase" app @($step.Php)
+            # A worktree whose composer packages differ keeps its own vendor volume in a git-ignored
+            # override (plan-WP-07 step 0), so it never rewrites the main checkout's vendor.
+            $worktreeOverride = Join-Path $ServerPath 'infra/local/compose.worktree.yaml'
+            $composeFiles = @('-f', $worktreeCompose)
+            if (Test-Path $worktreeOverride) { $composeFiles += @('-f', $worktreeOverride) }
+            & docker compose -p dorodi @composeFiles --env-file $envFile run --rm --no-deps -T -e "DB_DATABASE=$TestDatabase" app @($step.Php)
         } else {
             & docker compose -f $compose exec -T app @($step.Php)
         }

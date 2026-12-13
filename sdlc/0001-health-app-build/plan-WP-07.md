@@ -286,8 +286,22 @@ R28 (LOW, amends 27) Activity that resets the idle timer: a navigation, a form P
 R29 (LOW, amends Risks, Proof, header) The matrix runs the full product over the dimensions that decide a bypass (kind x surface x two-step x device) and pairwise over ticket and account-state cells, with a time budget under 90 seconds at the test argon2 cost. The WP-06 head is now e60fe9b (PR #10 green, CI: JS 418, browser 93, PHP 2,254); step 0 merges that head. If `main` takes WP-06 by squash, the final rebase uses `git rebase --onto main <WP-06 merge commit>` so WP-06 commits are not replayed. Race tests are named `SignIn...` so the proof filter finds them.
 
 Taken only in part, with the reason:
-- R18, the per-IP send limit under mobile carrier NAT: the default (10 per IP per hour) is not changed here. It is a setting (`rate_limits.otp_send.per_ip`) that the admin can raise without code, and the per-phone and per-device keys stay the main guard. Raising the default is a business call, flagged in verify-WP-07.md for Joy.
+- R18, the per-IP send limit under mobile carrier NAT: replaced by owner decision O2 below (default raised to 60 per IP per hour).
 - R24, the medical lead on the console: ML is a staff-kind role (WP-03 roles table), so ML signs in at `/admin`. Its read-only view of console screens (spec/03 section 2) comes as admin pages in WP-19. A second kind on `/console` would reopen decision 24.
+
+## Owner decisions on the open items (14 Dec 2026, recorded at the start of the build)
+
+- O1. Open questions 1 to 3: the defaults stand. CG and SUP keep two-step on; the admin pages show the masked phone until WP-09 adds staff names; recovery codes exist for staff and doctors only.
+- O2. R18 changed: the per-IP code-send default becomes **60 per hour** (`rate_limits.otp_send.per_ip` = [60, 60]); Bangladesh mobile carrier NAT puts many users behind one address, and the per-phone and per-device keys stay the main guard. It is a catalogue change: recorded in `database/data/settings-catalogue.php` as a named departure from spec/08 (whose example says 10), with a test, alongside the new settings of R13 and R26. The "taken in part" note on R18 below is replaced by this decision.
+- O3. R24 partial as written: ML signs in at `/admin`; its read-only console view comes in WP-19.
+
+## Departures during the build
+
+(Each departure from the text above is listed here in the commit that makes it.)
+
+- B1 (step 0). This worktree keeps its own vendor volume (`dorodi_vendor_wp07`, copied from `dorodi_vendor`) through a git-ignored `infra/local/compose.worktree.yaml`; `scripts/check.ps1 -ServerPath` adds that override when the file exists. Why: removing Fortify with `composer remove` in a one-off container would otherwise rewrite the vendor volume the main checkout's running `app` container uses.
+- B2 (step 1). The page props contract `types/auth-pages.d.ts` also names `patient/home`, `auth/freeze` (R12), the admin `choose_account` step (R24) and the shared `SessionTimeoutProps`; every page posts to URLs it receives as props (no Wayfinder helper in auth pages), so group E builds before group C's routes exist. Error words live in their own namespace `auth_errors` (R19), owned by the lead.
+- B3 (wave 1). Group E (screens, no database) starts in parallel with step 1 against the contract file, not after the step-1 commit; it touches only its own new files.
 
 ## Gate
 
