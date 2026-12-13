@@ -58,8 +58,9 @@ function permsDbGrants(): array
         ->join('roles', 'roles.id', '=', 'role_permissions.role_id')
         ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
         ->selectRaw("roles.code || ' ' || permissions.key AS pair")
-        ->orderBy('pair')
         ->pluck('pair')
+        ->sort() // PHP byte order, as permsSeedGrants() (the database collation orders '.' and '_' otherwise)
+        ->values()
         ->all();
 }
 
