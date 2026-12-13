@@ -1,11 +1,10 @@
 {
-    "measured": "2026-12-13T16:57:33.708Z",
     "page": "dev/ui-kit/layouts/patient (bn, Light, 360 px)",
     "locale": "bn",
     "js": {
         "files": 65,
-        "raw": 1029806,
-        "gzip": 328527
+        "raw": 1031692,
+        "gzip": 329351
     },
     "css": {
         "files": 1,
@@ -26,8 +25,8 @@
         ]
     },
     "total": {
-        "raw": 1415727,
-        "transfer": 612461
+        "raw": 1417613,
+        "transfer": 613285
     },
     "note": "Production gallery build. JS and CSS gzip -9, fonts are woff2 as served. The server HTML is not counted.",
     "budget": 680000
