@@ -280,6 +280,15 @@ Group F settings (reviewed and committed by the lead, step 4):
 13. **`SettingsReadInCodeTest` holds 204 unread keys under a ceiling constant** that may only go down (decision 20); WP-26 must empty it.
 14. **`SettingsService::valuesFrom()` and `file()`** are the R11 helper and the nullable file reader; `SettingType::File` accepts null when `allowed` = {"nullable": true} (R6).
 
+Group B admin and AI (reviewed and committed by the lead, step 4):
+15. **`recording_replays_id_recording_unique` is built in 001400** (the plan's file list put it in 001500): 001400 is the migration whose `recording_requests (replay_id, recording_id)` FK needs it. Accepted.
+16. **`recording_requests.approved_by` is RESTRICT, not SET NULL** (decision 4 says SET NULL for a nullable user column): an approved, delivered or closed request must name its approver, so a SET NULL would only fail that CHECK with a confusing error. Users are tombstoned, never deleted. Accepted.
+17. **`recording_requests (replay_id, recording_id)` uses `ON DELETE SET NULL (replay_id)`** (column list), so an expired replay clears only the replay link and keeps the recording. Accepted.
+18. **The `cms_entries.published_version_id` back FK is NO ACTION, added late in 001400** (the cycle rule in Risks), so a published version cannot be deleted from under its entry. Accepted.
+19. **`ai_chat_messages.ai_job_id` and `danger_check_id` are RESTRICT** (the table is append-only; a SET NULL would be refused anyway). Accepted.
+20. **`daily_metrics.value` is a signed bigint** (decision 16: a metric, not money). Accepted.
+21. **Extra named CHECKs** listed in the 001400 and 001500 headers (each tested in `AdminSchemaTest` / `AISchemaTest`). Accepted: each only refuses values the spec calls invalid.
+
 ### Carried to later plans
 
 Known now, by design: `dues.max_open_taka` checked in the pass Action under a person row lock (WP-13); coupon and invite device rules (RT-49, WP-14); finance corrections on the token book must create a new lot or be refused (lots only shrink; WP-14 / WP-24); confirm-dialog warnings of spec/08 checks 9 and 13 (WP-09); the "not read yet" settings list must be empty by WP-26 (`checkouts.tokens_spent` is now tied to its redeem entry by the database, R1, no longer carried); no SMS, push or email may ever go to an `is_sample` user, with a test, in WP-07 and WP-15 (R15: the sample phones use the real 013 prefix because Bangladesh has no reserved test range); FIFO order of a redeem across lots is the WP-14 Action's job (the database proves amounts and causes, not the order); each feature WP adds its own `SampleData` class (decision 22). Found in this build: (filled during the build).
