@@ -12,6 +12,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
+use Illuminate\Session\ArraySessionHandler;
+use Illuminate\Session\Store;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
@@ -124,7 +126,7 @@ it('keys otp_verify by phone hash and, separately, by IP; never by account, neve
 function codesLimitWebRequest(array $input = [], array $session = []): Request
 {
     $request = codesLimitRequest('203.0.113.7', $input);
-    $request->setLaravelSession(app('session.store'));
+    $request->setLaravelSession(new Store('codes-test', new ArraySessionHandler(10)));
     foreach ($session as $key => $value) {
         $request->session()->put($key, $value);
     }
