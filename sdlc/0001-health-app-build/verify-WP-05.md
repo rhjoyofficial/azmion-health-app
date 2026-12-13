@@ -1,0 +1,154 @@
+# Verify: WP-05 Schema part 3 (M10 to M16, the settings catalogue, sample data)
+
+- Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-05.md, accepted in advance by delegation (Joy, 13 Dec 2026: "complete all the works as a owner and take decision with all roles necessary and always verify yourself"); a fresh-context plan reviewer stood in for his read, R1 to R25 folded in before the build.
+- Branch checked: `wp/05-schema-part-3`, stacked on the WP-04 / rename branches (PR #7, PR #8); local only, not pushed yet. Head at the time of these checks: bb7a96c (this file is committed on top).
+- Checked on Joy's PC, 13 Dec 2026. Departures from the plan: plan-WP-05.md "Departures during the build" (65 items, none rejected) and "Carried to later plans".
+
+## Checks run
+
+| Check | Command | Expected | Result |
+|---|---|---|---|
+| All checks, one command | `pwsh -NoProfile -File scripts/check.ps1` | exit 0 | exit 0, `ALL CHECKS PASSED` (on bb7a96c) |
+| Spec yardsticks (R12) | `python scripts/spec-columns.py --check`, `python scripts/spec-settings.py --check` | match | `161 tables, 1384 columns: ... spec02-columns.json matches spec/02`; `196 spec rows, 209 keys: ... spec08-settings.json matches spec/08` |
+| JS format, lint, types, build | `pnpm check:fmt`, `pnpm check:lint`, `pnpm types:check`, `pnpm build` | clean | `Finished in 791ms on 86 files using 4 threads`; 0 warnings; types pass; `built in 13.94s` |
+| PHP style | `vendor/bin/pint --test` | clean | `PASS ... 719 files` |
+| Static analysis | Larastan level 7 (now also over `database/sample`) | 0 errors | `[OK] No errors` |
+| Production autoload (R23) | `sh scripts/no-dev-autoload.sh` (in `check.ps1` and CI) | no sample class in a `--no-dev` install | `OK: composer dump-autoload --no-dev has no Database\Sample; the dev autoloader has it.` |
+| Tests on PostgreSQL 18, parallel | `php artisan test --parallel` | all pass | **3,063 passed (24,561 assertions)**, 0 skipped (WP-04 ended at 2,082) |
+| Migrations reverse + sample round trip | step 7 below, on the local dev database `dorodi` | clean | 66 migrations each way; after `migrate:reset` only the `migrations` table, 0 migrations, 0 functions |
+| CI (GitHub) | `ci` workflow on the PR | green | CI_RESULT |
+
+### Test files (serial, `dorodi_test_lead`)
+
+| File | Result |
+|---|---|
+| `tests/Feature/Sample/SampleDataTest.php` | 24 passed (278 assertions) |
+| `tests/Feature/Core/Sample` | 12 passed (65 assertions) |
+| `tests/Feature/Core/Settings` | 91 passed (380 assertions) |
+| `tests/Feature/Schema/DoctorPortalSchemaTest.php` | 145 passed (363 assertions) |
+| `tests/Feature/Schema/AdminSchemaTest.php` | 66 passed (178 assertions) |
+| `tests/Feature/Schema/AISchemaTest.php` | 91 passed (219 assertions) |
+| `tests/Feature/Schema/ServicesSchemaTest.php` | 161 passed (563 assertions) |
+| `tests/Feature/Schema/PerksSchemaTest.php` | 135 passed (358 assertions) |
+| `tests/Feature/Schema/PerksConcurrencyTest.php` | 16 passed (60 assertions) |
+| `tests/Feature/Schema/TokenBookTest.php` | 41 passed (106 assertions) |
+| `tests/Feature/Schema/EducationSchemaTest.php` | 125 passed (330 assertions) |
+| `tests/Feature/Schema/CrossForeignKeysTest.php` | 25 passed (48 assertions) |
+| `tests/Feature/Schema/ForeignKeyCoverageTest.php` | 1 passed (R14: every uuid `_id`/`_ids`/`_by` column has a FK or a listed reason) |
+| `tests/Feature/Schema/PendingForeignKeysTest.php` | 1 passed (the list is empty) |
+| `tests/Feature/Schema/SpecColumnsTest.php` | 4 passed (161 tables; allow-list = the plan's departures) |
+| `tests/Feature/Schema/ConcurrencyTest.php` | 53 passed (221 assertions) |
+| `tests/Feature/Schema/IndexUseTest.php` | 78 passed (37 new: every "Q:" of spec/02 sections 11 to 17) |
+| `tests/Feature/Core/Database/PartitionsTest.php` | 20 passed (74 assertions) |
+| `tests/Feature/Schema/PaymentsSchemaTest.php` | 247 passed (715 assertions) |
+| `tests/Architecture` | 32 passed (48 assertions) |
+
+## Step 7: the round trip on the local dev database `dorodi`
+
+Commands from the repo root through `docker compose -f infra/local/compose.yaml exec -T app php artisan ...`; row counts from one SQL query after each step.
+
+```
+$ php artisan migrate:fresh --seed --force
+  2026_12_14_001900_add_wp05_cross_foreign_keys ................. 35.84ms DONE
+  Database\Seeders\CoreSeeder .................................... 167 ms DONE
+  Database\Seeders\Admin\AreaSeeder ............................... 26 ms DONE
+exit 0
+counts after fresh: users=1 sample_users=0 logins_with_pin=0 persons=0 doctors=0 specialities=0 fee_schedules=0 partners=0 medicines=0 rule_sets=0 active_rule_sets=0 areas=9 settings=210 tables=212 migrations=66
+
+$ php artisan sample:seed
+Sample seed finished (run 01a2701a-74e0-7fe7-9471-55ba4b76e116, seed version wp05-1).
+  (table of rows written, among them) doctors 20, persons 69, users 81, user_roles 82, user_two_factor 14,
+  medicines 200, medicine_interactions 20, rule_sets 5, fee_schedules 64, partners 7, family_groups 11
+Test logins: storage/app/private/sample/logins.md
+exit 0
+counts after seed: users=82 sample_users=81 logins_with_pin=14 persons=69 doctors=20 specialities=8 fee_schedules=64 partners=7 medicines=200 rule_sets=5 active_rule_sets=5 areas=9 settings=210 tables=212 migrations=66
+
+$ php artisan sample:seed   (second run)
+Sample seed finished (run 01a2701a-ae3f-79e7-bfcb-cb3e45672cd7, seed version wp05-1).
+No sample data is registered yet: nothing was written.      <- misleading wording, fixed in bb7a96c (see below)
+exit 0
+counts after second seed: users=82 sample_users=81 logins_with_pin=14 persons=69 doctors=20 specialities=8 fee_schedules=64 partners=7 medicines=200 rule_sets=5 active_rule_sets=5 areas=9 settings=210 tables=212 migrations=66
+
+$ echo RESET | php artisan sample:reset
+Sample reset finished (run 01a2701a-ccb5-7978-a771-02a433229ed1, seed version wp05-1).
+  (rows removed, among them) users 80, persons 69, doctors 20, medicines 199, user_two_factor 13
+exit 0
+counts after reset: users=2 sample_users=1 logins_with_pin=1 persons=0 doctors=0 specialities=0 fee_schedules=0 partners=0 medicines=1 rule_sets=5 active_rule_sets=5 areas=9 settings=210 tables=212 migrations=66
+   (R8: kept the 5 published rule sets, their author the sample ADM, locked, and the one medicine a rule pins)
+
+$ php artisan migrate:reset --force
+  0001_01_01_000000_create_users_table .......................... 10.04ms DONE
+exit 0
+after reset: tables=1 (migrations) migrations=0 functions=0
+
+$ php artisan migrate --seed --force
+  Database\Seeders\Admin\AreaSeeder ............................... 28 ms DONE
+exit 0
+counts after migrate --seed: users=1 sample_users=0 ... areas=9 settings=210 tables=212 migrations=66
+
+$ php artisan sample:seed
+Sample seed finished (run 01a2701b-1d4c-7c8f-b708-390cc1ba0065, seed version wp05-1).
+exit 0
+counts after seed: users=82 sample_users=81 logins_with_pin=14 persons=69 doctors=20 specialities=8 fee_schedules=64 partners=7 medicines=200 rule_sets=5 active_rule_sets=5 areas=9 settings=210 tables=212 migrations=66
+
+$ php artisan sample:seed   (again, after the wording fix)
+No row was written or removed: no sample part is registered, or the sample set is already in place.
+exit 0
+counts: (unchanged, as above)
+```
+
+The 14 logins (from the logins file; the PIN and password columns are left out here on purpose):
+
+| Role | Kind | Phone | Email |
+|---|---|---|---|
+| PAT | patient | +8801300000001 | pat@sample.dorodi.invalid |
+| FAD | patient | +8801300000002 | fad@sample.dorodi.invalid |
+| CG | patient | +8801300000003 | cg@sample.dorodi.invalid |
+| DOC | doctor | +8801300000004 | doc@sample.dorodi.invalid |
+| DUT | doctor | +8801300000005 | dut@sample.dorodi.invalid |
+| SUP | doctor | +8801300000006 | sup@sample.dorodi.invalid |
+| HW | staff | +8801300000007 | hw@sample.dorodi.invalid |
+| PU | partner | +8801300000008 | pu@sample.dorodi.invalid |
+| OPS | staff | +8801300000009 | ops@sample.dorodi.invalid |
+| FIN | staff | +8801300000010 | fin@sample.dorodi.invalid |
+| CE | staff | +8801300000011 | ce@sample.dorodi.invalid |
+| ML | staff | +8801300000012 | ml@sample.dorodi.invalid |
+| ADM | staff (also ML) | +8801300000013 | adm@sample.dorodi.invalid |
+| APR | staff | +8801300000014 | apr@sample.dorodi.invalid |
+
+DEP has no login: the child "Sample DEP (child)" in "Sample family" (PAT holder, FAD adult). `git check-ignore -v apps/server/storage/app/private/sample/logins.md` answers `storage/app/private/.gitignore:1:*`.
+
+## Proof items from the plan
+
+1. **Spec columns:** 161 tables, 1,384 columns read from spec/02 sections 2 to 17; `SpecColumnsTest` 4 passed; the allow-list names only the plan's departures (for example `token_lots.expired_tokens` and `expired_at`, departure 35).
+2. **Settings catalogue:** 196 spec rows, 210 definitions (14 `rate_limits.*` counted as definitions); `tests/Feature/Core/Settings` 91 passed; 22 save checks registered (19 Core, `AdapterIsActiveVendor`, `LowDataBelowStandard` through the AI and Education providers, and the Contrast check).
+3. **Token book (decision 6, R1, departure 51):** `TokenBookTest` 41 passed, among them `is refused at commit (SET CONSTRAINTS)` and `is refused on a committing connection, the old entry made in an earlier transaction` (attack a), `refuses a 20 taka token discount with 0 tokens spent` (attack c), `refuses on a committing connection a paid checkout that spent tokens with no redeem entry`, and the security-review block (re-issue only on a succeeded refund, total re-issue within `tokens_spent`, a refund with re-issued tokens never becomes rejected or failed).
+4. **Races, both isolation levels, really committing:** `PerksConcurrencyTest` 16 passed: `spends the tokens of one lot once (relative update)`, `(stale absolute update): the totals refuse the lost update`, `lets an expiry and a spend of one lot never both happen (both orders)`, `never lets a coupon pass max_uses`, `never lets one payer pass max_uses_per_user`, `never lets the refunds of one checkout release more token discount than it had`, `never lets two refunds of one checkout re-issue more tokens than it spent`. `ServicesSchemaTest`: `keeps the live usages of a package benefit within the bought count when two usages race`, and the plan member race. `ConcurrencyTest` WP-05: `keeps one pending patient decision per booking when two dearer passes race (decision 11)`. `EducationSchemaTest`: a video publish against its rendition leaving `ready`.
+5. **Composite FK mismatches (decision 5, 001900):** `CrossForeignKeysTest` 25 passed: each of the 15 FKs by name and action, 6 mismatch refusals (usage of another booking, due of another intervention, share of another patient's order, vault item of another person's order, draft of another consult, helper message of another chat), the pharmacy-only share partner, and the loyalty tier rules.
+6. **A signed SOAP note refuses UPDATE (decision 12):** `DoctorPortalSchemaTest`: `freezes a signed note: every column refused` (10 columns), `is created unsigned, so every signature goes through the signing update`, `never deletes a signed note, and TRUNCATE is refused`.
+7. **A video is refused `published` while a rendition is not ready (decision 13):** `EducationSchemaTest`: `refuses to publish unless both renditions are ready`, `checks the renditions again on the way from review to published`, `guards the renditions of a published video: no delete, never leaves ready, no new file (R24)`.
+8. **Index use:** with `SET LOCAL enable_seqscan = off` after ANALYZE, all 37 new queries plan on a serving index; where several serve, each is accepted with the reason in the test (departure 57).
+9. **Perks data direction (decision 28):** a planted `App\Modules\Perks\Probe\PlantedViolation` using `App\Modules\Vault\Models\VaultItem` failed the rule (`Expecting 'App\Modules\Perks' not to use 'App\Modules\Vault'.`), then was deleted; the rule passes.
+10. **Sample data (decisions 21 to 27):** `SampleDataTest` 24 passed: db:seed creates no login (only the system actor) and the 9 Barguna areas; each of the 14 roles has exactly one PIN-holding sample login of the right kind with two-step on (ADM also ML); fixed phones through the blind index; the hashes verify the env secrets; the dependant has no login and sits next to an active adult; DOC, DUT, SUP approved and bookable, DUT and SUP on the instant GP shift covering the seed time; PU manages the sample lab with its scoped role; the logins file has 14 rows and only its path is recorded; the rest of the set (20 doctors over 8 specialities, 2 credentials inside the warning window, 53 patients, catalogues, 7 partners, 10 Bionic customers, 200 medicines, 20 interactions, one active sample version per rule kind by the ADM, 999 present, 6 upazilas with a hospital); a second seed adds no row; reset keeps only reference data and the R8 rows; a reseed adds no rule set and opens the ADM again.
+11. **Four production guards (decision 26):** (a) `scripts/no-dev-autoload.sh` above; (b) `SampleDataServiceProvider::partsFor()` returns nothing for `production` and `staging`, the six parts in order for `local` and `testing`; (c) `sample:seed` refused with `APP_ENV is production` and with `system.sample_mode is off`, nothing written; (d) each of the six parts refuses `seed()` itself with sample mode off. Missing or malformed `SAMPLE_LOGIN_PIN` / `SAMPLE_LOGIN_PASSWORD` fail the run (`SAMPLE_LOGIN_...`), every part rolled back, the run recorded as failed.
+
+## Problems found and fixed during the build
+
+1. Security review of 001710 (two token-minting holes): failing tests first (8574180), then the fix (6c88d2d, departure 51).
+2. Five group tests still expected unjoined columns or a plain TRUNCATE after 001900; caught by `check.ps1`, fixed with real rows (b7f900a).
+3. Two README tables failed the JS formatter (`vp fmt`); formatted (a9cf106).
+4. An idempotent second `sample:seed` printed "No sample data is registered yet"; reworded (bb7a96c).
+5. The R23 proof first ran blind: without `vendor/composer/installed.json`, `composer dump-autoload` kept the last install's dev mode; the script now passes `--dev` explicitly and fails if the dev map lacks `Database\Sample`.
+6. Two lookups in the failing `SampleDataTest` were wrong (numeric array keys, a raw bytea bound as text); corrected before the build commit (departure 65).
+
+## UI
+None in this WP (schema, settings and sample data only).
+
+## Verifier subagent (fresh context)
+Not run yet: plan step 8 (fresh-context verifier rounds until VERIFIED, then the PR).
+
+## Not checked
+- CI on GitHub (branch not pushed; CI_RESULT above).
+- The Bangla journey document's WP-05 section (plan "Docs" list): not written in this step.
+- Production PostgreSQL settings (no production database yet).
+- The Actions that will use these tables and the sample parts of later WPs; the carried items list what they must do.
