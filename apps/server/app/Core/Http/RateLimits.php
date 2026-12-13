@@ -30,6 +30,9 @@ use Symfony\Component\HttpFoundation\Response;
  *   handler uses (currentTicket(): the session's on the web, ignoring any form ticket; the `ticket` input only on a
  *   stateless API request, and only in the issued format) AND the IP, so a new ticket never resets the count (B-A3);
  * - ai_helper: per hour and per day; hw_lookup: per health worker here, per phone in the lookup Action (hitPhone).
+ * The per-IP count of otp_send, otp_verify, pin_verify, second_step and two_factor is the setting's own `per_ip` member,
+ * never the per-phone or per-account number (B-A5: carrier NAT puts many people behind one address); a value without
+ * it counts DEFAULT_PER_IP. A pair value (the spec shape) is read as the per-phone or per-account part.
  * Over the limit: 429 problem+json `too_many_attempts` with `Retry-After` and `retry_after_seconds` (spec/05 1.4).
  * Keys never hold a phone number, a device id or a ticket in plain text.
  */
@@ -45,6 +48,9 @@ final class RateLimits
 
     /** An issued ticket: 32 random bytes as base64url (IssueTicket). */
     public const string TICKET_FORMAT = '/^[A-Za-z0-9_-]{43}$/';
+
+    /** The per-IP count when a sign-in limiter's value has no `per_ip` (B-A5; the figure of owner decision O2). */
+    public const array DEFAULT_PER_IP = [60, 60];
 
     /** The flash key of a refused sign-in step on Inertia pages (the same as Foundation's CodeProblem::FLASH). */
     private const string FLASH = 'auth_problem';
@@ -63,12 +69,12 @@ final class RateLimits
 
         $limits = match ($name) {
             'otp_send' => array_filter([
-                self::pair($value['per_ip'] ?? null, 'ip:'.self::ip($request)),
+                self::pair(self::perIp($value), 'ip:'.self::ip($request)),
                 self::deviceKey($request) === null ? null : self::pair($value['per_device'] ?? null, 'device:'.self::deviceKey($request)),
             ]),
             'otp_verify' => [
-                ($phone = self::phoneKey($request)) === null ? null : self::pair($value, 'phone:'.$phone),
-                self::pair($value, 'ip:'.self::ip($request)),
+                ($phone = self::phoneKey($request)) === null ? null : self::pair(self::part($value, 'per_phone'), 'phone:'.$phone),
+                self::pair(self::perIp($value), 'ip:'.self::ip($request)),
             ],
             'pin_verify', 'second_step', 'two_factor' => self::accountLimits($value, $request),
             'ai_helper' => [
@@ -187,15 +193,42 @@ final class RateLimits
     {
         $id = $request->user()?->getAuthIdentifier();
         if (is_string($id) || is_int($id)) {
-            return [self::pair($value, 'user:'.$id)];
+            return [self::pair(self::part($value, 'per_account'), 'user:'.$id)];
         }
 
         $ticket = self::currentTicket($request);
 
         return [
-            $ticket === null ? null : self::pair($value, 'ticket:'.hash('sha256', $ticket)),
-            self::pair($value, 'ip:'.self::ip($request)),
+            $ticket === null ? null : self::pair(self::part($value, 'per_account'), 'ticket:'.hash('sha256', $ticket)),
+            self::pair(self::perIp($value), 'ip:'.self::ip($request)),
         ];
+    }
+
+    /**
+     * The per-account [count, minutes] of a sign-in limiter, for code that counts in the database instead of the cache
+     * (Foundation's SecondStepLock reads `two_factor`): the `per_account` member, or a pair value itself (B-A5).
+     *
+     * @return array{int, int}
+     */
+    public static function accountPair(string $limiter): array
+    {
+        return self::countAndMinutes(self::part(app(SettingsService::class)->json("rate_limits.{$limiter}"), 'per_account'));
+    }
+
+    /** The named part of an object value; a pair value (the spec shape) is that part itself. Missing: fails closed. */
+    private static function part(mixed $value, string $name): mixed
+    {
+        if (is_array($value) && ! array_is_list($value)) {
+            return $value[$name] ?? [1, 1];
+        }
+
+        return $value;
+    }
+
+    /** @return mixed the `per_ip` member, else DEFAULT_PER_IP (B-A5) */
+    private static function perIp(mixed $value): mixed
+    {
+        return is_array($value) && ! array_is_list($value) && array_key_exists('per_ip', $value) ? $value['per_ip'] : self::DEFAULT_PER_IP;
     }
 
     private static function deviceKey(Request $request): ?string

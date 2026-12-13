@@ -26,6 +26,10 @@ declare(strict_types=1);
  * - NEW retention.auth_events.days (90, 30 to 3650): how long auth_events and spent auth_tickets are kept (R26).
  * - rate_limits.otp_send per_ip default [60, 60] instead of spec/08's [10, 60] (O2): Bangladesh mobile carrier NAT puts
  *   many users behind one address; the per-phone and per-device keys stay the main guard.
+ * - rate_limits.otp_verify, pin_verify, second_step, two_factor: an object instead of spec/08's pair (B-A5): the spec
+ *   pair as per_phone (otp_verify) or per_account (the other three), plus per_ip [60, 60], the same figure as O2, so
+ *   the per-IP count never borrows the small per-account number (carrier NAT). A value without per_ip falls back to
+ *   [60, 60] in RateLimits.
  */
 
 return [
@@ -762,35 +766,35 @@ return [
     ],
     [
         'key' => 'rate_limits.otp_verify', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
-        'default' => [5, 30],
+        'default' => ['per_phone' => [5, 30], 'per_ip' => [60, 60]], // per_ip: plan-WP-07 B-A5
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
-        'description' => 'Rate limit on checking one-time codes, per account: [count, minutes].',
+        'description' => 'Rate limit on checking one-time codes, per phone and per IP: [count, minutes].',
     ],
     [
         'key' => 'rate_limits.pin_verify', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
-        'default' => [5, 30],
+        'default' => ['per_account' => [5, 30], 'per_ip' => [60, 60]], // per_ip: plan-WP-07 B-A5
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
-        'description' => 'Rate limit on checking a PIN, per account: [count, minutes].',
+        'description' => 'Rate limit on checking a PIN, per account and per IP: [count, minutes].',
     ],
     [
         'key' => 'rate_limits.second_step', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
-        'default' => [5, 30],
+        'default' => ['per_account' => [5, 30], 'per_ip' => [60, 60]], // per_ip: plan-WP-07 B-A5
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
-        'description' => 'Rate limit on the second sign-in step (PIN or authenticator), per account: [count, minutes].',
+        'description' => 'Rate limit on the second sign-in step (PIN or authenticator), per account and per IP: [count, minutes].',
     ],
     [
         'key' => 'rate_limits.two_factor', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
-        'default' => [5, 5],
+        'default' => ['per_account' => [5, 5], 'per_ip' => [60, 60]], // per_ip: plan-WP-07 B-A5
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
-        'description' => 'Rate limit on two-factor checks: [count, minutes].',
+        'description' => 'Rate limit on two-factor checks, per account and per IP: [count, minutes].',
     ],
     [
         'key' => 'rate_limits.api', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
