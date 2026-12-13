@@ -26,6 +26,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'roles' => ['code' => 'D3', 'account_kind' => 'D3'],
     // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.
     'refunds' => ['cause_ref' => 'WP-04 R7'],
+    // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.
+    'token_lots' => ['expired_tokens' => 'WP-05 35', 'expired_at' => 'WP-05 35'],
 ];
 
 /**

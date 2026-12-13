@@ -229,7 +229,8 @@ it('keeps balances equal to the lines after many random entries', function (): v
             $refused++;
         }
     }
-    F::runCommitChecksNow();
+    // Random T2000 lines have no lots: only the kit's checks here (the token book is TokenBookTest).
+    F::runLedgerChecksNow();
 
     // Recompute every balance in PHP straight from the stored lines and compare.
     $fromLines = [];
