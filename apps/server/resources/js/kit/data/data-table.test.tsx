@@ -2,7 +2,6 @@ import { router } from '@inertiajs/react';
 import { act, fireEvent, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import type { ReactElement } from 'react';
 import {
     afterEach,
     beforeEach,
@@ -11,8 +10,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
-import { I18nProvider } from '@/kit/i18n/i18n';
-import { messagesFor, renderKit } from '@/kit/test/render';
+import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import { DataTable } from './data-table';
 import type { Column, FilterDef } from './data-table';
@@ -129,19 +127,6 @@ function Table({
     );
 }
 
-function wrap(ui: ReactElement) {
-    return (
-        <I18nProvider
-            locale="en"
-            messages={messagesFor('en')}
-            digits="latin"
-            grouping="lakh"
-        >
-            {ui}
-        </I18nProvider>
-    );
-}
-
 const mockedRouter = vi.mocked(router);
 // The router methods are vi.fn() mocks (kit/test/setup.ts): no `this` to lose.
 // oxlint-disable-next-line typescript/unbound-method
@@ -236,7 +221,7 @@ describe('DataTable: every change is one router.get with the ListQuery names', (
         );
 
         setPageProps({}, '/admin/items?sort=name');
-        rerender(wrap(<Table data={pageEnvelope()} />));
+        rerender(<Table data={pageEnvelope()} />);
         await user.click(screen.getByRole('button', { name: 'Patient' }));
         expect(get).toHaveBeenLastCalledWith(
             '/admin/items',
@@ -245,7 +230,7 @@ describe('DataTable: every change is one router.get with the ListQuery names', (
         );
 
         setPageProps({}, '/admin/items?sort=-name');
-        rerender(wrap(<Table data={pageEnvelope()} />));
+        rerender(<Table data={pageEnvelope()} />);
         await user.click(screen.getByRole('button', { name: 'Patient' }));
         expect(get).toHaveBeenLastCalledWith(
             '/admin/items',
@@ -288,7 +273,7 @@ describe('DataTable: every change is one router.get with the ListQuery names', (
         );
 
         setPageProps({}, '/admin/items?filter[when]=today');
-        rerender(wrap(<Table data={pageEnvelope()} />));
+        rerender(<Table data={pageEnvelope()} />);
         expect(screen.getByRole('button', { name: 'Today' })).toHaveAttribute(
             'aria-pressed',
             'true',
@@ -448,9 +433,7 @@ describe('DataTable: states', () => {
         expect(screen.queryByRole('table')).not.toBeInTheDocument();
 
         setPageProps({}, '/admin/items?filter[status]=open');
-        rerender(
-            wrap(<Table data={pageEnvelope([], { total: 0, last_page: 1 })} />),
-        );
+        rerender(<Table data={pageEnvelope([], { total: 0, last_page: 1 })} />);
         expect(screen.getByText('No results match')).toBeInTheDocument();
         await user.click(screen.getByRole('button', { name: 'Clear filters' }));
         expect(get).toHaveBeenLastCalledWith(
@@ -576,7 +559,7 @@ describe('DataTable: cursor lists', () => {
             [{ id: 'r3', name: 'Karim Mia', status: 'open', fee: 50 }],
             null,
         );
-        rerender(wrap(<Table data={second} withFilters={false} />));
+        rerender(<Table data={second} withFilters={false} />);
         expect(screen.getAllByRole('row')).toHaveLength(4);
         expect(
             screen.queryByRole('button', { name: 'Load more' }),
@@ -589,12 +572,10 @@ describe('DataTable: cursor lists', () => {
             expect.anything(),
         );
         rerender(
-            wrap(
-                <Table
-                    data={cursorEnvelope([rows[1]], 'c9')}
-                    withFilters={false}
-                />,
-            ),
+            <Table
+                data={cursorEnvelope([rows[1]], 'c9')}
+                withFilters={false}
+            />,
         );
         expect(screen.getAllByRole('row')).toHaveLength(2);
     });
@@ -610,12 +591,10 @@ describe('DataTable: cursor lists', () => {
             lastOptions().onNetworkError?.(new Error('offline'));
         });
         rerender(
-            wrap(
-                <Table
-                    data={cursorEnvelope([rows[0]], null)}
-                    withFilters={false}
-                />,
-            ),
+            <Table
+                data={cursorEnvelope([rows[0]], null)}
+                withFilters={false}
+            />,
         );
         expect(screen.getAllByRole('row')).toHaveLength(2);
     });

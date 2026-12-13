@@ -779,7 +779,7 @@ describe('FileUpload', () => {
 });
 
 describe('ErrorSummary with group F fields', () => {
-    it('takes focus and each link points at its field id', () => {
+    it('each link points at its field id (focus only after a submit)', () => {
         renderKit(
             <form>
                 <ErrorSummary
@@ -797,7 +797,7 @@ describe('ErrorSummary with group F fields', () => {
             </form>,
         );
 
-        expect(screen.getByRole('alert')).toHaveFocus();
+        expect(screen.getByRole('alert')).not.toHaveFocus();
         const phoneLink = screen.getByRole('link', { name: /Enter 10 digits/ });
         expect(phoneLink).toHaveAttribute('href', '#phone');
         expect(document.getElementById('phone')).toBe(

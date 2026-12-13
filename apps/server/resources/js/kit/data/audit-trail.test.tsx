@@ -1,10 +1,8 @@
 import { router } from '@inertiajs/react';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { ReactElement } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { I18nProvider } from '@/kit/i18n/i18n';
-import { messagesFor, renderKit } from '@/kit/test/render';
+import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import { AuditTrail } from './audit-trail';
 import type { AuditEntry } from './audit-trail';
@@ -127,20 +125,10 @@ describe('AuditTrail', () => {
         );
         expect(screen.getByRole('status')).toHaveAttribute('aria-busy', 'true');
 
-        const wrap = (ui: ReactElement) => (
-            <I18nProvider
-                locale="en"
-                messages={messagesFor('en')}
-                digits="latin"
-                grouping="lakh"
-            >
-                {ui}
-            </I18nProvider>
-        );
-        rerender(wrap(<AuditTrail prop="history" data={envelope([], null)} />));
+        rerender(<AuditTrail prop="history" data={envelope([], null)} />);
         expect(screen.getByText('No history yet')).toBeInTheDocument();
 
-        rerender(wrap(<AuditTrail prop="history" data={null} />));
+        rerender(<AuditTrail prop="history" data={null} />);
         expect(screen.getByRole('alert')).toHaveTextContent(
             'Could not load the history',
         );
@@ -165,17 +153,10 @@ describe('AuditTrail', () => {
 
         act(() => {
             rerender(
-                <I18nProvider
-                    locale="en"
-                    messages={messagesFor('en')}
-                    digits="latin"
-                    grouping="lakh"
-                >
-                    <AuditTrail
-                        prop="history"
-                        data={envelope([entries[1]], null)}
-                    />
-                </I18nProvider>,
+                <AuditTrail
+                    prop="history"
+                    data={envelope([entries[1]], null)}
+                />,
             );
         });
         expect(screen.getAllByRole('listitem')).toHaveLength(2);
