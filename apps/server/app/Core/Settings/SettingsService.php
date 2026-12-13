@@ -5,15 +5,22 @@ declare(strict_types=1);
 namespace App\Core\Settings;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Http\Middleware\MarkHttpRequest;
+use App\Core\Ids\SystemActor;
 use App\Core\Settings\Models\Setting;
 use App\Core\Settings\Models\SettingChange;
 use App\Core\Settings\Models\SettingDefinition;
 use App\Core\Time\Clock;
+use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Container\Container;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use LogicException;
 
 /**
@@ -27,6 +34,11 @@ use LogicException;
  * The value in force is read from `setting_changes` (the newest change whose effective_from has come), so a change
  * may be saved today for a later date and is served from that moment on, with no job. `settings` keeps the latest
  * written value and its version per scope.
+ *
+ * set() enforces who may change a value (plan-WP-07 decision 31, R23): the signed-in user needs the definition's
+ * `edit_permission` (Laravel Gate) and, for a definition marked `needs_step_up`, a fresh step-up (StepUpGate).
+ * Seeders, sample:seed and jobs change values as the system actor through asSystem(), which works only in a console
+ * process and never while an HTTP request is being served (MarkHttpRequest).
  */
 final class SettingsService
 {
@@ -37,6 +49,9 @@ final class SettingsService
     public const string WRITE_LOCK = 'core.settings.write';
 
     private readonly VersionedCache $cache;
+
+    /** Set on the copy asSystem() returns: writes as the system actor, without the permission and step-up checks. */
+    private bool $asSystem = false;
 
     public function __construct(
         private readonly Clock $clock,
@@ -122,12 +137,28 @@ final class SettingsService
     }
 
     /**
-     * Change a setting, as the signed-in user, in one transaction: settings (version + 1), a setting_changes row and
-     * an audit_logs row. Authorisation (edit_permission, step-up) is the caller's job; this checks the value.
+     * The same service, writing as the system actor (`SystemActor::ID`): for seeders, `sample:seed` and jobs only.
+     * The copy refuses every write outside a console process, and inside one while an HTTP request is being served
+     * (the request carries the MarkHttpRequest mark), so no route can ever take this way round the checks.
+     */
+    public function asSystem(): self
+    {
+        $copy = clone $this;
+        $copy->asSystem = true;
+
+        return $copy;
+    }
+
+    /**
+     * Change a setting, as the signed-in user (or the system actor, see asSystem()), in one transaction: settings
+     * (version + 1), a setting_changes row and an audit_logs row; SettingChanged is dispatched after the commit.
+     * The user needs the definition's edit permission and, where the definition says so, a fresh step-up.
      * $effectiveFrom = null means now; a later moment schedules the value; an earlier one is refused.
      *
      * @throws InvalidSettingValue
      * @throws UnknownSetting
+     * @throws AuthorizationException the user lacks the definition's edit_permission
+     * @throws StepUpRequired the definition needs a step-up and the user has none fresh
      */
     public function set(string $key, mixed $value, SettingScope $scope, string $reason, ?CarbonImmutable $effectiveFrom = null): void
     {
@@ -135,11 +166,7 @@ final class SettingsService
         $effectiveFrom = ($effectiveFrom ?? $now)->utc();
         [$scopeType, $scopeId] = $scope->target();
         $definition = $this->definition($key);
-        $actorId = Auth::id();
-
-        if (! is_string($actorId)) {
-            throw new LogicException('A setting is changed by a signed-in user only.');
-        }
+        $actorId = $this->authorisedActor($definition);
         if (trim($reason) === '') {
             throw InvalidSettingValue::because($key, 'needs a reason for the change');
         }
@@ -191,7 +218,41 @@ final class SettingsService
             );
 
             $this->cache->changing($key);
+
+            // ShouldDispatchAfterCommit: listeners run only once this change is committed.
+            SettingChanged::dispatch($key, $effectiveFrom, $scopeType->value, $scopeId);
         });
+    }
+
+    /**
+     * Who writes this change (decision 31): the system actor on an asSystem() copy in a console process with no HTTP
+     * request in flight; otherwise the signed-in user, who must hold the edit permission and, for a step-up
+     * definition, a fresh step-up. The permission is checked first, so a user who may not edit is never asked to
+     * confirm it is them.
+     */
+    private function authorisedActor(SettingDefinition $definition): string
+    {
+        if ($this->asSystem) {
+            $request = $this->app->bound('request') ? $this->app->make('request') : null;
+            if (! $this->app->runningInConsole() || ($request instanceof Request && MarkHttpRequest::isMarked($request))) {
+                throw new LogicException('Settings are changed as the system actor only from the console (seeders, sample:seed, jobs), never during an HTTP request.');
+            }
+
+            return SystemActor::ID;
+        }
+
+        $actor = Auth::user();
+        if (! $actor instanceof User) {
+            throw new LogicException('A setting is changed by a signed-in user only.');
+        }
+        if (! Gate::forUser($actor)->allows($definition->edit_permission)) {
+            throw new AuthorizationException("{$definition->key} needs the permission {$definition->edit_permission}.");
+        }
+        if ($definition->needs_step_up && ! $this->app->make(StepUpGate::class)->isFresh()) {
+            throw StepUpRequired::forSetting($definition->key);
+        }
+
+        return $actor->id;
     }
 
     /**
