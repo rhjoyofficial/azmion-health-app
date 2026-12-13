@@ -71,6 +71,13 @@ function perksOpenCheckout(int $discount = 50, int $subtotal = 500, array $attri
     ]);
 }
 
+/** Reverses a use the way the cancel path does: the checkout is cancelled first (verifier round 2 LOW B). */
+function perksReverse(CouponRedemption $redemption, string $checkoutStatus = 'cancelled'): void
+{
+    Checkout::query()->whereKey($redemption->checkout_id)->update(['status' => $checkoutStatus]);
+    $redemption->refresh()->update(['reversed_at' => CarbonImmutable::now()]);
+}
+
 function perksRedeem(Coupon $coupon, Checkout $checkout, int $discount, array $attributes = []): CouponRedemption
 {
     return CouponRedemption::factory()->create([
@@ -238,7 +245,7 @@ describe('coupon_redemptions', function (): void {
 
         schemaRefuses(fn () => perksRedeem($coupon, perksOpenCheckout(), 50), 'is used up: 2 live use(s) of at most 2');
 
-        $first->update(['reversed_at' => CarbonImmutable::now()]);
+        perksReverse($first);
         schemaAccepts(fn () => perksRedeem($coupon, perksOpenCheckout(), 50));
     });
 
@@ -290,7 +297,7 @@ describe('coupon_redemptions', function (): void {
 
         $checkout = perksOpenCheckout(50);
         $redemption = perksRedeem($coupon, $checkout, 50);
-        $redemption->update(['reversed_at' => CarbonImmutable::now()]);
+        perksReverse($redemption);
         perksAcceptsAtCommit(fn () => null);
 
         perksRefusesAtCommit(fn () => perksOpenCheckout(50), 'has a coupon discount of 50 taka but its coupon redemptions sum to 0 taka');
@@ -329,13 +336,49 @@ describe('coupon_redemptions', function (): void {
 
     it('sets reversed_at once and never clears it (R2: a re-use is a new row)', function (): void {
         $redemption = CouponRedemption::factory()->create();
-        $redemption->update(['reversed_at' => CarbonImmutable::now()]);
+        perksReverse($redemption);
 
         schemaRefuses(fn () => $redemption->refresh()->update(['reversed_at' => null]), 'reversed_at is set once');
         schemaRefuses(fn () => $redemption->refresh()->update(['reversed_at' => CarbonImmutable::now()->addMinute()]), 'reversed_at is set once');
-        schemaRefuses(fn () => DB::statement("UPDATE coupon_redemptions SET reversed_at = redeemed_at - interval '1 second' WHERE id = ?", [CouponRedemption::factory()->create()->id]),
+        $early = CouponRedemption::factory()->create();
+        Checkout::query()->whereKey($early->checkout_id)->update(['status' => 'cancelled']);
+        schemaRefuses(fn () => DB::statement("UPDATE coupon_redemptions SET reversed_at = redeemed_at - interval '1 second' WHERE id = ?", [$early->id]),
             'coupon_redemptions_reversed_at_check');
     });
+
+    it('reverses a use only once its checkout is cancelled or expired (verifier round 2 LOW B)', function (string $status, ?string $message): void {
+        $redemption = perksRedeem(Coupon::factory()->create(), perksOpenCheckout(), 50);
+        // money_paid_taka as a paid checkout holds it (checkouts_paid_amount_check); 0 for the other statuses.
+        Checkout::query()->whereKey($redemption->checkout_id)->update(['status' => $status, 'money_paid_taka' => $status === 'paid' ? 450 : 0]);
+        $reverse = fn () => $redemption->refresh()->update(['reversed_at' => CarbonImmutable::now()]);
+
+        $message === null ? schemaAccepts($reverse) : schemaRefuses($reverse, $message);
+    })->with([
+        'open' => ['open', 'is reversed only once its checkout is cancelled or expired (it is open)'],
+        'awaiting payment' => ['awaiting_payment', 'is reversed only once its checkout is cancelled or expired (it is awaiting_payment)'],
+        'paid' => ['paid', 'is reversed only once its checkout is cancelled or expired (it is paid)'],
+        'cancelled' => ['cancelled', null],
+        'expired' => ['expired', null],
+    ]);
+
+    it('keeps the place of a use on a paid checkout: a reversal there cannot free a second discounted checkout (LOW B repro)', function (): void {
+        $coupon = Coupon::factory()->create(['max_uses' => 1, 'max_uses_per_user' => 5]);
+        $first = perksRedeem($coupon, perksOpenCheckout(), 50);
+        Checkout::query()->whereKey($first->checkout_id)->update(['status' => 'paid', 'money_paid_taka' => 450]);
+
+        schemaRefuses(fn () => $first->refresh()->update(['reversed_at' => CarbonImmutable::now()]), 'it is paid');
+        schemaRefuses(fn () => perksRedeem($coupon, perksOpenCheckout(), 50), 'is used up: 1 live use(s) of at most 1');
+    });
+
+    it('refuses a checkout with a reversed use becoming paid or free (it gave its coupon back)', function (string $status): void {
+        // A 50 taka basket the coupon covers in full, so it may become paid (with 0 paid) or free.
+        $redemption = perksRedeem(Coupon::factory()->create(), perksOpenCheckout(50, 50), 50);
+        perksReverse($redemption, 'expired');
+
+        schemaRefuses(fn () => Checkout::query()->whereKey($redemption->checkout_id)->update(['status' => $status]),
+            'gave back its coupon use');
+        schemaAccepts(fn () => Checkout::query()->whereKey($redemption->checkout_id)->update(['status' => 'cancelled']));
+    })->with(['paid', 'free']);
 
     it('never deletes a use and keeps a used coupon (R2)', function (): void {
         $redemption = CouponRedemption::factory()->create();

@@ -31,6 +31,8 @@ use Illuminate\Support\Facades\DB;
  *   effect       now | new_records
  *   sensitive    bool
  *   step_up      bool (setting_definitions.needs_step_up)
+ *   step_up_class why it needs step-up or not: money | role | brand | spec | none (verifier round 2, owner decision:
+ *                every row states it; step_up is true exactly when it is not none)
  *   description  plain English, from the spec row
  */
 
@@ -62,16 +64,19 @@ const CATALOGUE_ALLOWED_LISTS = [
 ];
 
 /*
- * Step-up (R10 as widened by verifier round 1, MEDIUM 1). spec/08 section 0, "Who" column: "Money settings and
+ * Step-up (R10 as widened by verifier rounds 1 and 2). spec/08 section 0, "Who" column: "Money settings and
  * role-related settings need a fresh second step". A setting needs step-up when spec/08 marks it "(step-up)", when its
  * type is money_taka, or when it is in the list below. The list is the whole catalogue swept by that rule:
  * - money: its value changes an amount of money (a fee, share, refund, kept fee, discount, reward or payout), who bears
  *   it, where it goes, when or whether it is paid out, or the window or switch that decides whether a fee is kept or
  *   refunded and whether a discount or reward is given;
- * - role: its value names roles, may be overridden per role (scope R), or sets how fresh the second step itself is;
- * - brand: the brand settings (spec/03 M11, CR-12; R10).
- * The sweep test below keeps the list honest: a new setting in a money section, a new bp setting or a new role-scoped
- * setting fails the build until it is either listed here or named as not money with its reason.
+ * - role: its value names roles, may be overridden per role (scope R), sets how fresh the second step itself is, or
+ *   sets what a role may do, or for how long, in another person's record or on another person's behalf;
+ * - brand: the brand settings (spec/03 M11, CR-12; R10); spec: marked "(step-up)" by spec/08 and none of the above.
+ * Every catalogue row states its class (step_up_class); the test derives the class again from these lists and the
+ * two must agree for all 210 rows. The sweep test keeps the lists honest: a row with class none that sits in a money
+ * section, is bp or money_taka, has scope R, or whose key or description speaks of money or roles fails the build
+ * unless it is named in CATALOGUE_NOT_MONEY_OR_ROLE with its reason.
  */
 const CATALOGUE_STEP_UP_MONEY = [
     'payments.money_model', 'payments.platform_fee_bp', 'payments.discount_borne_by', 'payments.gateway_fee_on_refund',
@@ -85,19 +90,33 @@ const CATALOGUE_STEP_UP_MONEY = [
     'perks.enabled', 'loyalty.enabled', 'loyalty.window_days', 'loyalty.stack_with_perk',
     'fraud.rewards_per_device_days', // how often one device may take a coupon or an invite reward
     'ai.daily_budget_usd_micros', 'ai.usd_to_bdt_rate', // company spend on AI vendors
+    'dues.allowed',
+    // Verifier round 2: windows outside the money sections that decide whether a fee is kept or refunded.
+    'queue.instant.max_wait_minutes', // after this wait with no doctor the instant fee is refunded
+    'followup.report_window_days', // inside this window a report follow-up is free
+    'booking.reschedule_min_hours', // the cancel window too: up to this many hours a booking may be cancelled
 ];
 
 const CATALOGUE_STEP_UP_ROLE = [
     'two_step.roles_may_disable', 'sessions.staff_idle_minutes', 'app_lock.background_seconds', 'sessions.step_up_minutes',
+    // Verifier round 2: what a role may do, or for how long, in another person's record or on their behalf.
+    'hw.assist_session_hours', 'access.emergency_minutes', 'access.consult_window_days', 'caregiver.may_share_recordings',
+    'videos.doctor_needs_approval',
 ];
 
-/** Settings of the money sections that are not money, each with its reason (the sweep test reads this). */
-const CATALOGUE_NOT_MONEY = [
+/** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
+const CATALOGUE_NOT_MONEY_OR_ROLE = [
     'noshow.doctor_flag_after_count' => 'an alert count for operations; no money moves on it',
     'pass.decision_minutes' => 'time to answer a pass; no answer takes the cancel path, whose money is refunds.*',
     'doctors.approval_checklist' => 'doctor onboarding list (section 2.11 is doctors and payouts)',
     'doctors.credential_warn_days' => 'credential warning window',
     'quality.sample_bp' => 'share of consults sampled for quality review, not money',
+    'booking.hold_minutes' => 'how long a slot waits while the patient pays; an unpaid hold is released, no money moves',
+    'booking.max_reschedules' => 'how often a booking may move; a move keeps the fee, and cancelling is booking.reschedule_min_hours and refunds.*',
+    'booking.doctor_drop_hold_minutes' => 'how long the slot waits for a call-back; money back is the doctor\'s enough-service answer and refunds.not_enough_service_bp',
+    'calls.token_minutes' => 'life of a call join token (a credential, not reward tokens)',
+    'text.max_chars' => 'length of free text fields',
+    'retention.finance.years' => 'how long finance records are kept; no money moves on it',
 ];
 
 /** spec/08 sections that hold money settings: fees, refunds and no-shows, perks and loyalty, fee difference and dues. */
@@ -199,7 +218,7 @@ it('holds 210 definitions with unique keys and every field', function (): void {
 
     /** @var list<array<string, mixed>> $rows */
     $rows = require $file;
-    $fields = ['key', 'spec_row', 'type', 'default', 'min', 'max', 'allowed', 'scopes', 'who', 'effect', 'sensitive', 'step_up', 'description'];
+    $fields = ['key', 'spec_row', 'type', 'default', 'min', 'max', 'allowed', 'scopes', 'who', 'effect', 'sensitive', 'step_up', 'step_up_class', 'description'];
     $problems = [];
     foreach ($rows as $i => $row) {
         $missing = array_diff($fields, array_keys($row));
@@ -281,13 +300,34 @@ it('follows the spec for type, scopes, effect and edit permission (decision 17)'
     expect($problems)->toBe([]);
 });
 
+/** The step-up class the lists above give a catalogue row (money, role, brand, spec or none). */
+function catalogueStepUpClass(string $key): string
+{
+    $spec = catalogueSpecFor($key);
+
+    return match (true) {
+        $spec === null => 'none',
+        str_starts_with($key, 'brand.') => 'brand',
+        in_array($key, CATALOGUE_STEP_UP_ROLE, true) => 'role',
+        $spec['type'] === 'money_taka' || in_array($key, CATALOGUE_STEP_UP_MONEY, true) => 'money',
+        $spec['step_up'] => 'spec',
+        default => 'none',
+    };
+}
+
 it('marks step-up and sensitive settings as decision 17 and R10 say', function (): void {
     $problems = [];
 
     foreach (catalogueRows() as $key => $row) {
         $spec = catalogueSpecFor($key);
-        $stepUp = $spec !== null && ($spec['step_up'] || $spec['type'] === 'money_taka' || str_starts_with($key, 'brand.')
-            || in_array($key, [...CATALOGUE_STEP_UP_MONEY, ...CATALOGUE_STEP_UP_ROLE], true));
+        $class = catalogueStepUpClass($key);
+        $stepUp = $class !== 'none';
+        if (($row['step_up_class'] ?? null) !== $class) {
+            $problems[] = "{$key}: step_up_class ".var_export($row['step_up_class'] ?? null, true).", want {$class}";
+        }
+        if ($spec !== null && ($spec['step_up'] || $spec['type'] === 'money_taka') && ! $stepUp) {
+            $problems[] = "{$key}: spec/08 marks it step-up or it is money_taka";
+        }
         $sensitive = $spec !== null
             && (in_array($spec['section'], CATALOGUE_SENSITIVE_SECTIONS, true) || catalogueMatches($key, CATALOGUE_SENSITIVE_PATTERNS));
 
@@ -302,32 +342,52 @@ it('marks step-up and sensitive settings as decision 17 and R10 say', function (
     expect($problems)->toBe([]);
 });
 
-it('sweeps the catalogue for money and role settings: each needs step-up or is named as not money (spec/08 section 0)', function (): void {
+it('classifies every catalogue row, and step-up is true exactly when the class is not none (verifier round 2)', function (): void {
+    $classes = ['money', 'role', 'brand', 'spec', 'none'];
+    $problems = [];
+
+    foreach (catalogueRows() as $key => $row) {
+        if (! in_array($row['step_up_class'] ?? null, $classes, true)) {
+            $problems[] = "{$key}: no step_up_class";
+        } elseif ($row['step_up'] !== ($row['step_up_class'] !== 'none')) {
+            $problems[] = "{$key}: step_up ".var_export($row['step_up'], true)." with class {$row['step_up_class']}";
+        }
+    }
+
+    expect($problems)->toBe([])
+        ->and(count(catalogueRows()))->toBe(210)
+        ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 153, 'role' => 9, 'spec' => 1]);
+});
+
+it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
     $listed = [...CATALOGUE_STEP_UP_MONEY, ...CATALOGUE_STEP_UP_ROLE];
+    $words = '/refund|fee|paid|pay|charg|money|taka|discount|token|reward|wallet|price|cost|free\\b|role|permission|cancel/i';
     $problems = [];
 
     foreach (catalogueRows() as $key => $row) {
         $spec = catalogueSpecFor($key);
-        $notMoney = array_key_exists($key, CATALOGUE_NOT_MONEY);
-        $money = $spec !== null && ! $notMoney && ($spec['type'] === 'money_taka' || $spec['type'] === 'bp'
-            || in_array($spec['section'], CATALOGUE_MONEY_SECTIONS, true));
-        $role = in_array('role', $row['scopes'], true) || str_contains($key, 'roles');
+        $named = array_key_exists($key, CATALOGUE_NOT_MONEY_OR_ROLE);
+        $flagged = $spec !== null && ($spec['type'] === 'money_taka' || $spec['type'] === 'bp'
+            || in_array($spec['section'], CATALOGUE_MONEY_SECTIONS, true)
+            || in_array('role', $row['scopes'], true)
+            || preg_match($words, $key.' '.$row['description']) === 1);
 
-        if (($money || $role) && ! $row['step_up']) {
-            $problems[] = "{$key}: a money or role setting without step-up";
+        if ($flagged && ! $row['step_up'] && ! $named) {
+            $problems[] = "{$key}: looks like money or role but has no step-up and no named reason";
         }
-        if ($notMoney && $row['step_up']) {
-            $problems[] = "{$key}: named as not money but needs step-up";
+        if ($named && $row['step_up']) {
+            $problems[] = "{$key}: named as neither money nor role but needs step-up";
         }
     }
-    foreach ([...$listed, ...array_keys(CATALOGUE_NOT_MONEY)] as $key) {
+    foreach ([...$listed, ...array_keys(CATALOGUE_NOT_MONEY_OR_ROLE)] as $key) {
         if (! array_key_exists($key, catalogueRows())) {
             $problems[] = "{$key}: listed but not in the catalogue";
         }
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(49);
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(57);
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {

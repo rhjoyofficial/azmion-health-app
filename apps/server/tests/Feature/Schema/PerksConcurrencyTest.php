@@ -12,6 +12,7 @@ use App\Modules\Payments\Models\Checkout;
 use App\Modules\Payments\Models\Payment;
 use App\Modules\Payments\Models\Refund;
 use App\Modules\Perks\Models\Coupon;
+use App\Modules\Perks\Models\CouponRedemption;
 use App\Modules\Perks\Models\TokenLot;
 use Carbon\CarbonImmutable;
 use Database\Factories\Perks\TokenLotFactory;
@@ -281,6 +282,23 @@ it('never spends a lot past its expiry, so the expiry takes all of it (both orde
     expect($lots)->toBe($book)->and($lots)->toBe(0);
 })->with(['READ COMMITTED', 'REPEATABLE READ'])->with(['spend first', 'expiry first']);
 
+it('expires a partly spent lot: a spend before expires_at, then the expiry takes exactly what is left (verifier round 2)', function (): void {
+    $ids = perksRaceTokenUser(1000, 1, 5, expiresIn: '1500 milliseconds');
+    $this->pdo->beginTransaction();
+    $this->pdo->exec(perksRaceSpendSql($ids, $ids['checkouts'][0], 600));
+    $this->pdo->commit();
+    usleep(1_700_000);
+
+    $this->pdo->beginTransaction();
+    $this->pdo->exec("UPDATE token_lots SET expired_tokens = remaining, remaining = 0 WHERE id = '{$ids['lot']}';"
+        .perksRaceEntrySql('token_expire', 'token_lot', $ids['lot'], $ids['t2000'], $ids['t3100'], 400));
+    $this->pdo->commit();
+
+    expect((int) perksRaceValue($this->pdo, 'SELECT remaining FROM token_lots WHERE id = ?', [$ids['lot']]))->toBe(0)
+        ->and((int) perksRaceValue($this->pdo, 'SELECT expired_tokens FROM token_lots WHERE id = ?', [$ids['lot']]))->toBe(400)
+        ->and((int) perksRaceValue($this->pdo, 'SELECT sum(credit_amount - debit_amount) FROM journal_lines WHERE account_id = ?', [$ids['t2000']]))->toBe(0);
+});
+
 it('lets a spend that began before the expiry time win over the expiry job, whose stale read is refused (LOW 3 boundary)', function (string $isolation): void {
     $ids = perksRaceTokenUser(1000, 1, 5, expiresIn: '1500 milliseconds');
     $this->pdo->exec("SET lock_timeout = '5s'");
@@ -334,6 +352,30 @@ it('never lets a coupon pass max_uses', function (string $isolation): void {
     expect($outcome['waited'])->toBeTrue()
         ->and((int) perksRaceValue($this->pdo, 'SELECT count(*) FROM coupon_redemptions WHERE coupon_id = ?', [$coupon]))->toBe(1);
 })->with(['READ COMMITTED', 'REPEATABLE READ']);
+
+it('never both reverses a coupon use and settles its checkout (both orders, verifier round 2 LOW B)', function (string $isolation, string $order): void {
+    [$redemption, $checkout] = perksRaceCommitted(function (): array {
+        $coupon = Coupon::factory()->create(['value_taka' => 50, 'max_uses_per_user' => 5]);
+        $checkout = Checkout::factory()->create(['subtotal_taka' => 50, 'coupon_discount_taka' => 50, 'total_taka' => 0]);
+        $redemption = CouponRedemption::factory()->create(['coupon_id' => $coupon->id, 'checkout_id' => $checkout->id,
+            'user_id' => $checkout->payer_user_id, 'discount_taka' => 50]);
+        $checkout->update(['status' => 'expired']);
+
+        return [(string) $redemption->id, (string) $checkout->id];
+    });
+    // The expiry job gives the coupon back; a late settle of the same (free) checkout races it.
+    $reverse = "UPDATE coupon_redemptions SET reversed_at = now() WHERE id = '{$redemption}';";
+    $settle = "UPDATE checkouts SET status = 'free' WHERE id = '{$checkout}';";
+
+    $outcome = $order === 'reverse first'
+        ? perksRaceTwoWriters($this->pdo, $reverse, $settle, $isolation)
+        : perksRaceTwoWriters($this->pdo, $settle, $reverse, $isolation);
+
+    perksRaceOneWins($outcome, ['gave back its coupon use', 'is reversed only once its checkout is cancelled or expired', 'could not serialize']);
+    $reversed = (int) perksRaceValue($this->pdo, 'SELECT count(*) FROM coupon_redemptions WHERE id = ? AND reversed_at IS NOT NULL', [$redemption]);
+    $status = perksRaceValue($this->pdo, 'SELECT status FROM checkouts WHERE id = ?', [$checkout]);
+    expect([$reversed, $status])->toBe($order === 'reverse first' ? [1, 'expired'] : [0, 'free']);
+})->with(['READ COMMITTED', 'REPEATABLE READ'])->with(['reverse first', 'settle first']);
 
 it('never lets one payer pass max_uses_per_user', function (string $isolation): void {
     [$coupon, $first, $second, $user] = perksRaceCommitted(function (): array {

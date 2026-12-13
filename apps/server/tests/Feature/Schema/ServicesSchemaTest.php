@@ -1006,6 +1006,24 @@ describe('caps under real concurrency', function (): void {
         DB::purge('services_race');
     });
 
+    it('never leaves a partner serving a deleted area (both orders, verifier round 2 LOW C)', function (string $isolation, string $order): void {
+        $area = servicesRaceCommitted(fn (): string => (string) Area::factory()->create()->id);
+        $insert = "INSERT INTO partners (kind, name, status, areas_served) VALUES ('lab', 'Race lab', 'active', ARRAY['{$area}']::uuid[]);";
+        $delete = "DELETE FROM areas WHERE id = '{$area}';";
+
+        $outcome = $order === 'partner first'
+            ? servicesRaceTwoWriters($this->race, $insert, $delete, $isolation)
+            : servicesRaceTwoWriters($this->race, $delete, $insert, $isolation);
+
+        $errors = array_values(array_filter([$outcome['first'], $outcome['second']]));
+        expect($errors)->toHaveCount(1)
+            ->and(collect(['is served by a partner', 'must be an existing upazila', 'could not serialize'])
+                ->contains(fn (string $text): bool => str_contains($errors[0], $text)))->toBeTrue("unexpected loser error: {$errors[0]}")
+            ->and($outcome['waited'])->toBeTrue()
+            ->and((int) servicesRaceValue($this->race, 'SELECT count(*) FROM partners p, unnest(p.areas_served) AS s(area_id)
+                WHERE NOT EXISTS (SELECT 1 FROM areas a WHERE a.id = s.area_id)'))->toBe(0);
+    })->with(['READ COMMITTED', 'REPEATABLE READ'])->with(['partner first', 'delete first']);
+
     it('keeps the live usages of a package benefit within the bought count when two usages race', function (string $isolation): void {
         $purchase = servicesRaceCommitted(fn () => servicesPurchase(['gp_consult_count' => 1]));
         $sql = servicesUsageSql($this->race, 'package', $purchase->id, $purchase->person_id);
