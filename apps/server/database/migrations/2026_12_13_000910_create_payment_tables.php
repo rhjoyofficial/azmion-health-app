@@ -119,6 +119,17 @@ return new class extends Migration
                     RAISE EXCEPTION 'payment % was never paid (status %) and cannot become %', OLD.id, OLD.status, NEW.status
                         USING ERRCODE = 'check_violation';
                 END IF;
+                -- Verifier round 3: refunds of a late payment leave the checkout cap, so the flag never changes once a live
+                -- refund names the payment. The no-op UPDATE takes the checkout row lock the refund guard takes, so a
+                -- refund racing this change waits and then sees it (and this sees a committed refund).
+                IF NEW.late_after_hold IS DISTINCT FROM OLD.late_after_hold THEN
+                    UPDATE checkouts SET updated_at = updated_at WHERE id = OLD.checkout_id;
+                    IF EXISTS (SELECT 1 FROM refunds WHERE payment_id = OLD.id
+                               AND status IN ('requested','approved','initiated','succeeded')) THEN
+                        RAISE EXCEPTION 'payment %: late_after_hold is frozen while a refund names it', OLD.id
+                            USING ERRCODE = 'check_violation';
+                    END IF;
+                END IF;
                 RETURN NEW;
             END;
             $$;
