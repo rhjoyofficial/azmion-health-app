@@ -1,20 +1,20 @@
 # Verify: WP-05 Schema part 3 (M10 to M16, the settings catalogue, sample data)
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-05.md, accepted in advance by delegation (Joy, 13 Dec 2026: "complete all the works as a owner and take decision with all roles necessary and always verify yourself"); a fresh-context plan reviewer stood in for his read, R1 to R25 folded in before the build.
-- Branch checked: `wp/05-schema-part-3`, stacked on the WP-04 / rename branches (PR #7, PR #8); local only, not pushed yet. Head at the time of these checks: bb7a96c (this file is committed on top).
-- Checked on Joy's PC, 13 Dec 2026. Departures from the plan: plan-WP-05.md "Departures during the build" (65 items, none rejected) and "Carried to later plans".
+- Branch checked: `wp/05-schema-part-3`, stacked on the WP-04 / rename branches (PR #7, PR #8); local only, not pushed yet. Head at the time of the first checks: bb7a96c; verifier round 1 fixes on top (see the verifier section).
+- Checked on Joy's PC, 13 Dec 2026. Departures from the plan: plan-WP-05.md "Departures during the build" (70 items, none rejected) and "Carried to later plans".
 
 ## Checks run
 
 | Check | Command | Expected | Result |
 |---|---|---|---|
-| All checks, one command | `pwsh -NoProfile -File scripts/check.ps1` | exit 0 | exit 0, `ALL CHECKS PASSED` (on bb7a96c) |
+| All checks, one command | `pwsh -NoProfile -File scripts/check.ps1` | exit 0 | exit 0, `ALL CHECKS PASSED` on bb7a96c, and again on a2db95a after verifier round 1 |
 | Spec yardsticks (R12) | `python scripts/spec-columns.py --check`, `python scripts/spec-settings.py --check` | match | `161 tables, 1384 columns: ... spec02-columns.json matches spec/02`; `196 spec rows, 209 keys: ... spec08-settings.json matches spec/08` |
 | JS format, lint, types, build | `pnpm check:fmt`, `pnpm check:lint`, `pnpm types:check`, `pnpm build` | clean | `Finished in 791ms on 86 files using 4 threads`; 0 warnings; types pass; `built in 13.94s` |
 | PHP style | `vendor/bin/pint --test` | clean | `PASS ... 719 files` |
 | Static analysis | Larastan level 7 (now also over `database/sample`) | 0 errors | `[OK] No errors` |
 | Production autoload (R23) | `sh scripts/no-dev-autoload.sh` (in `check.ps1` and CI) | no sample class in a `--no-dev` install | `OK: composer dump-autoload --no-dev has no Database\Sample; the dev autoloader has it.` |
-| Tests on PostgreSQL 18, parallel | `php artisan test --parallel` | all pass | **3,063 passed (24,561 assertions)**, 0 skipped (WP-04 ended at 2,082) |
+| Tests on PostgreSQL 18, parallel | `php artisan test --parallel` | all pass | **3,063 passed (24,561 assertions)** on bb7a96c; **3,072 passed (24,614 assertions)** on a2db95a after verifier round 1 (WP-04 ended at 2,082) |
 | Migrations reverse + sample round trip | step 7 below, on the local dev database `dorodi` | clean | 66 migrations each way; after `migrate:reset` only the `migrations` table, 0 migrations, 0 functions |
 | CI (GitHub) | `ci` workflow on the PR | green | CI_RESULT |
 
@@ -145,7 +145,21 @@ DEP has no login: the child "Sample DEP (child)" in "Sample family" (PAT holder,
 None in this WP (schema, settings and sample data only).
 
 ## Verifier subagent (fresh context)
-Not run yet: plan step 8 (fresh-context verifier rounds until VERIFIED, then the PR).
+
+**Round 1** (fresh context, on 9757e02): **no HIGH**. Held, reproduced by the verifier: everything listed above, including 13 mutation checks (planted breaks the tests caught). Findings:
+- MEDIUM 1: step-up covered only part of spec/08 section 0 ("money settings and role-related settings need a fresh second step"): `noshow.patient_fee_kept_bp`, `payments.gateway_fee_on_refund`, `payouts.schedule`, `payouts.earnings_hold_days`, `payouts.bank_change_cooloff_hours`, `refunds.destination`, `loyalty.enabled`, `perks.enabled` and others had none; the test pinned an incomplete pattern list. Owner decision: widen R10 to the spec rule.
+- LOW 2: `migrate:reset` with sample data in place fails half way in the WP-03 users `down()`; the plan did not say to run `sample:reset` first.
+- LOW 3: `token_lots_guard` let `remaining` go down after `expires_at`.
+- LOW 4: no upper bound on the tokens a lot earns (carry to WP-14).
+- LOW 5: the loyalty discount was bounded by the tier cap only, not by `discount_bp` x subtotal, and an inactive or out-of-window tier was accepted.
+
+Fix: failing tests first (dcbc5df: 9 fail; fixtures that spent a lot past its expiry or gave a discount above `discount_bp` were made legal in the same commit and pass before and after), then 99573a6 (plan departures 66 to 70); the test files are byte-identical between the two commits (`git diff --quiet dcbc5df -- apps/server/tests`). The dev round trip then showed the new rollback guard also counted the system actor (removed by its own migration first) and refused even after `sample:reset`: failing test f937827, fix a2db95a, tests unchanged.
+- MEDIUM 1: 20 more step-up rows (49 in all; `select count(*) from setting_definitions where needs_step_up` = 49 on the dev database); `SettingCatalogueTest` pins the rule with an explicit swept list, a not-money list with reasons, and a sweep over the money sections, `bp` / `money_taka` types and role scope.
+- LOW 2: 001900 `down()` refuses first. Dev database, sample data in place: `migrate:reset` -> `2026_12_14_001900_add_wp05_cross_foreign_keys ... FAIL` / `migrate:reset: 67 users have no name, password or email, so 2026_12_12_000100 cannot put the users table back in its starter shape; on a local database run php artisan sample:reset first`, nothing dropped (tables=212, migrations=66); after `sample:reset`, `migrate:reset` clean to `tables=1 migrations=0 functions=0`, then `migrate --seed` and `sample:seed` give the same counts as before.
+- LOW 3: `refuses spending a lot once its expiry time has come` (past, exactly now, future accepted, expiry stamp accepted); races: `never spends a lot past its expiry, so the expiry takes all of it (both orders)` and `lets a spend that began before the expiry time win over the expiry job, whose stale read is refused (LOW 3 boundary)`, both isolation levels.
+- LOW 4: carried to WP-14 by name.
+- LOW 5: `bounds the discount by discount_bp x subtotal, rounded half up` (17 of 16.65 accepted, 18 refused; 3 of 2.5 accepted, 4 refused), `checks the bound again when the subtotal or the discount changes`, `takes only an active tier inside its validity window [valid_from, valid_to) at checkout`.
+- After the fixes: `check.ps1` ALL CHECKS PASSED, **3,072 passed (24,614 assertions)** (on a2db95a).
 
 ## Not checked
 - CI on GitHub (branch not pushed; CI_RESULT above).
