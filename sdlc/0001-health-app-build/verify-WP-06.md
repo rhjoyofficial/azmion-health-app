@@ -1,24 +1,25 @@
 # Verify: WP-06 Web UI kit (tokens, i18n, 54 kit components, five layouts, dev gallery)
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-06.md, accepted in advance by delegation (Joy, 13 Dec 2026: "complete all the works as a owner and take decision with all roles necessary and always verify yourself"); a fresh-context plan reviewer stood in for his read, R1 to R24 folded in before the build.
-- Branch checked: `wp/06-web-ui-kit` in the worktree `H:/WORK/AZMION/healthcare-app-wp06`, head c929d69 (not pushed yet; PR to `main` after the verifier).
-- Checked on Joy's PC, 13 Dec 2026. PHP ran in one-off containers of this worktree (`run --rm --no-deps`, DB `dorodi_test_wp06`), never in the shared `app` container (WP-05 runs there). Departures from the plan: plan-WP-06.md "Departures during the build" (26 items) and "Carried to later plans".
+- Branch checked: `wp/06-web-ui-kit` in the worktree `H:/WORK/AZMION/healthcare-app-wp06`, code head 6df2fbb, gate run on it; this file and the evidence files in the commit after it (not pushed yet; PR to `main` after the verifier). Verifier round 1 (NOT VERIFIED) fixes on top of e793246: see "Verifier round 1" below.
+- Checked on Joy's PC, 13 Dec 2026. PHP ran in one-off containers of this worktree (`run --rm --no-deps`, DB `dorodi_test_wp06`), never in the shared `app` container (WP-05 runs there). Departures from the plan: plan-WP-06.md "Departures during the build" (27 items) and "Carried to later plans".
 - Built by the lead plus four parallel groups (F forms, B feedback, T data and display, N navigation and layouts); the lead read every group's code before committing it (nothing rejected: no raw colours, no unescaped values, no client-side full loads, no fetch/axios/innerHTML).
 
 ## Checks run
 
 | Check | Command | Expected | Result |
 |---|---|---|---|
-| All checks, one command | `pwsh scripts/check.ps1 -ServerPath H:/WORK/AZMION/healthcare-app-wp06 -EnvFile H:/WORK/AZMION/healthcare-app-2026-12-03/infra/local/.env -TestDatabase dorodi_test_wp06` | exit 0 | `ALL CHECKS PASSED`, exit 0 (on c929d69) |
-| JS format | `pnpm check:fmt` (4 threads) | clean | `Finished in 896ms on 232 files using 4 threads.` |
+| All checks, one command | `pwsh scripts/check.ps1 -ServerPath H:/WORK/AZMION/healthcare-app-wp06 -EnvFile H:/WORK/AZMION/healthcare-app-2026-12-03/infra/local/.env -TestDatabase dorodi_test_wp06` | exit 0 | `ALL CHECKS PASSED`, `EXIT=0` (on 6df2fbb, 9 steps) |
+| JS format | `pnpm check:fmt` (4 threads) | clean | `Finished in 1133ms on 243 files using 4 threads.` |
 | JS lint, type-aware, jsx-a11y, no-danger | `pnpm check:lint` (4 threads) | 0 warnings | exit 0, no warning printed |
-| TypeScript | `pnpm types:check` | succeeds | exit 0 |
-| JS tests (jsdom, Testing Library, axe) | `pnpm test` | all pass | `Test Files 34 passed (34)`, `Tests 382 passed (382)` |
+| TypeScript | `pnpm types:check` (two programs: app + jsdom tests, browser tests) | succeeds | exit 0 |
+| JS tests (jsdom, Testing Library, axe) | `pnpm test` (project `unit`) | all pass | `Test Files 34 passed (34)`, `Tests 386 passed (386)` |
+| JS browser tests (Chromium) | `pnpm test:browser` (project `browser`) | all pass | `Test Files 5 passed (5)`, `Tests 57 passed (57)` |
 | Production build | `pnpm build` | succeeds, no gallery, no test file | exit 0; manifest: 0 `pages/dev` entries, 0 `.test.` entries |
 | Gallery build (R11) | `VITE_DEV_UI_KIT=true pnpm build` | succeeds | exit 0; manifest: 12 `pages/dev` entries, 0 `.test.` entries |
-| PHP style | `vendor/bin/pint --test` | clean | `PASS ... 580 files` |
+| PHP style | `vendor/bin/pint --test` | clean | `PASS ... 581 files` |
 | Static analysis | Larastan level 7 | 0 errors | `[OK] No errors` |
-| Tests on PostgreSQL 18, parallel | `php artisan test --parallel` | all pass | **2,202 passed (22,811 assertions)** (WP-04 ended at 2,082) |
+| Tests on PostgreSQL 18, parallel | `php artisan test --parallel` | all pass | **`Tests: 2210 passed (22864 assertions)`** (WP-04 ended at 2,082) |
 | vp exit crash (Windows) | `vp test run` 50 times | 0 crashes | 0 of 50 (recorded in CLAUDE.md) |
 | CI (GitHub) | `ci` workflow on the PR | green | CI_RESULT: to be filled after the push |
 
@@ -40,10 +41,10 @@ Per file (PHP, DB `dorodi_test_wp06_f`):
 
 ## Proof items from the plan
 
-1. **Tokens and contrast** (`resources/js/kit/theme/tokens.test.ts`, 16 passed), literal lines:
+1. **Tokens and contrast** (`resources/js/kit/theme/tokens.test.ts`, 12 passed), literal lines:
    - `figma-tokens.json > holds exactly the counts the export read from Figma`
    - `tokens.css > declares every primitive with its exported value`; `declares every Theme variable in Light and in Night, pointing at the aliased primitive`; `is the current output of build-tokens.mjs (no hand edit)`
-   - `AA overrides (owner decision 13 Dec) > are exactly the approved values`; `still differ from the Figma export (delete an entry once Figma carries it)`; `fix the two pairs that failed in Figma`
+   - `AA overrides (owner decision 13 Dec) > are exactly the approved values`; `still differ from the Figma export (delete an entry once Figma carries it)`; `fix the pairs that failed in Figma` (three since departure 27)
    - `contrast of every theme pair (WCAG 2.2 AA) > meets 4.5:1 for text and 3:1 for graphics in both modes, except the listed open pairs` (the open list is now empty)
 2. **AA owner decision** (departure 24): primitive `ink/500` #667085 to #636D82 (Light text/muted on surface/sunken 4.42 to 4.61:1); new primitive `danger/400` #E5484D, Night `border/danger` points at it instead of `danger/600` (on surface/raised 2.71 to 3.89:1). Values in `design/tokens/aa-overrides.json`; Figma to be updated by the coordinator.
 3. **Injection string** (`BrandStyleTest`): `it never lets a stored value out of the style element (refused, des...`; `it puts one brand style in the head, holding only "--name: #RRGGBB;...`; `it never writes a raw appearance cookie into the page (R23)`.
@@ -53,7 +54,8 @@ Per file (PHP, DB `dorodi_test_wp06_f`):
 7. **DataTable never above 100, never all:** `a page size change sends limit and goes back to page 1; no size above 100 and no "all"`; `never asks the server for more than 100 rows, whatever the URL says`; server side `UiKitDemoTest > it pages the real setting definitions on the server, filtered and sorted` (`limit=500` gives `meta.limit` 100).
 8. **R6 list errors:** `UiKitDemoTest > it sends a bad sort back with the list error, not a 422 modal (R6)`, `> it sends an empty filter back with the list error too (R6)`, `> it starts at the low-data page size when low data is on and the URL has no limit (R6 e)`.
 9. **R15 error pages:** `ErrorPagesTest` renders 403, 404 (outside every route), 500, 503 with the shared props and in the page language; 419 goes back with a toast; a 403 in a partial reload stays plain; JSON and local-with-debug untouched. In place: `data-table.test > a 403 shows the "no permission" block in place (R15)`.
-10. **Brand end to end, no rebuild:** `BrandStyleTest > it shows an admin colour in the style of the next page load, with n...` (server side). The screenshot before and after in the gallery is not taken (see Not checked).
+10. **Brand end to end, no rebuild:** server side `BrandStyleTest > it shows an admin colour in the style of the next page load, with n...`; the server's alt-brand variables are pinned by `UiKitBrandFixtureTest > it keeps the browser brand fixture equal to the server brand of the alt switch` (1 passed, 9 assertions), and in Chromium `brand.browser.test.tsx > alternative brand (purple primary), end to end > light` / `> dark`: Light paints the brand primary (#6B3FA0), Night keeps the design primary/400 (#34B5A9), axe with contrast on passes in both. Screenshots: [brand-alt-light.png](evidence/wp-06/brand-alt-light.png), [brand-alt-night.png](evidence/wp-06/brand-alt-night.png).
+13. **Page weight baseline** (`page-weight.browser.test.tsx > weighs the first Bangla patient-web page view`): production gallery build, patient layout in Bangla at 360 px: JS 328,372 bytes gzip (65 files, 1,029,375 raw), CSS 20,193 gzip, fonts 263,640 (six Hind Siliguri woff2: bengali and latin, 400/500/600), **total 612,205 bytes over the wire** (1,414,838 raw) in the gate run (first measurement 612,032). Record: [page-weight.json](evidence/wp-06/page-weight.json). Test ceiling 680,000 bytes.
 11. **Bangla validation messages:** `ValidationMessagesTest` 6 passed (443 assertions), every English rule has a Bangla line; live form `UiKitDemoTest > it runs the live validation form and answers in the page language`.
 12. **Audit trail:** `AuditTrailReaderTest` 10 passed: one query per page, hashes and `<changed>` shown as "changed" on both sides, labels resolved once per page.
 
@@ -61,7 +63,11 @@ Per file (PHP, DB `dorodi_test_wp06_f`):
 
 - axe-core in jsdom (contrast rule off: jsdom has no layout; contrast is proven by the token test) on every gallery section, every layout demo in all six page states, and the error page, in bn and en: 0 violations (`gallery.test.tsx`, `layouts.test.tsx`, `pages/error.test.tsx`, `sections/*.test.tsx`).
 - Keyboard, scripted with userEvent: dialogs and confirm dialog (focus trap, Escape, focus return), tooltip (focus shows, Escape hides), fields (OTP arrows, stepper, segmented control, PageDown in the calendar), sidebar (fold to rail, drawer opens from the menu button, traps focus, closes on Escape and on its close button, focus returns), skip link first in every layout.
-- `pnpm test:browser` (R16: Vitest browser mode, axe with contrast ON in Light/Night x bn/en) was **not built**; see Not checked.
+- **`pnpm test:browser` (R16, verifier round 1):** Vitest browser mode, `@vitest/browser-playwright` 5.1.1, `playwright` 1.66.0, headless Chromium 160 (chromium-headless-shell v1259), real CSS and fonts. In `check.ps1` and the CI workflow (Chromium cached by the lockfile hash). 57 tests:
+  - `pages/dev/ui-kit.browser.test.tsx` (40): axe-core, every rule on and **the contrast rule on**, over the gallery (all five sections), the five layout pages and the error pages 403/404/500/503, each in Light/Night x bn/en. First run: 16 tests failed (Night text pairs, label in name, landmarks); fixed in the kit and one token (departure 27, below); now 40 passed.
+  - `kit/keyboard.browser.test.tsx` (4), keys through Chromium: `sidebar, three levels > Tab reaches each level in order; Enter and Space open the groups`; `dialog > opens with Enter, traps Tab and Shift+Tab, closes on Escape, focus returns`; `DataTable sort headers > Tab reaches the sort buttons; Enter and Space ask the server for the order`; `ErrorSummary links > a failed submit moves focus to the summary; each link takes focus to its field`.
+  - `kit/layouts/layouts.browser.test.tsx` (10): each layout at 360 px, normal and 130 % text, has no element past the right edge and no sideways scroll (first run: the patient top bar at 130 % reached 399 px; fixed). Screenshots: [website-360](evidence/wp-06/layout-website-360.png), [website-360-text130](evidence/wp-06/layout-website-360-text130.png), [patient-360](evidence/wp-06/layout-patient-360.png), [patient-360-text130](evidence/wp-06/layout-patient-360-text130.png), [console-360](evidence/wp-06/layout-console-360.png), [console-360-text130](evidence/wp-06/layout-console-360-text130.png), [admin-360](evidence/wp-06/layout-admin-360.png), [admin-360-text130](evidence/wp-06/layout-admin-360-text130.png), [lite-360](evidence/wp-06/layout-lite-360.png), [lite-360-text130](evidence/wp-06/layout-lite-360-text130.png).
+  - `kit/theme/brand.browser.test.tsx` (2) and `kit/test/page-weight.browser.test.tsx` (1): proof items 10 and 13.
 
 ## Screenshot loop (Joy's Chrome, gallery on 127.0.0.1:58100, run by the coordinator)
 
@@ -73,6 +79,26 @@ Per file (PHP, DB `dorodi_test_wp06_f`):
 - Confirmed by the coordinator in Joy's Chrome after the fix: selections show, no jump, in-place Bangla shows "এখানে এখনও কিছু নেই".
 
 **Round 2** (admin layout, Light and Night, against Figma Sidebar 163:3225): structure, three levels, active bar, count badges and indent lines match. One difference: Figma's sidebar footer has a sign-out icon button right of the user block (expanded; the rail shows only the avatar). Added test first (tests e5c86ab, fix c929d69): `sign-out.test.tsx > is an icon button named in en / bn, posting to the logout route`, `> runs the page action instead when one is given (the gallery)`, `> is not on the rail, which shows only the person`, `> is in the admin layout sidebar footer with no extra prop`. Demo-menu differences (chevrons, names) are sample data only.
+
+## Verifier round 1 (13 Dec): NOT VERIFIED, fixed
+
+Owner decision: R16 is delivered, not dropped. Each behaviour fix went test first (failing test commit, then the fix; the failing tests were not edited in the fix).
+
+| Finding | Failing tests | Fix | Proof (pasted) |
+|---|---|---|---|
+| MEDIUM 1, R16 not built | 8ddd3b7 (browser suite: 19 failed, 38 passed on its first run), ae94351 (token pin) | c6b7c0a (kit fixes, warning/700 override), 6df2fbb (check.ps1, CI) | `Tests 57 passed (57)` (browser), token test `12 passed`; see Accessibility |
+| MEDIUM 2, R2 shared props type | n/a (types) | 9c59741: no index signature in `types/global.d.ts`; `User` = id, name, email, email_verified_at, account_kind; `Auth.user` nullable, `Auth.permissions`; `profile.tsx`, `app-header.tsx`, `user-info.tsx` fixed; kit reads typed props without casts | Proof run: `sampleMode` line deleted from `global.d.ts`, `pnpm types:check` gave `resources/js/kit/navigation/bars.tsx(94,11): error TS2322: Type 'unknown' is not assignable to type 'boolean'.`; file restored, exit 0. Same check per key: without `prefs` 20 errors, `brand` 1, `sidebar` 1, `auth` 7 |
+| LOW 3, spec trace | n/a (doc) | 1530dcc: `spec/_trace.md` "Build trace: WP-06" (11 FR rows with path and proof) | file read back |
+| LOW 4, error page without the database | 7a0f141 (`ErrorPagesTest`: the run hung on the renamed table) | 3dd1302: `UiSettings` and `SharedUiProps::sampleMode` fall back to the design defaults on any read failure and log a warning | `ErrorPagesTest > it renders the error page with design defaults when the settings cannot be read` (HTML 500, component `error`, `brand.name_en` Dorodi, warning logged) |
+| LOW 5, signed-in error page | 7a0f141 | (passed as written: guard) | `ErrorPagesTest > it shares exactly the allow-listed user keys on an error page`: keys `id, name, email, email_verified_at, account_kind` |
+| LOW 6, `t()` numbers | 7a0f141 (2 failed) | 3dd1302: only `count` (safe integer) is grouped; other numbers keep their digits; never throws | `i18n.test > groups only count; other numbers keep their digits, never grouped`, `> never throws on a number it cannot group` |
+| LOW 7, `ListQuery::defaultLimit` | 7a0f141 | 3dd1302: returns a copy; `defaultSort` docblock back above it; `UiKitController` reassigns | `ListQueryTest > it returns a copy from defaultLimit, like every other setter` |
+| LOW 8, raw problem+json in a browser | 7a0f141 (2 failed) | 3dd1302: a plain web GET redirects to the same path without the bad parts, with the list error; `api/*` and JSON keep 422 | `ListQueryTest > it sends a plain browser visit back to the list without the bad sort, keeping the rest`, `> it drops only the unknown filter of a plain browser visit`, `> it keeps the 422 problem for a JSON client of the same list` |
+| LOW 9, case file and "007" | 7a0f141 (leading zeros failed) | 3dd1302: digit strings drop leading zeros | `format-parity.test > the case file > ...` minimum counts (money 14, number 6, moment 8), `> digit strings with leading zeros`; PHP `FormatParityTest` case-count guard |
+
+Per file after the fixes (DB `dorodi_test_wp06_f`): `ErrorPagesTest` 11 passed (93 assertions), `ListQueryTest` 34 passed (567), `FormatParityTest` 4 passed (50), `UiKitBrandFixtureTest` 1 passed (9), `SharedPropsTest` 18 passed (72), `UiKitDemoTest` 6 passed (52).
+
+Found by the browser run and fixed (c6b7c0a, departure 27): Night danger buttons had dark ink text on danger/600 (3.33:1), now white (5.62:1); raw primary/700 on the themed subtle surface in Night (2.02:1), now `text-text-link` (primary/300, 8.51:1); Night AI badge 1.79:1, now ai/100 (10.95:1); partial state raw ink on the Night warning surface (1.25 and 1.31:1), now theme text; Light banner "sandbox" warning/700 on warning/100 4.08:1, token override warning/700 = #A64C08 (4.67:1) **for Joy and the Figma file** (third entry in `aa-overrides.json`, like departure 24); disabled field prefixes marked inactive (WCAG 1.4.3 exemption, `aria-disabled`); menu buttons' visible initials not in their names (2.5.3), initials now painted by CSS; content outside landmarks (sidebar brand and person block, sample ribbon), now named regions; two tables' page links with the same name, now named per table; patient top bar 39 px too wide at 360 px with 130 % text, the switcher now shrinks.
 
 ## Problems found and fixed during the build
 
@@ -95,10 +121,11 @@ VERIFIER_RESULT: to be filled after the fresh-context verifier runs against plan
 
 ## Not checked
 
-- `pnpm test:browser` (R16): axe with the contrast rule ON in a real browser in Light/Night x bn/en, and scripted keyboard walks in a real browser. Not built; contrast is proven by the token test, axe ran in jsdom with contrast off.
-- The 360 px drawer and 130% text in a real browser: the Chrome window could not be resized in the loop. The jsdom drawer tests stand as the proof (`sidebar.test.tsx > NavSidebar, drawer under 768 px > opens from the menu button, traps focus, closes on Escape` and `> closes with its close button and on choosing a page`).
+- The 360 px drawer opened in a real browser: the layouts are shot at 360 px with the drawer closed; opening it is proven in jsdom (`sidebar.test.tsx > NavSidebar, drawer under 768 px > opens from the menu button, traps focus, closes on Escape`).
+- At 360 px with 130 % text the patient page title truncates to one letter and the switcher name to one letter plus an ellipsis ([layout-patient-360-text130.png](evidence/wp-06/layout-patient-360-text130.png)): it fits, but whether the switcher should show only the initials on a phone is a design call.
 - Screenshot pairs for every component section (rounds 1 and 2 covered the whole gallery and the admin layout; the other layouts against their Figma frames are not compared one by one).
-- Bytes of the first Bangla patient-web page view (the baseline for later WPs): not measured.
-- Brand end to end in the browser (setting row in `dorodi_wp06`, screenshot before and after): proven server side only (proof item 10).
-- R19 (no Hind Siliguri file on an English page): no network log taken.
+- The brand from a real settings row in a served page (the browser test uses the server's own variables through the pinned fixture, not a database row).
+- The page weight counts no server HTML and measures the gallery's patient layout, not a real patient page (none exists before WP-07).
+- R19 (no Hind Siliguri file on an English page): not automated; on Linux CI there is no local Bengali font, so the result would differ from a Windows or Android phone.
+- The browser suite on GitHub CI (Linux): runs only after the push (CI_RESULT).
 - CI on GitHub: CI_RESULT placeholder above.
