@@ -30,6 +30,9 @@ final class PermissionKeys
 
     public const string SECURITY_MANAGE_OWN = 'accounts.security.manage_own';
 
+    /** spec/03 M01 "See own menus and permissions": every login role (GET /api/v1/me/permissions, AD-03). */
+    public const string MENUS_READ_OWN = 'foundation.menus.read_own';
+
     /** @return list<string> */
     public static function all(): array
     {
@@ -43,10 +46,11 @@ final class PermissionKeys
             self::SECOND_STEP_RESET,
             self::DEVICES_MANAGE_OWN,
             self::SECURITY_MANAGE_OWN,
+            self::MENUS_READ_OWN,
         ];
     }
 
-    /** Is this ability a catalogue permission (answered by the permission set), not a policy ability? */
+    /** Is this ability one of the keys above? (The Gate asks PermissionSet::isCatalogueKey() for the whole catalogue.) */
     public static function has(string $ability): bool
     {
         return in_array($ability, self::all(), true);

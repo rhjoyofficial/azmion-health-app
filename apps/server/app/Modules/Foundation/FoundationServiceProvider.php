@@ -6,7 +6,10 @@ namespace App\Modules\Foundation;
 
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Models\User;
-use App\Modules\Foundation\Support\PermissionKeys;
+use App\Modules\Foundation\Models\Permission;
+use App\Modules\Foundation\Models\Role;
+use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -18,10 +21,18 @@ use RuntimeException;
  */
 final class FoundationServiceProvider extends ServiceProvider
 {
+    public function register(): void
+    {
+        // Decision 34, R21: the real permission sets replace Core's fail-closed NoPermissions (one instance per request).
+        $this->app->scoped(PermissionSet::class);
+        $this->app->scoped(PermissionLookup::class, fn ($app): PermissionSet => $app->make(PermissionSet::class));
+    }
+
     public function boot(): void
     {
         $this->requirePinPepper();
         $this->answerCataloguePermissions();
+        $this->flushPermissionSetsOnRoleChanges();
         $this->loadRoutes();
     }
 
@@ -42,18 +53,31 @@ final class FoundationServiceProvider extends ServiceProvider
     }
 
     /**
-     * R21: a catalogue key is answered by the user's permission set; any other ability (policy names, abilities of
-     * later WPs) gets null, so the policies decide and an empty database or an artisan boot touches no table.
+     * R21: a catalogue key (any key of database/data/permission-matrix.php) is answered by the user's permission set;
+     * any other ability (policy names, abilities of later WPs) gets null, so the policies decide and an empty database
+     * or an artisan boot touches no table.
      */
     private function answerCataloguePermissions(): void
     {
         Gate::before(function (mixed $user, string $ability): ?bool {
-            if (! $user instanceof User || ! PermissionKeys::has($ability)) {
+            if (! $user instanceof User || ! PermissionSet::isCatalogueKey($ability)) {
                 return null;
             }
 
             return in_array($ability, $this->app->make(PermissionLookup::class)->permissionsFor($user), true);
         });
+    }
+
+    /** Decision 34: any role, permission or role assignment saved or deleted through its model moves the cache version. */
+    private function flushPermissionSetsOnRoleChanges(): void
+    {
+        $flush = function (): void {
+            $this->app->make(PermissionSet::class)->flush();
+        };
+        foreach ([Role::class, Permission::class, UserRole::class] as $model) {
+            $model::saved($flush);
+            $model::deleted($flush);
+        }
     }
 
     /** The module's own route files (decision 2): web routes in the web group, API routes under /api/v1. */
