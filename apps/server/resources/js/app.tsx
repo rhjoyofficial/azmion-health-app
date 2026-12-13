@@ -14,11 +14,13 @@ configureEcho({
 
 type PageModule = { default: ComponentType };
 
-// R11: the dev gallery pages ship only in a build made with VITE_DEV_UI_KIT=true.
+// R11: the dev gallery pages ship only in a build made with VITE_DEV_UI_KIT=true. The message log
+// (AD-61, plan-WP-07 R22) ships in every build: its route exists only on a developer PC in sample mode.
 const pages = import.meta.glob<PageModule>([
     './pages/**/*.tsx',
     '!./pages/**/*.test.tsx',
-    '!./pages/dev/**',
+    '!./pages/dev/ui-kit.tsx',
+    '!./pages/dev/ui-kit/**',
 ]);
 const devPages =
     import.meta.env.VITE_DEV_UI_KIT === 'true'
@@ -52,6 +54,7 @@ void createInertiaApp({
             case name === 'welcome' ||
                 name === 'error' ||
                 name.startsWith('dev/') ||
+                name.startsWith('website/') ||
                 name.startsWith('patient/') ||
                 name.startsWith('console/') ||
                 name.startsWith('admin/'):

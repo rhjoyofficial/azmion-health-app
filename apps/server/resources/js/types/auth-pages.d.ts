@@ -222,6 +222,8 @@ export type SecurityPageProps = {
     recoveryCodes: string[] | null;
     /** Present only while an authenticator enrolment is open. */
     totpEnrolment: TotpEnrolmentProps | null;
+    /** The open phone move (both codes step, decision 38); null or absent when none is open. */
+    phoneChange?: PhoneChangeProps | null;
     problem: AuthProblem | null;
     actions: {
         disableTwoStep: string;
@@ -237,6 +239,8 @@ export type SecurityPageProps = {
         totpStart: string | null;
         totpConfirm: string | null;
         recoveryCodes: string | null;
+        /** Staff and doctors with TOTP: POST { method: 'pin', code } back to the PIN (decision 13). */
+        switchToPin?: string | null;
         stepUp: string;
     };
 };
