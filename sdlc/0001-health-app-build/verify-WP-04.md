@@ -82,7 +82,12 @@ None in this WP (schema only).
 Holding (reproduced by the verifier): the refund cap on every write path, payouts in a draft run or approved by the maker, every signed-prescription side door (UPDATE, DELETE, moves, TRUNCATE incl. CASCADE), rule-entry freeze and kind change, NULL-safety of every multi-column CHECK, spec fidelity of 25 tables.
 Fix: failing tests committed first (ddbb72d: 16 fail, 3 cover guards that hold), then the fix d826138 (plan departures 25 to 31). The round-1 test block is byte-identical in both commits (sha256 89d1eeca...). After the fix: round-1 tests 19 passed; `tests/Feature/Schema` 1,021 passed; migrate fresh / reset (1 table, 0 functions left) / migrate clean; `check.ps1` ALL CHECKS PASSED, **2,068 passed (21,608 assertions)**.
 
-**Round 2:** ROUND2_RESULT
+**Round 2** (fresh context, on 500ee60): **NOT VERIFIED**. Every round-1 attack now refused (re-run by raw SQL); the legitimate lifecycles run end to end (refunds full and partial, late double IPN, payout item out of a draft run, consult walk incl. interrupted, instant consult first doctor); concurrency: two payments on two checkouts both commit, two plain payments on one checkout one wins at both levels; NULL handling of every new trigger safe; round-1 tests confirmed committed first and unedited.
+- HIGH 1: refunding a late duplicate payment used up the checkout's refund room, so the refund the patient was owed was refused (charged 1,000, only 500 could come back).
+- LOW: free checkout not fully frozen; payment insertable as `refunded`; lock order payment-then-checkout can deadlock with a checkout-first Action (carried to WP-13); no TRUNCATE guard on payout tables; settlement RESTRICT proof lost in d826138; IndexUseTest flaky (1 in 5).
+Fix: failing tests first (6571b20: 10 fail, 1 restores the RESTRICT proof), then d8a5f74 (plan departures 33 to 35). Round-2 test block identical before and after (sha256 c5f0457a...). IndexUseTest flake: cause reproduced in psql (PostgreSQL 18 skip scan on `bookings_id_doctor_unique`), fixed by ANALYZE inside the test. After the fix: migrate fresh / reset (1 table, 0 functions) / migrate clean; `check.ps1` ALL CHECKS PASSED, **2,080 passed (21,639 assertions)**; `tests/Feature/Schema` 1,033 passed in 4 consecutive runs (it had failed 1 in 5 before).
+
+**Round 3:** ROUND3_RESULT
 
 ## Not checked
 - Production PostgreSQL settings (no production database yet; carried to the infra WP).
