@@ -102,13 +102,16 @@ const CATALOGUE_STEP_UP_ROLE = [
     // Verifier round 2: what a role may do, or for how long, in another person's record or on their behalf.
     'hw.assist_session_hours', 'access.emergency_minutes', 'access.consult_window_days', 'caregiver.may_share_recordings',
     'videos.doctor_needs_approval',
+    // Verifier round 3 (owner decision): the same rule, applied to every row it fits.
+    'rx.sign_session_max_hours', 'recordings.patient_replay_days', 'accounts.own_account_age',
+    'access.emergency_notify_patient', 'access.emergency_review_days',
 ];
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
 const CATALOGUE_NOT_MONEY_OR_ROLE = [
     'noshow.doctor_flag_after_count' => 'an alert count for operations; no money moves on it',
     'pass.decision_minutes' => 'time to answer a pass; no answer takes the cancel path, whose money is refunds.*',
-    'doctors.approval_checklist' => 'doctor onboarding list (section 2.11 is doctors and payouts)',
+    'doctors.approval_checklist' => 'what an admin checks before approving a doctor; it gives no role a power over another person\'s record',
     'doctors.credential_warn_days' => 'credential warning window',
     'quality.sample_bp' => 'share of consults sampled for quality review, not money',
     'booking.hold_minutes' => 'how long a slot waits while the patient pays; an unpaid hold is released, no money moves',
@@ -117,6 +120,22 @@ const CATALOGUE_NOT_MONEY_OR_ROLE = [
     'calls.token_minutes' => 'life of a call join token (a credential, not reward tokens)',
     'text.max_chars' => 'length of free text fields',
     'retention.finance.years' => 'how long finance records are kept; no money moves on it',
+    'ai.adapter.stt_batch' => 'which vendor adapter runs a capability (system wiring, sensitive), not a role power or money',
+    'ai.adapter.stt_live' => 'which vendor adapter runs a capability (system wiring, sensitive), not a role power or money',
+    'ai.adapter.llm' => 'which vendor adapter runs a capability (system wiring, sensitive), not a role power or money',
+    'ai.adapter.ocr' => 'which vendor adapter runs a capability (system wiring, sensitive), not a role power or money',
+    'recordings.default_mode' => 'whether new consults record audio or video; no role gains access by it',
+    'calls.invite_code.expiry_minutes' => 'life of an unused call invite code; the caregiver\'s place in the call ends with the call',
+    'family.max_members' => 'size of a family group',
+    'sessions.patient_web_idle_minutes' => 'a patient\'s own sign-in, not another person\'s record',
+    'sessions.mobile_max_days' => 'a user\'s own sign-in per app, not another person\'s record',
+    'sessions.mobile_idle_days' => 'a user\'s own sign-in per app, not another person\'s record',
+    'fraud.max_accounts_per_device' => 'a fraud signal threshold; it raises a signal, it gives or takes no money',
+];
+
+/** Key prefixes the sweep's words catch that are neither money nor role, with the reason. */
+const CATALOGUE_NOT_MONEY_OR_ROLE_PREFIXES = [
+    'retention.' => 'how long data is kept (spec/08 section 2.16); it gives no role a power and moves no money',
 ];
 
 /** spec/08 sections that hold money settings: fees, refunds and no-shows, perks and loyalty, fee difference and dues. */
@@ -357,17 +376,19 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     expect($problems)->toBe([])
         ->and(count(catalogueRows()))->toBe(210)
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 153, 'role' => 9, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 148, 'role' => 14, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
     $listed = [...CATALOGUE_STEP_UP_MONEY, ...CATALOGUE_STEP_UP_ROLE];
-    $words = '/refund|fee|paid|pay|charg|money|taka|discount|token|reward|wallet|price|cost|free\\b|role|permission|cancel/i';
+    $words = '/refund|fee|paid|pay|charg|money|taka|discount|token|reward|wallet|price|cost|free\\b|role|permission|cancel'
+        .'|record|access|family|caregiver|dependant|replay|session/i';
     $problems = [];
 
     foreach (catalogueRows() as $key => $row) {
         $spec = catalogueSpecFor($key);
-        $named = array_key_exists($key, CATALOGUE_NOT_MONEY_OR_ROLE);
+        $named = array_key_exists($key, CATALOGUE_NOT_MONEY_OR_ROLE)
+            || collect(array_keys(CATALOGUE_NOT_MONEY_OR_ROLE_PREFIXES))->contains(fn (string $prefix): bool => str_starts_with($key, $prefix));
         $flagged = $spec !== null && ($spec['type'] === 'money_taka' || $spec['type'] === 'bp'
             || in_array($spec['section'], CATALOGUE_MONEY_SECTIONS, true)
             || in_array('role', $row['scopes'], true)
@@ -387,7 +408,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(57);
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(62);
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
