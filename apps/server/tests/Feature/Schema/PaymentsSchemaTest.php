@@ -1172,3 +1172,13 @@ describe('verifier round 1 (WP-04): settled money stays settled', function (): v
         schemaRefuses(fn () => PatientDue::factory()->create(['booking_id' => Booking::factory()->create()->id]), 'patient_dues_booking_person_foreign');
     });
 });
+
+describe('round 1 follow-up (security review): a free checkout is final', function (): void {
+    it('never turns a free checkout into a paid one with a new total, skipping the settle check', function (): void {
+        $checkout = Checkout::factory()->create(['subtotal_taka' => 0, 'total_taka' => 0]);
+        paymentsAcceptsAtCommit(fn () => $checkout->refresh()->update(['status' => 'free']));
+
+        schemaRefuses(fn () => $checkout->refresh()->update(['status' => 'paid', 'subtotal_taka' => 500, 'total_taka' => 500, 'money_paid_taka' => 500]), 'is free');
+        schemaRefuses(fn () => $checkout->refresh()->update(['subtotal_taka' => 500, 'total_taka' => 500]), 'is free');
+    });
+});
