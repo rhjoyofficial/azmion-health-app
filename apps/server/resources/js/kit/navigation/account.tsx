@@ -63,7 +63,8 @@ export function AccountSwitcher({
                     name={current.name}
                     initials={current.initials}
                 />
-                <span className="max-w-44 min-w-0 truncate">
+                {/* Under 640 px only the initials show (the button's name keeps the person). */}
+                <span className="max-w-44 min-w-0 truncate max-sm:hidden">
                     {nameOf(current)}
                 </span>
                 <Icon

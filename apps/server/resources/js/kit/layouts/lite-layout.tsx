@@ -94,7 +94,7 @@ export function LiteLayout({
                 <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
                     <BrandLogo markOnly size="md" />
                     <div className="flex min-w-0 flex-1 flex-col">
-                        <h1 className="truncate text-h2 text-text-primary">
+                        <h1 className="line-clamp-2 text-h2 break-words text-text-primary">
                             {title}
                         </h1>
                         {subtitle ? (

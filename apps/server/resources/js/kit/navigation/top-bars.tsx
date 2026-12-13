@@ -12,6 +12,7 @@ import type { BadgeTone } from '@/kit/display/badge';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from './brand-logo';
 import { LanguageToggle, LowDataToggle } from './preferences';
@@ -43,7 +44,7 @@ export function TopBarSearch({
             action={action}
             method="get"
             className={cn(
-                'flex h-10 w-80 items-center gap-2 rounded-full bg-surface-sunken px-3 focus-within:outline-3 focus-within:outline-border-focus max-lg:w-56 max-md:hidden',
+                'flex h-10 w-80 items-center gap-2 rounded-full bg-surface-sunken px-3 focus-within:outline-3 focus-within:outline-border-focus max-lg:w-56 max-md:w-full',
                 className,
             )}
         >
@@ -139,17 +140,33 @@ export function WorkTopBar({
     actions?: ReactNode;
     withMenuButton?: boolean;
 }) {
+    // Under 768 px the title comes first (owner decision 13 Dec): it takes a full-width line of
+    // its own under the menu button and the actions, and the status chip and the search move to a
+    // row below it, so a long word ("Applications" at 130 % text) is never cut. Each part renders
+    // once, in one place (no doubled id).
+    const narrow = useIsMobile();
+
     return (
-        <header className="sticky top-0 z-10 flex h-16 shrink-0 items-center gap-4 border-b border-border-default bg-surface-card px-6 max-md:gap-2 max-md:px-4">
-            {withMenuButton ? <SidebarMenuToggle /> : null}
-            <Title className="min-w-0 truncate text-h2 text-text-primary">
-                {title}
-            </Title>
-            <div className="flex-1" />
-            {search}
-            {status}
-            {actions ? (
-                <div className="flex min-w-0 items-center gap-2">{actions}</div>
+        <header className="sticky top-0 z-10 shrink-0 border-b border-border-default bg-surface-card">
+            <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-1 px-6 py-2 max-md:gap-x-2 max-md:px-4">
+                {withMenuButton ? <SidebarMenuToggle /> : null}
+                {/* Two lines, then an ellipsis: the title stays readable at 360 px and 130 % text. */}
+                <Title className="line-clamp-2 min-w-0 flex-1 text-h2 text-text-primary max-md:order-last max-md:basis-full">
+                    {title}
+                </Title>
+                {narrow ? null : search}
+                {narrow ? null : status}
+                {actions ? (
+                    <div className="ml-auto flex shrink-0 items-center gap-2">
+                        {actions}
+                    </div>
+                ) : null}
+            </div>
+            {narrow && (status || search) ? (
+                <div className="flex flex-col items-stretch gap-2 px-4 pb-3 [&>*]:self-start [&>form]:self-stretch">
+                    {status}
+                    {search}
+                </div>
             ) : null}
         </header>
     );
