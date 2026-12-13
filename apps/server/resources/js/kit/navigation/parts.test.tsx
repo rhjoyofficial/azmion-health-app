@@ -19,14 +19,6 @@ import {
 import { WebsiteFooter } from './website-footer';
 import { websiteFooterColumns, websiteLinks } from './website-links';
 
-vi.hoisted(() => {
-    window.ResizeObserver ??= class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-    } as unknown as typeof ResizeObserver;
-});
-
 const mockedRouter = vi.mocked(router);
 // The router methods are vi.fn() mocks (kit/test/setup.ts): no `this` to lose.
 // oxlint-disable-next-line typescript/unbound-method

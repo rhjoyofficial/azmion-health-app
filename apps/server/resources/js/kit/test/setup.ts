@@ -3,7 +3,10 @@
 //   `vitest` package, which pnpm does not expose next to vite-plus (plan-WP-06 decision 30).
 // - an axe-core helper with the colour-contrast rule off (jsdom has no layout; contrast is
 //   proven by the token test and by axe in the real browser, decision 32).
-// - an Inertia mock: `router` calls are recorded, `usePage()` returns a page the test sets.
+// - an Inertia mock: `router` calls are recorded, `usePage()` returns a page the test sets,
+//   `<Head>` renders nothing (it needs the app's head manager).
+// - browser APIs jsdom lacks: ResizeObserver (Radix, input-otp, floating-ui measure with it) and
+//   matchMedia (a wide screen: max-width queries do not match; a test may replace it).
 import * as matchers from '@testing-library/jest-dom/matchers';
 import { cleanup } from '@testing-library/react';
 import axe from 'axe-core';
@@ -11,6 +14,29 @@ import type { Page, PageProps } from '@inertiajs/core';
 import { afterEach, expect, vi } from 'vite-plus/test';
 
 expect.extend(matchers);
+
+class ResizeObserverStub {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+}
+
+window.ResizeObserver ??=
+    ResizeObserverStub as unknown as typeof ResizeObserver;
+
+// Always replaced: jsdom's own answers false to every query (a phone narrower than 0 px).
+{
+    window.matchMedia = ((query: string) => ({
+        matches: !query.includes('max-width'),
+        media: query,
+        onchange: null,
+        addEventListener: () => undefined,
+        removeEventListener: () => undefined,
+        addListener: () => undefined,
+        removeListener: () => undefined,
+        dispatchEvent: () => false,
+    })) as unknown as typeof window.matchMedia;
+}
 
 type TestPage = Page<PageProps>;
 
@@ -42,6 +68,7 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
 
     return {
         ...original,
+        Head: () => null,
         usePage: () => currentPage,
         // Only the calls the kit makes; a component calling anything else fails loudly.
         router: {

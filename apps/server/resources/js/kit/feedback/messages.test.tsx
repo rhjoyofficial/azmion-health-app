@@ -2,15 +2,7 @@
 // OfflineBanner, Alert, Emergency button and block, Tooltip, ErrorPage.
 import { act, fireEvent, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import {
-    afterAll,
-    afterEach,
-    beforeAll,
-    describe,
-    expect,
-    it,
-    vi,
-} from 'vite-plus/test';
+import { afterEach, describe, expect, it, vi } from 'vite-plus/test';
 import { Button } from '@/kit/actions/button';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
@@ -267,22 +259,6 @@ describe('Emergency', () => {
 });
 
 describe('Tooltip', () => {
-    // Radix positions the tooltip with floating-ui, which needs ResizeObserver; jsdom has none.
-    beforeAll(() => {
-        vi.stubGlobal(
-            'ResizeObserver',
-            class {
-                observe() {}
-                unobserve() {}
-                disconnect() {}
-            },
-        );
-    });
-
-    afterAll(() => {
-        vi.unstubAllGlobals();
-    });
-
     it('shows its label on keyboard focus and hides on Escape', async () => {
         const user = userEvent.setup();
         renderKit(

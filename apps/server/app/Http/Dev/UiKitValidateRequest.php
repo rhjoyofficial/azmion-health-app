@@ -24,6 +24,12 @@ final class UiKitValidateRequest extends FormRequest
         return DevRoutes::enabled();
     }
 
+    /** Outside a developer PC the gallery does not exist: 404, like every dev route (R10). */
+    protected function failedAuthorization(): never
+    {
+        abort(404);
+    }
+
     /**
      * @return array<string, ValidationRule|array<mixed>|string>
      */

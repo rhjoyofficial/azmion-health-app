@@ -20,24 +20,6 @@ import {
     PatientWebLayout,
 } from './work-area-layouts';
 
-vi.hoisted(() => {
-    window.matchMedia = ((query: string) => ({
-        matches: !query.includes('max-width'),
-        media: query,
-        onchange: null,
-        addEventListener: () => undefined,
-        removeEventListener: () => undefined,
-        addListener: () => undefined,
-        removeListener: () => undefined,
-        dispatchEvent: () => false,
-    })) as unknown as typeof window.matchMedia;
-    window.ResizeObserver ??= class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-    } as unknown as typeof ResizeObserver;
-});
-
 const nav: NavNode[] = [
     {
         key: 'home',

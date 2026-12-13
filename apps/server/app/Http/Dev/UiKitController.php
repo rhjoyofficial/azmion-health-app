@@ -4,7 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Dev;
 
+use App\Core\Http\ListQuery;
+use App\Core\Settings\Models\SettingDefinition;
 use App\Core\Ui\UiOverrides;
+use App\Core\Ui\UiPreferences;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,7 +33,22 @@ final class UiKitController
     {
         $this->applySwitches($request);
 
-        return Inertia::render('dev/ui-kit', ['switches' => $this->switches($request)]);
+        return Inertia::render('dev/ui-kit', [
+            'switches' => $this->switches($request),
+            // A closure: a partial reload (only: ['demoTable']) runs only this query.
+            'demoTable' => fn (): array => $this->demoTable($request),
+        ]);
+    }
+
+    /**
+     * The live validation form of the gallery (group F): a real FormRequest, so the server's
+     * messages show in the page language. Valid input just goes back.
+     */
+    public function validate(UiKitValidateRequest $request): RedirectResponse
+    {
+        abort_unless(DevRoutes::enabled(), 404);
+
+        return back();
     }
 
     public function layout(Request $request, string $layout): Response
@@ -40,6 +60,41 @@ final class UiKitController
             'switches' => $this->switches($request),
             'state' => in_array($state, self::STATES, true) ? $state : 'filled',
         ]);
+    }
+
+    /**
+     * The DataTable demo over the real setting_definitions table through the real ListQuery
+     * (server sort, filters, pages; R6). Low data on and no ?limit: the first page has
+     * low_data.page_size rows (R6 e), the pattern module controllers follow.
+     *
+     * @return array<string, mixed>
+     */
+    private function demoTable(Request $request): array
+    {
+        $prefs = UiPreferences::for($request);
+        $list = ListQuery::from($request)
+            ->filters([
+                'q' => fn (Builder $query, string $value) => $query->where('key', 'ilike', '%'.addcslashes($value, '%_\\').'%'),
+                'group' => 'group',
+                'type' => 'type',
+            ])
+            ->sorts('key', 'group', 'type')
+            ->defaultSort('key');
+
+        if ($prefs->lowData()) {
+            $list->defaultLimit($prefs->lowDataPageSize());
+        }
+
+        return $list
+            ->pages(SettingDefinition::query()->select(['key', 'group', 'type', 'takes_effect', 'is_sensitive']))
+            ->through(fn (SettingDefinition $definition): array => [
+                'key' => $definition->key,
+                'group' => $definition->group,
+                'type' => $definition->type,
+                'takes_effect' => $definition->takes_effect,
+                'is_sensitive' => $definition->is_sensitive,
+            ])
+            ->toArray();
     }
 
     private function applySwitches(Request $request): void

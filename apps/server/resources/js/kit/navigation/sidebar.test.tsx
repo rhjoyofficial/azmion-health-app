@@ -34,11 +34,6 @@ const media = vi.hoisted(() => {
         removeListener: () => undefined,
         dispatchEvent: () => false,
     })) as unknown as typeof window.matchMedia;
-    window.ResizeObserver ??= class {
-        observe() {}
-        unobserve() {}
-        disconnect() {}
-    } as unknown as typeof ResizeObserver;
 
     return state;
 });

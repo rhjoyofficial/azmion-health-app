@@ -74,7 +74,8 @@ export function LiteLayout({
     const page = usePage();
     const [open, setOpen] = useState(false);
     const permissions =
-        (page.props as unknown as { auth?: Partial<SharedAuth> }).auth?.permissions ?? [];
+        (page.props as unknown as { auth?: Partial<SharedAuth> }).auth
+            ?.permissions ?? [];
 
     if (import.meta.env.DEV && nav.length > LITE_MENU_MAX) {
         console.error(

@@ -113,7 +113,7 @@ it('accepts what the group F fields send', function (): void {
 it('is closed unless the dev locks are open', function (): void {
     uiValidateLocks(false);
 
-    uiValidatePost('en', ['name' => 'x'])->assertForbidden();
+    uiValidatePost('en', ['name' => 'x'])->assertNotFound(); // like every dev route (R10)
 });
 
 it('has a Bangla line for every rule of the English file', function (): void {
