@@ -9,7 +9,11 @@ $server = Join-Path $root 'apps/server'
 
 # Order matters: the page tests need the Vite manifest, so the build runs before the PHP tests.
 $steps = @(
-    @{ Name = 'JS lint + format (Vite+)';    Js = @('check') }
+    # Format and lint run as two commands capped at 4 threads, not `vp check`: on Windows, vite-plus 1.8.0
+    # sometimes crashes on exit at its default 12 threads (exit 5, after printing "pass"; 5 of 50 runs at 12
+    # threads, 0 of 110 at 4 or 1; 13 Dec). CI on Linux keeps `pnpm check`.
+    @{ Name = 'JS format (Vite+)';           Js = @('check:fmt') }
+    @{ Name = 'JS lint (Vite+, type-aware)'; Js = @('check:lint') }
     @{ Name = 'TypeScript types';            Js = @('types:check') }
     @{ Name = 'Production build';            Js = @('build') }
     @{ Name = 'PHP style (Pint)';            Php = @('./vendor/bin/pint', '--test') }

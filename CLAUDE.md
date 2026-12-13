@@ -30,7 +30,7 @@ app 58000, Reverb 58080, PostgreSQL 55432, Valkey 56379, Garage S3 53900 (admin 
 - `vendor/` lives in a Docker volume (speed). The `vendor/` folder on Windows is a stale copy for the editor only.
 - `php artisan install:broadcasting` fails when `BROADCAST_CONNECTION=reverb` is set before the REVERB keys exist.
 - Pest arch rules check classes only; a file holding bare functions is not checked.
-- `vp check` (Vite+) sometimes exits 5 with no message, inside `check.ps1` only (2 of about 9 runs on 9 Dec, never when run alone): rerun once; if it repeats, investigate, never skip it.
+- `vp check` / `vp fmt` (vite-plus 1.8.0) on Windows sometimes exit 5 AFTER printing "pass": a crash on exit at the default 12 threads (5 of 50 runs; 0 of 110 at 4 or 1 threads; also outside check.ps1; `RAYON_NUM_THREADS` is ignored). `check.ps1` runs `check:fmt` + `check:lint` with `--threads=4`; retest when vite-plus is upgraded (13 Dec).
 - Tests use the array cache, which never serializes: anything stored in the cache must be tested through a serializing store (`cache.default = file`), because `cache.serializable_classes` is false and objects come back broken (a 500 slipped through on 9 Dec; caught by the verifier).
 - Listing middleware in a route does not set its order: Laravel's priority list runs `throttle` before others whatever the route says. Put order-sensitive limits inside the middleware itself (9 Dec, `/health`).
 - Run Pint on a new test BEFORE committing it as the failing test; otherwise Pint edits the test in the fix commit (happened 3 times on 9 Dec, style only, but it muddies "test unchanged").
