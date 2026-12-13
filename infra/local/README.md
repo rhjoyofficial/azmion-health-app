@@ -5,7 +5,7 @@ Everything the server needs runs here in Docker. Run all commands from the repo 
 ## What runs
 - postgres (PostgreSQL 18.7), port 55432: database `biohealth`, tests use `biohealth_test`; extensions `btree_gist`, `pg_trgm`
 - valkey (Valkey 9.2.1), port 56379: cache, queues (Horizon), sessions, Reverb and LiveKit message bus
-- garage (Garage 2.6.0, S3-compatible), port 53900 (admin 53903): files; bucket `local-smoke`, more buckets in WP-02
+- garage (Garage 2.6.0, S3-compatible), port 53900 (admin 53903): files; bucket `local-smoke`, plus the FileStore buckets `biohealth-<bucket>` (dev) and `biohealth-test-<bucket>` (tests) for vault, clinical-docs, recordings, replay-cache, staging, exports, public-media, backups. `pwsh scripts/setup-local.ps1` creates any that are missing (safe to run again). In Git Bash, garage commands need `MSYS_NO_PATHCONV=1` in front, for example `MSYS_NO_PATHCONV=1 docker compose -f infra/local/compose.yaml exec -T garage /garage bucket list`
 - mailpit (1.34.1): web 58025, SMTP 51025, catches every mail
 - livekit (1.13.11), port 57880: call server (calls and recording are set up in WP-16)
 - app (PHP 8.5 image from `php/Dockerfile`), port 58000; horizon; reverb, port 58080; scheduler

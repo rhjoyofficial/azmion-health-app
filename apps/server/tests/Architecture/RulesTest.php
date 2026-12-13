@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\BasePolicy;
 use App\Core\Health\HealthCheck;
+use Tests\Architecture\Support\SourceScan;
 
 /*
  * Layer and hygiene rules (NFR-11). More rules join as modules arrive (WP-02 onward):
@@ -22,8 +24,77 @@ arch('shared building blocks never depend on feature modules')
     ->not->toUse('App\Modules');
 
 arch('our own code uses strict types')
-    ->expect('App\Core')
+    ->expect('App')
     ->toUseStrictTypes();
+
+/*
+ * Core kit rules (WP-02). Each was proven by a planted violation that failed this file (verify-WP-02.md).
+ */
+
+arch('every Core class is final; only BasePolicy is a base for module policies')
+    ->expect('App\Core')
+    ->classes()
+    ->toBeFinal()
+    ->ignoring(BasePolicy::class);
+
+arch('only the ledger uses the ledger models')
+    ->expect('App\Core\Ledger\Models')
+    ->toOnlyBeUsedIn(['App\Core\Ledger', 'Database\Seeders\Core']);
+
+arch('only the audit tool uses the audit models')
+    ->expect('App\Core\Audit\Models')
+    ->toOnlyBeUsedIn('App\Core\Audit');
+
+test('only the Clock reads the time: no now(), today(), time(), date() or Carbon::now() outside App\Core\Time', function (): void {
+    $files = SourceScan::appFiles(skipDirs: ['Core/Time']);
+    // Matched after each file's `use` imports, so an alias (`use Carbon\CarbonImmutable as Clk`) is still caught.
+    $timeClasses = ['Carbon', 'CarbonImmutable', 'Date', 'DateTime', 'DateTimeImmutable'];
+    // hrtime() stays allowed: it is a monotonic counter, not the time.
+    $timeFunctions = ['now', 'today', 'time', 'date', 'gmdate', 'mktime', 'gmmktime', 'microtime', 'strtotime',
+        'date_create', 'date_create_immutable', 'getdate', 'localtime', 'gettimeofday', 'idate', 'strftime', 'gmstrftime'];
+
+    // One list, so a failure names every door at once.
+    expect([
+        ...SourceScan::globalCalls($files, $timeFunctions),
+        // call_user_func('now'): the same functions handed over by name.
+        ...SourceScan::callbackCalls($files, $timeFunctions),
+        // createFromFormat('Y-m-d', $s) fills the missing fields from now; a format with `!` or `|` does not.
+        ...SourceScan::nowFormats($files, $timeClasses, ['createfromformat'], ['date_create_from_format', 'date_create_immutable_from_format']),
+        // These always read the clock: createFromDate/createFromTime fill the missing half from now.
+        ...SourceScan::staticCalls($files, $timeClasses, ['now', 'today', 'tomorrow', 'yesterday', 'createmidnightdate', 'createfromtime', 'createfromdate']),
+        // new DateTime(), new Carbon('now'): the current time by another door.
+        ...SourceScan::nowConstructions($files, ['Carbon', 'CarbonImmutable', 'DateTime', 'DateTimeImmutable']),
+        // These read the clock only with no argument, null or a relative string: Carbon::create(), Carbon::parse('+1 day').
+        ...SourceScan::nowParses($files, $timeClasses, ['parse', 'make', 'create', 'createfromtimestamp', 'createfromtimestamputc', 'createfromtimestampms']),
+        // $_SERVER['REQUEST_TIME'], request()->server('REQUEST_TIME_FLOAT').
+        ...SourceScan::literals($files, ['REQUEST_TIME', 'REQUEST_TIME_FLOAT']),
+    ])->toBe([]);
+});
+
+test('money code never uses floating point or float rounding', function (): void {
+    $money = array_values(array_filter(SourceScan::appFiles(), fn (string $path): bool => (bool) preg_match('#/app/Core/(Money|Ledger)/#', str_replace('\\', '/', $path))));
+
+    expect($money)->not->toBe([])
+        ->and([
+            ...SourceScan::floatUse($money),
+            ...SourceScan::globalCalls($money, ['round', 'floor', 'ceil', 'floatval', 'doubleval', 'settype', 'fdiv', 'fmod', 'fpow', 'sqrt',
+                'number_format', 'pow', 'log', 'log10', 'log1p', 'exp', 'expm1', 'pi']),
+            // M_PI, M_E, INF, NAN, PHP_FLOAT_EPSILON: float constants.
+            ...SourceScan::floatConstants($money),
+            // `/` and `**` give a float: money divides with intdiv() only.
+            ...SourceScan::divisionUse($money),
+            // `$taka * '0.5'`: PHP turns a fractional numeric string into a float.
+            ...SourceScan::fractionalStringMath($money),
+        ])->toBe([]);
+});
+
+test('only the ledger names the ledger tables, only the audit tool names audit_logs and audit_seals', function (): void {
+    $notLedger = SourceScan::appFiles(skipDirs: ['Core/Ledger']);
+    $notAudit = SourceScan::appFiles(skipDirs: ['Core/Audit']);
+
+    expect(SourceScan::tableMentions($notLedger, ['ledger_accounts', 'journal_entries', 'journal_lines', 'ledger_balances']))->toBe([])
+        ->and(SourceScan::tableMentions($notAudit, ['audit_logs', 'audit_seals']))->toBe([]);
+});
 
 arch('every health check follows the contract and cannot be extended')
     ->expect('App\Core\Health\Checks')

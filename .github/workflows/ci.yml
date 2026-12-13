@@ -47,6 +47,12 @@ jobs:
       DB_PASSWORD: ci-only-password
       REDIS_HOST: 127.0.0.1
       APP_VERSION: ${{ github.sha }}
+      # Throwaway Garage S3 for the FileStore tests (scripts/ci-garage.sh); CI-only values, not secrets.
+      AWS_ACCESS_KEY_ID: GKc1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+      AWS_SECRET_ACCESS_KEY: c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1c1
+      AWS_DEFAULT_REGION: garage
+      AWS_ENDPOINT: http://127.0.0.1:3900
+      AWS_USE_PATH_STYLE_ENDPOINT: 'true'
 
     steps:
       - name: Checkout code
@@ -89,6 +95,10 @@ jobs:
 
       - name: PHP static analysis (Larastan)
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Start Garage S3 for the file store tests
+        working-directory: .
+        run: bash scripts/ci-garage.sh
 
       - name: PHP tests (Pest, parallel, PostgreSQL)
         run: php artisan test --parallel

@@ -1,5 +1,7 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Database\Seeders;
 
 use App\Models\User;
@@ -15,6 +17,9 @@ class DatabaseSeeder extends Seeder
      */
     public function run(): void
     {
+        // Reference data first (settings definitions, chart of accounts, notification templates).
+        $this->call(CoreSeeder::class);
+
         // User::factory(10)->create();
 
         User::factory()->create([

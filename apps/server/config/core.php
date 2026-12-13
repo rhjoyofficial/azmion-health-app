@@ -1,0 +1,74 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * Core kit (WP-02) technical config. Business values are SETTINGS (spec/08), never here:
+ * this file holds only keys, infrastructure names and the fallbacks used before the settings table exists.
+ * One section per tool; each tool's owner edits only its own section.
+ */
+
+return [
+
+    // Audit: personal and health values are stored only as HMAC-SHA256 with this key, separate from APP_KEY (RT-11).
+    'audit' => [
+        'hmac_key' => env('AUDIT_HMAC_KEY'),
+        // audit_seals.day is a calendar day in this zone (spec/01 section 7: AuditSealJob 00:10 Dhaka seals the previous day).
+        'seal_timezone' => 'Asia/Dhaka',
+    ],
+
+    // Partitioned tables (monthly, spec/02): core:partitions keeps this many future months ready.
+    'partitions' => [
+        'months_ahead' => 3,
+        // The migration that creates a partitioned table makes every month from here on (no row is older than the product).
+        'first_month' => '2026-12',
+        // table => partition column. Each tool that owns a partitioned table adds its line.
+        'tables' => [
+            'audit_logs' => 'occurred_at',
+            'access_logs' => 'occurred_at',
+            'notifications' => 'created_at',
+        ],
+    ],
+
+    // Lists (ListQuery): ?limit default and hard ceiling, whatever the client asks (spec/05 1.5: 20 and 100).
+    'pagination' => [
+        'default_size' => 20,
+        'max_size' => 100,
+    ],
+
+    // Settings and rule sets: how long a cached read may live. A change replaces the cache token at commit,
+    // so this only bounds the cost of a lost token update (for example a crash right after the commit).
+    'settings' => [
+        'cache_seconds' => 300,
+    ],
+
+    // Idempotency-Key: fallback before the setting api.idempotency_hours exists, and how long a running request
+    // holds its key. The hold must outlast the longest request (web server timeout); after it, a retry may take over.
+    'idempotency' => [
+        'fallback_hours' => 24,
+        'lock_seconds' => 120,
+    ],
+
+    // Sample data (sample:seed / sample:reset): the version written to sample_data_runs.seed_version.
+    // Bump it whenever the seed content changes (WP-05 sets the first real one).
+    'sample' => [
+        'seed_version' => 'none',
+    ],
+
+    // Files: our bucket names (spec/02 files.bucket) mapped to the S3 bucket that holds them.
+    'files' => [
+        'disk' => 's3',
+        'buckets' => [
+            'vault' => env('FILES_BUCKET_VAULT', 'biohealth-vault'),
+            'clinical-docs' => env('FILES_BUCKET_CLINICAL_DOCS', 'biohealth-clinical-docs'),
+            'recordings' => env('FILES_BUCKET_RECORDINGS', 'biohealth-recordings'),
+            'replay-cache' => env('FILES_BUCKET_REPLAY_CACHE', 'biohealth-replay-cache'),
+            'staging' => env('FILES_BUCKET_STAGING', 'biohealth-staging'),
+            'exports' => env('FILES_BUCKET_EXPORTS', 'biohealth-exports'),
+            'public-media' => env('FILES_BUCKET_PUBLIC_MEDIA', 'biohealth-public-media'),
+            'backups' => env('FILES_BUCKET_BACKUPS', 'biohealth-backups'),
+            'health-videos' => env('FILES_BUCKET_HEALTH_VIDEOS', 'biohealth-health-videos'),
+        ],
+    ],
+
+];

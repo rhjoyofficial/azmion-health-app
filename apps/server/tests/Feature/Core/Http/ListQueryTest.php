@@ -1,0 +1,211 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Http\InvalidListQuery;
+use App\Core\Http\ListQuery;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
+use Tests\Fixtures\Core\KitListItem;
+
+/*
+ * 60 rows on only 4 distinct created_at values (two with microseconds) and random v4 ids,
+ * so every page boundary falls inside a run of equal times and id order disagrees with insert order.
+ */
+beforeEach(function (): void {
+    KitListItem::createTable();
+    config()->set('core.pagination.default_size', 20);
+    config()->set('core.pagination.max_size', 100);
+
+    $times = ['2027-01-15 06:00:00+00', '2027-01-15 06:00:00.000001+00', '2027-01-15 06:00:00.5+00', '2027-01-16 00:00:00+00'];
+    $rows = [];
+    foreach (range(0, 59) as $i) {
+        $rows[] = [
+            'id' => (string) Str::uuid(),
+            'status' => $i % 3 === 0 ? 'closed' : 'open',
+            'rank' => $i % 5,
+            'title' => "item {$i}",
+            'created_at' => $times[$i % 4],
+            'updated_at' => $times[$i % 4],
+        ];
+    }
+    DB::table('kit_list_items')->insert($rows);
+
+    $list = fn (Request $request) => ListQuery::from($request)
+        ->filters([
+            'status' => 'status',
+            'title' => fn (Builder $q, string $v) => $q->where('title', $v)->orWhere('title', "{$v} copy"),
+        ])
+        ->sorts('created_at', 'rank');
+    $shape = fn (KitListItem $item) => ['id' => $item->id, 'status' => $item->status];
+
+    Route::get('/api/v1/_kit/items', fn (Request $r) => $list($r)->cursor(KitListItem::query())->through($shape));
+    Route::get('/api/v1/_kit/admin-items', fn (Request $r) => $list($r)->pages(KitListItem::query())->through($shape));
+    Route::get('/api/v1/_kit/open-items', fn (Request $r) => $list($r)->cursor(KitListItem::query()->where('status', 'open'))->through($shape));
+});
+
+/** @return list<string> ids in the order PostgreSQL itself gives for the same sort */
+function kitExpectedOrder(string $orderBy, ?string $status = null): array
+{
+    return DB::table('kit_list_items')
+        ->when($status, fn ($q) => $q->where('status', $status))
+        ->orderByRaw($orderBy)
+        ->pluck('id')
+        ->all();
+}
+
+/** Walks every page through the real HTTP route; returns ids in the order they arrived. */
+function kitWalk(string $query): array
+{
+    $ids = [];
+    $url = "/api/v1/_kit/items?{$query}";
+    for ($pages = 0; $url !== null; $pages++) {
+        expect($pages)->toBeLessThan(100);
+        $json = test()->getJson($url)->assertOk()->json();
+        $ids = [...$ids, ...array_column($json['data'], 'id')];
+        expect($json['meta']['has_more'])->toBe($json['links']['next'] !== null);
+        $url = $json['links']['next'];
+    }
+
+    return $ids;
+}
+
+it('walks every row exactly once, newest first, with ties split by id', function (int $limit): void {
+    $ids = kitWalk("limit={$limit}");
+
+    expect($ids)->toHaveCount(60)
+        ->and(array_unique($ids))->toHaveCount(60)
+        ->and($ids)->toBe(kitExpectedOrder('created_at desc, id desc'));
+})->with([1, 7, 20, 59, 60, 100]);
+
+it('walks every row exactly once in ascending order and on a column full of ties', function (string $sort, string $orderBy): void {
+    $ids = kitWalk("limit=7&sort={$sort}");
+
+    expect($ids)->toBe(kitExpectedOrder($orderBy))
+        ->and(array_unique($ids))->toHaveCount(60);
+})->with([
+    ['created_at', 'created_at asc, id asc'],
+    ['rank', 'rank asc, id asc'],
+    ['-rank', 'rank desc, id desc'],
+]);
+
+it('keeps filters on every page of the walk', function (): void {
+    expect(kitWalk('limit=6&filter[status]=open'))->toBe(kitExpectedOrder('created_at desc, id desc', 'open'));
+});
+
+it('answers in the envelope {data, meta, links}', function (): void {
+    $response = $this->getJson('/api/v1/_kit/items?limit=5')->assertOk();
+
+    $response->assertJsonStructure(['data' => [['id', 'status']], 'meta' => ['limit', 'has_more', 'next_cursor'], 'links' => ['next']])
+        ->assertJsonPath('meta.limit', 5)
+        ->assertJsonPath('meta.has_more', true)
+        ->assertJsonCount(5, 'data');
+    expect($response->json('links.next'))->toContain('cursor='.$response->json('meta.next_cursor'))
+        ->and(array_keys($response->json()))->toBe(['data', 'meta', 'links']);
+});
+
+it('uses the default size and stops at the ceiling instead of failing', function (): void {
+    $this->getJson('/api/v1/_kit/items')->assertJsonPath('meta.limit', 20)->assertJsonCount(20, 'data');
+
+    config()->set('core.pagination.max_size', 25);
+    $this->getJson('/api/v1/_kit/items?limit=500')->assertJsonPath('meta.limit', 25)->assertJsonCount(25, 'data');
+});
+
+it('ends with has_more false and no next link', function (): void {
+    $this->getJson('/api/v1/_kit/items?limit=100')
+        ->assertJsonCount(60, 'data')
+        ->assertJsonPath('meta.has_more', false)
+        ->assertJsonPath('meta.next_cursor', null)
+        ->assertJsonPath('links.next', null);
+});
+
+it('refuses what the list does not offer with a 422 problem', function (string $query, string $field): void {
+    $response = $this->getJson("/api/v1/_kit/items?{$query}");
+
+    $response->assertStatus(422)
+        ->assertHeader('Content-Type', 'application/problem+json')
+        ->assertJsonPath('status', 422)
+        ->assertJsonPath('code', 'invalid_list_query')
+        ->assertJsonPath('instance', '/api/v1/_kit/items')
+        ->assertJsonStructure(['type', 'title', 'status', 'detail', 'instance', 'code', 'errors' => [$field]]);
+})->with([
+    'unknown filter' => ['filter[colour]=red', 'filter.colour'],
+    'filter with a list value' => ['filter[status][]=open', 'filter.status'],
+    'empty filter' => ['filter[status]=', 'filter.status'],
+    'filter not as filter[...]' => ['filter=open', 'filter'],
+    'unknown sort' => ['sort=title', 'sort'],
+    'sort by a hidden column' => ['sort=-id', 'sort'],
+    'double minus' => ['sort=--rank', 'sort'],
+    'limit zero' => ['limit=0', 'limit'],
+    'limit not a number' => ['limit=ten', 'limit'],
+    'negative limit' => ['limit=-5', 'limit'],
+    'cursor garbage' => ['cursor=not-a-cursor', 'cursor'],
+]);
+
+it('collects every unknown filter in one answer', function (): void {
+    $errors = $this->getJson('/api/v1/_kit/items?filter[colour]=red&filter[size]=xl&filter[status]=open')
+        ->assertStatus(422)
+        ->json('errors');
+
+    expect(array_keys($errors))->toBe(['filter.colour', 'filter.size']);
+});
+
+it('refuses a cursor made for another sort', function (): void {
+    $cursor = $this->getJson('/api/v1/_kit/items?limit=3')->json('meta.next_cursor');
+
+    $this->getJson("/api/v1/_kit/items?limit=3&sort=rank&cursor={$cursor}")
+        ->assertStatus(422)
+        ->assertJsonStructure(['errors' => ['cursor']]);
+});
+
+it('keeps an orWhere inside a filter from escaping the base query', function (): void {
+    DB::table('kit_list_items')->insert([
+        'id' => (string) Str::uuid(), 'status' => 'closed', 'rank' => 1, 'title' => 'item 1 copy',
+        'created_at' => '2027-01-01 00:00:00+00', 'updated_at' => '2027-01-01 00:00:00+00',
+    ]);
+
+    $statuses = array_column($this->getJson('/api/v1/_kit/open-items?filter[title]=item 1')->json('data'), 'status');
+
+    expect($statuses)->toBe(['open']);
+});
+
+it('pages admin tables with numbers, a total and stable order', function (): void {
+    $first = $this->getJson('/api/v1/_kit/admin-items?limit=25')->assertOk();
+
+    $first->assertJsonPath('meta', ['page' => 1, 'limit' => 25, 'total' => 60, 'last_page' => 3])
+        ->assertJsonPath('links.prev', null)
+        ->assertJsonCount(25, 'data');
+    expect($first->json('links.next'))->toContain('page=2')
+        ->and($first->json('links.last'))->toContain('page=3');
+
+    $ids = [];
+    foreach ([1, 2, 3] as $page) {
+        $ids = [...$ids, ...array_column($this->getJson("/api/v1/_kit/admin-items?limit=25&page={$page}")->json('data'), 'id')];
+    }
+    expect($ids)->toBe(kitExpectedOrder('created_at desc, id desc'));
+
+    $this->getJson('/api/v1/_kit/admin-items?limit=25&page=3')->assertJsonCount(10, 'data')->assertJsonPath('links.next', null);
+    $this->getJson('/api/v1/_kit/admin-items?page=0')->assertStatus(422)->assertJsonStructure(['errors' => ['page']]);
+});
+
+it('counts the filtered rows in page mode', function (): void {
+    $this->getJson('/api/v1/_kit/admin-items?filter[status]=closed&limit=50')
+        ->assertJsonPath('meta.total', 20)
+        ->assertJsonPath('meta.last_page', 1);
+});
+
+it('lets an endpoint refuse a filter value in the same 422 shape', function (): void {
+    Route::get('/api/v1/_kit/strict-items', fn (Request $r) => ListQuery::from($r)
+        ->filters(['status' => function (Builder $q, string $v): void {
+            in_array($v, ['open', 'closed'], true) || throw InvalidListQuery::filter('status', 'Use open or closed.');
+            $q->where('status', $v);
+        }])
+        ->cursor(KitListItem::query()));
+
+    $errors = $this->getJson('/api/v1/_kit/strict-items?filter[status]=lost')->assertStatus(422)->json('errors');
+
+    expect($errors)->toBe(['filter.status' => ['Use open or closed.']]);
+});

@@ -1,0 +1,124 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Audit\AuditLogger;
+use App\Core\Database\Partitions;
+use App\Core\Time\TestClock;
+use Carbon\CarbonImmutable;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Tests\Unit\Core\Audit\Fixtures\PlainSubject;
+
+/*
+ * Monthly partitions (spec/02, F7). The test clock sits in 2031, far past the months the migration made,
+ * so every partition asserted here is made by the tool under test.
+ */
+
+it('creates this month and the months ahead for every configured table, once', function (): void {
+    TestClock::install('2031-05-20 10:00:00');
+    $partitions = app(Partitions::class);
+
+    $created = $partitions->ensureAll(3);
+
+    foreach (['audit_logs', 'access_logs'] as $table) {
+        foreach (['2031_05', '2031_06', '2031_07', '2031_08'] as $month) {
+            expect($created)->toContain("{$table}_{$month}");
+        }
+        expect($created)->not->toContain("{$table}_2031_09")->not->toContain("{$table}_2031_04");
+    }
+    expect($partitions->ensureAll(3))->toBe([]);
+});
+
+it('runs as core:partitions and says what it made', function (): void {
+    TestClock::install('2031-05-20 10:00:00');
+
+    $this->artisan('core:partitions', ['--months' => 1])
+        ->expectsOutputToContain('Created audit_logs_2031_05')
+        ->expectsOutputToContain('Created access_logs_2031_06')
+        ->assertSuccessful();
+    $this->artisan('core:partitions', ['--months' => 1])
+        ->expectsOutputToContain('All partitions already exist.')
+        ->assertSuccessful();
+});
+
+it('bounds each month in UTC and puts a row on either side of midnight in its own month', function (): void {
+    $clock = TestClock::install('2027-01-31 23:59:59.999');
+    app(Partitions::class)->ensure('audit_logs', CarbonImmutable::parse('2027-01-01'), CarbonImmutable::parse('2027-02-01'));
+
+    app(AuditLogger::class)->audit('booking.created', PlainSubject::fixture(), [], ['status' => 'held']);
+    $clock->set('2027-02-01 00:00:00');
+    app(AuditLogger::class)->audit('booking.created', PlainSubject::fixture(), [], ['status' => 'held']);
+
+    $rows = DB::select("SELECT to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.MS') AS at, tableoid::regclass::text AS part FROM audit_logs ORDER BY occurred_at");
+    expect(array_map(fn ($r) => [$r->at, $r->part], $rows))->toBe([
+        ['2027-01-31 23:59:59.999', 'audit_logs_2027_01'],
+        ['2027-02-01 00:00:00.000', 'audit_logs_2027_02'],
+    ]);
+});
+
+it('has no default partition, so a row for a month without one is refused loudly', function (): void {
+    TestClock::install('2040-01-15 06:00:00');
+
+    expect(fn () => DB::transaction(fn () => app(AuditLogger::class)->audit('booking.created', PlainSubject::fixture(), [], ['status' => 'held'])))
+        ->toThrow(QueryException::class, 'no partition of relation "audit_logs" found for row');
+
+    $defaults = DB::selectOne("SELECT count(*) AS n FROM pg_partitioned_table p JOIN pg_class c ON c.oid = p.partrelid WHERE c.relname IN ('audit_logs', 'access_logs') AND p.partdefid <> 0");
+    expect($defaults->n)->toBe(0);
+});
+
+it('gives a new partition the indexes and the append-only trigger of its table', function (): void {
+    app(Partitions::class)->ensure('audit_logs', CarbonImmutable::parse('2031-05-01'), CarbonImmutable::parse('2031-05-01'));
+
+    $triggers = DB::table('pg_trigger')->whereRaw("tgrelid = 'audit_logs_2031_05'::regclass")->pluck('tgname')->all();
+    $indexes = DB::table('pg_indexes')->where('tablename', 'audit_logs_2031_05')->pluck('indexdef')->implode("\n");
+
+    expect($triggers)->toContain('audit_logs_append_only')
+        ->and($indexes)->toContain('USING brin (occurred_at)')
+        ->and($indexes)->toContain('(subject_type, subject_id, occurred_at DESC)')
+        ->and($indexes)->toContain('(actor_user_id, occurred_at DESC)');
+});
+
+it('gives every new partition its own TRUNCATE refusal (statement triggers are not cloned)', function (string $table): void {
+    app(Partitions::class)->ensure($table, CarbonImmutable::parse('2031-05-01'), CarbonImmutable::parse('2031-05-01'));
+
+    expect(fn () => DB::transaction(fn () => DB::statement("TRUNCATE {$table}_2031_05")))
+        ->toThrow(QueryException::class, "table {$table}_2031_05: TRUNCATE refused");
+})->with(['audit_logs', 'access_logs', 'notifications']);
+
+it('leaves no partition of any partitioned table without its TRUNCATE refusal', function (): void {
+    TestClock::install('2031-05-20 10:00:00');
+    app(Partitions::class)->ensureAll(1);
+
+    $unguarded = DB::select(<<<'SQL'
+        SELECT c.relname AS name
+        FROM pg_inherits i
+        JOIN pg_class c ON c.oid = i.inhrelid
+        JOIN pg_class parent ON parent.oid = i.inhparent
+        JOIN pg_partitioned_table p ON p.partrelid = parent.oid
+        WHERE NOT EXISTS (
+            SELECT 1 FROM pg_trigger t
+            WHERE t.tgrelid = c.oid AND NOT t.tgisinternal
+              AND (t.tgtype & 32) <> 0
+              AND t.tgfoid = 'core_refuse_change'::regproc
+        )
+        ORDER BY 1
+        SQL);
+
+    expect(DB::scalar('SELECT count(*) FROM pg_inherits'))->toBeGreaterThan(10)
+        ->and(array_column($unguarded, 'name'))->toBe([]);
+});
+
+it('refuses a table that is not partitioned, a bad name and a backwards range', function (string $table, string $from, string $to, string $message): void {
+    expect(fn () => app(Partitions::class)->ensure($table, CarbonImmutable::parse($from), CarbonImmutable::parse($to)))
+        ->toThrow(InvalidArgumentException::class, $message);
+})->with([
+    'plain table' => ['users', '2031-05-01', '2031-05-01', 'not a partitioned table'],
+    'injection' => ['audit_logs"; DROP TABLE users; --', '2031-05-01', '2031-05-01', 'not a valid table name'],
+    'backwards' => ['audit_logs', '2031-06-01', '2031-05-01', 'ends before it starts'],
+]);
+
+it('names a partition after its table and UTC month', function (): void {
+    expect(Partitions::nameFor('audit_logs', CarbonImmutable::parse('2027-02-01 03:00:00', 'Asia/Dhaka')))
+        ->toBe('audit_logs_2027_01');
+});
