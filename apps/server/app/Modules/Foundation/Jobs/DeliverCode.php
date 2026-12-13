@@ -1,0 +1,155 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Foundation\Jobs;
+
+use App\Core\Crypto\BlindIndex;
+use App\Core\Database\Casts\Bytea;
+use App\Core\Notify\Sms\SmsSender;
+use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
+use App\Core\Ui\BrandTheme;
+use App\Models\User;
+use App\Modules\Foundation\Models\AuthEvent;
+use App\Modules\Foundation\Models\OtpCode;
+use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\CodePurpose;
+use App\Modules\Foundation\Support\OtpHasher;
+use Illuminate\Contracts\Queue\ShouldBeEncrypted;
+use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Foundation\Queue\Queueable;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+/**
+ * SendOtpJob of spec/01 section 7 (3 tries, backoff 5, 30, 60 s; `default` queue). Queued by RequestCode on every
+ * request; HERE the account is looked up and the code is written only when the plan says so (decisions 6, 7, R1, R3):
+ *
+ * | asked (per surface)        | code written when                                          | stored purpose       |
+ * | patient sign-in / sign-up  | always (sign-up is open; a locked or closed account too)   | sign_in if a patient account holds the number, else sign_up |
+ * | staff sign-in              | an ACTIVE account of the surface's kinds holds the number  | staff_sign_in        |
+ * | new_device                 | an active account of the surface's kinds                   | new_device           |
+ * | pin_reset                  | patient side and an active patient account; never on staff surfaces (R1) | pin_reset |
+ * | phone_change_old           | the signed-in active account holds this number             | phone_change_old     |
+ * | phone_change_new           | the signed-in account is active (the number is the new one) | phone_change_new    |
+ *
+ * Writing a code voids the older live codes of the same phone and purpose family (`code_voided` event, R26), in one
+ * transaction with the new row; then the text "Your Dorodi code is ..." goes to the SmsSender. Encrypted on the queue:
+ * the payload holds the full phone number.
+ */
+final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
+{
+    use Queueable;
+
+    public int $tries = 3;
+
+    /** @var list<int> */
+    public array $backoff = [5, 30, 60];
+
+    private const array TEXT = [
+        'en' => 'Your {brand} code is {code}. It works for {m} minutes. Never share it.',
+        'bn' => 'আপনার {brand} কোড {code}। এটি {m} মিনিট কাজ করবে। কাউকে জানাবেন না।',
+    ];
+
+    public function __construct(
+        public readonly string $phone,
+        public readonly CodePurpose $purpose,
+        public readonly Surface $surface,
+        public readonly string $locale,
+        public readonly ?string $userId,
+    ) {
+        $this->onQueue('default');
+    }
+
+    public function handle(OtpHasher $hasher, SmsSender $sms, SettingsService $settings, Clock $clock): void
+    {
+        $phoneHash = BlindIndex::of(BlindIndex::PHONE, $this->phone);
+        [$stored, $accountId] = $this->decide($phoneHash);
+        if ($stored === null) {
+            return;
+        }
+
+        $minutes = $settings->int('otp.valid_minutes');
+        $code = $hasher->generate();
+
+        DB::transaction(function () use ($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, $code): void {
+            $now = $clock->now();
+            $at = $now->format('Y-m-d H:i:s.uP');
+            $family = $this->purpose->storedValues();
+            $marks = implode(', ', array_fill(0, count($family), '?'));
+
+            $voided = DB::select("UPDATE otp_codes SET consumed_at = ?, updated_at = ?
+                WHERE phone_hash = ? AND purpose IN ({$marks}) AND consumed_at IS NULL AND expires_at > ?
+                RETURNING id", [$at, $at, Bytea::literal($phoneHash), ...$family, $at]);
+            foreach ($voided as $_) {
+                AuthEvent::query()->create([
+                    'user_id' => $accountId,
+                    'phone_hash' => $phoneHash,
+                    'event' => 'code_voided',
+                    'factor' => 'code',
+                    'occurred_at' => $now,
+                    'created_at' => $now,
+                ]);
+            }
+
+            $id = (string) Str::uuid7();
+            OtpCode::query()->create([
+                'id' => $id,
+                'phone_hash' => $phoneHash,
+                'purpose' => $stored->value,
+                'code_hash' => $hasher->hash($id, $code),
+                'attempts' => 0,
+                'expires_at' => $now->addMinutes($minutes),
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        });
+
+        $sms->send($this->phone, $this->text($code, $minutes), 'otp.'.$stored->value);
+    }
+
+    /** @return array{0: ?CodePurpose, 1: ?string} the purpose to store (null = write nothing) and the account it names */
+    private function decide(string $phoneHash): array
+    {
+        $accounts = User::query()
+            ->where('phone_hash', Bytea::literal($phoneHash))
+            ->whereIn('account_kind', $this->surface->accountKinds())
+            ->get(['id', 'status']);
+        $active = $accounts->firstWhere('status', 'active');
+
+        return match ($this->purpose) {
+            CodePurpose::SignIn => [$accounts->isEmpty() ? CodePurpose::SignUp : CodePurpose::SignIn, $accounts->first()?->id],
+            CodePurpose::StaffSignIn, CodePurpose::NewDevice => [$active === null ? null : $this->purpose, $active?->id],
+            CodePurpose::PinReset => [$this->surface->isPatientSide() && $active !== null ? CodePurpose::PinReset : null, $active?->id],
+            CodePurpose::PhoneChangeOld => $this->phoneMoveOld($phoneHash),
+            CodePurpose::PhoneChangeNew => [$this->signedInActive() === null ? null : CodePurpose::PhoneChangeNew, $this->userId],
+            default => [null, null],
+        };
+    }
+
+    /** @return array{0: ?CodePurpose, 1: ?string} */
+    private function phoneMoveOld(string $phoneHash): array
+    {
+        $user = $this->signedInActive();
+        $holds = $user !== null && is_string($user->phone_hash) && hash_equals($user->phone_hash, $phoneHash)
+            && in_array($user->account_kind, $this->surface->accountKinds(), true);
+
+        return [$holds ? CodePurpose::PhoneChangeOld : null, $user?->id];
+    }
+
+    private function signedInActive(): ?User
+    {
+        $user = $this->userId === null ? null : User::query()->find($this->userId);
+
+        return $user instanceof User && $user->status === 'active' ? $user : null;
+    }
+
+    private function text(string $code, int $minutes): string
+    {
+        $brand = BrandTheme::for(Request::create('/'))->name($this->locale);
+
+        return strtr(self::TEXT[$this->locale] ?? self::TEXT['bn'], ['{brand}' => $brand, '{code}' => $code, '{m}' => (string) $minutes]);
+    }
+}
