@@ -1,0 +1,13 @@
+{
+    "about": "Owner decision 13 Dec 2026 (plan-WP-06 departure 24): Figma pairs that fail WCAG AA use the proposed passing values here until Figma carries them. The third (warning/700, departure 27) came from the browser axe run of the verifier round 1. build-tokens.mjs applies this on top of figma-tokens.json; the token test fails once Figma matches (then delete the entry).",
+    "color": {
+        "ink/500": "#636D82",
+        "danger/400": "#E5484D",
+        "warning/700": "#A64C08"
+    },
+    "theme": {
+        "border/danger": {
+            "Night": "danger/400"
+        }
+    }
+}

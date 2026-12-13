@@ -1,0 +1,195 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Testing\TestResponse;
+use Inertia\Inertia;
+
+// Until WP-05 seeds the setting definitions, the brand and the preferences use built-in defaults.
+// A test that needs a stored value inserts the definition with that value as its default.
+function uiPropsDefine(string $key, string $type, mixed $default): void
+{
+    DB::table('setting_definitions')->insert([
+        'key' => $key, 'group' => explode('.', $key)[0], 'type' => $type,
+        'default_value' => json_encode($default, JSON_THROW_ON_ERROR),
+        'scope_types' => '{global}', 'edit_permission' => 'settings.edit', 'takes_effect' => 'now',
+        'is_sensitive' => false, 'description_en' => 'WP-06 test',
+    ]);
+}
+
+/** @return array<string, mixed> */
+function uiPropsOf(TestResponse $response): array
+{
+    $page = $response->viewData('page');
+
+    return $page['props'];
+}
+
+beforeEach(function (): void {
+    Route::middleware('web')->get('/_ui-test/admin', fn () => Inertia::render('welcome'))->defaults('surface', 'admin');
+});
+
+it('shares exactly the allow-listed keys and nothing else', function (): void {
+    $props = uiPropsOf($this->get('/')->assertOk());
+
+    expect(array_keys($props))->toEqualCanonicalizing(['errors', 'name', 'sidebarOpen', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar'])
+        ->and(array_keys($props['prefs']))->toEqualCanonicalizing(['locale', 'locales', 'digits', 'number_grouping', 'large_text', 'low_data', 'theme'])
+        ->and(array_keys($props['brand']))->toEqualCanonicalizing(['name_en', 'name_bn', 'name', 'logo_url', 'css_vars', 'version']);
+});
+
+it('shares only five user columns: no phone, PIN, password hash or two-factor secret', function (): void {
+    $user = User::factory()->withPhone('+8801712345678')->create();
+
+    $props = uiPropsOf($this->actingAs($user)->get('/')->assertOk());
+
+    expect(array_keys($props['auth']))->toEqualCanonicalizing(['user', 'permissions'])
+        ->and(array_keys($props['auth']['user']))->toEqualCanonicalizing(['id', 'name', 'email', 'email_verified_at', 'account_kind'])
+        ->and($props['auth']['user']['id'])->toBe($user->id)
+        ->and($props['auth']['permissions'])->toBe([]);
+});
+
+it('shares a null user for a guest', function (): void {
+    expect(uiPropsOf($this->get('/'))['auth'])->toBe(['user' => null, 'permissions' => []]);
+});
+
+it('uses the brand defaults while no setting definition exists (before WP-05)', function (): void {
+    $brand = uiPropsOf($this->get('/'))['brand'];
+
+    expect($brand['name_en'])->toBe('Dorodi')
+        ->and($brand['name_bn'])->toBe('দরদী')
+        ->and($brand['name'])->toBe('দরদী')
+        ->and($brand['logo_url'])->toBe('/brand/dorodi-mark-full-colour.svg')
+        ->and($brand['css_vars']['--dorodi-primary-600'])->toBe('#0E7C74')
+        ->and($brand['version'])->toBeString();
+});
+
+it('names the brand in the language of the page', function (): void {
+    expect(uiPropsOf($this->get('/'))['name'])->toBe('দরদী')
+        ->and(uiPropsOf($this->withUnencryptedCookie('locale', 'en')->get('/'))['brand']['name'])->toBe('Dorodi')
+        ->and(uiPropsOf($this->withUnencryptedCookie('locale', 'en')->get('/'))['name'])->toBe('Dorodi');
+});
+
+it('shows the English name on Bangla pages when the admin cleared the Bangla name', function (): void {
+    uiPropsDefine('brand.name_bn', 'text', '');
+
+    expect(uiPropsOf($this->get('/'))['brand']['name'])->toBe('Dorodi');
+});
+
+it('falls back per key on a wrong type or a file id it cannot turn into a link (R13)', function (): void {
+    uiPropsDefine('brand.name_en', 'text', 42);
+    uiPropsDefine('brand.logo_file', 'file', '0193b6f2-7c1a-7000-8000-000000000001');
+
+    $brand = uiPropsOf($this->withUnencryptedCookie('locale', 'en')->get('/'))['brand'];
+
+    expect($brand['name_en'])->toBe('Dorodi')
+        ->and($brand['logo_url'])->toBe('/brand/dorodi-mark-full-colour.svg');
+});
+
+it('treats a null logo as the bundled mark', function (): void {
+    uiPropsDefine('brand.logo_file', 'file', null);
+
+    expect(uiPropsOf($this->get('/'))['brand']['logo_url'])->toBe('/brand/dorodi-mark-full-colour.svg');
+});
+
+it('carries an admin primary colour and its derived scale into brand.css_vars', function (): void {
+    uiPropsDefine('brand.colour_tokens', 'json', ['primary' => '#6B3FA0']);
+
+    $vars = uiPropsOf($this->get('/'))['brand']['css_vars'];
+
+    expect($vars['--dorodi-primary-600'])->toBe('#6B3FA0')
+        ->and($vars['--dorodi-primary-50'])->not->toBe('#E7F5F3')
+        ->and($vars['--dorodi-primary-700'])->not->toBe('#0A5F59');
+});
+
+it('falls back to the design value for an invalid colour and drops an unknown token name', function (): void {
+    uiPropsDefine('brand.colour_tokens', 'json', ['primary' => 'purple', 'glow' => '#123456']);
+
+    $vars = uiPropsOf($this->get('/'))['brand']['css_vars'];
+
+    expect($vars['--dorodi-primary-600'])->toBe('#0E7C74')
+        ->and(json_encode($vars))->not->toContain('123456');
+});
+
+it('falls back as a pair when an admin pair fails contrast', function (): void {
+    uiPropsDefine('brand.colour_tokens', 'json', ['text' => '#BBBBBB', 'surface' => '#FFFFFF', 'danger' => '#B00020']);
+
+    $vars = uiPropsOf($this->get('/'))['brand']['css_vars'];
+
+    expect($vars['--text-primary'])->toBe('#0F1B2A')
+        ->and($vars['--surface-card'])->toBe('#FFFFFF')
+        ->and($vars['--dorodi-danger-600'])->toBe('#B00020');
+});
+
+it('gives a staff user with column defaults English on an admin page (user columns ignored until WP-08, R1)', function (): void {
+    $staff = User::factory()->kind('staff')->create();
+    expect($staff->fresh()->locale)->toBe('bn');
+
+    expect(uiPropsOf($this->actingAs($staff)->get('/_ui-test/admin'))['prefs']['locale'])->toBe('en');
+});
+
+it('reads digits, low data and large text from the settings (R1)', function (): void {
+    uiPropsDefine('lang.digits', 'enum', 'bangla');
+    uiPropsDefine('low_data.default_on', 'bool', true);
+    uiPropsDefine('ui.large_text_default', 'bool', true);
+    uiPropsDefine('lang.number_grouping', 'enum', 'international');
+
+    $prefs = uiPropsOf($this->get('/'))['prefs'];
+
+    expect($prefs['digits'])->toBe('bangla')
+        ->and($prefs['low_data'])->toBeTrue()
+        ->and($prefs['large_text'])->toBeTrue()
+        ->and($prefs['number_grouping'])->toBe('international');
+});
+
+it('defaults to latin digits, lakh grouping, light theme, no large text and no low data', function (): void {
+    $prefs = uiPropsOf($this->get('/'))['prefs'];
+
+    expect($prefs)->toMatchArray([
+        'locale' => 'bn', 'locales' => ['bn', 'en'], 'digits' => 'latin', 'number_grouping' => 'lakh',
+        'large_text' => false, 'low_data' => false, 'theme' => 'light',
+    ]);
+});
+
+it('lets the large text, low data and theme cookies win over the defaults, allow-listed (R23)', function (): void {
+    $prefs = uiPropsOf($this->withUnencryptedCookies([
+        'dorodi_large_text' => '1', 'dorodi_low_data' => '1', 'appearance' => 'dark',
+    ])->get('/'))['prefs'];
+
+    expect($prefs['large_text'])->toBeTrue()->and($prefs['low_data'])->toBeTrue()->and($prefs['theme'])->toBe('dark');
+
+    $odd = uiPropsOf($this->withUnencryptedCookies([
+        'dorodi_large_text' => 'yes', 'appearance' => "dark';alert(1)//",
+    ])->get('/'))['prefs'];
+
+    expect($odd['large_text'])->toBeFalse()->and($odd['theme'])->toBe('light');
+});
+
+it('shares the sidebar state from the dorodi_sidebar cookie, allow-listed', function (): void {
+    expect(uiPropsOf($this->get('/')))->toMatchArray(['sidebar' => 'expanded', 'sidebarOpen' => true])
+        ->and(uiPropsOf($this->withUnencryptedCookie('dorodi_sidebar', 'rail')->get('/')))->toMatchArray(['sidebar' => 'rail', 'sidebarOpen' => false])
+        ->and(uiPropsOf($this->withUnencryptedCookie('dorodi_sidebar', '<b>')->get('/')))->toMatchArray(['sidebar' => 'expanded', 'sidebarOpen' => true]);
+});
+
+it('shares sample mode: on by default, off when the setting says so', function (): void {
+    expect(uiPropsOf($this->get('/'))['sampleMode'])->toBeTrue();
+
+    uiPropsDefine('system.sample_mode', 'bool', false);
+
+    expect(uiPropsOf($this->get('/'))['sampleMode'])->toBeFalse();
+});
+
+it('keeps flash on the page object, not in the shared props (Inertia 3, R2)', function (): void {
+    Route::middleware('web')->get('/_ui-test/flash', function () {
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved']);
+
+        return Inertia::render('welcome');
+    });
+
+    $page = $this->get('/_ui-test/flash')->viewData('page');
+
+    expect($page['props'])->not->toHaveKey('flash')
+        ->and($page['flash'])->toBe(['toast' => ['type' => 'success', 'message' => 'Saved']]);
+});

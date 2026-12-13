@@ -117,3 +117,25 @@ jobs:
 
       - name: TypeScript types
         run: pnpm types:check
+
+      - name: JS tests (Vite+)
+        run: pnpm test
+
+      # R16: the Chromium build of the locked Playwright version, cached across runs.
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('apps/server/pnpm-lock.yaml') }}
+
+      - name: Install Playwright Chromium
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: Playwright system libraries (cache hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm exec playwright install-deps chromium
+
+      - name: JS browser tests (Vite+, Chromium)
+        run: pnpm test:browser

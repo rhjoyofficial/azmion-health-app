@@ -8,6 +8,7 @@ use Closure;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
 use LogicException;
 
 /**
@@ -32,6 +33,8 @@ final class ListQuery
     private array $sorts = [];
 
     private string $defaultSort = '-created_at';
+
+    private ?int $defaultLimit = null;
 
     private function __construct(private readonly Request $request) {}
 
@@ -58,6 +61,22 @@ final class ListQuery
     {
         $copy = clone $this;
         $copy->sorts = array_values($columns);
+
+        return $copy;
+    }
+
+    /**
+     * The page size when the URL has no ?limit, for example `low_data.page_size` when the user
+     * chose low data (plan-WP-06 R6 e). Still capped at core.pagination.max_size.
+     */
+    public function defaultLimit(int $limit): self
+    {
+        if ($limit < 1) {
+            throw new InvalidArgumentException('A default page size must be at least 1.');
+        }
+
+        $copy = clone $this;
+        $copy->defaultLimit = $limit;
 
         return $copy;
     }
@@ -204,7 +223,7 @@ final class ListQuery
     private function readLimit(): int
     {
         $max = (int) config('core.pagination.max_size');
-        $limit = $this->readPositiveInt('limit', (int) config('core.pagination.default_size'));
+        $limit = $this->readPositiveInt('limit', $this->defaultLimit ?? (int) config('core.pagination.default_size'));
 
         // A bigger ask is not an error: the list just stops at the ceiling (meta.limit tells the client).
         return min($limit, $max);
