@@ -24,6 +24,9 @@ x-server: &server
 services:
   postgres:
     image: postgres:18.7
+    # 147 tables + 600 indexes after WP-04: `migrate:fresh` drops them all in one transaction, one lock each.
+    # 12 parallel test processes at the default 64 x 100 lock slots ran out ("out of shared memory", 13 Dec).
+    command: ["postgres", "-c", "max_locks_per_transaction=256"]
     environment:
       POSTGRES_USER: ${DB_USERNAME:-biohealth}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?run scripts/setup-local.ps1 first}
