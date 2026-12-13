@@ -289,6 +289,14 @@ Group B admin and AI (reviewed and committed by the lead, step 4):
 20. **`daily_metrics.value` is a signed bigint** (decision 16: a metric, not money). Accepted.
 21. **Extra named CHECKs** listed in the 001400 and 001500 headers (each tested in `AdminSchemaTest` / `AISchemaTest`). Accepted: each only refuses values the spec calls invalid.
 
+Group A doctor portal (reviewed and committed by the lead, step 4):
+22. **`refunds_id_cause_ref_unique` is added in 001310** (the target of `booking_interventions (refund_id, id)`; a wallet credit names the refund made for this intervention). Accepted (decision 5 pattern).
+23. **Insert guards refuse only the known-wrong statuses**; an unknown or NULL status falls through to the CHECK, so the error names the real rule. Accepted.
+24. **`booking_interventions` is never deleted or truncated; settlement, the money links, `new_booking_id`, `notification_id` and `decided_at` are set once; booking, doctor, action, reason, new doctor, new slot, fees and support task never change; a settled dearer pass needs `accepted`; the decision CHECK refuses NULL.** Stronger than decision 11, accepted (retention gets its own path later).
+25. **`doctor_chats` status machine (RT-47):** born `awaiting_payment` with a fee, `waiting` without; `awaiting_payment` leaves only to `waiting` (checkout paid or free) or `expired`; `closed` and `expired` are final; person, origin, consult, fee and checkout never change. Accepted.
+26. **`consult_notes` are born unsigned** (signing is an UPDATE), so the signer rule and the signed-row freeze always meet a real signing step. Accepted.
+27. **Extra CHECKs:** `use_count >= 0`; favourite timing gets the `prescription_items` rules; dose marks shaped "1-0-1" with half steps (CR-14); a chat message has a body or a file; assigned / answered chats need the doctor and their times. Accepted.
+
 ### Carried to later plans
 
 Known now, by design: `dues.max_open_taka` checked in the pass Action under a person row lock (WP-13); coupon and invite device rules (RT-49, WP-14); finance corrections on the token book must create a new lot or be refused (lots only shrink; WP-14 / WP-24); confirm-dialog warnings of spec/08 checks 9 and 13 (WP-09); the "not read yet" settings list must be empty by WP-26 (`checkouts.tokens_spent` is now tied to its redeem entry by the database, R1, no longer carried); no SMS, push or email may ever go to an `is_sample` user, with a test, in WP-07 and WP-15 (R15: the sample phones use the real 013 prefix because Bangladesh has no reserved test range); FIFO order of a redeem across lots is the WP-14 Action's job (the database proves amounts and causes, not the order); each feature WP adds its own `SampleData` class (decision 22). Found in this build: (filled during the build).

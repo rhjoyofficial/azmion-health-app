@@ -1,0 +1,43 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\DoctorPortal\Models;
+
+use App\Core\Database\ModuleRecord;
+use Database\Factories\DoctorPortal\BookingInterventionFactory;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+
+/**
+ * A doctor's emergency cancel, pass or reschedule of a booking (spec/02 booking_interventions, FR-DPT-09, CR-08).
+ * A pass to a dearer doctor waits for the patient's decision (pending -> accepted, declined or lapsed, final after
+ * that); a cheaper one credits the wallet through a refund that names this row as its cause. The doctor is the
+ * booking's doctor when the row is written. Every reference points at another module: uuid attributes.
+ * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ */
+#[UseFactory(BookingInterventionFactory::class)]
+final class BookingIntervention extends Model
+{
+    /** @use HasFactory<BookingInterventionFactory> */
+    use HasFactory, ModuleRecord;
+
+    protected $table = 'booking_interventions';
+
+    protected $guarded = [];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'old_fee_taka' => 'integer',
+            'new_fee_taka' => 'integer',
+            'fee_difference_taka' => 'integer',
+            'decision_due_at' => 'immutable_datetime',
+            'decided_at' => 'immutable_datetime',
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
+        ];
+    }
+}
