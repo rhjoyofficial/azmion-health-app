@@ -104,7 +104,9 @@
     --color-surface-primary-hover: var(--surface-primary-hover);
     --color-surface-primary-pressed: var(--surface-primary-pressed);
     --color-surface-primary-subtle-hover: var(--surface-primary-subtle-hover);
-    --color-surface-primary-subtle-pressed: var(--surface-primary-subtle-pressed);
+    --color-surface-primary-subtle-pressed: var(
+        --surface-primary-subtle-pressed
+    );
     --color-surface-danger-hover: var(--surface-danger-hover);
     --color-surface-danger-pressed: var(--surface-danger-pressed);
     --color-surface-danger-subtle-hover: var(--surface-danger-subtle-hover);
