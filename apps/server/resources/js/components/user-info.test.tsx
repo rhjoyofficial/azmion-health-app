@@ -30,6 +30,17 @@ function footerFor(user: User, locale: 'bn' | 'en' = 'en') {
     );
 }
 
+/** The footer button (the starter kit marks it with data-test, not data-testid). */
+function sidebarButton(): HTMLElement {
+    const button = document.querySelector<HTMLElement>(
+        '[data-test="sidebar-menu-button"]',
+    );
+
+    expect(button).not.toBeNull();
+
+    return button!;
+}
+
 /** The avatar circle: never empty, never digits (a phone number must not leak into it). */
 function expectPlaceholderAvatar(scope: HTMLElement) {
     const avatar = scope.querySelector<HTMLElement>(
@@ -53,7 +64,7 @@ describe('a user with no name and no email', () => {
         ({ locale, placeholder }) => {
             footerFor(phoneOnly, locale);
 
-            const button = screen.getByTestId('sidebar-menu-button');
+            const button = sidebarButton();
             expect(within(button).getByText(placeholder)).toBeInTheDocument();
             expectPlaceholderAvatar(button);
             expect(button.textContent ?? '').not.toContain('null');
@@ -63,7 +74,7 @@ describe('a user with no name and no email', () => {
     it('renders the user menu with the placeholder and no empty email line', async () => {
         footerFor(phoneOnly);
 
-        await userEvent.click(screen.getByTestId('sidebar-menu-button'));
+        await userEvent.click(sidebarButton());
 
         const menu = await screen.findByRole('menu');
         expect(within(menu).getByText('Your account')).toBeInTheDocument();
@@ -77,7 +88,7 @@ describe('a user with an email but no name', () => {
     it('shows the email as the name and takes the initial from it', () => {
         footerFor({ ...phoneOnly, email: 'rahima@example.com' });
 
-        const button = screen.getByTestId('sidebar-menu-button');
+        const button = sidebarButton();
         expect(
             within(button).getByText('rahima@example.com'),
         ).toBeInTheDocument();
