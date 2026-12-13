@@ -1182,3 +1182,47 @@ describe('round 1 follow-up (security review): a free checkout is final', functi
         schemaRefuses(fn () => $checkout->refresh()->update(['subtotal_taka' => 500, 'total_taka' => 500]), 'is free');
     });
 });
+
+describe('verifier round 2 (WP-04)', function (): void {
+    it('refunds a duplicate late payment AND the patient\'s own refund: the late refund draws on its own payment (HIGH 1)', function (): void {
+        $checkout = paymentsPaidCheckout();
+        $original = Payment::query()->where('checkout_id', $checkout->id)->value('id');
+        $late = Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 500, 'late_after_hold' => true]);
+        Refund::factory()->walkedTo('succeeded')->create(['checkout_id' => $checkout->id, 'payment_id' => $late->id,
+            'amount_taka' => 500, 'cash_taka' => 500, 'completed_at' => now()]);
+
+        schemaAccepts(fn () => Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => $original, 'amount_taka' => 500, 'cash_taka' => 500]));
+        schemaRefuses(fn () => Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => $original, 'amount_taka' => 1, 'cash_taka' => 1]), 'more than the 500 taka paid');
+    });
+
+    it('refuses a refund on a late payment that is not all cash back to it (no side door around both caps)', function (): void {
+        $checkout = paymentsPaidCheckout(['wallet_used_taka' => 100, 'total_taka' => 400, 'subtotal_taka' => 500]);
+        $late = Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 400, 'late_after_hold' => true]);
+
+        schemaRefuses(fn () => Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => $late->id,
+            'amount_taka' => 100, 'cash_taka' => 0, 'wallet_taka' => 100, 'destination' => 'wallet']), 'all cash back to that payment');
+    });
+
+    it('freezes every column of a free checkout (LOW 1)', function (): void {
+        $checkout = Checkout::factory()->create(['subtotal_taka' => 0, 'total_taka' => 0]);
+        paymentsAcceptsAtCommit(fn () => $checkout->refresh()->update(['status' => 'free']));
+
+        schemaRefuses(fn () => $checkout->refresh()->update(['money_model' => 'pass_through']), 'is free');
+        schemaRefuses(fn () => $checkout->refresh()->update(['payer_user_id' => User::factory()->create()->id]), 'is free');
+    });
+
+    it('never creates a payment already refunded (LOW 2)', function (string $status): void {
+        schemaRefuses(fn () => Payment::factory()->create(['status' => $status, 'paid_at' => now()]), "a payment is created {$status}");
+    })->with(['partially_refunded', 'refunded']);
+
+    it('refuses TRUNCATE of the payout tables (LOW 4)', function (string $table): void {
+        schemaRefuses(fn () => DB::statement("TRUNCATE {$table} CASCADE"), 'TRUNCATE refused');
+    })->with(['withdrawal_requests', 'payout_runs', 'payout_items', 'settlement_rows', 'settlement_imports']);
+
+    it('keeps a payment while a settlement row points at it (RESTRICT, LOW 5)', function (): void {
+        $pending = Payment::factory()->create(['status' => 'pending']);
+        SettlementRow::factory()->create(['payment_id' => $pending->id, 'match_status' => 'duplicate']);
+
+        schemaRefuses(fn () => Payment::query()->whereKey($pending->id)->delete(), 'settlement_rows_payment_id_foreign');
+    });
+});
