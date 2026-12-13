@@ -35,7 +35,7 @@ const paletteNames = [
             ...tokensCss.matchAll(/--color-([a-z]+)-\d{2,3}\s*:/g),
         ].map((match) => match[1]!),
     ),
-].sort();
+].sort((a, b) => a.localeCompare(b));
 
 /** CSS named colours (CSS Color 4), without transparent and currentcolor. */
 const NAMED =
