@@ -10,7 +10,8 @@ declare(strict_types=1);
  * Per row: key; spec_row (the spec/08 key, null only for a named departure); type; default (a SAMPLE, spec/08
  * status); min / max / allowed (as SettingType reads them); scopes (scope_types); who (edit permission key: ADM ->
  * settings.edit, ADM with ML or "ML (ADM now)" -> settings.edit_clinical, ML -> settings.edit_medical_lead, ADM with
- * CE -> settings.edit_content); effect (now | new_records); sensitive; step_up (needs_step_up); description.
+ * CE -> settings.edit_content); effect (now | new_records); sensitive; step_up (needs_step_up); step_up_class (why: money,
+ * role, brand, spec or none; step_up is true exactly when it is not none, verifier round 2); description.
  *
  * Named departures from the spec text (plan-WP-05 decision 17, R5, R6, R10): brand.name_bn default দরদী (CR-16);
  * brand.logo_file default null = the bundled mark, nullable; brand.colour_tokens.text #0F1B2A (Figma); the 14
@@ -26,7 +27,7 @@ return [
         'default' => 'Dorodi',
         'min' => 2, 'max' => 40, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => true,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'brand',
         'description' => 'Product name in English, shown on every screen, message and PDF.',
     ],
     [
@@ -34,7 +35,7 @@ return [
         'default' => 'দরদী',
         'min' => null, 'max' => 40, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => true,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'brand',
         'description' => 'Product name in Bangla. Empty means Bangla screens show the English name.',
     ],
     [
@@ -42,7 +43,7 @@ return [
         'default' => null,
         'min' => null, 'max' => null, 'allowed' => ['nullable' => true],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => true,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'brand',
         'description' => 'Logo file (SVG or PNG, at most 1 MB). Empty means the bundled Dorodi mark in public/brand.',
     ],
     [
@@ -50,7 +51,7 @@ return [
         'default' => ['primary' => '#0E7C74', 'on_primary' => '#FFFFFF', 'ai' => '#5B47D6', 'perk' => '#8A5F00', 'danger' => '#C62828', 'surface' => '#FFFFFF', 'text' => '#0F1B2A'],
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => true,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'brand',
         'description' => 'Brand colours: a #RRGGBB value per fixed design token. A missing token uses the design value; text pairs must pass WCAG AA contrast.',
     ],
     [
@@ -58,7 +59,7 @@ return [
         'default' => 'Sample 09600-000000',
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => true,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'brand',
         'description' => 'Support phone number shown to patients.',
     ],
     [
@@ -66,7 +67,7 @@ return [
         'default' => 'bn',
         'min' => null, 'max' => null, 'allowed' => ['bn', 'en'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Language a new patient sees first.',
     ],
     [
@@ -74,7 +75,7 @@ return [
         'default' => 'en',
         'min' => null, 'max' => null, 'allowed' => ['bn', 'en'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Language a new staff user sees first.',
     ],
     [
@@ -82,7 +83,7 @@ return [
         'default' => ['bn', 'en'],
         'min' => 1, 'max' => null, 'allowed' => ['bn', 'en'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Languages people may choose; at least one.',
     ],
     [
@@ -90,7 +91,7 @@ return [
         'default' => 'latin',
         'min' => null, 'max' => null, 'allowed' => ['latin', 'bangla'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Digits on screens and documents: Latin or Bangla.',
     ],
     // Not a spec/08 row: Joy's decision J1 of 12 Dec 2026 (plan-WP-03), carried as a spec change.
@@ -99,7 +100,7 @@ return [
         'default' => 'lakh',
         'min' => null, 'max' => null, 'allowed' => ['lakh', 'international'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'How long numbers are grouped on screens: lakh (12,50,000) or international (1,250,000). Exports never group.',
     ],
     [
@@ -107,7 +108,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'spec',
         'description' => 'Sample data and single-person rule publishing are allowed. Off only when every active rule set was reviewed by a second person and no sample doctor is bookable. Change needs step-up.',
     ],
     // 2.2 Coverage and consult catalogue
@@ -116,7 +117,7 @@ return [
         'default' => ['bn' => 'এই এলাকায় এখনও সেবা চালু হয়নি। জরুরি সাহায্য তবুও পাওয়া যাবে।', 'en' => 'This area is not covered yet. Emergency help still works.'],
         'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['bn', 'en']],
         'scopes' => ['global'], 'who' => 'settings.edit_content', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Message shown to people outside the covered areas, in Bangla and English.',
     ],
     [
@@ -124,7 +125,7 @@ return [
         'default' => ['video', 'audio'],
         'min' => 1, 'max' => null, 'allowed' => ['video', 'audio'],
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Consult types offered (video, audio), per speciality.',
     ],
     [
@@ -132,7 +133,7 @@ return [
         'default' => 15,
         'min' => 5, 'max' => 60, 'allowed' => null,
         'scopes' => ['global', 'speciality', 'doctor'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Slot length in minutes for new schedule templates.',
     ],
     // 2.3 Fees, platform share and money model
@@ -141,7 +142,7 @@ return [
         'default' => 'platform_collects',
         'min' => null, 'max' => null, 'allowed' => ['platform_collects', 'pass_through'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Who collects the money: the platform, or payments pass through to the doctor.',
     ],
     [
@@ -149,7 +150,7 @@ return [
         'default' => 2000,
         'min' => 0, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global', 'speciality', 'doctor'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Platform share of the consult fee, in basis points (2000 = 20%).',
     ],
     [
@@ -157,7 +158,7 @@ return [
         'default' => 0,
         'min' => 0, 'max' => 5000, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Fee for a doctor-reviewed chat, in whole taka; 0 means free.',
     ],
     [
@@ -165,7 +166,7 @@ return [
         'default' => 2000,
         'min' => 0, 'max' => 1000000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Refunds and adjustments above this amount, in whole taka, need a second finance or admin user.',
     ],
     [
@@ -173,7 +174,7 @@ return [
         'default' => [],
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Addresses (IPv4 or CIDR) the payment gateway may call from; empty turns the check off.',
     ],
     [
@@ -181,7 +182,7 @@ return [
         'default' => 'platform',
         'min' => null, 'max' => null, 'allowed' => ['platform', 'shared'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Who carries a discount: the platform alone (doctor share on the list fee) or shared (doctor share on the fee after discounts).',
     ],
     [
@@ -189,7 +190,7 @@ return [
         'default' => 'platform_bears',
         'min' => null, 'max' => null, 'allowed' => ['platform_bears'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Who carries the gateway fee on a refund; only the platform today.',
     ],
     // 2.4 Refunds and no-shows
@@ -198,7 +199,7 @@ return [
         'default' => 24,
         'min' => 0, 'max' => 168, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => true,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'A patient who cancels at least this many hours before the start gets a full refund.',
     ],
     [
@@ -206,7 +207,7 @@ return [
         'default' => 5000,
         'min' => 0, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Refund share for a later patient cancel, in basis points.',
     ],
     [
@@ -214,7 +215,7 @@ return [
         'default' => 10000,
         'min' => 0, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Refund share when the doctor does not come, in basis points.',
     ],
     [
@@ -222,7 +223,7 @@ return [
         'default' => 10000,
         'min' => 0, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Refund share when the doctor says the patient did not get enough service, in basis points.',
     ],
     [
@@ -230,7 +231,7 @@ return [
         'default' => 10000,
         'min' => 0, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Refund share when no doctor takes an instant patient in time, in basis points.',
     ],
     [
@@ -238,7 +239,7 @@ return [
         'default' => 'patient_choice',
         'min' => null, 'max' => null, 'allowed' => ['original_method', 'wallet', 'patient_choice'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => true,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Where refunds go: the original payment method, the wallet, or the patient\'s choice.',
     ],
     [
@@ -246,7 +247,7 @@ return [
         'default' => 10,
         'min' => 0, 'max' => 30, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => true,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Minutes the doctor waits for the patient before it counts as a patient no-show.',
     ],
     [
@@ -254,7 +255,7 @@ return [
         'default' => 5,
         'min' => 0, 'max' => 30, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => true,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Minutes the patient waits for the doctor before it counts as a doctor no-show.',
     ],
     [
@@ -262,7 +263,7 @@ return [
         'default' => 10000,
         'min' => 0, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Share of the fee kept when the patient does not join, in basis points.',
     ],
     [
@@ -270,7 +271,7 @@ return [
         'default' => 3,
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Doctor no-shows in 30 days before operations is alerted.',
     ],
     // 2.5 Booking, queue and follow-up
@@ -279,7 +280,7 @@ return [
         'default' => 10,
         'min' => 3, 'max' => 30, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes a slot is held while the patient pays.',
     ],
     [
@@ -287,7 +288,7 @@ return [
         'default' => 15,
         'min' => 5, 'max' => 60, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes a slot is held for the patient after a doctor drops the call.',
     ],
     [
@@ -295,7 +296,7 @@ return [
         'default' => 6,
         'min' => 0, 'max' => 168, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'A booking can be rescheduled or cancelled up to this many hours before the start.',
     ],
     [
@@ -303,7 +304,7 @@ return [
         'default' => 2,
         'min' => 0, 'max' => 5, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Times one booking may be rescheduled.',
     ],
     [
@@ -311,7 +312,7 @@ return [
         'default' => 30,
         'min' => 1, 'max' => 90, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'How many days ahead slots can be booked.',
     ],
     [
@@ -319,7 +320,7 @@ return [
         'default' => 30,
         'min' => 7, 'max' => 90, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'How many days ahead the slot generator makes slots.',
     ],
     [
@@ -327,7 +328,7 @@ return [
         'default' => 90,
         'min' => 30, 'max' => 3650, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days unbooked past slots are kept before they are pruned.',
     ],
     [
@@ -335,7 +336,7 @@ return [
         'default' => 30,
         'min' => 10, 'max' => 120, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Seconds one doctor has to accept an instant patient before the offer moves to the next doctor.',
     ],
     [
@@ -343,7 +344,7 @@ return [
         'default' => 20,
         'min' => 5, 'max' => 120, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Minutes an instant patient waits for a doctor before an automatic refund; must allow at least three offers.',
     ],
     [
@@ -351,7 +352,7 @@ return [
         'default' => 14,
         'min' => 0, 'max' => 60, 'allowed' => null,
         'scopes' => ['global', 'speciality', 'doctor'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Days after a consult in which a report follow-up is free.',
     ],
     [
@@ -359,7 +360,7 @@ return [
         'default' => 14,
         'min' => 1, 'max' => 90, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Days after a consult that the doctor may still read the patient\'s record; at least the follow-up window.',
     ],
     // 2.6 Reminders and notifications
@@ -368,7 +369,7 @@ return [
         'default' => [1440, 60, 10],
         'min' => 1, 'max' => 4, 'allowed' => ['item_min' => 5, 'item_max' => 2880],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'When consult reminders go out, in minutes before the start (1 to 4 times).',
     ],
     [
@@ -376,7 +377,7 @@ return [
         'default' => ['08:00', '14:00', '21:00'],
         'min' => 1, 'max' => 6, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Default medicine reminder times, HH:MM in Asia/Dhaka.',
     ],
     [
@@ -384,7 +385,7 @@ return [
         'default' => 10,
         'min' => 5, 'max' => 60, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes a snoozed reminder waits.',
     ],
     [
@@ -392,7 +393,7 @@ return [
         'default' => 'generic',
         'min' => null, 'max' => null, 'allowed' => ['generic', 'title_only'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'How much a push notification shows on a locked phone: generic text or the title only.',
     ],
     [
@@ -400,7 +401,7 @@ return [
         'default' => ['from' => '23:00', 'to' => '07:00'],
         'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['from', 'to']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Night window (HH:MM, Asia/Dhaka) when routine and marketing messages wait; calls, danger and critical alerts and set medicine reminders still go.',
     ],
     [
@@ -408,7 +409,7 @@ return [
         'default' => 15,
         'min' => 5, 'max' => 120, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes to acknowledge a critical value before it is escalated.',
     ],
     // 2.7 Calls and recordings
@@ -417,7 +418,7 @@ return [
         'default' => 'audio_video',
         'min' => null, 'max' => null, 'allowed' => ['off', 'audio_only', 'audio_video'],
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Recording mode for new consults when no recording rule matches: off, audio only, or audio and video.',
     ],
     [
@@ -425,7 +426,7 @@ return [
         'default' => 7,
         'min' => 0, 'max' => 30, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days a patient (and the family adults of a dependant) may replay a recording; below the recording retention.',
     ],
     [
@@ -433,7 +434,7 @@ return [
         'default' => 45,
         'min' => 15, 'max' => 120, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Seconds a call rings before it stops.',
     ],
     [
@@ -441,7 +442,7 @@ return [
         'default' => 300,
         'min' => 60, 'max' => 1800, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Seconds an empty call room stays open.',
     ],
     [
@@ -449,7 +450,7 @@ return [
         'default' => 10,
         'min' => 2, 'max' => 60, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Life of a call join token, in minutes.',
     ],
     [
@@ -457,7 +458,7 @@ return [
         'default' => 30,
         'min' => 5, 'max' => 1440, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Life of a caregiver or family call invite code, in minutes.',
     ],
     [
@@ -465,7 +466,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Caregivers may share recordings.',
     ],
     [
@@ -473,7 +474,7 @@ return [
         'default' => 30,
         'min' => 10, 'max' => 120, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Seconds without an answer to a ring before an SMS tells the patient the doctor is calling.',
     ],
     // 2.8 Intake, uploads and vault
@@ -482,7 +483,7 @@ return [
         'default' => 120,
         'min' => 30, 'max' => 600, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Longest intake voice note, in seconds.',
     ],
     [
@@ -490,7 +491,7 @@ return [
         'default' => ['image/jpeg', 'image/png', 'image/heic', 'application/pdf', 'audio/aac', 'audio/ogg', 'audio/mp4'],
         'min' => 1, 'max' => null, 'allowed' => ['image/jpeg', 'image/png', 'image/heic', 'application/pdf', 'audio/aac', 'audio/ogg', 'audio/mp4'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'File types a person may upload, from the list the server can scan.',
     ],
     [
@@ -498,7 +499,7 @@ return [
         'default' => 50,
         'min' => 1, 'max' => 200, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Largest original upload, in MB, before reduction.',
     ],
     [
@@ -506,7 +507,7 @@ return [
         'default' => 1024,
         'min' => 100, 'max' => 10240, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Size an upload is reduced to, in KB. Must stay below the largest original.',
     ],
     [
@@ -514,7 +515,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 60, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Life of a signed file link, in minutes.',
     ],
     [
@@ -522,7 +523,7 @@ return [
         'default' => [24, 72, 168, 720],
         'min' => 1, 'max' => 6, 'allowed' => ['item_min' => 1, 'item_max' => 8760],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Share window choices offered, in hours.',
     ],
     [
@@ -530,7 +531,7 @@ return [
         'default' => ['chat' => 1000, 'default' => 2000, 'symptoms' => 1000],
         'min' => 100, 'max' => 10000, 'allowed' => ['required_keys' => ['default', 'symptoms', 'chat']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Longest free text, in characters, per field kind (default, symptoms, chat).',
     ],
     // 2.9 Family, caregivers and accounts
@@ -539,7 +540,7 @@ return [
         'default' => 8,
         'min' => 2, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Most members in one family group.',
     ],
     [
@@ -547,7 +548,7 @@ return [
         'default' => 16,
         'min' => 12, 'max' => 18, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Age from which a person may have an own account.',
     ],
     [
@@ -555,7 +556,7 @@ return [
         'default' => ['name', 'birth_date', 'sex', 'area'],
         'min' => null, 'max' => null, 'allowed' => ['name', 'birth_date', 'sex', 'area', 'blood_group', 'photo', 'preferred_language'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Profile fields counted for the profile completeness percentage.',
     ],
     [
@@ -563,7 +564,7 @@ return [
         'default' => 30,
         'min' => 7, 'max' => 365, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days of evidence asked before a phone number moves to a new account.',
     ],
     [
@@ -571,7 +572,7 @@ return [
         'default' => 90,
         'min' => 0, 'max' => 365, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days a released phone number is blocked before it can be used again.',
     ],
     [
@@ -579,7 +580,7 @@ return [
         'default' => 4,
         'min' => 1, 'max' => 24, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Hours a health worker\'s assist session lasts; it also ends when its consult closes.',
     ],
     // 2.10 Sign-in, sessions and security
@@ -588,7 +589,7 @@ return [
         'default' => ['PAT', 'FAD', 'DOC', 'DUT'],
         'min' => null, 'max' => null, 'allowed' => ['PAT', 'FAD', 'DOC', 'DUT'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Role codes whose holders may turn two-step sign-in off (only PAT, FAD, DOC, DUT); a user may turn it off only when every role they hold is listed.',
     ],
     [
@@ -596,7 +597,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 15, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Life of a one-time code, in minutes.',
     ],
     [
@@ -604,7 +605,7 @@ return [
         'default' => 5,
         'min' => 3, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Wrong tries allowed on one one-time code.',
     ],
     [
@@ -612,7 +613,7 @@ return [
         'default' => 5,
         'min' => 3, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Wrong PIN tries before the PIN locks.',
     ],
     [
@@ -620,7 +621,7 @@ return [
         'default' => 30,
         'min' => 5, 'max' => 1440, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes a PIN stays locked after too many wrong tries.',
     ],
     [
@@ -628,7 +629,7 @@ return [
         'default' => 10,
         'min' => 5, 'max' => 50, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Wrong PIN tries in a day before the PIN is locked until a reset.',
     ],
     [
@@ -636,7 +637,7 @@ return [
         'default' => 3,
         'min' => 1, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'PIN resets allowed in 7 days.',
     ],
     [
@@ -644,7 +645,7 @@ return [
         'default' => 24,
         'min' => 0, 'max' => 168, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Hours after a PIN reset before sensitive actions are allowed.',
     ],
     [
@@ -652,7 +653,7 @@ return [
         'default' => 30,
         'min' => 5, 'max' => 480, 'allowed' => null,
         'scopes' => ['global', 'role'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Minutes of no use before a staff session signs out, per role.',
     ],
     [
@@ -660,7 +661,7 @@ return [
         'default' => 60,
         'min' => 5, 'max' => 1440, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes of no use before a patient web session signs out.',
     ],
     [
@@ -668,7 +669,7 @@ return [
         'default' => ['doctor' => 30, 'patient' => 90],
         'min' => 1, 'max' => 365, 'allowed' => ['required_keys' => ['patient', 'doctor']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Longest mobile sign-in, in days, per app.',
     ],
     [
@@ -676,7 +677,7 @@ return [
         'default' => ['doctor' => 7, 'patient' => 30],
         'min' => 1, 'max' => 365, 'allowed' => ['required_keys' => ['patient', 'doctor']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days of no use before a mobile sign-in ends, per app; never above the longest sign-in.',
     ],
     [
@@ -684,7 +685,7 @@ return [
         'default' => 10,
         'min' => 1, 'max' => 60, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Minutes a fresh second step counts for step-up actions.',
     ],
     [
@@ -692,7 +693,7 @@ return [
         'default' => 60,
         'min' => 0, 'max' => 3600, 'allowed' => null,
         'scopes' => ['global', 'role'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Seconds in the background before the app locks, per role.',
     ],
     [
@@ -700,7 +701,7 @@ return [
         'default' => 12,
         'min' => 0, 'max' => 72, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Longest prescription signing session, in hours; 0 turns signing sessions off.',
     ],
     [
@@ -708,7 +709,7 @@ return [
         'default' => 30,
         'min' => 10, 'max' => 120, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Minutes emergency access to a record lasts (duty doctor or duty supervisor only).',
     ],
     [
@@ -716,7 +717,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Tell the patient when emergency access to their record was used.',
     ],
     [
@@ -724,7 +725,7 @@ return [
         'default' => 1,
         'min' => 1, 'max' => 7, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days within which an emergency access must be reviewed.',
     ],
     [
@@ -732,7 +733,7 @@ return [
         'default' => ['per_device' => [10, 60], 'per_ip' => [10, 60], 'per_phone' => [5, 60]],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on sending one-time codes, per phone, device and IP: [count, minutes].',
     ],
     [
@@ -740,7 +741,7 @@ return [
         'default' => [5, 30],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on checking one-time codes, per account: [count, minutes].',
     ],
     [
@@ -748,7 +749,7 @@ return [
         'default' => [5, 30],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on checking a PIN, per account: [count, minutes].',
     ],
     [
@@ -756,7 +757,7 @@ return [
         'default' => [5, 30],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on the second sign-in step (PIN or authenticator), per account: [count, minutes].',
     ],
     [
@@ -764,7 +765,7 @@ return [
         'default' => [5, 5],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on two-factor checks: [count, minutes].',
     ],
     [
@@ -772,7 +773,7 @@ return [
         'default' => [120, 1],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on the signed-in API, per user: [count, minutes].',
     ],
     [
@@ -780,7 +781,7 @@ return [
         'default' => [60, 1],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on guest pages (doctor search, CMS), per IP: [count, minutes].',
     ],
     [
@@ -788,7 +789,7 @@ return [
         'default' => [30, 1],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on prescription QR checks by guests, per IP: [count, minutes].',
     ],
     [
@@ -796,7 +797,7 @@ return [
         'default' => [10, 60],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on booking changes, per user: [count, minutes].',
     ],
     [
@@ -804,7 +805,7 @@ return [
         'default' => [30, 60],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on uploads, per user: [count, minutes].',
     ],
     [
@@ -812,7 +813,7 @@ return [
         'default' => ['day' => 200, 'hour' => 30],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on patient helper messages, per user, per hour and per day.',
     ],
     [
@@ -820,7 +821,7 @@ return [
         'default' => ['per_phone' => [3, 1440], 'per_user' => [20, 60]],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on health worker phone lookups, per health worker and per phone number: [count, minutes].',
     ],
     [
@@ -828,7 +829,7 @@ return [
         'default' => [300, 1],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on incoming webhooks, per source: [count, minutes].',
     ],
     [
@@ -836,7 +837,7 @@ return [
         'default' => [5, 1440],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on data exports and reports, per user: [count, minutes].',
     ],
     [
@@ -844,7 +845,7 @@ return [
         'default' => 24,
         'min' => 1, 'max' => 168, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'How long an Idempotency-Key is remembered, in hours.',
     ],
     [
@@ -852,7 +853,7 @@ return [
         'default' => 180,
         'min' => 30, 'max' => 730, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days API version 1 keeps working after its end is announced.',
     ],
     [
@@ -860,7 +861,7 @@ return [
         'default' => ['doctor' => ['android' => '0.1.0', 'ios' => '0.1.0'], 'patient' => ['android' => '0.1.0', 'ios' => '0.1.0']],
         'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['patient', 'doctor']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Lowest app version allowed, per app and platform; older apps get HTTP 426.',
     ],
     [
@@ -868,7 +869,7 @@ return [
         'default' => 8,
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Accounts on one device before a fraud signal is raised; at least the family size.',
     ],
     [
@@ -876,7 +877,7 @@ return [
         'default' => 90,
         'min' => 1, 'max' => 3650, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Window, in days, for one coupon use per coupon and one invite reward per device, family or not.',
     ],
     // 2.11 Doctors, shifts and payouts
@@ -885,7 +886,7 @@ return [
         'default' => ['BMDC number checked (Sample)', 'degree certificate seen', 'NID seen', 'photo matches', 'speciality evidence', 'signed terms'],
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Checklist an approver ticks before a doctor is approved.',
     ],
     [
@@ -893,7 +894,7 @@ return [
         'default' => 60,
         'min' => 7, 'max' => 180, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days before a credential expires that the renewal warning starts.',
     ],
     [
@@ -901,7 +902,7 @@ return [
         'default' => 400,
         'min' => 0, 'max' => 100000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Hourly rate of an instant GP shift, in whole taka.',
     ],
     [
@@ -909,7 +910,7 @@ return [
         'default' => 600,
         'min' => 0, 'max' => 100000, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Hourly rate of a speciality shift, in whole taka, per speciality.',
     ],
     [
@@ -917,7 +918,7 @@ return [
         'default' => 300,
         'min' => 0, 'max' => 100000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Hourly rate of a chat review shift, in whole taka.',
     ],
     [
@@ -925,7 +926,7 @@ return [
         'default' => 'weekly',
         'min' => null, 'max' => null, 'allowed' => ['weekly', 'fortnightly', 'monthly'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'How often finance is reminded that a payout batch is due; it computes nothing.',
     ],
     [
@@ -933,7 +934,7 @@ return [
         'default' => 4,
         'min' => 1, 'max' => 7, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Weekday of the payout reminder (ISO: 1 = Monday, 7 = Sunday).',
     ],
     [
@@ -941,7 +942,7 @@ return [
         'default' => 1000,
         'min' => 0, 'max' => 100000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Smallest withdrawal a doctor may request, in whole taka, checked against the available balance.',
     ],
     [
@@ -949,7 +950,7 @@ return [
         'default' => 7,
         'min' => 0, 'max' => 60, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Days after a consult closes before its earnings become available.',
     ],
     [
@@ -957,7 +958,7 @@ return [
         'default' => 48,
         'min' => 0, 'max' => 336, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'No payout to a bank account changed less than this many hours ago.',
     ],
     // 2.12 The two AIs
@@ -966,7 +967,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'The patient helper may give general health information.',
     ],
     [
@@ -974,7 +975,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'The patient helper may help find a doctor.',
     ],
     [
@@ -982,7 +983,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'The patient helper may forward a patient\'s own condition to the duty doctor.',
     ],
     [
@@ -990,7 +991,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_medical_lead', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'The patient helper may read and explain reports.',
     ],
     [
@@ -998,7 +999,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_medical_lead', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'The patient helper may explain medicines.',
     ],
     [
@@ -1006,7 +1007,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_medical_lead', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Patient helper triage; cannot be off while any other helper switch is on.',
     ],
     [
@@ -1014,7 +1015,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI pre-visit brief for the doctor, per speciality.',
     ],
     [
@@ -1022,7 +1023,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI live transcript for the doctor, per speciality; on only after the evaluation passes.',
     ],
     [
@@ -1030,7 +1031,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit_medical_lead', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI live prompts for the doctor, per speciality.',
     ],
     [
@@ -1038,7 +1039,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI drafts of notes and prescriptions for the doctor, per speciality.',
     ],
     [
@@ -1046,7 +1047,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI summary of intake voice notes for the doctor.',
     ],
     [
@@ -1054,7 +1055,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI text reading of vault uploads.',
     ],
     [
@@ -1062,7 +1063,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Show the AI indicator in calls.',
     ],
     [
@@ -1070,7 +1071,7 @@ return [
         'default' => 'fake',
         'min' => null, 'max' => null, 'allowed' => ['fake', 'test_vendor', 'self_hosted'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Which AI vendor mode runs: fake, test vendor or self-hosted.',
     ],
     [
@@ -1078,7 +1079,7 @@ return [
         'default' => 'fake',
         'min' => null, 'max' => null, 'allowed' => ['fake', 'self_hosted_stt', 'test_vendor'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI vendor for batch speech to text: the key of an active AI vendor.',
     ],
     [
@@ -1086,7 +1087,7 @@ return [
         'default' => 'fake',
         'min' => null, 'max' => null, 'allowed' => ['fake', 'self_hosted_stt', 'test_vendor'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI vendor for live speech to text: the key of an active AI vendor.',
     ],
     [
@@ -1094,7 +1095,7 @@ return [
         'default' => 'fake',
         'min' => null, 'max' => null, 'allowed' => ['fake', 'self_hosted_stt', 'test_vendor'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI vendor for the language model: the key of an active AI vendor.',
     ],
     [
@@ -1102,7 +1103,7 @@ return [
         'default' => 'fake',
         'min' => null, 'max' => null, 'allowed' => ['fake', 'self_hosted_stt', 'test_vendor'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI vendor for text reading of images: the key of an active AI vendor.',
     ],
     [
@@ -1110,7 +1111,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 50, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI failures in a minute before the circuit breaker opens.',
     ],
     [
@@ -1118,7 +1119,7 @@ return [
         'default' => 60,
         'min' => 10, 'max' => 600, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_medical_lead', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Fewest seconds between two live prompts.',
     ],
     [
@@ -1126,7 +1127,7 @@ return [
         'default' => 1500,
         'min' => 500, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Length of one live transcript batch, in milliseconds.',
     ],
     [
@@ -1134,7 +1135,7 @@ return [
         'default' => ['high' => 8000, 'medium' => 5000],
         'min' => 0, 'max' => 10000, 'allowed' => ['required_keys' => ['high', 'medium']],
         'scopes' => ['global'], 'who' => 'settings.edit_medical_lead', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'AI confidence bands in basis points; high must be above medium.',
     ],
     [
@@ -1142,7 +1143,7 @@ return [
         'default' => ['default' => 2000000],
         'min' => 0, 'max' => 1000000000, 'allowed' => ['required_keys' => ['default']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Daily AI budget per capability, in millionths of a US dollar.',
     ],
     [
@@ -1150,7 +1151,7 @@ return [
         'default' => 12250,
         'min' => 1000, 'max' => 100000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'US dollar to taka rate for the AI cost report, in taka x 100.',
     ],
     [
@@ -1158,7 +1159,7 @@ return [
         'default' => ['bn' => 'এই সহায়ক শুধু সাধারণ তথ্য দেয়। এটি রোগ নির্ণয় করে না, ওষুধও লেখে না।', 'en' => 'This helper gives general information only. It does not diagnose or prescribe.'],
         'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['bn', 'en']],
         'scopes' => ['global'], 'who' => 'settings.edit_medical_lead', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Safety text the patient helper shows, in Bangla and English.',
     ],
     // 2.13 Prescriptions and documents
@@ -1167,7 +1168,7 @@ return [
         'default' => 'A4',
         'min' => null, 'max' => null, 'allowed' => ['A4', 'A5'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Paper size of new prescription PDFs.',
     ],
     [
@@ -1175,7 +1176,7 @@ return [
         'default' => 10,
         'min' => 5, 'max' => 200, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Shortest reason for amending a prescription, in characters.',
     ],
     [
@@ -1183,7 +1184,7 @@ return [
         'default' => 120,
         'min' => 0, 'max' => 1800, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_medical_lead', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Seconds of real video needed before a list A medicine may be prescribed.',
     ],
     [
@@ -1191,7 +1192,7 @@ return [
         'default' => ['package', 'plan', 'service_order'],
         'min' => null, 'max' => null, 'allowed' => ['booking', 'doctor_chat', 'package', 'plan', 'service_order', 'wallet_topup', 'fee_difference'],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Checkout purposes that get an invoice as well as a receipt.',
     ],
     [
@@ -1199,7 +1200,7 @@ return [
         'default' => ['credit_note' => 'CRN', 'invoice' => 'INV', 'receipt' => 'RCT'],
         'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['receipt', 'invoice', 'credit_note']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Number prefixes of receipts, invoices and credit notes (2 to 6 capital letters).',
     ],
     // 2.14 Reviews, support and quality
@@ -1208,7 +1209,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Ratings switch: patients may rate, and ratings show in the doctor\'s own performance view.',
     ],
     [
@@ -1216,7 +1217,7 @@ return [
         'default' => 30,
         'min' => 0, 'max' => 1440, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes after a consult before the review prompt.',
     ],
     [
@@ -1224,7 +1225,7 @@ return [
         'default' => 24,
         'min' => 1, 'max' => 168, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Hours support has for a first reply.',
     ],
     [
@@ -1232,7 +1233,7 @@ return [
         'default' => 7,
         'min' => 1, 'max' => 60, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days to resolve a complaint.',
     ],
     [
@@ -1240,7 +1241,7 @@ return [
         'default' => 500,
         'min' => 0, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Share of consults picked for quality review, in basis points.',
     ],
     [
@@ -1248,7 +1249,7 @@ return [
         'default' => ['identity checked', 'consent present', 'history taken', 'advice clear', 'prescription matches diagnosis'],
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_medical_lead', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Criteria a quality reviewer scores.',
     ],
     [
@@ -1256,7 +1257,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 50, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Smallest group shown in aggregate reports.',
     ],
     [
@@ -1264,7 +1265,7 @@ return [
         'default' => 30,
         'min' => 1, 'max' => 90, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days to answer a data rights request.',
     ],
     // 2.15 Perks, tokens, loyalty, invites, packages
@@ -1273,7 +1274,7 @@ return [
         'default' => 120,
         'min' => 1, 'max' => 100000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Tokens worth one taka.',
     ],
     [
@@ -1281,7 +1282,7 @@ return [
         'default' => 1,
         'min' => 0, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Tokens earned per whole taka paid when no earn rule matches.',
     ],
     [
@@ -1289,7 +1290,7 @@ return [
         'default' => 365,
         'min' => 30, 'max' => 3650, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Days before newly earned tokens expire.',
     ],
     [
@@ -1297,7 +1298,7 @@ return [
         'default' => 5000,
         'min' => 0, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Largest share of one bill payable in tokens, in basis points.',
     ],
     [
@@ -1305,7 +1306,7 @@ return [
         'default' => 6000,
         'min' => 0, 'max' => 1000000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Tokens the inviter gets after the friend\'s first paid purchase.',
     ],
     [
@@ -1313,7 +1314,7 @@ return [
         'default' => 0,
         'min' => 0, 'max' => 1000000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Tokens the invited friend gets.',
     ],
     [
@@ -1321,7 +1322,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Bionic perks switch; when off, checkout skips perks.',
     ],
     [
@@ -1329,7 +1330,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Usage discount tiers switch.',
     ],
     [
@@ -1337,7 +1338,7 @@ return [
         'default' => 90,
         'min' => 30, 'max' => 365, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Rolling window, in days, over which spend and paid consults count for loyalty.',
     ],
     [
@@ -1345,7 +1346,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Loyalty and perk discounts stack; when off, the better one applies.',
     ],
     // 2.16 Retention (all global)
@@ -1354,7 +1355,7 @@ return [
         'default' => 1,
         'min' => 0, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years after an account closes that its user, person and contact data are kept.',
     ],
     [
@@ -1362,7 +1363,7 @@ return [
         'default' => 5,
         'min' => 5, 'max' => 30, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years after the last activity that health records (intake, notes, prescriptions, vault, observations) are kept.',
     ],
     [
@@ -1370,7 +1371,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years call audio is kept.',
     ],
     [
@@ -1378,7 +1379,7 @@ return [
         'default' => 5,
         'min' => 0, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years call video is kept; never above the call audio retention.',
     ],
     [
@@ -1386,7 +1387,7 @@ return [
         'default' => 1,
         'min' => 0, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years live and batch transcripts and AI drafts are kept.',
     ],
     [
@@ -1394,7 +1395,7 @@ return [
         'default' => 1825,
         'min' => 30, 'max' => 3650, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days AI job records and diffs (no raw text) are kept.',
     ],
     [
@@ -1402,7 +1403,7 @@ return [
         'default' => 365,
         'min' => 30, 'max' => 3650, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days patient helper chats are kept.',
     ],
     [
@@ -1410,7 +1411,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 30, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years helper chats where triage showed danger are kept; chats under a legal hold are kept longer.',
     ],
     [
@@ -1418,7 +1419,7 @@ return [
         'default' => 7,
         'min' => 7, 'max' => 30, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years after close that consent records are kept; never shorter than the data they cover.',
     ],
     [
@@ -1426,7 +1427,7 @@ return [
         'default' => 7,
         'min' => 5, 'max' => 30, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years the audit log is kept (whole monthly partitions).',
     ],
     [
@@ -1434,7 +1435,7 @@ return [
         'default' => 7,
         'min' => 5, 'max' => 30, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years the record access log is kept.',
     ],
     [
@@ -1442,7 +1443,7 @@ return [
         'default' => 7,
         'min' => 7, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years payments, ledger, refunds, invoices, payouts and tokens are kept.',
     ],
     [
@@ -1450,7 +1451,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years complaints are kept.',
     ],
     [
@@ -1458,7 +1459,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years support threads are kept.',
     ],
     [
@@ -1466,7 +1467,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years incidents are kept.',
     ],
     [
@@ -1474,7 +1475,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years reviews are kept.',
     ],
     [
@@ -1482,7 +1483,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years daily stats (no personal data) are kept.',
     ],
     [
@@ -1490,7 +1491,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years quality reviews are kept.',
     ],
     [
@@ -1498,7 +1499,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years Bionic link and perk data are kept.',
     ],
     [
@@ -1506,7 +1507,7 @@ return [
         'default' => 365,
         'min' => 30, 'max' => 1825, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days health video view events are kept; daily totals stay.',
     ],
     [
@@ -1514,7 +1515,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years rosters, shifts and care-call tasks are kept.',
     ],
     [
@@ -1522,7 +1523,7 @@ return [
         'default' => 5,
         'min' => 5, 'max' => 30, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years after a doctor leaves that the profile and credentials are kept.',
     ],
     [
@@ -1530,7 +1531,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 20, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years data rights requests are kept.',
     ],
     [
@@ -1538,7 +1539,7 @@ return [
         'default' => 2,
         'min' => 1, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years fraud signals are kept.',
     ],
     [
@@ -1546,7 +1547,7 @@ return [
         'default' => 7,
         'min' => 5, 'max' => 30, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years the deletion log is kept.',
     ],
     [
@@ -1554,7 +1555,7 @@ return [
         'default' => 365,
         'min' => 30, 'max' => 3650, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days in-app notifications are kept (monthly partitions).',
     ],
     [
@@ -1562,7 +1563,7 @@ return [
         'default' => 30,
         'min' => 7, 'max' => 365, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days the SMS and mail log is kept.',
     ],
     [
@@ -1570,7 +1571,7 @@ return [
         'default' => 365,
         'min' => 30, 'max' => 3650, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days call quality samples are kept.',
     ],
     [
@@ -1578,7 +1579,7 @@ return [
         'default' => 365,
         'min' => 30, 'max' => 3650, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days after a revoke that devices and sign-ins are kept.',
     ],
     [
@@ -1586,7 +1587,7 @@ return [
         'default' => 365,
         'min' => 30, 'max' => 3650, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days the backup run log is kept.',
     ],
     [
@@ -1594,7 +1595,7 @@ return [
         'default' => 7,
         'min' => 1, 'max' => 30, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days data export files are kept.',
     ],
     // 2.17 Low-data mode and easy use
@@ -1603,7 +1604,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global', 'area'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Low-data mode on by default, per area.',
     ],
     [
@@ -1611,7 +1612,7 @@ return [
         'default' => 150,
         'min' => 20, 'max' => 1000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Largest image in low-data mode, in KB.',
     ],
     [
@@ -1619,7 +1620,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Video off by default in low-data mode (audio first).',
     ],
     [
@@ -1627,7 +1628,7 @@ return [
         'default' => 10,
         'min' => 5, 'max' => 50, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'List page size in low-data mode.',
     ],
     [
@@ -1635,7 +1636,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Large text on by default; each user can still change it.',
     ],
     // 2.19 Fee difference and dues
@@ -1644,7 +1645,7 @@ return [
         'default' => 30,
         'min' => 5, 'max' => 1440, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false,
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Minutes a patient has to accept a pass to a dearer doctor; never after the slot start.',
     ],
     [
@@ -1652,7 +1653,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'A fee difference may be left as a due.',
     ],
     [
@@ -1660,7 +1661,7 @@ return [
         'default' => 1000,
         'min' => 0, 'max' => 100000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true,
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'money',
         'description' => 'Most open dues one person may have, in whole taka.',
     ],
     // 2.20 Health videos
@@ -1669,7 +1670,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Health videos switch; off hides the area in every app.',
     ],
     [
@@ -1677,7 +1678,7 @@ return [
         'default' => true,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Doctor videos need approval before they publish.',
     ],
     [
@@ -1685,7 +1686,7 @@ return [
         'default' => 500,
         'min' => 10, 'max' => 4000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Largest health video upload, in MB.',
     ],
     [
@@ -1693,7 +1694,7 @@ return [
         'default' => 15,
         'min' => 1, 'max' => 120, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Longest health video, in minutes.',
     ],
     [
@@ -1701,7 +1702,7 @@ return [
         'default' => 720,
         'min' => 360, 'max' => 1080, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Height of the standard video rendition, in pixels.',
     ],
     [
@@ -1709,7 +1710,7 @@ return [
         'default' => 300,
         'min' => 100, 'max' => 1500, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Bitrate of the low-data video rendition, in kbps; below the standard rendition\'s bitrate.',
     ],
     [
@@ -1717,7 +1718,7 @@ return [
         'default' => ['bn' => 'এটি সাধারণ স্বাস্থ্য তথ্য, ব্যক্তিগত চিকিৎসা পরামর্শ নয়।', 'en' => 'General information, not personal medical advice.'],
         'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['bn', 'en']],
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false,
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Disclaimer shown with every health video, in Bangla and English.',
     ],
 ];

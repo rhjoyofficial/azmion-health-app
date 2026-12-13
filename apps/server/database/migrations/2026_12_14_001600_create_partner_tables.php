@@ -15,6 +15,8 @@ use Illuminate\Support\Facades\DB;
  *   other tables (insurance_claims insurer here, prescription_shares pharmacy in 001900) need no lock.
  * - Extra (departure): every element of areas_served is an upazila (an array cannot carry a FK) and has no NULL
  *   element; an area that a partner serves cannot be deleted (areas_partner_served_guard on areas).
+ *   The partner guard makes a no-op UPDATE of the named areas, so a concurrent area delete serialises with it
+ *   (verifier round 2 LOW C).
  *
  * partner_users (R2, R17)
  * - partner_id and user_id never change; revoked_at is set once and never goes back to NULL; a row is created
@@ -65,16 +67,25 @@ return new class extends Migration
 
             CREATE OR REPLACE FUNCTION partners_guard() RETURNS trigger
             LANGUAGE plpgsql AS $$
+            DECLARE
+                v_named bigint;
+                v_found bigint;
             BEGIN
                 IF TG_OP = 'UPDATE' AND NEW.kind IS DISTINCT FROM OLD.kind THEN
                     RAISE EXCEPTION 'partner %: kind never changes (a partner of another kind is a new row)', OLD.id
                         USING ERRCODE = 'restrict_violation';
                 END IF;
-                IF EXISTS (SELECT 1 FROM unnest(NEW.areas_served) AS s(area_id)
-                           WHERE s.area_id IS NOT NULL
-                             AND NOT EXISTS (SELECT 1 FROM areas a WHERE a.id = s.area_id AND a.level = 'upazila')) THEN
-                    RAISE EXCEPTION 'partner %: every area in areas_served must be an existing upazila', NEW.id
-                        USING ERRCODE = 'check_violation';
+                -- Verifier round 2 LOW C: a no-op UPDATE of every named upazila, not a plain read, so a concurrent
+                -- DELETE of one of them waits for this row (and areas_partner_served_guard then sees it) or, if the
+                -- delete came first, this UPDATE finds the area gone (READ COMMITTED) or fails to serialise.
+                SELECT count(DISTINCT area_id) INTO v_named FROM unnest(NEW.areas_served) AS s(area_id) WHERE area_id IS NOT NULL;
+                IF v_named > 0 THEN
+                    UPDATE areas SET updated_at = updated_at WHERE id = ANY (NEW.areas_served) AND level = 'upazila';
+                    GET DIAGNOSTICS v_found = ROW_COUNT;
+                    IF v_found <> v_named THEN
+                        RAISE EXCEPTION 'partner %: every area in areas_served must be an existing upazila', NEW.id
+                            USING ERRCODE = 'check_violation';
+                    END IF;
                 END IF;
                 RETURN NEW;
             END;

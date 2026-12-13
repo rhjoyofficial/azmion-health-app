@@ -28,7 +28,9 @@ use Illuminate\Support\Facades\DB;
  *     (transaction time, R19) outside [valid_from, valid_to); live uses passing max_uses or the user's passing
  *     max_uses_per_user; a checkout that is not open or awaiting payment; and the R4 caps (perks_assert_coupon_caps);
  *   - on UPDATE: coupon, user, checkout, discount, redeemed_at and device are frozen; reversed_at is set once and
- *     never cleared (a re-use is a new row, which passes the INSERT caps);
+ *     never cleared (a re-use is a new row, which passes the INSERT caps), and only while the checkout is cancelled
+ *     or expired (verifier round 2 LOW B; a no-op UPDATE of the checkout serialises it with a settle);
+ *   - checkouts_reversed_coupon_guard: a checkout with a reversed redemption never becomes paid or free;
  *   - DELETE and TRUNCATE refused;
  *   - coupon_redemptions_sum_check (deferred, at COMMIT): the redemptions of a checkout (reversed ones too: the
  *     discount was given on that checkout) sum to checkouts.coupon_discount_taka, and every redemption still fits the
@@ -285,6 +287,18 @@ return new class extends Migration
                         RAISE EXCEPTION 'coupon redemption % is reversed: reversed_at is set once (a re-use is a new redemption)', OLD.id
                             USING ERRCODE = 'check_violation';
                     END IF;
+                    -- Verifier round 2 LOW B: a reversal frees the coupon's place, so it is tied to the checkout: only
+                    -- once the checkout is cancelled or expired (it never paid with this discount). The no-op UPDATE
+                    -- serialises with a concurrent settle of the checkout (checkouts_reversed_coupon_guard refuses the
+                    -- settle that comes second). A paid checkout gives its coupon back only through its refund
+                    -- (carried to WP-14).
+                    IF OLD.reversed_at IS NULL AND NEW.reversed_at IS NOT NULL THEN
+                        UPDATE checkouts SET updated_at = updated_at WHERE id = NEW.checkout_id RETURNING status INTO v_status;
+                        IF FOUND AND v_status NOT IN ('cancelled','expired') THEN
+                            RAISE EXCEPTION 'coupon redemption % is reversed only once its checkout is cancelled or expired (it is %)', OLD.id, v_status
+                                USING ERRCODE = 'check_violation';
+                        END IF;
+                    END IF;
                     RETURN NEW;
                 END IF;
 
@@ -334,6 +348,21 @@ return new class extends Migration
             $$;
             CREATE TRIGGER coupon_redemptions_guard BEFORE INSERT OR UPDATE ON coupon_redemptions
                 FOR EACH ROW EXECUTE FUNCTION coupon_redemptions_guard();
+
+            -- Verifier round 2 LOW B: a checkout that gave its coupon use back never settles with that discount.
+            CREATE OR REPLACE FUNCTION checkouts_reversed_coupon_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                IF EXISTS (SELECT 1 FROM coupon_redemptions WHERE checkout_id = NEW.id AND reversed_at IS NOT NULL) THEN
+                    RAISE EXCEPTION 'checkout % gave back its coupon use (a reversed coupon redemption): it never becomes %', NEW.id, NEW.status
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER checkouts_reversed_coupon_guard BEFORE UPDATE OF status ON checkouts
+                FOR EACH ROW WHEN (NEW.status IN ('paid','free') AND OLD.status IS DISTINCT FROM NEW.status)
+                EXECUTE FUNCTION checkouts_reversed_coupon_guard();
 
             -- R4 caps on INSERT, once the row exists (the checks read it back with its coupon and checkout).
             CREATE OR REPLACE FUNCTION coupon_redemptions_caps() RETURNS trigger
@@ -502,6 +531,7 @@ return new class extends Migration
         DB::unprepared(<<<'SQL'
             DROP TABLE IF EXISTS invite_redemptions;
             DROP TABLE IF EXISTS invite_codes;
+            DROP TRIGGER IF EXISTS checkouts_reversed_coupon_guard ON checkouts;
             DROP TRIGGER IF EXISTS checkouts_coupon_sum_check ON checkouts;
             DROP TRIGGER IF EXISTS checkouts_coupon_sum_check_insert ON checkouts;
             DROP TABLE IF EXISTS coupon_redemptions;
@@ -517,6 +547,7 @@ return new class extends Migration
             DROP FUNCTION IF EXISTS coupon_redemptions_sum_check();
             DROP FUNCTION IF EXISTS perks_assert_coupon_sum(uuid);
             DROP FUNCTION IF EXISTS coupon_redemptions_caps();
+            DROP FUNCTION IF EXISTS checkouts_reversed_coupon_guard();
             DROP FUNCTION IF EXISTS coupon_redemptions_guard();
             DROP FUNCTION IF EXISTS perks_assert_coupon_caps(uuid);
             DROP FUNCTION IF EXISTS bionic_links_guard();

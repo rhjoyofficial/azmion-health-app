@@ -49,11 +49,11 @@ final class SettingDefinitionSeeder extends Seeder
      * The catalogue rows (fields: see the header of the catalogue file).
      *
      * @return list<array{key: string, spec_row: string|null, type: string, default: mixed, min: int|null, max: int|null,
-     *     allowed: mixed, scopes: list<string>, who: string, effect: string, sensitive: bool, step_up: bool, description: string}>
+     *     allowed: mixed, scopes: list<string>, who: string, effect: string, sensitive: bool, step_up: bool, step_up_class: string, description: string}>
      */
     public static function catalogue(): array
     {
-        /** @var list<array{key: string, spec_row: string|null, type: string, default: mixed, min: int|null, max: int|null, allowed: mixed, scopes: list<string>, who: string, effect: string, sensitive: bool, step_up: bool, description: string}> $rows */
+        /** @var list<array{key: string, spec_row: string|null, type: string, default: mixed, min: int|null, max: int|null, allowed: mixed, scopes: list<string>, who: string, effect: string, sensitive: bool, step_up: bool, step_up_class: string, description: string}> $rows */
         $rows = require database_path('data/settings-catalogue.php');
 
         return $rows;
