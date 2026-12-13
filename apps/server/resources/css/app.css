@@ -78,7 +78,7 @@
     --destructive: var(--surface-danger);
     --destructive-foreground: var(--text-danger);
     --border: var(--border-default);
-    --input: var(--border-strong);
+    --input: var(--border-control);
     --ring: var(--border-focus);
     --chart-1: var(--dorodi-primary-600);
     --chart-2: var(--dorodi-ai-600);
@@ -119,6 +119,7 @@
     --color-surface-control-thumb: var(--surface-control-thumb);
     --color-surface-control-on-disabled: var(--surface-control-on-disabled);
     --color-surface-inverse: var(--surface-inverse);
+    --color-surface-scrim: var(--surface-scrim);
     --color-surface-inverse-deep: var(--surface-inverse-deep);
     --color-text-on-danger: var(--text-on-danger);
     --color-text-on-ai: var(--text-on-ai);
@@ -130,6 +131,7 @@
     --color-icon-success-on-inverse: var(--icon-success-on-inverse);
     --color-icon-danger-on-inverse: var(--icon-danger-on-inverse);
     --color-border-hover: var(--border-hover);
+    --color-border-control: var(--border-control);
     --color-border-primary-subtle: var(--border-primary-subtle);
     --color-border-inverse: var(--border-inverse);
 }
@@ -147,10 +149,13 @@
     --surface-perk-subtle: var(--dorodi-perk-50);
     --surface-warning: var(--dorodi-warning-100);
     --surface-info-hover: var(--dorodi-info-100);
-    --surface-control-off: var(--dorodi-ink-300);
+    /* Control boundaries meet 3:1 on every surface (WCAG 1.4.11; verifier round 4). */
+    --surface-control-off: var(--dorodi-ink-500);
     --surface-control-thumb: var(--dorodi-white);
     --surface-control-on-disabled: var(--dorodi-primary-200);
     --surface-inverse: var(--dorodi-night-800);
+    /* Behind a sheet or dialog: the deep inverse surface at 80 % (was black/80). */
+    --surface-scrim: color-mix(in srgb, var(--dorodi-black) 80%, transparent);
     --surface-inverse-deep: var(--dorodi-night-900);
     --text-on-danger: var(--dorodi-white);
     --text-on-ai: var(--dorodi-white);
@@ -161,7 +166,8 @@
     --text-link-on-inverse: var(--dorodi-primary-300);
     --icon-success-on-inverse: var(--dorodi-success-100);
     --icon-danger-on-inverse: var(--dorodi-danger-100);
-    --border-hover: var(--dorodi-ink-500);
+    --border-hover: var(--dorodi-ink-700);
+    --border-control: var(--dorodi-ink-500);
     --border-primary-subtle: var(--dorodi-primary-300);
     --border-inverse: var(--dorodi-night-700);
 }
@@ -178,7 +184,9 @@
     --surface-control-on-disabled: var(--dorodi-night-500);
     --text-ai: var(--dorodi-ai-100);
     --text-perk: var(--dorodi-perk-100);
-    --border-hover: var(--dorodi-night-300);
+    --surface-control-off: var(--dorodi-ink-300);
+    --border-hover: var(--dorodi-ink-100);
+    --border-control: var(--dorodi-night-300);
     --border-primary-subtle: var(--dorodi-night-500);
 }
 

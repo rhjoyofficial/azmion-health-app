@@ -67,7 +67,7 @@ void createInertiaApp({
         return <TooltipProvider delayDuration={0}>{app}</TooltipProvider>;
     },
     progress: {
-        color: 'var(--dorodi-primary-600)',
+        color: 'var(--surface-primary)',
     },
 });
 

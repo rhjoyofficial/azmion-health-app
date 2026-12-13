@@ -107,7 +107,7 @@ export function RadioGroup<T extends string>({
                                         'peer group flex size-5 shrink-0 items-center justify-center rounded-full border-2 bg-surface-card transition-colors disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-sunken data-[state=checked]:border-surface-primary data-[state=checked]:disabled:border-border-strong motion-reduce:transition-none',
                                         error
                                             ? 'border-border-danger'
-                                            : 'border-border-strong',
+                                            : 'border-border-control',
                                     )}
                                 >
                                     <RadioPrimitive.Indicator className="size-2.5 rounded-full bg-surface-primary group-disabled:bg-text-disabled" />

@@ -30,6 +30,17 @@ const setCookie = (name: string, value: string, days = 365): void => {
     document.cookie = `${name}=${value};path=/;max-age=${maxAge};SameSite=Lax`;
 };
 
+const getCookieAppearance = (): Appearance | null => {
+    const value = document.cookie
+        .split('; ')
+        .find((part) => part.startsWith('appearance='))
+        ?.slice('appearance='.length);
+
+    return value === 'light' || value === 'dark' || value === 'system'
+        ? value
+        : null;
+};
+
 const getStoredAppearance = (): Appearance => {
     if (typeof window === 'undefined') {
         return 'light';
@@ -78,9 +89,13 @@ export function initializeTheme(): void {
         return;
     }
 
+    // Empty storage (cleared, a new profile): the cookie the server reads already holds the
+    // choice, so it wins and is copied into storage; Light only when neither has one (verifier
+    // round 4). The cookie value is allow-listed like on the server.
     if (!localStorage.getItem('appearance')) {
-        localStorage.setItem('appearance', 'light');
-        setCookie('appearance', 'light');
+        const fromCookie = getCookieAppearance() ?? 'light';
+        localStorage.setItem('appearance', fromCookie);
+        setCookie('appearance', fromCookie);
     }
 
     currentAppearance = getStoredAppearance();

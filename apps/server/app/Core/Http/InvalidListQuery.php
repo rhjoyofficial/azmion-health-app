@@ -121,16 +121,22 @@ final class InvalidListQuery extends RuntimeException
         return false;
     }
 
-    /** A URL with the scheme, host and port of this request. */
+    /**
+     * A URL on exactly this origin. parse_url and browsers disagree on odd authorities
+     * ("http://evil.example\@this-host/" is this host to parse_url, evil.example to a browser),
+     * so a URL with a backslash or a control character is refused, and the URL must begin with
+     * this request's scheme, host and port followed by "/" or "?" (no userinfo can fit there;
+     * verifier round 4).
+     */
     private static function sameOrigin(string $url, Request $request): bool
     {
-        $parts = parse_url($url);
+        if (preg_match('/[\\\\\x00-\x1F\x7F]/', $url) === 1) {
+            return false;
+        }
 
-        return is_array($parts)
-            && isset($parts['scheme'], $parts['host'])
-            && strtolower($parts['scheme']) === $request->getScheme()
-            && strtolower($parts['host']) === strtolower($request->getHost())
-            && ($parts['port'] ?? ($parts['scheme'] === 'https' ? 443 : 80)) === $request->getPort();
+        $origin = $request->getSchemeAndHttpHost();
+
+        return $url === $origin || str_starts_with($url, $origin.'/') || str_starts_with($url, $origin.'?');
     }
 
     /** Same path and the same query, whatever the order or encoding of the query parts. */

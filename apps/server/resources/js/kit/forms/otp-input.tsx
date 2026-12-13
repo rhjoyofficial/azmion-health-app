@@ -60,7 +60,7 @@ export function OtpInput({
                                 ? 'border-border-danger'
                                 : slot.isActive
                                   ? 'border-2 border-border-focus'
-                                  : 'border-border-strong',
+                                  : 'border-border-control',
                             disabled &&
                                 'border-border-default bg-surface-sunken text-text-disabled',
                         )}
@@ -123,7 +123,7 @@ export function PinInput({
                                   ? 'border-surface-primary bg-surface-primary'
                                   : isFocused && slot.isActive
                                     ? 'border-border-focus'
-                                    : 'border-border-strong',
+                                    : 'border-border-control',
                             disabled &&
                                 'border-border-default bg-surface-sunken',
                         )}

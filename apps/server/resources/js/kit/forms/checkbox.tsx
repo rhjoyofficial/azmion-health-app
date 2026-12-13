@@ -58,7 +58,7 @@ export function Checkbox({
                     aria-describedby={
                         [hintId, errorId].filter(Boolean).join(' ') || undefined
                     }
-                    className="peer flex size-5 shrink-0 items-center justify-center rounded-xs border-2 border-border-strong bg-surface-card text-text-on-primary transition-colors disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-sunken aria-invalid:border-border-danger data-[state=checked]:border-surface-primary data-[state=checked]:bg-surface-primary data-[state=indeterminate]:border-surface-primary data-[state=indeterminate]:bg-surface-primary motion-reduce:transition-none"
+                    className="peer flex size-5 shrink-0 items-center justify-center rounded-xs border-2 border-border-control bg-surface-card text-text-on-primary transition-colors disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-sunken aria-invalid:border-border-danger data-[state=checked]:border-surface-primary data-[state=checked]:bg-surface-primary data-[state=indeterminate]:border-surface-primary data-[state=indeterminate]:bg-surface-primary motion-reduce:transition-none"
                 >
                     <CheckboxPrimitive.Indicator className="group flex items-center justify-center">
                         <Icon
