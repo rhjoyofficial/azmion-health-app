@@ -1,0 +1,16 @@
+# Vault module (M07)
+
+The health record vault (spec/02 section 8): vault items, upload sessions, the timeline, observations (lab values), critical value rules and critical alerts. WP-04 built the tables and plain models; Actions, Policies, listeners and routes come with the vault and alert work packages.
+
+## What the database already refuses
+
+- Bad kinds, sources, statuses, outcomes and escalations (CHECK lists); an observation with neither a number nor a text; a critical value rule with no limit.
+- A critical value rule written, changed or removed once its rule set has left draft, or inside a rule set of another kind (`core_rule_entry_guard('critical_values')`); TRUNCATE of the rule table.
+- A second alert for one observation (`critical_alerts.observation_id` UNIQUE).
+- A follow-up booking that does not name its alert back (composite FK `critical_alerts (followup_booking_id, id) -> bookings (id, critical_alert_id)`).
+
+## For later work packages
+
+- The alert escalation job (RT-35) and the follow-up booking Action set `bookings.critical_alert_id` and `critical_alerts.followup_booking_id` in one transaction: the booking first (it names the alert), then the alert.
+- `critical_alerts.rule_id` may point at a rule of a rule set that is no longer active (carried, plan-WP-04 R8): the alert keeps the rule it was raised under.
+- `timeline_entries.ref_type` has no CHECK list; the timeline listeners own the set of source types.
