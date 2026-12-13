@@ -339,8 +339,17 @@ it('renders the list error page when no redirect can drop the bad part', functio
     $response = $this->withHeaders($headers + ['Referer' => $url])->get($url);
 
     expect($response->isRedirect())->toBeFalse();
-    $response->assertStatus(422)
-        ->assertInertia(fn (Assert $page) => $page->component('error')->where('status', 422)->has('brand')->etc());
+    $response->assertStatus(422);
+
+    if ($headers === []) {
+        $response->assertInertia(fn (Assert $page) => $page->component('error')->where('status', 422)->has('brand')->etc());
+    } else {
+        // An Inertia visit gets the page object as JSON.
+        $response->assertHeader('X-Inertia', 'true')
+            ->assertJsonPath('component', 'error')
+            ->assertJsonPath('props.status', 422)
+            ->assertJsonPath('props.brand.name_en', 'Dorodi');
+    }
 })->with([
     'plain browser visit' => [[]],
     'Inertia visit' => fn (): array => kitInertiaHeaders(),
