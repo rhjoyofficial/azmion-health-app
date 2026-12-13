@@ -19,11 +19,15 @@ type PageModule = { default: ComponentType };
 // R11: the dev gallery pages ship only in a build made with VITE_DEV_UI_KIT=true.
 const pages = import.meta.glob<PageModule>([
     './pages/**/*.tsx',
+    '!./pages/**/*.test.tsx',
     '!./pages/dev/**',
 ]);
 const devPages =
     import.meta.env.VITE_DEV_UI_KIT === 'true'
-        ? import.meta.glob<PageModule>('./pages/dev/**/*.tsx')
+        ? import.meta.glob<PageModule>([
+              './pages/dev/**/*.tsx',
+              '!./pages/dev/**/*.test.tsx',
+          ])
         : {};
 
 // The server rendered <html lang>; load that language's words before the first paint.
