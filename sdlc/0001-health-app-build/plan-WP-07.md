@@ -309,6 +309,7 @@ Taken only in part, with the reason:
 - B8 (step 1). `config/auth.php` also loses `password_timeout` (no password confirmation exists); `config/session.php` defaults `encrypt` to true as well as `.env.example` (R20); `config/app.php` gains `dev_messages` (default off; `.env.example` on, R22); sample `seed_version` becomes `wp07-1` (the logins changed). `user_two_factor.enrol_opened_by` references users with no ON DELETE action (users are tombstoned; a SET NULL would break the enrol window pair CHECK).
 - B9 (step 1). `SettingsReadInCodeTest`: the three new settings (R13, R26) join the not-yet-read list and its maximum rises 196 to 199; the "only shrinks" rule now names a new definition added by CR as its one exception. `tests/Pest.php` gives `tests/Unit/Foundation` the app container (the PIN tests read config and the hasher).
 - B10 (step 1). Shared props: `auth.user.active_role` is read from the session key `auth.active_role` and shared only while the user still holds that role (AD-03 server side comes with group D); `roles` are the active role codes, sorted. `SharedPropsTest` also proves the phone and e-mail never reach the page.
+- B11 (step 1). The PIN HMAC is computed in `App\Core\Crypto\PinPepper` (Foundation's `PinHasher` calls it): the architecture rule lets only Core\Crypto and Core\Audit compute HMACs. `PinHasher::check()` lets a missing pepper throw instead of reading it as a wrong PIN.
 
 ## Gate
 
