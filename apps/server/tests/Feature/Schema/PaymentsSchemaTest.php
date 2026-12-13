@@ -1227,3 +1227,22 @@ describe('verifier round 2 (WP-04)', function (): void {
         schemaRefuses(fn () => Payment::query()->whereKey($pending->id)->delete(), 'settlement_rows_payment_id_foreign');
     });
 });
+
+describe('verifier round 3 (WP-04)', function (): void {
+    it('freezes late_after_hold while a live refund names the payment, so refunds cannot slip out of the checkout cap (LOW 1)', function (): void {
+        $checkout = Checkout::factory()->create(['subtotal_taka' => 100, 'total_taka' => 50, 'wallet_used_taka' => 50, 'money_paid_taka' => 50]);
+        Payment::factory()->paid()->create(['checkout_id' => $checkout->id, 'amount_taka' => 50]);
+        $pending = Payment::factory()->create(['checkout_id' => $checkout->id, 'amount_taka' => 10, 'status' => 'pending']);
+        Refund::factory()->create(['checkout_id' => $checkout->id, 'payment_id' => $pending->id,
+            'amount_taka' => 50, 'cash_taka' => 0, 'wallet_taka' => 50, 'destination' => 'wallet']);
+
+        schemaRefuses(fn () => $pending->refresh()->update(['late_after_hold' => true]), 'late_after_hold is frozen while a refund names it');
+    });
+
+    it('still lets a pending payment be marked late when no refund names it', function (): void {
+        $checkout = Checkout::factory()->create(['subtotal_taka' => 100, 'total_taka' => 100]);
+        $pending = Payment::factory()->create(['checkout_id' => $checkout->id, 'amount_taka' => 100, 'status' => 'pending']);
+
+        schemaAccepts(fn () => $pending->refresh()->update(['late_after_hold' => true]));
+    });
+});
