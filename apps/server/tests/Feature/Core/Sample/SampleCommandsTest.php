@@ -73,7 +73,7 @@ it('refuses both commands when system.sample_mode is off, and writes nothing', f
 
 it('runs in testing with sample mode on and records the run, even when no part is registered', function (): void {
     $this->artisan('sample:seed')
-        ->expectsOutputToContain('No sample data is registered yet')
+        ->expectsOutputToContain('No row was written or removed')
         ->assertExitCode(0);
 
     $run = SampleDataRun::query()->sole();
