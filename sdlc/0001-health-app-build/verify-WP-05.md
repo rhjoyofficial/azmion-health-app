@@ -2,19 +2,19 @@
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-05.md, accepted in advance by delegation (Joy, 13 Dec 2026: "complete all the works as a owner and take decision with all roles necessary and always verify yourself"); a fresh-context plan reviewer stood in for his read, R1 to R25 folded in before the build.
 - Branch checked: `wp/05-schema-part-3`, stacked on the WP-04 / rename branches (PR #7, PR #8); local only, not pushed yet. Head at the time of the first checks: bb7a96c; verifier round 1 fixes on top (see the verifier section).
-- Checked on Joy's PC, 13 Dec 2026. Departures from the plan: plan-WP-05.md "Departures during the build" (70 items, none rejected) and "Carried to later plans".
+- Checked on Joy's PC, 13 Dec 2026. Departures from the plan: plan-WP-05.md "Departures during the build" (74 items, none rejected) and "Carried to later plans".
 
 ## Checks run
 
 | Check | Command | Expected | Result |
 |---|---|---|---|
-| All checks, one command | `pwsh -NoProfile -File scripts/check.ps1` | exit 0 | exit 0, `ALL CHECKS PASSED` on bb7a96c, and again on a2db95a after verifier round 1 |
+| All checks, one command | `pwsh -NoProfile -File scripts/check.ps1` | exit 0 | exit 0, `ALL CHECKS PASSED` on bb7a96c, again on a2db95a after verifier round 1, and on e6e74f5 after round 2 |
 | Spec yardsticks (R12) | `python scripts/spec-columns.py --check`, `python scripts/spec-settings.py --check` | match | `161 tables, 1384 columns: ... spec02-columns.json matches spec/02`; `196 spec rows, 209 keys: ... spec08-settings.json matches spec/08` |
 | JS format, lint, types, build | `pnpm check:fmt`, `pnpm check:lint`, `pnpm types:check`, `pnpm build` | clean | `Finished in 791ms on 86 files using 4 threads`; 0 warnings; types pass; `built in 13.94s` |
 | PHP style | `vendor/bin/pint --test` | clean | `PASS ... 719 files` |
 | Static analysis | Larastan level 7 (now also over `database/sample`) | 0 errors | `[OK] No errors` |
 | Production autoload (R23) | `sh scripts/no-dev-autoload.sh` (in `check.ps1` and CI) | no sample class in a `--no-dev` install | `OK: composer dump-autoload --no-dev has no Database\Sample; the dev autoloader has it.` |
-| Tests on PostgreSQL 18, parallel | `php artisan test --parallel` | all pass | **3,063 passed (24,561 assertions)** on bb7a96c; **3,072 passed (24,614 assertions)** on a2db95a after verifier round 1 (WP-04 ended at 2,082) |
+| Tests on PostgreSQL 18, parallel | `php artisan test --parallel` | all pass | **3,063 passed (24,561 assertions)** on bb7a96c; **3,072 passed (24,614 assertions)** on a2db95a after verifier round 1; **3,090 passed (24,666 assertions)** on e6e74f5 after round 2 (WP-04 ended at 2,082) |
 | Migrations reverse + sample round trip | step 7 below, on the local dev database `dorodi` | clean | 66 migrations each way; after `migrate:reset` only the `migrations` table, 0 migrations, 0 functions |
 | CI (GitHub) | `ci` workflow on the PR | green | CI_RESULT |
 
@@ -160,6 +160,20 @@ Fix: failing tests first (dcbc5df: 9 fail; fixtures that spent a lot past its ex
 - LOW 4: carried to WP-14 by name.
 - LOW 5: `bounds the discount by discount_bp x subtotal, rounded half up` (17 of 16.65 accepted, 18 refused; 3 of 2.5 accepted, 4 refused), `checks the bound again when the subtotal or the discount changes`, `takes only an active tier inside its validity window [valid_from, valid_to) at checkout`.
 - After the fixes: `check.ps1` ALL CHECKS PASSED, **3,072 passed (24,614 assertions)** (on a2db95a).
+
+**Round 2** (fresh context, on 246cb0f): **NOT VERIFIED** on one MEDIUM. Every round-1 fix confirmed with real SQL, the expiry races included. Findings:
+- MEDIUM A: `followup.report_window_days` and `queue.instant.max_wait_minutes` decide whether a fee is kept or refunded but had no step-up; `booking.reschedule_min_hours` borderline; the sweep covered only five sections. Owner decision: every catalogue row states its classification and the test requires it for all 210.
+- LOW B: `reversed_at` could be set on a redemption whose checkout was already paid with no refund, freeing the coupon's place (two discounted checkouts).
+- LOW C: the `areas_served` guard read areas without a write; a concurrent area DELETE left a dangling element at both isolation levels.
+- Also: give back a test that a partly spent lot expires (lost in dcbc5df).
+
+Fix: failing tests first (ec3e4d7: 18 fail; four earlier tests that reversed a use on an open checkout now cancel it first, and the partly-spent expiry test passes as given-back coverage), then e6e74f5, which touches no test file (`git diff --quiet ec3e4d7 -- apps/server/tests`). Plan departures 71 to 74.
+- MEDIUM A: `step_up_class` on all 210 rows (money 42, role 9, brand 5, spec 1, none 153); `needs_step_up` = class is not none; 57 step-up rows (`select count(*) from setting_definitions where needs_step_up` = 57 on the dev database). Added: the three fee windows (`booking.reschedule_min_hours` decided money: its spec row is "reschedule/cancel windows" and it is also the cancel window) and five role powers (`hw.assist_session_hours`, `access.emergency_minutes`, `access.consult_window_days`, `caregiver.may_share_recordings`, `videos.doctor_needs_approval`); six more rows named as neither, with reasons. Tests: `classifies every catalogue row, and step-up is true exactly when the class is not none`, `sweeps the whole catalogue for money and role settings`.
+- LOW B: `reverses a use only once its checkout is cancelled or expired` (open, awaiting_payment, paid refused; cancelled, expired accepted), `keeps the place of a use on a paid checkout` (the repro: reversal refused, a second use `is used up`), `refuses a checkout with a reversed use becoming paid or free`; race `never both reverses a coupon use and settles its checkout (both orders)`, both levels. The refund-tied return of a paid checkout's coupon is carried to WP-14.
+- LOW C: race `never leaves a partner serving a deleted area (both orders)`, both levels: the second writer waits and loses; no dangling element.
+- Coverage: `expires a partly spent lot: a spend before expires_at, then the expiry takes exactly what is left` (committing connection).
+- Dev round trip again on the fixed migrations: `migrate:fresh --seed`, `sample:seed` twice, `sample:reset`, `migrate:reset` (`tables=1 migrations=0 functions=0`), `migrate --seed`, `sample:seed`: all exit 0, counts as before.
+- After the fixes: `check.ps1` ALL CHECKS PASSED, **3,090 passed (24,666 assertions)** (on e6e74f5).
 
 ## Not checked
 - CI on GitHub (branch not pushed; CI_RESULT above).
