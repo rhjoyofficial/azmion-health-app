@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Support;
 
 use App\Core\Audit\AuditContext;
+use App\Core\Http\RateLimits;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
@@ -30,7 +31,7 @@ use LogicException;
  * Counting (R26): failures of the factor's family since the latest of (its last success, the end of the last lock,
  * the start of the window). PIN: `pin_failed`, success `pin_ok`, `pin.max_attempts` in `pin.lock_minutes`.
  * Authenticator and recovery codes: `totp_failed` + `recovery_failed`, success `second_step_ok`, the `two_factor`
- * limit (`rate_limits.two_factor` [count, minutes], 5 in 5 by default, R18). Reaching the count locks the account for
+ * limit (`rate_limits.two_factor` per_account [count, minutes] via RateLimits::accountPair(), 5 in 5 by default, R18). Reaching the count locks the account for
  * `pin.lock_minutes`. Every failure of either family in 24 hours (since the last reset) counts towards
  * `pin.daily_lock_attempts`, which sets `pin_reset_required`.
  */
@@ -169,9 +170,10 @@ final class SecondStepLock
             return [['pin_failed'], 'pin_ok', $this->settings->int('pin.max_attempts'), $this->settings->int('pin.lock_minutes')];
         }
 
-        $limit = $this->settings->json('rate_limits.two_factor');
+        // The same typed read as the limiters (per_account part; a malformed value fails closed to 1 in 1 minute).
+        [$count, $minutes] = RateLimits::accountPair('two_factor');
 
-        return [['totp_failed', 'recovery_failed'], 'second_step_ok', (int) ($limit[0] ?? 5), (int) ($limit[1] ?? 5)];
+        return [['totp_failed', 'recovery_failed'], 'second_step_ok', $count, $minutes];
     }
 
     /** @param list<string> $events */

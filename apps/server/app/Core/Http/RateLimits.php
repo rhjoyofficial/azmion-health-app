@@ -12,6 +12,7 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
+use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -65,11 +66,12 @@ final class RateLimits
     /** @return list<Limit> */
     public static function limitsFor(string $name, Request $request): array
     {
-        $value = app(SettingsService::class)->json("rate_limits.{$name}");
+        $value = self::setting($name);
 
         $limits = match ($name) {
             'otp_send' => array_filter([
-                self::pair(self::perIp($value), 'ip:'.self::ip($request)),
+                // otp_send is always an object (per_phone, per_device, per_ip); any other shape fails closed.
+                self::pair(is_array($value) && ! array_is_list($value) ? self::perIp($value) : null, 'ip:'.self::ip($request)),
                 self::deviceKey($request) === null ? null : self::pair($value['per_device'] ?? null, 'device:'.self::deviceKey($request)),
             ]),
             'otp_verify' => [
@@ -94,7 +96,7 @@ final class RateLimits
      */
     public static function hitPhone(string $limiter, string $part, string $phoneHash): ?int
     {
-        $value = app(SettingsService::class)->json("rate_limits.{$limiter}");
+        $value = self::setting($limiter);
         [$count, $minutes] = self::countAndMinutes($value[$part] ?? null);
         $key = "{$limiter}:{$part}:".bin2hex($phoneHash);
 
@@ -119,17 +121,15 @@ final class RateLimits
 
     private static function pair(mixed $value, string $key): ?Limit
     {
-        if ($value === null) {
-            return null;
-        }
+        // A missing or malformed part fails closed (one try per minute), never open (security review finding 4).
         [$count, $minutes] = self::countAndMinutes($value);
 
         return self::limit(Limit::perMinutes($minutes, $count), $key);
     }
 
-    private static function count(mixed $count, int $minutes, string $key): ?Limit
+    private static function count(mixed $count, int $minutes, string $key): Limit
     {
-        return is_int($count) ? self::limit(Limit::perMinutes($minutes, $count), $key) : null;
+        return self::limit(Limit::perMinutes($minutes, is_int($count) ? max(1, $count) : 1), $key);
     }
 
     private static function limit(Limit $limit, string $key): Limit
@@ -212,7 +212,20 @@ final class RateLimits
      */
     public static function accountPair(string $limiter): array
     {
-        return self::countAndMinutes(self::part(app(SettingsService::class)->json("rate_limits.{$limiter}"), 'per_account'));
+        return self::countAndMinutes(self::part(self::setting($limiter), 'per_account'));
+    }
+
+    /**
+     * The one typed read of `rate_limits.<limiter>` (security review finding 4). A stored value that is not json reads
+     * as null, which every caller turns into one try per minute: a malformed value fails closed, never open.
+     */
+    private static function setting(string $limiter): mixed
+    {
+        try {
+            return app(SettingsService::class)->json("rate_limits.{$limiter}");
+        } catch (LogicException) {
+            return null;
+        }
     }
 
     /** The named part of an object value; a pair value (the spec shape) is that part itself. Missing: fails closed. */
@@ -228,7 +241,11 @@ final class RateLimits
     /** @return mixed the `per_ip` member, else DEFAULT_PER_IP (B-A5) */
     private static function perIp(mixed $value): mixed
     {
-        return is_array($value) && ! array_is_list($value) && array_key_exists('per_ip', $value) ? $value['per_ip'] : self::DEFAULT_PER_IP;
+        if (! is_array($value)) {
+            return null; // malformed: the caller fails closed
+        }
+
+        return ! array_is_list($value) && array_key_exists('per_ip', $value) ? $value['per_ip'] : self::DEFAULT_PER_IP;
     }
 
     private static function deviceKey(Request $request): ?string
