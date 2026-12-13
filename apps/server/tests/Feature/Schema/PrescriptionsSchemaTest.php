@@ -210,7 +210,6 @@ describe('prescription_versions: shape', function (): void {
 describe('prescription_versions: signing (decision 7, R3)', function (): void {
     it('signs a draft: status signed, every signature column, the hash read back', function (): void {
         $signed = rxSign(PrescriptionVersion::factory()->create());
-        // Read the bytea attribute once: the Core Bytea cast reads a PDO stream, and a second read comes back empty.
         $hash = (string) $signed->content_hash;
 
         expect($signed->status)->toBe('signed')
