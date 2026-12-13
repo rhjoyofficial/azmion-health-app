@@ -20,7 +20,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withMiddleware(function (Middleware $middleware): void {
         // Read by the server before any page renders and allow-listed there (plan-WP-06 R23); none holds a secret.
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state', 'locale', 'dorodi_sidebar', 'dorodi_large_text', 'dorodi_low_data']);
+        $middleware->encryptCookies(except: ['appearance', 'locale', 'dorodi_sidebar', 'dorodi_large_text', 'dorodi_low_data']);
 
         $middleware->web(append: [
             HandleAppearance::class,

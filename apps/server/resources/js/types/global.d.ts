@@ -1,4 +1,5 @@
 import type { Auth } from '@/types/auth';
+import type { BrandProp, SidebarState, UiPrefs } from '@/types/ui-kit';
 
 declare module 'react' {
     interface InputHTMLAttributes<T> {
@@ -12,6 +13,10 @@ declare module '@inertiajs/core' {
             name: string;
             auth: Auth;
             sidebarOpen: boolean;
+            brand: BrandProp;
+            prefs: UiPrefs;
+            sampleMode: boolean;
+            sidebar: SidebarState;
             [key: string]: unknown;
         };
     }

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Http;
 
 use Illuminate\Http\JsonResponse;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
 
@@ -33,8 +34,17 @@ final class InvalidListQuery extends RuntimeException
         return self::field('filter.'.$name, $message);
     }
 
-    public function render(Request $request): JsonResponse
+    /**
+     * An Inertia visit (a web table changing sort or filters) goes back with one translated error in
+     * `errors.list`, so the table shows its error block instead of Inertia's "invalid response"
+     * modal (plan-WP-06 R6). API and plain requests keep the 422 problem.
+     */
+    public function render(Request $request): JsonResponse|RedirectResponse
     {
+        if ($request->hasHeader('X-Inertia') && ! $request->expectsJson()) {
+            return back()->withErrors(['list' => __('common.errors.list_invalid')]);
+        }
+
         return ProblemDetails::response(
             $request,
             422,

@@ -39,6 +39,7 @@ describe('test harness', () => {
     it('lets axe-core report a real violation', async () => {
         const { container } = render(
             <main>
+                {/* oxlint-disable-next-line jsx-a11y/control-has-associated-label -- the missing name is the point */}
                 <button type="button" />
             </main>,
         );

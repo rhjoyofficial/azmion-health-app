@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Http\InvalidListQuery;
+use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Support\Facades\Route;
 
 // Namespaced JSON translations (plan-WP-06 decision 14) and the web render of a bad list query (R6).
@@ -34,7 +35,7 @@ it('sends an Inertia visit back with a bilingual list error instead of a 422 mod
 
     $this->from('/_ui-test/page')
         ->withUnencryptedCookie('locale', 'bn')
-        ->withHeaders(['X-Inertia' => 'true'])
+        ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())])
         ->get('/_ui-test/list')
         ->assertRedirect('/_ui-test/page')
         ->assertSessionHasErrors(['list' => 'তালিকার এই খোঁজ বা সাজানো চলবে না। ফিল্টার মুছে আবার চেষ্টা করুন।']);

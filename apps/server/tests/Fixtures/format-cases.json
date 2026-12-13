@@ -4,34 +4,157 @@
         { "taka": 0, "digits": "latin", "grouping": "lakh", "out": "0৳" },
         { "taka": 5, "digits": "latin", "grouping": "lakh", "out": "5৳" },
         { "taka": 999, "digits": "latin", "grouping": "lakh", "out": "999৳" },
-        { "taka": 1000, "digits": "latin", "grouping": "lakh", "out": "1,000৳" },
-        { "taka": 1250, "digits": "latin", "grouping": "lakh", "out": "1,250৳" },
-        { "taka": 1250, "digits": "bangla", "grouping": "lakh", "out": "১,২৫০৳" },
-        { "taka": 100000, "digits": "latin", "grouping": "lakh", "out": "1,00,000৳" },
-        { "taka": 1250000, "digits": "latin", "grouping": "lakh", "out": "12,50,000৳" },
-        { "taka": 1250000, "digits": "latin", "grouping": "international", "out": "1,250,000৳" },
-        { "taka": 1250000, "digits": "bangla", "grouping": "lakh", "out": "১২,৫০,০০০৳" },
-        { "taka": 123456789, "digits": "latin", "grouping": "lakh", "out": "12,34,56,789৳" },
-        { "taka": 123456789, "digits": "latin", "grouping": "international", "out": "123,456,789৳" },
-        { "taka": 9007199254740991, "digits": "latin", "grouping": "lakh", "out": "9,00,71,99,25,47,40,991৳" },
-        { "taka": 9007199254740991, "digits": "latin", "grouping": "international", "out": "9,007,199,254,740,991৳" }
+        {
+            "taka": 1000,
+            "digits": "latin",
+            "grouping": "lakh",
+            "out": "1,000৳"
+        },
+        {
+            "taka": 1250,
+            "digits": "latin",
+            "grouping": "lakh",
+            "out": "1,250৳"
+        },
+        {
+            "taka": 1250,
+            "digits": "bangla",
+            "grouping": "lakh",
+            "out": "১,২৫০৳"
+        },
+        {
+            "taka": 100000,
+            "digits": "latin",
+            "grouping": "lakh",
+            "out": "1,00,000৳"
+        },
+        {
+            "taka": 1250000,
+            "digits": "latin",
+            "grouping": "lakh",
+            "out": "12,50,000৳"
+        },
+        {
+            "taka": 1250000,
+            "digits": "latin",
+            "grouping": "international",
+            "out": "1,250,000৳"
+        },
+        {
+            "taka": 1250000,
+            "digits": "bangla",
+            "grouping": "lakh",
+            "out": "১২,৫০,০০০৳"
+        },
+        {
+            "taka": 123456789,
+            "digits": "latin",
+            "grouping": "lakh",
+            "out": "12,34,56,789৳"
+        },
+        {
+            "taka": 123456789,
+            "digits": "latin",
+            "grouping": "international",
+            "out": "123,456,789৳"
+        },
+        {
+            "taka": 9007199254740991,
+            "digits": "latin",
+            "grouping": "lakh",
+            "out": "9,00,71,99,25,47,40,991৳"
+        },
+        {
+            "taka": 9007199254740991,
+            "digits": "latin",
+            "grouping": "international",
+            "out": "9,007,199,254,740,991৳"
+        }
     ],
     "number": [
         { "value": 0, "digits": "latin", "grouping": "lakh", "out": "0" },
         { "value": 42, "digits": "bangla", "grouping": "lakh", "out": "৪২" },
-        { "value": 1234567, "digits": "latin", "grouping": "lakh", "out": "12,34,567" },
-        { "value": 1234567, "digits": "latin", "grouping": "international", "out": "1,234,567" },
-        { "value": -1250, "digits": "latin", "grouping": "lakh", "out": "-1,250" },
-        { "value": -1234567, "digits": "bangla", "grouping": "lakh", "out": "-১২,৩৪,৫৬৭" }
+        {
+            "value": 1234567,
+            "digits": "latin",
+            "grouping": "lakh",
+            "out": "12,34,567"
+        },
+        {
+            "value": 1234567,
+            "digits": "latin",
+            "grouping": "international",
+            "out": "1,234,567"
+        },
+        {
+            "value": -1250,
+            "digits": "latin",
+            "grouping": "lakh",
+            "out": "-1,250"
+        },
+        {
+            "value": -1234567,
+            "digits": "bangla",
+            "grouping": "lakh",
+            "out": "-১২,৩৪,৫৬৭"
+        }
     ],
     "moment": [
-        { "utc": "2027-01-15T14:05:00Z", "digits": "latin", "date": "15/01/2027", "time": "8:05 pm", "dateTime": "15/01/2027 8:05 pm" },
-        { "utc": "2027-01-15T14:05:00Z", "digits": "bangla", "date": "১৫/০১/২০২৭", "time": "৮:০৫ pm", "dateTime": "১৫/০১/২০২৭ ৮:০৫ pm" },
-        { "utc": "2027-01-14T18:30:00Z", "digits": "latin", "date": "15/01/2027", "time": "12:30 am", "dateTime": "15/01/2027 12:30 am" },
-        { "utc": "2027-01-14T18:00:00Z", "digits": "latin", "date": "15/01/2027", "time": "12:00 am", "dateTime": "15/01/2027 12:00 am" },
-        { "utc": "2027-01-15T06:00:00Z", "digits": "latin", "date": "15/01/2027", "time": "12:00 pm", "dateTime": "15/01/2027 12:00 pm" },
-        { "utc": "2027-01-15T17:59:59Z", "digits": "latin", "date": "15/01/2027", "time": "11:59 pm", "dateTime": "15/01/2027 11:59 pm" },
-        { "utc": "2026-12-31T18:00:00Z", "digits": "latin", "date": "01/01/2027", "time": "12:00 am", "dateTime": "01/01/2027 12:00 am" },
-        { "utc": "2027-07-04T03:09:00Z", "digits": "latin", "date": "04/07/2027", "time": "9:09 am", "dateTime": "04/07/2027 9:09 am" }
+        {
+            "utc": "2027-01-15T14:05:00Z",
+            "digits": "latin",
+            "date": "15/01/2027",
+            "time": "8:05 pm",
+            "dateTime": "15/01/2027 8:05 pm"
+        },
+        {
+            "utc": "2027-01-15T14:05:00Z",
+            "digits": "bangla",
+            "date": "১৫/০১/২০২৭",
+            "time": "৮:০৫ pm",
+            "dateTime": "১৫/০১/২০২৭ ৮:০৫ pm"
+        },
+        {
+            "utc": "2027-01-14T18:30:00Z",
+            "digits": "latin",
+            "date": "15/01/2027",
+            "time": "12:30 am",
+            "dateTime": "15/01/2027 12:30 am"
+        },
+        {
+            "utc": "2027-01-14T18:00:00Z",
+            "digits": "latin",
+            "date": "15/01/2027",
+            "time": "12:00 am",
+            "dateTime": "15/01/2027 12:00 am"
+        },
+        {
+            "utc": "2027-01-15T06:00:00Z",
+            "digits": "latin",
+            "date": "15/01/2027",
+            "time": "12:00 pm",
+            "dateTime": "15/01/2027 12:00 pm"
+        },
+        {
+            "utc": "2027-01-15T17:59:59Z",
+            "digits": "latin",
+            "date": "15/01/2027",
+            "time": "11:59 pm",
+            "dateTime": "15/01/2027 11:59 pm"
+        },
+        {
+            "utc": "2026-12-31T18:00:00Z",
+            "digits": "latin",
+            "date": "01/01/2027",
+            "time": "12:00 am",
+            "dateTime": "01/01/2027 12:00 am"
+        },
+        {
+            "utc": "2027-07-04T03:09:00Z",
+            "digits": "latin",
+            "date": "04/07/2027",
+            "time": "9:09 am",
+            "dateTime": "04/07/2027 9:09 am"
+        }
     ]
 }

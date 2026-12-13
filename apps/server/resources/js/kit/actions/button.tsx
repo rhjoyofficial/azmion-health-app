@@ -1,0 +1,95 @@
+// Button 43:149 (md, 44 px touch target) and Button small 43:210 (sm, dense places only).
+// Types: primary, secondary, ghost, danger, ai. Loading keeps the width, shows a spinner,
+// sets aria-busy and blocks clicks.
+import { Slot } from '@radix-ui/react-slot';
+import { cva } from 'class-variance-authority';
+import type { VariantProps } from 'class-variance-authority';
+import type { LucideIcon } from 'lucide-react';
+import type { ComponentProps } from 'react';
+import { Icon } from '@/kit/icons/icon';
+import { Spinner } from '@/kit/feedback/spinner';
+import { cn } from '@/lib/utils';
+
+export const buttonVariants = cva(
+    'relative inline-flex shrink-0 items-center justify-center gap-2 rounded-md whitespace-nowrap transition-colors select-none disabled:cursor-not-allowed aria-disabled:cursor-not-allowed motion-reduce:transition-none',
+    {
+        variants: {
+            variant: {
+                primary:
+                    'bg-surface-primary text-text-on-primary hover:bg-primary-700 active:bg-primary-800 disabled:bg-surface-sunken disabled:text-text-disabled',
+                secondary:
+                    'border border-border-strong bg-surface-card text-text-primary hover:bg-surface-primary-subtle active:bg-surface-sunken disabled:border-border-default disabled:text-text-disabled',
+                ghost: 'text-text-link hover:bg-surface-primary-subtle active:bg-surface-sunken disabled:text-text-disabled',
+                danger: 'bg-surface-danger text-text-on-primary hover:bg-danger-700 active:bg-danger-900 disabled:bg-surface-sunken disabled:text-text-disabled',
+                ai: 'bg-ai-600 text-white hover:bg-ai-700 active:bg-ai-700 disabled:bg-surface-sunken disabled:text-text-disabled',
+            },
+            size: {
+                md: 'min-h-touch px-5 text-button',
+                sm: 'min-h-9 px-3 text-label',
+            },
+            block: {
+                true: 'w-full',
+                false: '',
+            },
+        },
+        defaultVariants: { variant: 'primary', size: 'md', block: false },
+    },
+);
+
+export type ButtonProps = ComponentProps<'button'> &
+    VariantProps<typeof buttonVariants> & {
+        icon?: LucideIcon;
+        loading?: boolean;
+        asChild?: boolean;
+    };
+
+export function Button({
+    variant,
+    size,
+    block,
+    icon,
+    loading = false,
+    asChild = false,
+    disabled,
+    className,
+    children,
+    type = 'button',
+    ...props
+}: ButtonProps) {
+    const classes = cn(buttonVariants({ variant, size, block }), className);
+
+    if (asChild) {
+        return (
+            <Slot className={classes} {...props}>
+                {children}
+            </Slot>
+        );
+    }
+
+    return (
+        <button
+            type={type}
+            className={classes}
+            disabled={disabled === true || loading}
+            aria-busy={loading || undefined}
+            {...props}
+        >
+            {loading ? (
+                <span className="absolute inset-0 flex items-center justify-center">
+                    <Spinner size="sm" />
+                </span>
+            ) : null}
+            <span
+                className={cn(
+                    'inline-flex items-center gap-2',
+                    loading && 'invisible',
+                )}
+            >
+                {icon ? (
+                    <Icon icon={icon} size={size === 'sm' ? 'sm' : 'md'} />
+                ) : null}
+                {children}
+            </span>
+        </button>
+    );
+}
