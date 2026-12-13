@@ -108,3 +108,6 @@ jobs:
 
       - name: TypeScript types
         run: pnpm types:check
+
+      - name: JS tests (Vite+)
+        run: pnpm test

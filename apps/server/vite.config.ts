@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 import inertia from '@inertiajs/vite';
 import { wayfinder } from '@laravel/vite-plugin-wayfinder';
 import tailwindcss from '@tailwindcss/vite';
@@ -6,32 +9,66 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
+// WAYFINDER_COMMAND (environment, or the git-ignored apps/server/.env) overrides how Wayfinder
+// calls artisan. A second worktree sets it, because the running `app` container mounts the MAIN
+// checkout and would generate the main routes (plan-WP-06, "How tests run").
+function wayfinderOverride(): string | undefined {
+    if (process.env.WAYFINDER_COMMAND) {
+        return process.env.WAYFINDER_COMMAND;
+    }
+
+    try {
+        return parseEnv(readFileSync('.env', 'utf8')).WAYFINDER_COMMAND;
+    } catch {
+        return undefined;
+    }
+}
+
 // D-21: on Windows, PHP runs only inside Docker, so Wayfinder calls artisan in the
 // running `app` container. On Linux (CI, or inside a container) PHP is local.
 const wayfinderCommand =
-    process.platform === 'win32'
+    wayfinderOverride() ??
+    (process.platform === 'win32'
         ? 'docker compose -f ../../infra/local/compose.yaml exec -T app php artisan wayfinder:generate'
-        : 'php artisan wayfinder:generate';
+        : 'php artisan wayfinder:generate');
+
+// Component tests (vp test) need React only: no Laravel, Inertia page glob or Wayfinder run.
+const testing = process.env.VITEST !== undefined;
 
 export default defineConfig({
-    plugins: lazyPlugins(() => [
-        laravel({
-            input: ['resources/css/app.css', 'resources/js/app.tsx'],
-            refresh: true,
-            fonts: [
-                bunny('Instrument Sans', {
-                    weights: [400, 500, 600],
-                }),
-            ],
-        }),
-        inertia(),
-        react({ compiler: true }),
-        tailwindcss(),
-        wayfinder({
-            formVariants: true,
-            command: wayfinderCommand,
-        }),
-    ]),
+    plugins: lazyPlugins(() =>
+        testing
+            ? [react({ compiler: true })]
+            : [
+                  laravel({
+                      input: ['resources/css/app.css', 'resources/js/app.tsx'],
+                      refresh: true,
+                      fonts: [
+                          bunny('Instrument Sans', {
+                              weights: [400, 500, 600],
+                          }),
+                      ],
+                  }),
+                  inertia(),
+                  react({ compiler: true }),
+                  tailwindcss(),
+                  wayfinder({
+                      formVariants: true,
+                      command: wayfinderCommand,
+                  }),
+              ],
+    ),
+    resolve: {
+        alias: {
+            '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
+        },
+    },
+    test: {
+        environment: 'jsdom',
+        include: ['resources/js/**/*.test.{ts,tsx}'],
+        setupFiles: ['resources/js/kit/test/setup.ts'],
+        restoreMocks: true,
+    },
     server: {
         watch: {
             ignored: [
