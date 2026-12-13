@@ -20,7 +20,7 @@ export const buttonVariants = cva(
                 secondary:
                     'border border-border-strong bg-surface-card text-text-primary hover:bg-surface-primary-subtle active:bg-surface-sunken disabled:border-border-default disabled:text-text-disabled',
                 ghost: 'text-text-link hover:bg-surface-primary-subtle active:bg-surface-sunken disabled:text-text-disabled',
-                danger: 'bg-surface-danger text-text-on-primary hover:bg-danger-700 active:bg-danger-900 disabled:bg-surface-sunken disabled:text-text-disabled',
+                danger: 'bg-surface-danger text-white hover:bg-danger-700 active:bg-danger-900 disabled:bg-surface-sunken disabled:text-text-disabled',
                 ai: 'bg-ai-600 text-white hover:bg-ai-700 active:bg-ai-700 disabled:bg-surface-sunken disabled:text-text-disabled',
             },
             size: {

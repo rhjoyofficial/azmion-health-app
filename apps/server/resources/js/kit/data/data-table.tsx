@@ -552,6 +552,7 @@ export function DataTable<T>({
                     <Pagination
                         className="border-t border-border-default"
                         meta={pageMeta}
+                        label={t('data.pagination.label_for', { caption })}
                         onPage={(page) => list.visit({ page })}
                         onLimit={(limit) => list.visit({ limit })}
                     />

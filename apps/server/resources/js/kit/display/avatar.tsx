@@ -35,7 +35,7 @@ export function Avatar({
 }) {
     const { t } = useI18n();
     const box = cn(
-        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-primary-subtle text-primary-700',
+        'inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-surface-primary-subtle text-text-link',
         sizes[size],
         className,
     );

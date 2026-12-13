@@ -20,6 +20,7 @@
     "data.filters.all": "{label}: সব",
     "data.filters.label": "ফিল্টার",
     "data.pagination.label": "পাতা বদল",
+    "data.pagination.label_for": "{caption}-এর পাতা",
     "data.pagination.load_more": "আরও দেখুন",
     "data.pagination.load_more_failed": "আর আনা যায়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।",
     "data.pagination.next": "পরের পাতা",

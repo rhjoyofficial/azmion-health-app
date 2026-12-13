@@ -20,6 +20,7 @@
     "data.filters.all": "{label}: all",
     "data.filters.label": "Filters",
     "data.pagination.label": "Pagination",
+    "data.pagination.label_for": "Pages of {caption}",
     "data.pagination.load_more": "Load more",
     "data.pagination.load_more_failed": "Could not load more. Check your connection and try again.",
     "data.pagination.next": "Next page",

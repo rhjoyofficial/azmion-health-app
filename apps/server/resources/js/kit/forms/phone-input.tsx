@@ -56,14 +56,18 @@ export function PhoneInput({
 
     return (
         <span className="relative block">
+            {/* Part of the field: inactive with it, so it needs no contrast while disabled
+                (WCAG 1.4.3; aria-disabled tells checkers so, aria-hidden keeps it silent). */}
             <span
+                aria-hidden
+                aria-disabled={disabled || undefined}
                 className={cn(
                     'pointer-events-none absolute inset-y-0 left-3 flex items-center gap-2 text-body-strong text-text-primary',
                     disabled && 'text-text-disabled',
                 )}
             >
-                <span aria-hidden>+880</span>
-                <span aria-hidden className="h-5 w-px bg-border-default" />
+                <span>+880</span>
+                <span className="h-5 w-px bg-border-default" />
             </span>
             <input
                 type="tel"

@@ -88,8 +88,10 @@ export function MoneyInput({
                 className={cn(fieldBox, 'min-h-touch pr-9', className)}
                 {...props}
             />
+            {/* Inactive with the field while disabled (WCAG 1.4.3), see PhoneInput. */}
             <span
                 aria-hidden
+                aria-disabled={disabled || undefined}
                 className={cn(
                     'pointer-events-none absolute inset-y-0 right-3 flex items-center text-body-strong text-text-secondary',
                     disabled && 'text-text-disabled',

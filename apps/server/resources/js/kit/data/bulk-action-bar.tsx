@@ -32,10 +32,7 @@ export function BulkActionBar({
                         'flex flex-wrap items-center gap-3 rounded-md bg-surface-primary-subtle px-4 py-2',
                     )}
                 >
-                    <p
-                        aria-hidden
-                        className="text-body-strong text-primary-700"
-                    >
+                    <p aria-hidden className="text-body-strong text-text-link">
                         {t('data.bulk.selected', { count })}
                     </p>
                     <div className="ml-auto flex flex-wrap items-center gap-2">

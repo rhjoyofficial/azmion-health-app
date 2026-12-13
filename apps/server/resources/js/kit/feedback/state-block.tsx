@@ -138,10 +138,10 @@ export function StateBlock(props: StateBlockProps) {
                 >
                     <Icon icon={TriangleAlert} className="text-text-warning" />
                     <div className="flex flex-col gap-1">
-                        <p className="text-body-strong text-ink-900">
+                        <p className="text-body-strong text-text-primary">
                             {title ?? t('common.state.partial.title')}
                         </p>
-                        <p className="text-body text-ink-700">
+                        <p className="text-body text-text-secondary">
                             {message ??
                                 t(`common.state.partial.${props.reason}`)}
                         </p>

@@ -307,7 +307,10 @@ export type NavSidebarProps = {
     embedded?: boolean;
     /** Overrides `auth.permissions` (the gallery's role views); display only, never security. */
     permissions?: readonly string[];
-    /** The menu landmark's name; "Main menu" unless a page shows more than one sidebar. */
+    /**
+     * Names the landmarks when a page shows more than one sidebar: the menu (otherwise "Main
+     * menu") and the sidebar region (otherwise the area name).
+     */
     label?: string;
 };
 
@@ -372,7 +375,9 @@ export function NavSidebar({
             mobileTitle={t('nav.sidebar.label')}
             mobileDescription={t('nav.sidebar.drawer_description')}
         >
-            <div
+            {/* One named region: brand, menu and person block all sit in a landmark. */}
+            <section
+                aria-label={label ?? areaLabel}
                 className={cn(
                     'flex h-full flex-col gap-1 bg-surface-card px-3 py-4',
                     rail && 'items-center',
@@ -450,7 +455,7 @@ export function NavSidebar({
                         {footer}
                     </div>
                 ) : null}
-            </div>
+            </section>
         </Sidebar>
     );
 }

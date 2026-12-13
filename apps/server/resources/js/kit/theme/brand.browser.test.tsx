@@ -33,7 +33,8 @@ function rgb(hex: string): string {
 
 describe('alternative brand (purple primary), end to end', () => {
     it.each(['light', 'dark'] as const)('%s', async (theme) => {
-        await page.viewport(1280, 900);
+        // Tall enough that the whole Basics section is painted for the screenshot.
+        await page.viewport(1280, 2600);
         await renderKitPage(<UiKit switches={switches} />, {
             theme,
             locale: 'en',
@@ -56,7 +57,14 @@ describe('alternative brand (purple primary), end to end', () => {
 
         await expectNoAxeViolationsAll();
 
-        const png = await page.screenshot({ base64: true, save: false });
+        // The Basics section (buttons, chips, badges): the whole gallery is too tall to paint.
+        const basics = document.querySelector(
+            'section[aria-labelledby="basics"]',
+        )!;
+        const shot: string | { base64: string } = await page
+            .elementLocator(basics)
+            .screenshot({ base64: true, save: false });
+        const png = typeof shot === 'string' ? shot : shot.base64;
         await kitCommands.writeEvidence(
             `brand-alt-${theme === 'light' ? 'light' : 'night'}.png`,
             png,

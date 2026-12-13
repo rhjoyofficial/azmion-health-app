@@ -55,7 +55,7 @@ export function AccountSwitcher({
             <Menu.Trigger
                 aria-label={t('nav.account.trigger', { name: nameOf(current) })}
                 className={cn(
-                    'inline-flex min-h-touch items-center gap-2 rounded-full bg-surface-sunken py-1 pr-3 pl-1 text-body-strong text-text-primary',
+                    'inline-flex min-h-touch min-w-0 items-center gap-2 rounded-full bg-surface-sunken py-1 pr-3 pl-1 text-body-strong text-text-primary',
                     className,
                 )}
             >
@@ -63,7 +63,9 @@ export function AccountSwitcher({
                     name={current.name}
                     initials={current.initials}
                 />
-                <span className="max-w-44 truncate">{nameOf(current)}</span>
+                <span className="max-w-44 min-w-0 truncate">
+                    {nameOf(current)}
+                </span>
                 <Icon
                     icon={open ? ChevronUp : ChevronDown}
                     size="sm"

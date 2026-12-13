@@ -30,7 +30,7 @@ export function FilterChip({
             className={cn(
                 'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3.5 text-label transition-colors disabled:cursor-not-allowed disabled:border-border-default disabled:bg-surface-sunken disabled:text-text-disabled motion-reduce:transition-none',
                 selected
-                    ? 'border-surface-primary bg-surface-primary-subtle text-primary-700'
+                    ? 'border-surface-primary bg-surface-primary-subtle text-text-link'
                     : 'border-border-strong bg-surface-card text-text-primary hover:bg-surface-sunken',
                 className,
             )}

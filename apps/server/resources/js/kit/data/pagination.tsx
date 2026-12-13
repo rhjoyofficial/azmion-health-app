@@ -32,11 +32,14 @@ export function Pagination({
     meta,
     onPage,
     onLimit,
+    label,
     className,
 }: {
     meta: PageMeta;
     onPage: (page: number) => void;
     onLimit: (limit: number) => void;
+    /** The page-links landmark's name; a page with two tables names each after its table. */
+    label?: string;
     className?: string;
 }) {
     const { t } = useI18n();
@@ -73,7 +76,7 @@ export function Pagination({
                         }),
                     }))}
                 />
-                <nav aria-label={t('data.pagination.label')}>
+                <nav aria-label={label ?? t('data.pagination.label')}>
                     <ul className="flex items-center gap-1">
                         <li>
                             <IconButton

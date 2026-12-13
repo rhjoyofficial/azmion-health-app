@@ -149,7 +149,7 @@ export function WorkTopBar({
             {search}
             {status}
             {actions ? (
-                <div className="flex items-center gap-2">{actions}</div>
+                <div className="flex min-w-0 items-center gap-2">{actions}</div>
             ) : null}
         </header>
     );

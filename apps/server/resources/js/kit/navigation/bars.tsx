@@ -99,12 +99,14 @@ export function SampleDataRibbon({ show }: { show?: boolean }) {
     }
 
     return (
-        <p
-            data-sample-ribbon=""
-            className="flex items-center justify-center gap-2 border-b border-dashed border-warning-400 bg-warning-50 py-1 text-overline text-warning-700"
-        >
-            <Icon icon={FlaskConical} size="sm" />
-            {t('nav.sample_ribbon')}
-        </p>
+        <section aria-label={t('nav.sample_ribbon')}>
+            <p
+                data-sample-ribbon=""
+                className="flex items-center justify-center gap-2 border-b border-dashed border-warning-400 bg-warning-50 py-1 text-overline text-warning-700"
+            >
+                <Icon icon={FlaskConical} size="sm" />
+                {t('nav.sample_ribbon')}
+            </p>
+        </section>
     );
 }

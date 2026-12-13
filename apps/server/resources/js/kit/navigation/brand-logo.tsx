@@ -77,15 +77,16 @@ export function PersonInitials({
     const letters = initials ?? initialsOf(name);
 
     return (
+        // The letters are painted by CSS (::before), not written as text: they picture the person,
+        // and the button's words (its aria-label) then hold all the label text (WCAG 2.5.3).
         <span
             aria-hidden="true"
+            data-initials={letters}
             className={cn(
-                'inline-flex shrink-0 items-center justify-center rounded-full bg-surface-primary-subtle text-text-link',
+                'inline-flex shrink-0 items-center justify-center rounded-full bg-surface-primary-subtle text-text-link before:content-[attr(data-initials)]',
                 size === 'sm' ? 'size-8 text-small' : 'size-10 text-caption',
                 className,
             )}
-        >
-            {letters}
-        </span>
+        />
     );
 }
