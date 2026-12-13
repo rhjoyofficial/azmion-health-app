@@ -21,6 +21,7 @@
     "nav.status.online": "কলের জন্য অনলাইন",
     "nav.status.sandbox": "স্যান্ডবক্স",
     "nav.user_menu": "{name}-এর অ্যাকাউন্ট মেনু",
+    "nav.account.no_name": "আপনার অ্যাকাউন্ট",
     "nav.account.trigger": "{name}-এর তথ্য দেখাচ্ছে। অন্য জন বেছে নিন",
     "nav.account.you": "{name} (আপনি)",
     "nav.account.label": "এই অ্যাকাউন্টের মানুষ",

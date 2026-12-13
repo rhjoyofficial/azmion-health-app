@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Errors;
 
+use App\Core\Ui\UiPreferences;
 use Illuminate\Http\RedirectResponse;
 use Inertia\ExceptionResponse;
 use Inertia\Inertia;
@@ -35,6 +36,11 @@ final class ErrorPages
         }
 
         $status = $error->statusCode();
+
+        // A failure inside the web group (a real 419 from the token check, a 404 outside every
+        // route) happens before SetLocale ran: resolve the language the same way here, from the
+        // allow-listed locale cookie or the setting, never APP_LOCALE (verifier round 2, LOW 1).
+        app()->setLocale(UiPreferences::for($request)->locale());
 
         if ($status === 419) {
             Inertia::flash('toast', ['type' => 'error', 'message' => __('feedback.error_page.419.message')]);

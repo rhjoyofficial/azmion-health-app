@@ -1,11 +1,12 @@
-// ErrorPage (R15, pattern 57:2168): 403 no permission, 404 not found, 419 page expired, 500 server
-// error, 503 planned work, in both languages, on StateBlock. The page form has an h1 with the code;
+// ErrorPage (R15, pattern 57:2168): 403 no permission, 404 not found, 419 page expired, 422 a list
+// link the list cannot follow (verifier round 2), 500 server error, 503 planned work, in both languages, on StateBlock. The page form has an h1 with the code;
 // `compact` is the in-place block (a 403 inside a partial reload) without a page heading.
 // The lead renders it for Inertia error responses (bootstrap/app.php); nothing here fetches.
 import {
     CircleAlert,
     Clock,
     FileQuestion,
+    ListX,
     Lock,
     RefreshCw,
 } from 'lucide-react';
@@ -15,12 +16,13 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
 import { StateBlock } from './state-block';
 
-export type ErrorStatus = 403 | 404 | 419 | 500 | 503;
+export type ErrorStatus = 403 | 404 | 419 | 422 | 500 | 503;
 
 const icons: Record<ErrorStatus, LucideIcon> = {
     403: Lock,
     404: FileQuestion,
     419: Clock,
+    422: ListX,
     500: CircleAlert,
     503: RefreshCw,
 };

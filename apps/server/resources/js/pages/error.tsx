@@ -1,5 +1,6 @@
 // The error page of every web error (R15): rendered by App\Http\Errors\ErrorPages for 403, 404,
-// 500 and 503, inside KitRoot only (no work-area menu: the user may not be signed in).
+// 500 and 503, and by App\Core\Http\InvalidListQuery for 422, inside KitRoot only (no work-area
+// menu: the user may not be signed in).
 import { Head } from '@inertiajs/react';
 import { ErrorPage } from '@/kit/feedback/error-page';
 import type { ErrorStatus } from '@/kit/feedback/error-page';

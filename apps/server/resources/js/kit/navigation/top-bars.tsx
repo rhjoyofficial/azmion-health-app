@@ -64,7 +64,10 @@ export function TopBarSearch({
     );
 }
 
-/** A status chip (Online for calls, Sandbox): a Badge with its icon or dot, never colour alone. */
+/**
+ * A status chip (Online for calls, Sandbox): a Badge with its icon or dot, never colour alone.
+ * Visible at every width: under 768 px the work top bar puts it on its second row (departure 28).
+ */
 export function StatusChip({
     tone,
     children,
@@ -76,7 +79,7 @@ export function StatusChip({
     children: ReactNode;
 }) {
     return (
-        <Badge tone={tone} className="max-md:hidden">
+        <Badge tone={tone}>
             <span
                 aria-hidden="true"
                 className="size-2 rounded-full bg-current"

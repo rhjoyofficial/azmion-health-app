@@ -21,6 +21,7 @@
     "nav.status.online": "Online for calls",
     "nav.status.sandbox": "Sandbox",
     "nav.user_menu": "Account menu for {name}",
+    "nav.account.no_name": "Your account",
     "nav.account.trigger": "Showing {name}. Switch person",
     "nav.account.you": "{name} (you)",
     "nav.account.label": "People on this account",

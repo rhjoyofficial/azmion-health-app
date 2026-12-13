@@ -91,7 +91,7 @@ export function LiteLayout({
         <div className="flex min-h-svh flex-col bg-surface-page">
             <SkipLink />
             <header className="border-b border-border-default bg-surface-card">
-                <div className="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
+                <div className="mx-auto flex max-w-3xl flex-wrap items-center gap-3 px-4 py-3">
                     <BrandLogo markOnly size="md" />
                     <div className="flex min-w-0 flex-1 flex-col">
                         <h1 className="line-clamp-2 text-h2 break-words text-text-primary">
@@ -103,7 +103,12 @@ export function LiteLayout({
                             </p>
                         ) : null}
                     </div>
-                    {status}
+                    {/* Under 768 px the status gets its own row, so the title keeps the width (departure 28). */}
+                    {status ? (
+                        <div className="flex max-md:order-last max-md:basis-full">
+                            {status}
+                        </div>
+                    ) : null}
                     {items.length > 0 ? (
                         <button
                             type="button"

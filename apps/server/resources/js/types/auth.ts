@@ -4,8 +4,9 @@
  */
 export type User = {
     id: string;
-    name: string;
-    email: string;
+    /** Null for a patient who signed up with a phone only (migration 2026_12_12_000100). */
+    name: string | null;
+    email: string | null;
     email_verified_at: string | null;
     account_kind: string;
 };
