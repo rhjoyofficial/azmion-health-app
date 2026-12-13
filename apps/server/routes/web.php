@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\LocaleController;
+use App\Http\Dev\DevMessageRoutes;
 use App\Http\Dev\DevRoutes;
 use Illuminate\Support\Facades\Route;
 
@@ -17,3 +18,6 @@ Route::post('locale', LocaleController::class)->middleware('throttle:30,1')->nam
 
 // The UI kit gallery, only on a developer PC (three locks, plan-WP-06 R10).
 DevRoutes::registerIfEnabled();
+
+// The message log AD-61 with the sign-in codes, only on a developer PC in sample mode (four locks, plan-WP-07 R22).
+DevMessageRoutes::registerIfEnabled();

@@ -31,5 +31,6 @@
     "auth_errors.number_reuse_blocked": "এই নম্বর দিয়ে এখনই নতুন অ্যাকাউন্ট খোলা যাবে না। সাপোর্টে যোগাযোগ করুন।",
     "auth_errors.number_taken": "এই নম্বরে আগে থেকেই একটি অ্যাকাউন্ট আছে।",
     "auth_errors.last_admin": "শেষ সক্রিয় অ্যাডমিনকে লক করা যায় না।",
-    "auth_errors.not_found": "পাওয়া যায়নি।"
+    "auth_errors.not_found": "পাওয়া যায়নি।",
+    "auth_errors.use_pin": "আপনার পিন দিন।"
 }

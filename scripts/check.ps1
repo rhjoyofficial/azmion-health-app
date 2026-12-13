@@ -25,6 +25,7 @@ $steps = @(
     # The test yardsticks are regenerated from the spec text in memory and must equal the committed json (plan-WP-05 R12).
     @{ Name = 'Spec yardstick spec/02 (columns)';  Py = @('scripts/spec-columns.py', '--check') }
     @{ Name = 'Spec yardstick spec/08 (settings)'; Py = @('scripts/spec-settings.py', '--check') }
+    @{ Name = 'Spec yardstick spec/03 (permissions)'; Py = @('scripts/spec-permissions.py', '--check') }
     # Format and lint run as two commands capped at 4 threads, not `vp check`: on Windows, vite-plus 1.8.0
     # sometimes crashes on exit at its default 12 threads (exit 5, after printing "pass"; 5 of 50 runs at 12
     # threads, 0 of 110 at 4 or 1; 13 Dec). CI on Linux keeps `pnpm check`.

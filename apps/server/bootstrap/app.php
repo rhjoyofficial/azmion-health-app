@@ -1,8 +1,10 @@
 <?php
 
+use App\Core\Http\Middleware\MarkHttpRequest;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetLocale;
+use App\Modules\Foundation\Http\Middleware\SetActiveRole;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -29,9 +31,14 @@ return Application::configure(basePath: dirname(__DIR__))
             default => '/app/sign-in',
         });
 
+        // R23: marks every HTTP request, so SettingsService::asSystem() (console only) is refused inside one.
+        $middleware->prepend(MarkHttpRequest::class);
+
         $middleware->web(append: [
             HandleAppearance::class,
             SetLocale::class,
+            // Decision 34: the active staff role (AD-03), before the shared props read it.
+            SetActiveRole::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);

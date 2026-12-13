@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Foundation;
 
 use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Http\RateLimits;
+use App\Core\Notify\Sms\SmsBinding;
 use App\Models\User;
 use App\Modules\Foundation\Models\Permission;
 use App\Modules\Foundation\Models\Role;
@@ -26,11 +28,15 @@ final class FoundationServiceProvider extends ServiceProvider
         // Decision 34, R21: the real permission sets replace Core's fail-closed NoPermissions (one instance per request).
         $this->app->scoped(PermissionSet::class);
         $this->app->scoped(PermissionLookup::class, fn ($app): PermissionSet => $app->make(PermissionSet::class));
+        // Decision 8, R27: the code sender (log only on a developer PC in sample mode, else unavailable).
+        SmsBinding::register($this->app);
     }
 
     public function boot(): void
     {
         $this->requirePinPepper();
+        // Decision 29: the 14 named limiters of spec/03 8.3, read from rate_limits.* per request.
+        RateLimits::register();
         $this->answerCataloguePermissions();
         $this->flushPermissionSetsOnRoleChanges();
         $this->loadRoutes();

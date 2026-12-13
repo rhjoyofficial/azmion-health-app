@@ -31,5 +31,6 @@
     "auth_errors.number_reuse_blocked": "This number cannot open a new account yet. Please contact support.",
     "auth_errors.number_taken": "This number already has an account.",
     "auth_errors.last_admin": "The last active admin cannot be locked.",
-    "auth_errors.not_found": "Not found."
+    "auth_errors.not_found": "Not found.",
+    "auth_errors.use_pin": "Use your PIN."
 }

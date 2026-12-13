@@ -48,6 +48,14 @@ Core holds the contracts; the modules bind the real answers. Every default fails
 - `Auth\Contracts\SignInGates` (default `ClosedSignInGates`: consent always due, no sign-up): what Foundation's sign-in flow asks Accounts.
 - `Notify\Sms\SmsSender` (default `UnavailableSmsSender`: `available()` false, `send()` throws `SmsUnavailable`): no SMS gateway in this build (K6); the log-only sender is bound only on a developer PC with sample mode on.
 
+Sign-in tools (WP-07):
+
+- `Phone\BdPhone::parse($typed)` gives E.164 `+8801XXXXXXXXX` from `01...`, `+880...` or `880...` with spaces, dashes or Bangla digits (operators 013 to 019), else throws `InvalidPhone` (422 `phone_invalid`); `BdPhone::mask($e164)` keeps the last 3 digits only. Hash with `BlindIndex::of(BlindIndex::PHONE, $e164)`.
+- `Crypto\OtpMac`, `Crypto\PinPepper`, `Crypto\RecoveryCodeHash`: the keyed HMACs for codes, PINs and recovery codes (only Core\Crypto and Core\Audit compute HMACs). PIN hashing itself is `Modules\Foundation\Support\PinHasher` (argon2id over the peppered value, `PIN_PEPPER_KEY`).
+- `Notify\Sms\SmsBinding::register($app)` binds `LogOnlySmsSender` (writes `message_logs`, code readable on `/dev/messages`) only when APP_ENV is local or testing AND `system.sample_mode` is on, else `UnavailableSmsSender`; `SampleSafeSmsSender` keeps every message to an `is_sample` user or the sample block `+88013000000NN` on the log, whatever sender is bound later.
+- `Http\RateLimits::register()` registers the 14 named limiters of spec/03 8.3 from `rate_limits.*` (read per request, so an admin change applies at once); over the limit a 429 problem+json with `Retry-After`. Handlers key on `RateLimits::currentTicket()` and `RateLimits::sessionPhoneHash()`, the same values the limiter uses.
+- `Http\Middleware\MarkHttpRequest` (global): marks HTTP requests so `SettingsService::asSystem()` is refused inside one (R23).
+
 ## FKs added later (the WP that creates the target table adds them)
 
 Done in WP-03 (migration 2026_12_12_000500): `files.owner_person_id` and `access_logs.person_id` -> persons RESTRICT; `access_logs.emergency_access_id` -> emergency_accesses; `notification_templates.edited_by` -> users (the system user, `App\Core\Ids\SystemActor`).
