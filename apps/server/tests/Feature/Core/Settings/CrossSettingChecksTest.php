@@ -1,0 +1,374 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Settings\Checks\BilingualTextFilled;
+use App\Core\Settings\Checks\BrandColoursPassContrast;
+use App\Core\Settings\Checks\BrandColourTokenFormat;
+use App\Core\Settings\Checks\BrandNameBnLength;
+use App\Core\Settings\Checks\ClockTimes;
+use App\Core\Settings\Checks\ConfidenceBandsOrdered;
+use App\Core\Settings\Checks\ConsultWindowCoversFollowUp;
+use App\Core\Settings\Checks\DeviceAccountsCoverFamily;
+use App\Core\Settings\Checks\DocumentNumberPrefixes;
+use App\Core\Settings\Checks\IpOrCidrList;
+use App\Core\Settings\Checks\MobileIdleWithinMaxDays;
+use App\Core\Settings\Checks\PhoneFormat;
+use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
+use App\Core\Settings\Checks\RateLimitShape;
+use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
+use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
+use App\Core\Settings\Checks\SemanticVersions;
+use App\Core\Settings\Checks\TriageOnWhileHelpersOn;
+use App\Core\Settings\Checks\UploadTargetBelowOriginal;
+use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
+use App\Core\Settings\InvalidSettingValue;
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
+use App\Core\Time\TestClock;
+use App\Models\User;
+use App\Modules\AI\Settings\AdapterIsActiveVendor;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Education\Settings\LowDataBelowStandard;
+use Carbon\CarbonImmutable;
+use Database\Seeders\Core\SettingDefinitionSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
+
+/*
+ * The save checks of spec/08 section 4 and the value-format rules of single rows (plan-WP-05 decision 18, R9, R11):
+ * each check refuses one save and allows one, through SettingsService::set(), which runs every registered check inside
+ * the write transaction. R11: a check sees the other key at every scope and every value scheduled after the save.
+ */
+
+const CROSS_CHECK_DOCTOR = '0193b3a0-7c4e-7a1b-9c3d-00000000c0d1';
+
+const CROSS_CHECK_SPECIALITY = '0193b3a0-7c4e-7a1b-9c3d-00000000c5e1';
+
+/** Seeds the three ai_vendors rows (plan-WP-05 decision 21); a string, because the class arrives after this file. */
+const CROSS_CHECK_AI_VENDOR_SEEDER = 'Database\\Seeders\\Core\\AiVendorSeeder';
+
+beforeEach(function (): void {
+    $this->clock = TestClock::install('2027-01-15 06:00:00');
+    $this->seed(SettingDefinitionSeeder::class);
+    $this->actingAs(User::factory()->create());
+    $this->settings = app(SettingsService::class);
+});
+
+/** Save as an admin would (global scope unless given); the reason is not under test. */
+function crossCheckSave(string $key, mixed $value, ?SettingScope $scope = null, ?string $from = null): void
+{
+    app(SettingsService::class)->set($key, $value, $scope ?? SettingScope::global(), 'test', $from === null ? null : CarbonImmutable::parse($from));
+}
+
+function crossCheckRefused(string $key, mixed $value, string $message, ?SettingScope $scope = null, ?string $from = null): void
+{
+    expect(fn () => crossCheckSave($key, $value, $scope, $from))->toThrow(InvalidSettingValue::class, $message);
+}
+
+it('registers the spec/08 section 4 checks and the format checks in the Core provider', function (): void {
+    $registered = array_map(fn (object $check): string => $check::class, iterator_to_array(app()->tagged(SettingsService::CROSS_CHECKS)));
+
+    expect($registered)->toBe([
+        ReplayBelowRecordingRetention::class, VideoRetentionWithinRecordings::class, ConsultWindowCoversFollowUp::class,
+        QueueWaitAllowsThreeOffers::class, UploadTargetBelowOriginal::class, MobileIdleWithinMaxDays::class,
+        DeviceAccountsCoverFamily::class, TriageOnWhileHelpersOn::class, SampleModeNeedsPublishedRules::class,
+        BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,
+        BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, SemanticVersions::class,
+        DocumentNumberPrefixes::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
+    ]);
+});
+
+it('keeps the key lists of the checks equal to the catalogue (a new helper, limiter or adapter key must join)', function (): void {
+    $keys = array_column(SettingDefinitionSeeder::catalogue(), 'key');
+    $starting = fn (string $prefix): array => array_values(array_filter($keys, fn (string $key): bool => str_starts_with($key, $prefix)));
+    $helpers = array_values(array_diff($starting('helper.'), [TriageOnWhileHelpersOn::TRIAGE]));
+    $limiters = $starting('rate_limits.');
+    $adapters = $starting('ai.adapter.');
+    $want = fn (array $list): array => (function () use ($list): array {
+        sort($list);
+
+        return $list;
+    })();
+
+    expect($want(TriageOnWhileHelpersOn::HELPERS))->toBe($want($helpers))
+        ->and($want((new RateLimitShape)->keys()))->toBe($want($limiters))
+        ->and($want((new AdapterIsActiveVendor)->keys()))->toBe($want($adapters));
+});
+
+// Check 1. The ranges keep it true today (replay at most 30 days, retention at least 1 year); it stays so a later
+// range change cannot open the hole, and is proven on the check itself.
+it('refuses replay days not shorter than the recording retention (check 1)', function (): void {
+    $check = new ReplayBelowRecordingRetention;
+    $now = $this->clock->now();
+
+    expect($check->problem('recordings.patient_replay_days', 1825, SettingScope::global(), $now, $this->settings))
+        ->toBe('would let patients replay for 1825 days, not shorter than the recording retention (5 years = 1825 days)')
+        ->and($check->problem('recordings.patient_replay_days', 1824, SettingScope::global(), $now, $this->settings))->toBeNull();
+
+    // Through a save: the shortest retention (1 year) still leaves the longest replay (30 days) below it.
+    crossCheckSave('retention.recordings_video.years', 1);
+    crossCheckSave('retention.recordings.years', 1);
+    crossCheckSave('recordings.patient_replay_days', 30);
+
+    expect($this->settings->int('recordings.patient_replay_days'))->toBe(30);
+});
+
+it('refuses call video kept longer than call audio, from either side (check 2)', function (): void {
+    crossCheckRefused('retention.recordings_video.years', 6, 'would keep call video (6 years) longer than call audio (5 years)');
+    crossCheckSave('retention.recordings_video.years', 5);
+    crossCheckRefused('retention.recordings.years', 4, 'would keep call video (5 years) longer than call audio (4 years)');
+    crossCheckSave('retention.recordings.years', 6);
+
+    expect($this->settings->int('retention.recordings.years'))->toBe(6);
+});
+
+it('refuses a record access window shorter than the follow-up window, at every scope (check 3, R11)', function (): void {
+    crossCheckRefused('access.consult_window_days', 10, 'shorter than the free follow-up window (14 days)');
+
+    // A doctor's own follow-up window counts against the global access window, both ways.
+    crossCheckRefused('followup.report_window_days', 20, 'record access window (14 days) shorter than the free follow-up window (20 days)',
+        SettingScope::doctor(CROSS_CHECK_DOCTOR));
+    crossCheckSave('access.consult_window_days', 30);
+    crossCheckSave('followup.report_window_days', 20, SettingScope::doctor(CROSS_CHECK_DOCTOR));
+    crossCheckRefused('access.consult_window_days', 15, '(against followup.report_window_days at doctor '.CROSS_CHECK_DOCTOR.')');
+    crossCheckSave('access.consult_window_days', 20);
+
+    expect($this->settings->int('access.consult_window_days'))->toBe(20);
+});
+
+it('refuses a value that breaks the rule with a value scheduled for later (R11)', function (): void {
+    crossCheckSave('access.consult_window_days', 30);
+    crossCheckSave('followup.report_window_days', 20, SettingScope::speciality(CROSS_CHECK_SPECIALITY), '2027-02-01 00:00:00');
+
+    // Today the speciality still has the default 14, but from February it has 20: an access window of 15 would break it.
+    crossCheckRefused('access.consult_window_days', 15,
+        '(against followup.report_window_days at speciality '.CROSS_CHECK_SPECIALITY.', from 2027-02-01T00:00:00Z)');
+    crossCheckSave('followup.report_window_days', 12, SettingScope::speciality(CROSS_CHECK_SPECIALITY), '2027-03-01 00:00:00');
+    crossCheckRefused('access.consult_window_days', 15, 'from 2027-02-01T00:00:00Z');
+    // Saved from March 2, the value meets what is in force then (12 for the speciality, 14 global): allowed.
+    crossCheckSave('access.consult_window_days', 15, from: '2027-03-02 00:00:00');
+    crossCheckSave('access.consult_window_days', 20);
+
+    expect($this->settings->int('access.consult_window_days'))->toBe(20);
+});
+
+it('refuses an instant queue wait shorter than three accept turns (check 4)', function (): void {
+    crossCheckSave('queue.instant.max_wait_minutes', 5);
+    crossCheckRefused('queue.instant.accept_seconds', 120, 'would let the instant queue wait (5 min = 300 s) end before 3 doctors were offered the patient (120 s each = 360 s)');
+    crossCheckSave('queue.instant.accept_seconds', 100);
+    crossCheckRefused('queue.instant.accept_seconds', 120, 'end before 3 doctors', from: '2027-02-01 00:00:00');
+    crossCheckSave('queue.instant.max_wait_minutes', 6, from: '2027-02-01 00:00:00');
+    crossCheckSave('queue.instant.accept_seconds', 120, from: '2027-02-01 00:00:00');
+    crossCheckRefused('queue.instant.max_wait_minutes', 5, '(against queue.instant.accept_seconds at global, from 2027-02-01T00:00:00Z)');
+
+    expect($this->settings->int('queue.instant.accept_seconds'))->toBe(100);
+});
+
+it('refuses a mobile idle limit above the longest sign-in of the same app (check 6)', function (): void {
+    crossCheckRefused('sessions.mobile_idle_days', ['patient' => 100, 'doctor' => 7], 'would let a patient app stay signed in idle (100 days) longer than its longest sign-in (90 days)');
+    crossCheckSave('sessions.mobile_idle_days', ['patient' => 90, 'doctor' => 7]);
+    crossCheckRefused('sessions.mobile_max_days', ['patient' => 90, 'doctor' => 5], 'doctor app stay signed in idle (7 days) longer than its longest sign-in (5 days)');
+    crossCheckSave('sessions.mobile_max_days', ['patient' => 120, 'doctor' => 7]);
+
+    expect($this->settings->json('sessions.mobile_max_days'))->toEqual(['patient' => 120, 'doctor' => 7]);
+});
+
+it('refuses fewer accounts per device than the family size (check 7)', function (): void {
+    crossCheckRefused('family.max_members', 10, 'would flag a full family on one phone as fraud (8 accounts per device, below the family size 10)');
+    crossCheckRefused('fraud.max_accounts_per_device', 7, '(7 accounts per device, below the family size 8)');
+    crossCheckSave('fraud.max_accounts_per_device', 12);
+    crossCheckSave('family.max_members', 10);
+
+    expect($this->settings->int('family.max_members'))->toBe(10);
+});
+
+it('keeps triage on while any other helper is on, now or scheduled (check 8)', function (): void {
+    crossCheckRefused('helper.triage', false, 'cannot be off while helper.general_info is on');
+    foreach (['helper.general_info', 'helper.doctor_finder', 'helper.own_condition_to_duty_doctor', 'helper.medicine_explainer'] as $helper) {
+        crossCheckSave($helper, false);
+    }
+    crossCheckSave('helper.doctor_finder', true, from: '2027-02-01 00:00:00');
+    crossCheckRefused('helper.triage', false, 'cannot be off while helper.doctor_finder is on (against helper.doctor_finder at global, from 2027-02-01T00:00:00Z)');
+    crossCheckSave('helper.doctor_finder', false, from: '2027-01-20 00:00:00');
+    crossCheckSave('helper.doctor_finder', false, from: '2027-03-01 00:00:00');
+    crossCheckRefused('helper.triage', false, 'helper.doctor_finder');
+
+    // With every helper off for good, triage may go off; then no helper may come back on.
+    crossCheckSave('helper.triage', false, from: '2027-03-02 00:00:00');
+    crossCheckRefused('helper.report_reader', true, 'cannot be on while helper.triage is off (against helper.triage at global, from 2027-03-02T00:00:00Z)');
+    crossCheckSave('helper.report_reader', false);
+
+    expect($this->settings->bool('helper.triage'))->toBeTrue();
+});
+
+it('refuses sample mode off while a sample doctor is bookable (check 11, R9)', function (): void {
+    $doctor = Doctor::factory()->create(['is_sample' => true, 'is_bookable' => true]);
+
+    crossCheckRefused('system.sample_mode', false, 'cannot be switched off while 1 sample doctor(s) are bookable');
+
+    DB::table('doctors')->where('id', $doctor->id)->update(['is_bookable' => false]);
+    crossCheckSave('system.sample_mode', false);
+
+    expect($this->settings->bool('system.sample_mode'))->toBeFalse();
+});
+
+it('checks the brand colour token names and #RRGGBB values', function (): void {
+    crossCheckRefused('brand.colour_tokens', ['accent' => '#000000'], 'has the unknown token accent; tokens: ai, danger, on_primary, perk, primary, surface, text');
+    crossCheckRefused('brand.colour_tokens', ['primary' => '#0E7C7'], 'primary must be a #RRGGBB colour');
+    crossCheckRefused('brand.colour_tokens', ['#0E7C74'], 'must be an object of colour tokens');
+    crossCheckSave('brand.colour_tokens', ['primary' => '#0A5F59']); // a partial object: the rest fall back to design values
+
+    expect($this->settings->json('brand.colour_tokens'))->toBe(['primary' => '#0A5F59']);
+});
+
+it('checks the Bangla brand name: empty, or 2 to 40 characters', function (): void {
+    crossCheckRefused('brand.name_bn', 'দ', 'must be empty, or 2 to 40 characters long');
+    crossCheckRefused('brand.name_bn', '   ', 'must be empty or a real name, not only spaces');
+    crossCheckSave('brand.name_bn', '');
+    crossCheckSave('brand.name_bn', 'দরদী');
+
+    expect($this->settings->string('brand.name_bn'))->toBe('দরদী');
+});
+
+it('checks the support phone format', function (string $value, bool $ok): void {
+    if ($ok) {
+        crossCheckSave('brand.support_phone', $value);
+        expect($this->settings->string('brand.support_phone'))->toBe($value);
+    } else {
+        crossCheckRefused('brand.support_phone', $value, 'must be a phone number');
+    }
+})->with([
+    'hotline' => ['09600-123456', true],
+    'mobile with country code' => ['+880 1711-000000', true],
+    'short code' => ['16263', true],
+    'sample marked' => ['Sample 09600-000000', true],
+    'words' => ['call us', false],
+    'double hyphen' => ['09600--123456', false],
+    'too short' => ['99', false],
+    'too long' => ['+8801711000000000', false],
+]);
+
+it('checks both languages are filled on the bilingual texts', function (string $key): void {
+    crossCheckRefused($key, ['bn' => ' ', 'en' => 'Filled'], 'needs the bn text filled (both languages)');
+    crossCheckRefused($key, ['bn' => 'ভরা', 'en' => 'Filled', 'ar' => 'x'], 'holds ar; only bn and en');
+    crossCheckSave($key, ['bn' => 'ভরা', 'en' => 'Filled']);
+
+    expect($this->settings->json($key))->toEqual(['bn' => 'ভরা', 'en' => 'Filled']);
+})->with(['coverage.outside_text', 'ai.helper.rule_text', 'videos.disclaimer_text']);
+
+it('checks the gateway addresses are IPv4 or CIDR', function (): void {
+    crossCheckRefused('payments.sslcommerz_ipn_ips', ['103.26.139.0/33'], 'may hold only IPv4 addresses or CIDR blocks, not 103.26.139.0/33');
+    crossCheckRefused('payments.sslcommerz_ipn_ips', ['::1'], 'not ::1');
+    crossCheckRefused('payments.sslcommerz_ipn_ips', ['103.26.139.300'], 'not 103.26.139.300');
+    crossCheckSave('payments.sslcommerz_ipn_ips', ['103.26.139.87', '103.26.139.0/24']);
+
+    expect($this->settings->list('payments.sslcommerz_ipn_ips'))->toBe(['103.26.139.87', '103.26.139.0/24']);
+});
+
+it('checks HH:MM times in the reminder list and the quiet hours pair', function (): void {
+    crossCheckRefused('reminders.medicine_default_times', ['08:00', '24:00'], 'must be a time as HH:MM (00:00 to 23:59)');
+    crossCheckRefused('reminders.medicine_default_times', ['8:00'], 'must be a time as HH:MM');
+    crossCheckRefused('notifications.quiet_hours', ['from' => '23:00', 'to' => '7:00'], 'to must be a time as HH:MM');
+    crossCheckRefused('notifications.quiet_hours', ['from' => '23:00', 'to' => '07:00', 'days' => 'all'], 'may hold only from and to');
+    crossCheckSave('reminders.medicine_default_times', ['07:30', '21:59']);
+    crossCheckSave('notifications.quiet_hours', ['from' => '22:00', 'to' => '06:30']);
+
+    expect($this->settings->json('notifications.quiet_hours'))->toEqual(['from' => '22:00', 'to' => '06:30']);
+});
+
+it('checks the minimum app versions are semantic versions per app and platform', function (array $value, string $message): void {
+    crossCheckRefused('app.min_version', $value, $message);
+})->with([
+    'two parts' => [['patient' => ['android' => '1.0', 'ios' => '0.1.0'], 'doctor' => ['android' => '0.1.0', 'ios' => '0.1.0']], 'patient.android must be a version like 1.2.3'],
+    'leading zero' => [['patient' => ['android' => '01.0.0', 'ios' => '0.1.0'], 'doctor' => ['android' => '0.1.0', 'ios' => '0.1.0']], 'patient.android must be a version'],
+    'missing platform' => [['patient' => ['android' => '1.0.0'], 'doctor' => ['android' => '0.1.0', 'ios' => '0.1.0']], 'patient must name exactly the platforms android and ios'],
+    'unknown platform' => [['patient' => ['android' => '1.0.0', 'ios' => '1.0.0', 'web' => '1.0.0'], 'doctor' => ['android' => '0.1.0', 'ios' => '0.1.0']], 'patient must name exactly'],
+    'unknown app' => [['patient' => ['android' => '1.0.0', 'ios' => '1.0.0'], 'doctor' => ['android' => '0.1.0', 'ios' => '0.1.0'], 'kiosk' => ['android' => '1.0.0', 'ios' => '1.0.0']], 'holds the unknown app kiosk'],
+]);
+
+it('allows good minimum app versions', function (): void {
+    $value = ['patient' => ['android' => '1.4.0', 'ios' => '1.10.2'], 'doctor' => ['android' => '0.1.0', 'ios' => '0.1.0']];
+    crossCheckSave('app.min_version', $value);
+
+    expect($this->settings->json('app.min_version'))->toEqual($value);
+});
+
+it('checks document number prefixes are 2 to 6 capital letters', function (): void {
+    $good = ['receipt' => 'RCT', 'invoice' => 'INV', 'credit_note' => 'CRN'];
+    crossCheckRefused('documents.number_prefix', [...$good, 'receipt' => 'R'], 'receipt must be 2 to 6 capital letters');
+    crossCheckRefused('documents.number_prefix', [...$good, 'invoice' => 'inv'], 'invoice must be 2 to 6 capital letters');
+    crossCheckRefused('documents.number_prefix', [...$good, 'credit_note' => 'CREDITN'], 'credit_note must be 2 to 6 capital letters');
+    crossCheckRefused('documents.number_prefix', [...$good, 'quote' => 'QT'], 'holds the unknown document kind quote');
+    crossCheckSave('documents.number_prefix', [...$good, 'receipt' => 'DRCPT']);
+
+    expect($this->settings->json('documents.number_prefix')['receipt'])->toBe('DRCPT');
+});
+
+it('checks the AI confidence bands: high above medium', function (): void {
+    crossCheckRefused('ai.confidence_bands', ['high' => 5000, 'medium' => 5000], 'high (5000) must be above medium (5000)');
+    crossCheckRefused('ai.confidence_bands', ['high' => '9000', 'medium' => 5000], 'high and medium must be whole basis points');
+    crossCheckSave('ai.confidence_bands', ['high' => 9000, 'medium' => 6000]);
+
+    expect($this->settings->json('ai.confidence_bands'))->toEqual(['high' => 9000, 'medium' => 6000]);
+});
+
+it('keeps each rate limit in the shape of its default', function (string $key, mixed $value, ?string $message): void {
+    if ($message === null) {
+        crossCheckSave($key, $value);
+        expect($this->settings->json($key))->toEqual($value); // jsonb keeps no key order
+    } else {
+        crossCheckRefused($key, $value, $message);
+    }
+})->with([
+    'pair' => ['rate_limits.api', [200, 1], null],
+    'pair of one' => ['rate_limits.api', [120], 'must be a pair [count, minutes]'],
+    'pair as object' => ['rate_limits.api', ['per_user' => [120, 1]], 'must be a pair [count, minutes]'],
+    'minutes above a day' => ['rate_limits.exports', [5, 1441], 'minutes must be at most 1440'],
+    'per caller' => ['rate_limits.otp_send', ['per_phone' => [3, 60], 'per_device' => [10, 60], 'per_ip' => [20, 60]], null],
+    'per caller missing one' => ['rate_limits.otp_send', ['per_phone' => [5, 60]], 'must have exactly the keys per_device, per_ip, per_phone'],
+    'per caller bad pair' => ['rate_limits.hw_lookup', ['per_user' => [20, 60], 'per_phone' => [3, 2000]], 'per_phone minutes must be at most 1440'],
+    'counts' => ['rate_limits.ai_helper', ['hour' => 20, 'day' => 100], null],
+    'count as pair' => ['rate_limits.ai_helper', ['hour' => [30, 60], 'day' => 200], 'hour must be a count'],
+]);
+
+it('refuses a low-data video bitrate not below the standard rendition (check 15, Education module)', function (): void {
+    app()->tag([LowDataBelowStandard::class], SettingsService::CROSS_CHECKS);
+
+    crossCheckSave('videos.standard_max_height', 360);
+    crossCheckRefused('videos.low_data_kbps', 800, 'would make the low-data rendition (800 kbps) not below the standard one (360 px = 800 kbps)');
+    crossCheckSave('videos.low_data_kbps', 700);
+    crossCheckSave('videos.standard_max_height', 720);
+    crossCheckSave('videos.low_data_kbps', 1500);
+    crossCheckRefused('videos.standard_max_height', 480, 'not below the standard one (480 px = 1200 kbps)');
+
+    expect(LowDataBelowStandard::standardKbps(600))->toBe(1200)
+        ->and(LowDataBelowStandard::standardKbps(1080))->toBe(5000)
+        ->and(LowDataBelowStandard::standardKbps(359))->toBeNull()
+        ->and((new LowDataBelowStandard)->problem('videos.low_data_kbps', 300, SettingScope::global(), $this->clock->now(), $this->settings))->toBeNull();
+});
+
+it('refuses an AI adapter that names an inactive or unknown vendor (Education and AI checks are registered by their modules)', function (): void {
+    app()->tag([AdapterIsActiveVendor::class], SettingsService::CROSS_CHECKS);
+    $this->seed(CROSS_CHECK_AI_VENDOR_SEEDER);
+    DB::table('ai_vendors')->where('key', 'test_vendor')->update(['is_active' => false]);
+
+    crossCheckRefused('ai.adapter.llm', 'test_vendor', 'names the AI vendor test_vendor, which is not an active vendor');
+    crossCheckSave('ai.adapter.llm', 'fake');
+
+    expect($this->settings->enum('ai.adapter.llm'))->toBe('fake')
+        ->and((new AdapterIsActiveVendor)->problem('ai.adapter.ocr', 'fake', SettingScope::global(), $this->clock->now(), $this->settings))->toBeNull();
+})->skip(fn (): bool => ! Schema::hasTable('ai_vendors') || ! class_exists(CROSS_CHECK_AI_VENDOR_SEEDER),
+    'needs the ai_vendors table (group B) and AiVendorSeeder (decision 21): proven by the lead after the merge');
+
+it('refuses brand colours whose text pairs fail WCAG AA, missing tokens taking design values (check 14)', function (): void {
+    // #777777 on white is 4.48:1, #767676 is 4.54:1.
+    crossCheckRefused('brand.colour_tokens', ['text' => '#777777'], 'fails WCAG AA contrast 4.5:1 for text on surface (4.48:1)');
+    // A light primary under the design white on_primary.
+    crossCheckRefused('brand.colour_tokens', ['primary' => '#7FD0C6'], 'on_primary on primary');
+    crossCheckRefused('brand.colour_tokens', ['perk' => '#F5D98A'], 'white on perk');
+    crossCheckSave('brand.colour_tokens', ['text' => '#767676']);
+    crossCheckSave('brand.colour_tokens', ['primary' => '#7FD0C6', 'on_primary' => '#053F3B']);
+
+    expect($this->settings->json('brand.colour_tokens'))->toEqual(['primary' => '#7FD0C6', 'on_primary' => '#053F3B']);
+});
