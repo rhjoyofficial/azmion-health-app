@@ -31,6 +31,7 @@
         <env name="DB_URL" value=""/>
         <env name="HEALTH_TOKEN" value=""/>
         <env name="AUDIT_HMAC_KEY" value="test-only-audit-hmac-key-not-a-secret"/>
+        <env name="BLIND_INDEX_KEY" value="test-only-blind-index-key-not-a-secret"/>
         <env name="HEALTH_LIMITER_STORE" value="array"/>
         <!-- FileStore tests write to the test buckets only (scripts/setup-local.ps1 creates them). -->
         <env name="FILES_BUCKET_VAULT" value="biohealth-test-vault"/>

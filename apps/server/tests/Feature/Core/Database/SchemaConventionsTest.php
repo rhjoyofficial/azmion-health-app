@@ -53,3 +53,151 @@ it('keeps microseconds in every timestamptz column (precision 6)', function (): 
     expect($columns->count())->toBeGreaterThan(30)
         ->and($rounded)->toBe([]);
 });
+
+/*
+ * More spec/02 section 1 conventions, added in WP-03 and run over EVERY table, so WP-04 and WP-05 inherit them.
+ * Laravel and queue framework tables are named where a rule cannot apply to them, each with its reason.
+ */
+const SCHEMA_FRAMEWORK_TABLES = [
+    // Laravel's own tables: their keys are set by the framework (string session ids, bigint job ids, cache keys).
+    'migrations', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'sessions', 'password_reset_tokens',
+    'personal_access_tokens', 'passkeys',
+];
+
+/** @return list<string> */
+function schemaAppTables(): array
+{
+    return array_map(
+        fn (object $row): string => $row->tablename,
+        DB::select(
+            "SELECT c.relname AS tablename FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+             WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+               AND c.relname <> ALL (?::text[])
+             ORDER BY 1",
+            ['{'.implode(',', SCHEMA_FRAMEWORK_TABLES).'}'],
+        ),
+    );
+}
+
+it('keys every app table by a uuid id made by uuidv7(), or by a composite key named in the spec', function (): void {
+    // Tables whose spec key is not an id: a composite key (spec/02) or a natural key built by the WP-02 kit.
+    $compositeKeys = [
+        'role_permissions', // PK (role_id, permission_id)
+        'doctor_specialities', // PK (doctor_id, speciality_id)
+        'ledger_balances', // one row per ledger account, keyed by account_id (WP-02)
+        'setting_definitions', // keyed by the setting key (WP-02)
+    ];
+    $problems = [];
+
+    foreach (schemaAppTables() as $table) {
+        $id = DB::selectOne(
+            "SELECT udt_name, column_default FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = ? AND column_name = 'id'",
+            [$table],
+        );
+
+        if ($id === null) {
+            if (! in_array($table, $compositeKeys, true)) {
+                $problems[] = "{$table}: no id column";
+            }
+        } elseif ($id->udt_name !== 'uuid' || ! str_contains((string) $id->column_default, 'uuidv7()')) {
+            $problems[] = "{$table}.id: {$id->udt_name} default ".($id->column_default ?? 'none');
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
+it('indexes every foreign key column (as the first column of some index)', function (): void {
+    $missing = DB::select(
+        "SELECT c.conrelid::regclass::text AS table_name, a.attname AS column_name
+         FROM pg_constraint c
+         JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+         JOIN pg_class t ON t.oid = c.conrelid
+         WHERE c.contype = 'f' AND NOT t.relispartition AND t.relnamespace = 'public'::regnamespace
+           AND NOT EXISTS (
+               SELECT 1 FROM pg_index i WHERE i.indrelid = c.conrelid AND i.indkey[0] = c.conkey[1]
+           )
+         ORDER BY 1, 2",
+    );
+
+    expect(array_map(fn (object $r): string => "{$r->table_name}.{$r->column_name}", $missing))->toBe([]);
+});
+
+it('stores money as bigint whole taka with a >= 0 CHECK, and has no float, real or numeric column', function (): void {
+    $problems = [];
+
+    $columns = DB::select(
+        "SELECT table_name, column_name, udt_name FROM information_schema.columns
+         WHERE table_schema = 'public' AND (column_name LIKE '%\\_taka' OR udt_name IN ('float4', 'float8', 'numeric', 'money'))",
+    );
+
+    foreach ($columns as $column) {
+        if (in_array($column->udt_name, ['float4', 'float8', 'numeric', 'money'], true)) {
+            $problems[] = "{$column->table_name}.{$column->column_name}: {$column->udt_name} is not allowed";
+
+            continue;
+        }
+        if ($column->udt_name !== 'int8') {
+            $problems[] = "{$column->table_name}.{$column->column_name}: money must be bigint";
+
+            continue;
+        }
+        $check = DB::selectOne(
+            "SELECT 1 FROM pg_constraint WHERE conrelid = ?::regclass AND contype = 'c'
+               AND pg_get_constraintdef(oid) ~ ?",
+            [$column->table_name, '\m'.$column->column_name.' >= 0'],
+        );
+        if ($check === null) {
+            $problems[] = "{$column->table_name}.{$column->column_name}: no CHECK (>= 0)";
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
+it('limits every status, kind and type column with a CHECK list', function (): void {
+    $problems = [];
+
+    $columns = DB::select(
+        "SELECT table_name, column_name FROM information_schema.columns
+         WHERE table_schema = 'public' AND column_name IN ('status', 'kind', 'type') AND udt_name = 'text'
+           AND table_name <> ALL (?::text[])",
+        ['{'.implode(',', SCHEMA_FRAMEWORK_TABLES).'}'],
+    );
+
+    foreach ($columns as $column) {
+        $check = DB::selectOne(
+            "SELECT 1 FROM pg_constraint WHERE conrelid = ?::regclass AND contype = 'c'
+               AND pg_get_constraintdef(oid) ~ ?",
+            [$column->table_name, '\m'.$column->column_name.'\M.*(= ANY|IN \()'],
+        );
+        if ($check === null) {
+            $problems[] = "{$column->table_name}.{$column->column_name}";
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
+it('keeps encrypted values in text *_enc columns and blind indexes in bytea *_hash columns', function (): void {
+    // Hashes of a secret the user types (PIN, one-time code, invite code) are password hashes (argon2 / bcrypt text),
+    // not blind indexes: spec/02 types them text.
+    $passwordHashes = ['users.pin_hash', 'otp_codes.code_hash', 'caregiver_links.invite_code_hash'];
+    $problems = [];
+
+    $columns = DB::select(
+        "SELECT table_name, column_name, udt_name FROM information_schema.columns
+         WHERE table_schema = 'public' AND (column_name LIKE '%\\_enc' OR column_name LIKE '%\\_hash')",
+    );
+
+    foreach ($columns as $column) {
+        $name = "{$column->table_name}.{$column->column_name}";
+        $want = str_ends_with($column->column_name, '_enc') || in_array($name, $passwordHashes, true) ? 'text' : 'bytea';
+        if ($column->udt_name !== $want) {
+            $problems[] = "{$name}: {$column->udt_name}, want {$want}";
+        }
+    }
+
+    expect($problems)->toBe([]);
+});

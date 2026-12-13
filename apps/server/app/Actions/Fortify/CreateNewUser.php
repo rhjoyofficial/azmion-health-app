@@ -30,6 +30,8 @@ class CreateNewUser implements CreatesNewUsers
             'name' => $input['name'],
             'email' => $input['email'],
             'password' => $input['password'],
+            // The starter kit's web sign-up makes patient logins until WP-07's phone sign-up replaces it.
+            'account_kind' => 'patient',
         ]);
     }
 }

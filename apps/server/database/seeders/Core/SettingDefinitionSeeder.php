@@ -46,7 +46,7 @@ final class SettingDefinitionSeeder extends Seeder
     }
 
     /**
-     * spec/08 rows: 2.1 (system.sample_mode, lang.digits), 2.8 (uploads.*, files.url_minutes),
+     * spec/08 rows: 2.1 (system.sample_mode, lang.digits; lang.number_grouping is Joy's 12 Dec decision J1), 2.8 (uploads.*, files.url_minutes),
      * 2.10 (api.idempotency_hours), 2.16 (retention.audit_logs.years, retention.access_logs.years). All global, ADM.
      *
      * @return list<array{key: string, type: string, default: mixed, min?: int, max?: int, allowed?: mixed,
@@ -63,6 +63,12 @@ final class SettingDefinitionSeeder extends Seeder
             [
                 'key' => 'lang.digits', 'type' => 'enum', 'default' => 'latin', 'allowed' => ['latin', 'bangla'], 'effect' => 'now',
                 'description' => 'Digits on screens and documents: Latin or Bangla.',
+            ],
+            [
+                // Not in spec/08 yet: Joy's 12 Dec 2026 decision J1 (plan-WP-03), carried as a spec change.
+                'key' => 'lang.number_grouping', 'type' => 'enum', 'default' => 'lakh', 'allowed' => ['lakh', 'international'],
+                'effect' => 'now',
+                'description' => 'How long numbers are grouped on screens: lakh (12,50,000) or international (1,250,000). Exports never group.',
             ],
             [
                 'key' => 'uploads.allowed_types', 'type' => 'text_list',

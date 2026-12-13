@@ -1,0 +1,181 @@
+"""Read the table definitions of spec/02 (data model) and write them as JSON for SpecColumnsTest.
+
+Usage (repo root):  python scripts/spec-columns.py 2 3 4 5
+The numbers are spec/02 section numbers (2 = M01 ... 5 = M04). Output:
+apps/server/tests/Schema/spec02-columns.json  ->  {table: {"append_only": bool, "has_id": bool,
+"columns": {column: {"type": str, "nullable": bool}}}}
+
+spec/02 writes a table in one of two shapes, and this reads both:
+  1. a markdown table  | Column | Type | Null | Notes |
+  2. a prose line      Columns: a uuid NOT NULL FK x, b text NULL, c, d timestamptz NULL, ...
+"name_en, name_bn | text" and "accepted_at, revoked_at timestamptz NULL" share one type;
+"disabled_at, disabled_reason | timestamptz, text" pair names with types.
+Tables built by an earlier WP (the kit tables) are skipped by name. The script never guesses: a chunk it
+cannot read is printed as a warning, and the run fails if any warning is left.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SPEC = ROOT / "sdlc/0001-health-app-build/spec/02-data-model.md"
+OUT = ROOT / "apps/server/tests/Schema/spec02-columns.json"
+
+# Built by WP-02 (core kit); its own tests cover them.
+KIT_TABLES = {
+    "audit_logs", "audit_seals", "access_logs", "idempotency_keys", "files", "sample_data_runs",
+    "setting_definitions", "settings", "setting_changes", "rule_sets", "ledger_accounts", "journal_entries",
+    "journal_lines", "ledger_balances", "notification_templates", "notifications",
+}
+
+TYPES = {
+    "uuid": "uuid", "text": "text", "citext": "citext", "bytea": "bytea", "boolean": "bool",
+    "smallint": "int2", "integer": "int4", "bigint": "int8", "date": "date", "timestamptz": "timestamptz",
+    "jsonb": "jsonb", "inet": "inet", "text[]": "_text", "uuid[]": "_uuid", "tstzrange": "tstzrange",
+    "time": "time",
+}
+
+TYPE_RE = r"(?:uuid\[\]|text\[\]|uuid|text|citext|bytea|boolean|smallint|integer|bigint|date|timestamptz|jsonb|inet|tstzrange|time)"
+warnings: list[str] = []
+
+
+def opens_or_closes_quote(text: str, i: int, quote: bool) -> bool:
+    """An apostrophe opens a SQL literal only after a non-letter, so "patient's" is not a quote."""
+    if text[i] != "'":
+        return False
+    return quote or i == 0 or not text[i - 1].isalnum()
+
+
+def split_top_level(text: str) -> list[str]:
+    """Split on commas that are not inside brackets or quotes."""
+    parts, depth, quote, cur = [], 0, False, ""
+    for i, ch in enumerate(text):
+        if opens_or_closes_quote(text, i, quote):
+            quote = not quote
+        elif not quote and ch in "([{":
+            depth += 1
+        elif not quote and ch in ")]}":
+            depth -= 1
+        if ch == "," and depth == 0 and not quote:
+            parts.append(cur.strip())
+            cur = ""
+        else:
+            cur += ch
+    if cur.strip():
+        parts.append(cur.strip())
+    return parts
+
+
+def prose_columns(table: str, line: str) -> dict:
+    body = line.split("Columns:", 1)[1]
+    # The list ends at the first ". " outside brackets that starts a new sentence (UNIQUE, Index, PK, Rule ...).
+    depth, quote, end = 0, False, len(body)
+    for i, ch in enumerate(body):
+        if opens_or_closes_quote(body, i, quote):
+            quote = not quote
+        elif not quote and ch in "([{":
+            depth += 1
+        elif not quote and ch in ")]}":
+            depth -= 1
+        elif ch == "." and depth == 0 and not quote and body[i + 1:i + 2] in (" ", "") and re.match(r"\s*([A-Z]|$)", body[i + 1:]):
+            end = i
+            break
+    columns, pending = {}, []
+    for chunk in split_top_level(body[:end]):
+        m = re.match(r"^([a-z_][a-z0-9_]*)\s+(" + TYPE_RE + r")(?=\s|$)(.*)$", chunk, re.S)
+        if m:
+            name, typ, rest = m.groups()
+            if re.match(r"\s*NOT NULL\b", rest):
+                nullable = False
+            elif re.match(r"\s*NULL\b", rest):
+                nullable = True
+            else:
+                warnings.append(f"{table}.{name}: NULL or NOT NULL not stated right after the type")
+                nullable = True
+            for n in pending + [name]:
+                columns[n] = {"type": TYPES[typ], "nullable": nullable}
+            pending = []
+        elif re.fullmatch(r"[a-z_][a-z0-9_]*", chunk):
+            pending.append(chunk)
+        elif re.match(r"^(CHECK|UNIQUE|PK|Index|EXCLUDE)\b", chunk):
+            continue
+        else:
+            warnings.append(f"{table}: cannot read chunk [{chunk[:80]}]")
+    if pending:
+        warnings.append(f"{table}: names without a type {pending}")
+    return columns
+
+
+def table_rows(table: str, rows: list[str]) -> dict:
+    columns = {}
+    for row in rows:
+        cells = [c.strip() for c in row.strip().strip("|").split("|")]
+        if len(cells) < 3 or cells[0] in ("Column", "---") or set(cells[0]) <= {"-"}:
+            continue
+        names = [n.strip() for n in cells[0].split(",")]
+        types = [t.strip() for t in cells[1].split(",")]
+        nullable = cells[2].strip() != "NOT NULL"
+        if len(types) == 1:
+            types = types * len(names)
+        if len(types) != len(names):
+            warnings.append(f"{table}: names {names} and types {types} do not pair")
+            continue
+        for n, t in zip(names, types):
+            if t not in TYPES:
+                warnings.append(f"{table}.{n}: unknown type [{t}]")
+                continue
+            columns[n] = {"type": TYPES[t], "nullable": nullable}
+    return columns
+
+
+def main(sections: list[int]) -> int:
+    lines = SPEC.read_text(encoding="utf-8").splitlines()
+    result: dict[str, dict] = {}
+    section = None
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        sm = re.match(r"^## (\d+)\. ", line)
+        if sm:
+            section = int(sm.group(1))
+        tm = re.match(r"^### `([a-z_]+)`(.*)$", line)
+        if tm and section in sections and tm.group(1) not in KIT_TABLES:
+            table, head = tm.group(1), tm.group(2)
+            block = []
+            i += 1
+            while i < len(lines) and not lines[i].startswith("### ") and not lines[i].startswith("## "):
+                block.append(lines[i])
+                i += 1
+            rows = [b for b in block if b.startswith("|")]
+            prose = [b for b in block if "Columns:" in b]
+            columns = table_rows(table, rows) if rows else {}
+            for p in prose:
+                columns.update(prose_columns(table, p))
+            if not columns:
+                warnings.append(f"{table}: no columns found")
+            text = " ".join(block)
+            has_id = not re.search(r"\(no `id`\)", text) and not re.search(r"\bPK \((?!id\b)", text)
+            result[table] = {"append_only": "APPEND-ONLY" in head, "has_id": has_id, "columns": columns}
+            continue
+        i += 1
+
+    for w in warnings:
+        print("WARNING", w, file=sys.stderr)
+    if warnings:
+        return 1
+    OUT.parent.mkdir(parents=True, exist_ok=True)
+    # newline="\n": on Windows, text mode would write CRLF.
+    with OUT.open("w", encoding="utf-8", newline="\n") as fh:
+        # indent=4 matches the repo formatter (vp fmt), so scripts/check.ps1 stays green after a regenerate.
+        json.dump(result, fh, indent=4, ensure_ascii=False, sort_keys=True)
+        fh.write("\n")
+    print(f"{len(result)} tables, {sum(len(t['columns']) for t in result.values())} columns -> {OUT.relative_to(ROOT)}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main([int(a) for a in sys.argv[1:]] or [2, 3, 4, 5]))

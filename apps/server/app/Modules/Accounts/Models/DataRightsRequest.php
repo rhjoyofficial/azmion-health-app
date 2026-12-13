@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Models;
+
+use App\Core\Database\ModuleRecord;
+use App\Models\User;
+use Database\Factories\Accounts\DataRightsRequestFactory;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * A request to export, correct or delete a person's data (spec/02 data_rights_requests, FR-ACC-11).
+ * export_job_id points at a Foundation export job: a uuid attribute, not a relation (module rule).
+ * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ */
+#[UseFactory(DataRightsRequestFactory::class)]
+final class DataRightsRequest extends Model
+{
+    /** @use HasFactory<DataRightsRequestFactory> */
+    use HasFactory, ModuleRecord;
+
+    protected $table = 'data_rights_requests';
+
+    protected $guarded = [];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'details_enc' => 'encrypted',
+            'outcome_enc' => 'encrypted',
+            'due_at' => 'immutable_datetime',
+            'closed_at' => 'immutable_datetime',
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
+        ];
+    }
+
+    /** @return BelongsTo<Person, $this> */
+    public function person(): BelongsTo
+    {
+        return $this->belongsTo(Person::class, 'person_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function requester(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'requested_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function assignee(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'assigned_to');
+    }
+}

@@ -1,6 +1,8 @@
 <?php
 
+use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /*
@@ -48,7 +50,19 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Schema tests (WP-03): the database must refuse $write with an error that contains $message (a constraint name or
+ * a trigger message). The write runs in a savepoint, so the test's transaction stays usable after the refusal.
+ */
+function schemaRefuses(Closure $write, string $message): void
 {
-    // ..
+    expect(fn () => DB::transaction($write))
+        ->toThrow(QueryException::class, $message);
+}
+
+/** Schema tests (WP-03): the database accepts $write (savepoint, so a refusal shows its real message). */
+function schemaAccepts(Closure $write): void
+{
+    DB::transaction($write);
+    expect(true)->toBeTrue();
 }

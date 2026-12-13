@@ -292,7 +292,7 @@ it('seeds the kit definitions from spec/08, and reseeding keeps what an admin sa
     $this->seed(SettingDefinitionSeeder::class);
 
     expect(DB::table('setting_definitions')->where('group', '!=', 'test')->orderBy('key')->pluck('key')->all())->toBe([
-        'api.idempotency_hours', 'files.url_minutes', 'lang.digits', 'retention.access_logs.years', 'retention.audit_logs.years',
+        'api.idempotency_hours', 'files.url_minutes', 'lang.digits', 'lang.number_grouping', 'retention.access_logs.years', 'retention.audit_logs.years',
         'system.sample_mode', 'uploads.allowed_types', 'uploads.max_original_mb', 'uploads.target_kb',
     ])
         ->and($this->settings->enum('lang.digits'))->toBe('bangla')

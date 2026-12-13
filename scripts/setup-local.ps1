@@ -55,6 +55,7 @@ if (-not (Test-Path $serverExample)) {
         REVERB_APP_SECRET  = (New-Hex 20)
         HEALTH_TOKEN       = (New-Hex 32)
         AUDIT_HMAC_KEY     = (New-Hex 32)
+        BLIND_INDEX_KEY    = (New-Hex 32)
     }
     $lines = foreach ($line in Get-Content $serverExample) {
         if ($line -match '^([A-Z0-9_]+)=' -and $values.ContainsKey($Matches[1])) {

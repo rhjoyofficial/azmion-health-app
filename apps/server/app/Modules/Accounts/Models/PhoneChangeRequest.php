@@ -1,0 +1,56 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Models;
+
+use App\Core\Database\Casts\Bytea;
+use App\Core\Database\ModuleRecord;
+use App\Models\User;
+use Database\Factories\Accounts\PhoneChangeRequestFactory;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * A request to move a login to a new phone number (spec/02 phone_change_requests, FR-ACC-14). Both numbers are kept
+ * only as blind indexes (BlindIndex::PHONE).
+ * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ */
+#[UseFactory(PhoneChangeRequestFactory::class)]
+final class PhoneChangeRequest extends Model
+{
+    /** @use HasFactory<PhoneChangeRequestFactory> */
+    use HasFactory, ModuleRecord;
+
+    protected $table = 'phone_change_requests';
+
+    protected $guarded = [];
+
+    protected $hidden = ['old_phone_hash', 'new_phone_hash'];
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'old_phone_hash' => Bytea::class,
+            'new_phone_hash' => Bytea::class,
+            'completed_at' => 'immutable_datetime',
+            'created_at' => 'immutable_datetime',
+            'updated_at' => 'immutable_datetime',
+        ];
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'user_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function checker(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'checked_by');
+    }
+}

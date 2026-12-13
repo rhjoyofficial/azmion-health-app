@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Core\Notify\Models;
 
+use App\Core\Ids\SystemActor;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\TemplateStatus;
 use Carbon\CarbonImmutable;
@@ -31,8 +32,8 @@ final class NotificationTemplate extends Model
 {
     use HasUuids;
 
-    /** edited_by of the versions shipped by NotificationTemplateSeeder: no person wrote them. */
-    public const string SEEDED_BY = '00000000-0000-0000-0000-000000000000';
+    /** edited_by of the versions shipped by NotificationTemplateSeeder: the system user (WP-03), no person wrote them. */
+    public const string SEEDED_BY = SystemActor::ID;
 
     protected $guarded = [];
 

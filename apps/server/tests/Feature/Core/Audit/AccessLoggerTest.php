@@ -9,6 +9,8 @@ use App\Core\Audit\AuditException;
 use App\Core\Database\Partitions;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Foundation\Models\EmergencyAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -20,6 +22,9 @@ const ACCESS_EMERGENCY = '0194b3a0-0000-7000-8000-0000000000ee';
 beforeEach(function (): void {
     TestClock::install('2027-01-15 06:00:00');
     app(Partitions::class)->ensure('access_logs', CarbonImmutable::parse('2027-01-01'), CarbonImmutable::parse('2027-01-01'));
+    // access_logs.person_id and emergency_access_id point at real rows since WP-03.
+    Person::factory()->create(['id' => ACCESS_PERSON]);
+    EmergencyAccess::factory()->create(['id' => ACCESS_EMERGENCY, 'person_id' => ACCESS_PERSON]);
 });
 
 function signedInAs(string $role): User
