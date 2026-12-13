@@ -86,6 +86,7 @@ it('keys every app table by a uuid id made by uuidv7(), or by a composite key na
         'doctor_specialities', // PK (doctor_id, speciality_id)
         'ledger_balances', // one row per ledger account, keyed by account_id (WP-02)
         'setting_definitions', // keyed by the setting key (WP-02)
+        'invoice_number_counters', // PK (kind, year): one counter row per number series (plan-WP-04 decision 9)
     ];
     $problems = [];
 
@@ -124,6 +125,23 @@ it('indexes every foreign key column (as the first column of some index)', funct
     expect(array_map(fn (object $r): string => "{$r->table_name}.{$r->column_name}", $missing))->toBe([]);
 });
 
+/*
+ * numeric columns spec/02 asks for that are NOT money (plan-WP-04 decision 11): dose marks (0.5 tablet), lab values
+ * and their ranges, map coordinates. Money stays bigint whole taka everywhere.
+ */
+const SCHEMA_NUMERIC_NOT_MONEY = [
+    'prescription_items.dose_morning', 'prescription_items.dose_noon', 'prescription_items.dose_night',
+    'observations.value_num', 'observations.ref_low', 'observations.ref_high',
+    'critical_value_rules.low_critical', 'critical_value_rules.high_critical',
+    'hospitals.lat', 'hospitals.lng',
+];
+
+/*
+ * Signed taka columns: a line that is a charge (positive) or a discount (negative), and a gateway settlement row that
+ * may carry a refund or chargeback as a negative amount. Every other *_taka column has a >= 0 (or > 0) CHECK.
+ */
+const SCHEMA_SIGNED_TAKA = ['checkout_lines.amount_taka', 'invoice_lines.amount_taka', 'settlement_rows.amount_taka'];
+
 it('stores money as bigint whole taka with a >= 0 CHECK, and has no float, real or numeric column', function (): void {
     $problems = [];
 
@@ -133,8 +151,14 @@ it('stores money as bigint whole taka with a >= 0 CHECK, and has no float, real 
     );
 
     foreach ($columns as $column) {
+        $name = "{$column->table_name}.{$column->column_name}";
+        $numericAllowed = $column->udt_name === 'numeric' && in_array($name, SCHEMA_NUMERIC_NOT_MONEY, true)
+            && ! str_ends_with($column->column_name, '_taka');
+        if ($numericAllowed) {
+            continue;
+        }
         if (in_array($column->udt_name, ['float4', 'float8', 'numeric', 'money'], true)) {
-            $problems[] = "{$column->table_name}.{$column->column_name}: {$column->udt_name} is not allowed";
+            $problems[] = "{$name}: {$column->udt_name} is not allowed";
 
             continue;
         }
@@ -143,10 +167,13 @@ it('stores money as bigint whole taka with a >= 0 CHECK, and has no float, real 
 
             continue;
         }
+        if (in_array($name, SCHEMA_SIGNED_TAKA, true)) {
+            continue;
+        }
         $check = DB::selectOne(
             "SELECT 1 FROM pg_constraint WHERE conrelid = ?::regclass AND contype = 'c'
                AND pg_get_constraintdef(oid) ~ ?",
-            [$column->table_name, '\m'.$column->column_name.' >= 0'],
+            [$column->table_name, '\m'.$column->column_name.' >=? 0'],
         );
         if ($check === null) {
             $problems[] = "{$column->table_name}.{$column->column_name}: no CHECK (>= 0)";
