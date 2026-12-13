@@ -300,7 +300,7 @@ Taken only in part, with the reason:
 (Each departure from the text above is listed here in the commit that makes it.)
 
 - B1 (step 0). This worktree keeps its own vendor volume (`dorodi_vendor_wp07`, copied from `dorodi_vendor`) through a git-ignored `infra/local/compose.worktree.yaml`; `scripts/check.ps1 -ServerPath` adds that override when the file exists. Why: removing Fortify with `composer remove` in a one-off container would otherwise rewrite the vendor volume the main checkout's running `app` container uses.
-- B2 (step 1). The page props contract `types/auth-pages.d.ts` also names `patient/home`, `auth/freeze` (R12), the admin `choose_account` step (R24) and the shared `SessionTimeoutProps`; every page posts to URLs it receives as props (no Wayfinder helper in auth pages), so group E builds before group C's routes exist. Error words live in their own namespace `auth_errors` (R19), owned by the lead.
+- B2 (step 1). The page props contract `types/auth-pages.d.ts` also names `patient/home`, `website/freeze` (R12), the admin `choose_account` step (R24) and the shared `SessionTimeoutProps`; every page posts to URLs it receives as props (no Wayfinder helper in auth pages), so group E builds before group C's routes exist. Error words live in their own namespace `auth_errors` (R19), owned by the lead.
 - B3 (wave 1). Group E (screens, no database) starts in parallel with step 1 against the contract file, not after the step-1 commit; it touches only its own new files.
 
 ## Gate
