@@ -42,7 +42,7 @@
     --dorodi-info-50: #eaf2fc;
     --dorodi-ink-900: #0f1b2a;
     --dorodi-ink-700: #344054;
-    --dorodi-ink-500: #667085;
+    --dorodi-ink-500: #636d82;
     --dorodi-ink-300: #98a2b3;
     --dorodi-ink-100: #f2f4f7;
     --dorodi-line-300: #d0d5dd;
@@ -57,6 +57,7 @@
     --dorodi-night-600: #2a3546;
     --dorodi-night-500: #3a475b;
     --dorodi-night-300: #8a96a8;
+    --dorodi-danger-400: #e5484d;
 
     /* theme, Light (Figma collection Theme, mode Light) */
     --surface-page: var(--dorodi-bg-50);
@@ -130,7 +131,7 @@
     --border-default: var(--dorodi-night-600);
     --border-strong: var(--dorodi-night-500);
     --border-focus: var(--dorodi-primary-400);
-    --border-danger: var(--dorodi-danger-600);
+    --border-danger: var(--dorodi-danger-400);
     --border-warning: var(--dorodi-warning-400);
     --border-success: var(--dorodi-success-400);
     --border-info: var(--dorodi-info-400);
@@ -464,6 +465,7 @@
     --color-night-600: var(--dorodi-night-600);
     --color-night-500: var(--dorodi-night-500);
     --color-night-300: var(--dorodi-night-300);
+    --color-danger-400: var(--dorodi-danger-400);
     --color-surface-page: var(--surface-page);
     --color-surface-card: var(--surface-card);
     --color-surface-raised: var(--surface-raised);

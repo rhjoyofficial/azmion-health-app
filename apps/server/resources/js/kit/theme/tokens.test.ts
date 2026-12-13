@@ -26,6 +26,27 @@ const tokens = JSON.parse(
 ) as FigmaTokens;
 const css = readFileSync(resolve('resources/css/tokens.css'), 'utf8');
 
+// Owner decision 13 Dec (plan-WP-06 departure 24): AA values on top of the export.
+interface Overrides {
+    color: Record<string, string>;
+    theme: Record<string, Partial<Record<Mode, string>>>;
+}
+const overrides = JSON.parse(
+    readFileSync(resolve('../../design/tokens/aa-overrides.json'), 'utf8'),
+) as Overrides;
+const builtColor: Record<string, string> = {
+    ...tokens.color,
+    ...overrides.color,
+};
+const builtTheme: Record<string, Record<Mode, string>> = Object.fromEntries(
+    Object.entries(tokens.theme).map(([name, modes]) => [
+        name,
+        { ...modes, ...overrides.theme[name] },
+    ]),
+);
+const resolved = (name: string, mode: Mode) =>
+    builtColor[builtTheme[name][mode]];
+
 function block(selector: string): string {
     const start = css.indexOf(`\n${selector} {`);
     expect(start, `block ${selector}`).toBeGreaterThanOrEqual(0);
@@ -124,9 +145,9 @@ describe('tokens.css', () => {
             k.startsWith('--dorodi-'),
         );
 
-        expect(primitives).toHaveLength(Object.keys(tokens.color).length);
+        expect(primitives).toHaveLength(Object.keys(builtColor).length);
 
-        for (const [name, value] of Object.entries(tokens.color)) {
+        for (const [name, value] of Object.entries(builtColor)) {
             // The formatter writes hex in lower case.
             expect(light.get(`--dorodi-${slug(name)}`), name).toBe(
                 value.toLowerCase(),
@@ -141,7 +162,7 @@ describe('tokens.css', () => {
 
         expect([...night.keys()].sort()).toEqual([...themeNames].sort());
 
-        for (const [name, modes] of Object.entries(tokens.theme)) {
+        for (const [name, modes] of Object.entries(builtTheme)) {
             expect(light.get(`--${slug(name)}`), `${name} Light`).toBe(
                 `var(--dorodi-${slug(modes.Light)})`,
             );
@@ -214,14 +235,42 @@ const graphicPairs: [string, string][] = [
     ),
 );
 
-// R24: a failing Figma pair is never changed silently in code. These two fail in the current
-// Figma file; each is listed in plan-WP-06 "Departures during the build" with the proposed
-// value for the Figma variable. When Figma is fixed and re-exported, this test fails until the
-// entry is removed here.
-const knownOpen = [
-    'Light text/muted on surface/sunken',
-    'Night border/danger on surface/raised',
-];
+// R24: a failing Figma pair is never changed silently. The two pairs that failed in Figma are
+// fixed by the owner-approved overrides (departure 24); with them, nothing may fail.
+const knownOpen: string[] = [];
+
+describe('AA overrides (owner decision 13 Dec)', () => {
+    it('are exactly the approved values', () => {
+        expect(overrides.color).toEqual({
+            'ink/500': '#636D82',
+            'danger/400': '#E5484D',
+        });
+        expect(overrides.theme).toEqual({
+            'border/danger': { Night: 'danger/400' },
+        });
+    });
+
+    it('still differ from the Figma export (delete an entry once Figma carries it)', () => {
+        expect(tokens.color['ink/500']).not.toBe(overrides.color['ink/500']);
+        expect(tokens.color['danger/400']).toBeUndefined();
+        expect(tokens.theme['border/danger'].Night).not.toBe('danger/400');
+    });
+
+    it('fix the two pairs that failed in Figma', () => {
+        expect(
+            contrastRatio(
+                resolved('text/muted', 'Light'),
+                resolved('surface/sunken', 'Light'),
+            ),
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(
+            contrastRatio(
+                resolved('border/danger', 'Night'),
+                resolved('surface/raised', 'Night'),
+            ),
+        ).toBeGreaterThanOrEqual(3);
+    });
+});
 
 describe('contrast of every theme pair (WCAG 2.2 AA)', () => {
     it('meets 4.5:1 for text and 3:1 for graphics in both modes, except the listed open pairs', () => {
@@ -231,8 +280,8 @@ describe('contrast of every theme pair (WCAG 2.2 AA)', () => {
             const check = (pairs: [string, string][], minimum: number) => {
                 for (const [fg, bg] of pairs) {
                     const ratio = contrastRatio(
-                        tokens.themeResolved[fg][mode],
-                        tokens.themeResolved[bg][mode],
+                        resolved(fg, mode),
+                        resolved(bg, mode),
                     );
 
                     if (ratio < minimum) {

@@ -20,6 +20,14 @@ const target = resolve(root, 'apps/server/resources/css/tokens.css');
 
 const tokens = JSON.parse(readFileSync(source, 'utf8'));
 
+// Owner decision 13 Dec (plan-WP-06 departure 24): AA-passing values on top of the Figma export,
+// until Figma carries them. New primitives are added; theme aliases are re-pointed per mode.
+const overrides = JSON.parse(readFileSync(resolve(root, 'design/tokens/aa-overrides.json'), 'utf8'));
+Object.assign(tokens.color, overrides.color);
+for (const [name, modes] of Object.entries(overrides.theme)) {
+    Object.assign(tokens.theme[name], modes);
+}
+
 const slug = (name) => name.replaceAll('/', '-');
 const rem = (px) => `${px / 16}rem`;
 const primitive = (name) => `--dorodi-${slug(name)}`;
