@@ -41,6 +41,7 @@ Shared building blocks every module uses (spec/01 section 6.1, build-readiness s
 ## Sign-in contracts (WP-07, plan-WP-07 decisions 8, 25, 31, 34, R9)
 
 Core holds the contracts; the modules bind the real answers. Every default fails closed, so Core and a fresh boot never grant anything:
+
 - `Auth\Contracts\StepUpGate::isFresh()` (default `NeverFresh`: always no): a recent PIN or authenticator code on this device session. `Settings\StepUpRequired` is what `SettingsService::set()` throws for a `needs_step_up` definition without a fresh step-up (wired by WP-07 group B).
 - `Auth\Contracts\PermissionLookup::permissionsFor($user)` (default `NoPermissions`): the keys of the user's active roles; the Gate and the shared `auth.permissions` prop read it.
 - `Auth\Contracts\AccountDisplayName::for($user)` (default `MaskedPhoneName`: `*******678`, never the full phone): the shared `auth.user.name`.
