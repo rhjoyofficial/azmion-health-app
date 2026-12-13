@@ -1,6 +1,5 @@
 import { createInertiaApp } from '@inertiajs/react';
 import type { ComponentType } from 'react';
-import { Toaster } from '@/components/ui/sonner';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import { currentBrandName } from '@/kit/theme/brand-theme';
@@ -47,7 +46,9 @@ void createInertiaApp({
         title ? `${title} - ${currentBrandName()}` : currentBrandName(),
     layout: (name) => {
         switch (true) {
-            case name === 'welcome' || name.startsWith('dev/'):
+            case name === 'welcome' ||
+                name === 'error' ||
+                name.startsWith('dev/'):
                 return KitRoot;
             case name.startsWith('auth/'):
                 return [KitRoot, AuthLayout];
@@ -59,12 +60,7 @@ void createInertiaApp({
     },
     strictMode: true,
     withApp(app) {
-        return (
-            <TooltipProvider delayDuration={0}>
-                {app}
-                <Toaster />
-            </TooltipProvider>
-        );
+        return <TooltipProvider delayDuration={0}>{app}</TooltipProvider>;
     },
     progress: {
         color: 'var(--dorodi-primary-600)',

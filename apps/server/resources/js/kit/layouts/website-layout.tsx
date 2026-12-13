@@ -11,7 +11,7 @@ import {
 } from '@/kit/navigation/website-links';
 import type { TopLink } from '@/kit/navigation/top-bars';
 import { WebsiteTopBar } from '@/kit/navigation/top-bars';
-import { LayoutBanners, ToastRegionSlot } from './slots';
+import { LayoutBanners } from './slots';
 
 export function WebsiteLayout({
     links = websiteLinks,
@@ -41,7 +41,6 @@ export function WebsiteLayout({
                 {children}
             </main>
             <WebsiteFooter columns={footerColumns} />
-            <ToastRegionSlot />
         </div>
     );
 }

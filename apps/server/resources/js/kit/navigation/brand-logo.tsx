@@ -1,6 +1,7 @@
 // The brand lockup of the top bars and the sidebar (logo/lockup 35:394): mark + name, both from
 // the `brand` shared prop (CR-12), so an admin's name and logo show on the next page load.
 import { usePage } from '@inertiajs/react';
+import { initials as initialsOf } from '@/kit/display/avatar';
 import { cn } from '@/lib/utils';
 import type { BrandProp } from '@/types/ui-kit';
 
@@ -72,14 +73,8 @@ export function PersonInitials({
     size?: 'sm' | 'md';
     className?: string;
 }) {
-    const letters =
-        initials ??
-        name
-            .split(/\s+/)
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((part) => part.charAt(0).toUpperCase())
-            .join('');
+    // The one initials rule of the kit (Avatar): Bangla names keep their first letter.
+    const letters = initials ?? initialsOf(name);
 
     return (
         <span

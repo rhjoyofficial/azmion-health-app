@@ -8,6 +8,7 @@ import { I18nProvider } from '@/kit/i18n/i18n';
 import type { Messages } from '@/kit/i18n/i18n';
 import { loadMessages } from '@/kit/i18n/messages';
 import type { BrandProp, Locale, UiPrefs } from '@/types/ui-kit';
+import { KitToaster } from '@/kit/feedback/toast';
 import { BrandThemeProvider } from './brand-theme';
 
 const loaded = new Map<Locale, Messages>();
@@ -62,6 +63,7 @@ export function KitRoot({ children }: { children: ReactNode }) {
                 grouping={prefs.number_grouping}
             >
                 {children}
+                <KitToaster />
             </I18nProvider>
         </BrandThemeProvider>
     );

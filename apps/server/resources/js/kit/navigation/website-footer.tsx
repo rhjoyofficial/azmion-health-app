@@ -1,9 +1,11 @@
 // Website / Footer 55:1594: dark in both themes (night/900), brand and tagline, the emergency call
-// (BR-10: help first, "999" in Latin digits), four link columns, copyright, photo note, language.
+// (BR-10: help first, "999" in Latin digits; the Figma pill here, the number from the one
+// EMERGENCY_TEL of kit/feedback/emergency), four link columns, copyright, photo note, language.
 import { Link } from '@inertiajs/react';
 import { Siren } from 'lucide-react';
 import { useState } from 'react';
 import { useI18n } from '@/kit/i18n/i18n';
+import { EMERGENCY_TEL } from '@/kit/feedback/emergency';
 import { Icon } from '@/kit/icons/icon';
 import { BrandLogo } from './brand-logo';
 import { LanguageToggle } from './preferences';
@@ -32,7 +34,7 @@ export function WebsiteFooter({
                             {t('nav.footer.tagline')}
                         </p>
                         <a
-                            href="tel:999"
+                            href={EMERGENCY_TEL}
                             className="inline-flex min-h-touch w-fit items-center gap-2 rounded-full bg-danger-600 px-4 text-label text-white hover:bg-danger-700"
                         >
                             <Icon icon={Siren} size="sm" />

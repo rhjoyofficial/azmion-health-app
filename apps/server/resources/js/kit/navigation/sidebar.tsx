@@ -282,7 +282,7 @@ function RailItem({
                 </TooltipTrigger>
                 <TooltipContent
                     side="right"
-                    className="bg-night-900 px-3 py-2 text-label text-white"
+                    className="px-3 py-2 text-label text-white [--tooltip-bg:var(--color-night-900)]"
                 >
                     {label}
                 </TooltipContent>
@@ -368,6 +368,8 @@ export function NavSidebar({
         <Sidebar
             collapsible="icon"
             className={embedded ? 'absolute h-full' : undefined}
+            mobileTitle={t('nav.sidebar.label')}
+            mobileDescription={t('nav.sidebar.drawer_description')}
         >
             <div
                 className={cn(

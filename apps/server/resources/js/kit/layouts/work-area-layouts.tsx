@@ -19,7 +19,7 @@ import {
     TopBarSearch,
     WorkTopBar,
 } from '@/kit/navigation/top-bars';
-import { LayoutBanners, ToastRegionSlot } from './slots';
+import { LayoutBanners } from './slots';
 
 export type LayoutUser = { name: string; role: string; initials?: string };
 
@@ -96,7 +96,6 @@ function WorkArea({
                 >
                     {children}
                 </main>
-                <ToastRegionSlot />
             </div>
         </SidebarProvider>
     );

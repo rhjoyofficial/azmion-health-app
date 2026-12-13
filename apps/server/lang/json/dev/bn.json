@@ -20,6 +20,5 @@
     "dev.sections.feedback": "বার্তা ও অবস্থা",
     "dev.sections.data": "ডেটা ও প্রদর্শন",
     "dev.sections.navigation": "নেভিগেশন",
-    "dev.sections.pending": "এই অংশটি এর দল পরে বানাবে।",
-    "dev.layout.placeholder": "লেআউট ডেমো {name}, অবস্থা {state}। দল N বানাবে।"
+    "dev.sections.pending": "এই অংশটি এর দল পরে বানাবে।"
 }

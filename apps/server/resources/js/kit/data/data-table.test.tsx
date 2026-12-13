@@ -498,6 +498,22 @@ describe('DataTable: states', () => {
         );
     });
 
+    it('a 403 shows the "no permission" block in place (R15)', () => {
+        renderKit(<Table data={pageEnvelope()} />);
+        fireEvent.click(screen.getByRole('button', { name: 'Patient' }));
+
+        act(() => {
+            lastOptions().onHttpException?.({ status: 403 });
+        });
+        expect(
+            screen.getByText('You do not have permission'),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: 'Try again' }),
+        ).not.toBeInTheDocument();
+        expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    });
+
     it('a network error shows the error block too', () => {
         renderKit(<Table data={pageEnvelope()} />);
         fireEvent.click(screen.getByRole('button', { name: 'Patient' }));

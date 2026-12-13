@@ -10,7 +10,7 @@ type VisitCallbacks = {
     onStart: () => void;
     onFinish: () => void;
     onSuccess: () => void;
-    onHttpException: () => false;
+    onHttpException: (response: { status: number }) => false;
     onNetworkError: () => false;
 };
 
@@ -30,14 +30,18 @@ export function useListVisit(
         typeof errors?.list === 'string' ? errors.list : undefined;
     const [busy, setBusy] = useState(false);
     // The data a failure happened on: new data means a later visit worked, so the error is stale.
-    const [failedOn, setFailedOn] = useState<{ data: unknown } | null>(null);
+    const [failedOn, setFailedOn] = useState<{
+        data: unknown;
+        status?: number;
+    } | null>(null);
 
     const callbacks: VisitCallbacks = {
         onStart: () => setBusy(true),
         onFinish: () => setBusy(false),
         onSuccess: () => setFailedOn(null),
-        onHttpException: () => {
-            setFailedOn({ data });
+        onHttpException: (response) => {
+            // 403 = no permission: the list shows the in-place block, not "try again" (R15).
+            setFailedOn({ data, status: response.status });
 
             return false;
         },
@@ -64,6 +68,10 @@ export function useListVisit(
         state,
         busy,
         failed: failedOn !== null && failedOn.data === data,
+        forbidden:
+            failedOn !== null &&
+            failedOn.data === data &&
+            failedOn.status === 403,
         listError,
         visit,
         retry,

@@ -14,7 +14,7 @@ import type { NavNode } from '@/kit/navigation/nav-tree';
 import { activePath, visibleNodes } from '@/kit/navigation/nav-tree';
 import type { SharedAuth } from '@/types/ui-kit';
 import { cn } from '@/lib/utils';
-import { LayoutBanners, ToastRegionSlot } from './slots';
+import { LayoutBanners } from './slots';
 
 export const LITE_MENU_MAX = 6;
 
@@ -130,6 +130,7 @@ export function LiteLayout({
                 <SheetContent
                     side="top"
                     aria-describedby={undefined}
+                    closeLabel={t('nav.menu.close')}
                     className="bg-surface-card p-4 pt-14"
                 >
                     <SheetTitle className="sr-only">
@@ -153,7 +154,6 @@ export function LiteLayout({
             >
                 {children}
             </main>
-            <ToastRegionSlot />
         </div>
     );
 }

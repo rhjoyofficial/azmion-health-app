@@ -7,6 +7,7 @@ import { Check, Info, TriangleAlert } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { toast as sonner } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
+import { useFlashToast } from '@/hooks/use-flash-toast';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
@@ -97,11 +98,13 @@ export const toast = {
 };
 
 /**
- * The toast region with its name in the page language. Mount it once, inside KitRoot (it needs
- * the I18nProvider); it replaces the bare <Toaster /> in app.tsx.
+ * The toast region with its name in the page language. KitRoot mounts it once (it needs the
+ * I18nProvider); server flashes (`Inertia::flash('toast', ...)`) show through it.
  */
 export function KitToaster() {
     const { t } = useI18n();
+
+    useFlashToast();
 
     return <Toaster containerAriaLabel={t('feedback.toast.region')} />;
 }

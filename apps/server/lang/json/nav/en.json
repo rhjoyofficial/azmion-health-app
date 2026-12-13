@@ -150,5 +150,6 @@
     "nav.demo.state.loading": "Loading",
     "nav.demo.state.error": "Error",
     "nav.demo.state.partial": "Partial",
-    "nav.demo.state.offline": "Offline"
+    "nav.demo.state.offline": "Offline",
+    "nav.sidebar.drawer_description": "The main menu of this page."
 }

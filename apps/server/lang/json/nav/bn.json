@@ -150,5 +150,6 @@
     "nav.demo.state.loading": "লোড হচ্ছে",
     "nav.demo.state.error": "ত্রুটি",
     "nav.demo.state.partial": "আংশিক",
-    "nav.demo.state.offline": "অফলাইন"
+    "nav.demo.state.offline": "অফলাইন",
+    "nav.sidebar.drawer_description": "এই পাতার প্রধান মেনু।"
 }

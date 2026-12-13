@@ -1,23 +1,16 @@
-// Slots every layout leaves for group B's global feedback (plan-WP-06 step 6: the lead plugs them in),
-// and the page states every list and page shows (spec/06 F, E, L, X, P + offline).
+// The global feedback every layout carries (the offline banner; the one toast region lives in
+// KitRoot), and the page states every list and page shows (spec/06 F, E, L, X, P + offline).
 import type { ReactNode } from 'react';
+import { OfflineBanner } from '@/kit/feedback/banner';
 import { StateBlock } from '@/kit/feedback/state-block';
 import type { PartialReason } from '@/kit/feedback/state-block';
 
 /**
- * The offline banner of every layout. Lead, step 6: render group B's offline Banner here while
- * `useOnline()` is false. Empty until then.
+ * The offline banner of every layout: an empty polite status region while online, the offline
+ * Banner (spec/06 X) as soon as the browser reports no connection.
  */
 export function OfflineBannerSlot() {
-    return null;
-}
-
-/**
- * The toast region of every layout. app.tsx already mounts one sonner Toaster for the whole app;
- * lead, step 6: keep that single region (then this stays empty) or move group B's Toaster here.
- */
-export function ToastRegionSlot() {
-    return null;
+    return <OfflineBanner />;
 }
 
 /** Under the top bar: the offline banner, then any page banner (acting-for bar, AI unavailable ...). */

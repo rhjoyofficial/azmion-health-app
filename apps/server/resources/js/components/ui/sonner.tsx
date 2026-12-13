@@ -1,4 +1,3 @@
-import { useFlashToast } from '@/hooks/use-flash-toast';
 import { useAppearance } from '@/hooks/use-appearance';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 
@@ -6,8 +5,6 @@ import { Toaster as Sonner, type ToasterProps } from 'sonner';
 // polite live region; no Alt+T hotkey (hotkey={[]}). A toast is never the only place an error shows.
 function Toaster({ ...props }: ToasterProps) {
     const { resolvedAppearance } = useAppearance();
-
-    useFlashToast();
 
     return (
         <Sonner

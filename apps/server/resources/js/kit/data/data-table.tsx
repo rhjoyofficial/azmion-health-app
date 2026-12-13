@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
+import { ErrorPage } from '@/kit/feedback/error-page';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { Checkbox } from '@/kit/forms/checkbox';
 import type { CheckedState } from '@/kit/forms/checkbox';
@@ -237,6 +238,8 @@ export function DataTable<T>({
                 </Button>
             </div>
         );
+    } else if (list.forbidden) {
+        body = <ErrorPage status={403} compact />;
     } else if (list.failed) {
         body = (
             <StateBlock

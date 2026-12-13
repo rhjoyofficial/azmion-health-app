@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthReport;
+use App\Http\Errors\ErrorPages;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Date;
@@ -13,6 +14,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -39,6 +41,9 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->configureDefaults();
         $this->loadJsonTranslations();
+
+        // R15: web errors render the kit's ErrorPage (App\Http\Errors\ErrorPages).
+        Inertia::handleExceptionsUsing(ErrorPages::handle(...));
     }
 
     /**

@@ -20,6 +20,5 @@
     "dev.sections.feedback": "Feedback",
     "dev.sections.data": "Data and display",
     "dev.sections.navigation": "Navigation",
-    "dev.sections.pending": "This section is built by its group next.",
-    "dev.layout.placeholder": "Layout demo {name}, state {state}. Built by group N."
+    "dev.sections.pending": "This section is built by its group next."
 }

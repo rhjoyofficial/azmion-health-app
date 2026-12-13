@@ -253,6 +253,7 @@ export function WebsiteTopBar({
                 <SheetContent
                     side="top"
                     aria-describedby={undefined}
+                    closeLabel={t('nav.menu.close')}
                     className="gap-2 bg-surface-card p-4 pt-14"
                 >
                     <SheetTitle className="sr-only">
