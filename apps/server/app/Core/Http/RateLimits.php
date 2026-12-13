@@ -119,7 +119,7 @@ final class RateLimits
             ->withHeaders($headers);
     }
 
-    private static function pair(mixed $value, string $key): ?Limit
+    private static function pair(mixed $value, string $key): Limit
     {
         // A missing or malformed part fails closed (one try per minute), never open (security review finding 4).
         [$count, $minutes] = self::countAndMinutes($value);
