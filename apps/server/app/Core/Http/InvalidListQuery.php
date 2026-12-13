@@ -63,6 +63,10 @@ final class InvalidListQuery extends RuntimeException
         // The Referer is the client's word: only a previous page on this site is a place to go
         // back to (verifier round 3, LOW 1); anything else gets the cleaned current URL.
         $previous = $request->headers->get('referer');
+        // A bare path ("/page", never "//host") cannot leave the site: read it on this host.
+        if (is_string($previous) && preg_match('#^/(?![/\\\\])#', $previous) === 1) {
+            $previous = url($previous);
+        }
         if ($request->hasHeader('X-Inertia') && is_string($previous) && self::sameOrigin($previous, $request)) {
             array_unshift($targets, $previous);
         }
