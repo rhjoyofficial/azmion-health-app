@@ -142,7 +142,9 @@ return new class extends Migration
             DECLARE
                 n bigint;
             BEGIN
-                SELECT count(*) INTO n FROM users WHERE name IS NULL OR password IS NULL OR email IS NULL;
+                -- The system actor (no password) is removed by its own migration, 2026_12_12_000105, before 000100 runs.
+                SELECT count(*) INTO n FROM users
+                    WHERE (name IS NULL OR password IS NULL OR email IS NULL) AND id <> '019b1000-0000-7000-8000-000000000001';
                 IF n > 0 THEN
                     RAISE EXCEPTION 'migrate:reset: % users have no name, password or email, so 2026_12_12_000100 cannot put the users table back in its starter shape; on a local database run php artisan sample:reset first', n
                         USING ERRCODE = 'check_violation';
