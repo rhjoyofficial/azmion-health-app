@@ -8,19 +8,6 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 // Three locks (plan-WP-06 decision 29, R10): APP_ENV local AND APP_DEBUG AND DEV_UI_KIT. Off by default.
 
-function uiKitEnvironment(string $environment, bool $debug, bool $flag): void
-{
-    app()->detectEnvironment(fn (): string => $environment);
-    config(['app.debug' => $debug, 'app.dev_ui_kit' => $flag]);
-}
-
-function uiKitRegister(): void
-{
-    DevRoutes::registerIfEnabled();
-    Route::getRoutes()->refreshNameLookups();
-    Route::getRoutes()->refreshActionLookups();
-}
-
 it('has no dev route in testing, as the app booted', function (): void {
     expect(Route::has('dev.ui-kit'))->toBeFalse();
 

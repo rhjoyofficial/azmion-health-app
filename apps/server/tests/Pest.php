@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Dev\DevRoutes;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
 
 /*
@@ -65,4 +67,18 @@ function schemaAccepts(Closure $write): void
 {
     DB::transaction($write);
     expect(true)->toBeTrue();
+}
+
+// Dev UI kit gallery (plan-WP-06 R10): open or close the three locks, then register its routes.
+function uiKitEnvironment(string $environment, bool $debug, bool $flag): void
+{
+    app()->detectEnvironment(fn (): string => $environment);
+    config(['app.debug' => $debug, 'app.dev_ui_kit' => $flag]);
+}
+
+function uiKitRegister(): void
+{
+    DevRoutes::registerIfEnabled();
+    Route::getRoutes()->refreshNameLookups();
+    Route::getRoutes()->refreshActionLookups();
 }
