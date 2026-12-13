@@ -1,0 +1,344 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Crypto\BlindIndex;
+use App\Core\Ids\SystemActor;
+use App\Core\Sample\Models\SampleDataRun;
+use App\Core\Sample\SampleMode;
+use App\Core\Sample\SampleModeRefusal;
+use App\Core\Sample\SampleRunStatus;
+use App\Core\Sample\SampleTally;
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
+use App\Core\Time\TestClock;
+use App\Models\User;
+use App\Providers\SampleDataServiceProvider;
+use Carbon\CarbonImmutable;
+use Database\Sample\CatalogueSample;
+use Database\Sample\LoginsSample;
+use Database\Sample\MedicineSample;
+use Database\Sample\PartnerSample;
+use Database\Sample\PeopleSample;
+use Database\Sample\RuleDataSample;
+use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+
+/*
+ * The sample data set of WP-05 (plan-WP-05 decisions 21 to 27, R7, R8, R15, R16, R23): reference data from db:seed,
+ * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Medicine > RuleData.
+ * The login secrets come from phpunit.xml (throwaway test values), never from git.
+ */
+
+const SAMPLE_DATA_ROLES = ['PAT', 'FAD', 'CG', 'DOC', 'DUT', 'SUP', 'HW', 'PU', 'OPS', 'FIN', 'CE', 'ML', 'ADM', 'APR'];
+
+/** Every table the sample set writes, with the rows that are sample rows (for the "second seed adds nothing" proof). */
+const SAMPLE_DATA_TABLES = [
+    'users', 'user_roles', 'user_two_factor', 'persons', 'family_groups', 'family_members', 'caregiver_links',
+    'doctors', 'doctor_specialities', 'doctor_credentials', 'files', 'duty_shifts', 'duty_shift_members',
+    'departments', 'specialities', 'fee_schedules', 'loyalty_tiers', 'token_earn_rules', 'perk_tiers',
+    'customer_types', 'packages', 'plans', 'corporate_accounts', 'health_video_topics', 'app_versions',
+    'partners', 'partner_services', 'partner_users', 'bionic_customers', 'medicine_import_batches', 'medicines',
+    'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
+    'critical_value_rules', 'areas', 'setting_definitions', 'ai_vendors', 'ledger_accounts',
+];
+
+beforeEach(function (): void {
+    TestClock::install('2027-01-15 06:00:00');
+    Storage::fake('local');
+    $this->seed(DatabaseSeeder::class);
+});
+
+/** @return array<string, int> row count of every sample-set table */
+function sampleDataCounts(): array
+{
+    $counts = [];
+    foreach (SAMPLE_DATA_TABLES as $table) {
+        $counts[$table] = DB::table($table)->count();
+    }
+
+    return $counts;
+}
+
+function sampleDataUserOf(string $code): object
+{
+    $user = DB::table('users')->where('email', strtolower($code).'@sample.dorodi.invalid')->first();
+    expect($user)->not->toBeNull("no sample login for {$code}");
+
+    return $user;
+}
+
+function sampleDataSeed(): void
+{
+    test()->artisan('sample:seed')->assertExitCode(0);
+}
+
+function sampleDataReset(): void
+{
+    test()->artisan('sample:reset')
+        ->expectsQuestion('This removes every sample row. Type RESET to continue', 'RESET')
+        ->assertExitCode(0);
+}
+
+describe('reference data (db:seed)', function (): void {
+    it('creates no login: the starter kit Test User is gone and only the system actor exists', function (): void {
+        expect(DB::table('users')->pluck('id')->all())->toBe([SystemActor::ID]);
+    });
+
+    it('seeds Bangladesh > Barishal > Barguna > its 6 upazilas, with an unchecked BBS code marked SAMPLE- (open question 1)', function (): void {
+        $areas = DB::table('areas')->orderBy('code')->get()->keyBy('code');
+
+        expect($areas->keys()->all())->toBe(['10', '1004', '100409', '100428', '100447', '100485', 'BD', 'SAMPLE-100419', 'SAMPLE-100490'])
+            ->and($areas['BD']->level)->toBe('country')
+            ->and($areas['1004']->parent_id)->toBe($areas['10']->id)
+            ->and($areas->where('level', 'upazila')->pluck('parent_id')->unique()->all())->toBe([$areas['1004']->id])
+            ->and($areas->where('level', 'upazila')->every(fn (object $area): bool => $area->in_coverage))->toBeTrue()
+            ->and($areas['100428']->name_en)->toBe('Barguna Sadar');
+
+        // Idempotent: a second db:seed adds nothing.
+        $this->seed(DatabaseSeeder::class);
+        expect(DB::table('areas')->count())->toBe(9);
+    });
+});
+
+describe('sample:seed', function (): void {
+    it('gives each of the 14 roles exactly one sample login of the right kind, with phone, PIN and two-step', function (): void {
+        sampleDataSeed();
+
+        foreach (SAMPLE_DATA_ROLES as $index => $code) {
+            $role = DB::table('roles')->where('code', $code)->sole();
+            $user = sampleDataUserOf($code);
+            $holders = DB::table('user_roles')
+                ->join('users', 'users.id', '=', 'user_roles.user_id')
+                ->where('user_roles.role_id', $role->id)->whereNull('user_roles.revoked_at')
+                ->where('users.is_sample', true)->whereNotNull('users.pin_hash')
+                ->orderBy('users.email')->pluck('users.email')->all();
+            // One row per role; ADM also holds ML (CR-02, R18).
+            $expected = $code === 'ML' ? ['adm@sample.dorodi.invalid', 'ml@sample.dorodi.invalid'] : [$user->email];
+
+            expect($holders)->toBe($expected, "role {$code}")
+                ->and($user->account_kind)->toBe($role->account_kind)
+                ->and($user->status)->toBe('active')
+                ->and($user->two_factor_required)->toBeTrue()
+                ->and(DB::table('user_two_factor')->where('user_id', $user->id)->where('method', 'pin')->where('enabled', true)->exists())->toBeTrue();
+
+            // Fixed phone block +88013000000NN (NN = 01 to 14) through the blind index (R15), RFC 2606 e-mails.
+            $phone = sprintf('+88013000000%02d', $index + 1);
+            expect(User::query()->where('phone_hash', BlindIndex::of(BlindIndex::PHONE, $phone))->sole()->email)
+                ->toBe(strtolower($code).'@sample.dorodi.invalid');
+        }
+
+        // The secrets are stored only as hashes, from the env values.
+        $adm = User::query()->where('email', 'adm@sample.dorodi.invalid')->sole();
+        expect(password_verify((string) config('core.sample.login_pin'), (string) $adm->pin_hash))->toBeTrue()
+            ->and(password_verify((string) config('core.sample.login_password'), (string) $adm->password))->toBeTrue();
+    });
+
+    it('seeds the dependant without a login in the sample family, next to an active adult, and the caregiver link', function (): void {
+        sampleDataSeed();
+
+        $dep = DB::table('persons')->where('display_name', 'Sample DEP (child)')->sole();
+        $member = DB::table('family_members')->where('person_id', $dep->id)->whereNull('left_at')->sole();
+        $group = DB::table('family_groups')->where('id', $member->family_group_id)->sole();
+        $pat = DB::table('persons')->where('user_id', sampleDataUserOf('PAT')->id)->sole();
+
+        expect($dep->user_id)->toBeNull()
+            ->and($member->member_role)->toBe('dependant')
+            ->and($group->name)->toBe('Sample family')
+            ->and($group->holder_user_id)->toBe(sampleDataUserOf('PAT')->id)
+            ->and(DB::table('family_members')->where('family_group_id', $group->id)->whereNull('left_at')
+                ->whereIn('member_role', ['holder', 'adult'])->pluck('person_id')->sort()->values()->all())
+            ->toBe(collect([$pat->id, DB::table('persons')->where('user_id', sampleDataUserOf('FAD')->id)->value('id')])->sort()->values()->all())
+            ->and(CarbonImmutable::parse($dep->birth_date)->age)->toBe(6)
+            ->and(DB::table('caregiver_links')->where('person_id', $pat->id)->where('caregiver_user_id', sampleDataUserOf('CG')->id)
+                ->where('status', 'active')->exists())->toBeTrue();
+    });
+
+    it('makes DOC, DUT and SUP approved bookable doctors, DUT and SUP on an instant GP shift covering the seed time', function (): void {
+        sampleDataSeed();
+
+        $doctors = DB::table('doctors')->whereIn('bmdc_number', ['SAMPLE-0001', 'SAMPLE-0002', 'SAMPLE-0003'])->get()->keyBy('bmdc_number');
+        expect($doctors)->toHaveCount(3)
+            ->and($doctors['SAMPLE-0001']->user_id)->toBe(sampleDataUserOf('DOC')->id)
+            ->and($doctors->every(fn (object $d): bool => $d->status === 'approved' && $d->is_bookable && $d->is_sample))->toBeTrue()
+            ->and(DB::table('doctor_specialities')->where('doctor_id', $doctors['SAMPLE-0001']->id)->count())->toBe(2)
+            ->and(DB::table('doctor_credentials')->where('doctor_id', $doctors['SAMPLE-0001']->id)->where('status', 'verified')->value('expires_on'))
+            ->toBe('2028-01-15');
+
+        $members = DB::table('duty_shift_members')->join('duty_shifts', 'duty_shifts.id', '=', 'duty_shift_members.duty_shift_id')
+            ->whereIn('duty_shift_members.doctor_id', [$doctors['SAMPLE-0002']->id, $doctors['SAMPLE-0003']->id])
+            ->where('duty_shifts.kind', 'instant_gp')
+            ->where('duty_shifts.starts_at', '<=', '2027-01-15 06:00:00+00')->where('duty_shifts.ends_at', '>', '2027-01-15 06:00:00+00')
+            ->pluck('duty_shift_members.role', 'duty_shift_members.doctor_id');
+        expect($members->all())->toBe([$doctors['SAMPLE-0002']->id => 'duty_doctor', $doctors['SAMPLE-0003']->id => 'supervisor']);
+    });
+
+    it('makes PU the manager of the sample lab with its scoped role', function (): void {
+        sampleDataSeed();
+
+        $lab = DB::table('partners')->where('name', 'Sample Barguna Diagnostic Lab')->sole();
+        $pu = sampleDataUserOf('PU');
+
+        expect(DB::table('partner_users')->where('partner_id', $lab->id)->where('user_id', $pu->id)->whereNull('revoked_at')->value('role'))->toBe('manager')
+            ->and(DB::table('user_roles')->where('user_id', $pu->id)->whereNull('revoked_at')->where('scope_type', 'partner')->value('scope_id'))->toBe($lab->id)
+            ->and($lab->kind)->toBe('lab')->and($lab->is_sample)->toBeTrue();
+    });
+
+    it('writes the logins file (14 rows, git-ignored storage) and records only its path', function (): void {
+        sampleDataSeed();
+
+        $run = SampleDataRun::query()->where('action', 'seed')->sole();
+        $path = 'sample/logins.md';
+        $rows = array_values(array_filter(explode("\n", Storage::disk('local')->get($path) ?? ''), fn (string $line): bool => str_starts_with($line, '| ') && ! str_starts_with($line, '| Role')));
+
+        expect($run->status)->toBe(SampleRunStatus::Ok)
+            ->and($run->logins_file)->toBe('storage/app/private/sample/logins.md')
+            ->and($rows)->toHaveCount(14)
+            ->and($rows[0])->toContain('| PAT |')->toContain('+8801300000001')->toContain('pat@sample.dorodi.invalid')
+            ->and(implode("\n", $rows))->toContain((string) config('core.sample.login_pin'));
+    });
+
+    it('holds the rest of the set: 20 doctors over 8 specialities, 50 more patients, catalogues, partners, 200 medicines, rule data', function (): void {
+        sampleDataSeed();
+        $warnDays = app(SettingsService::class)->int('doctors.credential_warn_days');
+
+        $expiringSoon = DB::table('doctor_credentials')->join('doctors', 'doctors.id', '=', 'doctor_credentials.doctor_id')
+            ->where('doctors.is_sample', true)->where('doctor_credentials.status', 'verified')
+            ->where('doctor_credentials.expires_on', '<=', CarbonImmutable::parse('2027-01-15')->addDays($warnDays)->toDateString())->count();
+
+        expect(DB::table('doctors')->where('is_sample', true)->where('status', 'approved')->where('is_bookable', true)->count())->toBe(20)
+            ->and(DB::table('specialities')->count())->toBe(8)
+            ->and(DB::table('doctor_specialities')->distinct()->count('speciality_id'))->toBe(8)
+            ->and($expiringSoon)->toBe(2)
+            ->and(DB::table('persons')->where('is_sample', true)->whereNotNull('user_id')->count())->toBe(53)
+            ->and(DB::table('caregiver_links')->where('status', 'active')->count())->toBe(2)
+            ->and(DB::table('fee_schedules')->count())->toBe(8 * 4 * 2)
+            ->and(DB::table('loyalty_tiers')->where('key', 'like', 'sample_%')->count())->toBe(3)
+            ->and(DB::table('token_earn_rules')->where('name', 'like', 'Sample%')->count())->toBe(1)
+            ->and(DB::table('perk_tiers')->where('key', 'like', 'sample_%')->count())->toBe(2)
+            ->and(DB::table('customer_types')->where('key', 'like', 'sample_%')->count())->toBe(2)
+            ->and(DB::table('customer_types')->where('is_default', true)->count())->toBe(1)
+            ->and(DB::table('packages')->where('code', 'like', 'sample_%')->count())->toBe(3)
+            ->and(DB::table('plans')->where('code', 'like', 'sample_%')->count())->toBe(2)
+            ->and(DB::table('corporate_accounts')->where('is_sample', true)->count())->toBe(1)
+            ->and(DB::table('health_video_topics')->where('key', 'like', 'sample_%')->count())->toBe(6)
+            ->and(DB::table('app_versions')->count())->toBe(4)
+            ->and(DB::table('partners')->where('is_sample', true)->pluck('kind')->countBy()->sortKeys()->all())
+            ->toBe(['clinic' => 2, 'lab' => 2, 'nursing' => 1, 'pharmacy' => 2])
+            ->and(DB::table('partner_services')->count())->toBeGreaterThan(7)
+            ->and(DB::table('bionic_customers')->where('is_sample', true)->count())->toBe(10)
+            ->and(DB::table('medicines')->where('is_sample', true)->count())->toBe(200)
+            ->and(DB::table('medicines')->where('brand_name', 'not like', 'Sample %')->count())->toBe(0)
+            ->and(DB::table('medicine_import_batches')->where('source', 'sample')->where('status', 'active')->value('row_count'))->toBe(200)
+            ->and(DB::table('medicine_interactions')->where('is_sample', true)->count())->toBe(20);
+
+        // One active sample version per rule kind, authored and published by the sample ADM in sample mode (RT-14).
+        $sets = DB::table('rule_sets')->where('status', 'active')->get();
+        expect($sets->pluck('kind')->sort()->values()->all())->toBe(['critical_values', 'danger_signs', 'helplines', 'hospitals', 'medicine_rules'])
+            ->and($sets->every(fn (object $s): bool => $s->sample_mode && $s->created_by === sampleDataUserOf('ADM')->id && $s->published_by === sampleDataUserOf('ADM')->id))->toBeTrue()
+            ->and(DB::table('medicine_rules')->distinct()->pluck('list_tag')->sort()->values()->all())->toBe(['A', 'B1', 'B2', 'O', 'blocked'])
+            ->and(DB::table('helplines')->where('number', '999')->where('scope', 'national')->exists())->toBeTrue()
+            ->and(DB::table('hospitals')->distinct()->count('upazila_id'))->toBe(6)
+            ->and(DB::table('critical_value_rules')->pluck('code')->sort()->values()->all())->toBe(['glucose', 'haemoglobin', 'potassium'])
+            ->and(DB::table('danger_signs')->count())->toBe(11);
+    });
+
+    it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {
+        sampleDataSeed();
+        $before = sampleDataCounts();
+
+        sampleDataSeed();
+
+        expect(sampleDataCounts())->toBe($before)
+            ->and(SampleDataRun::query()->where('action', 'seed')->where('status', 'ok')->count())->toBe(2);
+    });
+});
+
+describe('sample:reset', function (): void {
+    it('leaves reference data plus what R8 keeps: the published rule sets, their author (locked, no role) and the medicine they pin', function (): void {
+        $reference = sampleDataCounts();
+        sampleDataSeed();
+        $adm = sampleDataUserOf('ADM');
+        $pinned = DB::table('medicine_rules')->whereNotNull('medicine_id')->pluck('medicine_id')->all();
+
+        sampleDataReset();
+
+        $kept = sampleDataCounts();
+        expect(DB::table('users')->where('is_sample', true)->pluck('id')->all())->toBe([$adm->id])
+            ->and(DB::table('users')->where('id', $adm->id)->value('status'))->toBe('locked')
+            ->and(DB::table('user_roles')->where('user_id', $adm->id)->whereNull('revoked_at')->count())->toBe(0)
+            ->and(DB::table('rule_sets')->where('status', 'active')->count())->toBe(5)
+            ->and($pinned)->toHaveCount(1)
+            ->and(DB::table('medicines')->pluck('id')->all())->toBe($pinned)
+            ->and(DB::table('medicine_import_batches')->count())->toBe(1);
+
+        // Every other table is back to its reference count.
+        $r8Tables = ['users', 'user_two_factor', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
+            'critical_value_rules', 'medicines', 'medicine_import_batches'];
+        foreach (array_diff(SAMPLE_DATA_TABLES, $r8Tables) as $table) {
+            expect($kept[$table])->toBe($reference[$table], "table {$table}");
+        }
+        expect($kept['users'])->toBe($reference['users'] + 1);
+    });
+
+    it('seeds again after a reset with no new rule set version, and the author signs in again', function (): void {
+        sampleDataSeed();
+        $before = sampleDataCounts();
+        sampleDataReset();
+
+        sampleDataSeed();
+
+        expect(sampleDataCounts())->toBe($before)
+            ->and(sampleDataUserOf('ADM')->status)->toBe('active');
+    });
+});
+
+describe('production guards (decision 26, RT-07)', function (): void {
+    it('refuses when APP_ENV is production, and writes nothing', function (): void {
+        app()->detectEnvironment(fn (): string => 'production');
+
+        $this->artisan('sample:seed')->expectsOutputToContain('APP_ENV is production')->assertExitCode(1);
+        expect(DB::table('users')->where('is_sample', true)->count())->toBe(0);
+    });
+
+    it('refuses when sample mode is off, and writes nothing', function (): void {
+        $this->actingAs(User::factory()->create());
+        app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
+
+        $this->artisan('sample:seed')->expectsOutputToContain('system.sample_mode is off')->assertExitCode(1);
+        expect(DB::table('users')->where('is_sample', true)->count())->toBe(0)
+            ->and(SampleDataRun::query()->count())->toBe(0);
+    });
+
+    it('refuses again inside each part when sample mode is off (the per-seed check)', function (string $class): void {
+        $this->actingAs(User::factory()->create());
+        app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
+
+        expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class]);
+
+    it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
+        config(["core.sample.{$key}" => $value]);
+
+        $this->artisan('sample:seed')->expectsOutputToContain('SAMPLE_LOGIN_')->assertExitCode(1);
+        expect(DB::table('users')->where('is_sample', true)->count())->toBe(0)
+            ->and(DB::table('specialities')->count())->toBe(0)
+            ->and(SampleDataRun::query()->sole()->status)->toBe(SampleRunStatus::Failed);
+    })->with([
+        'PIN missing' => ['login_pin', null],
+        'PIN not 6 digits' => ['login_pin', '12345'],
+        'password missing' => ['login_password', ''],
+        'password too short' => ['login_password', 'short'],
+    ]);
+
+    it('registers the six parts in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class];
+
+        expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
+            ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])
+            ->and(SampleDataServiceProvider::partsFor('local'))->toBe($order)
+            ->and(SampleDataServiceProvider::partsFor('testing'))->toBe($order)
+            ->and(array_map(fn (object $part): string => $part::class, iterator_to_array(app()->tagged(SampleMode::DATA), false)))->toBe($order);
+    });
+});
