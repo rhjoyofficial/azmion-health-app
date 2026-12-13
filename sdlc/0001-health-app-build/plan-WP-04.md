@@ -161,11 +161,17 @@ M08 (agent C):
 M09 (agent D):
 21. `scheduled_notifications.snoozed_from_id` SET NULL and UNIQUE (a row is snoozed once); `scheduled_notifications.user_id` CASCADE as spec/02 says; `message_logs.to_hash` 32 bytes and provider fits channel; closed complaints and threads say when; a support message carries text or a file; a rejected review gives a reason, a moderated one has `moderated_at`; national helplines have no area, district and upazila ones must; hospital coordinates in range and paired; extra indexes for "my threads" and helplines order.
 
+Found while proving the build (lead, 13 Dec):
+22. **Core Bytea cast bug fixed** (found by agent A): a bytea attribute read twice on one model came back empty the second time (Eloquent keeps the PDO stream). Failing test committed first (`ByteaCastTest`, b8f52c5), then the fix (`rewind` before reading, cf80eb8).
+23. **`check.ps1` runs Vite+ format and lint as two commands at 4 threads** instead of `vp check`: on Windows vite-plus 1.8.0 sometimes crashes on exit at its default 12 threads (exit 5 after printing "pass"): 5 of 50 runs at 12 threads, 0 of 110 at 4 or 1, also outside the script; `RAYON_NUM_THREADS` is ignored and 1.9/1.10 release notes name no fix. Both commands proved to fail on a planted format issue, a planted warning and a planted type-aware issue. CI (Linux) keeps `pnpm check`.
+24. **Local Postgres `max_locks_per_transaction` = 256** (`infra/local/compose.yaml`): after WP-04 a test database holds about 770 relations, `migrate:fresh` drops them in one transaction, and 12 parallel processes ran out of the default 6,400 lock slots ("out of shared memory", 250 tests). CI is unaffected (fresh databases every run).
+
 ### Carried to later plans (found in this build, not fixed here)
 - **Take the row first, then validate (WP-09 publish, WP-17 sign, WP-13 refunds and payouts):** at READ COMMITTED the database keeps only the statement that waited correct; anything the Action read before it may be stale. The Actions lock or update the parent row first, then validate, hash or sum (race-test finding).
 - **Rule sets (WP-09):** in_review -> draft keeps a stale `reviewed_by` (the two-person check could pass on an old review); `critical_alerts.rule_id` may point at a set that is not active (R8).
 - **Payments (WP-13):** the finance retention job needs its own path for succeeded refunds (they cannot be deleted); invoice headers and lines are not frozen after issue; `checkouts.refunded_taka` and the refund statuses are not tied to the sum of refunds by the database (the refund Action updates them under the checkout lock); a second gateway payment on a paid checkout cannot be recorded as plain `paid` (R6), so the payment Action marks it `late_after_hold` and refunds it; the invoice counter's first use per year is an `INSERT ... ON CONFLICT`.
 - **Prescriptions (WP-17):** the dose text is written from the dose marks by the Action (spec/02 shows two formats); a vault item's prescription version is not checked to be the same patient's (no composite FK through the version).
+- **Production database (the infra WP):** set `max_locks_per_transaction` (256 or more) on the production PostgreSQL: `pg_dump` and any schema-wide migration lock every table and partition, and the monthly partitions grow without end (finding 24).
 - **Calls (WP-12/16):** an instant booking's consult keeps `doctor_id` NULL until the assign Action sets it (R4).
 
 ## Gate
