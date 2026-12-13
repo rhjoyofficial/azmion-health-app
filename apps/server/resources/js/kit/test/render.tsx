@@ -33,15 +33,18 @@ export function renderKit(
         grouping?: Grouping;
     } = {},
 ) {
-    return render(
-        <I18nProvider
-            locale={locale}
-            messages={messagesFor(locale)}
-            digits={digits}
-            grouping={grouping}
-        >
-            {ui}
-        </I18nProvider>,
-        options,
-    );
+    // A wrapper, so `rerender()` keeps the provider.
+    return render(ui, {
+        wrapper: ({ children }) => (
+            <I18nProvider
+                locale={locale}
+                messages={messagesFor(locale)}
+                digits={digits}
+                grouping={grouping}
+            >
+                {children}
+            </I18nProvider>
+        ),
+        ...options,
+    });
 }

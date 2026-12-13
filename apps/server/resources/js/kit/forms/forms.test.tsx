@@ -93,7 +93,7 @@ describe('FieldError', () => {
 });
 
 describe('ErrorSummary', () => {
-    it('lists errors as links to their fields and takes focus', () => {
+    it('lists errors as links to their fields', () => {
         renderKit(
             <ErrorSummary
                 errors={{
@@ -106,7 +106,6 @@ describe('ErrorSummary', () => {
         );
         const summary = screen.getByRole('alert');
 
-        expect(summary).toHaveFocus();
         expect(summary).toHaveTextContent('There are 2 problems on this page');
         expect(
             screen.getByRole('link', { name: 'Enter a phone number' }),
@@ -114,6 +113,30 @@ describe('ErrorSummary', () => {
         expect(
             screen.getByRole('link', { name: 'Enter your name' }),
         ).toHaveAttribute('href', '#name');
+    });
+
+    // Round 1 bug 3: a page that opens with errors (the gallery sample) must not jump to them.
+    it('does not take focus on the first render of a page', () => {
+        renderKit(<ErrorSummary errors={{ name: 'Enter your name' }} />);
+
+        expect(screen.getByRole('alert')).not.toHaveFocus();
+        expect(document.body).toHaveFocus();
+    });
+
+    it('takes focus when a submit brings errors, and again on the next submit', () => {
+        const view = renderKit(<ErrorSummary errors={{}} focusKey={0} />);
+
+        view.rerender(
+            <ErrorSummary errors={{ name: 'Enter your name' }} focusKey={1} />,
+        );
+        const summary = screen.getByRole('alert');
+        expect(summary).toHaveFocus();
+
+        summary.blur();
+        view.rerender(
+            <ErrorSummary errors={{ name: 'Enter your name' }} focusKey={2} />,
+        );
+        expect(summary).toHaveFocus();
     });
 
     it('uses the singular in English and nothing when there is no error', () => {

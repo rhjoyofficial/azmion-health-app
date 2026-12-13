@@ -78,6 +78,17 @@ it('lets the gallery switches reach the shared props and the brand style (R9)', 
         ->and($plain['brand']['css_vars']['--dorodi-primary-600'])->toBe('#0E7C74');
 });
 
+it('lets the theme switch pick the device setting (round 1 bug 2)', function (): void {
+    uiKitEnvironment('local', true, true);
+    uiKitRegister();
+    $this->withoutVite();
+
+    $props = $this->get('/dev/ui-kit?theme=device')->viewData('page')['props'];
+
+    expect($props['prefs']['theme'])->toBe('system')
+        ->and($props['switches']['theme'])->toBe('device');
+});
+
 it('passes the layout state switch through, allow-listed', function (): void {
     uiKitEnvironment('local', true, true);
     uiKitRegister();
