@@ -369,7 +369,17 @@ it('never sends an Inertia visit to a previous URL on another site', function (s
     'same host name, another port' => 'http://localhost:9999/_kit/web-items',
     'protocol-relative' => '//evil.example/x',
     'not a URL' => 'javascript:alert(1)',
+    'backslash host trick' => '/\\evil.example/x',
 ]);
+
+it('reads a bare-path previous URL on this site', function (): void {
+    kitWebList();
+
+    $this->withHeaders(kitInertiaHeaders() + ['Referer' => '/_kit/web-items?sort=rank'])
+        ->get('/_kit/web-items?sort=foo')
+        ->assertRedirect(url('/_kit/web-items?sort=rank'))
+        ->assertSessionHasErrors('list');
+});
 
 it('still sends an Inertia visit back to a same-site previous URL', function (): void {
     kitWebList();
