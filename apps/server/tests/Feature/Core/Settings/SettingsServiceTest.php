@@ -17,6 +17,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Tests\Support\FactorsFixtures;
 
 const SETTINGS_TEST_DOCTOR = '0193b3a0-7c4e-7a1b-9c3d-00000000000d';
 const SETTINGS_TEST_OTHER_DOCTOR = '0193b3a0-7c4e-7a1b-9c3d-0000000000dd';
@@ -42,6 +43,8 @@ beforeEach(function (): void {
 
     $this->admin = User::factory()->create();
     $this->actingAs($this->admin);
+    // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
+    FactorsFixtures::allowSettings();
     $this->settings = app(SettingsService::class);
 });
 

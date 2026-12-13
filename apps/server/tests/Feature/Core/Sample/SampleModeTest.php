@@ -9,11 +9,14 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use Database\Seeders\Core\SettingDefinitionSeeder;
+use Tests\Support\FactorsFixtures;
 
 beforeEach(function (): void {
     TestClock::install('2027-01-15 06:00:00');
     $this->seed(SettingDefinitionSeeder::class);
     $this->actingAs(User::factory()->create());
+    // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
+    FactorsFixtures::allowSettings();
     $this->sample = app(SampleMode::class);
 });
 

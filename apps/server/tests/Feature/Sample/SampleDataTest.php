@@ -27,6 +27,7 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\FactorsFixtures;
 
 /*
  * The sample data set of WP-05 (plan-WP-05 decisions 21 to 27, R7, R8, R15, R16, R23): reference data from db:seed,
@@ -51,6 +52,8 @@ beforeEach(function (): void {
     TestClock::install('2027-01-15 06:00:00');
     Storage::fake('local');
     $this->seed(DatabaseSeeder::class);
+    // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
+    FactorsFixtures::allowSettings();
 });
 
 /** @return array<string, int> row count of every sample-set table */

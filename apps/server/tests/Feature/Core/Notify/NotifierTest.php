@@ -19,6 +19,7 @@ use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Feature\Core\Notify\NotifyFixtures as F;
+use Tests\Support\FactorsFixtures;
 
 /*
  * Notifier (spec/01 6.1, spec/02 section 10, FR-NTF-01..03): render, write the row, queue one job per channel.
@@ -29,6 +30,8 @@ beforeEach(function (): void {
     F::seedSettings();
     F::bookingTemplates();
     $this->user = User::factory()->create();
+    // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
+    FactorsFixtures::allowSettings();
     Queue::fake();
 });
 

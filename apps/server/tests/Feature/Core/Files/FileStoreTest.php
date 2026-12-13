@@ -24,6 +24,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\FactorsFixtures;
 
 /*
  * Runs against the real Garage S3 store, test buckets only (phpunit.xml FILES_BUCKET_*). Every object a test
@@ -79,6 +80,8 @@ beforeEach(function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $this->user = User::factory()->create();
     $this->actingAs($this->user);
+    // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
+    FactorsFixtures::allowSettings();
     // files.owner_person_id points at a real person since WP-03.
     $this->personId = Person::factory()->create()->id;
     $this->files = app(FileStore::class);

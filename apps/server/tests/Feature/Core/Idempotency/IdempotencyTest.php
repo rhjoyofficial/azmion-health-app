@@ -15,6 +15,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
+use Tests\Support\FactorsFixtures;
 
 const IDEM_KEY = '0193b3a0-7c4e-7a1b-9c3d-0000000000e1';
 
@@ -47,6 +48,8 @@ beforeEach(function (): void {
 
     $this->user = User::factory()->create();
     $this->actingAs($this->user);
+    // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
+    FactorsFixtures::allowSettings();
 });
 
 function idemPost(string $uri, array $body, ?string $key = IDEM_KEY): TestResponse

@@ -18,7 +18,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
  * plan-WP-07's auth.ticket_minutes, auth.ticket_max_minutes and retention.auth_events.days did). WP-26 empties the list.
  */
 
-const SETTINGS_NOT_READ_YET_MAX = 199;
+const SETTINGS_NOT_READ_YET_MAX = 191;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -49,11 +49,10 @@ const SETTINGS_NOT_READ_YET = [
     'payments.gateway_fee_on_refund', 'payments.money_model', 'payments.platform_fee_bp',
     'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
     'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
-    'pin.daily_lock_attempts', 'pin.lock_minutes', 'pin.max_attempts', 'pin.resets_per_7_days',
     'quality.review_criteria', 'quality.sample_bp', 'queue.instant.accept_seconds', 'queue.instant.max_wait_minutes',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
-    'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.two_factor',
+    'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step',
     'rate_limits.upload', 'rate_limits.webhooks', 'recordings.default_mode', 'recordings.patient_replay_days',
     'refunds.destination', 'refunds.doctor_no_show_bp', 'refunds.instant_queue_timeout_bp',
     'refunds.not_enough_service_bp', 'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp',
@@ -70,12 +69,12 @@ const SETTINGS_NOT_READ_YET = [
     'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
     'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
-    'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours', 'security.pin_reset_cooloff_hours',
+    'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
     'sessions.mobile_idle_days', 'sessions.mobile_max_days', 'sessions.patient_web_idle_minutes',
-    'sessions.staff_idle_minutes', 'sessions.step_up_minutes', 'shifts.rate.chat_review_hour_taka',
+    'sessions.staff_idle_minutes', 'shifts.rate.chat_review_hour_taka',
     'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'slots.generate_ahead_days',
     'slots.keep_past_days', 'support.first_reply_hours', 'text.max_chars', 'tokens.default_earn_per_taka',
-    'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka', 'two_step.roles_may_disable',
+    'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
