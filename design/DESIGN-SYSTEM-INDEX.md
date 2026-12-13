@@ -1,7 +1,7 @@
-# BioHealth design system index (v0.3, 5 Dec 2026)
+# Dorodi design system index (v0.3, 5 Dec 2026)
 
 Figma file `ZwupI8SFRsgTUa8nXdtSSp` (https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp).
-Owner of pages `02 Brand & Logo` and `03 Design System`: agent A4 (brand-design-system). Working name "BioHealth" (not cleared; keep it a variable in copy).
+Owner of pages `02 Brand & Logo` and `03 Design System`: agent A4 (brand-design-system). Working name "Dorodi" (not cleared; keep it a variable in copy).
 
 Read this file before you build any screen. Every id and key below was read back from the file on 5 Dec 2026.
 
@@ -325,13 +325,13 @@ Notes: the doctor photo formerly named "nusrat" is `doc-sadia-*`. `doctor-desk-l
 
 ## 8. Exported logo files
 
-`design/brand/svg/`: biohealth-mark-{full-colour, mono-teal, mono-ink, reversed, white}.svg (vector, 64 x 64 viewBox).
+`design/brand/svg/`: dorodi-mark-{full-colour, mono-teal, mono-ink, reversed, white}.svg (vector, 64 x 64 viewBox).
 `design/brand/png/`:
-- marks: biohealth-mark-{tone}@1x (64), @2x (128), @8x (512)
-- lockups: biohealth-lockup-{horizontal|stacked}-{en|bn}-{light|dark}@1x and @2x (transparent; dark = white text, for dark backgrounds)
-- wordmarks: biohealth-wordmark-{en|bn}-ink@1x and @2x
-- app icons: biohealth-app-icon-{patient|doctor}-1024.png
-- splash: biohealth-splash-{patient|doctor}@1x (390 x 844) and @2x (780 x 1688)
+- marks: dorodi-mark-{tone}@1x (64), @2x (128), @8x (512)
+- lockups: dorodi-lockup-{horizontal|stacked}-{en|bn}-{light|dark}@1x and @2x (transparent; dark = white text, for dark backgrounds)
+- wordmarks: dorodi-wordmark-{en|bn}-ink@1x and @2x
+- app icons: dorodi-app-icon-{patient|doctor}-1024.png
+- splash: dorodi-splash-{patient|doctor}@1x (390 x 844) and @2x (780 x 1688)
 
 Not exported as files: SVG of wordmarks, lockups and app icons (text outlines are large); export them from Figma (select the variant, Export, SVG, "Outline text" on) when a developer needs them.
 

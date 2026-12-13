@@ -404,7 +404,7 @@ One panel; the menu shows only what the signed-in role may do (FR-FND-01). Roles
 | AD-35 | Helplines and hospitals | FR-NTF-07, FR-NTF-08 | helpline list and hospitals per upazila | add; edit; order | F, E, V | |
 | AD-36 | Consent texts and versions | FR-ACC-06, FR-ACC-08 | consent list (max two ticks at sign-up) and consult consent; version bump forces re-consent | edit draft; preview; publish new version (confirm) | F, V | |
 | AD-37 | Message templates | FR-NTF-03 | push, SMS, email templates in BN and EN | edit; preview; save | F, V | |
-| AD-38 | Brand settings | FR-ADM-09 | product name, logo, colours; Bangla display name (empty = "BioHealth" in Bangla screens), colour tokens editor with contrast check, live preview of patient app, doctor app, website and PDF header (CR-12) | upload logo; set name; preview apps, PDF, site; save; edit colour tokens; preview live; see brand version history | F, V | name = "BioHealth" working; 6 Dec: one save changes every app, the site and new PDFs on next load |
+| AD-38 | Brand settings | FR-ADM-09 | product name, logo, colours; Bangla display name (empty = "Dorodi" in Bangla screens), colour tokens editor with contrast check, live preview of patient app, doctor app, website and PDF header (CR-12) | upload logo; set name; preview apps, PDF, site; save; edit colour tokens; preview live; see brand version history | F, V | name = "Dorodi" working; 6 Dec: one save changes every app, the site and new PDFs on next load |
 | AD-39 | CMS pages | FR-ADM-07, FR-WEB-01, FR-WEB-03 | website pages and FAQ | edit; preview; publish; mark draft | F, E, V | content editor; no health data |
 | AD-40 | Blog editor | FR-ADM-07, FR-WEB-02 | blog posts | write; schedule; publish | F, E, V | content editor |
 

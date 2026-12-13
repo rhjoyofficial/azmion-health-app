@@ -197,7 +197,7 @@ n_wp = {p: sum(1 for w in WP if w[1] == p) for p in ("1", "2a", "2b", "3", "4")}
 # ------------------------------------------------------------------ page 1: Bangla summary
 p0 = f"""
 <div class="page bn">
-<h1>হেলথ অ্যাপ (কাজের নাম: BioHealth): প্রকল্প পরিকল্পনা এক পাতায়</h1>
+<h1>হেলথ অ্যাপ (কাজের নাম: Dorodi): প্রকল্প পরিকল্পনা এক পাতায়</h1>
 <div class="sub">তারিখ 4 ডিসেম্বর 2026। অনুমোদন করবেন: Dr. Chowdhury Md Moin। কারিগরি দায়িত্ব: Joy। এখনো কোনো কোড লেখা হয়নি। 3 ডিসেম্বরের পরিকল্পনা ও 4 ডিসেম্বরের অডিট মিলিয়ে এটি তৈরি। বিস্তারিত পরের 10 পাতায় ইংরেজিতে।</div>
 <div class="tiles">
 {tile("5", "ধাপ, প্রতিটির শেষে একটি গেট (যাচাই)")}
@@ -243,7 +243,7 @@ p0 = f"""
 # ------------------------------------------------------------------ page 2: whole story
 p1 = f"""
 <div class="page roomy">
-<h1>Health app (working name: BioHealth): project plan {pg(2)}</h1>
+<h1>Health app (working name: Dorodi): project plan {pg(2)}</h1>
 <div class="sub">For approval by Dr. Chowdhury Md Moin. Built from the 3 December product plan, Joy's 54 answers and the 4 December audit (61 findings). Stage: plan and design; no code written. This plan says who does what, in which order, and what must be true before each next step. It sets no price and takes no legal position. Amounts in BDT.</div>
 <div class="tiles">
 {tile("5", "phases, each closed by a gate that someone signs")}
@@ -580,7 +580,7 @@ p10 = f"""
 "<b>HEALTH-APP-AUDIT-2026-12-04.pdf</b>: the 61 findings and the 14 decisions.",
 "<b>Adviser sheet version 2</b> and the <b>medical-lead sheet</b> (4 December).",
 "<b>HEALTH-APP-PLAN-2026-12-03.pdf</b>: the product plan (what and why). This plan is the how and in which order.",
-"Figma: BioHealth v0.1.",
+"Figma: Dorodi v0.1.",
 ])}</div>
 </div>
 </div>

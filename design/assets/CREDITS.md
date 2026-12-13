@@ -1,4 +1,4 @@
-# BioHealth design: photo credits
+# Dorodi design: photo credits
 
 People shown in stock photos are models, not users or doctors of the service. Photos: Unsplash / Pexels.
 

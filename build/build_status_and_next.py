@@ -30,7 +30,7 @@ DONE = [
         "Product plan PDF (10 pages, Bangla summary on page 1)",
         "Adviser sheet for lawyer + accountant (36 questions), now parked",
         "Feature list PDF: 144 features in English + Bangla",
-        "Name check: BioHealth is a working name only; the name is a setting",
+        "Name check: Dorodi is a working name only; the name is a setting",
     ]),
     ("4 Dec", "Audit, first design, project plan", [
         "Full audit of the app idea and the questionnaire (PDF)",
@@ -219,7 +219,7 @@ button {{ background:var(--brand); color:#fff; border:0; border-radius:10px; pad
 <main>
 <div class="top">
   <span class="chip">SDLC: T2, Stage 3a Build readiness</span><span class="chip">Gate: accept build readiness</span><span class="chip">9 Dec 2026</span>
-  <h1>Azmion health app (working name BioHealth): status, what to know, what next</h1>
+  <h1>Azmion health app (working name Dorodi): status, what to know, what next</h1>
   <div class="how"><b>How to use:</b> read sections 1 to 4 (about 5 minutes). Then answer section 5. My recommendation is shown on each question. Your choices are kept in this browser while you type. Press <b>Save my answers</b>, then tell me <b>"{PHRASE}"</b>. Anything you want to ask me, write it in the last box.</div>
 </div>
 

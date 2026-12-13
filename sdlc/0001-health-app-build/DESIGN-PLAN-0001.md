@@ -57,7 +57,7 @@ Every data screen is drawn in its full state; every list/data screen also gets e
 - Existing photo library frame 2:71 on the design system page holds 10 photos already used by v0.1 (doctor faces Nusrat, Farhana, Sharmin, Tanvir, Mahmud; caregiver Arif; hero video call; clinic desk); keep and reuse them, add their credits if missing.
 
 ## 6. Brand
-- Working name "BioHealth" (a setting; final name not cleared, so the logo must work with a name swap: mark + separate wordmark). Bangla wordmark "বায়োহেলথ".
+- Working name "Dorodi" (a setting; final name not cleared, so the logo must work with a name swap: mark + separate wordmark). Bangla wordmark "দরদী".
 - Colours from v0.1 variables: primary #0E7C74 (teal), ai #5B47D6 (violet, AI only), perk #8A5F00 (gold, Bionic perks only), danger #C62828, warning #B45309, success #1E7B45, info #1D5FA8, ink #0F1B2A..#98A2B3, bg #F7F9FA, night #0B1220 (dark). Fonts: Inter (EN) + Hind Siliguri (BN).
 - Logo: own vector, drawn in Figma (no stock logo, no AI raster): simple, works at 16 px, one colour and full colour, light and dark, app icon for patient app (teal) and doctor app (night + teal accent, clearly different).
 

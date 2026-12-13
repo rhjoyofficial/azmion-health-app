@@ -55,8 +55,8 @@ sequenceDiagram
 ### 2.1 Brand and language (FR-ADM-09, DR-21, DR-22, BR-12, CR-12)
 | Key | Type | Default (sample) | Allowed | Scope | Who | Effect | Audited | Source |
 |---|---|---|---|---|---|---|---|---|
-| `brand.name_en` | text | BioHealth | 2 to 40 chars | G | ADM | now | yes | DR-21, catalogue "product name" |
-| `brand.name_bn` | text | empty (Bangla screens then show `brand.name_en`, "BioHealth") | empty, or 2 to 40 chars | G | ADM | now | yes | FR-ADM-09, CR-12, DR-21 |
+| `brand.name_en` | text | Dorodi | 2 to 40 chars | G | ADM | now | yes | DR-21, catalogue "product name" |
+| `brand.name_bn` | text | empty (Bangla screens then show `brand.name_en`, "Dorodi") | empty, or 2 to 40 chars | G | ADM | now | yes | FR-ADM-09, CR-12, DR-21 |
 | `brand.logo_file` | file | seeded mark from `design/brand` | SVG or PNG, max 1 MB | G | ADM | now | yes | catalogue "logo" |
 | `brand.colour_tokens` | json | {"primary":"#0E7C74","on_primary":"#FFFFFF","ai":"#5B47D6","perk":"#8A5F00","danger":"#C62828","surface":"#FFFFFF","text":"#1B1F23"} | hex colour for each fixed token name of the design system; a missing token falls back to the design system value; text and on-colour pairs checked against WCAG AA on save | G | ADM | now | yes | FR-ADM-09, CR-12, catalogue "colour tokens" |
 | `brand.support_phone` | text | Sample 09600-000000 | phone format | G | ADM | now | yes | FR-NTF support |
@@ -423,7 +423,7 @@ Sample meanings of the tags (FR-RX-03 says "O any mode, A video only, B follow-u
 | O (over the counter) | one row, `applies_when` = {}, `on_violation` = allow | - |
 | A (video first) | `applies_when` = {"video_seconds_below":"setting"}, `on_violation` = refuse (reads `consults.video_seconds` against `rx.list_a_min_video_seconds`, not the booked or last mode, RT-32) | "List A medicine: needs a video consult." |
 | B-1 (follow-up, add-on) | `applies_when` = {"label_not":"follow_up"}, `on_violation` = warn | "List B-1: usually only in a follow-up. Confirm you have enough history." |
-| B-2 (follow-up, continue only) | `applies_when` = {"label_not":"follow_up"}, `on_violation` = refuse; second row `applies_when` = {"requires_prior_rx_days":180}, `on_violation` = refuse | "List B-2: only to continue a medicine the patient already takes, in a follow-up. Link the earlier prescription if it is from outside BioHealth." |
+| B-2 (follow-up, continue only) | `applies_when` = {"label_not":"follow_up"}, `on_violation` = refuse; second row `applies_when` = {"requires_prior_rx_days":180}, `on_violation` = refuse | "List B-2: only to continue a medicine the patient already takes, in a follow-up. Link the earlier prescription if it is from outside Dorodi." |
 | blocked | `applies_when` = {}, `on_violation` = refuse (database check: blocked rows must refuse) | "Not allowed by telemedicine." |
 
 Conditions understood by the checker (closed list; a new condition needs code and a test):

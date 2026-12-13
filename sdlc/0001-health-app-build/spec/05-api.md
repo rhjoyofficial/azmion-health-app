@@ -90,7 +90,7 @@ Columns: Method | Path (under `/api/v1` unless it starts with `/webhooks` or `/i
 | Method | Path | Roles | FR | Notes |
 |---|---|---|---|---|
 | GET | /health | PUBLIC | FR-FND-07, NFR-05 | liveness; also `/health/ready` with DB, queue, storage, LiveKit, AI checks (admin token) |
-| GET | /meta/app-config | PUBLIC | FR-ADM-09, FR-ACC-09, FR-CALL-12, FR-WEB-06, FR-EDU-01 | brand: `name_en`, `name_bn` (= `name_en` when empty, so Bangla screens show "BioHealth"), logo URL, colour tokens, `brand_version` (CR-12); languages, digits, min app version, public switches (indicator, ratings, health videos); ETag/304. The apps call it at start and on every resume and re-theme when `brand_version` moves |
+| GET | /meta/app-config | PUBLIC | FR-ADM-09, FR-ACC-09, FR-CALL-12, FR-WEB-06, FR-EDU-01 | brand: `name_en`, `name_bn` (= `name_en` when empty, so Bangla screens show "Dorodi"), logo URL, colour tokens, `brand_version` (CR-12); languages, digits, min app version, public switches (indicator, ratings, health videos); ETag/304. The apps call it at start and on every resume and re-theme when `brand_version` moves |
 | GET | /me/permissions | ANY | FR-FND-01 | permission codes for menus; server still checks |
 | GET | /me/access-log | PAT, FAD | FR-FND-02, NFR-02 | who opened my (or my dependant's) record; PAG |
 | GET | /admin/audit-logs | ADM, ML (clinical, R) | FR-FND-02, NFR-09 | PAG; filter actor, entity, action, date |

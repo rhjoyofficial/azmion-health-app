@@ -142,7 +142,7 @@ QUESTIONS = [
     ("P21", "Product decisions",
      "Product name inside the app?",
      "Name appears on every screen, the PDF and the store builds.",
-     "'BioHealth' as a setting; one change renames it everywhere."),
+     "'Dorodi' as a setting; one change renames it everywhere."),
 ]
 
 # Things only Joy can create (accounts / keys / devices). (id, item, why, default)
@@ -297,7 +297,7 @@ tr.drop td{{background:#fdecea}} tr.change td{{background:#fff8e6}}
 @media print{{.bar{{display:none}} textarea,input[type=text]{{border:1px solid #ccc}}}}
 </style></head><body>
 <header>
-<h1>Health app (BioHealth, working name): build questions and the full feature list</h1>
+<h1>Health app (Dorodi, working name): build questions and the full feature list</h1>
 <p>Your direction, 5 Dec 2026: build every feature on test data, test it, and only then plan deployment, legal and real patients.</p>
 <p>This page holds only what changes the build: {NQ} questions, {NK} things only you can create, {NF} features ({NA} of them added by the audit).</p>
 </header>

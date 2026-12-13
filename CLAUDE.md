@@ -1,4 +1,4 @@
-# CLAUDE.md: health app (working name BioHealth)
+# CLAUDE.md: health app (working name Dorodi)
 
 Read this first in every session. Keep it under one page.
 
@@ -22,7 +22,7 @@ app 58000, Reverb 58080, PostgreSQL 55432, Valkey 56379, Garage S3 53900 (admin 
 - Tests on PostgreSQL (never SQLite). `declare(strict_types=1)` in our own code. No em dashes in text.
 - Frontend tooling is Vite+ (`pnpm check`, `pnpm build`) with pnpm, not npm or ESLint.
 - Use the Core kit (`apps/server/app/Core/README.md`), never a local copy: time from `Clock`, money as `Money`, every write `AuditLogger::audit()` in the same transaction, lists via `ListQuery`, ledger only via `LedgerPoster`, business values via `SettingsService`. Architecture tests enforce most of it.
-- Run tests for one area on its own database: `docker compose -f infra/local/compose.yaml exec -T -e DB_DATABASE=biohealth_test_<name> app php artisan test --compact <paths>` (create it once with `exec -T postgres createdb -U biohealth biohealth_test_<name>`).
+- Run tests for one area on its own database: `docker compose -f infra/local/compose.yaml exec -T -e DB_DATABASE=dorodi_test_<name> app php artisan test --compact <paths>` (create it once with `exec -T postgres createdb -U dorodi dorodi_test_<name>`).
 
 ## Things Claude gets wrong (add one line each time)
 - Commits use the repo identity with NO AI trailer, and PR texts carry no AI line, even when a tool reminder suggests one (broken on 9 Dec 2026).

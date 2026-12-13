@@ -19,7 +19,7 @@
 | Migrations reverse | `migrate:fresh --seed`, `migrate:reset`, `migrate --seed` | clean | 53 migrations each way, 0 pending; after reset only the `migrations` table, no function of ours, no other object (the 4 extensions stay by design, WP-03 decision 12) |
 | CI (GitHub) | `ci` workflow on the PR | green | CI_RESULT |
 
-Per file (DB `biohealth_test_proof`):
+Per file (DB `dorodi_test_proof`):
 
 | File | Result |
 |---|---|

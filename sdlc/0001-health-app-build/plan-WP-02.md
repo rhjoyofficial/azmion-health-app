@@ -1,7 +1,7 @@
 # Plan: WP-02 Core kit (`app/Core`)
 
 - Change id: 0001-health-app-build, work package WP-02 (reads build-readiness.md accepted 9 Dec 2026; spec.md accepted 6 Dec 2026; CR-15 merged 9 Dec)
-- Status: ACCEPTED 12 Dec 2026 (Joy: "resume the BioHealth work, accept plan, proceed"). BUILT 12 Dec on `wp/02-core-kit`; departures below
+- Status: ACCEPTED 12 Dec 2026 (Joy: "resume the Dorodi work, accept plan, proceed"). BUILT 12 Dec on `wp/02-core-kit`; departures below
 - Branch: `wp/02-core-kit`, cut from `main` at 24e02a7 (all earlier PRs merged)
 - Size: L (about three to four days). Needs nothing from Joy except "accept plan" and the merge: no accounts, no keys
 
@@ -108,7 +108,7 @@ Close the PR without merging; `main` stays at 24e02a7. Locally: `php artisan mig
 
 ## Departures during the build (12 Dec 2026)
 
-How it was built: the lead did step 1 and a shared skeleton (Clock/TestClock, CoreServiceProvider, `config/core.php`, one `core_refuse_change()` append-only function in migration 000010, CoreSeeder hub, fixed AuditLogger signature), then parallel agents built one tool group each on its own test database (`-e DB_DATABASE=biohealth_test_<group>`), the lead reviewed, reran and committed each group, then wrote step 12 and ran step 13.
+How it was built: the lead did step 1 and a shared skeleton (Clock/TestClock, CoreServiceProvider, `config/core.php`, one `core_refuse_change()` append-only function in migration 000010, CoreSeeder hub, fixed AuditLogger signature), then parallel agents built one tool group each on its own test database (`-e DB_DATABASE=dorodi_test_<group>`), the lead reviewed, reran and committed each group, then wrote step 12 and ran step 13.
 
 1. **Step 1:** besides the three migrations, `ProfileValidationRules` and the TS `User.id` type take a string id (the 80 tests caught it).
 2. **Money:** `split` is a method on the total (`$total->split($bp)`) returning a `MoneySplit`; a signed result is `difference(): int`. ASSUMPTIONS for Joy: international digit grouping "1,250,000৳" (not lakh "12,50,000৳"); clock shown 12 h with am/pm.

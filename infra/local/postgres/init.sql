@@ -9,5 +9,5 @@ CREATE EXTENSION IF NOT EXISTS btree_gist;
 CREATE EXTENSION IF NOT EXISTS pg_trgm;
 
 -- Database the tests use (phpunit.xml); made AFTER template1 has the extensions.
--- Pest in parallel makes biohealth_test_test_N copies of it.
-CREATE DATABASE biohealth_test;
+-- Pest in parallel makes dorodi_test_test_N copies of it.
+CREATE DATABASE dorodi_test;

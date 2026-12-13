@@ -189,7 +189,7 @@ Verifier round 3 (fresh context, on fcf66c8): **VERIFIED**, 1 LOW. Fixed anyway 
 - **Prescriptions (WP-17):** the dose text is written from the dose marks by the Action (spec/02 shows two formats); a vault item's prescription version is not checked to be the same patient's (no composite FK through the version).
 - **Production database (the infra WP):** set `max_locks_per_transaction` (256 or more) on the production PostgreSQL: `pg_dump` and any schema-wide migration lock every table and partition, and the monthly partitions grow without end (finding 24).
 - **Lock order (WP-13):** every Action and the IPN handler lock the checkout row FIRST, then touch payments; `payments_total_guard` locks payment then checkout, so a handler that updates a payment directly while another holds the checkout can deadlock (PostgreSQL detects it; the loser retries). Verifier round 2.
-- **Database role (infra WP):** the app must connect as a non-owner, non-superuser role; today `biohealth` can `ALTER TABLE ... DISABLE TRIGGER` and switch every guard off (verifier round 1).
+- **Database role (infra WP):** the app must connect as a non-owner, non-superuser role; today `dorodi` can `ALTER TABLE ... DISABLE TRIGGER` and switch every guard off (verifier round 1).
 - **Calls (WP-12/16):** an instant booking's consult keeps `doctor_id` NULL until the assign Action sets it (R4).
 
 ## Gate

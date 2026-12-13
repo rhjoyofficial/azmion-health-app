@@ -11,6 +11,6 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git unzip postgresql-client \
     && rm -rf /var/lib/apt/lists/*
 
-COPY php.ini /usr/local/etc/php/conf.d/zz-biohealth.ini
+COPY php.ini /usr/local/etc/php/conf.d/zz-dorodi.ini
 
 WORKDIR /var/www/server

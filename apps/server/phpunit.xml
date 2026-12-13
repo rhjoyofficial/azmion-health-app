@@ -27,22 +27,22 @@
         <env name="BROADCAST_CONNECTION" value="null"/>
         <env name="CACHE_STORE" value="array"/>
         <env name="DB_CONNECTION" value="pgsql"/>
-        <env name="DB_DATABASE" value="biohealth_test"/>
+        <env name="DB_DATABASE" value="dorodi_test"/>
         <env name="DB_URL" value=""/>
         <env name="HEALTH_TOKEN" value=""/>
         <env name="AUDIT_HMAC_KEY" value="test-only-audit-hmac-key-not-a-secret"/>
         <env name="BLIND_INDEX_KEY" value="test-only-blind-index-key-not-a-secret"/>
         <env name="HEALTH_LIMITER_STORE" value="array"/>
         <!-- FileStore tests write to the test buckets only (scripts/setup-local.ps1 creates them). -->
-        <env name="FILES_BUCKET_VAULT" value="biohealth-test-vault"/>
-        <env name="FILES_BUCKET_CLINICAL_DOCS" value="biohealth-test-clinical-docs"/>
-        <env name="FILES_BUCKET_RECORDINGS" value="biohealth-test-recordings"/>
-        <env name="FILES_BUCKET_REPLAY_CACHE" value="biohealth-test-replay-cache"/>
-        <env name="FILES_BUCKET_STAGING" value="biohealth-test-staging"/>
-        <env name="FILES_BUCKET_EXPORTS" value="biohealth-test-exports"/>
-        <env name="FILES_BUCKET_PUBLIC_MEDIA" value="biohealth-test-public-media"/>
-        <env name="FILES_BUCKET_BACKUPS" value="biohealth-test-backups"/>
-        <env name="FILES_BUCKET_HEALTH_VIDEOS" value="biohealth-test-health-videos"/>
+        <env name="FILES_BUCKET_VAULT" value="dorodi-test-vault"/>
+        <env name="FILES_BUCKET_CLINICAL_DOCS" value="dorodi-test-clinical-docs"/>
+        <env name="FILES_BUCKET_RECORDINGS" value="dorodi-test-recordings"/>
+        <env name="FILES_BUCKET_REPLAY_CACHE" value="dorodi-test-replay-cache"/>
+        <env name="FILES_BUCKET_STAGING" value="dorodi-test-staging"/>
+        <env name="FILES_BUCKET_EXPORTS" value="dorodi-test-exports"/>
+        <env name="FILES_BUCKET_PUBLIC_MEDIA" value="dorodi-test-public-media"/>
+        <env name="FILES_BUCKET_BACKUPS" value="dorodi-test-backups"/>
+        <env name="FILES_BUCKET_HEALTH_VIDEOS" value="dorodi-test-health-videos"/>
         <env name="MAIL_MAILER" value="array"/>
         <env name="QUEUE_CONNECTION" value="sync"/>
         <env name="SESSION_DRIVER" value="array"/>

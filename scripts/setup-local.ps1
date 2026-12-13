@@ -66,8 +66,8 @@ if (-not (Test-Path $serverExample)) {
     Write-Host 'apps/server/.env written. Next: docker compose -f infra/local/compose.yaml run --rm app php artisan key:generate'
 }
 
-# 3. Garage buckets for FileStore (config/core.php files.buckets): biohealth-<bucket> for dev and
-#    biohealth-test-<bucket> for tests (phpunit.xml), each readable and writable by the default key.
+# 3. Garage buckets for FileStore (config/core.php files.buckets): dorodi-<bucket> for dev and
+#    dorodi-test-<bucket> for tests (phpunit.xml), each readable and writable by the default key.
 #    Starts garage if needed. Creates only missing buckets; granting the key again changes nothing.
 $compose = Join-Path $root 'infra/local/compose.yaml'
 $keyId = (Read-EnvFile $infraEnv).S3_ACCESS_KEY
@@ -76,7 +76,7 @@ if ($LASTEXITCODE -ne 0) { throw 'garage did not start: see docker compose -f in
 
 $existing = (docker compose -f $compose exec -T garage /garage bucket list 2>$null) -join "`n"
 if ($LASTEXITCODE -ne 0) { throw 'garage bucket list failed' }
-foreach ($prefix in 'biohealth-', 'biohealth-test-') {
+foreach ($prefix in 'dorodi-', 'dorodi-test-') {
     foreach ($bucket in 'vault', 'clinical-docs', 'recordings', 'replay-cache', 'staging', 'exports', 'public-media', 'backups', 'health-videos') {
         $name = $prefix + $bucket
         if ($existing -notmatch "(?m)\s$([regex]::Escape($name))(\s|$)") {
