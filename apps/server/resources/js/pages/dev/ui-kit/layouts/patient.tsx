@@ -42,6 +42,8 @@ export default function PatientLayoutDemo({ state, switches }: DemoProps) {
         <>
             <Head title={t('nav.patient.home')} />
             <PatientWebLayout
+                // The gallery never signs anyone out.
+                onSignOut={() => undefined}
                 title={t('nav.patient.home')}
                 nav={patientMenu}
                 activeKey="home"

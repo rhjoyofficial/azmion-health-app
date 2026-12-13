@@ -74,6 +74,7 @@ function SidebarBox({
                             <SidebarUser
                                 name={t('nav.demo.admin')}
                                 roleName={roleName}
+                                onSignOut={() => undefined}
                             />
                         }
                     />

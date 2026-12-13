@@ -16,6 +16,8 @@ export default function ConsoleLayoutDemo({ state, switches }: DemoProps) {
         <>
             <Head title={t('nav.console.today')} />
             <ConsoleLayout
+                // The gallery never signs anyone out.
+                onSignOut={() => undefined}
                 title={t('nav.console.today')}
                 nav={consoleMenu}
                 activeKey="today"

@@ -7,7 +7,7 @@
 // - Drawer (under 768 px): the Radix sheet of the primitive (focus trapped, Escape closes), opened
 //   by `SidebarMenuToggle` in the top bar.
 // The active item has aria-current="page"; its parents aria-current="true" and the teal text.
-import { Link, usePage } from '@inertiajs/react';
+import { Link, router, usePage } from '@inertiajs/react';
 import {
     ChevronDown,
     ChevronLeft,
@@ -30,6 +30,7 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
+import { logout } from '@/routes';
 import type { SharedAuth, SidebarState } from '@/types/ui-kit';
 import { BrandLogo, PersonInitials } from './brand-logo';
 import { activePath, visibleNodes } from './nav-tree';
@@ -454,18 +455,26 @@ export function NavSidebar({
     );
 }
 
-/** The person at the bottom of the sidebar: initials, name, role and sign out (rail: initials). */
+/**
+ * The person at the bottom of the sidebar: initials, name, role and the sign-out icon button
+ * (Figma Sidebar 163:3225). The rail shows only the initials. Sign out posts to the logout route
+ * (Wayfinder `logout()`) unless the page passes `onSignOut` (the gallery passes one that does
+ * nothing).
+ */
 export function SidebarUser({
     name,
     roleName,
     initials,
-    signOutHref,
+    signOutHref = logout.url(),
+    onSignOut,
 }: {
     name: string;
     roleName: string;
     initials?: string;
-    /** POST target of the sign-out button; no button without it. */
+    /** POST target of sign out; default the logout route. */
     signOutHref?: string;
+    /** Replaces the POST (gallery demos). */
+    onSignOut?: () => void;
 }) {
     const { t } = useI18n();
     const { state, isMobile } = useSidebar();
@@ -490,17 +499,16 @@ export function SidebarUser({
                     {roleName}
                 </span>
             </div>
-            {signOutHref ? (
-                <Link
-                    href={signOutHref}
-                    method="post"
-                    as="button"
-                    aria-label={t('nav.sign_out')}
-                    className="inline-flex size-touch shrink-0 items-center justify-center rounded-full text-icon-default hover:bg-surface-sunken"
-                >
-                    <Icon icon={LogOut} className="size-5" />
-                </Link>
-            ) : null}
+            <button
+                type="button"
+                aria-label={t('nav.sign_out')}
+                onClick={() =>
+                    onSignOut ? onSignOut() : router.post(signOutHref)
+                }
+                className="inline-flex size-touch shrink-0 items-center justify-center rounded-full text-icon-default hover:bg-surface-sunken"
+            >
+                <Icon icon={LogOut} className="size-5" />
+            </button>
         </div>
     );
 }

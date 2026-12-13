@@ -33,8 +33,10 @@ type Common = {
     /** Overrides `auth.permissions` for the menu filter (gallery role views only). */
     permissions?: readonly string[];
     user: LayoutUser;
-    /** POST target of sign out (Wayfinder `logout()`); no button without it. */
+    /** POST target of sign out; default the logout route (Wayfinder `logout()`). */
     signOutHref?: string;
+    /** Replaces the sign-out POST in the sidebar footer (gallery demos only). */
+    onSignOut?: () => void;
     notifications?: { href: string; count?: number };
     /** Page banners under the top bar, after the offline banner. */
     banner?: ReactNode;
@@ -48,6 +50,7 @@ function WorkArea({
     permissions,
     user,
     signOutHref,
+    onSignOut,
     ribbon,
     topBar,
     banner,
@@ -59,6 +62,7 @@ function WorkArea({
     | 'permissions'
     | 'user'
     | 'signOutHref'
+    | 'onSignOut'
     | 'banner'
     | 'children'
 > & {
@@ -82,6 +86,7 @@ function WorkArea({
                         roleName={user.role}
                         initials={user.initials}
                         signOutHref={signOutHref}
+                        onSignOut={onSignOut}
                     />
                 }
             />

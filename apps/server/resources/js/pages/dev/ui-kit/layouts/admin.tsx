@@ -16,6 +16,8 @@ export default function AdminLayoutDemo({ state, switches }: DemoProps) {
         <>
             <Head title={t('nav.admin.applications')} />
             <AdminLayout
+                // The gallery never signs anyone out.
+                onSignOut={() => undefined}
                 title={t('nav.admin.applications')}
                 nav={adminMenu}
                 activeKey="applications"
