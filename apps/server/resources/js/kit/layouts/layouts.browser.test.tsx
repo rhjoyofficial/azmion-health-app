@@ -83,3 +83,66 @@ describe.each([
         },
     );
 });
+
+/**
+ * Where the first word of the page title (the h1) sits, against the title's own box. An ellipsis
+ * or a clip leaves the word's real box reaching past the title's box.
+ */
+function firstWordOfTitle() {
+    const title = document.querySelector('h1')!;
+    const walker = document.createTreeWalker(title, NodeFilter.SHOW_TEXT);
+    let text = walker.nextNode() as Text | null;
+
+    while (text && text.data.trim() === '') {
+        text = walker.nextNode() as Text | null;
+    }
+
+    const start = text!.data.search(/\S/);
+    const length = text!.data.slice(start).search(/\s|$/);
+    const range = document.createRange();
+    range.setStart(text!, start);
+    range.setEnd(text!, start + length);
+
+    const word = range.getBoundingClientRect();
+    const box = title.getBoundingClientRect();
+    const lineHeight = parseFloat(getComputedStyle(title).lineHeight);
+
+    return {
+        word: text!.data.slice(start, start + length),
+        inside:
+            word.width > 0 &&
+            word.left >= box.left - 0.5 &&
+            word.right <= box.right + 0.5 &&
+            word.right <= document.documentElement.clientWidth,
+        lines: Math.round(box.height / lineHeight),
+    };
+}
+
+describe.each([{ locale: 'bn' as const }, { locale: 'en' as const }])(
+    '360 px phone, large text, $locale: the page title stays readable',
+    ({ locale }) => {
+        it.each(Object.entries(layouts))(
+            '%s shows the first word of its title in full, on at most two lines',
+            async (name, Layout) => {
+                await page.viewport(360, 780);
+                await renderKitPage(
+                    <Layout state="filled" switches={switches} />,
+                    {
+                        locale,
+                        largeText: true,
+                        url: `/dev/ui-kit/layouts/${name}`,
+                        props: { state: 'filled', switches },
+                    },
+                );
+
+                const title = firstWordOfTitle();
+
+                expect({ word: title.word, inside: title.inside }).toEqual({
+                    word: title.word,
+                    inside: true,
+                });
+                expect(title.lines).toBeLessThanOrEqual(2);
+            },
+        );
+    },
+);
