@@ -7,6 +7,8 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { defineConfig, lazyPlugins } from 'vite-plus';
+import { playwright } from 'vite-plus/test/browser-playwright';
+import { browserCommands } from './resources/js/kit/test/browser-commands';
 
 // WAYFINDER_COMMAND (environment, or the git-ignored apps/server/.env) overrides how Wayfinder
 // calls artisan. A second worktree sets it, because the running `app` container mounts the MAIN
@@ -57,11 +59,56 @@ export default defineConfig({
             '@': fileURLToPath(new URL('./resources/js', import.meta.url)),
         },
     },
+    // Two projects: `unit` (jsdom, `pnpm test`) and `browser` (headless Chromium through
+    // Playwright, `pnpm test:browser`, plan-WP-06 R16): real layout, so axe runs with the contrast
+    // rule on, keys go through the browser, screenshots and page weight are real.
     test: {
-        environment: 'jsdom',
-        include: ['resources/js/**/*.test.{ts,tsx}'],
-        setupFiles: ['resources/js/kit/test/setup.ts'],
-        restoreMocks: true,
+        projects: [
+            {
+                extends: true,
+                test: {
+                    name: 'unit',
+                    environment: 'jsdom',
+                    include: ['resources/js/**/*.test.{ts,tsx}'],
+                    exclude: ['resources/js/**/*.browser.test.{ts,tsx}'],
+                    setupFiles: ['resources/js/kit/test/setup.ts'],
+                    restoreMocks: true,
+                },
+            },
+            {
+                extends: true,
+                plugins: [tailwindcss()],
+                // Pre-bundle every package the browser tests import before the first test runs: a
+                // package found late re-bundles and breaks the files already loading (fresh CI).
+                optimizeDeps: {
+                    entries: [
+                        'resources/js/**/*.browser.test.{ts,tsx}',
+                        'resources/js/kit/test/browser-setup.ts',
+                    ],
+                },
+                test: {
+                    name: 'browser',
+                    include: ['resources/js/**/*.browser.test.{ts,tsx}'],
+                    setupFiles: ['resources/js/kit/test/browser-setup.ts'],
+                    globalSetup: [
+                        'resources/js/kit/test/browser-global-setup.ts',
+                    ],
+                    restoreMocks: true,
+                    // One file at a time: the screenshots and the viewport belong to one page.
+                    fileParallelism: false,
+                    testTimeout: 60_000,
+                    browser: {
+                        enabled: true,
+                        provider: playwright(),
+                        headless: true,
+                        screenshotFailures: false,
+                        instances: [{ browser: 'chromium' }],
+                        viewport: { width: 1280, height: 900 },
+                        commands: browserCommands,
+                    },
+                },
+            },
+        ],
     },
     server: {
         watch: {

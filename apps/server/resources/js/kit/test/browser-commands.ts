@@ -1,0 +1,148 @@
+// Commands of `pnpm test:browser` (plan-WP-06 R16). They run in the Vitest Node process, never in
+// the page: the test asks, Node reads the build or writes an evidence file. Every path is fixed
+// here; the page sends only a checked file name or font file names that are matched, never
+// opened as paths.
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { gzipSync } from 'node:zlib';
+import type { BrowserCommand } from 'vite-plus/test/node';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const serverRoot = resolve(here, '../../../..');
+
+/** The gallery build the page-weight test measures (browser-global-setup.ts makes it). */
+export const pageWeightBuildDir = join(
+    serverRoot,
+    'node_modules/.cache/dorodi-page-weight',
+);
+
+/** Screenshots and the page-weight record land with the WP-06 proof. */
+export const evidenceDir = resolve(
+    serverRoot,
+    '../../sdlc/0001-health-app-build/evidence/wp-06',
+);
+
+const EVIDENCE_NAME = /^[a-z0-9][a-z0-9-]*\.(png|json)$/;
+const FONT_NAME = /^[a-z0-9-]+\.woff2$/;
+
+type ManifestChunk = {
+    file: string;
+    css?: string[];
+    imports?: string[];
+    isEntry?: boolean;
+};
+
+type Weight = { files: number; raw: number; gzip: number };
+
+function weigh(paths: string[], gzip: boolean): Weight {
+    return paths.reduce<Weight>(
+        (total, path) => {
+            const bytes = readFileSync(path);
+
+            return {
+                files: total.files + 1,
+                raw: total.raw + bytes.length,
+                gzip:
+                    total.gzip +
+                    (gzip ? gzipSync(bytes, { level: 9 }) : bytes).length,
+            };
+        },
+        { files: 0, raw: 0, gzip: 0 },
+    );
+}
+
+/** Saves a screenshot (base64 PNG from `page.screenshot`) or a JSON record as evidence. */
+const writeEvidence: BrowserCommand<
+    [name: string, content: string, encoding: 'base64' | 'utf8']
+> = (_context, name, content, encoding) => {
+    if (!EVIDENCE_NAME.test(name)) {
+        throw new Error(`Refused evidence file name: ${name}`);
+    }
+
+    mkdirSync(evidenceDir, { recursive: true });
+    writeFileSync(join(evidenceDir, name), Buffer.from(content, encoding));
+
+    return `sdlc/0001-health-app-build/evidence/wp-06/${name}`;
+};
+
+/**
+ * Bytes of one page view in the production gallery build: the entry script with every chunk it
+ * imports, the page chunk with its imports, the CSS of all of them, the translation files of
+ * the language, and the font files the browser really fetched (names from the page). HTML is
+ * the server's and is not part of this count.
+ */
+const pageWeight: BrowserCommand<
+    [page: string, locale: 'bn' | 'en', fonts: string[]]
+> = (_context, page, locale, fonts) => {
+    const manifest = JSON.parse(
+        readFileSync(join(pageWeightBuildDir, 'manifest.json'), 'utf8'),
+    ) as Record<string, ManifestChunk>;
+    const pageKey = `resources/js/pages/${page}.tsx`;
+
+    if (!manifest[pageKey]) {
+        throw new Error(`The gallery build has no page ${pageKey}`);
+    }
+
+    const js = new Set<string>();
+    const css = new Set<string>();
+    const visit = (key: string) => {
+        const chunk = manifest[key];
+
+        if (!chunk || js.has(chunk.file)) {
+            return;
+        }
+
+        js.add(chunk.file);
+        chunk.css?.forEach((file) => css.add(file));
+        chunk.imports?.forEach(visit);
+    };
+
+    visit('resources/js/app.tsx');
+    visit(pageKey);
+    Object.keys(manifest)
+        .filter(
+            (key) =>
+                key.startsWith('lang/json/') && key.endsWith(`/${locale}.json`),
+        )
+        .forEach(visit);
+    css.add(manifest['resources/css/app.css']!.file);
+
+    const assets = readdirSync(join(pageWeightBuildDir, 'assets'));
+    const fontFiles = fonts.map((font) => {
+        if (!FONT_NAME.test(font)) {
+            throw new Error(`Refused font name: ${font}`);
+        }
+
+        const stem = font.replace(/\.woff2$/, '');
+        const built = assets.find(
+            (file) => file.startsWith(`${stem}-`) && file.endsWith('.woff2'),
+        );
+
+        if (!built) {
+            throw new Error(`No built file for the font ${font}`);
+        }
+
+        return `assets/${built}`;
+    });
+    const at = (files: Iterable<string>) =>
+        [...files].map((file) => join(pageWeightBuildDir, file));
+
+    const result = {
+        page,
+        locale,
+        js: weigh(at(js), true),
+        css: weigh(at(css), true),
+        fonts: { ...weigh(at(fontFiles), false), names: fonts },
+    };
+
+    return {
+        ...result,
+        total: {
+            raw: result.js.raw + result.css.raw + result.fonts.raw,
+            transfer: result.js.gzip + result.css.gzip + result.fonts.gzip,
+        },
+    };
+};
+
+export const browserCommands = { writeEvidence, pageWeight };

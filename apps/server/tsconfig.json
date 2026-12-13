@@ -109,7 +109,8 @@
         "skipLibCheck": true /* Skip type checking all .d.ts files. */,
         "paths": {
             "@/*": ["./resources/js/*"],
-            "vitest": ["./node_modules/.pnpm/node_modules/vitest"]
+            "vitest": ["./node_modules/.pnpm/node_modules/vitest"],
+            "vitest/*": ["./node_modules/.pnpm/node_modules/vitest/*"]
         },
         "jsx": "react-jsx"
     },
@@ -117,5 +118,12 @@
         "resources/js/**/*.ts",
         "resources/js/**/*.d.ts",
         "resources/js/**/*.tsx"
+    ],
+    // The browser tests (pnpm test:browser) get Vitest's browser matcher types, which clash with
+    // the jsdom tests' jest-dom types: they are checked on their own (tsconfig.browser.json).
+    "exclude": [
+        "resources/js/**/*.browser.test.tsx",
+        "resources/js/kit/test/browser-*",
+        "resources/js/kit/test/page-weight.browser.test.tsx"
     ]
 }
