@@ -2444,6 +2444,10 @@
                 "nullable": false,
                 "type": "int8"
             },
+            "card_brand": {
+                "nullable": true,
+                "type": "text"
+            },
             "checkout_id": {
                 "nullable": false,
                 "type": "uuid"
@@ -2456,9 +2460,45 @@
                 "nullable": false,
                 "type": "text"
             },
+            "gateway_bank_tran_id": {
+                "nullable": true,
+                "type": "text"
+            },
+            "gateway_fee_taka": {
+                "nullable": true,
+                "type": "int8"
+            },
+            "gateway_val_id": {
+                "nullable": true,
+                "type": "text"
+            },
+            "journal_entry_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "late_after_hold": {
+                "nullable": false,
+                "type": "bool"
+            },
             "method": {
                 "nullable": true,
                 "type": "text"
+            },
+            "paid_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            },
+            "tran_id": {
+                "nullable": false,
+                "type": "text"
+            },
+            "validated_at": {
+                "nullable": true,
+                "type": "timestamptz"
             }
         },
         "has_id": true

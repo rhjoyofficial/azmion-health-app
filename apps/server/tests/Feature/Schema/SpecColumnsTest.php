@@ -23,6 +23,8 @@ const SPEC_COLUMN_DEPARTURES = [
         'two_factor_secret' => 'D6', 'two_factor_recovery_codes' => 'D6', 'two_factor_confirmed_at' => 'D6',
     ],
     'roles' => ['code' => 'D3', 'account_kind' => 'D3'],
+    // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.
+    'refunds' => ['cause_ref' => 'WP-04 R7'],
 ];
 
 /**

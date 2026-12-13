@@ -5,26 +5,28 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\DB;
 
 /*
- * Columns that point at a table a later work package builds (plan-WP-03 decision 1; app/Core/README.md
+ * Columns that point at a table a later work package builds (plan-WP-03 and plan-WP-04 decision 1; app/Core/README.md
  * "FKs added later"). While the target table is missing the column is a plain indexed uuid. The moment the target
  * exists, the FK must exist too: this test then fails until the WP that built the target adds it.
  * Remove a line only together with the migration that adds its FK.
  */
 const PENDING_FOREIGN_KEYS = [
-    // column => target table (WP that builds the target)
+    // column => target table (WP that builds the target). The WP-04 targets were joined in migration 2026_12_13_001100.
     'persons.upazila_id' => 'areas', // WP-05
     'bookings.upazila_id' => 'areas', // WP-05
-    'person_conditions.consult_id' => 'consults', // WP-04
-    'consent_records.consult_id' => 'consults', // WP-04
-    'bookings.parent_consult_id' => 'consults', // WP-04
-    'referrals.from_consult_id' => 'consults', // WP-04
-    'assist_sessions.consult_id' => 'consults', // WP-04
-    'bookings.checkout_id' => 'checkouts', // WP-04
-    'bookings.critical_alert_id' => 'critical_alerts', // WP-04
-    'queue_entries.refund_id' => 'refunds', // WP-04
-    'no_show_records.refund_id' => 'refunds', // WP-04
     'bookings.entitlement_usage_id' => 'entitlement_usages', // WP-05
     'voice_notes.summary_draft_id' => 'ai_drafts', // WP-05
+    // plan-WP-04 decision 1
+    'prescription_versions.ai_draft_id' => 'ai_drafts', // WP-05
+    'prescription_shares.partner_id' => 'partners', // WP-05
+    'hospitals.partner_id' => 'partners', // WP-05
+    'prescription_shares.service_order_id' => 'service_orders', // WP-05
+    'vault_items.service_order_id' => 'service_orders', // WP-05
+    'critical_alerts.doctor_chat_id' => 'doctor_chats', // WP-05
+    'checkouts.loyalty_tier_id' => 'loyalty_tiers', // WP-05
+    'patient_dues.booking_intervention_id' => 'booking_interventions', // WP-05
+    'helplines.area_id' => 'areas', // WP-05
+    'hospitals.upazila_id' => 'areas', // WP-05
 ];
 
 function pendingFkExists(string $table, string $column, string $target): bool

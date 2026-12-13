@@ -87,8 +87,20 @@ def split_top_level(text: str) -> list[str]:
     return parts
 
 
+# Sentences spec/02 writes INSIDE a column list (not at its end). They are cut out before the list is read, so the
+# columns after them are not lost. Each entry: (table, exact start of the sentence, exact end of the sentence).
+INNER_SENTENCES = [
+    ("payments", "Wallet use and free checkouts are NEVER", "(RT-45). "),
+]
+
+
 def prose_columns(table: str, line: str) -> dict:
     body = line.split("Columns:", 1)[1]
+    for t, start, end in INNER_SENTENCES:
+        if t == table and start in body:
+            head, rest = body.split(start, 1)
+            # The sentence sits between two columns: put the comma back that separates them.
+            body = head.rstrip().rstrip(".") + ", " + rest.split(end, 1)[1]
     # The list ends at the first ". " outside brackets that starts a new sentence (UNIQUE, Index, PK, Rule ...).
     depth, quote, end = 0, False, len(body)
     for i, ch in enumerate(body):
