@@ -53,7 +53,7 @@ it('shares only five user keys: no phone, PIN, email or secret (plan-WP-07 decis
     expect(array_keys($props['auth']))->toEqualCanonicalizing(['user', 'permissions'])
         ->and(array_keys($props['auth']['user']))->toBe(['id', 'name', 'account_kind', 'roles', 'active_role'])
         ->and($props['auth']['user'])->toBe([
-            'id' => $user->id, 'name' => '*******678', 'account_kind' => 'patient', 'roles' => ['PAT'], 'active_role' => null,
+            'id' => $user->id, 'name' => '*******678', 'account_kind' => 'patient', 'roles' => ['PAT'], 'active_role' => 'PAT',
         ])
         ->and($props['auth']['permissions'])->toBe([])
         ->and($response->getContent())->not->toContain('8801712345678')
