@@ -2,7 +2,7 @@
 
 - Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-05.md, accepted in advance by delegation (Joy, 13 Dec 2026: "complete all the works as a owner and take decision with all roles necessary and always verify yourself"); a fresh-context plan reviewer stood in for his read, R1 to R25 folded in before the build.
 - Branch checked: `wp/05-schema-part-3`, stacked on the WP-04 / rename branches (PR #7, PR #8); local only, not pushed yet. Head at the time of the first checks: bb7a96c; verifier round 1 fixes on top (see the verifier section).
-- Checked on Joy's PC, 13 Dec 2026. Departures from the plan: plan-WP-05.md "Departures during the build" (74 items, none rejected) and "Carried to later plans".
+- Checked on Joy's PC, 13 Dec 2026. Departures from the plan: plan-WP-05.md "Departures during the build" (76 items, none rejected) and "Carried to later plans".
 
 ## Checks run
 
@@ -174,6 +174,11 @@ Fix: failing tests first (ec3e4d7: 18 fail; four earlier tests that reversed a u
 - Coverage: `expires a partly spent lot: a spend before expires_at, then the expiry takes exactly what is left` (committing connection).
 - Dev round trip again on the fixed migrations: `migrate:fresh --seed`, `sample:seed` twice, `sample:reset`, `migrate:reset` (`tables=1 migrations=0 functions=0`), `migrate --seed`, `sample:seed`: all exit 0, counts as before.
 - After the fixes: `check.ps1` ALL CHECKS PASSED, **3,090 passed (24,666 assertions)** (on e6e74f5).
+
+**Round 3** (fresh context, on 9000319): **VERIFIED**. Two LOWs, settled by owner decisions:
+- LOW 1: the role rule ("what a role may do, or for how long, in another person's record") was not applied to every row it fits. Fix: failing test 9a3703d (3 fail), then af0b74c (no test file touched): `rx.sign_session_max_hours`, `recordings.patient_replay_days`, `accounts.own_account_age`, `access.emergency_notify_patient`, `access.emergency_review_days` are class role (62 step-up rows: money 42, role 14, brand 5, spec 1, none 148); the sweep words gain record, access, family, caregiver, dependant, replay, session; `ai.adapter.*` and `doctors.approval_checklist` stay none, each named with its reason (plan departure 75).
+- LOW 2: the areas no-op UPDATE serialises partner writes in one upazila. Carried by name to the partner Actions (WP-22): retry on SQLSTATE 40001, wait under READ COMMITTED (departure 76).
+- After: `check.ps1` ALL CHECKS PASSED, **3,090 passed (24,666 assertions)** (on af0b74c).
 
 ## Not checked
 - CI on GitHub (branch not pushed; CI_RESULT above).
