@@ -32,6 +32,9 @@
         <env name="HEALTH_TOKEN" value=""/>
         <env name="AUDIT_HMAC_KEY" value="test-only-audit-hmac-key-not-a-secret"/>
         <env name="BLIND_INDEX_KEY" value="test-only-blind-index-key-not-a-secret"/>
+        <!-- Sample logins (plan-WP-05 decision 24): throwaway test values, not secrets. -->
+        <env name="SAMPLE_LOGIN_PIN" value="246810"/>
+        <env name="SAMPLE_LOGIN_PASSWORD" value="test-only-sample-password"/>
         <env name="HEALTH_LIMITER_STORE" value="array"/>
         <!-- FileStore tests write to the test buckets only (scripts/setup-local.ps1 creates them). -->
         <env name="FILES_BUCKET_VAULT" value="dorodi-test-vault"/>

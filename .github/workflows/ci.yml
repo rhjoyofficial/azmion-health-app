@@ -102,6 +102,9 @@ jobs:
       - name: PHP static analysis (Larastan)
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
+      - name: Production autoload has no sample data (plan-WP-05 R23)
+        run: sh scripts/no-dev-autoload.sh
+
       - name: Start Garage S3 for the file store tests
         working-directory: .
         run: bash scripts/ci-garage.sh

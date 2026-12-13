@@ -21,6 +21,8 @@ $steps = @(
     @{ Name = 'Production build';            Js = @('build') }
     @{ Name = 'PHP style (Pint)';            Php = @('./vendor/bin/pint', '--test') }
     @{ Name = 'PHP static analysis (Larastan level 7)'; Php = @('./vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G') }
+    # A production install (`composer install --no-dev`) cannot load the sample data classes (plan-WP-05 R23).
+    @{ Name = 'Production autoload has no sample data'; Php = @('sh', 'scripts/no-dev-autoload.sh') }
     @{ Name = 'PHP tests (Pest, parallel)';  Php = @('php', 'artisan', 'test', '--parallel') }
 )
 

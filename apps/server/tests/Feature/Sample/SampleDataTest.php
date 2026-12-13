@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
+use App\Core\Database\Casts\Bytea;
 use App\Core\Ids\SystemActor;
 use App\Core\Sample\Models\SampleDataRun;
 use App\Core\Sample\SampleMode;
@@ -89,7 +90,7 @@ describe('reference data (db:seed)', function (): void {
     it('seeds Bangladesh > Barishal > Barguna > its 6 upazilas, with an unchecked BBS code marked SAMPLE- (open question 1)', function (): void {
         $areas = DB::table('areas')->orderBy('code')->get()->keyBy('code');
 
-        expect($areas->keys()->all())->toBe(['10', '1004', '100409', '100428', '100447', '100485', 'BD', 'SAMPLE-100419', 'SAMPLE-100490'])
+        expect(array_map('strval', $areas->keys()->all()))->toBe(['10', '1004', '100409', '100428', '100447', '100485', 'BD', 'SAMPLE-100419', 'SAMPLE-100490'])
             ->and($areas['BD']->level)->toBe('country')
             ->and($areas['1004']->parent_id)->toBe($areas['10']->id)
             ->and($areas->where('level', 'upazila')->pluck('parent_id')->unique()->all())->toBe([$areas['1004']->id])
@@ -125,7 +126,7 @@ describe('sample:seed', function (): void {
 
             // Fixed phone block +88013000000NN (NN = 01 to 14) through the blind index (R15), RFC 2606 e-mails.
             $phone = sprintf('+88013000000%02d', $index + 1);
-            expect(User::query()->where('phone_hash', BlindIndex::of(BlindIndex::PHONE, $phone))->sole()->email)
+            expect(User::query()->where('phone_hash', Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $phone)))->sole()->email)
                 ->toBe(strtolower($code).'@sample.dorodi.invalid');
         }
 

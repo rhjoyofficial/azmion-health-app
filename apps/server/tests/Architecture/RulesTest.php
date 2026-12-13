@@ -154,7 +154,7 @@ foreach (glob(dirname(__DIR__, 2).'/app/Modules/*/Models') ?: [] as $modelsDir) 
     $module = basename(dirname($modelsDir));
     arch("only the {$module} module uses its own models")
         ->expect("App\\Modules\\{$module}\\Models")
-        ->toOnlyBeUsedIn(["App\\Modules\\{$module}", 'Database\Factories', 'Database\Seeders']);
+        ->toOnlyBeUsedIn(["App\\Modules\\{$module}", 'Database\Factories', 'Database\Seeders', 'Database\Sample']);
 }
 
 // spec/02 M14 data direction (FR-BNC-03, plan-WP-05 decision 28): perks read only what they are given; the Perks

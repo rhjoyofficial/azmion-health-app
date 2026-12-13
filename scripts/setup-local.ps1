@@ -11,6 +11,11 @@ function New-Hex([int]$bytes) {
     -join ($b | ForEach-Object { $_.ToString('x2') })
 }
 
+# Six random digits (the sample login PIN, plan-WP-05 decision 24).
+function New-Pin {
+    [Security.Cryptography.RandomNumberGenerator]::GetInt32(0, 1000000).ToString('D6')
+}
+
 function Read-EnvFile([string]$path) {
     $map = [ordered]@{}
     foreach ($line in Get-Content $path) {
@@ -39,7 +44,24 @@ $serverEnv = Join-Path $root 'apps/server/.env'
 if (-not (Test-Path $serverExample)) {
     Write-Host 'apps/server not created yet, server .env skipped.'
 } elseif (Test-Path $serverEnv) {
-    Write-Host 'apps/server/.env exists, kept as is.'
+    # Kept as is, except that a secret added by a later work package is appended when missing (never printed).
+    $existing = Read-EnvFile $serverEnv
+    $added = @()
+    $late = [ordered]@{ SAMPLE_LOGIN_PIN = (New-Pin); SAMPLE_LOGIN_PASSWORD = (New-Hex 12) }
+    $lines = [Collections.Generic.List[string]](Get-Content $serverEnv)
+    foreach ($name in $late.Keys) {
+        if ($existing[$name]) { continue }
+        # An empty `NAME=` line (copied from .env.example) is filled in place: the first definition wins in Laravel.
+        $at = $lines.FindIndex([Predicate[string]] { param($l) $l -match "^$name=" })
+        if ($at -ge 0) { $lines[$at] = '{0}={1}' -f $name, $late[$name] } else { $lines.Add(('{0}={1}' -f $name, $late[$name])) }
+        $added += $name
+    }
+    if ($added.Count -gt 0) { [IO.File]::WriteAllText($serverEnv, (($lines -join "`n") + "`n")) }
+    if ($added.Count -gt 0) {
+        Write-Host "apps/server/.env exists, kept; added: $($added -join ', ')."
+    } else {
+        Write-Host 'apps/server/.env exists, kept as is.'
+    }
 } else {
     $infra = Read-EnvFile $infraEnv
     $values = @{
@@ -56,6 +78,8 @@ if (-not (Test-Path $serverExample)) {
         HEALTH_TOKEN       = (New-Hex 32)
         AUDIT_HMAC_KEY     = (New-Hex 32)
         BLIND_INDEX_KEY    = (New-Hex 32)
+        SAMPLE_LOGIN_PIN   = (New-Pin)
+        SAMPLE_LOGIN_PASSWORD = (New-Hex 12)
     }
     $lines = foreach ($line in Get-Content $serverExample) {
         if ($line -match '^([A-Z0-9_]+)=' -and $values.ContainsKey($Matches[1])) {
