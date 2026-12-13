@@ -9,6 +9,7 @@ use App\Core\Phone\BdPhone;
 use App\Core\Settings\Checks\RateLimitShape;
 use App\Core\Settings\SettingsService;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Symfony\Component\HttpFoundation\Response;
@@ -22,8 +23,12 @@ use Symfony\Component\HttpFoundation\Response;
  * - otp_send: per IP and per device (`X-Device-Id`, hashed), counted once per request by the route; the per-phone part
  *   is counted inside RequestCode with hitPhone(), because the phone is known only after validation and Laravel runs
  *   `throttle` before any other middleware (repo CLAUDE.md trap);
- * - otp_verify: phone hash + IP on every path (R3: never by account), the phone read from the form or the session;
- * - pin_verify, second_step, two_factor: per account (the user when signed in, else the sign-in ticket of the guest);
+ * - otp_verify: per phone hash AND per IP, two counts (R3: never by account; B-A4). With a web sign-in in progress the
+ *   phone is the session's, and a form phone that differs is refused 422 `phone_invalid`, so a new number in the form
+ *   never starts a fresh count; without a session (the API) the phone is the form's, and the IP count still holds;
+ * - pin_verify, second_step, two_factor: per account. Signed in: the user. A guest at the second step: the ticket the
+ *   handler uses (currentTicket(): the session's on the web, ignoring any form ticket; the `ticket` input only on a
+ *   stateless API request, and only in the issued format) AND the IP, so a new ticket never resets the count (B-A3);
  * - ai_helper: per hour and per day; hw_lookup: per health worker here, per phone in the lookup Action (hitPhone).
  * Over the limit: 429 problem+json `too_many_attempts` with `Retry-After` and `retry_after_seconds` (spec/05 1.4).
  * Keys never hold a phone number, a device id or a ticket in plain text.
@@ -37,6 +42,12 @@ final class RateLimits
 
     /** Where the web sign-in keeps the current ticket of a guest (the API sends it as `ticket`). */
     public const string SESSION_TICKET = 'sign_in.ticket';
+
+    /** An issued ticket: 32 random bytes as base64url (IssueTicket). */
+    public const string TICKET_FORMAT = '/^[A-Za-z0-9_-]{43}$/';
+
+    /** The flash key of a refused sign-in step on Inertia pages (the same as Foundation's CodeProblem::FLASH). */
+    private const string FLASH = 'auth_problem';
 
     public static function register(): void
     {
@@ -55,8 +66,11 @@ final class RateLimits
                 self::pair($value['per_ip'] ?? null, 'ip:'.self::ip($request)),
                 self::deviceKey($request) === null ? null : self::pair($value['per_device'] ?? null, 'device:'.self::deviceKey($request)),
             ]),
-            'otp_verify' => [self::pair($value, 'phone:'.self::phoneKey($request).'|ip:'.self::ip($request))],
-            'pin_verify', 'second_step', 'two_factor' => [self::pair($value, self::accountKey($request))],
+            'otp_verify' => [
+                ($phone = self::phoneKey($request)) === null ? null : self::pair($value, 'phone:'.$phone),
+                self::pair($value, 'ip:'.self::ip($request)),
+            ],
+            'pin_verify', 'second_step', 'two_factor' => self::accountLimits($value, $request),
             'ai_helper' => [
                 self::count($value['hour'] ?? null, 60, 'hour:'.self::callerKey($request)),
                 self::count($value['day'] ?? null, 1440, 'day:'.self::callerKey($request)),
@@ -140,20 +154,48 @@ final class RateLimits
         return is_string($id) || is_int($id) ? 'user:'.$id : 'ip:'.self::ip($request);
     }
 
-    /** Per account: the user when signed in, else the guest's sign-in ticket (hashed), else the IP. */
-    private static function accountKey(Request $request): string
+    /**
+     * The sign-in ticket of a guest, exactly as the handler must use it (B-A3): on a request with a session (the web)
+     * only the session's ticket, whatever the form sends; on a stateless request (the API) the `ticket` input, only in
+     * the issued format (43 base64url characters). Null when there is none.
+     */
+    public static function currentTicket(Request $request): ?string
+    {
+        $ticket = $request->hasSession() ? $request->session()->get(self::SESSION_TICKET) : $request->input('ticket');
+
+        return is_string($ticket) && preg_match(self::TICKET_FORMAT, $ticket) === 1 ? $ticket : null;
+    }
+
+    /** The phone hash (raw 32 bytes) of the web sign-in in progress, or null (no session, none kept, or malformed). */
+    public static function sessionPhoneHash(Request $request): ?string
+    {
+        $stored = $request->hasSession() ? $request->session()->get(self::SESSION_PHONE_HASH) : null;
+        if (! is_string($stored) || preg_match('/^[0-9a-f]{64}$/', $stored) !== 1) {
+            return null;
+        }
+        $raw = hex2bin($stored);
+
+        return $raw === false ? null : $raw;
+    }
+
+    /**
+     * Per account: the user when signed in; a guest by the ticket the handler uses and, always, by the IP (B-A3).
+     *
+     * @return list<Limit|null>
+     */
+    private static function accountLimits(mixed $value, Request $request): array
     {
         $id = $request->user()?->getAuthIdentifier();
         if (is_string($id) || is_int($id)) {
-            return 'user:'.$id;
+            return [self::pair($value, 'user:'.$id)];
         }
 
-        $ticket = $request->input('ticket');
-        if (! is_string($ticket) || $ticket === '') {
-            $ticket = $request->hasSession() ? $request->session()->get(self::SESSION_TICKET) : null;
-        }
+        $ticket = self::currentTicket($request);
 
-        return is_string($ticket) && $ticket !== '' ? 'ticket:'.hash('sha256', $ticket) : 'ip:'.self::ip($request);
+        return [
+            $ticket === null ? null : self::pair($value, 'ticket:'.hash('sha256', $ticket)),
+            self::pair($value, 'ip:'.self::ip($request)),
+        ];
     }
 
     private static function deviceKey(Request $request): ?string
@@ -163,17 +205,42 @@ final class RateLimits
         return is_string($device) && $device !== '' ? hash('sha256', $device) : null;
     }
 
-    /** The phone's blind index (hex) from the form, else from the web session, else "none". */
-    private static function phoneKey(Request $request): string
+    /**
+     * The phone's blind index (hex) for otp_verify (B-A4): the web session's when a sign-in is in progress (a form phone
+     * that differs is refused), else the form's; null when neither names a phone (the IP count still applies).
+     *
+     * @throws HttpResponseException 422 phone_invalid
+     */
+    private static function phoneKey(Request $request): ?string
     {
-        $phone = $request->input('phone');
-        $e164 = is_string($phone) ? BdPhone::tryParse($phone) : null;
-        if ($e164 !== null) {
-            return bin2hex(BlindIndex::of(BlindIndex::PHONE, $e164));
+        $typed = $request->input('phone');
+        $session = self::sessionPhoneHash($request);
+
+        if ($session !== null) {
+            if ($typed !== null && $typed !== '') {
+                $e164 = is_string($typed) ? BdPhone::tryParse($typed) : null;
+                if ($e164 === null || ! hash_equals($session, BlindIndex::of(BlindIndex::PHONE, $e164))) {
+                    throw new HttpResponseException(self::phoneRefused($request));
+                }
+            }
+
+            return bin2hex($session);
         }
 
-        $stored = $request->hasSession() ? $request->session()->get(self::SESSION_PHONE_HASH) : null;
+        $e164 = is_string($typed) ? BdPhone::tryParse($typed) : null;
 
-        return is_string($stored) && preg_match('/^[0-9a-f]{64}$/', $stored) === 1 ? $stored : 'none';
+        return $e164 === null ? null : bin2hex(BlindIndex::of(BlindIndex::PHONE, $e164));
+    }
+
+    /** 422 `phone_invalid`, shaped as Foundation's CodeProblem answers it (problem+json, or back with the flash). */
+    private static function phoneRefused(Request $request): Response
+    {
+        if ($request->header('X-Inertia') !== null) {
+            return redirect()->back(303)->with(self::FLASH, ['code' => 'phone_invalid', 'minutes' => null, 'triesLeft' => null]);
+        }
+
+        $text = __('auth_errors.phone_invalid');
+
+        return ProblemDetails::response($request, 422, 'phone_invalid', is_string($text) ? $text : 'phone_invalid');
     }
 }

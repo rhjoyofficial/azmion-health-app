@@ -18,7 +18,8 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Check a phone code (plan-WP-07 decisions 5 and 7, R3, R5). The newest live code of the phone and purpose family is
+ * Check a phone code (plan-WP-07 decisions 5 and 7, R3, R5). The newest live code of the phone, purpose family and
+ * the surface's audience (B-A2: a code sent for one surface never passes on a surface of another audience) is
  * compared in constant time; then ONE conditional UPDATE decides, so the database holds the rule under any race:
  * - wrong: `attempts + 1` only while `attempts < otp.max_attempts` and the code is open; the try that reaches the limit
  *   also voids the code (consumeStatement/countWrongStatement are the exact statements, used by the race test);
@@ -46,11 +47,15 @@ final class VerifyCode
     {
         $e164 = BdPhone::tryParse($phone) ?? throw CodeProblem::phoneInvalid();
         $asked = CodePurpose::forRequest($purpose, $surface) ?? throw CodeProblem::purposeNotAllowed();
+        // DeliverCode never sends a PIN reset code to a staff surface (R1); its check is refused there too (B-A2).
+        if ($asked === CodePurpose::PinReset && ! $surface->isPatientSide()) {
+            throw CodeProblem::purposeNotAllowed();
+        }
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $e164);
         $max = $this->settings->int('otp.max_attempts');
         $now = $this->clock->now();
 
-        $live = $this->newestLive($phoneHash, $asked, $now);
+        $live = $this->newestLive($phoneHash, $surface->audience(), $asked, $now);
         if ($live === null) {
             return CodeCheck::failed($e164, $phoneHash, null);
         }
@@ -105,16 +110,16 @@ final class VerifyCode
     }
 
     /** @return array{id: string, code_hash: string, purpose: string}|null */
-    private function newestLive(string $phoneHash, CodePurpose $asked, CarbonImmutable $now): ?array
+    private function newestLive(string $phoneHash, string $audience, CodePurpose $asked, CarbonImmutable $now): ?array
     {
         $family = $asked->storedValues();
         $marks = implode(', ', array_fill(0, count($family), '?'));
         $at = $now->format('Y-m-d H:i:s.uP');
 
         $row = DB::selectOne("SELECT id, code_hash, purpose FROM otp_codes
-            WHERE phone_hash = ? AND purpose IN ({$marks}) AND consumed_at IS NULL AND expires_at > ?
+            WHERE phone_hash = ? AND audience = ? AND purpose IN ({$marks}) AND consumed_at IS NULL AND expires_at > ?
             ORDER BY created_at DESC, id DESC
-            LIMIT 1", [Bytea::literal($phoneHash), ...$family, $at]);
+            LIMIT 1", [Bytea::literal($phoneHash), $audience, ...$family, $at]);
 
         if (! is_object($row)) {
             return null;

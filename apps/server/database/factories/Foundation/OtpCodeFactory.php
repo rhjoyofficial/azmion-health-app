@@ -23,6 +23,7 @@ final class OtpCodeFactory extends Factory
         return [
             'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801'.fake()->numerify('#########')),
             'purpose' => 'sign_in',
+            'audience' => 'patient',
             'code_hash' => Hash::make('123456'),
             'attempts' => 0,
             'expires_at' => CarbonImmutable::now()->addMinutes(5),

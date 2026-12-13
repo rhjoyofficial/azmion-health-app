@@ -35,7 +35,8 @@ use Illuminate\Support\Str;
  * | phone_change_old           | the signed-in active account holds this number             | phone_change_old     |
  * | phone_change_new           | the signed-in account is active (the number is the new one) | phone_change_new    |
  *
- * Writing a code voids the older live codes of the same phone and purpose family (`code_voided` event, R26), in one
+ * The row names the surface's audience (departure B-A2): VerifyCode passes it only on a surface of that audience.
+ * Writing a code voids the older live codes of the same phone, audience and purpose family (`code_voided` event, R26), in one
  * transaction with the new row; then the text "Your Dorodi code is ..." goes to the SmsSender. Encrypted on the queue:
  * the payload holds the full phone number.
  */
@@ -81,8 +82,8 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
             $marks = implode(', ', array_fill(0, count($family), '?'));
 
             $voided = DB::select("UPDATE otp_codes SET consumed_at = ?, updated_at = ?
-                WHERE phone_hash = ? AND purpose IN ({$marks}) AND consumed_at IS NULL AND expires_at > ?
-                RETURNING id", [$at, $at, Bytea::literal($phoneHash), ...$family, $at]);
+                WHERE phone_hash = ? AND audience = ? AND purpose IN ({$marks}) AND consumed_at IS NULL AND expires_at > ?
+                RETURNING id", [$at, $at, Bytea::literal($phoneHash), $this->surface->audience(), ...$family, $at]);
             foreach ($voided as $_) {
                 AuthEvent::query()->create([
                     'user_id' => $accountId,
@@ -99,6 +100,7 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
                 'id' => $id,
                 'phone_hash' => $phoneHash,
                 'purpose' => $stored->value,
+                'audience' => $this->surface->audience(),
                 'code_hash' => $hasher->hash($id, $code),
                 'attempts' => 0,
                 'expires_at' => $now->addMinutes($minutes),

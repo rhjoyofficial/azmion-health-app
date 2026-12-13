@@ -27,6 +27,19 @@ enum Surface: string
         };
     }
 
+    /**
+     * The `otp_codes.audience` of a code sent here (departure B-A2): a code passes only on a surface of the same
+     * audience, so a console code never signs in to the admin panel, and a patient code never to either.
+     */
+    public function audience(): string
+    {
+        return match ($this) {
+            self::PatientWeb, self::PatientApp => 'patient',
+            self::Console, self::DoctorApp => 'doctor',
+            self::Admin => 'staff',
+        };
+    }
+
     /** Patient side: sign-up is open, so a code is always sent and the tries left may be shown (decision 7, R3). */
     public function isPatientSide(): bool
     {
