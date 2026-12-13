@@ -58,7 +58,7 @@ final class PeopleSample extends SamplePart
             $n = $i + 3; // SAMPLE-0001 to 0003 are the DOC, DUT and SUP logins
             $sex = $i % 2 === 0 ? 'male' : 'female';
             $name = 'Dr. '.$faker->firstName($sex).' '.$faker->lastName();
-            $userId = $this->person($tally, self::doctorEmail($n), 'doctor', $name, (string) $doctorRole);
+            $userId = $this->person($tally, self::doctorEmail($n), 'doctor', (string) $doctorRole);
             $slug = $specialities[$i % count($specialities)];
             $this->doctor($tally, $userId, sprintf('SAMPLE-%04d', $n), $name, $sex, [$slug], $today, self::EXPIRING_SOON[$i] ?? 365);
         }
@@ -68,7 +68,7 @@ final class PeopleSample extends SamplePart
         for ($n = 1; $n <= self::PATIENTS; $n++) {
             $sex = $n % 2 === 0 ? 'male' : 'female';
             $name = $faker->firstName($sex).' '.$faker->lastName();
-            $userId = $this->person($tally, self::patientEmail($n), 'patient', $name, (string) $patientRole);
+            $userId = $this->person($tally, self::patientEmail($n), 'patient', (string) $patientRole);
             $persons[$n] = ['user' => $userId, 'person' => $this->ensure($tally, 'persons', ['user_id' => $userId], [
                 'display_name' => $name, 'birth_date' => $faker->dateTimeBetween('1950-01-01', '2005-12-31')->format('Y-m-d'), 'sex' => $sex,
                 'upazila_id' => $upazilas[$n % count($upazilas)], 'preferred_language' => $n % 5 === 0 ? 'en' : 'bn',
@@ -130,11 +130,11 @@ final class PeopleSample extends SamplePart
         $this->delete($tally, 'users', fn (Builder $q) => $q->whereIn('id', $users));
     }
 
-    /** A sample user that cannot sign in (no phone, no PIN), with its one role. */
-    private function person(SampleTally $tally, string $email, string $kind, string $name, string $roleId): string
+    /** A sample user that cannot sign in (no phone, no PIN), with its one role; the name lives on its person or doctor row. */
+    private function person(SampleTally $tally, string $email, string $kind, string $roleId): string
     {
         $userId = $this->ensure($tally, 'users', ['email' => $email, 'account_kind' => $kind], [
-            'name' => $name, 'locale' => 'bn', 'status' => 'active', 'is_sample' => true,
+            'locale' => 'bn', 'status' => 'active', 'is_sample' => true,
         ]);
         $this->ensure($tally, 'user_roles', [
             'user_id' => $userId, 'role_id' => $roleId, 'scope_type' => null, 'scope_id' => null, 'revoked_at' => null,

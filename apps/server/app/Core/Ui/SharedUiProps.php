@@ -4,11 +4,14 @@ declare(strict_types=1);
 
 namespace App\Core\Ui;
 
+use App\Core\Auth\Contracts\AccountDisplayName;
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Sample\SampleMode;
 use App\Core\Settings\UnknownSetting;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Throwable;
 
@@ -23,15 +26,15 @@ final class SharedUiProps
     public static function share(Request $request): array
     {
         return [
-            // Starter pages read `name` and `sidebarOpen` until WP-07 / WP-09 retire them (R2).
+            // The starter shell (app.tsx's fallback layout, welcome) reads `name` and `sidebarOpen` until WP-09 retires it (R2).
             'name' => fn (): string => BrandTheme::for($request)->name(UiPreferences::for($request)->locale()),
             'sidebarOpen' => fn (): bool => UiPreferences::for($request)->sidebar() === 'expanded',
             'brand' => fn (): array => BrandTheme::for($request)->toProp(UiPreferences::for($request)->locale()),
             'prefs' => fn (): array => UiPreferences::for($request)->toArray(),
             'auth' => fn (): array => [
-                'user' => self::user($request->user()),
-                // Filled by WP-07; the sidebar hides nodes by it (display only, the server authorises).
-                'permissions' => [],
+                'user' => self::user($request),
+                // plan-WP-07 decision 34: the menus hide nodes by it (display only, the server authorises).
+                'permissions' => self::permissions($request->user()),
             ],
             'sampleMode' => fn (): bool => self::sampleMode(),
             'sidebar' => fn (): string => UiPreferences::for($request)->sidebar(),
@@ -57,20 +60,59 @@ final class SharedUiProps
         ];
     }
 
-    /** @return array{id: string, name: string|null, email: string|null, email_verified_at: string|null, account_kind: string}|null */
-    private static function user(mixed $user): ?array
+    /** The session key of the role a staff user works as (AD-03, plan-WP-07 decision 34). */
+    public const string ACTIVE_ROLE_SESSION_KEY = 'auth.active_role';
+
+    /**
+     * Exactly five keys (plan-WP-07 decision 34, R9): no phone, PIN, email or secret ever reaches the browser. `name`
+     * is the person's display name or the masked phone; `roles` the active role codes; `active_role` the chosen role
+     * when the user still holds it, else null (it focuses the menu, never widens the permissions).
+     *
+     * @return array{id: string, name: string, account_kind: string, roles: list<string>, active_role: string|null}|null
+     */
+    private static function user(Request $request): ?array
     {
+        $user = $request->user();
         if (! $user instanceof User) {
             return null;
         }
 
+        $roles = self::roleCodes($user);
+        $active = $request->hasSession() ? $request->session()->get(self::ACTIVE_ROLE_SESSION_KEY) : null;
+
         return [
             'id' => $user->id,
-            'name' => $user->name,
-            'email' => $user->email,
-            'email_verified_at' => $user->email_verified_at?->toIso8601String(),
+            'name' => app(AccountDisplayName::class)->for($user),
             'account_kind' => $user->account_kind,
+            'roles' => $roles,
+            'active_role' => is_string($active) && in_array($active, $roles, true) ? $active : null,
         ];
+    }
+
+    /** @return list<string> the codes of the user's active roles, sorted; none when the database cannot answer */
+    private static function roleCodes(User $user): array
+    {
+        try {
+            /** @var list<string> */
+            return DB::table('user_roles')
+                ->join('roles', 'roles.id', '=', 'user_roles.role_id')
+                ->where('user_roles.user_id', $user->id)
+                ->whereNull('user_roles.revoked_at')
+                ->distinct()
+                ->orderBy('roles.code')
+                ->pluck('roles.code')
+                ->all();
+        } catch (Throwable) {
+            Log::warning('ui: the roles of the signed-in user could not be read, none shared');
+
+            return [];
+        }
+    }
+
+    /** @return list<string> */
+    private static function permissions(mixed $user): array
+    {
+        return $user instanceof User ? app(PermissionLookup::class)->permissionsFor($user) : [];
     }
 
     /** spec/08 default is on; before the definitions are seeded the ribbon shows (the safe side). */

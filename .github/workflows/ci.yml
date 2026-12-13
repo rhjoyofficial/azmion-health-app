@@ -53,6 +53,8 @@ jobs:
       AWS_DEFAULT_REGION: garage
       AWS_ENDPOINT: http://127.0.0.1:3900
       AWS_USE_PATH_STYLE_ENDPOINT: 'true'
+      # The app refuses to start without a PIN pepper outside tests (plan-WP-07 decision 11); CI-only value, not a secret.
+      PIN_PEPPER_KEY: ci-only-pin-pepper-key-not-a-secret-0000
 
     steps:
       - name: Checkout code

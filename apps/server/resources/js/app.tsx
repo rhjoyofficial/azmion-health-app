@@ -5,8 +5,6 @@ import { initializeTheme } from '@/hooks/use-appearance';
 import { currentBrandName } from '@/kit/theme/brand-theme';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import AppLayout from '@/layouts/app-layout';
-import AuthLayout from '@/layouts/auth-layout';
-import SettingsLayout from '@/layouts/settings/layout';
 import type { Locale } from '@/types/ui-kit';
 import { configureEcho } from '@laravel/echo-react';
 
@@ -50,14 +48,14 @@ void createInertiaApp({
         title ? `${title} - ${currentBrandName()}` : currentBrandName(),
     layout: (name) => {
         switch (true) {
+            // Sign-in and security pages (plan-WP-07) render their own WP-06 kit layout.
             case name === 'welcome' ||
                 name === 'error' ||
-                name.startsWith('dev/'):
+                name.startsWith('dev/') ||
+                name.startsWith('patient/') ||
+                name.startsWith('console/') ||
+                name.startsWith('admin/'):
                 return KitRoot;
-            case name.startsWith('auth/'):
-                return [KitRoot, AuthLayout];
-            case name.startsWith('settings/'):
-                return [KitRoot, AppLayout, SettingsLayout];
             default:
                 return [KitRoot, AppLayout];
         }

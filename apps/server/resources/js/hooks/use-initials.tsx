@@ -24,3 +24,14 @@ export function useInitials(): GetInitialsFn {
         return `${firstInitial}${lastInitial}`.toUpperCase();
     }, []);
 }
+
+/**
+ * The shared display name is a person's name, or a masked phone (`*******678`) until a name exists
+ * (plan-WP-07 decision 34). A masked phone gives no initials: the avatar shows the person icon and
+ * never a digit or a star.
+ */
+export function nameForInitials(name: string | null | undefined): string {
+    const trimmed = name?.trim() ?? '';
+
+    return /\p{L}/u.test(trimmed) ? trimmed : '';
+}

@@ -51,6 +51,12 @@ return [
     'dev_ui_kit' => (bool) env('DEV_UI_KIT', false),
 
     /*
+    | The dev-only message log /dev/messages (plan-WP-07 decision 8, R22): served only when APP_ENV is local, sample
+    | mode is on, APP_DEBUG is on AND this flag is on. Independent of DEV_UI_KIT; .env.example turns it on for local.
+    */
+    'dev_messages' => (bool) env('DEV_MESSAGES', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------

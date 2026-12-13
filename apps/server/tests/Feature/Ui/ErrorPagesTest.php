@@ -89,14 +89,14 @@ it('leaves the developer error page alone on a local machine with debug on', fun
     expect($response->original)->not->toBeInstanceOf(View::class);
 });
 
-// Verifier round 1, LOW 5: an error page shares the same five user columns as every page.
+// Verifier round 1, LOW 5: an error page shares the same five user keys as every page (plan-WP-07 decision 34).
 it('shares exactly the allow-listed user keys on an error page', function (): void {
     $this->actingAs(User::factory()->create())
         ->get('/_errors/forbidden')
         ->assertForbidden()
         ->assertInertia(fn (Assert $page) => $page
             ->component('error')
-            ->where('auth.user', fn ($user): bool => array_keys(collect($user)->all()) === ['id', 'name', 'email', 'email_verified_at', 'account_kind'])
+            ->where('auth.user', fn ($user): bool => array_keys(collect($user)->all()) === ['id', 'name', 'account_kind', 'roles', 'active_role'])
             ->etc());
 });
 

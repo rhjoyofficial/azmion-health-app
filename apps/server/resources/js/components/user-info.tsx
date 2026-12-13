@@ -1,25 +1,16 @@
 import { UserRound } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { useInitials } from '@/hooks/use-initials';
+import { nameForInitials, useInitials } from '@/hooks/use-initials';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { User } from '@/types';
 
-export function UserInfo({
-    user,
-    showEmail = false,
-}: {
-    user: User;
-    showEmail?: boolean;
-}) {
+export function UserInfo({ user }: { user: User }) {
     const getInitials = useInitials();
     const { t } = useI18n();
-    // Name and email are both nullable (a patient who signed up with a phone only): show the name,
-    // else the email, else a placeholder. The phone is never shared with the browser (R2).
-    // A blank name or email counts as missing (verifier round 3).
-    const shown = [user.name, user.email]
-        .map((value) => value?.trim() ?? '')
-        .find((value) => value !== '');
-    const initials = shown ? getInitials(shown) : '';
+    // The shared name is the person's name or a masked phone (`*******678`, plan-WP-07 decision
+    // 34); a blank one shows a placeholder. A masked phone never becomes initials.
+    const shown = user.name.trim();
+    const initials = getInitials(nameForInitials(shown));
 
     return (
         <>
@@ -32,13 +23,8 @@ export function UserInfo({
             </Avatar>
             <div className="grid flex-1 text-left text-sm leading-tight">
                 <span className="truncate font-medium">
-                    {shown ?? t('nav.account.no_name')}
+                    {shown === '' ? t('nav.account.no_name') : shown}
                 </span>
-                {showEmail && user.email?.trim() && user.name?.trim() ? (
-                    <span className="truncate text-xs text-muted-foreground">
-                        {user.email}
-                    </span>
-                ) : null}
             </div>
         </>
     );

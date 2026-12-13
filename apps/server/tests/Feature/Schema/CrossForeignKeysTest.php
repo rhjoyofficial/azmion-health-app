@@ -251,20 +251,26 @@ describe('2026_12_14_001900: loyalty discounts (decision 8)', function (): void 
 });
 
 describe('2026_12_14_001900 down: rolling back to zero (verifier round 1 LOW 2)', function (): void {
+    // WP-07 (2026_12_15_002000) dropped the starter columns; a real rollback runs its down() first, which puts them
+    // back empty and nullable. Both steps run inside a savepoint that is rolled back, so the schema stays as it is.
     it('refuses early, naming sample:reset, while users the starter users table cannot hold are left', function (): void {
-        $user = User::factory()->create();
-        DB::table('users')->where('id', $user->id)->update(['password' => null]);
+        User::factory()->create();
+        $starter = require database_path('migrations/2026_12_15_002000_remove_starter_sign_in.php');
         $migration = require database_path('migrations/2026_12_14_001900_add_wp05_cross_foreign_keys.php');
 
-        schemaRefuses(fn () => $migration->down(), 'run php artisan sample:reset first');
+        schemaRefuses(function () use ($starter, $migration): void {
+            $starter->down();
+            $migration->down();
+        }, 'run php artisan sample:reset first');
         expect(DB::scalar("SELECT count(*) FROM pg_constraint WHERE conname = 'checkouts_loyalty_tier_check'"))->toBe(1);
     });
     it('lets the rollback through when only the system actor has no password (its own migration removes it first)', function (): void {
-        expect(DB::table('users')->whereNull('password')->pluck('id')->all())->toBe([SystemActor::ID]);
+        expect(DB::table('users')->pluck('id')->all())->toBe([SystemActor::ID]);
+        $starter = require database_path('migrations/2026_12_15_002000_remove_starter_sign_in.php');
         $migration = require database_path('migrations/2026_12_14_001900_add_wp05_cross_foreign_keys.php');
 
-        // down() runs inside a savepoint that is then rolled back on purpose, so the schema stays as it is.
-        expect(fn () => DB::transaction(function () use ($migration): void {
+        expect(fn () => DB::transaction(function () use ($starter, $migration): void {
+            $starter->down();
             $migration->down();
             throw new RuntimeException('rolled back on purpose');
         }))->toThrow(RuntimeException::class, 'rolled back on purpose');

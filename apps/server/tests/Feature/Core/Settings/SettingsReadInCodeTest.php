@@ -14,10 +14,11 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
  *
  * The second half cannot pass before the feature work packages: SETTINGS_NOT_READ_YET holds every defined key no code
  * reads yet. It may only shrink: a key that code starts to read must leave it (the test fails until it does), and
- * SETTINGS_NOT_READ_YET_MAX is lowered with it, never raised. WP-26 empties the list.
+ * SETTINGS_NOT_READ_YET_MAX is lowered with it, never raised (a NEW definition added by CR joins the list with it, as
+ * plan-WP-07's auth.ticket_minutes, auth.ticket_max_minutes and retention.auth_events.days did). WP-26 empties the list.
  */
 
-const SETTINGS_NOT_READ_YET_MAX = 196;
+const SETTINGS_NOT_READ_YET_MAX = 199;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -26,7 +27,7 @@ const SETTINGS_NOT_READ_YET = [
     'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
-    'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
+    'api.v1_sunset_days', 'app.min_version', 'auth.ticket_max_minutes', 'auth.ticket_minutes', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
     'booking.hold_minutes', 'booking.max_days_ahead', 'booking.max_reschedules', 'booking.reschedule_min_hours',
     'brand.support_phone',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
@@ -57,7 +58,7 @@ const SETTINGS_NOT_READ_YET = [
     'refunds.destination', 'refunds.doctor_no_show_bp', 'refunds.instant_queue_timeout_bp',
     'refunds.not_enough_service_bp', 'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp',
     'reminders.before_consult_minutes', 'reminders.medicine_default_times', 'reminders.snooze_minutes',
-    'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
+    'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close', 'retention.auth_events.days',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
     'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',

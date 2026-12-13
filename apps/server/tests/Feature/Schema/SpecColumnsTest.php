@@ -18,10 +18,18 @@ use Illuminate\Support\Facades\DB;
  * @var array<string, array<string, string>>
  */
 const SPEC_COLUMN_DEPARTURES = [
+    // plan-WP-07: the durable PIN lock (decision 12). The starter-kit sign-in columns (WP-03 D6) are gone.
     'users' => [
-        // Starter-kit sign-in, kept until WP-07 replaces it (plan-WP-03 decision 6).
-        'name' => 'D6', 'password' => 'D6', 'remember_token' => 'D6', 'email_verified_at' => 'D6',
-        'two_factor_secret' => 'D6', 'two_factor_recovery_codes' => 'D6', 'two_factor_confirmed_at' => 'D6',
+        'pin_locked_until' => 'WP-07 12', 'pin_reset_required' => 'WP-07 12', 'pin_changed_at' => 'WP-07 12', 'pin_reset_at' => 'WP-07 12',
+    ],
+    // plan-WP-07: TOTP enrolment and replay protection (decision 13), the admin-opened enrolment window (R7).
+    'user_two_factor' => [
+        'pending_secret_enc' => 'WP-07 13', 'totp_last_step' => 'WP-07 13', 'confirmed_at' => 'WP-07 13',
+        'enrol_until' => 'WP-07 R7', 'enrol_opened_by' => 'WP-07 R7',
+    ],
+    // plan-WP-07: the trust token (decision 21), the last second step (22), step-up (25), sign-out keeping trust (R4).
+    'device_sessions' => [
+        'trust_token_hash' => 'WP-07 21', 'second_step_at' => 'WP-07 22', 'step_up_at' => 'WP-07 25', 'ended_at' => 'WP-07 R4',
     ],
     'roles' => ['code' => 'D3', 'account_kind' => 'D3'],
     // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.

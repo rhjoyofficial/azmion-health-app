@@ -27,18 +27,22 @@ final class DeviceSession extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['push_token_enc', 'voip_token_enc'];
+    protected $hidden = ['push_token_enc', 'voip_token_enc', 'trust_token_hash'];
 
     /** @return array<string, string> */
     protected function casts(): array
     {
         return [
             'device_fingerprint_hash' => Bytea::class,
+            'trust_token_hash' => Bytea::class,
             'push_token_enc' => 'encrypted',
             'voip_token_enc' => 'encrypted',
             'trusted_at' => 'immutable_datetime',
             'last_seen_at' => 'immutable_datetime',
             'revoked_at' => 'immutable_datetime',
+            'second_step_at' => 'immutable_datetime',
+            'step_up_at' => 'immutable_datetime',
+            'ended_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

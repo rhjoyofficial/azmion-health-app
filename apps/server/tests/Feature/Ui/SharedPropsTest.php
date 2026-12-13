@@ -2,7 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Ui\SharedUiProps;
 use App\Models\User;
+use App\Modules\Foundation\Models\UserRole;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -40,15 +43,49 @@ it('shares exactly the allow-listed keys and nothing else', function (): void {
         ->and(array_keys($props['brand']))->toEqualCanonicalizing(['name_en', 'name_bn', 'name', 'logo_url', 'css_vars', 'version']);
 });
 
-it('shares only five user columns: no phone, PIN, password hash or two-factor secret', function (): void {
+it('shares only five user keys: no phone, PIN, email or secret (plan-WP-07 decision 34)', function (): void {
     $user = User::factory()->withPhone('+8801712345678')->create();
+    UserRole::factory()->code('PAT')->create(['user_id' => $user->id]);
 
-    $props = uiPropsOf($this->actingAs($user)->get('/')->assertOk());
+    $response = $this->actingAs($user)->get('/')->assertOk();
+    $props = uiPropsOf($response);
 
     expect(array_keys($props['auth']))->toEqualCanonicalizing(['user', 'permissions'])
-        ->and(array_keys($props['auth']['user']))->toEqualCanonicalizing(['id', 'name', 'email', 'email_verified_at', 'account_kind'])
-        ->and($props['auth']['user']['id'])->toBe($user->id)
-        ->and($props['auth']['permissions'])->toBe([]);
+        ->and(array_keys($props['auth']['user']))->toBe(['id', 'name', 'account_kind', 'roles', 'active_role'])
+        ->and($props['auth']['user'])->toBe([
+            'id' => $user->id, 'name' => '*******678', 'account_kind' => 'patient', 'roles' => ['PAT'], 'active_role' => null,
+        ])
+        ->and($props['auth']['permissions'])->toBe([])
+        ->and($response->getContent())->not->toContain('8801712345678')
+        ->and($response->getContent())->not->toContain((string) $user->email);
+});
+
+it('shares only active role codes, and the active role only while the user still holds it (AD-03)', function (): void {
+    $staff = User::factory()->kind('staff')->create();
+    UserRole::factory()->code('OPS')->create(['user_id' => $staff->id]);
+    UserRole::factory()->code('FIN')->create(['user_id' => $staff->id]);
+    UserRole::factory()->code('CE')->create(['user_id' => $staff->id, 'revoked_at' => now()]);
+
+    $chosen = uiPropsOf($this->actingAs($staff)->withSession([SharedUiProps::ACTIVE_ROLE_SESSION_KEY => 'FIN'])->get('/'))['auth']['user'];
+    $stale = uiPropsOf($this->actingAs($staff)->withSession([SharedUiProps::ACTIVE_ROLE_SESSION_KEY => 'CE'])->get('/'))['auth']['user'];
+
+    expect($chosen['roles'])->toBe(['FIN', 'OPS'])
+        ->and($chosen['active_role'])->toBe('FIN')
+        ->and($stale['active_role'])->toBeNull()
+        ->and($chosen['name'])->toBe('');
+});
+
+it('shares the permissions the bound lookup answers (fail closed by default)', function (): void {
+    $user = User::factory()->create();
+    app()->instance(PermissionLookup::class, new class implements PermissionLookup
+    {
+        public function permissionsFor(User $user): array
+        {
+            return ['accounts.devices.manage_own'];
+        }
+    });
+
+    expect(uiPropsOf($this->actingAs($user)->get('/'))['auth']['permissions'])->toBe(['accounts.devices.manage_own']);
 });
 
 it('shares a null user for a guest', function (): void {

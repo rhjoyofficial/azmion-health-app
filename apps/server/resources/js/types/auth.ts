@@ -1,35 +1,20 @@
 /**
- * The signed-in user as the server shares it on every page: exactly the five allow-listed columns
- * of App\Core\Ui\SharedUiProps::user() (plan-WP-06 R2). Nothing else reaches the browser.
+ * The signed-in user as the server shares it on every page: exactly the keys of
+ * App\Core\Ui\SharedUiProps::user() (plan-WP-07 decision 34, R9). Nothing else reaches the browser.
  */
 export type User = {
     id: string;
-    /** Null for a patient who signed up with a phone only (migration 2026_12_12_000100). */
-    name: string | null;
-    email: string | null;
-    email_verified_at: string | null;
-    account_kind: string;
+    /** The person's display name, or the masked phone (`*******678`) while none exists. */
+    name: string;
+    account_kind: 'patient' | 'doctor' | 'partner' | 'staff';
+    /** Codes of the active roles (PAT, DOC, OPS, ...). */
+    roles: string[];
+    /** The role a staff user works as (AD-03); null until chosen. Never widens permissions. */
+    active_role: string | null;
 };
 
 export type Auth = {
     user: User | null;
-    /** Filled from WP-07; empty until then. */
+    /** Permission keys of the user's active roles (display only; the server authorises). */
     permissions: string[];
-};
-
-export type Passkey = {
-    id: number;
-    name: string;
-    authenticator: string | null;
-    created_at_diff: string;
-    last_used_at_diff: string | null;
-};
-
-export type TwoFactorSetupData = {
-    svg: string;
-    url: string;
-};
-
-export type TwoFactorSecretKey = {
-    secretKey: string;
 };

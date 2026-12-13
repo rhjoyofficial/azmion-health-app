@@ -43,7 +43,12 @@ export type SignInPageProps = {
     /** R24: a phone holding a staff AND a partner account picks one (admin surface only). */
     accounts: { kind: 'staff' | 'partner'; label: string }[] | null;
     /** A notice carried from the previous page ("You were signed out", a sign-out on another surface). */
-    notice: 'signed_out' | 'signed_out_idle' | 'signed_out_other_surface' | 'freeze_done' | null;
+    notice:
+        | 'signed_out'
+        | 'signed_out_idle'
+        | 'signed_out_other_surface'
+        | 'freeze_done'
+        | null;
     actions: {
         sendCode: string;
         verifyCode: string;
@@ -148,7 +153,12 @@ export type ForgotPinPageProps = {
     resendAfterSeconds: number;
     problem: AuthProblem | null;
     devMessagesUrl: string | null;
-    actions: { sendCode: string; verifyCode: string; setPin: string; signIn: string };
+    actions: {
+        sendCode: string;
+        verifyCode: string;
+        setPin: string;
+        signIn: string;
+    };
 };
 
 /** Re-consent at sign-in (FR-ACC-08, component `patient/auth/renew-consent`). */

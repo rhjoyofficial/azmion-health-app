@@ -14,6 +14,7 @@ use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Foundation\Support\PinHasher;
 use App\Providers\SampleDataServiceProvider;
 use Carbon\CarbonImmutable;
 use Database\Sample\CatalogueSample;
@@ -24,6 +25,7 @@ use Database\Sample\PeopleSample;
 use Database\Sample\RuleDataSample;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 
 /*
@@ -130,10 +132,13 @@ describe('sample:seed', function (): void {
                 ->toBe(strtolower($code).'@sample.dorodi.invalid');
         }
 
-        // The secrets are stored only as hashes, from the env values.
+        // The PIN is stored only as the real PIN hash (keyed by the user id and the pepper, plan-WP-07 decision 11).
         $adm = User::query()->where('email', 'adm@sample.dorodi.invalid')->sole();
-        expect(password_verify((string) config('core.sample.login_pin'), (string) $adm->pin_hash))->toBeTrue()
-            ->and(password_verify((string) config('core.sample.login_password'), (string) $adm->password))->toBeTrue();
+        $pins = app(PinHasher::class);
+        expect($pins->check($adm->id, (string) config('core.sample.login_pin'), $adm->pin_hash))->toBeTrue()
+            ->and($pins->check(sampleDataUserOf('PAT')->id, (string) config('core.sample.login_pin'), $adm->pin_hash))->toBeFalse()
+            ->and(str_starts_with((string) $adm->pin_hash, '$argon2id$'))->toBeTrue()
+            ->and(Schema::hasColumn('users', 'password'))->toBeFalse();
     });
 
     it('seeds the dependant without a login in the sample family, next to an active adult, and the caregiver link', function (): void {
@@ -186,18 +191,25 @@ describe('sample:seed', function (): void {
             ->and($lab->kind)->toBe('lab')->and($lab->is_sample)->toBeTrue();
     });
 
-    it('writes the logins file (14 rows, git-ignored storage) and records only its path', function (): void {
+    it('writes the logins file (14 rows, git-ignored storage) without the PIN, and records only its path (plan-WP-07 R27)', function (): void {
         sampleDataSeed();
 
         $run = SampleDataRun::query()->where('action', 'seed')->sole();
-        $path = 'sample/logins.md';
-        $rows = array_values(array_filter(explode("\n", Storage::disk('local')->get($path) ?? ''), fn (string $line): bool => str_starts_with($line, '| ') && ! str_starts_with($line, '| Role')));
+        $file = Storage::disk('local')->get('sample/logins.md') ?? '';
+        $rows = array_values(array_filter(explode("\n", $file), fn (string $line): bool => str_starts_with($line, '| ') && ! str_starts_with($line, '| Role')));
+        $byRole = collect($rows)->keyBy(fn (string $row): string => trim(explode('|', $row)[1]));
 
         expect($run->status)->toBe(SampleRunStatus::Ok)
             ->and($run->logins_file)->toBe('storage/app/private/sample/logins.md')
             ->and($rows)->toHaveCount(14)
-            ->and($rows[0])->toContain('| PAT |')->toContain('+8801300000001')->toContain('pat@sample.dorodi.invalid')
-            ->and(implode("\n", $rows))->toContain((string) config('core.sample.login_pin'));
+            ->and($rows[0])->toBe('| PAT | patient | +8801300000001 | /app/sign-in | PIN |')
+            ->and($byRole['DOC'])->toContain('| doctor |')->toContain('/console/sign-in')
+            ->and($byRole['ADM'])->toContain('| staff (also ML) |')->toContain('/admin/sign-in')
+            ->and($byRole['PU'])->toContain('| partner |')->toContain('/admin/sign-in')
+            ->and($file)->toContain('PIN: SAMPLE_LOGIN_PIN in apps/server/.env')
+            ->and($file)->toContain('code: see /dev/messages')
+            ->and($file)->not->toContain((string) config('core.sample.login_pin'))
+            ->and($file)->not->toContain('@sample.dorodi.invalid');
     });
 
     it('holds the rest of the set: 20 doctors over 8 specialities, 50 more patients, catalogues, partners, 200 medicines, rule data', function (): void {
@@ -329,8 +341,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
     })->with([
         'PIN missing' => ['login_pin', null],
         'PIN not 6 digits' => ['login_pin', '12345'],
-        'password missing' => ['login_password', ''],
-        'password too short' => ['login_password', 'short'],
+        'PIN too easy to guess' => ['login_pin', '123456'],
+        'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
     it('registers the six parts in tag order in local and testing, and nothing in production', function (): void {

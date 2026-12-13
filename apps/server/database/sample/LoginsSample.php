@@ -10,9 +10,10 @@ use App\Core\Sample\SampleTally;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\Foundation\Support\PinHasher;
+use App\Modules\Foundation\Support\PinPolicy;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -22,15 +23,17 @@ use RuntimeException;
  * (spec/03 section 2).
  *
  * - Every login: is_sample, a phone in the fixed block +88013000000NN (NN = 01 to 14) through the blind index, an
- *   RFC 2606 e-mail <code>@sample.dorodi.invalid, the PIN and the starter-kit password from the environment
- *   (decision 24; stored only as hashes), two-step method `pin` on, one active role row (ADM also holds ML, CR-02).
+ *   RFC 2606 e-mail <code>@sample.dorodi.invalid, the PIN from the environment (decision 24) hashed by the real
+ *   PinHasher (plan-WP-07 decision 41), two-step method `pin` on, one active role row (ADM also holds ML, CR-02).
+ *   No password: nobody signs in with one (plan-WP-07 decision 3).
  *   Nothing is ever sent to these phones (sample mode shows codes on the log screen only, K6; R15 carries the rule
  *   "no SMS, push or e-mail to an is_sample user" to WP-07 and WP-15).
  * - PAT holds the family "Sample family" (FAD adult, DEP a child of 6 with no login); CG is PAT's active caregiver;
  *   DOC, DUT and SUP are approved bookable doctors; DUT and SUP are on an instant GP shift covering the seed day
  *   (Dhaka); PU manages the sample lab.
- * - The logins file storage/app/private/sample/logins.md (git-ignored) lists role, phone, e-mail and the secrets; the
- *   run records its path only.
+ * - The logins file storage/app/private/sample/logins.md (git-ignored) lists role, kind, the full sample phone, the
+ *   page to sign in at and where the PIN and the code are; never the PIN itself (plan-WP-07 R27). The run records
+ *   its path only.
  * - Reset (R8): a login that authored a published rule set (the sample ADM) cannot be deleted; it is kept, locked and
  *   without roles, and the next seed opens it again.
  */
@@ -71,13 +74,13 @@ final class LoginsSample extends SamplePart
 
     protected function write(SampleTally $tally): void
     {
-        [$pin, $password] = $this->secrets();
+        $pin = $this->pin();
         $now = $this->clock->now();
         $today = DhakaTime::date($now);
 
         $users = [];
         foreach (self::LOGINS as $code => $kind) {
-            $users[$code] = $this->login($tally, $code, $kind, $pin, $password);
+            $users[$code] = $this->login($tally, $code, $kind, $pin);
         }
         $this->grant($tally, $users['ADM'], 'ML');
 
@@ -132,7 +135,7 @@ final class LoginsSample extends SamplePart
         $this->grant($tally, $users['PU'], 'PU', $lab);
         $this->ensure($tally, 'partner_users', ['partner_id' => $lab, 'user_id' => $users['PU'], 'revoked_at' => null], ['role' => 'manager']);
 
-        $this->writeLoginsFile($tally, $pin, $password);
+        $this->writeLoginsFile($tally);
     }
 
     protected function remove(SampleTally $tally): void
@@ -166,33 +169,30 @@ final class LoginsSample extends SamplePart
         Storage::disk('local')->delete(self::LOGINS_FILE);
     }
 
-    /** @return array{0: string, 1: string} the PIN and the password, refused when missing or malformed */
-    private function secrets(): array
+    /** The sample PIN, refused when missing or when the PIN rules refuse it (plan-WP-07 decision 10, R27). */
+    private function pin(): string
     {
         $pin = config('core.sample.login_pin');
-        $password = config('core.sample.login_password');
-        $where = 'set it in apps/server/.env (pwsh scripts/setup-local.ps1 generates it)';
+        $where = 'set it in apps/server/.env (pwsh scripts/setup-local.ps1 generates one the PIN rules accept)';
 
-        if (! is_string($pin) || preg_match('/^\d{6}$/', $pin) !== 1) {
+        if (! is_string($pin) || PinPolicy::problem($pin) === PinPolicy::FORMAT) {
             throw new RuntimeException("SAMPLE_LOGIN_PIN is missing or not 6 digits: {$where}.");
         }
-        if (! is_string($password) || strlen($password) < 12) {
-            throw new RuntimeException("SAMPLE_LOGIN_PASSWORD is missing or shorter than 12 characters: {$where}.");
+        if (! PinPolicy::accepts($pin)) {
+            throw new RuntimeException("SAMPLE_LOGIN_PIN is too easy to guess: {$where}.");
         }
 
-        return [$pin, $password];
+        return $pin;
     }
 
-    private function login(SampleTally $tally, string $code, string $kind, string $pin, string $password): string
+    private function login(SampleTally $tally, string $code, string $kind, string $pin): string
     {
         $user = User::query()->where('email', self::email($code))->where('account_kind', $kind)->first();
         $isNew = $user === null;
         $user ??= new User;
         $phone = self::phone($code);
-        $role = DB::table('roles')->where('code', $code)->value('name_en');
 
         $user->forceFill([
-            'name' => 'Sample '.(is_string($role) ? $role : $code),
             'email' => self::email($code),
             'account_kind' => $kind,
             'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $phone),
@@ -204,12 +204,14 @@ final class LoginsSample extends SamplePart
         if ($isNew) {
             $user->forceFill(['phone_enc' => $phone]);
         }
-        // Re-hash only when the env value changed, so a second seed leaves the row as it was.
-        if (! is_string($user->password) || ! Hash::check($password, $user->password)) {
-            $user->forceFill(['password' => Hash::make($password)]);
+        // The PIN hash is keyed by the user id (decision 11), so a new login gets its id first. Re-hash only when the
+        // env value changed, so a second seed leaves the row as it was.
+        if ($isNew) {
+            $user->forceFill(['id' => $user->newUniqueId()]);
         }
-        if (! is_string($user->pin_hash) || ! Hash::check($pin, $user->pin_hash)) {
-            $user->forceFill(['pin_hash' => Hash::make($pin)]);
+        $hasher = app(PinHasher::class);
+        if (! $hasher->check((string) $user->getKey(), $pin, $user->pin_hash)) {
+            $user->forceFill(['pin_hash' => $hasher->make((string) $user->getKey(), $pin)]);
         }
         $user->save();
         if ($isNew) {
@@ -233,21 +235,32 @@ final class LoginsSample extends SamplePart
         ], ['granted_by' => SystemActor::ID]);
     }
 
-    private function writeLoginsFile(SampleTally $tally, string $pin, string $password): void
+    /** Where each kind signs in (plan-WP-07 decision 24): HW and PU use the admin panel (lite layout after sign-in). */
+    public static function signInUrl(string $kind): string
+    {
+        return match ($kind) {
+            'patient' => '/app/sign-in',
+            'doctor' => '/console/sign-in',
+            default => '/admin/sign-in',
+        };
+    }
+
+    private function writeLoginsFile(SampleTally $tally): void
     {
         $lines = [
             '# Dorodi sample logins (local and testing only)',
             '',
             'Written by `php artisan sample:seed`. Git-ignored: never copy it into git, a chat or a document.',
-            'Every login uses the same PIN and password from apps/server/.env (SAMPLE_LOGIN_PIN, SAMPLE_LOGIN_PASSWORD).',
-            'The phones are a fixed sample block: nothing is ever sent to them; sign-in codes show on the log screen.',
+            'Sign in with the phone below, then the 6-digit code, then the PIN.',
+            'PIN: SAMPLE_LOGIN_PIN in apps/server/.env (the same for every login).',
+            'code: see /dev/messages (the phones are a fixed sample block: nothing is ever sent to them).',
             '',
-            '| Role | Kind | Phone | Email | PIN | Password |',
-            '|---|---|---|---|---|---|',
+            '| Role | Kind | Phone | Sign in at | Second step |',
+            '|---|---|---|---|---|',
         ];
         foreach (self::LOGINS as $code => $kind) {
             $extra = $code === 'ADM' ? ' (also ML)' : '';
-            $lines[] = sprintf('| %s | %s%s | %s | %s | %s | %s |', $code, $kind, $extra, self::phone($code), self::email($code), $pin, $password);
+            $lines[] = sprintf('| %s | %s%s | %s | %s | PIN |', $code, $kind, $extra, self::phone($code), self::signInUrl($kind));
         }
         $lines[] = '';
         $lines[] = 'DEP (dependant) has no login: the child "'.self::DEPENDANT.'" in "'.self::FAMILY.'", managed by PAT and FAD.';

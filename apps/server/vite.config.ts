@@ -142,22 +142,6 @@ export default defineConfig({
             // the native tags cannot carry the Figma look.
             'jsx-a11y/prefer-tag-over-role': 'off',
         },
-        overrides: [
-            {
-                // Starter sign-in pages and two-factor parts: WP-07 replaces them (plan-WP-06,
-                // "Not touched"). The QR code is server-made SVG from Fortify.
-                files: [
-                    'resources/js/pages/auth/**',
-                    'resources/js/components/passkey-register.tsx',
-                    'resources/js/components/two-factor-setup-modal.tsx',
-                ],
-                rules: {
-                    'jsx-a11y/no-autofocus': 'off',
-                    'jsx-a11y/tabindex-no-positive': 'off',
-                    'react/no-danger': 'off',
-                },
-            },
-        ],
         options: {
             denyWarnings: true,
             typeAware: true,

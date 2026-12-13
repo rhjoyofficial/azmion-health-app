@@ -26,7 +26,7 @@ final class UserTwoFactor extends Model
 
     protected $guarded = [];
 
-    protected $hidden = ['secret_enc', 'recovery_codes_enc'];
+    protected $hidden = ['secret_enc', 'recovery_codes_enc', 'pending_secret_enc'];
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -34,6 +34,10 @@ final class UserTwoFactor extends Model
         return [
             'secret_enc' => 'encrypted',
             'recovery_codes_enc' => 'encrypted',
+            'pending_secret_enc' => 'encrypted',
+            'totp_last_step' => 'integer',
+            'confirmed_at' => 'immutable_datetime',
+            'enrol_until' => 'immutable_datetime',
             'enabled' => 'boolean',
             'disabled_at' => 'immutable_datetime',
             'last_used_at' => 'immutable_datetime',

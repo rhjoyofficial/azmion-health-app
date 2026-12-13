@@ -5,7 +5,8 @@ declare(strict_types=1);
 /*
  * The setting definitions: the one source of truth (plan-WP-05 decision 17). SettingDefinitionSeeder reads only this
  * file; SettingCatalogueTest compares every row with spec/08 section 2 through tests/Schema/spec08-settings.json.
- * 196 spec rows = 210 definitions: the row `rate_limits.<limiter>` is its 14 limiters, plus lang.number_grouping (J1).
+ * 196 spec rows = 213 definitions: the row `rate_limits.<limiter>` is its 14 limiters, plus lang.number_grouping (J1)
+ * and the three WP-07 rows below.
  *
  * Per row: key; spec_row (the spec/08 key, null only for a named departure); type; default (a SAMPLE, spec/08
  * status); min / max / allowed (as SettingType reads them); scopes (scope_types); who (edit permission key: ADM ->
@@ -18,6 +19,13 @@ declare(strict_types=1);
  * rate_limits.* keys; the wider step-up list (R10, widened again by verifier round 1 to every money and role
  * setting of spec/08 section 0, the swept list in SettingCatalogueTest); allowed lists for accounts.profile_required_fields (ASSUMPTION)
  * and ai.adapter.* (the three ai_vendors keys). Rules a definition cannot hold are checks in Core/Settings/Checks.
+ *
+ * Named departures of plan-WP-07 (owner decisions, by CR; spec_row null, class none, not sensitive):
+ * - NEW auth.ticket_minutes (30, 10 to 120) and auth.ticket_max_minutes (60, 15 to 240): the life of a sign-up, phone
+ *   change or gate-step ticket, renewed on each completed step up to the cap (R13).
+ * - NEW retention.auth_events.days (90, 30 to 3650): how long auth_events and spent auth_tickets are kept (R26).
+ * - rate_limits.otp_send per_ip default [60, 60] instead of spec/08's [10, 60] (O2): Bangladesh mobile carrier NAT puts
+ *   many users behind one address; the per-phone and per-device keys stay the main guard.
  */
 
 return [
@@ -649,6 +657,22 @@ return [
         'description' => 'Hours after a PIN reset before sensitive actions are allowed.',
     ],
     [
+        'key' => 'auth.ticket_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 10, 'max' => 120, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes a sign-up, number change or sign-in gate step stays open; each finished step renews it up to the cap (plan-WP-07 R13).',
+    ],
+    [
+        'key' => 'auth.ticket_max_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 60,
+        'min' => 15, 'max' => 240, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Longest a sign-up, number change or sign-in gate flow may take, in minutes from its start (plan-WP-07 R13).',
+    ],
+    [
         'key' => 'sessions.staff_idle_minutes', 'spec_row' => 'sessions.staff_idle_minutes', 'type' => 'int',
         'default' => 30,
         'min' => 5, 'max' => 480, 'allowed' => null,
@@ -730,7 +754,7 @@ return [
     ],
     [
         'key' => 'rate_limits.otp_send', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
-        'default' => ['per_device' => [10, 60], 'per_ip' => [10, 60], 'per_phone' => [5, 60]],
+        'default' => ['per_device' => [10, 60], 'per_ip' => [60, 60], 'per_phone' => [5, 60]], // per_ip: plan-WP-07 O2
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
@@ -1437,6 +1461,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Years the record access log is kept.',
+    ],
+    [
+        'key' => 'retention.auth_events.days', 'spec_row' => null, 'type' => 'int',
+        'default' => 90,
+        'min' => 30, 'max' => 3650, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days sign-in security events and spent sign-in tickets are kept (plan-WP-07 R26).',
     ],
     [
         'key' => 'retention.finance.years', 'spec_row' => 'retention.finance.years', 'type' => 'int',
