@@ -134,6 +134,21 @@ Test first: failing tests a76d518 (PHP 8 failed; JS unit 6 failed; the notice br
 
 Full gate on 77700a3: `ALL CHECKS PASSED`, EXIT=0; fmt 248 files, lint, types, JS unit 38 files / 409 tests, JS browser 6 files / 93 tests, build, Pint 581 files, Larastan `[OK] No errors`, PHP `2248 passed (23011 assertions)`; `git status --short` empty after the gate. Page weight 613,994 bytes (JS 329,763 gzip, CSS 20,591), under 680,000. Evidence refreshed with `KIT_RECORD_EVIDENCE=1`.
 
+## Round 4 (14 Dec, head cd9a2b6): VERIFIED with 3 LOW and a contrast note, fixed before the PR
+
+Test first: failing tests 1922780 (JS unit 5 failed: appearance 3, control boundaries 2; guard 2; PHP 4 failed), a test-only lint fix 265f19a, then the fix 6b5e409 (departure 31), which touches no test file (`git diff --cached --name-only | grep -iE "test|browser-|fixture"` printed nothing).
+
+| Finding | Fix (6b5e409) | Proof (pasted) |
+|---|---|---|
+| LOW 1, Light written over a Night cookie | `initializeTheme()` with empty storage keeps the allow-listed cookie and copies it into storage; Light only when neither holds a choice | `use-appearance.test.ts` 6 passed (dark and system cookies kept and copied, Night painted at once, `purple` ignored, nothing gives Light, stored choice kept); the server side `SharedPropsTest > lets ... the theme cookies win` already proves `prefs.theme` = dark from the cookie |
+| Contrast note, switch off track 2.58:1 | `surface-control-off` Light ink/500, Night ink/300; new `border-control` (Light ink/500, Night night/300) on checkbox, radio, field and OTP outlines and the starter `--input`; `border-hover` Light ink/700, Night ink/100 | `tokens.test.ts > kit control boundaries (app.css) meet 3:1` Light and Night passed (two boundaries on page, card and raised); `brand-alt-light.png` read back (field and checkbox outlines visible) |
+| LOW 3, look-alike Referer | Same-site only when the URL begins with this exact origin plus "/" or "?", with no backslash or control character | `refuses a Referer that only looks like this site` 6 cases (`evil.example\@host`, userinfo, this host as userinfo, `\x01`, backslash in the path, other scheme); round 3 cases still pass |
+| LOW 4, guard bypasses | Palette names from `tailwindcss/theme.css` and tokens.css; shorthand, bracket values (hex, 146 named colours, colour functions), arbitrary properties, `var()` fallbacks, shadow and inset-ring utilities, inline styles, SVG paint; scope = app.tsx, the kit, pages and layouts that use it, and every import; runtime-built classes documented as a limit. 14 findings fixed: `user-info` avatar, `sheet` overlay (new `surface-scrim`), `ui/button` destructive text, `app-logo`, `nav-footer`, `auth-simple-layout`, Inertia progress colour | `raw colours` 4 passed (palette names include mauve and taupe; scanned files include `components/ui/sheet.tsx` and `components/user-info.tsx` and no harness file; 27 raw forms caught, 11 token forms pass; `findings()` = `[]`) |
+
+Full gate on 6b5e409: `ALL CHECKS PASSED`, EXIT=0; fmt 249 files, lint, types, JS unit 39 files / 418 tests, JS browser 6 files / 93 tests, build, Pint 581 files, Larastan `[OK] No errors`, PHP `2254 passed (23035 assertions)`; `git status --short` empty after the gate. Page weight 614,426 bytes (JS 329,776 gzip, CSS 21,010), under 680,000. Evidence refreshed with `KIT_RECORD_EVIDENCE=1` (brand shots changed: control outlines).
+
+Not changed: `components/app-header.tsx` (a starter header no page or layout of this build imports, so outside the guard's scope) still holds raw classes; it goes when the work-area layouts replace the starter shell.
+
 ## Problems found and fixed during the build
 
 1. The plan reviewer's R1 to R24 folded in before code (gallery out of the production build, no false green from check.ps1 in a worktree, R6 list errors, R15 error pages, accessibility as failing commands, and more).
