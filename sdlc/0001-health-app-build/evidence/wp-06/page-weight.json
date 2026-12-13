@@ -3,13 +3,13 @@
     "locale": "bn",
     "js": {
         "files": 65,
-        "raw": 1031692,
-        "gzip": 329351
+        "raw": 1033592,
+        "gzip": 329763
     },
     "css": {
         "files": 1,
-        "raw": 122281,
-        "gzip": 20294
+        "raw": 124504,
+        "gzip": 20591
     },
     "fonts": {
         "files": 6,
@@ -25,8 +25,8 @@
         ]
     },
     "total": {
-        "raw": 1417613,
-        "transfer": 613285
+        "raw": 1421736,
+        "transfer": 613994
     },
     "note": "Production gallery build. JS and CSS gzip -9, fonts are woff2 as served. The server HTML is not counted.",
     "budget": 680000

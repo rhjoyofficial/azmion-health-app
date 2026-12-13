@@ -117,6 +117,23 @@ Test first: failing tests 4cf72ac (PHP 11 failed; JS unit 13 failed; browser 6 f
 
 Full gate on 3ff7947 (`scripts/check.ps1`, DB `dorodi_test_wp06`): `ALL CHECKS PASSED`, EXIT=0; fmt 246 files, lint clean, types clean, JS unit 37 files / 399 tests, JS browser 5 files / 85 tests, production build, Pint 581 files, Larastan `[OK] No errors`, PHP `2235 passed (22977 assertions)`. Page weight 613,285 bytes over the wire (JS 329,351 gzip, CSS and fonts unchanged), under the 680,000 ceiling (+824 bytes: the 422 page words, the fallback notice, the loader retry).
 
+## Verifier round 3 (14 Dec, head f64333e): NOT VERIFIED on one MEDIUM, fixed
+
+Test first: failing tests a76d518 (PHP 8 failed; JS unit 6 failed; the notice browser test failed to import `WordsFailedNotice`). Test-only commits before each fix: 6ccadd4 (round 1 and 2 redirect tests now expect kept parts as sent, not re-encoded), d46c74b (the round 1 banner test pinned fixed ink on a fixed tint; now it requires theme tokens, failing on the old banner), 1d670dd (a bare-path Referer stays on the site, a backslash host is refused). Fix commits 2f43a6b (departure 30), 4947859 (app.css format), 77700a3 (bare-path Referer on this host, found by `TranslationsTest` in the gate); none touches a test file (`git diff --cached --name-only` read before each).
+
+| Finding | Fix | Proof (pasted) |
+|---|---|---|
+| MEDIUM, notice 1.09:1 in Night | `WordsFailedNotice`: `bg-surface-warning-subtle`, `border-border-warning`, `text-text-primary` | `kit-root-notice.browser.test.tsx` 4 passed (Light/Night x bn/en, axe contrast on) |
+| Owner: raw-colour guard | `no-raw-colours.test.ts` (palette steps on every colour property and variant, white/black, arbitrary hex, palette variables; empty exception list); about 80 raw uses in 20 kit files moved to tokens; new tokens in `app.css` with Light and Night values (departure 30) | `raw colours` 3 passed (glob not empty, rule catches 8 raw and passes 4 token forms, `findings()` = `[]`); browser suite 93 passed with Night axe over the whole gallery; `brand-alt-night.png` read back |
+| LOW 1, Referer trusted | Inertia goes back only to a same-origin Referer (scheme, host, port) or a bare path; else the cleaned URL | `never sends an Inertia visit to a previous URL on another site` 5 cases (other host, other port, `//evil.example`, `javascript:`, `/\evil.example`), `still sends ... same-site previous URL`, `reads a bare-path previous URL` |
+| LOW 2, dotted names renamed | Cleaned URL built from the raw `QUERY_STRING`; `filter[]` matched to PHP's numbered key | `keeps every untouched query part exactly as sent` 6 cases (`utm.source=fb`, `q=a%20b+c`, order and repeats, encoded brackets, `sort[]`, only bad parts) |
+| LOW 3, 422 page tests | (tests only) | `error.test.tsx` 10 passed (422 in bn/en, axe), gallery browser axe `error page 422` in four combinations |
+| LOW 4, exact fallback | (test only; behaviour was right) | `ignores a locale cookie outside the allow-list`: toast is the Bangla 419 message, `app()->getLocale()` = `bn` |
+| LOW 5, blank name | name and email trimmed; blank counts as missing | `user-info.test.tsx` 7 passed (`""`, `"   "`, both blank gives the placeholder) |
+| LOW 6, retry from cache | Retry fetches each file's built URL with `?retry=<time>` and `cache: 'no-store'` (URLs from a `?url` glob); the notice stays | `messages.test.ts` 6 passed (`/build/assets/en-abc123.json?retry=...`, still uncached after a failed fetch) |
+
+Full gate on 77700a3: `ALL CHECKS PASSED`, EXIT=0; fmt 248 files, lint, types, JS unit 38 files / 409 tests, JS browser 6 files / 93 tests, build, Pint 581 files, Larastan `[OK] No errors`, PHP `2248 passed (23011 assertions)`; `git status --short` empty after the gate. Page weight 613,994 bytes (JS 329,763 gzip, CSS 20,591), under 680,000. Evidence refreshed with `KIT_RECORD_EVIDENCE=1`.
+
 ## Problems found and fixed during the build
 
 1. The plan reviewer's R1 to R24 folded in before code (gallery out of the production build, no false green from check.ps1 in a worktree, R6 list errors, R15 error pages, accessibility as failing commands, and more).
