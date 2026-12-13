@@ -9,6 +9,8 @@ use App\Core\Settings\UnknownSetting;
 use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * The shared Inertia props as an allow-list (plan-WP-06 decision 33, R2, R9): nothing personal
@@ -77,6 +79,11 @@ final class SharedUiProps
         try {
             return app(SampleMode::class)->isOn();
         } catch (UnknownSetting) {
+            return true;
+        } catch (Throwable) {
+            // Unreadable settings (database gone): the safe answer is the ribbon on.
+            Log::warning('ui: the settings could not be read (system.sample_mode), ribbon shown');
+
             return true;
         }
     }

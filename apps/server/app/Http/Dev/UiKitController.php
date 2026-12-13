@@ -82,7 +82,7 @@ final class UiKitController
             ->defaultSort('key');
 
         if ($prefs->lowData()) {
-            $list->defaultLimit($prefs->lowDataPageSize());
+            $list = $list->defaultLimit($prefs->lowDataPageSize());
         }
 
         return $list

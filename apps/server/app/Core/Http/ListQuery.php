@@ -65,7 +65,6 @@ final class ListQuery
         return $copy;
     }
 
-    /** Order used when the client sends no ?sort ("-" = newest first). Need not be client-sortable. */
     /**
      * The page size when the URL has no ?limit, for example `low_data.page_size` when the user
      * chose low data (plan-WP-06 R6 e). Still capped at core.pagination.max_size.
@@ -76,11 +75,13 @@ final class ListQuery
             throw new InvalidArgumentException('A default page size must be at least 1.');
         }
 
-        $this->defaultLimit = $limit;
+        $copy = clone $this;
+        $copy->defaultLimit = $limit;
 
-        return $this;
+        return $copy;
     }
 
+    /** Order used when the client sends no ?sort ("-" = newest first). Need not be client-sortable. */
     public function defaultSort(string $sort): self
     {
         $copy = clone $this;

@@ -1,16 +1,36 @@
 // Translation runtime (plan-WP-06 decisions 14, 15, 19, R18): t(key, values) with {placeholder}
 // replacement and English plurals (key.one / key.other by `count`; Bangla always .other).
-// Numbers passed as values follow the digits and grouping settings; digits written in the text
-// itself ("999") are never touched. A missing key shows the key and logs an error in development.
+// Number values follow the digit setting and only `count` is grouped (numberText); digits written
+// in the text itself ("999") are never touched. A missing key shows the key and logs an error in development.
 import { createContext, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
 import type { Digits, Grouping } from './format';
-import { formatNumber } from './format';
+import { applyDigits, formatNumber } from './format';
 
 export type Locale = 'bn' | 'en';
 export type Messages = Record<string, string>;
 export type TranslationValues = Record<string, string | number>;
 export type Translate = (key: string, values?: TranslationValues) => string;
+
+/**
+ * A number value in a message (R18, verifier round 1 LOW 6). Only `count` is a quantity: it is
+ * grouped (1,25,000). Any other number (a year, a version) keeps its digits as written. Both follow
+ * the digit setting, and a number that cannot be grouped (a fraction, NaN, beyond 2^53) is written
+ * as it is instead of throwing. Money and other quantities: format them first (useFormat) and
+ * pass the text.
+ */
+function numberText(
+    name: string,
+    value: number,
+    digits: Digits,
+    grouping: Grouping,
+): string {
+    if (name === 'count' && Number.isSafeInteger(value)) {
+        return formatNumber(value, { digits, grouping });
+    }
+
+    return applyDigits(String(value), digits);
+}
 
 export function createTranslator(
     locale: Locale,
@@ -43,7 +63,7 @@ export function createTranslator(
             }
 
             return typeof value === 'number'
-                ? formatNumber(value, { digits, grouping })
+                ? numberText(name, value, digits, grouping)
                 : value;
         });
     };

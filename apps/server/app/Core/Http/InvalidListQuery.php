@@ -7,11 +7,13 @@ namespace App\Core\Http;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use RuntimeException;
 
 /**
  * A list request asked for something the endpoint does not offer: an unknown filter or sort,
- * a bad limit, page or cursor. Laravel calls render(), so the client gets a 422 problem (spec/05 1.4, 1.5).
+ * a bad limit, page or cursor. Laravel calls render(): an API or JSON client gets a 422 problem
+ * (spec/05 1.4, 1.5); a web page gets its list error (render() below).
  */
 final class InvalidListQuery extends RuntimeException
 {
@@ -37,12 +39,19 @@ final class InvalidListQuery extends RuntimeException
     /**
      * An Inertia visit (a web table changing sort or filters) goes back with one translated error in
      * `errors.list`, so the table shows its error block instead of Inertia's "invalid response"
-     * modal (plan-WP-06 R6). API and plain requests keep the 422 problem.
+     * modal (plan-WP-06 R6). API and JSON requests keep the 422 problem.
      */
     public function render(Request $request): JsonResponse|RedirectResponse
     {
-        if ($request->hasHeader('X-Inertia') && ! $request->expectsJson()) {
-            return back()->withErrors(['list' => __('common.errors.list_invalid')]);
+        if (! $request->is('api/*') && ! $request->expectsJson()) {
+            if ($request->hasHeader('X-Inertia')) {
+                return back()->withErrors(['list' => __('common.errors.list_invalid')]);
+            }
+
+            // A plain browser visit (a typed or bookmarked URL): the same list without the bad
+            // parts, with the list error, never raw problem+json (verifier round 1, LOW 8).
+            return redirect()->to($this->withoutBadParts($request))
+                ->withErrors(['list' => __('common.errors.list_invalid')]);
         }
 
         return ProblemDetails::response(
@@ -53,5 +62,20 @@ final class InvalidListQuery extends RuntimeException
             'Use only the filters, sort fields and sizes this list allows.',
             ['errors' => $this->errors],
         );
+    }
+
+    /** The request URL minus every query part an error names ("sort", "filter.status", "limit" ...). */
+    private function withoutBadParts(Request $request): string
+    {
+        $query = $request->query();
+
+        foreach (array_keys($this->errors) as $field) {
+            Arr::forget($query, $field);
+        }
+        if (isset($query['filter']) && $query['filter'] === []) {
+            unset($query['filter']);
+        }
+
+        return $query === [] ? $request->url() : $request->url().'?'.Arr::query($query);
     }
 }

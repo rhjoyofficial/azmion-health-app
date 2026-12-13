@@ -69,7 +69,11 @@ function wholeDigits(
         throw new RangeError('Money is never negative.');
     }
 
-    return { negative, digits: text.replace(/^-/, '') };
+    // A digit string is read as the number it writes: "007" is 7 (verifier round 1, LOW 9).
+    return {
+        negative,
+        digits: text.replace(/^-/, '').replace(/^0+(?=\d)/, ''),
+    };
 }
 
 /** "12,34,567", "-1,250", "৪২". */

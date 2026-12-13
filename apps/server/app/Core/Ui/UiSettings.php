@@ -8,6 +8,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Settings\UnknownSetting;
 use Closure;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * Reads a setting for the UI with a built-in default (plan-WP-06 decision 9, R13). The definitions
@@ -32,6 +33,12 @@ final class UiSettings
             $value = $this->settings->get($key);
         } catch (UnknownSetting) {
             Log::debug("ui: no setting definition for {$key}, built-in default used");
+
+            return $default;
+        } catch (Throwable) {
+            // The database is gone or broken (for example while an error page renders): the page
+            // still shows with the design defaults (verifier round 1, LOW 4). Key only, no value.
+            Log::warning("ui: the settings could not be read ({$key}), built-in default used");
 
             return $default;
         }
