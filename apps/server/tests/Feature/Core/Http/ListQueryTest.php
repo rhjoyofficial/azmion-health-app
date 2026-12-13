@@ -237,7 +237,7 @@ it('sends a plain browser visit back to the list without the bad sort, keeping t
     kitWebList();
 
     $this->get('/_kit/web-items?sort=foo&filter[status]=open&lang=bn')
-        ->assertRedirect('/_kit/web-items?'.http_build_query(['filter' => ['status' => 'open'], 'lang' => 'bn']))
+        ->assertRedirect('/_kit/web-items?filter[status]=open&lang=bn')
         ->assertSessionHasErrors(['list' => __('common.errors.list_invalid')]);
 });
 
@@ -245,7 +245,7 @@ it('drops only the unknown filter of a plain browser visit', function (): void {
     kitWebList();
 
     $this->get('/_kit/web-items?filter[nope]=x&filter[status]=open&sort=rank')
-        ->assertRedirect('/_kit/web-items?'.http_build_query(['filter' => ['status' => 'open'], 'sort' => 'rank']))
+        ->assertRedirect('/_kit/web-items?filter[status]=open&sort=rank')
         ->assertSessionHasErrors('list');
 });
 
@@ -268,7 +268,7 @@ it('drops a dotted filter name of a plain browser visit', function (string $quer
         ->assertSessionHasErrors('list');
 })->with([
     'dotted name alone' => ['filter[a.b]=1', '/_kit/web-items'],
-    'dotted name beside a good filter' => ['filter[a.b]=1&filter[status]=open', '/_kit/web-items?'.http_build_query(['filter' => ['status' => 'open']])],
+    'dotted name beside a good filter' => ['filter[a.b]=1&filter[status]=open', '/_kit/web-items?filter[status]=open'],
     'nested arrays under an unknown name' => ['filter[a][b][c]=1&sort=rank', '/_kit/web-items?sort=rank'],
     'an array as the value of a known filter' => ['filter[status][]=open&filter[status][]=closed', '/_kit/web-items'],
     'a nested array as the value' => ['filter[status][x][y]=1', '/_kit/web-items'],
