@@ -33,6 +33,8 @@ return [
             'audit_logs' => 'occurred_at',
             'access_logs' => 'occurred_at',
             'notifications' => 'created_at',
+            'call_quality_stats' => 'minute',
+            'message_logs' => 'created_at',
         ],
     ],
 
