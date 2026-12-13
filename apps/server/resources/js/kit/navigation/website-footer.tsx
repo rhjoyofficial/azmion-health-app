@@ -1,0 +1,82 @@
+// Website / Footer 55:1594: dark in both themes (night/900), brand and tagline, the emergency call
+// (BR-10: help first, "999" in Latin digits), four link columns, copyright, photo note, language.
+import { Link } from '@inertiajs/react';
+import { Siren } from 'lucide-react';
+import { useState } from 'react';
+import { useI18n } from '@/kit/i18n/i18n';
+import { Icon } from '@/kit/icons/icon';
+import { BrandLogo } from './brand-logo';
+import { LanguageToggle } from './preferences';
+import type { TopLink } from './top-bars';
+
+export type FooterColumn = { titleKey: string; links: readonly TopLink[] };
+
+export function WebsiteFooter({
+    columns,
+    year,
+}: {
+    columns: readonly FooterColumn[];
+    year?: number;
+}) {
+    const { t } = useI18n();
+    // Read once per mount: the year cannot change during a page view that matters.
+    const [thisYear] = useState(() => new Date().getFullYear());
+
+    return (
+        <footer className="bg-night-900 text-white">
+            <div className="mx-auto flex max-w-[90rem] flex-col gap-10 px-30 pt-14 pb-8 max-xl:px-6 max-md:px-4">
+                <div className="flex flex-wrap gap-x-16 gap-y-10">
+                    <div className="flex max-w-64 flex-col gap-4">
+                        <BrandLogo tone="light" />
+                        <p className="text-caption-regular text-ink-300">
+                            {t('nav.footer.tagline')}
+                        </p>
+                        <a
+                            href="tel:999"
+                            className="inline-flex min-h-touch w-fit items-center gap-2 rounded-full bg-danger-600 px-4 text-label text-white hover:bg-danger-700"
+                        >
+                            <Icon icon={Siren} size="sm" />
+                            {t('nav.footer.emergency')}
+                        </a>
+                    </div>
+                    <nav
+                        aria-label={t('nav.footer.label')}
+                        className="grid flex-1 grid-cols-4 gap-8 max-lg:grid-cols-2"
+                    >
+                        {columns.map((column) => (
+                            <div
+                                key={column.titleKey}
+                                className="flex flex-col gap-3"
+                            >
+                                <h2 className="text-label text-ink-300">
+                                    {t(column.titleKey)}
+                                </h2>
+                                <ul className="flex flex-col">
+                                    {column.links.map((link) => (
+                                        <li key={link.href}>
+                                            <Link
+                                                href={link.href}
+                                                className="inline-flex min-h-touch items-center text-body text-white underline-offset-4 hover:underline md:min-h-8"
+                                            >
+                                                {t(link.labelKey)}
+                                            </Link>
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        ))}
+                    </nav>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-night-700 pt-6 text-small text-ink-300">
+                    <p>
+                        {t('nav.footer.copyright', {
+                            year: String(year ?? thisYear),
+                        })}
+                    </p>
+                    <p>{t('nav.footer.photos')}</p>
+                    <LanguageToggle variant="inline" tone="light" />
+                </div>
+            </div>
+        </footer>
+    );
+}
