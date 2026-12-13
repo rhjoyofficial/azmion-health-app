@@ -244,6 +244,7 @@ describe('AA overrides (owner decision 13 Dec)', () => {
         expect(overrides.color).toEqual({
             'ink/500': '#636D82',
             'danger/400': '#E5484D',
+            'warning/700': '#A64C08',
         });
         expect(overrides.theme).toEqual({
             'border/danger': { Night: 'danger/400' },
@@ -253,10 +254,13 @@ describe('AA overrides (owner decision 13 Dec)', () => {
     it('still differ from the Figma export (delete an entry once Figma carries it)', () => {
         expect(tokens.color['ink/500']).not.toBe(overrides.color['ink/500']);
         expect(tokens.color['danger/400']).toBeUndefined();
+        expect(tokens.color['warning/700']).not.toBe(
+            overrides.color['warning/700'],
+        );
         expect(tokens.theme['border/danger'].Night).not.toBe('danger/400');
     });
 
-    it('fix the two pairs that failed in Figma', () => {
+    it('fix the pairs that failed in Figma', () => {
         expect(
             contrastRatio(
                 resolved('text/muted', 'Light'),
@@ -269,6 +273,14 @@ describe('AA overrides (owner decision 13 Dec)', () => {
                 resolved('surface/raised', 'Night'),
             ),
         ).toBeGreaterThanOrEqual(3);
+        // Banner "sandbox" (Figma 53:1282): warning/700 title on warning/100, found by axe in the
+        // browser (pnpm test:browser), 4.08:1 with the Figma value.
+        expect(
+            contrastRatio(
+                builtColor['warning/700']!,
+                builtColor['warning/100']!,
+            ),
+        ).toBeGreaterThanOrEqual(4.5);
     });
 });
 
