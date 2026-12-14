@@ -135,7 +135,8 @@ final class FoundationServiceProvider extends ServiceProvider
         $router->aliasMiddleware('auth-page', NoStore::class);
 
         Event::listen(function (TokenAuthenticated $event): void {
-            $used = $event->token->getAttribute('last_used_at');
+            // A never-used token is measured from its creation (finding 5); neither readable leaves null (refused).
+            $used = $event->token->getAttribute('last_used_at') ?? $event->token->getAttribute('created_at');
             $this->app->make('request')->attributes->set(EnsureTokenFresh::PREVIOUS_USE, $used instanceof CarbonInterface ? $used->getTimestamp() : null);
         });
     }

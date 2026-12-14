@@ -9,6 +9,7 @@ use App\Core\Http\ProblemDetails;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -22,8 +23,10 @@ use Symfony\Component\HttpFoundation\Response;
  * - its device session must exist, not revoked and not ended (every revoke path kills the token at once): 401
  *   `token_revoked`;
  * - the user must be active: 423 `account_locked`;
- * - not idle longer than `sessions.mobile_idle_days.<app>` since its last use: 401 `token_expired` (the token is
- *   deleted). The longest life is the token's `expires_at` (`sessions.mobile_max_days`), which Sanctum refuses itself.
+ * - not idle longer than `sessions.mobile_idle_days.<app>` since its last use, or since its creation when never used:
+ *   401 `token_expired` (the token is deleted). No readable time, or no `expires_at`, is refused the same way (fails
+ *   closed, security review finding 5). The longest life is the token's `expires_at` (`sessions.mobile_max_days`),
+ *   which Sanctum refuses itself.
  * The last use is read as it was BEFORE this request (FoundationServiceProvider records it when Sanctum
  * authenticates the token, before Sanctum writes the new time).
  */
@@ -60,7 +63,10 @@ final class EnsureTokenFresh
         $app = $token->can('app:doctor') ? 'doctor' : 'patient';
         $days = $this->settings->json('sessions.mobile_idle_days')[$app] ?? 1;
         $previous = $request->attributes->get(self::PREVIOUS_USE);
-        if (is_int($previous) && $this->clock->now()->getTimestamp() - $previous >= (is_int($days) ? max(1, $days) : 1) * 86400) {
+        $expires = $token->getAttribute('expires_at');
+        // Fails closed (finding 5): no readable last use (or creation) time, or no expiry at all, is refused.
+        if (! is_int($previous) || ! $expires instanceof CarbonInterface
+            || $this->clock->now()->getTimestamp() - $previous >= (is_int($days) ? max(1, $days) : 1) * 86400) {
             $token->delete();
 
             return self::problem($request, 401, 'token_expired');
