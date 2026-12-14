@@ -17,11 +17,19 @@ export const pageWeightBuildDir = join(
     'node_modules/.cache/dorodi-page-weight',
 );
 
-/** Screenshots and the page-weight record land with the WP-06 proof. */
-export const evidenceDir = resolve(
+/** Screenshots and the page-weight record land with the proof of their work package. */
+const evidenceRoot = resolve(
     serverRoot,
-    '../../sdlc/0001-health-app-build/evidence/wp-06',
+    '../../sdlc/0001-health-app-build/evidence',
 );
+
+/** The WP-06 proof folder (the default of `writeEvidence`). */
+export const evidenceDir = join(evidenceRoot, 'wp-06');
+
+/** The work packages whose browser tests write evidence (WP-07: the sign-in screenshot rounds). */
+const EVIDENCE_FOLDERS = ['wp-06', 'wp-07'] as const;
+
+type EvidenceFolder = (typeof EVIDENCE_FOLDERS)[number];
 
 /**
  * A normal run (the gate, CI) writes its shots and records here, outside git, so it never
@@ -35,7 +43,8 @@ export const scratchEvidenceDir = join(
 
 const recording = process.env.KIT_RECORD_EVIDENCE === '1';
 
-const EVIDENCE_NAME = /^[a-z0-9][a-z0-9-]*\.(png|json)$/;
+// Upper case for the Figma frame codes of WP-07 (WB-14-1440-bn.png).
+const EVIDENCE_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*\.(png|json)$/;
 const FONT_NAME = /^[a-z0-9-]+\.woff2$/;
 
 type ManifestChunk = {
@@ -64,21 +73,36 @@ function weigh(paths: string[], gzip: boolean): Weight {
     );
 }
 
-/** Saves a screenshot (base64 PNG from `page.screenshot`) or a JSON record as evidence. */
+/**
+ * Saves a screenshot (base64 PNG from `page.screenshot`) or a JSON record as evidence, in the
+ * folder of its work package (WP-06 unless named; a scratch run keeps WP-06 at the top).
+ */
 const writeEvidence: BrowserCommand<
-    [name: string, content: string, encoding: 'base64' | 'utf8']
-> = (_context, name, content, encoding) => {
+    [
+        name: string,
+        content: string,
+        encoding: 'base64' | 'utf8',
+        folder?: EvidenceFolder,
+    ]
+> = (_context, name, content, encoding, folder = 'wp-06') => {
     if (!EVIDENCE_NAME.test(name)) {
         throw new Error(`Refused evidence file name: ${name}`);
     }
 
-    const dir = recording ? evidenceDir : scratchEvidenceDir;
+    if (!EVIDENCE_FOLDERS.includes(folder)) {
+        throw new Error(`Refused evidence folder: ${String(folder)}`);
+    }
+
+    const sub = folder === 'wp-06' ? '' : folder;
+    const dir = recording
+        ? join(evidenceRoot, folder)
+        : join(scratchEvidenceDir, sub);
     mkdirSync(dir, { recursive: true });
     writeFileSync(join(dir, name), Buffer.from(content, encoding));
 
     return recording
-        ? `sdlc/0001-health-app-build/evidence/wp-06/${name}`
-        : `node_modules/.cache/dorodi-evidence/${name}`;
+        ? `sdlc/0001-health-app-build/evidence/${folder}/${name}`
+        : `node_modules/.cache/dorodi-evidence/${sub === '' ? '' : `${sub}/`}${name}`;
 };
 
 /**
