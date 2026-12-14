@@ -193,7 +193,8 @@ final class FlowsFixtures
     public static function bareToken(User $user, array $abilities): string
     {
         $device = DeviceSession::factory()->create(['user_id' => $user->id]);
-        $token = $user->createToken('test', $abilities);
+        // A real token always has an expiry (EnsureTokenFresh refuses one without, security finding 5).
+        $token = $user->createToken('test', $abilities, CarbonImmutable::now()->addDays(30));
         $token->accessToken->forceFill(['device_session_id' => $device->getKey()])->save();
 
         return $token->plainTextToken;
