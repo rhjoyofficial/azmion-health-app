@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Support;
 
 use App\Core\Http\ProblemDetails;
+use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -21,7 +22,8 @@ use Symfony\Component\HttpFoundation\Response;
  * headers (`Retry-After`). On an Inertia page it goes back (303) with `{code, minutes, triesLeft}` in the session flash
  * `auth_problem`, the `problem` page prop of types/auth-pages.d.ts (the same flash the PIN refusals use).
  */
-final class CodeProblem extends RuntimeException
+// An expected refusal answered to the caller (and counted in auth_events where it matters), never an error report.
+final class CodeProblem extends RuntimeException implements ShouldntReport
 {
     /** Session flash key of the page's `problem` prop (shared with the factor refusals of group B). */
     public const string FLASH = 'auth_problem';

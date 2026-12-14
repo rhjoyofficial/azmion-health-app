@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Support;
 
 use App\Core\Http\ProblemDetails;
+use Illuminate\Contracts\Debug\ShouldntReport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use RuntimeException;
@@ -19,7 +20,8 @@ use Symfony\Component\HttpFoundation\Response;
  * Inertia page it goes back (303) with the problem in the session flash `auth_problem` (shared as the `problem` page
  * prop, `AuthProblem` in types/auth-pages.d.ts), so the page's Alert or the step-up dialog can react.
  */
-final class AuthProblem extends RuntimeException
+// An expected refusal answered to the caller (and counted in auth_events where it matters), never an error report.
+final class AuthProblem extends RuntimeException implements ShouldntReport
 {
     /** Session flash key holding `{code, minutes}` for the next Inertia page. */
     public const string FLASH = 'auth_problem';
