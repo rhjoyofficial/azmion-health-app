@@ -6,6 +6,7 @@ namespace App\Modules\Foundation\Http\Controllers\Web;
 
 use App\Core\Http\RateLimits;
 use App\Core\Time\Clock;
+use App\Core\Ui\SharedUiProps;
 use App\Models\User;
 use App\Modules\Foundation\Actions\ConsumeTicket;
 use App\Modules\Foundation\Http\AuthPages;
@@ -69,7 +70,8 @@ final class SecondStepController
 
         $result = $this->flow->secondStep($at, $ticket, $request->pin(), $request->code(), $request->recoveryCode(), DeviceInfo::fromRequest($request, $at));
         if ($result->recoveryCodesLeft !== null) {
-            $request->session()->flash('security.recovery_code_used', $result->recoveryCodesLeft);
+            // Shown once by the first signed-in page (SharedUiProps `notices.recoveryCodeUsed`, decision 14).
+            $request->session()->put(SharedUiProps::RECOVERY_CODE_USED_SESSION_KEY, $result->recoveryCodesLeft);
         }
 
         return AuthPages::follow($request, $at, $result);

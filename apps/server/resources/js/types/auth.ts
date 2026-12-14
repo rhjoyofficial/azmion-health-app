@@ -29,3 +29,12 @@ export type SessionTimeout = {
     keepaliveUrl: string;
     signOutUrl: string;
 } | null;
+
+/**
+ * The shared `notices` prop (plan-WP-07 decision 14): one-time notices of the first signed-in page
+ * (Inertia's own page `flash` is a different thing, R2).
+ * `recoveryCodeUsed` is the number of recovery codes left after a sign-in with one, else null.
+ */
+export type SharedNotices = {
+    recoveryCodeUsed: number | null;
+};

@@ -2,7 +2,8 @@
 // pages that carries it. The server ends an idle session after the admin's minutes; the dialog
 // warns 120 seconds before, and only its "Stay signed in" button calls the keepalive URL (a
 // navigation or a form POST also counts as activity, so they restart the clock). When the time is
-// up it says so and offers to sign in again; the server has already ended the session.
+// up it says so and offers to sign in again; the server has already ended the session. The frame
+// also shows the one-time "set up your authenticator again" banner after a recovery-code sign-in.
 import { router, usePage } from '@inertiajs/react';
 import { House, ShieldCheck, TimerReset } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -19,6 +20,7 @@ import {
 import { createSessionTimer } from '@/lib/session-timer';
 import type { SessionTimer, SessionTimerPhase } from '@/lib/session-timer';
 import type { AuthSurface, SessionTimeoutProps } from '@/types/auth-pages';
+import { RecoveryCodeBanner } from './recovery-code-banner';
 
 export function SessionTimeoutDialog({
     idleMinutes,
@@ -215,8 +217,11 @@ export function AuthWorkArea({
         user,
         signOutHref: session?.signOutUrl,
     };
+    const securityHref =
+        menus[surface].find((item) => item.key === 'security')?.href ?? '';
     const body = (
         <>
+            <RecoveryCodeBanner securityHref={securityHref} className="mb-4" />
             {children}
             {session ? <SessionTimeoutDialog {...session} /> : null}
         </>

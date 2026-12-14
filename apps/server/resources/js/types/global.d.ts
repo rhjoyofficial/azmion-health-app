@@ -1,4 +1,4 @@
-import type { Auth, SessionTimeout } from '@/types/auth';
+import type { Auth, SessionTimeout, SharedNotices } from '@/types/auth';
 import type { BrandProp, SidebarState, UiPrefs } from '@/types/ui-kit';
 
 declare module '@inertiajs/core' {
@@ -14,6 +14,7 @@ declare module '@inertiajs/core' {
             sampleMode: boolean;
             sessionTimeout: SessionTimeout;
             sidebar: SidebarState;
+            notices: SharedNotices;
         };
     }
 }
