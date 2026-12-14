@@ -24,10 +24,12 @@ use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\RuleDataSample;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\FlowsFixtures;
 
 /*
  * The sample data set of WP-05 (plan-WP-05 decisions 21 to 27, R7, R8, R15, R16, R23): reference data from db:seed,
@@ -272,30 +274,39 @@ describe('sample:seed', function (): void {
 });
 
 describe('sample:reset', function (): void {
-    it('leaves reference data plus what R8 keeps: the published rule sets, their author (locked, no role) and the medicine they pin', function (): void {
+    it('leaves reference data plus what R8 keeps: the published rule sets, their author (locked, no role) and the medicine they pin; and the consent evidence of PAT, FAD and CG with their profiles (locked, no role)', function (): void {
         $reference = sampleDataCounts();
         sampleDataSeed();
         $adm = sampleDataUserOf('ADM');
+        $patients = array_map(fn (string $code): string => sampleDataUserOf($code)->id, ['PAT', 'FAD', 'CG']);
         $pinned = DB::table('medicine_rules')->whereNotNull('medicine_id')->pluck('medicine_id')->all();
+        $consents = DB::table('consent_records')->count();
+        expect($consents)->toBeGreaterThan(0);
 
         sampleDataReset();
 
         $kept = sampleDataCounts();
-        expect(DB::table('users')->where('is_sample', true)->pluck('id')->all())->toBe([$adm->id])
-            ->and(DB::table('users')->where('id', $adm->id)->value('status'))->toBe('locked')
-            ->and(DB::table('user_roles')->where('user_id', $adm->id)->whereNull('revoked_at')->count())->toBe(0)
+        $keptIds = [$adm->id, ...$patients];
+        sort($keptIds);
+        expect(DB::table('users')->where('is_sample', true)->orderBy('id')->pluck('id')->all())->toBe($keptIds)
+            ->and(DB::table('users')->whereIn('id', $keptIds)->where('status', '<>', 'locked')->count())->toBe(0)
+            ->and(DB::table('user_roles')->whereIn('user_id', $keptIds)->whereNull('revoked_at')->count())->toBe(0)
+            // consent_records is append-only evidence: kept, and so are the profiles it names.
+            ->and(DB::table('consent_records')->count())->toBe($consents)
+            ->and(DB::table('persons')->whereIn('user_id', $patients)->count())->toBe(3)
             ->and(DB::table('rule_sets')->where('status', 'active')->count())->toBe(5)
             ->and($pinned)->toHaveCount(1)
             ->and(DB::table('medicines')->pluck('id')->all())->toBe($pinned)
             ->and(DB::table('medicine_import_batches')->count())->toBe(1);
 
         // Every other table is back to its reference count.
-        $r8Tables = ['users', 'user_two_factor', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
+        $r8Tables = ['users', 'user_two_factor', 'persons', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
             'critical_value_rules', 'medicines', 'medicine_import_batches'];
         foreach (array_diff(SAMPLE_DATA_TABLES, $r8Tables) as $table) {
             expect($kept[$table])->toBe($reference[$table], "table {$table}");
         }
-        expect($kept['users'])->toBe($reference['users'] + 1);
+        expect($kept['users'])->toBe($reference['users'] + 4)
+            ->and($kept['persons'])->toBe($reference['persons'] + 3);
     });
 
     it('seeds again after a reset with no new rule set version, and the author signs in again', function (): void {
@@ -307,6 +318,49 @@ describe('sample:reset', function (): void {
 
         expect(sampleDataCounts())->toBe($before)
             ->and(sampleDataUserOf('ADM')->status)->toBe('active');
+    });
+});
+
+/** The web sign-in of a sample login through the real routes on its own surface; true when it ends signed in. */
+function sampleDataSignIn(string $code): bool
+{
+    auth()->guard('web')->logout();
+    app('auth')->forgetGuards();
+    test()->flushSession();
+    Cache::flush();
+    $kind = LoginsSample::LOGINS[$code];
+    $prefix = explode('/', LoginsSample::signInUrl($kind))[1];
+    $user = User::query()->where('email', LoginsSample::email($code))->sole();
+
+    $answer = FlowsFixtures::webSignIn($user, $prefix, (string) config('core.sample.login_pin'));
+    $location = (string) $answer->headers->get('Location');
+
+    return auth()->guard('web')->id() === $user->id && $answer->isRedirect()
+        && ! str_contains($location, 'sign-in') && ! str_contains($location, 'gates');
+}
+
+describe('sign-in of the sample logins (plan-WP-07 decision 41)', function (): void {
+    beforeEach(function (): void {
+        FlowsFixtures::boot();
+        sampleDataSeed();
+    });
+
+    it('signs each of the 14 logins in through the real flow on its surface (code from the log, then the PIN)', function (): void {
+        $failed = array_values(array_filter(SAMPLE_DATA_ROLES, fn (string $code): bool => ! sampleDataSignIn($code)));
+
+        expect($failed)->toBe([]);
+    });
+
+    it('resets after the logins signed in, seeds again, and they sign in again', function (): void {
+        foreach (SAMPLE_DATA_ROLES as $code) {
+            expect(sampleDataSignIn($code))->toBeTrue("first sign-in {$code}");
+        }
+
+        sampleDataReset();
+        sampleDataSeed();
+
+        $failed = array_values(array_filter(SAMPLE_DATA_ROLES, fn (string $code): bool => ! sampleDataSignIn($code)));
+        expect($failed)->toBe([]);
     });
 });
 
