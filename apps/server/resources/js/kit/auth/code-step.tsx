@@ -33,6 +33,7 @@ import { WebsiteLayout } from '@/kit/layouts/website-layout';
 import { SkipLink } from '@/kit/navigation/bars';
 import { BrandLogo } from '@/kit/navigation/brand-logo';
 import { LanguageToggle } from '@/kit/navigation/preferences';
+import { SignInPhotoPanel } from './sign-in-photo-panel';
 import { cn } from '@/lib/utils';
 import type {
     AuthProblem,
@@ -233,15 +234,24 @@ export function AuthFrame({
     title,
     description,
     icon,
+    photo = false,
     children,
 }: {
     surface: AuthSurface;
     title: string;
     description?: ReactNode;
     icon?: LucideIcon;
+    /**
+     * The photo panel beside the card from 1024 px (owner decision 14 Dec 2026, WB-14, DC-01,
+     * AD-01). It follows the card in the page, so a screen reader reads the form first.
+     */
+    photo?: boolean;
     children: ReactNode;
 }) {
     const { t } = useI18n();
+    const panel = photo ? (
+        <SignInPhotoPanel surface={surface} className="lg:order-first" />
+    ) : null;
     const card = (
         <AuthCard title={title} description={description} icon={icon}>
             {children}
@@ -257,8 +267,17 @@ export function AuthFrame({
     if (surface === 'patient_web') {
         return (
             <WebsiteLayout>
-                <div className="mx-auto flex w-full max-w-md px-4 py-10 max-sm:py-6">
-                    {card}
+                {/* The split is as tall as WB-14's content (836 px), not the viewport: a
+                    viewport height would grow with a full-page shot and stretch the photo. */}
+                <div
+                    className={cn(
+                        photo && 'lg:grid lg:min-h-[52.25rem] lg:grid-cols-2',
+                    )}
+                >
+                    <div className="mx-auto flex w-full max-w-md px-4 py-10 max-sm:py-6 lg:items-center">
+                        {card}
+                    </div>
+                    {panel}
                 </div>
             </WebsiteLayout>
         );
@@ -268,7 +287,12 @@ export function AuthFrame({
         <div className="flex min-h-svh flex-col bg-surface-page">
             <SkipLink />
             <header className="border-b border-border-default bg-surface-card">
-                <div className="mx-auto flex max-w-md flex-wrap items-center gap-3 px-4 py-3">
+                <div
+                    className={cn(
+                        'mx-auto flex max-w-md flex-wrap items-center gap-3 px-4 py-3',
+                        photo && 'lg:max-w-none lg:px-10',
+                    )}
+                >
                     <BrandLogo size="sm" />
                     <span className="text-caption-regular text-text-secondary">
                         {t(areaKey[surface])}
@@ -277,13 +301,26 @@ export function AuthFrame({
                 </div>
             </header>
             <LayoutBanners />
-            <main
-                id="main"
-                tabIndex={-1}
-                className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 py-10 outline-none max-sm:py-6"
-            >
-                {card}
-            </main>
+            {photo ? (
+                <main
+                    id="main"
+                    tabIndex={-1}
+                    className="flex w-full flex-1 flex-col outline-none lg:grid lg:grid-cols-2"
+                >
+                    <div className="mx-auto flex w-full max-w-md flex-col px-4 py-10 max-sm:py-6 lg:justify-center">
+                        {card}
+                    </div>
+                    {panel}
+                </main>
+            ) : (
+                <main
+                    id="main"
+                    tabIndex={-1}
+                    className="mx-auto flex w-full max-w-md flex-1 flex-col px-4 py-10 outline-none max-sm:py-6"
+                >
+                    {card}
+                </main>
+            )}
         </div>
     );
 }
@@ -579,7 +616,12 @@ export function SignInScreen(props: SignInPageProps) {
             : undefined;
 
     return (
-        <AuthFrame surface={surface} title={title} description={description}>
+        <AuthFrame
+            surface={surface}
+            title={title}
+            description={description}
+            photo
+        >
             {props.notice ? (
                 <Alert
                     tone={props.notice === 'freeze_done' ? 'success' : 'info'}
@@ -889,6 +931,8 @@ export function SecondStepScreen(props: SecondStepPageProps) {
             title={title}
             description={description}
             icon={method === 'pin' && patient ? LockKeyhole : ShieldCheck}
+            // DC-01 / AD-01 draw the second step beside the photo; WB-16 is not in the owner's list.
+            photo={!patient}
         >
             {/* DC-01 / AD-01: where the person is in the sign-in. */}
             <div className="flex flex-wrap gap-2">
