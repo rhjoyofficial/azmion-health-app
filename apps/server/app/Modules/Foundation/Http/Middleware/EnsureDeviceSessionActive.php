@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\SignOut;
 use App\Modules\Foundation\SignIn\Surface;
+use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -54,7 +55,7 @@ final class EnsureDeviceSessionActive
 
         $this->context->setDeviceSessionId((string) $id);
         $now = $this->clock->now();
-        if ($now->getTimestamp() - strtotime((string) $row->last_seen_at) >= self::SEEN_EVERY_SECONDS) {
+        if ($now->getTimestamp() - CarbonImmutable::parse((string) $row->last_seen_at)->getTimestamp() >= self::SEEN_EVERY_SECONDS) {
             DB::update('UPDATE device_sessions SET last_seen_at = ?, ip_last = ?::inet, updated_at = ? WHERE id = ?',
                 [$now->format('Y-m-d H:i:s.uP'), $request->ip(), $now->format('Y-m-d H:i:s.uP'), $id]);
         }
