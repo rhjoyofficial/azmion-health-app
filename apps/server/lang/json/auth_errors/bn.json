@@ -32,5 +32,7 @@
     "auth_errors.number_taken": "এই নম্বরে আগে থেকেই একটি অ্যাকাউন্ট আছে।",
     "auth_errors.last_admin": "শেষ সক্রিয় অ্যাডমিনকে লক করা যায় না।",
     "auth_errors.not_found": "পাওয়া যায়নি।",
-    "auth_errors.use_pin": "আপনার পিন দিন।"
+    "auth_errors.use_pin": "আপনার পিন দিন।",
+    "auth_errors.cannot_lock_self": "আপনি নিজের অ্যাকাউন্ট লক করতে পারবেন না।",
+    "auth_errors.validation_failed": "কিছু তথ্য ঠিক নেই। দেখে আবার চেষ্টা করুন।"
 }

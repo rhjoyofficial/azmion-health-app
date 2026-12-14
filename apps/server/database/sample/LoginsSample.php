@@ -10,8 +10,10 @@ use App\Core\Sample\SampleTally;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Foundation\Support\PinHasher;
 use App\Modules\Foundation\Support\PinPolicy;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -94,6 +96,11 @@ final class LoginsSample extends SamplePart
                 'preferred_language' => 'bn', 'blood_group' => $blood, 'completeness_pct' => 80, 'created_by' => $users[$code], 'is_sample' => true,
             ]);
         }
+        // plan-WP-07 decision 41: the patient logins have signed up, so the consent gate lets them in (both sign-up
+        // ticks on the current documents). consent_records is append-only evidence: a reset keeps it (remove()).
+        foreach (['PAT', 'FAD', 'CG'] as $code) {
+            $this->signUpConsent($tally, $users[$code], $persons[$code], $now);
+        }
         $dependant = $this->ensure($tally, 'persons', ['display_name' => self::DEPENDANT, 'user_id' => null, 'is_sample' => true], [
             // Six at the seed date (Dhaka): born six years and one month earlier.
             'birth_date' => DhakaTime::toDhaka($now)->subYears(6)->subMonth()->toDateString(), 'sex' => 'male', 'upazila_id' => $upazila,
@@ -145,17 +152,23 @@ final class LoginsSample extends SamplePart
         $kept = DB::table('rule_sets')->get(['created_by', 'reviewed_by', 'published_by'])
             ->flatMap(fn (object $set): array => [$set->created_by, $set->reviewed_by, $set->published_by])
             ->filter()->unique()->intersect($users)->values()->all();
+        $persons = DB::table('persons')->whereIn('user_id', $users)->pluck('id')
+            ->merge(DB::table('persons')->where('display_name', self::DEPENDANT)->where('is_sample', true)->whereNull('user_id')->pluck('id'))->all();
+        // plan-WP-07 decision 41: consent_records is append-only evidence, so a profile it names is kept with its login
+        // and the login that gave it (locked, no role), like the R8 author; the next seed opens them again.
+        $consented = DB::table('consent_records')->whereIn('person_id', $persons)->distinct()->pluck('person_id')->all();
+        $kept = collect($kept)
+            ->merge(DB::table('persons')->whereIn('id', $consented)->whereNotNull('user_id')->pluck('user_id'))
+            ->merge(DB::table('consent_records')->whereIn('person_id', $persons)->pluck('given_by_user_id'))
+            ->unique()->intersect($users)->values()->all();
         $removed = array_values(array_diff($users, $kept));
 
         $this->removeDoctors($tally, $users);
-
-        $persons = DB::table('persons')->whereIn('user_id', $users)->pluck('id')
-            ->merge(DB::table('persons')->where('display_name', self::DEPENDANT)->where('is_sample', true)->whereNull('user_id')->pluck('id'))->all();
         $groups = DB::table('family_groups')->whereIn('holder_user_id', $users)->pluck('id')->all();
         $this->delete($tally, 'caregiver_links', fn (Builder $q) => $q->whereIn('person_id', $persons)->orWhereIn('caregiver_user_id', $users));
         $this->delete($tally, 'family_members', fn (Builder $q) => $q->whereIn('family_group_id', $groups));
         $this->delete($tally, 'family_groups', fn (Builder $q) => $q->whereIn('id', $groups));
-        $this->delete($tally, 'persons', fn (Builder $q) => $q->whereIn('id', $persons));
+        $this->delete($tally, 'persons', fn (Builder $q) => $q->whereIn('id', array_diff($persons, $consented)));
 
         // A partner user is revoked before it may be deleted (its mirror role is revoked with it, R17).
         DB::table('partner_users')->whereIn('user_id', $users)->whereNull('revoked_at')
@@ -163,10 +176,30 @@ final class LoginsSample extends SamplePart
         $this->delete($tally, 'partner_users', fn (Builder $q) => $q->whereIn('user_id', $users));
         $this->delete($tally, 'user_roles', fn (Builder $q) => $q->whereIn('user_id', $users));
         $this->delete($tally, 'user_two_factor', fn (Builder $q) => $q->whereIn('user_id', $removed));
+        // The sign-in history of a removed login (auth_events refuse an UPDATE, not a DELETE; sample rows only).
+        $this->delete($tally, 'auth_events', fn (Builder $q) => $q->whereIn('user_id', $removed));
         $this->delete($tally, 'users', fn (Builder $q) => $q->whereIn('id', $removed));
         DB::table('users')->whereIn('id', $kept)->update(['status' => 'locked']);
 
         Storage::disk('local')->delete(self::LOGINS_FILE);
+    }
+
+    /** Sign-up consent of a sample patient on the current documents, once: none when it is already current. */
+    private function signUpConsent(SampleTally $tally, string $userId, string $personId, CarbonImmutable $now): void
+    {
+        $status = app(ConsentStatus::class);
+        $user = User::query()->findOrFail($userId);
+        if ($status->isCurrent($user)) {
+            return;
+        }
+        foreach ($status->current($user->locale) as $document) {
+            DB::table('consent_records')->insert([
+                'person_id' => $personId, 'given_by_user_id' => $userId, 'method' => 'in_app_tick',
+                'consent_document_id' => $document->getKey(), 'action' => 'given', 'context' => 'signup',
+                'recorded_at' => $now->format('Y-m-d H:i:s.uP'),
+            ]);
+            $tally->add('consent_records', 1);
+        }
     }
 
     /** The sample PIN, refused when missing or when the PIN rules refuse it (plan-WP-07 decision 10, R27). */
