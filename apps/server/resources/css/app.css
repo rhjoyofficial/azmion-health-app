@@ -120,6 +120,7 @@
     --color-surface-control-on-disabled: var(--surface-control-on-disabled);
     --color-surface-inverse: var(--surface-inverse);
     --color-surface-scrim: var(--surface-scrim);
+    --color-surface-scrim-photo: var(--surface-scrim-photo);
     --color-surface-inverse-deep: var(--surface-inverse-deep);
     --color-text-on-danger: var(--text-on-danger);
     --color-text-on-ai: var(--text-on-ai);
@@ -156,6 +157,13 @@
     --surface-inverse: var(--dorodi-night-800);
     /* Behind a sheet or dialog: the deep inverse surface at 80 % (was black/80). */
     --surface-scrim: color-mix(in srgb, var(--dorodi-black) 80%, transparent);
+    /* Over a photo with white words on it (AD-01 sign-in panel): night-900 at 72 % as Figma; white
+       text keeps about 7:1 even over a white spot of the photo (WCAG AA). Same in both themes. */
+    --surface-scrim-photo: color-mix(
+        in srgb,
+        var(--dorodi-night-900) 72%,
+        transparent
+    );
     --surface-inverse-deep: var(--dorodi-night-900);
     --text-on-danger: var(--dorodi-white);
     --text-on-ai: var(--dorodi-white);

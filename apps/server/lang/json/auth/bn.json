@@ -239,5 +239,13 @@
     "auth.messages.email": "ইমেইল",
     "auth.messages.empty_title": "এখনও কোনো মেসেজ নেই",
     "auth.messages.empty_body": "সাইন ইনের কোড চাইলে সেটি এখানে দেখা যাবে।",
-    "auth.messages.empty_filtered": "এই নম্বরে কোনো মেসেজ যায়নি।"
+    "auth.messages.empty_filtered": "এই নম্বরে কোনো মেসেজ যায়নি।",
+    "auth.photo_panel.patient_title": "ঘরে বসেই রেজিস্টার্ড ডাক্তার",
+    "auth.photo_panel.patient_body": "পাসওয়ার্ড লাগবে না। শুধু আপনার মোবাইল নম্বর।",
+    "auth.photo_panel.console_overline": "বিএমডিসি নিবন্ধিত ডাক্তারদের জন্য",
+    "auth.photo_panel.console_title": "বরগুনা থেকে ঢাকা, ল্যাপটপ বা ফোন থেকেই রোগী দেখুন।",
+    "auth.photo_panel.console_body": "ভিডিও, অডিও বা চ্যাট। AI আপনার নোটের খসড়া লেখে; সিদ্ধান্ত ও সই আপনার।",
+    "auth.photo_panel.admin_title": "স্টাফ সাইন ইন",
+    "auth.photo_panel.admin_body": "অপারেশনস, ফাইন্যান্স, কনটেন্ট, মেডিকেল লিড, পার্টনার ও স্বাস্থ্যকর্মীদের জন্য। প্রতিটি কাজ লিখে রাখা হয়।",
+    "auth.photo_panel.credit": "ছবি: Unsplash / Pexels। ছবির মানুষেরা মডেল, ব্যবহারকারী নন।"
 }

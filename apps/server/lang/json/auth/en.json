@@ -239,5 +239,13 @@
     "auth.messages.email": "Email",
     "auth.messages.empty_title": "No messages yet",
     "auth.messages.empty_body": "Ask for a sign-in code and it appears here.",
-    "auth.messages.empty_filtered": "No message went to this number."
+    "auth.messages.empty_filtered": "No message went to this number.",
+    "auth.photo_panel.patient_title": "Registered doctors, from home",
+    "auth.photo_panel.patient_body": "No password. Only your mobile number.",
+    "auth.photo_panel.console_overline": "For BMDC registered doctors",
+    "auth.photo_panel.console_title": "See patients from Barguna to Dhaka, from your laptop or phone.",
+    "auth.photo_panel.console_body": "Video, audio or chat. AI drafts your notes; you decide and sign.",
+    "auth.photo_panel.admin_title": "Staff sign in",
+    "auth.photo_panel.admin_body": "For operations, finance, content, medical lead, partners and health workers. Every action is logged.",
+    "auth.photo_panel.credit": "Photo: Unsplash / Pexels. People shown are models, not users."
 }
