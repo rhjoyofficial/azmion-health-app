@@ -95,14 +95,16 @@ export function TwoStepPanel({
 }) {
     const { t } = useI18n();
     const headingId = useId();
-    const [dialog, setDialog] = useState<'off' | 'on' | 'codes' | null>(null);
+    const [dialog, setDialog] = useState<
+        'off' | 'on' | 'codes' | 'pin' | null
+    >(null);
     const [value, setValue] = useState('');
     const [code, setCode] = useState('');
     const [errors, setErrors] = useState<FieldErrors>({});
     const [busy, setBusy] = useState(false);
     const method = twoStep.method;
 
-    const open = (which: 'off' | 'on' | 'codes') => {
+    const open = (which: 'off' | 'on' | 'codes' | 'pin') => {
         setValue('');
         setCode('');
         setErrors({});
@@ -189,6 +191,33 @@ export function TwoStepPanel({
                         code: firstError(errors2, ['code']),
                         second: firstError(errors2, ['pin', 'totp_code']),
                     }),
+            },
+        );
+    };
+
+    // Decision 13: back from the authenticator to the PIN, with the current authenticator code (and step-up).
+    const switchToPin = () => {
+        if (!actions.switchToPin) {
+            return;
+        }
+
+        if (value.length !== CODE_LENGTH) {
+            setErrors({ second: t('auth.code_format') });
+
+            return;
+        }
+
+        setBusy(true);
+        run(
+            {
+                method: 'post',
+                url: actions.switchToPin,
+                data: { method: 'pin', code: value },
+            },
+            {
+                ...closing,
+                onError: (found: Errors) =>
+                    setErrors({ second: firstError(found, ['code']) }),
             },
         );
     };
@@ -296,6 +325,30 @@ export function TwoStepPanel({
                     </Button>
                 </div>
             ) : null}
+            {method === 'totp' && actions.switchToPin ? (
+                <div className="flex flex-col items-start gap-2">
+                    <Button variant="secondary" onClick={() => open('pin')}>
+                        {t('auth.totp.switch_to_pin')}
+                    </Button>
+                </div>
+            ) : null}
+            <ConfirmDialog
+                open={dialog === 'pin'}
+                onOpenChange={(next) => (next ? null : close())}
+                title={t('auth.totp.switch_to_pin_title')}
+                description={t('auth.totp.switch_to_pin_body')}
+                confirmLabel={t('auth.totp.switch_to_pin')}
+                busy={busy}
+                onConfirm={switchToPin}
+            >
+                <SecondStepField
+                    id="switch-to-pin-field"
+                    method="totp"
+                    value={value}
+                    onChange={setValue}
+                    error={errors.second}
+                />
+            </ConfirmDialog>
             <ConfirmDialog
                 open={dialog === 'off'}
                 onOpenChange={(next) => (next ? null : close())}

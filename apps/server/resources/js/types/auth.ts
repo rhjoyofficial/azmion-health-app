@@ -18,3 +18,14 @@ export type Auth = {
     /** Permission keys of the user's active roles (display only; the server authorises). */
     permissions: string[];
 };
+
+/**
+ * The shared `sessionTimeout` prop of a signed-in web page (plan-WP-07 decision 27): the server's idle
+ * limit for the timeout dialog; null for a guest. Same shape as SessionTimeoutProps in auth-pages.d.ts.
+ */
+export type SessionTimeout = {
+    idleMinutes: number;
+    warnBeforeSeconds: number;
+    keepaliveUrl: string;
+    signOutUrl: string;
+} | null;
