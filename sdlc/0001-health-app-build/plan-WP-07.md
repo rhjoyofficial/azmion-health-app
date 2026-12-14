@@ -335,6 +335,7 @@ Taken only in part, with the reason:
 - C10 (wave 2, group C). The trust cookie is set again (token rotated) at every completed web sign-in: one per account kind (`dorodi_device_<kind>`), encrypted, httpOnly, SameSite Lax, 400 days, secure outside local. Sign-out ends the device session and keeps the trust (R4); a revoke drops it.
 - C11 (wave 2, group C). A Form Request that fails on an API or JSON call answers 422 problem+json `validation_failed` with `errors` (`Core\Http\ProblemValidation`); Inertia and HTML forms keep Laravel's redirect back. `validation_failed` is not yet in `auth_errors` (the lead's file).
 - C12 (wave 2, group C). `NotificationTemplateSeeder::SECURITY` seeds the 12 `security.*` notices (in_app bn and en, plus sms for `security.phone_change_not_me`, whose only placeholder is the link); no template carries a code, PIN, ticket or phone. Not built here: the R7 notice to every admin when a set-PIN window is used (left to the lead).
+- C13 (wave 2, group C). `SettingsReadInCodeTest` loses the 7 keys group C now reads (`accounts.number_reuse_block_days`, `accounts.own_account_age`, `accounts.profile_required_fields`, `sessions.mobile_idle_days`, `sessions.mobile_max_days`, `sessions.patient_web_idle_minutes`, `sessions.staff_idle_minutes`); its maximum goes 187 to 180.
 
 ## Gate
 

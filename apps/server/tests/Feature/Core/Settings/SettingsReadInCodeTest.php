@@ -18,12 +18,12 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
  * plan-WP-07's auth.ticket_minutes, auth.ticket_max_minutes and retention.auth_events.days did). WP-26 empties the list.
  */
 
-const SETTINGS_NOT_READ_YET_MAX = 187;
+const SETTINGS_NOT_READ_YET_MAX = 180;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
-    'access.emergency_review_days', 'accounts.number_reuse_block_days', 'accounts.own_account_age',
-    'accounts.phone_move_evidence_days', 'accounts.profile_required_fields', 'ai.adapter.llm', 'ai.adapter.ocr',
+    'access.emergency_review_days',
+    'accounts.phone_move_evidence_days', 'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
@@ -70,8 +70,7 @@ const SETTINGS_NOT_READ_YET = [
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
     'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
     'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
-    'sessions.mobile_idle_days', 'sessions.mobile_max_days', 'sessions.patient_web_idle_minutes',
-    'sessions.staff_idle_minutes', 'shifts.rate.chat_review_hour_taka',
+    'shifts.rate.chat_review_hour_taka',
     'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'slots.generate_ahead_days',
     'slots.keep_past_days', 'support.first_reply_hours', 'text.max_chars', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
