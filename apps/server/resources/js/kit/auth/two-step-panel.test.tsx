@@ -458,3 +458,54 @@ describe('SecuritySettings', () => {
         expect(screen.queryByText('Confirm it is you to continue.')).toBeNull();
     });
 });
+
+describe('TwoStepPanel: back to the PIN (decision 13, switchToPin)', () => {
+    it('a TOTP user goes back to the PIN with the current authenticator code', async () => {
+        const user = userEvent.setup();
+        renderKit(
+            <main>
+                <TwoStepPanel
+                    twoStep={status({ method: 'totp', recoveryCodesLeft: 8 })}
+                    phoneMasked="*******678"
+                    actions={{ ...actions, switchToPin: '/s/second-step-method' }}
+                    totpEnrolment={null}
+                    run={run}
+                />
+            </main>,
+        );
+
+        await user.click(
+            screen.getByRole('button', { name: 'Use my PIN instead' }),
+        );
+        const dialog = screen.getByRole('alertdialog', {
+            name: 'Go back to the PIN?',
+        });
+        expect(dialog.querySelector('input[type="password"]')).toBeNull();
+        await user.type(
+            within(dialog).getByRole('textbox', {
+                name: /Authenticator app code/,
+            }),
+            '135790',
+        );
+        await user.click(
+            within(dialog).getByRole('button', { name: 'Use my PIN instead' }),
+        );
+
+        expect(run.mock.calls[0]?.[0]).toEqual({
+            method: 'post',
+            url: '/s/second-step-method',
+            data: { method: 'pin', code: '135790' },
+        });
+    });
+
+    it('no button for a PIN user, nor without the action', () => {
+        panel(status({ method: 'pin', totpAvailable: true }));
+        expect(
+            screen.queryByRole('button', { name: 'Use my PIN instead' }),
+        ).toBeNull();
+        panel(status({ method: 'totp', recoveryCodesLeft: 8 }));
+        expect(
+            screen.queryByRole('button', { name: 'Use my PIN instead' }),
+        ).toBeNull();
+    });
+});

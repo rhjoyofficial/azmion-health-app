@@ -8,8 +8,10 @@ use App\Core\Ui\SharedUiProps;
 use App\Models\User;
 use App\Modules\Foundation\Http\Middleware\SetActiveRole;
 use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\PermissionKeys;
 use App\Modules\Foundation\Support\PermissionSet;
+use Database\Seeders\Core\SettingDefinitionSeeder;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Support\Facades\Cache;
@@ -19,6 +21,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
+use Tests\Support\FlowsFixtures;
 
 /*
  * Permission sets, the Gate and the active role (plan-WP-07 decisions 34, R9, R21; AD-03 server part).
@@ -27,6 +30,7 @@ use Inertia\Inertia;
 
 beforeEach(function (): void {
     $this->seed(PermissionCatalogueSeeder::class);
+    $this->seed(SettingDefinitionSeeder::class); // the session rules read their limits (group C)
     // Group A registers the 14 named limiters; until they are in this tree, a stand-in keeps `throttle:api` resolvable.
     if (RateLimiter::limiter('api') === null) {
         RateLimiter::for('api', fn () => Limit::none());
@@ -226,7 +230,7 @@ describe('the Gate', function (): void {
 describe('GET /api/v1/me/permissions', function (): void {
     it('answers the keys of a signed-in app user', function (): void {
         $user = permsUser('patient', ['PAT']);
-        $token = $user->createToken('perms-test', ['app:patient'])->plainTextToken;
+        $token = FlowsFixtures::bareToken($user, ['app:patient']);
 
         $this->withToken($token)->getJson('/api/v1/me/permissions')
             ->assertOk()
@@ -239,14 +243,14 @@ describe('GET /api/v1/me/permissions', function (): void {
 
     it('refuses a token without an app ability', function (): void {
         $user = permsUser('patient', ['PAT']);
-        $token = $user->createToken('perms-test', ['partner:x:orders'])->plainTextToken;
+        $token = FlowsFixtures::bareToken($user, ['partner:x:orders']);
 
         $this->withToken($token)->getJson('/api/v1/me/permissions')->assertForbidden();
     });
 
     it('refuses a user who holds no role (no permission to see menus)', function (): void {
         $user = permsUser('patient', []);
-        $token = $user->createToken('perms-test', ['app:patient'])->plainTextToken;
+        $token = FlowsFixtures::bareToken($user, ['app:patient']);
 
         $this->withToken($token)->getJson('/api/v1/me/permissions')->assertForbidden();
     });
@@ -328,7 +332,7 @@ describe('POST /admin/active-role', function (): void {
         $user = permsUser('staff', ['ADM', 'FIN']);
         $before = app(PermissionLookup::class)->permissionsFor($user);
 
-        $this->actingAs($user)->from('/admin')->post('/admin/active-role', ['role' => 'FIN'])
+        $this->actingAs($user)->withSession(FlowsFixtures::webSession($user, Surface::Admin))->from('/admin')->post('/admin/active-role', ['role' => 'FIN'])
             ->assertRedirect('/admin')
             ->assertSessionHas(SharedUiProps::ACTIVE_ROLE_SESSION_KEY, 'FIN');
 
@@ -339,7 +343,7 @@ describe('POST /admin/active-role', function (): void {
     it('refuses a role the user does not hold', function (string $role): void {
         $user = permsUser('staff', ['FIN'], revoked: ['ADM']);
 
-        $this->actingAs($user)->withSession([SharedUiProps::ACTIVE_ROLE_SESSION_KEY => 'FIN'])->from('/admin')
+        $this->actingAs($user)->withSession([SharedUiProps::ACTIVE_ROLE_SESSION_KEY => 'FIN', ...FlowsFixtures::webSession($user, Surface::Admin)])->from('/admin')
             ->post('/admin/active-role', ['role' => $role])
             ->assertRedirect('/admin')
             ->assertSessionHasErrors('role')
@@ -353,6 +357,6 @@ describe('POST /admin/active-role', function (): void {
     it('refuses a user who holds no role', function (): void {
         $user = permsUser('staff', [], revoked: ['ADM']);
 
-        $this->actingAs($user)->post('/admin/active-role', ['role' => 'ADM'])->assertForbidden();
+        $this->actingAs($user)->withSession(FlowsFixtures::webSession($user, Surface::Admin))->post('/admin/active-role', ['role' => 'ADM'])->assertForbidden();
     });
 });
