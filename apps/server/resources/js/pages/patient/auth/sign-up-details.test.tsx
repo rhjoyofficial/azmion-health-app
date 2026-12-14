@@ -62,6 +62,27 @@ describe('sign-up details', () => {
         expect(summary).toHaveTextContent('Type your date of birth.');
     });
 
+    it('refuses a birth date under the own-account age before sending (the server checks again)', async () => {
+        const user = userEvent.setup();
+        renderKit(<SignUpDetails {...props} />);
+
+        await user.type(
+            screen.getByRole('textbox', { name: /Date of birth/ }),
+            '01/01/2020',
+        );
+        await user.click(
+            screen.getByRole('button', { name: 'Create account' }),
+        );
+
+        expect(post).not.toHaveBeenCalled();
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'You must be at least 18 years old.',
+        );
+        expect(
+            screen.getByRole('textbox', { name: /Date of birth/ }),
+        ).toHaveAttribute('aria-invalid', 'true');
+    });
+
     it('lists the upazilas of the chosen district only', async () => {
         const user = userEvent.setup();
         renderKit(<SignUpDetails {...props} />);

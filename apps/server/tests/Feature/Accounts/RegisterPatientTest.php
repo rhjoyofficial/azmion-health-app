@@ -78,6 +78,19 @@ it('refuses and writes nothing when a step fails, and the ticket stays usable (d
     'bad sex' => [['sex' => 'x'], 'sex'],
 ]);
 
+it('the under-age refusal names the own-account age, never the bare {years} placeholder (verifier round 1)', function (): void {
+    [, $ticket] = AccountsFlowsFixtures::signUpTicket();
+    app()->setLocale('en');
+
+    $message = $this->withHeader('Accept-Language', 'en')
+        ->postJson('/api/v1/auth/register', AccountsFlowsFixtures::registerBody($ticket, ['birth_date' => '2015-01-01']))
+        ->assertStatus(422)->json('errors.birth_date.0');
+
+    expect($message)->toBeString()
+        ->and($message)->not->toContain('{years}')
+        ->and($message)->toMatch('/\b16\b|১৬/u');
+});
+
 it('the account gets the number the code proved, never a typed one (decision 36)', function (): void {
     [$phone, $ticket] = AccountsFlowsFixtures::signUpTicket();
     $typed = FlowsFixtures::phone();
