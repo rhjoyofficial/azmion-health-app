@@ -138,7 +138,41 @@ For Joy's eye:
 
 ## Verifier subagent (fresh context)
 
-Run by the coordinator after this file.
+Round 1 (head 1cd6a84): NOT VERIFIED. It found no BLOCKER and no HIGH, and everything it attacked over HTTP held. Every finding was fixed test-first: a failing-test commit, then a fix commit that touches no test file. Each is recorded as a departure, B-V1 to B-V6.
+
+## Round 1 fixes (14 Dec)
+
+| Finding | Test commit(s) | Fix commit(s) | Departure |
+|---|---|---|---|
+| MEDIUM 1, decision 27: the session and XSRF cookies lacked Secure in production. `secure` now defaults to true outside local/testing, `SESSION_ENCRYPT` defaults to true, and `.env.example` updated. The test checks Secure on both cookies, HttpOnly on the session cookie, and SameSite=Lax on both | f316c97 | 1ae2d73 | B-V1 |
+| LOW 2, R18: trusted proxies. Only the proxies listed in `TRUSTED_PROXIES` are trusted (comma list or CIDR; empty trusts none). Headers: X-Forwarded-For, Proto, Host. The tests cover an empty list, a listed proxy whose client IP reaches the rate limits and `auth_events.ip`, and an unlisted source that is ignored. **WP-25 sets the real list for the server.** | 1684497 | f98238b | B-V2 |
+| LOW 3: the `{years}` placeholder. The browser's `t()` fills `{word}`, and about 90 values use that style, so the strings keep `{word}`. A new `Core\Ui\Words` fills `{word}` on the server, and a test refuses `__()`/`trans()` with a replacement array. The sign-up page now also checks the minimum age (prop `ownAccountAge`) | bc527f4 | 3f233d5 | B-V3 |
+| LOW 4, decision 14: after a recovery-code sign-in, the next signed-in page shows the kit Banner "set up your authenticator again", in bn and en. The prop is `notices.recoveryCodeUsed`, not `flash`, because `flash` is reserved for Inertia (R2). It stays in the session until shown | 3fe5507, fa2dcb5, 70c7530 | b22d3e4 | B-V4 |
+| LOW 5, spec/03 5.2 and 6.2: the PIN-lock and new-sign-in notices also go by SMS, through the sample-safe sender (the message log in dev). The SMS carries no device name, because the person signing in types it | ee7b1ee, 7c7c126 | bf40e32 | B-V5 |
+| RevokeRole had no last-admin guard. It now refuses to remove the last active admin with 409 `last_admin`, serialised by the same ADM row locks in id order as LockAccount (shared `Support\ActiveAdmins`). The two-connection race test at READ COMMITTED and REPEATABLE READ was green 3 runs in a row | e987b83 | e5f6a29, 252b647 | B-V6 |
+| Owner decision: the Figma photo panel on the WB-14, DC-01 and AD-01 sign-in pages (also on the DC-01 and AD-01 second steps), from 1024 px, hidden below. AVIF/WebP with explicit size, loaded lazily; first load is 612,640 of 680,000 bytes; at 360 the photo is never requested (browser test). Panel text and credit in bn and en; AA contrast through a new scrim token `surface-scrim-photo`. Evidence and screens.md refreshed (F9) | a3603f8 | 54add98, 8ed52dc, 8b4495f | screens.md F9 |
+
+Gate after round 1, on code head **252b647**, tree clean:
+
+```
+161 tables, 1384 columns: apps\server\tests\Schema\spec02-columns.json matches spec/02
+196 spec rows, 209 keys: apps\server\tests\Schema\spec08-settings.json matches spec/08
+16 modules, 172 spec rows: apps\server\tests\Schema\spec03-permissions.json matches spec/03
+Finished in 1075ms on 290 files using 4 threads.
+ Test Files  69 passed (69)      Tests  668 passed (668)
+ Test Files  7 passed (7)        Tests  223 passed (223)
+    PASS   ......................................................... 958 files
+ [OK] No errors
+  Tests:    4030 passed (31545 assertions)
+ALL CHECKS PASSED
+GATE_EXIT=0
+```
+
+Open from round 1, for Joy:
+- Figma names no photographer, only "Unsplash / Pexels", and only AD-01 has a credit line, so all three panels use that line. The licence needs his check.
+- WB-16 (the patient PIN step) has a photo in Figma but was not in the decision, so it stays a centred card.
+- The panel is an equal half of the screen; Figma's widths differ per frame.
+- On AD-01 the logo shows twice at 1440 (header and panel).
 
 ## Not checked
 
