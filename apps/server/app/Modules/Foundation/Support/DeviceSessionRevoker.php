@@ -27,11 +27,24 @@ final class DeviceSessionRevoker
      */
     public function revokeAll(string $userId, ?string $keepId = null, ?string $revokedBy = null): array
     {
+        return $this->revokeWhere($userId, null, $keepId, $revokedBy);
+    }
+
+    /** Revokes one live device session of the user (group C: "Sign out this device"); false when none matched. */
+    public function revokeOne(string $userId, string $deviceSessionId, ?string $revokedBy = null): bool
+    {
+        return $this->revokeWhere($userId, $deviceSessionId, null, $revokedBy) !== [];
+    }
+
+    /** @return list<string> */
+    private function revokeWhere(string $userId, ?string $onlyId, ?string $keepId, ?string $revokedBy): array
+    {
         $now = $this->lock->time($this->clock->now());
         /** @var list<string> $ids */
         $ids = DB::table('device_sessions')
             ->where('user_id', $userId)
             ->whereNull('revoked_at')
+            ->when($onlyId !== null, fn ($query) => $query->where('id', $onlyId))
             ->when($keepId !== null, fn ($query) => $query->where('id', '<>', $keepId))
             ->lockForUpdate()
             ->pluck('id')->map(fn (mixed $id): string => (string) $id)->all();

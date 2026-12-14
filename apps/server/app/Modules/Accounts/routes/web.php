@@ -2,5 +2,43 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Http\Controllers\Web\ConsentController;
+use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
+use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
+use App\Modules\Accounts\Http\Controllers\Web\SignUpController;
+use App\Modules\Foundation\Support\PermissionKeys;
+use Illuminate\Support\Facades\Route;
+
 // Accounts web routes (plan-WP-07): loaded by the AccountsServiceProvider inside the web group (session, CSRF, SetLocale).
-// Empty in step 1; the sign-in groups add their routes here, one owner per file.
+// One owner per file; each group adds its routes in its own block.
+
+// Group C (flows): patient sign-up WB-15 (decision 36) and the re-consent gate of a sign-in (decision 33). Guests.
+Route::prefix('app')->middleware(['guest-surface:app', 'auth-page'])->name('app.')->group(function (): void {
+    Route::get('sign-up/consent', [SignUpController::class, 'showConsent'])->middleware('throttle:public')->name('sign-up.consent');
+    Route::post('sign-up/consent', [SignUpController::class, 'submitConsent'])->middleware('throttle:public')->name('sign-up.consent.submit');
+    Route::get('sign-up/details', [SignUpController::class, 'showDetails'])->middleware('throttle:public')->name('sign-up.details');
+    Route::post('sign-up/details', [SignUpController::class, 'submitDetails'])->middleware('throttle:second_step')->name('sign-up.details.submit');
+    Route::post('sign-up/back', [SignUpController::class, 'back'])->middleware('throttle:public')->name('sign-up.back');
+    Route::post('sign-up/cancel', [SignUpController::class, 'cancel'])->middleware('throttle:public')->name('sign-up.cancel');
+    Route::get('sign-in/gates/consent', [ConsentController::class, 'showGate'])->middleware('throttle:public')->name('sign-in.gates.consent');
+    Route::post('sign-in/gates/consent', [ConsentController::class, 'submitGate'])->middleware('throttle:second_step')->name('sign-in.gates.consent.submit');
+});
+
+// Group C (flows): the freeze link (R12): GET asks, POST (CSRF) freezes. Public by design: it is the owner's way back in.
+Route::get('freeze/{token}', [FreezeController::class, 'show'])->middleware(['auth-page', 'throttle:public'])->name('freeze');
+Route::post('freeze/{token}', [FreezeController::class, 'freeze'])->middleware(['auth-page', 'throttle:public'])->name('freeze.submit');
+
+// Group C (flows): signed-in re-consent (decision 33) and the phone move on every web surface (decision 38).
+Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN, 'throttle:api'])
+    ->name('app.')->group(function (): void {
+        Route::get('consent/renew', [ConsentController::class, 'showRenew'])->name('consent.renew');
+        Route::post('consent/renew', [ConsentController::class, 'submitRenew'])->name('consent.renew.submit');
+    });
+foreach (['app', 'console', 'admin'] as $s) {
+    Route::prefix($s)->middleware(['auth', 'device-session', 'surface:'.$s, 'idle', 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])
+        ->name($s.'.')->group(function () use ($s): void {
+            Route::post('settings/phone', [PhoneMoveController::class, 'start'])->middleware(['step_up', 'throttle:otp_send'])->defaults('surface', $s)->name('settings.phone');
+            Route::post('settings/phone/cancel', [PhoneMoveController::class, 'cancel'])->middleware('throttle:api')->defaults('surface', $s)->name('settings.phone.cancel');
+            Route::post('settings/phone/{change}/confirm', [PhoneMoveController::class, 'confirm'])->whereUuid('change')->middleware('throttle:otp_verify')->defaults('surface', $s)->name('settings.phone.confirm');
+        });
+}

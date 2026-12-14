@@ -6,6 +6,7 @@ namespace App\Core\Ui;
 
 use App\Core\Auth\Contracts\AccountDisplayName;
 use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Auth\Contracts\SessionTimeouts;
 use App\Core\Sample\SampleMode;
 use App\Core\Settings\UnknownSetting;
 use App\Models\User;
@@ -37,6 +38,9 @@ final class SharedUiProps
                 'permissions' => self::permissions($request->user()),
             ],
             'sampleMode' => fn (): bool => self::sampleMode(),
+            // plan-WP-07 decision 27: the idle limit for the session timeout dialog (types/auth.ts SessionTimeout); null for a
+            // guest. Bound by Foundation (IdleLimits); Core names only the contract (R9).
+            'sessionTimeout' => fn (): ?array => app()->bound(SessionTimeouts::class) ? app(SessionTimeouts::class)->for($request) : null,
             'sidebar' => fn (): string => UiPreferences::for($request)->sidebar(),
         ];
     }

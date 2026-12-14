@@ -1,0 +1,42 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Foundation\Http\Controllers\Web;
+
+use App\Core\Ui\SharedUiProps;
+use App\Models\User;
+use App\Modules\Foundation\Models\Role;
+use App\Modules\Foundation\Support\PermissionSet;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+/** The surface homes (plan-WP-07 route table): placeholders until their WPs, AD-03 role picker on the admin home. */
+final class HomeController
+{
+    public function patient(): Response
+    {
+        return Inertia::render('patient/home', ['comingIn' => (string) __('auth.home.signed_in')]);
+    }
+
+    public function console(): Response
+    {
+        return Inertia::render('console/home', ['comingIn' => (string) __('auth.home.signed_in')]);
+    }
+
+    public function admin(Request $request, PermissionSet $permissions): Response
+    {
+        $user = $request->user();
+        $held = $user instanceof User ? $permissions->rolesFor($user) : [];
+        $active = $request->session()->get(SharedUiProps::ACTIVE_ROLE_SESSION_KEY);
+        $column = app()->getLocale() === 'en' ? 'name_en' : 'name_bn';
+        $names = Role::query()->whereIn('code', $held)->pluck($column, 'code');
+
+        return Inertia::render('admin/home', [
+            'roles' => array_map(fn (string $code): array => ['code' => $code, 'name' => (string) ($names[$code] ?? $code)], $held),
+            'activeRole' => is_string($active) && in_array($active, $held, true) ? $active : null,
+            'actions' => ['setActiveRole' => '/admin/active-role'],
+        ]);
+    }
+}

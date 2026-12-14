@@ -5,16 +5,35 @@ declare(strict_types=1);
 namespace App\Modules\Foundation;
 
 use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Auth\Contracts\SessionTimeouts;
+use App\Core\Http\ProblemDetails;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Sms\SmsBinding;
 use App\Models\User;
+use App\Modules\Foundation\Http\Middleware\EnsureDeviceSessionActive;
+use App\Modules\Foundation\Http\Middleware\EnsureSurface;
+use App\Modules\Foundation\Http\Middleware\EnsureTokenFresh;
+use App\Modules\Foundation\Http\Middleware\GuestSurface;
+use App\Modules\Foundation\Http\Middleware\IdleTimeout;
+use App\Modules\Foundation\Http\Middleware\NoStore;
 use App\Modules\Foundation\Models\Permission;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Foundation\Support\IdleLimits;
 use App\Modules\Foundation\Support\PermissionSet;
+use Carbon\CarbonInterface;
+use Illuminate\Auth\AuthenticationException;
+use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Foundation\Exceptions\Handler;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
+use Laravel\Sanctum\Events\TokenAuthenticated;
+use Laravel\Sanctum\PersonalAccessToken;
 use RuntimeException;
 
 /**
@@ -30,6 +49,8 @@ final class FoundationServiceProvider extends ServiceProvider
         $this->app->scoped(PermissionLookup::class, fn ($app): PermissionSet => $app->make(PermissionSet::class));
         // Decision 8, R27: the code sender (log only on a developer PC in sample mode, else unavailable).
         SmsBinding::register($this->app);
+        // Decision 27: the idle limits behind the shared `sessionTimeout` prop and the IdleTimeout middleware.
+        $this->app->scoped(SessionTimeouts::class, IdleLimits::class);
     }
 
     public function boot(): void
@@ -39,6 +60,8 @@ final class FoundationServiceProvider extends ServiceProvider
         RateLimits::register();
         $this->answerCataloguePermissions();
         $this->flushPermissionSetsOnRoleChanges();
+        $this->registerSessionMiddleware();
+        $this->renderRefusedTokens();
         $this->loadRoutes();
     }
 
@@ -95,5 +118,50 @@ final class FoundationServiceProvider extends ServiceProvider
 
         Route::middleware('web')->group(__DIR__.'/routes/web.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
+    }
+
+    /**
+     * Group C's middleware (plan-WP-07 decisions 22, 24, 27, 28, R20) and the token's previous use: Sanctum fires
+     * TokenAuthenticated before it writes the new `last_used_at`, so the idle check sees the time of the use before.
+     */
+    private function registerSessionMiddleware(): void
+    {
+        $router = $this->app->make(Router::class);
+        $router->aliasMiddleware('device-session', EnsureDeviceSessionActive::class);
+        $router->aliasMiddleware('surface', EnsureSurface::class);
+        $router->aliasMiddleware('guest-surface', GuestSurface::class);
+        $router->aliasMiddleware('idle', IdleTimeout::class);
+        $router->aliasMiddleware('token-fresh', EnsureTokenFresh::class);
+        $router->aliasMiddleware('auth-page', NoStore::class);
+
+        Event::listen(function (TokenAuthenticated $event): void {
+            $used = $event->token->getAttribute('last_used_at');
+            $this->app->make('request')->attributes->set(EnsureTokenFresh::PREVIOUS_USE, $used instanceof CarbonInterface ? $used->getTimestamp() : null);
+        });
+    }
+
+    /**
+     * Decision 28, R2: on the API a refused bearer token answers problem+json, not Laravel's bare message. Sanctum
+     * refuses an expired token itself (`expires_at`, from `sessions.mobile_max_days`): 401 `token_expired`; a token
+     * that no longer exists (deleted by a revoke, a sign-out, a lock) or none: 401 `token_revoked`.
+     */
+    private function renderRefusedTokens(): void
+    {
+        /** @var mixed $handler the bound handler (a dev tool may wrap it; then nothing is registered) */
+        $handler = $this->app->make(ExceptionHandler::class);
+        if (! $handler instanceof Handler) {
+            return;
+        }
+        $handler->renderable(function (AuthenticationException $e, Request $request): ?JsonResponse {
+            if (! $request->is('api/*')) {
+                return null;
+            }
+            $bearer = $request->bearerToken();
+            $token = is_string($bearer) ? PersonalAccessToken::findToken($bearer) : null;
+            $expires = $token?->getAttribute('expires_at');
+            $code = $expires instanceof CarbonInterface && ! $expires->isFuture() ? 'token_expired' : 'token_revoked';
+
+            return ProblemDetails::response($request, 401, $code, (string) __("auth_errors.{$code}"));
+        });
     }
 }
