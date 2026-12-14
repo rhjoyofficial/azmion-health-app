@@ -366,6 +366,11 @@ type Shot = {
     /** Figma frame code (frames.md), or a name for a page with no frame. */
     frame: string;
     state?: string;
+    /**
+     * A sign-in page with the photo panel (owner decision 14 Dec 2026, WB-14, DC-01, AD-01):
+     * shown with its photo loaded at 1440, absent at 360. Every other page has no panel.
+     */
+    panel?: boolean;
     /** Default: both languages. Extra states: the frame's own language (WB bn, DC and AD en). */
     locales?: Locale[];
     url: string;
@@ -389,12 +394,14 @@ const shots: Shot[] = [
     // WB-14 sign in / sign up (phone, then the code)
     {
         frame: 'WB-14',
+        panel: true,
         state: 'phone',
         url: '/app/sign-in',
         render: () => <PatientSignIn {...signIn('patient_web')} />,
     },
     {
         frame: 'WB-14',
+        panel: true,
         url: '/app/sign-in',
         render: () => (
             <PatientSignIn
@@ -407,6 +414,7 @@ const shots: Shot[] = [
     },
     {
         frame: 'WB-14',
+        panel: true,
         state: 'validation',
         locales: ['bn'],
         url: '/app/sign-in',
@@ -422,6 +430,7 @@ const shots: Shot[] = [
     },
     {
         frame: 'WB-14',
+        panel: true,
         state: 'error',
         locales: ['bn'],
         url: '/app/sign-in',
@@ -596,17 +605,20 @@ const shots: Shot[] = [
     // DC-01 doctor sign in and the second step
     {
         frame: 'DC-01',
+        panel: true,
         state: 'phone',
         url: '/console/sign-in',
         render: () => <ConsoleSignIn {...signIn('console')} />,
     },
     {
         frame: 'DC-01',
+        panel: true,
         url: '/console/sign-in/second-step',
         render: () => <ConsoleSecondStep {...secondStep('console')} />,
     },
     {
         frame: 'DC-01',
+        panel: true,
         state: 'validation',
         locales: ['en'],
         url: '/console/sign-in/second-step',
@@ -620,6 +632,7 @@ const shots: Shot[] = [
     },
     {
         frame: 'DC-01',
+        panel: true,
         state: 'error',
         locales: ['en'],
         url: '/console/sign-in/second-step',
@@ -701,6 +714,7 @@ const shots: Shot[] = [
     // AD-01 staff sign in and the second step
     {
         frame: 'AD-01',
+        panel: true,
         state: 'step1',
         url: '/admin/sign-in',
         render: () => (
@@ -714,6 +728,7 @@ const shots: Shot[] = [
     },
     {
         frame: 'AD-01',
+        panel: true,
         url: '/admin/sign-in/second-step',
         render: () => (
             <AdminSecondStep
@@ -723,6 +738,7 @@ const shots: Shot[] = [
     },
     {
         frame: 'AD-01',
+        panel: true,
         state: 'validation',
         locales: ['en'],
         url: '/admin/sign-in/second-step',
@@ -737,6 +753,7 @@ const shots: Shot[] = [
     },
     {
         frame: 'AD-01',
+        panel: true,
         state: 'error-locked',
         locales: ['en'],
         url: '/admin/sign-in/second-step',
@@ -752,6 +769,7 @@ const shots: Shot[] = [
     },
     {
         frame: 'AD-01',
+        panel: true,
         state: 'choose-account',
         locales: ['en'],
         url: '/admin/sign-in',
@@ -842,6 +860,7 @@ const shots: Shot[] = [
     },
     {
         frame: 'AD-02',
+        panel: true,
         state: 'signed-out-notice',
         locales: ['en'],
         url: '/admin/sign-in',
@@ -918,6 +937,52 @@ async function typeInto(index: number, digits: string): Promise<void> {
     await userEvent.keyboard(digits);
 }
 
+/** The photo panel of the page and its photo, if the page has one. */
+function photoPanel(): {
+    panel: HTMLElement | null;
+    image: HTMLImageElement | null;
+} {
+    const panel = document.querySelector<HTMLElement>('[data-photo-panel]');
+
+    return {
+        panel,
+        image: panel?.querySelector<HTMLImageElement>('picture > img') ?? null,
+    };
+}
+
+/**
+ * A sign-in page shows its photo panel from 1024 px, with the photo decoded before the shot, and
+ * hides it on a phone (display none, so the lazy photo is never fetched there). Other pages have
+ * no panel at all.
+ */
+async function expectPhotoPanel(expected: boolean, width: number) {
+    const { panel, image } = photoPanel();
+
+    if (!expected) {
+        expect(panel).toBeNull();
+
+        return;
+    }
+
+    expect(panel).not.toBeNull();
+    expect(image).not.toBeNull();
+
+    if (width < 1024) {
+        expect(getComputedStyle(panel!).display).toBe('none');
+
+        return;
+    }
+
+    expect(getComputedStyle(panel!).display).toBe('flex');
+    expect(panel!.getBoundingClientRect().width).toBeGreaterThan(400);
+    await expect
+        .poll(() => image!.complete && image!.naturalWidth > 0, {
+            timeout: 10_000,
+        })
+        .toBe(true);
+    await image!.decode();
+}
+
 /** The innermost elements that reach past the right edge (named in a failure). */
 function pastTheEdge(): string[] {
     const edge = document.documentElement.clientWidth + 0.5;
@@ -991,6 +1056,36 @@ const runs = shots.flatMap((shot) =>
     ),
 );
 
+// Runs before the shots, so no sign-in photo is in the browser yet.
+describe('sign-in photo panel (owner decision 14 Dec 2026)', () => {
+    const photoRequests = () =>
+        performance
+            .getEntriesByType('resource')
+            .map((entry) => entry.name)
+            .filter((name) => name.includes('/images/sign-in/'));
+
+    it('a phone (360) never fetches the photo; 1440 fetches one AVIF of the surface, after the page rendered', async () => {
+        await page.viewport(360, 900);
+        const view = await renderKitPage(
+            <ConsoleSignIn {...signIn('console')} />,
+            { locale: 'en', url: '/console/sign-in' },
+        );
+        // Two frames and a pause: a lazy photo would have started by now.
+        await new Promise((resolve) => requestAnimationFrame(resolve));
+        await new Promise((resolve) => setTimeout(resolve, 300));
+
+        expect(getComputedStyle(photoPanel().panel!).display).toBe('none');
+        expect(photoRequests()).toEqual([]);
+
+        await page.viewport(1440, 900);
+        await expect.poll(() => photoRequests().length).toBe(1);
+        expect(photoRequests()[0]).toMatch(
+            /\/images\/sign-in\/console-(720|1064)\.avif$/,
+        );
+        view.unmount();
+    });
+});
+
 describe('WP-07 pages beside their Figma frames (Light)', () => {
     it.each(runs)(
         '$name fits its width and is shot',
@@ -1003,6 +1098,7 @@ describe('WP-07 pages beside their Figma frames (Light)', () => {
                 props: shot.shared?.(locale) ?? {},
             });
             await shot.after?.(locale);
+            await expectPhotoPanel(shot.panel === true, width);
 
             expect(pastTheEdge()).toEqual([]);
             expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(
