@@ -95,9 +95,9 @@ export function TwoStepPanel({
 }) {
     const { t } = useI18n();
     const headingId = useId();
-    const [dialog, setDialog] = useState<
-        'off' | 'on' | 'codes' | 'pin' | null
-    >(null);
+    const [dialog, setDialog] = useState<'off' | 'on' | 'codes' | 'pin' | null>(
+        null,
+    );
     const [value, setValue] = useState('');
     const [code, setCode] = useState('');
     const [errors, setErrors] = useState<FieldErrors>({});

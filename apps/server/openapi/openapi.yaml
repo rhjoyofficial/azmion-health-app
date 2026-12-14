@@ -181,8 +181,14 @@ paths:
                             required: [ticket, ticks, versions]
                             properties:
                                 ticket: { type: string }
-                                ticks: { $ref: '#/components/schemas/ConsentTicks' }
-                                versions: { $ref: '#/components/schemas/ConsentVersions' }
+                                ticks:
+                                    {
+                                        $ref: '#/components/schemas/ConsentTicks',
+                                    }
+                                versions:
+                                    {
+                                        $ref: '#/components/schemas/ConsentVersions',
+                                    }
             responses:
                 '200': { $ref: '#/components/responses/SignInStep' }
                 '422': { $ref: '#/components/responses/Problem' }
@@ -201,14 +207,36 @@ paths:
                     application/json:
                         schema:
                             type: object
-                            required: [ticket, ticks, versions, name, birth_date, sex, upazila_id, language, pin, pin_confirmation]
+                            required:
+                                [
+                                    ticket,
+                                    ticks,
+                                    versions,
+                                    name,
+                                    birth_date,
+                                    sex,
+                                    upazila_id,
+                                    language,
+                                    pin,
+                                    pin_confirmation,
+                                ]
                             properties:
                                 ticket: { type: string }
-                                ticks: { $ref: '#/components/schemas/ConsentTicks' }
-                                versions: { $ref: '#/components/schemas/ConsentVersions' }
+                                ticks:
+                                    {
+                                        $ref: '#/components/schemas/ConsentTicks',
+                                    }
+                                versions:
+                                    {
+                                        $ref: '#/components/schemas/ConsentVersions',
+                                    }
                                 name: { type: string, maxLength: 100 }
                                 birth_date: { type: string, format: date }
-                                sex: { type: string, enum: [female, male, other] }
+                                sex:
+                                    {
+                                        type: string,
+                                        enum: [female, male, other],
+                                    }
                                 upazila_id: { type: string, format: uuid }
                                 language: { type: string, enum: [bn, en] }
                                 pin: { type: string }
@@ -244,7 +272,10 @@ paths:
                                 properties:
                                     data:
                                         type: array
-                                        items: { $ref: '#/components/schemas/ConsentDocument' }
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/ConsentDocument',
+                                            }
     /me/permissions:
         get:
             operationId: myPermissions
@@ -276,7 +307,10 @@ paths:
                                 additionalProperties: false
                                 required: [data]
                                 properties:
-                                    data: { $ref: '#/components/schemas/TwoStepStatus' }
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/TwoStepStatus',
+                                        }
                 '401': { $ref: '#/components/responses/Problem' }
                 '423': { $ref: '#/components/responses/Problem' }
     /me/two-factor/enable:
@@ -398,8 +432,16 @@ paths:
             tags: [Me]
             security: [{ bearer: [] }]
             parameters:
-                - { name: page, in: query, schema: { type: integer, minimum: 1 } }
-                - { name: per_page, in: query, schema: { type: integer, minimum: 1, maximum: 50 } }
+                - {
+                      name: page,
+                      in: query,
+                      schema: { type: integer, minimum: 1 },
+                  }
+                - {
+                      name: per_page,
+                      in: query,
+                      schema: { type: integer, minimum: 1, maximum: 50 },
+                  }
             responses:
                 '200':
                     description: One page.
@@ -412,7 +454,10 @@ paths:
                                 properties:
                                     data:
                                         type: array
-                                        items: { $ref: '#/components/schemas/DeviceRow' }
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/DeviceRow',
+                                            }
                                     meta:
                                         type: object
                                         required: [page, per_page, has_more]
@@ -428,7 +473,12 @@ paths:
             tags: [Me]
             security: [{ bearer: [] }]
             parameters:
-                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: id,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
             responses:
                 '204': { description: Signed out. }
                 '401': { $ref: '#/components/responses/Problem' }
@@ -456,7 +506,13 @@ paths:
                             schema:
                                 type: object
                                 additionalProperties: false
-                                required: [request_id, phone_change_ticket, old_phone_masked, new_phone_masked]
+                                required:
+                                    [
+                                        request_id,
+                                        phone_change_ticket,
+                                        old_phone_masked,
+                                        new_phone_masked,
+                                    ]
                                 properties:
                                     request_id: { type: string, format: uuid }
                                     phone_change_ticket: { type: string }
@@ -475,7 +531,12 @@ paths:
             tags: [Me]
             security: [{ bearer: [] }]
             parameters:
-                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: id,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
             requestBody:
                 required: true
                 content:
@@ -500,7 +561,12 @@ paths:
             tags: [Admin]
             security: [{ bearer: [] }]
             parameters:
-                - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+                - {
+                      name: id,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
             requestBody:
                 required: true
                 content:
@@ -509,7 +575,12 @@ paths:
                             type: object
                             required: [reason]
                             properties:
-                                reason: { type: string, minLength: 3, maxLength: 500 }
+                                reason:
+                                    {
+                                        type: string,
+                                        minLength: 3,
+                                        maxLength: 500,
+                                    }
             responses:
                 '200':
                     description: Locked.
@@ -524,7 +595,8 @@ paths:
                                         required: [id, status]
                                         properties:
                                             id: { type: string }
-                                            status: { type: string, enum: [locked] }
+                                            status:
+                                                { type: string, enum: [locked] }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
@@ -627,11 +699,20 @@ components:
             additionalProperties: false
             required: [next_step]
             properties:
-                next_step: { type: string, enum: [signed_in, second_step, sign_up, gate, pin_reset] }
+                next_step:
+                    {
+                        type: string,
+                        enum:
+                            [signed_in, second_step, sign_up, gate, pin_reset],
+                    }
                 ticket: { type: string }
                 sign_up_ticket: { type: string }
                 method: { type: string, enum: [pin, totp] }
-                gate: { type: string, enum: [set_pin, enrol, consent, pin_reset_required] }
+                gate:
+                    {
+                        type: string,
+                        enum: [set_pin, enrol, consent, pin_reset_required],
+                    }
                 token: { type: string }
                 token_expires_at: { type: string, format: date-time }
                 trust_token: { type: string }
@@ -670,7 +751,15 @@ components:
         TwoStepStatus:
             type: object
             additionalProperties: false
-            required: [enabled, method, mayDisable, totpAvailable, totpRecommended, recoveryCodesLeft]
+            required:
+                [
+                    enabled,
+                    method,
+                    mayDisable,
+                    totpAvailable,
+                    totpRecommended,
+                    recoveryCodesLeft,
+                ]
             properties:
                 enabled: { type: boolean }
                 method: { type: string, enum: [pin, totp] }
@@ -681,7 +770,18 @@ components:
         DeviceRow:
             type: object
             additionalProperties: false
-            required: [id, name, app, platform, isThisDevice, state, lastSeenAt, signedInAt, ipMasked]
+            required:
+                [
+                    id,
+                    name,
+                    app,
+                    platform,
+                    isThisDevice,
+                    state,
+                    lastSeenAt,
+                    signedInAt,
+                    ipMasked,
+                ]
             properties:
                 id: { type: string }
                 name: { type: string }

@@ -467,7 +467,10 @@ describe('TwoStepPanel: back to the PIN (decision 13, switchToPin)', () => {
                 <TwoStepPanel
                     twoStep={status({ method: 'totp', recoveryCodesLeft: 8 })}
                     phoneMasked="*******678"
-                    actions={{ ...actions, switchToPin: '/s/second-step-method' }}
+                    actions={{
+                        ...actions,
+                        switchToPin: '/s/second-step-method',
+                    }}
                     totpEnrolment={null}
                     run={run}
                 />
