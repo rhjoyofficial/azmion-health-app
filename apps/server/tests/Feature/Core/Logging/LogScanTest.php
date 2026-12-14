@@ -258,3 +258,20 @@ it('the sign-in journeys leave no phone, PIN, code, ticket, bearer token or trus
             ->and(preg_match('/(?<![0-9])'.preg_quote($secret, '/').'(?![0-9])/', $text))->toBe(0, "the log holds a code or PIN: {$secret}");
     }
 });
+
+it('an expected refusal (wrong code, wrong PIN) is answered, not reported: no log record at all', function (): void {
+    FlowsFixtures::boot();
+    $user = FlowsFixtures::patient();
+    $phone = (string) $user->phone_enc;
+
+    $text = logScanAssertClean(function () use ($phone): void {
+        test()->post('/app/sign-in/code', ['phone' => $phone])->assertRedirect('/app/sign-in');
+        test()->post('/app/sign-in/verify', ['code' => '000000'])->assertRedirect('/app/sign-in');
+        test()->post('/app/sign-in/verify', ['code' => (string) FlowsFixtures::code($phone)])->assertRedirect('/app/sign-in/second-step');
+        test()->post('/app/sign-in/second-step', ['pin' => FactorsFixtures::OTHER_PIN])->assertRedirect();
+    }, [$phone]);
+
+    expect($text)->not->toContain('CodeProblem')
+        ->and($text)->not->toContain('AuthProblem')
+        ->and($text)->not->toContain('.ERROR');
+});
