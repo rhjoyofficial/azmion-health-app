@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\Actions\ConsumeTicket;
@@ -64,7 +65,7 @@ final class RegisterPatient
         $birth = CarbonImmutable::createFromFormat('!Y-m-d', $details['birth_date']) ?: throw ValidationException::withMessages(['birth_date' => __('validation.date')]);
         $years = $this->settings->int('accounts.own_account_age');
         if ($birth->greaterThan($this->clock->now()->subYears($years)->startOfDay())) {
-            throw ValidationException::withMessages(['birth_date' => __('auth_errors.too_young', ['years' => $years])]);
+            throw ValidationException::withMessages(['birth_date' => Words::get('auth_errors.too_young', ['years' => $years])]);
         }
 
         try {

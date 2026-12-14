@@ -1,5 +1,6 @@
 // Sign-up details (plan-WP-07 decision 36, FR-ACC-01, FR-ACC-05): name, birth date (the person
-// must be old enough for an own account), sex, district and upazila, language and the PIN twice.
+// must be old enough for an own account, checked here too), sex, district and upazila, language
+// and the PIN twice.
 // The birth date is sent as typed, DD/MM/YYYY; the server checks every field again.
 import { Head } from '@inertiajs/react';
 import { useState } from 'react';
@@ -27,6 +28,21 @@ import type { SignUpDetailsPageProps } from '@/types/auth-pages';
 
 type Sex = SignUpDetailsPageProps['sexes'][number];
 type Language = SignUpDetailsPageProps['languages'][number];
+
+/**
+ * True when someone born on `iso` (YYYY-MM-DD) is younger than `years` today: the same rule as the
+ * server's RegisterPatient (born after this day `years` ago), which checks again and decides.
+ */
+function youngerThan(iso: string, years: number): boolean {
+    const today = new Date();
+    const cutoff = [
+        String(today.getFullYear() - years).padStart(4, '0'),
+        String(today.getMonth() + 1).padStart(2, '0'),
+        String(today.getDate()).padStart(2, '0'),
+    ].join('-');
+
+    return iso > cutoff;
+}
 
 export default function SignUpDetails(props: SignUpDetailsPageProps) {
     const { t } = useI18n();
@@ -70,6 +86,10 @@ export default function SignUpDetails(props: SignUpDetailsPageProps) {
 
         if (birth.value === null) {
             found.birth_date = birth.error ?? t('auth.signup.birth_required');
+        } else if (youngerThan(birth.value, props.ownAccountAge)) {
+            found.birth_date = t('auth_errors.too_young', {
+                years: props.ownAccountAge,
+            });
         }
 
         if (!sex) {
