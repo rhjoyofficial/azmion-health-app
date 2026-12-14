@@ -165,7 +165,14 @@ final class SignInFlow
     {
         $row = $this->tickets->find($ticket, TicketKind::SecondStep, $surface);
         $user = User::query()->find((string) $row->getAttribute('user_id'));
-        if (self::stage($row) !== 'gates' || ! $user instanceof User || $this->nextGate($surface, $user) !== $gate) {
+        if (self::stage($row) !== 'gates' || ! $user instanceof User) {
+            throw CodeProblem::ticketInvalid();
+        }
+        // An authenticator enrolment started at the enrol gate creates the two-factor row, which closes the gate by the
+        // rules of nextGate; it stays open for this ticket until the enrolment is confirmed or the PIN is chosen.
+        $pendingHere = $gate === SignInStep::GateEnrol && self::enrolPending($row)
+            && is_string(UserTwoFactor::query()->where('user_id', $user->id)->value('pending_secret_enc'));
+        if (! $pendingHere && $this->nextGate($surface, $user) !== $gate) {
             throw CodeProblem::ticketInvalid();
         }
 
@@ -195,7 +202,12 @@ final class SignInFlow
                 throw CodeProblem::purposeNotAllowed();
             }
 
-            return new SignInResult(SignInStep::GateEnrol, $user, $ticket, totp: $this->startTotp->handle($user));
+            $totp = $this->startTotp->handle($user);
+            $row = $this->tickets->find($ticket, TicketKind::SecondStep, $surface);
+            $state = $row->getAttribute('state_enc');
+            $row->forceFill(['state_enc' => [...(is_array($state) ? $state : []), 'enrol_pending' => true]])->save();
+
+            return new SignInResult(SignInStep::GateEnrol, $user, $ticket, totp: $totp);
         }
 
         $codes = $method === 'totp' ? $this->confirmTotp->handle($user, (string) $code) : null;
@@ -443,6 +455,14 @@ final class SignInFlow
         $until = UserTwoFactor::query()->where('user_id', $user->id)->value('enrol_until');
 
         return $until instanceof CarbonInterface && $this->clock->now()->lessThan($until);
+    }
+
+    /** An authenticator enrolment was started at the enrol gate of this ticket. */
+    private static function enrolPending(AuthTicket $row): bool
+    {
+        $state = $row->getAttribute('state_enc');
+
+        return is_array($state) && ($state['enrol_pending'] ?? false) === true;
     }
 
     private static function stage(AuthTicket $row): ?string
