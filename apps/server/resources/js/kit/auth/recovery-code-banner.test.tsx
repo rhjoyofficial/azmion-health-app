@@ -1,6 +1,6 @@
 // plan-WP-07 decision 14 (verifier round 1, LOW 4): after a recovery-code sign-in the first
 // signed-in page shows the kit Banner "Set up your authenticator again" with a link to the
-// security page of its surface, from the shared prop flash.recoveryCodeUsed (the codes left).
+// security page of its surface, from the shared prop notices.recoveryCodeUsed (the codes left).
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { renderKit } from '@/kit/test/render';
@@ -17,7 +17,7 @@ function shared(recoveryCodeUsed: number | null, url = '/admin') {
             sidebar: 'expanded',
             sampleMode: false,
             sessionTimeout: null,
-            flash: { recoveryCodeUsed },
+            notices: { recoveryCodeUsed },
         },
         url,
     );

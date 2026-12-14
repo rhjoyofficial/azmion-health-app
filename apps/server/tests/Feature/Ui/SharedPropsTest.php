@@ -38,7 +38,7 @@ beforeEach(function (): void {
 it('shares exactly the allow-listed keys and nothing else', function (): void {
     $props = uiPropsOf($this->get('/')->assertOk());
 
-    expect(array_keys($props))->toEqualCanonicalizing(['errors', 'name', 'sidebarOpen', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'flash'])
+    expect(array_keys($props))->toEqualCanonicalizing(['errors', 'name', 'sidebarOpen', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices'])
         ->and(array_keys($props['prefs']))->toEqualCanonicalizing(['locale', 'locales', 'digits', 'number_grouping', 'large_text', 'low_data', 'theme'])
         ->and(array_keys($props['brand']))->toEqualCanonicalizing(['name_en', 'name_bn', 'name', 'logo_url', 'css_vars', 'version']);
 });

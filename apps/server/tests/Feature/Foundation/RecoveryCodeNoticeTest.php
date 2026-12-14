@@ -9,7 +9,8 @@ use Tests\Support\FactorsFixtures;
 use Tests\Support\FlowsFixtures;
 
 // plan-WP-07 decision 14 (verifier round 1, LOW 4): after a recovery-code sign-in the first signed-in page carries
-// the shared prop `flash.recoveryCodeUsed` (the codes left) once, so it shows "Set up your authenticator again".
+// the shared prop `notices.recoveryCodeUsed` (the codes left) once, so it shows "Set up your authenticator again".
+// Not Inertia's page flash: R2 keeps that name for it, and a gate page in between would spend it.
 
 beforeEach(function (): void {
     $this->clock = FlowsFixtures::boot();
@@ -28,22 +29,22 @@ function recoveryNoticeSignIn(object $test, array $answer): TestResponse
 }
 
 /** @return array<string, mixed> */
-function recoveryNoticeFlash(TestResponse $response): mixed
+function recoveryNoticeProp(TestResponse $response): mixed
 {
-    return $response->assertOk()->viewData('page')['props']['flash'];
+    return $response->assertOk()->viewData('page')['props']['notices'];
 }
 
-it('shares flash.recoveryCodeUsed with the codes left on the first page after a recovery-code sign-in, once', function (): void {
+it('shares notices.recoveryCodeUsed with the codes left on the first page after a recovery-code sign-in, once', function (): void {
     recoveryNoticeSignIn($this, ['recovery_code' => $this->codes[2]])->assertRedirect('/admin');
 
-    expect(recoveryNoticeFlash($this->get('/admin')))->toBe(['recoveryCodeUsed' => 7])
-        ->and(recoveryNoticeFlash($this->get('/admin')))->toBe(['recoveryCodeUsed' => null]);
+    expect(recoveryNoticeProp($this->get('/admin')))->toBe(['recoveryCodeUsed' => 7])
+        ->and(recoveryNoticeProp($this->get('/admin')))->toBe(['recoveryCodeUsed' => null]);
 });
 
 it('shares nothing after an authenticator sign-in', function (): void {
     recoveryNoticeSignIn($this, ['code' => FactorsFixtures::totpCode()])->assertRedirect('/admin');
 
-    expect(recoveryNoticeFlash($this->get('/admin')))->toBe(['recoveryCodeUsed' => null]);
+    expect(recoveryNoticeProp($this->get('/admin')))->toBe(['recoveryCodeUsed' => null]);
 });
 
 it('keeps the notice across a redirect in between and shows it on the first signed-in page', function (): void {
@@ -52,5 +53,5 @@ it('keeps the notice across a redirect in between and shows it on the first sign
     // The sign-in page answers a signed-in user with a redirect home: no page was shown, the notice stays.
     $this->get('/admin/sign-in');
 
-    expect(recoveryNoticeFlash($this->get('/admin')))->toBe(['recoveryCodeUsed' => 7]);
+    expect(recoveryNoticeProp($this->get('/admin')))->toBe(['recoveryCodeUsed' => 7]);
 });
