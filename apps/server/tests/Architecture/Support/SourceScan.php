@@ -382,6 +382,69 @@ final class SourceScan
     }
 
     /**
+     * Every PHP file under the given folders of apps/server (e.g. 'app', 'database'), minus the skipped sub-folders.
+     *
+     * @param  list<string>  $dirs  relative to apps/server
+     * @param  list<string>  $skipDirs  relative to apps/server, e.g. 'database/sample'
+     * @return list<string>
+     */
+    public static function serverFiles(array $dirs, array $skipDirs = []): array
+    {
+        $root = self::serverRoot();
+        $files = [];
+        foreach ($dirs as $dir) {
+            $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator("{$root}/{$dir}", RecursiveDirectoryIterator::SKIP_DOTS));
+
+            /** @var SplFileInfo $file */
+            foreach ($iterator as $file) {
+                $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($root) + 1));
+                if ($file->getExtension() !== 'php') {
+                    continue;
+                }
+                foreach ($skipDirs as $skip) {
+                    if (str_starts_with($relative, rtrim($skip, '/').'/')) {
+                        continue 2;
+                    }
+                }
+                $files[] = $file->getPathname();
+            }
+        }
+        sort($files);
+
+        return $files;
+    }
+
+    /**
+     * Method calls by name on any object: `$x->login(`, `$x?->login(`, `auth()->login(`, `Auth::guard()->login(`.
+     * Declarations (`function login(`) and static calls are not counted (use staticCalls for those).
+     *
+     * @param  list<string>  $files
+     * @param  list<string>  $methods  lower case
+     * @return list<string> "path:line ->name()" for each call found
+     */
+    public static function methodCalls(array $files, array $methods): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token) || ! in_array($token[0], [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR], true)) {
+                    continue;
+                }
+                $nameIndex = self::nextIndex($tokens, $i);
+                $name = $nameIndex === null ? null : $tokens[$nameIndex];
+                if (! is_array($name) || $name[0] !== T_STRING || ! in_array(strtolower($name[1]), $methods, true)
+                    || self::next($tokens, $nameIndex) !== '(') {
+                    continue;
+                }
+                $found[] = self::where($path, $name[2])." ->{$name[1]}()";
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Float constants: M_PI, M_E and every other M_*, INF, NAN, PHP_FLOAT_*. Class constants (`self::INF`)
      * and declarations are not counted.
      *
