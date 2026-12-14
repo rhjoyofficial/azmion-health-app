@@ -36,6 +36,25 @@ final class NotificationTemplateSeeder extends Seeder
         'security.enrol_window_used' => ['প্রথম দ্বিতীয় ধাপ সেট হয়েছে', 'অ্যাডমিনের খোলা সময়ের মধ্যে একটি কর্মী বা ডাক্তার অ্যাকাউন্ট তার প্রথম দ্বিতীয় ধাপ সেট করেছে।', 'First second step set', 'A staff or doctor account set its first second step inside the window an admin opened.'],
     ];
 
+    /**
+     * The notices spec/03 also sends by SMS (5.2: the PIN lock "told by SMS log"; 6.2: a new sign-in "push + SMS log"),
+     * key => [bn body, en body]; plan-WP-07 B-V5. Sent by SecurityNotices through the SmsSender. Plain words with the
+     * brand first; no code, PIN, ticket, phone number or device name (a device name is typed by whoever signs in, so
+     * it never goes into a text message to the owner).
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    public const array SECURITY_SMS = [
+        'security.pin_locked' => [
+            'দরদী: অনেকবার ভুল চেষ্টার কারণে আপনার অ্যাকাউন্টে {{m}} মিনিট সাইন-ইন বন্ধ থাকবে। আপনি না হলে সাপোর্টে যোগাযোগ করুন।',
+            'Dorodi: too many wrong tries, so sign-in to your account is paused for {{m}} minutes. If this was not you, contact support.',
+        ],
+        'security.new_sign_in' => [
+            'দরদী: একটি নতুন ডিভাইসে আপনার অ্যাকাউন্টে সাইন ইন হয়েছে। আপনি না হলে অ্যাপের ডিভাইস তালিকা থেকে সেটি সাইন আউট করুন।',
+            'Dorodi: your account was signed in on a new device. If this was not you, sign it out from the device list in the app.',
+        ],
+    ];
+
     public function run(): void
     {
         $rows = array_map(fn (array $row): array => $row + [
@@ -56,6 +75,7 @@ final class NotificationTemplateSeeder extends Seeder
         // plan-WP-07 decision 39: the security notices (group C seeds them; SecurityNotices skips a missing one). Plain
         // words, no code, PIN or full phone number in any of them. `security.phone_change_not_me` is the SMS to the OLD
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
+        // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
         foreach (self::SECURITY as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
@@ -63,6 +83,11 @@ final class NotificationTemplateSeeder extends Seeder
                 if ($key === 'security.phone_change_not_me') {
                     $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
                 }
+            }
+        }
+        foreach (self::SECURITY_SMS as $key => [$bnBody, $enBody]) {
+            foreach (['bn' => $bnBody, 'en' => $enBody] as $locale => $body) {
+                $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
             }
         }
         DB::table('notification_templates')->insertOrIgnore(array_map(fn (array $row): array => $row + [
