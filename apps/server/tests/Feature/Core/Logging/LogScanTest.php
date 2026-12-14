@@ -266,9 +266,9 @@ it('an expected refusal (wrong code, wrong PIN) is answered, not reported: no lo
 
     $text = logScanAssertClean(function () use ($phone): void {
         test()->post('/app/sign-in/code', ['phone' => $phone])->assertRedirect('/app/sign-in');
-        test()->post('/app/sign-in/verify', ['code' => '000000'])->assertRedirect('/app/sign-in');
+        test()->post('/app/sign-in/verify', ['code' => '000000'])->assertStatus(422);
         test()->post('/app/sign-in/verify', ['code' => (string) FlowsFixtures::code($phone)])->assertRedirect('/app/sign-in/second-step');
-        test()->post('/app/sign-in/second-step', ['pin' => FactorsFixtures::OTHER_PIN])->assertRedirect();
+        test()->post('/app/sign-in/second-step', ['pin' => FactorsFixtures::OTHER_PIN])->assertStatus(422);
     }, [$phone]);
 
     expect($text)->not->toContain('CodeProblem')
