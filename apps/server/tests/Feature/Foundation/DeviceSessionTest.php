@@ -200,5 +200,6 @@ it('the API device list pages and refuses another user\'s device (404)', functio
 
     $this->getJson('/api/v1/me/devices?per_page=2', $auth)->assertOk()
         ->assertJsonCount(2, 'data')->assertJsonPath('meta.has_more', true);
+    app('auth')->forgetGuards(); // a new HTTP request: the token is authenticated (and its last use read) again
     $this->deleteJson("/api/v1/me/devices/{$foreignId}", [], $auth)->assertNotFound();
 });
