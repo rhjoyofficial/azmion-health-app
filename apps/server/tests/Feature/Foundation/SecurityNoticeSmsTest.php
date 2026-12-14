@@ -69,7 +69,7 @@ it('a PIN lock texts the owner: one SMS in the message log with the minutes, no 
         ->and($bodies[0])->not->toContain(FactorsFixtures::PIN)
         // The in-app notice stays; the SMS is not sent a second time through the Notifier's log channel.
         ->and(DB::table('notifications')->where('user_id', $user->id)->where('template_key', 'security.pin_locked')->pluck('channels')->all())
-        ->toBe(['["in_app"]']);
+        ->toBe(['{in_app}']);
 });
 
 it('a sign-in on a new device texts the owner too (spec/03 6.2)', function (): void {
