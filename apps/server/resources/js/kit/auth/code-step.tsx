@@ -11,10 +11,14 @@ import type {
     VisitOptions,
 } from '@inertiajs/core';
 import { Link, router, usePage } from '@inertiajs/react';
+import { Check, Info, LockKeyhole, ShieldCheck } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useCallback, useEffect, useId, useState } from 'react';
 import type { FormEvent, ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
+import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
+import { IconBadge } from '@/kit/feedback/overlay-parts';
 import { ErrorSummary } from '@/kit/forms/error-summary';
 import { FormField } from '@/kit/forms/form-field';
 import { OtpInput, PinInput } from '@/kit/forms/otp-input';
@@ -187,10 +191,13 @@ export function useAreaName(surface: AuthSurface): string {
 function AuthCard({
     title,
     description,
+    icon,
     children,
 }: {
     title: string;
     description?: ReactNode;
+    /** The round icon above the title (WB-16 lock, DC-01 / AD-01 shield). */
+    icon?: LucideIcon;
     children: ReactNode;
 }) {
     const titleId = useId();
@@ -201,6 +208,7 @@ function AuthCard({
             className="flex w-full flex-col gap-5 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4"
         >
             <div className="flex flex-col gap-2">
+                {icon ? <IconBadge icon={icon} tone="confirm" /> : null}
                 <h1 id={titleId} className="text-h1 text-text-primary">
                     {title}
                 </h1>
@@ -224,17 +232,25 @@ export function AuthFrame({
     surface,
     title,
     description,
+    icon,
     children,
 }: {
     surface: AuthSurface;
     title: string;
     description?: ReactNode;
+    icon?: LucideIcon;
     children: ReactNode;
 }) {
     const { t } = useI18n();
     const card = (
-        <AuthCard title={title} description={description}>
+        <AuthCard title={title} description={description} icon={icon}>
             {children}
+            {surface === 'patient_web' ? null : (
+                // DC-01 / AD-01: staff and doctors are told every sign-in is written down.
+                <p className="text-caption-regular text-text-secondary">
+                    {t('auth.every_sign_in_logged')}
+                </p>
+            )}
         </AuthCard>
     );
 
@@ -487,8 +503,9 @@ export function CodeStep({
                         />
                     )}
                 </FormField>
+                {/* WB-14 / DC-01 / AD-01: a code is verified. */}
                 <Button type="submit" block loading={busy}>
-                    {t('auth.continue')}
+                    {t('auth.verify')}
                 </Button>
             </form>
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -554,6 +571,12 @@ export function SignInScreen(props: SignInPageProps) {
             : step === 'choose_account'
               ? t('auth.choose_account.body')
               : undefined;
+    // WB-14 / DC-01 / AD-01: a wrong code is shown at the boxes (red, words under them); the alert
+    // stays for screen readers only, so the words are still read out when the page comes back.
+    const codeProblem =
+        step === 'code' && props.problem?.code === 'code_invalid'
+            ? problemText(t, props.problem, { showTries: patient })
+            : undefined;
 
     return (
         <AuthFrame surface={surface} title={title} description={description}>
@@ -564,7 +587,11 @@ export function SignInScreen(props: SignInPageProps) {
                     title={t(noticeKey[props.notice])}
                 />
             ) : null}
-            <ProblemAlert problem={props.problem} surface={surface} />
+            <ProblemAlert
+                problem={props.problem}
+                surface={surface}
+                className={codeProblem ? 'sr-only' : undefined}
+            />
             <ErrorSummary
                 errors={errors}
                 focusKey={submits}
@@ -586,7 +613,7 @@ export function SignInScreen(props: SignInPageProps) {
                         codeLength={props.codeLength}
                         resendAfterSeconds={props.resendAfterSeconds}
                         codeValidMinutes={props.codeValidMinutes}
-                        error={errors.code}
+                        error={errors.code ?? codeProblem}
                         busy={busy}
                         onVerify={(code) =>
                             submit(actions.verifyCode, { code })
@@ -837,22 +864,58 @@ export function SecondStepScreen(props: SecondStepPageProps) {
         );
     };
 
+    // WB-16 / DC-01 / AD-01: a wrong PIN or authenticator code is shown at the field (as the code
+    // step); the alert stays for screen readers. A wrong recovery code keeps the visible alert:
+    // the page comes back on the authenticator field.
+    const secondProblem =
+        props.problem &&
+        !recovery &&
+        (props.problem.code === 'pin_invalid' ||
+            props.problem.code === 'totp_invalid')
+            ? problemText(t, props.problem, { showTries: patient })
+            : undefined;
     const fieldError =
         clientError ??
         (recovery
             ? errors.recovery_code
             : method === 'pin'
               ? errors.pin
-              : errors.code);
+              : errors.code) ??
+        secondProblem;
 
     return (
-        <AuthFrame surface={surface} title={title} description={description}>
+        <AuthFrame
+            surface={surface}
+            title={title}
+            description={description}
+            icon={method === 'pin' && patient ? LockKeyhole : ShieldCheck}
+        >
+            {/* DC-01 / AD-01: where the person is in the sign-in. */}
+            <div className="flex flex-wrap gap-2">
+                <Badge tone="success" icon={Check}>
+                    {t('auth.second_step.code_checked')}
+                </Badge>
+                <Badge tone="info" icon={Info}>
+                    {t('auth.second_step.step_of', { n: 2, total: 2 })}
+                </Badge>
+            </div>
             <p className="text-body text-text-secondary">
                 {t('auth.signing_in_as')}{' '}
                 <span dir="ltr" className="text-body-strong text-text-primary">
                     {props.phoneMasked}
                 </span>
             </p>
+            {surface === 'admin' && state !== 'ask_admin' ? (
+                // AD-01: staff and partner roles are off the may-disable list (CR-05).
+                <div className="flex flex-col items-start gap-1">
+                    <Badge tone="primary" icon={ShieldCheck}>
+                        {t('auth.required_by_role')}
+                    </Badge>
+                    <p className="text-caption-regular text-text-secondary">
+                        {t('auth.two_step.required_body')}
+                    </p>
+                </div>
+            ) : null}
             {state === 'ask_admin' ? null : (
                 <>
                     {locked && !props.problem ? (
@@ -862,7 +925,11 @@ export function SecondStepScreen(props: SecondStepPageProps) {
                             title={t('auth.problem.locked_later')}
                         />
                     ) : null}
-                    <ProblemAlert problem={props.problem} surface={surface} />
+                    <ProblemAlert
+                        problem={props.problem}
+                        surface={surface}
+                        className={secondProblem ? 'sr-only' : undefined}
+                    />
                     <ErrorSummary errors={errors} focusKey={submits} />
                     <form
                         noValidate
@@ -905,13 +972,16 @@ export function SecondStepScreen(props: SecondStepPageProps) {
                                 disabled={locked}
                             />
                         )}
+                        {/* DC-01 / AD-01 verify a code; WB-16 continues after the PIN. */}
                         <Button
                             type="submit"
                             block
                             loading={busy}
                             disabled={locked}
                         >
-                            {t('auth.continue')}
+                            {method === 'totp' || recovery
+                                ? t('auth.verify')
+                                : t('auth.continue')}
                         </Button>
                     </form>
                     {method === 'totp' && props.recoveryAllowed ? (

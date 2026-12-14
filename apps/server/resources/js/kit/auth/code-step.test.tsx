@@ -329,9 +329,17 @@ describe('SignInScreen: code step', () => {
         const { unmount } = renderKit(
             <SignInScreen {...codeProps()} problem={problem} />,
         );
+        // At the boxes (red) and in the screen-reader alert.
         expect(
-            screen.getByText('This code is wrong or has expired. 2 tries left'),
-        ).toBeInTheDocument();
+            screen.getAllByText(
+                'This code is wrong or has expired. 2 tries left',
+            ),
+        ).toHaveLength(2);
+        expect(
+            screen.getByLabelText(/Enter the 6-digit code/, {
+                selector: 'input',
+            }),
+        ).toHaveAttribute('aria-invalid', 'true');
         unmount();
 
         renderKit(
@@ -342,8 +350,8 @@ describe('SignInScreen: code step', () => {
             />,
         );
         expect(
-            screen.getByText('This code is wrong or has expired.'),
-        ).toBeInTheDocument();
+            screen.getAllByText('This code is wrong or has expired.'),
+        ).toHaveLength(2);
         expect(screen.queryByText(/tries left/)).toBeNull();
     });
 });
@@ -460,7 +468,8 @@ describe('SecondStepScreen', () => {
             screen.getByRole('textbox', { name: /Recovery code/ }),
             'ABCDE-FGHJK',
         );
-        await user.click(screen.getByRole('button', { name: 'Continue' }));
+        // A code (authenticator or recovery) is verified (DC-01, AD-01).
+        await user.click(screen.getByRole('button', { name: 'Verify' }));
 
         expect(post).toHaveBeenCalledWith(
             '/console/sign-in/second-step',

@@ -137,7 +137,8 @@ export function TotpEnrolmentPanel({
                     height={192}
                     className="size-48 rounded-md bg-surface-control-thumb p-2"
                 />
-                <div className="flex min-w-0 flex-1 flex-col gap-2">
+                {/* At least 14rem: on a phone the key and its copy button wrap under the QR. */}
+                <div className="flex min-w-56 flex-1 flex-col gap-2">
                     <p className="text-label text-text-primary">
                         {t('auth.totp.secret_label')}
                     </p>

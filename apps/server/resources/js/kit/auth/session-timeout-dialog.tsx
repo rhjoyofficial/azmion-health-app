@@ -108,8 +108,9 @@ export function SessionTimeoutDialog({
             }
             closeLabel={t('auth.stay_signed_in')}
         >
+            {/* AD-02: an outlined Sign out beside the main Stay signed in. */}
             <Button
-                variant="ghost"
+                variant="secondary"
                 block
                 onClick={() => router.post(signOutUrl)}
             >
@@ -191,14 +192,21 @@ export function AuthWorkArea({
     const { props } = usePage();
     const shared = props as unknown as SharedSignedIn;
     const session = shared.sessionTimeout ?? null;
+    const name = shared.auth?.user?.name ?? t('nav.account.no_name');
+    const role =
+        surface === 'patient_web'
+            ? t('auth.role.patient')
+            : surface === 'console'
+              ? t('auth.role.doctor')
+              : t('auth.role.staff');
     const user = {
-        name: shared.auth?.user?.name ?? t('nav.account.no_name'),
-        role:
-            surface === 'patient_web'
-                ? t('auth.role.patient')
-                : surface === 'console'
-                  ? t('auth.role.doctor')
-                  : t('auth.role.staff'),
+        name,
+        role,
+        // Staff and doctors show the masked phone until WP-09 (decision 34): the avatar never
+        // builds initials from "*******114"; it shows the role's first letter instead.
+        initials: /\p{L}/u.test(name)
+            ? undefined
+            : (Array.from(role)[0]?.toLocaleUpperCase() ?? ''),
     };
     const common = {
         title,

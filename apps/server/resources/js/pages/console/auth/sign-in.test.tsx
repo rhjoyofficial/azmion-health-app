@@ -74,9 +74,10 @@ describe('console sign-in', () => {
             />,
         );
 
+        // At the boxes and in the screen-reader alert.
         expect(
-            screen.getByText('This code is wrong or has expired.'),
-        ).toBeInTheDocument();
+            screen.getAllByText('This code is wrong or has expired.'),
+        ).toHaveLength(2);
         expect(screen.queryByText(/tries left/)).toBeNull();
     });
 });
