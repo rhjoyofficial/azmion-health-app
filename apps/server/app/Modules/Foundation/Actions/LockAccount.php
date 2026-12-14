@@ -6,6 +6,7 @@ namespace App\Modules\Foundation\Actions;
 
 use App\Core\Audit\AuditLogger;
 use App\Models\User;
+use App\Modules\Foundation\Support\ActiveAdmins;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\DeviceSessionRevoker;
 use App\Modules\Foundation\Support\SecondStepLock;
@@ -27,6 +28,7 @@ final class LockAccount
     public function __construct(
         private readonly TwoStepRoles $roles,
         private readonly SecondStepLock $lock,
+        private readonly ActiveAdmins $admins,
         private readonly DeviceSessionRevoker $revoker,
         private readonly AuditLogger $audit,
     ) {}
@@ -46,12 +48,10 @@ final class LockAccount
             // Two admins locking each other at once must never leave none: locking an admin first takes the row
             // locks of every admin in id order, so the second lock waits and then counts the first one's result.
             if (in_array('ADM', $this->roles->activeCodes($target->id), true)) {
-                foreach ($this->adminIds() as $adminId) {
-                    $this->lock->lockUser($adminId);
-                }
+                $this->admins->lockAll();
             }
             $this->lock->lockUser($target->id);
-            if (in_array('ADM', $this->roles->activeCodes($target->id), true) && $this->otherActiveAdmins($target->id) === 0) {
+            if (in_array('ADM', $this->roles->activeCodes($target->id), true) && $this->admins->othersThan($target->id) === 0) {
                 $this->lock->refuse(new AuthProblem('last_admin', 409));
             }
 
@@ -99,26 +99,5 @@ final class LockAccount
         SecurityNotices::sendAfterCommit($target, 'security.account_locked');
 
         return null;
-    }
-
-    /** @return list<string> every user holding an active ADM role, in id order (the one lock order) */
-    private function adminIds(): array
-    {
-        /** @var list<string> $ids */
-        $ids = DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
-            ->where('roles.code', 'ADM')->whereNull('user_roles.revoked_at')
-            ->distinct()->orderBy('user_roles.user_id')->pluck('user_roles.user_id')
-            ->map(fn (mixed $id): string => (string) $id)->all();
-
-        return $ids;
-    }
-
-    private function otherActiveAdmins(string $exceptUserId): int
-    {
-        return DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
-            ->join('users', 'users.id', '=', 'user_roles.user_id')
-            ->where('roles.code', 'ADM')->whereNull('user_roles.revoked_at')
-            ->where('users.status', 'active')->where('users.id', '<>', $exceptUserId)
-            ->distinct()->count('users.id');
     }
 }
