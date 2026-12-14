@@ -68,7 +68,7 @@ final class RevokeRole
      * True when ending these ADM grants leaves no active admin: the user is active, keeps no other active ADM grant
      * (another scope), and no other active user holds ADM. Read after the locks, so a change that committed first counts.
      *
-     * @param  list<mixed>  $endingGrantIds
+     * @param  array<int, int|string>  $endingGrantIds
      */
     private function removesLastAdmin(string $userId, array $endingGrantIds): bool
     {
