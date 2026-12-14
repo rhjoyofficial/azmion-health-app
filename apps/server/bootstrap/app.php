@@ -31,6 +31,10 @@ return Application::configure(basePath: dirname(__DIR__))
             default => '/app/sign-in',
         });
 
+        // R18: forwarded headers only from the proxies in config('trustedproxy.proxies') (TRUSTED_PROXIES; empty = none,
+        // fail closed), read by the framework's TrustProxies at each request. Only For, Proto and Host are believed.
+        $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_HOST);
+
         // R23: marks every HTTP request, so SettingsService::asSystem() (console only) is refused inside one.
         $middleware->prepend(MarkHttpRequest::class);
 
