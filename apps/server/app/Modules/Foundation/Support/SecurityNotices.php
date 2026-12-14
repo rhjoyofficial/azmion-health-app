@@ -31,4 +31,21 @@ final class SecurityNotices
             }
         });
     }
+
+    /** The same notice to every active admin (holders of ADM, not revoked; locked accounts are not told). */
+    public static function sendToAdminsAfterCommit(string $key): void
+    {
+        foreach (self::activeAdmins() as $admin) {
+            self::sendAfterCommit($admin, $key);
+        }
+    }
+
+    /** @return list<User> */
+    public static function activeAdmins(): array
+    {
+        return array_values(User::query()->where('status', 'active')
+            ->whereIn('id', DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
+                ->where('roles.code', 'ADM')->whereNull('user_roles.revoked_at')->select('user_roles.user_id'))
+            ->get()->all());
+    }
 }

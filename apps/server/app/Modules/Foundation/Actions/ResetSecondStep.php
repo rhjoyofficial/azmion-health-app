@@ -69,10 +69,7 @@ final class ResetSecondStep
                 'approved_by_id' => $approver?->id, 'devices_signed_out_count' => count($revoked),
             ], $reason);
 
-            foreach ($this->activeAdmins() as $admin) {
-                // TODO(WP-07 group C): seed the template security.second_step_reset (bn, en; no name, no phone).
-                SecurityNotices::sendAfterCommit($admin, 'security.second_step_reset');
-            }
+            SecurityNotices::sendToAdminsAfterCommit('security.second_step_reset');
         }, 2);
     }
 
@@ -101,14 +98,5 @@ final class ResetSecondStep
     {
         return in_array('ADM', $this->roles->activeCodes($userId), true)
             && DB::table('users')->where('id', $userId)->where('status', 'active')->exists();
-    }
-
-    /** @return list<User> */
-    private function activeAdmins(): array
-    {
-        return array_values(User::query()->where('status', 'active')
-            ->whereIn('id', DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
-                ->where('roles.code', 'ADM')->whereNull('user_roles.revoked_at')->select('user_roles.user_id'))
-            ->get()->all());
     }
 }

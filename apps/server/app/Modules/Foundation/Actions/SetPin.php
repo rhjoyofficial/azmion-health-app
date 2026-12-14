@@ -12,6 +12,7 @@ use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\PinHasher;
 use App\Modules\Foundation\Support\PinPolicy;
 use App\Modules\Foundation\Support\SecondStepLock;
+use App\Modules\Foundation\Support\SecurityNotices;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -53,6 +54,8 @@ final class SetPin
             } elseif ($twoFactor->enrol_until !== null) {
                 $twoFactor->forceFill(['enrol_until' => null, 'enrol_opened_by' => null])->save();
                 $this->audit->audit('two_factor.enrolled', $twoFactor, after: ['method' => $twoFactor->method]);
+                // R7: every use of an admin-opened window is told to every active admin.
+                SecurityNotices::sendToAdminsAfterCommit('security.enrol_window_used');
             }
         }, 2);
     }

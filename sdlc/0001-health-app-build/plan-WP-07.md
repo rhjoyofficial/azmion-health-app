@@ -342,6 +342,7 @@ Taken only in part, with the reason:
   - `consent_records` is append-only evidence. `sample:reset` therefore keeps every profile it names, together with that login and the login that gave the consent. Each kept login is locked and has no role, as the R8 rule-set author is. The next seed opens them again and adds no second consent.
   - `sample:reset` also deletes the `auth_events` of each login it removes. That table refuses an UPDATE, not a DELETE, and its user FK has no ON DELETE action, so before this a reset failed once a sample login had signed in.
   - `SampleDataTest` signs all 14 logins in through the real web flow on their own surface (the code from the message log, then the PIN), then resets, seeds again, and signs all 14 in again. The R8 reset test now expects ADM, PAT, FAD and CG kept, plus 3 profiles.
+- B-L4 (lead, step 4, R7, the item C12 left). Each use of an admin-opened enrolment window sends the new notice `security.enrol_window_used` to every active admin, after commit. Locked admins and the account itself are not told. A use is the first PIN set through `SetPin` while `enrol_until` is set, or an authenticator confirmed through `ConfirmTotp` while it is set. No window means no notice, and a rollback means no notice. The template is in bn and en and carries no name, number or code. `SecurityNotices::sendToAdminsAfterCommit()` is the one way to reach the admins. `ResetSecondStep` now uses it instead of its own private query. Test: `EnrolWindowNoticeTest`.
 
 ## Gate
 

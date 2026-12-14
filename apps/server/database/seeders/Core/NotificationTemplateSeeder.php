@@ -33,6 +33,7 @@ final class NotificationTemplateSeeder extends Seeder
         'security.account_locked' => ['অ্যাকাউন্ট বন্ধ করা হয়েছে', 'আপনার অ্যাকাউন্ট বন্ধ করা হয়েছে। সাহায্যের জন্য সাপোর্টে যোগাযোগ করুন।', 'Account locked', 'Your account was locked. Contact support for help.'],
         'security.recovery_code_used' => ['রিকভারি কোড ব্যবহার হয়েছে', 'একটি রিকভারি কোড দিয়ে সাইন ইন হয়েছে। আপনার অথেনটিকেটর আবার সেট করুন।', 'Recovery code used', 'A recovery code was used to sign in. Set up your authenticator again.'],
         'security.second_step_reset' => ['দ্বিতীয় ধাপ রিসেট', 'একজন অ্যাডমিন একটি অ্যাকাউন্টের দ্বিতীয় ধাপ রিসেট করেছেন।', 'Second step reset', 'An admin reset the second step of an account.'],
+        'security.enrol_window_used' => ['প্রথম দ্বিতীয় ধাপ সেট হয়েছে', 'অ্যাডমিনের খোলা সময়ের মধ্যে একটি কর্মী বা ডাক্তার অ্যাকাউন্ট তার প্রথম দ্বিতীয় ধাপ সেট করেছে।', 'First second step set', 'A staff or doctor account set its first second step inside the window an admin opened.'],
     ];
 
     public function run(): void

@@ -11,6 +11,7 @@ use App\Modules\Foundation\Models\UserTwoFactor;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\RecoveryCodes;
 use App\Modules\Foundation\Support\SecondStepLock;
+use App\Modules\Foundation\Support\SecurityNotices;
 use App\Modules\Foundation\Support\TotpService;
 
 /**
@@ -59,7 +60,9 @@ final class ConfirmTotp
 
             $codes = RecoveryCodes::generate($user->id);
             $before = ['method' => $twoFactor->method];
-            $twoFactor->refresh()->forceFill([
+            $twoFactor->refresh();
+            $windowUsed = $twoFactor->enrol_until !== null;
+            $twoFactor->forceFill([
                 'secret_enc' => $pending,
                 'pending_secret_enc' => null,
                 'method' => 'totp',
@@ -72,6 +75,10 @@ final class ConfirmTotp
                 'method' => 'totp', 'secret_enc' => AuditLogger::CHANGED, 'confirmed_at' => $now,
                 'recovery_codes_left' => RecoveryCodes::COUNT,
             ]);
+            if ($windowUsed) {
+                // R7: every use of an admin-opened window is told to every active admin.
+                SecurityNotices::sendToAdminsAfterCommit('security.enrol_window_used');
+            }
 
             return $codes['plain'];
         });
