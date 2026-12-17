@@ -33,6 +33,7 @@ const OUTBOUND_LINK_ALLOWED = [
     'Core/Http/PublicUrl.php' => 'the one helper: reads config(app.url), never the request',
     'Core/Http/ListQuery.php' => 'next/previous page links of a list answer, read back by the caller of that request',
     'Core/Http/InvalidListQuery.php' => 'the `instance` member of a problem answer to that request',
+    'Core/Http/StaleWrite.php' => 'the X-Inertia-Redirect of a 409 answer to that request: the page the form is on, same origin only',
     'Core/Files/FileStore.php' => 'Storage disk url()/temporaryUrl(): the disk builds it from its own config (ASSET/S3 address)',
 ];
 
