@@ -33,6 +33,13 @@
     "auth_errors.phone_change_expired": "এই কোডগুলো আর কাজ করবে না। নম্বর পরিবর্তন আবার শুরু করুন।",
     "auth_errors.last_admin": "শেষ সক্রিয় অ্যাডমিনকে লক করা যায় না।",
     "auth_errors.not_found": "পাওয়া যায়নি।",
+    "auth_errors.forbidden": "আপনার এই কাজের অনুমতি নেই।",
+    "auth_errors.method_not_allowed": "এখানে এই ধরনের অনুরোধ করা যায় না।",
+    "auth_errors.bad_request": "অনুরোধটি পড়া যায়নি। দেখে আবার চেষ্টা করুন।",
+    "auth_errors.payload_too_large": "আপনি যা পাঠিয়েছেন তা অনেক বড়।",
+    "auth_errors.request_refused": "এই অনুরোধ সম্পন্ন করা যায়নি।",
+    "auth_errors.service_unavailable": "সেবাটি এখন পাওয়া যাচ্ছে না। একটু পরে আবার চেষ্টা করুন।",
+    "auth_errors.server_error": "আমাদের দিকে একটি সমস্যা হয়েছে। একটু পরে আবার চেষ্টা করুন।",
     "auth_errors.use_pin": "আপনার পিন দিন।",
     "auth_errors.cannot_lock_self": "আপনি নিজের অ্যাকাউন্ট লক করতে পারবেন না।",
     "auth_errors.validation_failed": "কিছু তথ্য ঠিক নেই। দেখে আবার চেষ্টা করুন।"

@@ -33,6 +33,13 @@
     "auth_errors.phone_change_expired": "These codes no longer work. Start the number change again.",
     "auth_errors.last_admin": "The last active admin cannot be locked.",
     "auth_errors.not_found": "Not found.",
+    "auth_errors.forbidden": "You are not allowed to do this.",
+    "auth_errors.method_not_allowed": "This kind of request is not supported here.",
+    "auth_errors.bad_request": "The request could not be read. Check it and try again.",
+    "auth_errors.payload_too_large": "What you sent is too large.",
+    "auth_errors.request_refused": "This request could not be completed.",
+    "auth_errors.service_unavailable": "The service is not available right now. Please try again later.",
+    "auth_errors.server_error": "Something went wrong on our side. Please try again in a moment.",
     "auth_errors.use_pin": "Use your PIN.",
     "auth_errors.cannot_lock_self": "You cannot lock your own account.",
     "auth_errors.validation_failed": "Some details are not right. Check them and try again."

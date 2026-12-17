@@ -108,10 +108,11 @@ final class RateLimits
         return null;
     }
 
-    /** @param  array<string, string>  $headers  Laravel's Retry-After and X-RateLimit-* headers */
+    /** @param  array<array-key, mixed>  $headers  Laravel's Retry-After and X-RateLimit-* headers (text or whole numbers) */
     public static function tooMany(Request $request, array $headers): Response
     {
-        $seconds = max(1, (int) ($headers['Retry-After'] ?? 60));
+        $retry = $headers['Retry-After'] ?? null;
+        $seconds = max(1, is_numeric($retry) ? (int) $retry : 60);
         $text = __('auth_errors.too_many_attempts');
         $title = str_replace('{m}', (string) max(1, intdiv($seconds + 59, 60)), is_string($text) ? $text : 'too_many_attempts');
 

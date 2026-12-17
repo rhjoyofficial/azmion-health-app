@@ -1,5 +1,6 @@
 <?php
 
+use App\Core\Http\ApiProblems;
 use App\Core\Http\Middleware\MarkHttpRequest;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
@@ -51,4 +52,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // spec/05 1.4 (N7): every framework error under /api/v1 answers problem+json; web pages keep their own answers.
+        $exceptions->render(fn (Throwable $e, Request $request) => ApiProblems::render($e, $request));
     })->create();

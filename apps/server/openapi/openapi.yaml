@@ -6,6 +6,12 @@ info:
         The one REST API the patient and doctor apps use (FR-FND-13). Every path is under /api/v1.
         Errors use one shape (spec/05). This file is the contract: the mobile client is generated
         from it and tests check real responses against it.
+        Every path, and any address under /api/v1 that is no path, can also answer one of these problems
+        (components/responses/Problem), whether or not the path lists the status: bad_request (400),
+        token_expired or token_revoked (401), forbidden (403: the token's app kind or the role may not do this),
+        not_found (404: not there, or not yours to see), method_not_allowed (405, with Allow),
+        payload_too_large (413), validation_failed (422, with errors), too_many_attempts (429, with Retry-After),
+        server_error (500), service_unavailable (503), request_refused (any other 4xx).
 servers:
     - url: /api/v1
 paths:
@@ -28,9 +34,17 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/HealthReport'
                 '404':
-                    description: No access (missing or wrong X-Health-Token, or this IP is locked out for a minute after too many wrong tokens).
+                    description: No access (missing or wrong X-Health-Token, or this IP is locked out for a minute after too many wrong tokens). Problem not_found.
+                    content:
+                        application/problem+json:
+                            schema:
+                                $ref: '#/components/schemas/Problem'
                 '429':
-                    description: Too many requests.
+                    description: Too many requests. Problem too_many_attempts.
+                    content:
+                        application/problem+json:
+                            schema:
+                                $ref: '#/components/schemas/Problem'
                 '503':
                     description: At least one check failed.
                     content:
@@ -276,6 +290,7 @@ paths:
                                             {
                                                 $ref: '#/components/schemas/ConsentDocument',
                                             }
+                '429': { $ref: '#/components/responses/Problem' }
     /me/permissions:
         get:
             operationId: myPermissions
@@ -482,7 +497,7 @@ paths:
             responses:
                 '204': { description: Signed out. }
                 '401': { $ref: '#/components/responses/Problem' }
-                '404': { description: Not an own live device. }
+                '404': { $ref: '#/components/responses/Problem' }
     /me/phone-change:
         post:
             operationId: startPhoneChange
@@ -694,6 +709,14 @@ components:
                     additionalProperties:
                         type: array
                         items: { type: string }
+                debug:
+                    description: Only on a developer PC (APP_DEBUG on) and only on a 5xx. Never in production.
+                    type: object
+                    properties:
+                        exception: { type: string }
+                        message: { type: string }
+                        file: { type: string }
+                        line: { type: integer }
         SignInStep:
             type: object
             additionalProperties: false

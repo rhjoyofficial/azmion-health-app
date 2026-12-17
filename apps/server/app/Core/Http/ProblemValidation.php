@@ -19,9 +19,7 @@ trait ProblemValidation
     {
         $request = $this->container->make('request');
         if ($request->header('X-Inertia') === null && ($request->is('api/*') || $request->expectsJson())) {
-            throw new HttpResponseException(ProblemDetails::response($request, 422, 'validation_failed',
-                (string) __('validation.failed') === 'validation.failed' ? 'The given data was invalid.' : (string) __('validation.failed'),
-                extensions: ['errors' => $validator->errors()->toArray()]));
+            throw new HttpResponseException(ProblemDetails::validationFailed($request, $validator->errors()->toArray()));
         }
 
         throw (new ValidationException($validator))->errorBag($this->errorBag)->redirectTo($this->getRedirectUrl());
