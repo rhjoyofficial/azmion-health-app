@@ -12,6 +12,9 @@ info:
         not_found (404: not there, or not yours to see), method_not_allowed (405, with Allow),
         payload_too_large (413), validation_failed (422, with errors), too_many_attempts (429, with Retry-After),
         server_error (500), service_unavailable (503), request_refused (any other 4xx).
+        A signed-in patient who has not yet accepted a newly published required consent text gets
+        consent_required (403) on every signed-in path except /auth/logout, /me/step-up and /me/devices;
+        the app signs in again and accepts the text at the consent gate (/auth/gates/consent).
 servers:
     - url: /api/v1
 paths:
