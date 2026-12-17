@@ -1,7 +1,7 @@
 """Read the table definitions of spec/02 (data model) and write them as JSON for SpecColumnsTest.
 
-Usage (repo root):  python scripts/spec-columns.py 2 3 4 5
-The numbers are spec/02 section numbers (2 = M01 ... 5 = M04). Output:
+Usage (repo root):  python scripts/spec-columns.py  (default: sections 2 to 10)
+The numbers are spec/02 section numbers (2 = M01 ... 10 = M09). Output:
 apps/server/tests/Schema/spec02-columns.json  ->  {table: {"append_only": bool, "has_id": bool,
 "columns": {column: {"type": str, "nullable": bool}}}}
 
@@ -36,10 +36,27 @@ TYPES = {
     "uuid": "uuid", "text": "text", "citext": "citext", "bytea": "bytea", "boolean": "bool",
     "smallint": "int2", "integer": "int4", "bigint": "int8", "date": "date", "timestamptz": "timestamptz",
     "jsonb": "jsonb", "inet": "inet", "text[]": "_text", "uuid[]": "_uuid", "tstzrange": "tstzrange",
-    "time": "time",
+    "time": "time", "time[]": "_time",
 }
 
-TYPE_RE = r"(?:uuid\[\]|text\[\]|uuid|text|citext|bytea|boolean|smallint|integer|bigint|date|timestamptz|jsonb|inet|tstzrange|time)"
+# spec/02 lines that state no NULL / NOT NULL. Each is a lead decision written in plan-WP-04 (decision list).
+STATED_HERE = {
+    ("complaint_events", "from_status"): True,   # the first event of a complaint has no earlier status
+    ("complaint_events", "to_status"): False,
+}
+
+
+def pg_type(t: str) -> str | None:
+    """Spec type -> PostgreSQL type name; numeric(p,s) and char(n) keep only the base name."""
+    if t in TYPES:
+        return TYPES[t]
+    if re.fullmatch(r"numeric\(\d+,\d+\)", t):
+        return "numeric"
+    if re.fullmatch(r"char\(\d+\)", t):
+        return "bpchar"
+    return None
+
+TYPE_RE = r"(?:numeric\(\d+,\d+\)|char\(\d+\)|time\[\]|uuid\[\]|text\[\]|uuid|text|citext|bytea|boolean|smallint|integer|bigint|date|timestamptz|jsonb|inet|tstzrange|time)"
 warnings: list[str] = []
 
 
@@ -70,8 +87,20 @@ def split_top_level(text: str) -> list[str]:
     return parts
 
 
+# Sentences spec/02 writes INSIDE a column list (not at its end). They are cut out before the list is read, so the
+# columns after them are not lost. Each entry: (table, exact start of the sentence, exact end of the sentence).
+INNER_SENTENCES = [
+    ("payments", "Wallet use and free checkouts are NEVER", "(RT-45). "),
+]
+
+
 def prose_columns(table: str, line: str) -> dict:
     body = line.split("Columns:", 1)[1]
+    for t, start, end in INNER_SENTENCES:
+        if t == table and start in body:
+            head, rest = body.split(start, 1)
+            # The sentence sits between two columns: put the comma back that separates them.
+            body = head.rstrip().rstrip(".") + ", " + rest.split(end, 1)[1]
     # The list ends at the first ". " outside brackets that starts a new sentence (UNIQUE, Index, PK, Rule ...).
     depth, quote, end = 0, False, len(body)
     for i, ch in enumerate(body):
@@ -93,16 +122,22 @@ def prose_columns(table: str, line: str) -> dict:
                 nullable = False
             elif re.match(r"\s*NULL\b", rest):
                 nullable = True
+            elif (table, name) in STATED_HERE:
+                nullable = STATED_HERE[(table, name)]
             else:
                 warnings.append(f"{table}.{name}: NULL or NOT NULL not stated right after the type")
                 nullable = True
             for n in pending + [name]:
-                columns[n] = {"type": TYPES[typ], "nullable": nullable}
+                if (table, n) in STATED_HERE:
+                    nullable = STATED_HERE[(table, n)]
+                columns[n] = {"type": pg_type(typ), "nullable": nullable}
             pending = []
         elif re.fullmatch(r"[a-z_][a-z0-9_]*", chunk):
             pending.append(chunk)
         elif re.match(r"^(CHECK|UNIQUE|PK|Index|EXCLUDE)\b", chunk):
             continue
+        elif chunk == "created_at (PK with id)":
+            continue  # a common column (section 1), named only because it is part of the partitioned key
         else:
             warnings.append(f"{table}: cannot read chunk [{chunk[:80]}]")
     if pending:
@@ -117,7 +152,7 @@ def table_rows(table: str, rows: list[str]) -> dict:
         if len(cells) < 3 or cells[0] in ("Column", "---") or set(cells[0]) <= {"-"}:
             continue
         names = [n.strip() for n in cells[0].split(",")]
-        types = [t.strip() for t in cells[1].split(",")]
+        types = [t.strip() for t in split_top_level(cells[1])]
         nullable = cells[2].strip() != "NOT NULL"
         if len(types) == 1:
             types = types * len(names)
@@ -125,10 +160,10 @@ def table_rows(table: str, rows: list[str]) -> dict:
             warnings.append(f"{table}: names {names} and types {types} do not pair")
             continue
         for n, t in zip(names, types):
-            if t not in TYPES:
+            if pg_type(t) is None:
                 warnings.append(f"{table}.{n}: unknown type [{t}]")
                 continue
-            columns[n] = {"type": TYPES[t], "nullable": nullable}
+            columns[n] = {"type": pg_type(t), "nullable": nullable}
     return columns
 
 
@@ -159,7 +194,9 @@ def main(sections: list[int]) -> int:
                 warnings.append(f"{table}: no columns found")
             text = " ".join(block)
             has_id = not re.search(r"\(no `id`\)", text) and not re.search(r"\bPK \((?!id\b)", text)
-            result[table] = {"append_only": "APPEND-ONLY" in head, "has_id": has_id, "columns": columns}
+            # APPEND-ONLY is written in the heading, or as its own sentence in the body (call_messages).
+            append_only = "APPEND-ONLY" in head or re.search(r"(^|\. )APPEND-ONLY\.", text) is not None
+            result[table] = {"append_only": append_only, "has_id": has_id, "columns": columns}
             continue
         i += 1
 
@@ -178,4 +215,4 @@ def main(sections: list[int]) -> int:
 
 
 if __name__ == "__main__":
-    sys.exit(main([int(a) for a in sys.argv[1:]] or [2, 3, 4, 5]))
+    sys.exit(main([int(a) for a in sys.argv[1:]] or [2, 3, 4, 5, 6, 7, 8, 9, 10]))

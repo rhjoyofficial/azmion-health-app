@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Database\Partitions;
+use App\Core\Notify\Models\MessageLog;
 use App\Core\Time\TestClock;
+use App\Modules\Calls\Models\CallQualityStat;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -21,7 +23,7 @@ it('creates this month and the months ahead for every configured table, once', f
 
     $created = $partitions->ensureAll(3);
 
-    foreach (['audit_logs', 'access_logs'] as $table) {
+    foreach (['audit_logs', 'access_logs', 'call_quality_stats', 'message_logs'] as $table) {
         foreach (['2031_05', '2031_06', '2031_07', '2031_08'] as $month) {
             expect($created)->toContain("{$table}_{$month}");
         }
@@ -36,6 +38,8 @@ it('runs as core:partitions and says what it made', function (): void {
     $this->artisan('core:partitions', ['--months' => 1])
         ->expectsOutputToContain('Created audit_logs_2031_05')
         ->expectsOutputToContain('Created access_logs_2031_06')
+        ->expectsOutputToContain('Created call_quality_stats_2031_05')
+        ->expectsOutputToContain('Created message_logs_2031_06')
         ->assertSuccessful();
     $this->artisan('core:partitions', ['--months' => 1])
         ->expectsOutputToContain('All partitions already exist.')
@@ -57,13 +61,37 @@ it('bounds each month in UTC and puts a row on either side of midnight in its ow
     ]);
 });
 
+it('puts a call quality minute and a message log on either side of a UTC month end in its own month', function (): void {
+    foreach (['call_quality_stats', 'message_logs'] as $table) {
+        app(Partitions::class)->ensure($table, CarbonImmutable::parse('2027-01-01'), CarbonImmutable::parse('2027-02-01'));
+    }
+
+    // call_quality_stats is keyed on the whole UTC minute; message_logs on created_at to the microsecond.
+    foreach (['2027-01-31 23:59:00+00', '2027-02-01 00:00:00+00'] as $minute) {
+        CallQualityStat::factory()->create(['minute' => CarbonImmutable::parse($minute)]);
+    }
+    foreach (['2027-01-31 23:59:59.999999+00', '2027-02-01 00:00:00+00'] as $at) {
+        MessageLog::factory()->create(['created_at' => CarbonImmutable::parse($at)]);
+    }
+
+    $stats = DB::select("SELECT to_char(minute AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') AS at, tableoid::regclass::text AS part FROM call_quality_stats ORDER BY minute");
+    $logs = DB::select("SELECT to_char(created_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS at, tableoid::regclass::text AS part FROM message_logs ORDER BY created_at");
+    expect(array_map(fn ($r) => [$r->at, $r->part], $stats))->toBe([
+        ['2027-01-31 23:59', 'call_quality_stats_2027_01'],
+        ['2027-02-01 00:00', 'call_quality_stats_2027_02'],
+    ])->and(array_map(fn ($r) => [$r->at, $r->part], $logs))->toBe([
+        ['2027-01-31 23:59:59.999999', 'message_logs_2027_01'],
+        ['2027-02-01 00:00:00.000000', 'message_logs_2027_02'],
+    ]);
+});
+
 it('has no default partition, so a row for a month without one is refused loudly', function (): void {
     TestClock::install('2040-01-15 06:00:00');
 
     expect(fn () => DB::transaction(fn () => app(AuditLogger::class)->audit('booking.created', PlainSubject::fixture(), [], ['status' => 'held'])))
         ->toThrow(QueryException::class, 'no partition of relation "audit_logs" found for row');
 
-    $defaults = DB::selectOne("SELECT count(*) AS n FROM pg_partitioned_table p JOIN pg_class c ON c.oid = p.partrelid WHERE c.relname IN ('audit_logs', 'access_logs') AND p.partdefid <> 0");
+    $defaults = DB::selectOne("SELECT count(*) AS n FROM pg_partitioned_table p JOIN pg_class c ON c.oid = p.partrelid WHERE c.relname IN ('audit_logs', 'access_logs', 'notifications', 'call_quality_stats', 'message_logs') AND p.partdefid <> 0");
     expect($defaults->n)->toBe(0);
 });
 
@@ -79,12 +107,27 @@ it('gives a new partition the indexes and the append-only trigger of its table',
         ->and($indexes)->toContain('(actor_user_id, occurred_at DESC)');
 });
 
+it('gives a new call quality or message log partition the indexes of its table', function (string $table, array $expected): void {
+    app(Partitions::class)->ensure($table, CarbonImmutable::parse('2031-05-01'), CarbonImmutable::parse('2031-05-01'));
+
+    $indexes = DB::table('pg_indexes')->where('tablename', "{$table}_2031_05")->pluck('indexdef')->implode("\n");
+
+    foreach ($expected as $definition) {
+        expect($indexes)->toContain($definition);
+    }
+})->with([
+    'call_quality_stats' => ['call_quality_stats', [
+        'UNIQUE INDEX', '(id, minute)', '(call_participant_id, minute)', '(consult_id, minute)',
+    ]],
+    'message_logs' => ['message_logs', ['UNIQUE INDEX', '(id, created_at)', '(to_hash, created_at DESC)']],
+]);
+
 it('gives every new partition its own TRUNCATE refusal (statement triggers are not cloned)', function (string $table): void {
     app(Partitions::class)->ensure($table, CarbonImmutable::parse('2031-05-01'), CarbonImmutable::parse('2031-05-01'));
 
     expect(fn () => DB::transaction(fn () => DB::statement("TRUNCATE {$table}_2031_05")))
         ->toThrow(QueryException::class, "table {$table}_2031_05: TRUNCATE refused");
-})->with(['audit_logs', 'access_logs', 'notifications']);
+})->with(['audit_logs', 'access_logs', 'notifications', 'call_quality_stats', 'message_logs']);
 
 it('leaves no partition of any partitioned table without its TRUNCATE refusal', function (): void {
     TestClock::install('2031-05-20 10:00:00');

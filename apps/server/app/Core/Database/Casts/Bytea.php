@@ -48,6 +48,11 @@ final class Bytea implements CastsAttributes
     public static function bytes(mixed $value): ?string
     {
         if (is_resource($value)) {
+            // Eloquent keeps the same stream in the attributes and calls the cast on every read, so read it from
+            // the start each time; reading from where the last read stopped returned '' the second time.
+            if (stream_get_meta_data($value)['seekable']) {
+                rewind($value);
+            }
             $value = stream_get_contents($value);
         }
 

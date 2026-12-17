@@ -18,6 +18,7 @@ use App\Modules\Booking\Models\VoiceNote;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Slot;
 use App\Modules\Doctors\Models\Speciality;
+use App\Modules\Vault\Models\CriticalAlert;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -56,7 +57,7 @@ describe('bookings', function (): void {
         schemaAccepts(fn () => Booking::factory()->create(['fee_taka' => 0]));
         schemaAccepts(fn () => Booking::factory()->instant()->create());
         schemaAccepts(fn () => Booking::factory()->instant()->create([
-            'kind' => 'alert_followup', 'mode' => 'audio', 'status' => 'assigned', 'critical_alert_id' => bookingMakeMissingId(),
+            'kind' => 'alert_followup', 'mode' => 'audio', 'status' => 'assigned', 'critical_alert_id' => CriticalAlert::factory(),
         ]));
         schemaAccepts(fn () => Booking::factory()->create(['kind' => 'follow_up', 'label' => 'bmdc_follow_up', 'slot_id' => null]));
     });
@@ -131,14 +132,18 @@ describe('bookings', function (): void {
         schemaRefuses(fn () => DangerSignCheck::query()->whereKey($check->id)->delete(), 'bookings_danger_check_id_foreign');
     });
 
-    it('takes any uuid in the columns whose target table comes later (plan-WP-03 decision 1)', function (): void {
+    it('takes any uuid in the columns whose target table comes in WP-05 (plan-WP-03 decision 1)', function (): void {
         schemaAccepts(fn () => Booking::factory()->create([
-            'checkout_id' => bookingMakeMissingId(),
-            'parent_consult_id' => bookingMakeMissingId(),
             'entitlement_usage_id' => bookingMakeMissingId(),
             'upazila_id' => bookingMakeMissingId(),
             'cancelled_by' => bookingMakeMissingId(),
         ]));
+    });
+
+    it('refuses a made-up checkout, parent consult or critical alert since WP-04 joined them (001100)', function (): void {
+        schemaRefuses(fn () => Booking::factory()->create(['checkout_id' => bookingMakeMissingId()]), 'bookings_checkout_id_foreign');
+        schemaRefuses(fn () => Booking::factory()->create(['parent_consult_id' => bookingMakeMissingId()]), 'bookings_parent_consult_id_foreign');
+        schemaRefuses(fn () => Booking::factory()->create(['critical_alert_id' => bookingMakeMissingId()]), 'bookings_critical_alert_id_foreign');
     });
 });
 

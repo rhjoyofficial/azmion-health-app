@@ -6,9 +6,9 @@ use Illuminate\Support\Facades\DB;
 
 /*
  * The live schema against the spec text itself (plan-WP-03 step 3). `tests/Schema/spec02-columns.json` is written
- * by `python scripts/spec-columns.py` from spec/02 sections 2 to 5 (M01 to M04); never edit it by hand, rerun the
+ * by `python scripts/spec-columns.py` from spec/02 sections 2 to 10 (M01 to M09); never edit it by hand, rerun the
  * script. Every spec column must exist with the spec type and NULL rule; every extra column must be a common
- * column (id, created_at, updated_at) or a named departure below. WP-04 and WP-05 add their sections to the run.
+ * column (id, created_at, updated_at) or a named departure below. WP-05 adds its sections to the run.
  */
 
 /**
@@ -23,6 +23,20 @@ const SPEC_COLUMN_DEPARTURES = [
         'two_factor_secret' => 'D6', 'two_factor_recovery_codes' => 'D6', 'two_factor_confirmed_at' => 'D6',
     ],
     'roles' => ['code' => 'D3', 'account_kind' => 'D3'],
+    // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.
+    'refunds' => ['cause_ref' => 'WP-04 R7'],
+];
+
+/**
+ * Spec columns built with another type or NULL rule, each with the plan decision (plan-WP-04 unless marked).
+ *
+ * @var array<string, array{type: string, nullable: bool, why: string}>
+ */
+const SPEC_COLUMN_CHANGES = [
+    // A SHA-256 of the invite code is 32 raw bytes; every *_hash column is bytea (decision 12).
+    'call_invites.code_hash' => ['type' => 'bytea', 'nullable' => false, 'why' => 'D12'],
+    // An instant booking has no doctor until one is assigned, and its consult is made with the booking (decision 5).
+    'consults.doctor_id' => ['type' => 'uuid', 'nullable' => true, 'why' => 'D5'],
 ];
 
 /** @return array<string, array{append_only: bool, has_id: bool, columns: array<string, array{type: string, nullable: bool}>}> */
@@ -49,8 +63,8 @@ function liveColumns(string $table): array
     return $columns;
 }
 
-it('reads the spec file: 49 tables of M01 to M04', function (): void {
-    expect(count(specTables()))->toBe(49);
+it('reads the spec file: 105 tables of M01 to M09', function (): void {
+    expect(count(specTables()))->toBe(105);
 });
 
 it('has every spec table and column with the spec type and NULL rule', function (): void {
@@ -65,6 +79,7 @@ it('has every spec table and column with the spec type and NULL rule', function 
         }
 
         foreach ($spec['columns'] as $column => $want) {
+            $want = SPEC_COLUMN_CHANGES["{$table}.{$column}"] ?? $want;
             $have = $live[$column] ?? null;
             if ($have === null) {
                 $problems[] = "{$table}.{$column}: missing";

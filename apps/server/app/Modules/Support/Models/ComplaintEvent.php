@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Support\Models;
+
+use App\Core\Database\ModuleRecord;
+use App\Models\User;
+use Database\Factories\Support\ComplaintEventFactory;
+use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * One status move or note on a complaint (spec/02 complaint_events). APPEND-ONLY: the database refuses UPDATE,
+ * DELETE and TRUNCATE. from_status is empty on the first event; the note is encrypted.
+ * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ */
+#[UseFactory(ComplaintEventFactory::class)]
+final class ComplaintEvent extends Model
+{
+    /** @use HasFactory<ComplaintEventFactory> */
+    use HasFactory, ModuleRecord;
+
+    protected $table = 'complaint_events';
+
+    protected $guarded = [];
+
+    // Append-only: no updated_at column.
+    public const UPDATED_AT = null;
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'note_enc' => 'encrypted',
+            'visible_to_patient' => 'boolean',
+            'at' => 'immutable_datetime',
+            'created_at' => 'immutable_datetime',
+        ];
+    }
+
+    /** @return BelongsTo<Complaint, $this> */
+    public function complaint(): BelongsTo
+    {
+        return $this->belongsTo(Complaint::class, 'complaint_id');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function byUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'by_user_id');
+    }
+}

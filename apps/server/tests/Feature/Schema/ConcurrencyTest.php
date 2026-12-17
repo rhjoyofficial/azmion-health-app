@@ -2,8 +2,23 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Models\ConsentRecord;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Calls\Models\Consult;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Foundation\Models\DeviceSession;
+use App\Modules\Payments\Models\Checkout;
+use App\Modules\Payments\Models\PatientDue;
+use App\Modules\Payments\Models\Payment;
+use App\Modules\Payments\Models\PayoutRun;
+use App\Modules\Payments\Models\WithdrawalRequest;
+use App\Modules\Prescriptions\Models\Prescription;
+use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use Database\Factories\Prescriptions\MedicineRuleFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use PgSql\Connection;
 
 /*
  * The double-booking guards under real concurrency (plan-WP-03 step 9, riskiest risk). Two separate connections
@@ -291,3 +306,471 @@ it('keeps slots.booking_id naming a booking of that same slot when the slot and 
     raceRowCount($this->a, 'DELETE FROM slots WHERE id = ?', [$other]);
     $this->a->exec('SET session_replication_role = DEFAULT');
 })->with(['slot names the booking first', 'booking moves first']);
+
+/*
+ * WP-04 races (plan-WP-04 decisions 6 to 8, review items R1 to R4, R6, R8).
+ *
+ * The schedule is the harshest one for two writers, at both isolation levels: the SECOND writer opens its
+ * transaction and takes its snapshot first; the FIRST writer then writes and holds its locks; the second sends its
+ * write while the first is still open (it must wait on a lock); the first commits; the second finishes and commits.
+ * The second writer runs on its own libpq connection (ext-pgsql), so its statement can really wait inside
+ * PostgreSQL while the test commits the first one: at READ COMMITTED the waiting statement then goes on with the
+ * first writer's rows in view, which is the case a lock-only guard gets wrong. A serialization failure at
+ * REPEATABLE READ counts as the loser (plan LOW).
+ *
+ * Fixtures are written with the factories through race_a, so they are committed; every row the test made is removed
+ * at the end by its UUIDv7 key (all keys are time ordered), with the triggers off for that cleanup session only.
+ */
+
+/** A libpq connection of its own, to the same database as race_a. */
+function raceAsyncOpen(): Connection
+{
+    /** @var array{host: string, port: int|string, database: string, username: string, password: string|null} $config */
+    $config = config('database.connections.race_a');
+    $value = fn (mixed $part): string => "'".addcslashes((string) $part, "'\\")."'";
+    $connection = pg_connect(sprintf('host=%s port=%s dbname=%s user=%s password=%s connect_timeout=5',
+        $value($config['host']), $value($config['port']), $value($config['database']), $value($config['username']),
+        $value($config['password'] ?? '')), PGSQL_CONNECT_FORCE_NEW);
+    if ($connection === false) {
+        throw new RuntimeException('raceAsyncOpen: no connection');
+    }
+
+    return $connection;
+}
+
+/** Waits for every result of the statements sent on $connection; returns the first error text, or null. */
+function raceAsyncCollect(Connection $connection): ?string
+{
+    $error = null;
+    while (($result = pg_get_result($connection)) !== false) {
+        if ($error === null && pg_result_status($result) === PGSQL_FATAL_ERROR) {
+            $error = pg_result_error($result);
+        }
+    }
+
+    return $error;
+}
+
+function raceAsyncRun(Connection $connection, string $sql): ?string
+{
+    pg_send_query($connection, $sql);
+
+    return raceAsyncCollect($connection);
+}
+
+/**
+ * Runs the WP-04 race schedule (see above). $firstSql and $secondSql may each hold several statements.
+ *
+ * @return array{first: ?string, second: ?string, waited: bool} each side's error text (null = committed), and whether
+ *                                                              the second was still waiting when the first committed
+ */
+function raceTwoWriters(PDO $first, string $firstSql, string $secondSql, string $isolation): array
+{
+    $second = raceAsyncOpen();
+    $first->exec("SET lock_timeout = '5s'");
+    try {
+        raceAsyncRun($second, "SET lock_timeout = '5s'");
+        raceAsyncRun($second, "BEGIN ISOLATION LEVEL {$isolation}");
+        raceAsyncRun($second, 'SELECT 1'); // the second writer's snapshot is taken here, before the first writes
+
+        $firstError = null;
+        $first->beginTransaction();
+        try {
+            $first->exec("SET TRANSACTION ISOLATION LEVEL {$isolation}");
+            $first->exec($firstSql);
+        } catch (PDOException $e) {
+            $firstError = $e->getMessage();
+            $first->rollBack();
+        }
+
+        pg_send_query($second, $secondSql);
+        usleep(150_000); // ample: the second writer reaches its lock within milliseconds
+        $waited = pg_connection_busy($second);
+
+        if ($firstError === null) {
+            try {
+                $first->commit();
+            } catch (PDOException $e) {
+                $firstError = $e->getMessage();
+            }
+        }
+
+        $secondError = raceAsyncCollect($second);
+        if ($secondError === null) {
+            $secondError = raceAsyncRun($second, 'COMMIT');
+        } else {
+            raceAsyncRun($second, 'ROLLBACK');
+        }
+
+        return ['first' => $firstError, 'second' => $secondError, 'waited' => $waited];
+    } finally {
+        if ($first->inTransaction()) {
+            $first->rollBack();
+        }
+        $first->exec("SET lock_timeout = '0'");
+        pg_close($second);
+    }
+}
+
+/**
+ * Runs $make in one committed transaction on race_a, with race_a as the default connection, so the factories write
+ * rows that the two racing connections can see.
+ *
+ * @template T
+ *
+ * @param  Closure(): T  $make
+ * @return T
+ */
+function raceCommitted(Closure $make): mixed
+{
+    $default = DB::getDefaultConnection();
+    DB::setDefaultConnection('race_a');
+    try {
+        return DB::connection('race_a')->transaction($make);
+    } finally {
+        DB::setDefaultConnection($default);
+    }
+}
+
+/** Removes every row committed since $marker (a UUIDv7): rows keyed by a time-ordered uuid, plus the two keyless tables the factories touch. */
+function raceCleanupSince(PDO $pdo, string $marker): void
+{
+    $pdo->exec("SET lock_timeout = '0'");
+    $pdo->exec('SET session_replication_role = replica');
+    $tables = $pdo->query("SELECT c.relname FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
+        WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition")->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($tables as $table) {
+        raceRowCount($pdo, "DELETE FROM \"{$table}\" WHERE id >= ?::uuid", [$marker]);
+    }
+    raceRowCount($pdo, 'DELETE FROM ledger_balances WHERE account_id >= ?::uuid', [$marker]);
+    raceRowCount($pdo, 'DELETE FROM doctor_specialities WHERE doctor_id >= ?::uuid', [$marker]);
+    $pdo->exec('SET session_replication_role = DEFAULT');
+}
+
+/** A cash refund on one payment of a checkout, as the refund Action would insert it (reason 'admin': may repeat). */
+function raceRefundSql(PDO $pdo, string $checkout, string $payment, int $cash): string
+{
+    return sprintf("INSERT INTO refunds (checkout_id, payment_id, amount_taka, cash_taka, wallet_taka, fraction_bp,
+        coupon_released_taka, token_released_taka, doctor_clawback_taka, platform_part_taka, destination, reason_code,
+        rule_snapshot, status) VALUES (%s, %s, %d, %d, 0, 2000, 0, 0, 0, 0, 'original_method', 'admin', '{}', 'requested')",
+        $pdo->quote($checkout), $pdo->quote($payment), $cash, $cash);
+}
+
+/**
+ * A paid checkout of $total taka, paid by the given gateway payments (committed in one transaction, so the settle
+ * check at commit sees them).
+ *
+ * @param  list<int>  $payments
+ * @return array{0: string, 1: list<string>} checkout id, payment ids
+ */
+function racePaidCheckout(int $total, array $payments): array
+{
+    return raceCommitted(function () use ($total, $payments): array {
+        $checkout = (string) Checkout::factory()->paid()->create(['subtotal_taka' => $total, 'total_taka' => $total])->getKey();
+        $ids = array_map(fn (int $amount): string => (string) Payment::factory()->paid()
+            ->create(['checkout_id' => $checkout, 'amount_taka' => $amount])->getKey(), $payments);
+
+        return [$checkout, $ids];
+    });
+}
+
+/** @return list<string> the isolation levels every WP-04 race runs at */
+function raceLevels(): array
+{
+    return ['READ COMMITTED', 'REPEATABLE READ'];
+}
+
+/**
+ * A draft version of a prescription and what signing it needs: the doctor and a session of that doctor.
+ *
+ * @return array{version: string, doctor: string, session: string, rule_set: string}
+ */
+function raceDraftVersion(): array
+{
+    return raceCommitted(function (): array {
+        $version = PrescriptionVersion::factory()->create();
+        $doctor = (string) Prescription::query()->whereKey($version->getAttribute('prescription_id'))->value('doctor_id');
+        $session = DeviceSession::factory()->create(['user_id' => Doctor::query()->whereKey($doctor)->value('user_id'), 'app' => 'doctor_app']);
+
+        return ['version' => (string) $version->getKey(), 'doctor' => $doctor, 'session' => (string) $session->getKey(),
+            'rule_set' => (string) $version->getAttribute('rule_set_id')];
+    });
+}
+
+/** @param  array{version: string, doctor: string, session: string, rule_set: string}  $draft */
+function raceSignSql(PDO $pdo, array $draft): string
+{
+    return sprintf("UPDATE prescription_versions SET status = 'signed', signed_at = now(), signed_by_doctor_id = %s,
+        signed_device_session_id = %s, signature_method = 'session', content_hash = decode(repeat('ab', 32), 'hex'),
+        mode_at_sign = 'video', video_seconds_at_sign = 600 WHERE id = %s",
+        $pdo->quote($draft['doctor']), $pdo->quote($draft['session']), $pdo->quote($draft['version']));
+}
+
+describe('WP-04', function (): void {
+    beforeEach(function (): void {
+        // Two milliseconds back: a PHP-made UUIDv7 of this same millisecond may sort below a database-made one.
+        $this->marker = (string) raceValue($this->a, "SELECT uuidv7(interval '-2 milliseconds')::text");
+    });
+
+    afterEach(function (): void {
+        if ($this->a->inTransaction()) {
+            $this->a->rollBack();
+        }
+        raceCleanupSince($this->a, $this->marker);
+    });
+
+    it('keeps the live refunds of a checkout within the money paid when two refunds race (R1)', function (string $isolation): void {
+        [$checkout, [$payment]] = racePaidCheckout(500, [500]);
+
+        $race = raceTwoWriters($this->a, raceRefundSql($this->a, $checkout, $payment, 300),
+            raceRefundSql($this->a, $checkout, $payment, 300), $isolation);
+
+        expect($race['first'])->toBeNull()
+            ->and($race['second'])->not->toBeNull()
+            ->and((int) raceValue($this->a, "SELECT count(*) FROM refunds WHERE checkout_id = ? AND status IN ('requested','approved','initiated','succeeded')", [$checkout]))->toBe(1)
+            ->and((bool) raceValue($this->a, "SELECT (SELECT coalesce(sum(amount_taka), 0) FROM refunds WHERE checkout_id = c.id
+                AND status IN ('requested','approved','initiated','succeeded')) <= c.money_paid_taka FROM checkouts c WHERE c.id = ?", [$checkout]))->toBeTrue()
+            ->and($race['waited'])->toBeTrue();
+    })->with(raceLevels());
+
+    it('never ends with live refunds above the money paid when a refund races money_paid going down (R1)', function (string $first, string $isolation): void {
+        [$checkout, $payment] = raceCommitted(function (): array {
+            $checkout = (string) Checkout::factory()->create(['status' => 'awaiting_payment', 'money_paid_taka' => 500])->getKey();
+
+            return [$checkout, (string) Payment::factory()->paid()->create(['checkout_id' => $checkout, 'amount_taka' => 500])->getKey()];
+        });
+        $refund = raceRefundSql($this->a, $checkout, $payment, 400);
+        $lower = sprintf('UPDATE checkouts SET money_paid_taka = 100 WHERE id = %s', $this->a->quote($checkout));
+
+        $race = $first === 'refund first'
+            ? raceTwoWriters($this->a, $refund, $lower, $isolation)
+            : raceTwoWriters($this->a, $lower, $refund, $isolation);
+
+        expect($race['first'])->toBeNull()
+            ->and($race['second'])->not->toBeNull()
+            ->and((bool) raceValue($this->a, "SELECT (SELECT coalesce(sum(amount_taka), 0) FROM refunds WHERE checkout_id = c.id
+                AND status IN ('requested','approved','initiated','succeeded')) <= c.money_paid_taka FROM checkouts c WHERE c.id = ?", [$checkout]))->toBeTrue()
+            ->and($race['waited'])->toBeTrue();
+    })->with(['refund first', 'money paid lowered first'])->with(raceLevels());
+
+    it('keeps the live cash refunds of one payment within its amount when two refunds race (R1)', function (string $isolation): void {
+        // 1000 taka paid as 500 + 500: two 300 taka refunds fit the checkout but not the first payment.
+        [$checkout, [$payment]] = racePaidCheckout(1000, [500, 500]);
+
+        $race = raceTwoWriters($this->a, raceRefundSql($this->a, $checkout, $payment, 300),
+            raceRefundSql($this->a, $checkout, $payment, 300), $isolation);
+
+        expect($race['first'])->toBeNull()
+            ->and($race['second'])->not->toBeNull()
+            ->and((int) raceValue($this->a, "SELECT coalesce(sum(cash_taka), 0) FROM refunds WHERE payment_id = ?
+                AND status IN ('requested','approved','initiated','succeeded')", [$payment]))->toBeLessThanOrEqual(500)
+            ->and($race['waited'])->toBeTrue();
+    })->with(raceLevels());
+
+    it('keeps one open withdrawal request per doctor when two requests race', function (string $isolation): void {
+        $doctor = raceCommitted(fn (): string => (string) Doctor::factory()->create()->getKey());
+        $request = sprintf("INSERT INTO withdrawal_requests (doctor_id, amount_taka, available_at_request_taka, minimum_taka_snapshot, status)
+            VALUES (%s, 3000, 5000, 1000, 'requested')", $this->a->quote($doctor));
+
+        $race = raceTwoWriters($this->a, $request, $request, $isolation);
+
+        expect($race['first'])->toBeNull()
+            ->and($race['second'])->not->toBeNull()
+            ->and((int) raceValue($this->a, "SELECT count(*) FROM withdrawal_requests WHERE doctor_id = ? AND status IN ('requested','approved','in_payout')", [$doctor]))->toBe(1)
+            ->and($race['waited'])->toBeTrue();
+    })->with(raceLevels());
+
+    it('never leaves a pending payout item on a rejected request when the item races the reject (R2)', function (string $first, string $isolation): void {
+        [$request, $doctor, $run] = raceCommitted(function (): array {
+            $request = WithdrawalRequest::factory()->approved()->create();
+
+            return [(string) $request->getKey(), (string) $request->getAttribute('doctor_id'), (string) PayoutRun::factory()->create()->getKey()];
+        });
+        $item = sprintf("INSERT INTO payout_items (payout_run_id, withdrawal_request_id, doctor_id, amount_taka, method, status)
+            VALUES (%1\$s, %2\$s, %3\$s, 3000, 'bank', 'pending');
+            UPDATE payout_runs SET total_taka = total_taka + 3000 WHERE id = %1\$s", $this->a->quote($run), $this->a->quote($request), $this->a->quote($doctor));
+        $reject = sprintf("UPDATE withdrawal_requests SET status = 'rejected', decided_at = now(), reject_reason = 'Race reject' WHERE id = %s",
+            $this->a->quote($request));
+
+        $race = $first === 'item first'
+            ? raceTwoWriters($this->a, $item, $reject, $isolation)
+            : raceTwoWriters($this->a, $reject, $item, $isolation);
+
+        expect($race['first'])->toBeNull()
+            ->and($race['second'])->not->toBeNull()
+            ->and((int) raceValue($this->a, "SELECT count(*) FROM payout_items i JOIN withdrawal_requests w ON w.id = i.withdrawal_request_id
+                WHERE w.id = ? AND w.status IN ('rejected','cancelled') AND i.status IN ('pending','paid')", [$request]))->toBe(0)
+            ->and($race['waited'])->toBeTrue();
+    })->with(['item first', 'reject first'])->with(raceLevels());
+
+    it('keeps a draft run total equal to its items when two items are added at once (R2, no lost update)', function (string $writer, string $isolation): void {
+        [$run, $one, $two] = raceCommitted(function (): array {
+            $one = WithdrawalRequest::factory()->approved()->create(['amount_taka' => 3000]);
+            $two = WithdrawalRequest::factory()->approved()->create(['amount_taka' => 2000]);
+
+            return [(string) PayoutRun::factory()->create()->getKey(), $one, $two];
+        });
+        $item = fn (WithdrawalRequest $request, string $total): string => sprintf("INSERT INTO payout_items
+            (payout_run_id, withdrawal_request_id, doctor_id, amount_taka, method, status) VALUES (%1\$s, %2\$s, %3\$s, %4\$d, 'bank', 'pending');
+            UPDATE payout_runs SET total_taka = %5\$s WHERE id = %1\$s", $this->a->quote($run), $this->a->quote((string) $request->getKey()),
+            $this->a->quote((string) $request->getAttribute('doctor_id')), (int) $request->getAttribute('amount_taka'), $total);
+
+        // 'stale total': the second writer computed the run total from its own snapshot (0 + 2000) and writes it as is.
+        $race = raceTwoWriters($this->a, $item($one, 'total_taka + 3000'),
+            $item($two, $writer === 'increment' ? 'total_taka + 2000' : '2000'), $isolation);
+
+        $state = DB::connection('race_a')->selectOne('SELECT r.total_taka, (SELECT coalesce(sum(amount_taka), 0) FROM payout_items WHERE payout_run_id = r.id) AS items
+            FROM payout_runs r WHERE r.id = ?', [$run]);
+
+        expect($race['first'])->toBeNull()
+            ->and((int) $state->total_taka)->toBe((int) $state->items)
+            ->and($race['waited'])->toBeTrue();
+        if ($writer === 'increment' && $isolation === 'READ COMMITTED') {
+            // No false refusal: the increment waits, then adds to the committed total.
+            expect($race['second'])->toBeNull()->and((int) $state->total_taka)->toBe(5000);
+        } else {
+            expect($race['second'])->not->toBeNull();
+        }
+    })->with(['increment', 'stale total'])->with(raceLevels());
+
+    it('never settles a checkout whose paid dues differ from dues_added_taka when a due is paid into it at the same time (R6)', function (string $first, string $isolation): void {
+        [$checkout, $due] = raceCommitted(function (): array {
+            $person = (string) Person::factory()->create()->getKey();
+            // 'package', not 'booking': the open-due rule of a booking checkout would refuse the settle on its own.
+            $checkout = (string) Checkout::factory()->create(['person_id' => $person, 'purpose_type' => 'package', 'subtotal_taka' => 500,
+                'dues_added_taka' => 100, 'total_taka' => 600, 'status' => 'awaiting_payment'])->getKey();
+            Payment::factory()->paid()->create(['checkout_id' => $checkout, 'amount_taka' => 600]);
+            $paid = PatientDue::factory()->create(['person_id' => $person, 'amount_taka' => 100]);
+            PatientDue::query()->whereKey($paid->getKey())->update(['status' => 'paid', 'paid_checkout_id' => $checkout]);
+
+            return [$checkout, (string) PatientDue::factory()->create(['person_id' => $person, 'amount_taka' => 100])->getKey()];
+        });
+        $settle = sprintf("UPDATE checkouts SET status = 'paid', money_paid_taka = 600 WHERE id = %s", $this->a->quote($checkout));
+        $payDue = sprintf("UPDATE patient_dues SET status = 'paid', paid_checkout_id = %s WHERE id = %s", $this->a->quote($checkout), $this->a->quote($due));
+
+        $race = $first === 'settle first'
+            ? raceTwoWriters($this->a, $settle, $payDue, $isolation)
+            : raceTwoWriters($this->a, $payDue, $settle, $isolation);
+
+        $state = DB::connection('race_a')->selectOne("SELECT c.status, c.dues_added_taka,
+            (SELECT coalesce(sum(amount_taka), 0) FROM patient_dues WHERE paid_checkout_id = c.id AND status = 'paid') AS dues_paid
+            FROM checkouts c WHERE c.id = ?", [$checkout]);
+
+        expect($race['first'])->toBeNull()
+            ->and($race['second'])->not->toBeNull()
+            ->and($state->status !== 'paid' || (int) $state->dues_paid === (int) $state->dues_added_taka)->toBeTrue()
+            ->and($race['waited'])->toBeTrue();
+    })->with(['settle first', 'due paid first'])->with(raceLevels());
+
+    it('never commits a rule entry inside a set that left draft when the entry races the move to review (R8)', function (string $table, string $first, string $isolation): void {
+        $kind = $table === 'medicine_rules' ? 'medicine_rules' : 'danger_signs';
+        $set = raceCommitted(fn (): string => MedicineRuleFactory::draftRuleSetId($kind));
+        $entry = $table === 'medicine_rules'
+            ? sprintf("INSERT INTO medicine_rules (rule_set_id, match_type, generic_name, list_tag, applies_when, on_violation)
+                VALUES (%s, 'generic', 'race-generic', 'O', '{}', 'allow')", $this->a->quote($set))
+            : sprintf("INSERT INTO danger_signs (rule_set_id, code, label_bn, label_en, applies_to, action, sort)
+                VALUES (%s, 'race_sign', 'race', 'Race', 'all', 'emergency_first', 1)", $this->a->quote($set));
+        $move = sprintf("UPDATE rule_sets SET status = 'in_review' WHERE id = %s", $this->a->quote($set));
+
+        $race = $first === 'move first'
+            ? raceTwoWriters($this->a, $move, $entry, $isolation)
+            : raceTwoWriters($this->a, $entry, $move, $isolation);
+        $entries = (int) raceValue($this->a, "SELECT count(*) FROM {$table} WHERE rule_set_id = ?", [$set]);
+
+        expect($race['first'])->toBeNull()->and($race['waited'])->toBeTrue();
+        if ($first === 'move first') {
+            // The entry came after the move: refused, the set in review holds nothing new.
+            expect($race['second'])->not->toBeNull()->and($entries)->toBe(0);
+        } else {
+            // The entry committed while the set was a draft. At READ COMMITTED the move waits and goes on with the entry
+            // in view; at REPEATABLE READ its snapshot predates the entry (a publish validating the entries would miss
+            // it), so the move must lose (R8: the no-op UPDATE, not a FOR SHARE lock).
+            expect($entries)->toBe(1)
+                ->and($race['second'] === null)->toBe($isolation === 'READ COMMITTED')
+                ->and(raceValue($this->a, 'SELECT status FROM rule_sets WHERE id = ?', [$set]))->toBe($race['second'] === null ? 'in_review' : 'draft');
+        }
+    })->with(['medicine_rules', 'danger_signs'])->with(['move first', 'entry first'])->with(raceLevels());
+
+    it('never adds a medicine to a version after it was signed when the item races the signature (R3)', function (string $first, string $isolation): void {
+        $draft = raceDraftVersion();
+        $sign = raceSignSql($this->a, $draft);
+        $item = sprintf("INSERT INTO prescription_items (version_id, name_snapshot, generic_snapshot, strength, dose, route, duration_days,
+            timing_kind, dose_morning, dose_noon, dose_night, list_tag_snapshot, sort)
+            VALUES (%s, 'NAPA', 'paracetamol', '500 mg', '1-0-1', 'oral', 5, 'after_food', 1, 0, 1, 'O', 1)", $this->a->quote($draft['version']));
+
+        $race = $first === 'sign first'
+            ? raceTwoWriters($this->a, $sign, $item, $isolation)
+            : raceTwoWriters($this->a, $item, $sign, $isolation);
+        $items = (int) raceValue($this->a, 'SELECT count(*) FROM prescription_items WHERE version_id = ?', [$draft['version']]);
+        $status = raceValue($this->a, 'SELECT status FROM prescription_versions WHERE id = ?', [$draft['version']]);
+
+        expect($race['first'])->toBeNull()->and($race['waited'])->toBeTrue();
+        if ($first === 'sign first') {
+            expect($race['second'])->not->toBeNull()->and($status)->toBe('signed')->and($items)->toBe(0);
+        } else {
+            // The item was there before the signature. At READ COMMITTED the signature waits and goes on with it; at
+            // REPEATABLE READ the signer's snapshot predates the item (its content hash would not cover it), so the
+            // signature must lose.
+            expect($items)->toBe(1)
+                ->and($race['second'] === null)->toBe($isolation === 'READ COMMITTED')
+                ->and($status)->toBe($race['second'] === null ? 'signed' : 'draft');
+        }
+    })->with(['sign first', 'item first'])->with(raceLevels());
+
+    it('never signs a version on a medicine rule set retired before the signature committed (R3)', function (string $first, string $isolation): void {
+        $draft = raceDraftVersion();
+        $sign = raceSignSql($this->a, $draft);
+        $retire = sprintf("UPDATE rule_sets SET status = 'retired' WHERE id = %s", $this->a->quote($draft['rule_set']));
+
+        $race = $first === 'retire first'
+            ? raceTwoWriters($this->a, $retire, $sign, $isolation)
+            : raceTwoWriters($this->a, $sign, $retire, $isolation);
+        $status = raceValue($this->a, 'SELECT status FROM prescription_versions WHERE id = ?', [$draft['version']]);
+
+        expect($race['first'])->toBeNull()->and($race['waited'])->toBeTrue();
+        if ($first === 'retire first') {
+            expect($race['second'])->not->toBeNull()->and($status)->toBe('draft');
+        } else {
+            // Signed while the set was active; the retire then waits for the signature and goes on.
+            expect($race['second'])->toBeNull()->and($status)->toBe('signed');
+        }
+    })->with(['retire first', 'sign first'])->with(raceLevels());
+
+    it('never changes the doctor of a consult that already started when the booking pass races the start (R4)', function (string $first, string $isolation): void {
+        $ids = raceCommitted(function (): array {
+            $from = (string) Doctor::factory()->create()->getKey();
+            $to = (string) Doctor::factory()->create()->getKey();
+            $booking = Booking::factory()->instant()->create(['doctor_id' => $from, 'status' => 'assigned']);
+            $consent = ConsentRecord::factory()->create(['person_id' => $booking->getAttribute('person_id')]);
+            $consult = Consult::factory()->waiting()->create(['booking_id' => $booking->getKey(), 'consent_record_id' => $consent->getKey()]);
+
+            return ['from' => $from, 'to' => $to, 'booking' => (string) $booking->getKey(), 'consult' => (string) $consult->getKey()];
+        });
+        $pass = sprintf('UPDATE bookings SET doctor_id = %s WHERE id = %s', $this->a->quote($ids['to']), $this->a->quote($ids['booking']));
+        $start = sprintf("UPDATE consults SET status = 'in_progress', started_at = now() WHERE id = %s", $this->a->quote($ids['consult']));
+
+        $race = $first === 'start first'
+            ? raceTwoWriters($this->a, $start, $pass, $isolation)
+            : raceTwoWriters($this->a, $pass, $start, $isolation);
+        $consult = DB::connection('race_a')->selectOne('SELECT c.status, c.doctor_id, b.doctor_id AS booking_doctor
+            FROM consults c JOIN bookings b ON b.id = c.booking_id WHERE c.id = ?', [$ids['consult']]);
+
+        expect($race['first'])->toBeNull()
+            ->and($consult->doctor_id)->toBe($consult->booking_doctor)
+            ->and($race['waited'])->toBeTrue();
+        if ($first === 'start first') {
+            // The call started with the first doctor: the pass is refused as a whole, booking included.
+            expect($race['second'])->not->toBeNull()
+                ->and($consult->status)->toBe('in_progress')
+                ->and($consult->doctor_id)->toBe($ids['from']);
+        } else {
+            // The pass committed while the start waited: the start goes on with the new doctor (READ COMMITTED), or loses
+            // at REPEATABLE READ, where it decided on the old doctor.
+            expect($consult->doctor_id)->toBe($ids['to'])
+                ->and($race['second'] === null)->toBe($isolation === 'READ COMMITTED')
+                ->and($consult->status)->toBe($race['second'] === null ? 'in_progress' : 'waiting');
+        }
+    })->with(['start first', 'pass first'])->with(raceLevels());
+});

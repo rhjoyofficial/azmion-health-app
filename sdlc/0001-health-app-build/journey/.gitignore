@@ -1,0 +1,2 @@
+# The PDF is rendered from the HTML (Chrome headless); only the HTML is the record.
+*.pdf
