@@ -58,6 +58,18 @@ final class ConsumeTicket
         return $row;
     }
 
+    /**
+     * Spend every open ticket of this kind an account holds (B-N9: the owner's freeze link ends a phone move still
+     * open). Returns how many were open.
+     */
+    public function voidAll(string $userId, TicketKind $kind): int
+    {
+        $at = $this->clock->now()->format('Y-m-d H:i:s.uP');
+
+        return DB::update('UPDATE auth_tickets SET consumed_at = ?, updated_at = ? WHERE user_id = ? AND kind = ? AND consumed_at IS NULL',
+            [$at, $at, $userId, $kind->value]);
+    }
+
     /** @return array{0: string, 1: list<string>} */
     public static function consumeStatement(string $ticketId, CarbonImmutable $now): array
     {
