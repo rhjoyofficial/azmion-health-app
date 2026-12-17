@@ -336,7 +336,26 @@ EXIT=0
 
 ### Gate on the new head
 
-The full gate has NOT yet run on this head; its last lines are pasted here by the next commit.
+One full gate, on head **085ef27** (the code head is ed17b56; the two commits after it change only `openapi.yaml`'s description and this file), tree clean, exit code read from `$LASTEXITCODE`. It passed on the first run; no step was rerun and none timed out. The only commit after 085ef27 pastes this block.
+
+```
+161 tables, 1384 columns: apps\server\tests\Schema\spec02-columns.json matches spec/02
+196 spec rows, 209 keys: apps\server\tests\Schema\spec08-settings.json matches spec/08
+16 modules, 172 spec rows: apps\server\tests\Schema\spec03-permissions.json matches spec/03
+Finished in 985ms on 290 files using 4 threads.
+ Test Files  69 passed (69)
+      Tests  668 passed (668)
+ Test Files  7 passed (7)
+      Tests  226 passed (226)
+    PASS   ......................................................... 982 files
+ [OK] No errors
+  Tests:    4335 passed (36750 assertions)
+  Duration: 557.07s
+ALL CHECKS PASSED
+GATE_EXIT=0
+```
+
+Test counts, before (the merge commit 1156ad6) and after: PHP 4031 to 4335, JS unit 668 to 668, browser 226 to 226. The three spec yardsticks did not move.
 
 ## Not checked
 
