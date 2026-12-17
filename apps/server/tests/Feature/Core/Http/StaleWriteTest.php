@@ -47,6 +47,9 @@ it('has one code and one set of words, in both languages', function (): void {
 });
 
 it('answers an API save that sent If-Match with 412 stale_write', function (): void {
+    // The API has no language of its own yet: it speaks the language of the app.
+    app()->setLocale('en');
+
     $this->patchJson('/api/v1/_stale/save', [], ['If-Match' => 'W/"0123"'])
         ->assertStatus(412)
         ->assertHeader('Content-Type', 'application/problem+json')
@@ -73,11 +76,18 @@ it('speaks the language of the request', function (): void {
     $this->withUnencryptedCookie('locale', 'bn')
         ->patch('/_stale/save')
         ->assertStatus(409)
-        ->assertJsonPath('title', STALE_WRITE_BN);
+        ->assertJsonPath('title', STALE_WRITE_BN)
+        ->assertJsonPath('detail', STALE_WRITE_BN);
+
+    $this->withUnencryptedCookie('locale', 'en')
+        ->patch('/_stale/save')
+        ->assertStatus(409)
+        ->assertJsonPath('title', STALE_WRITE_EN);
 });
 
 it('sends an Inertia form back to its page with 409, and the page then has the words', function (): void {
     $answer = $this->from('/_stale/page')
+        ->withUnencryptedCookie('locale', 'en')
         ->withHeaders(staleWriteInertia())
         ->patch('/_stale/save', ['version' => 'W/"0123"']);
 
@@ -85,10 +95,11 @@ it('sends an Inertia form back to its page with 409, and the page then has the w
         ->assertHeader('X-Inertia-Redirect', url('/_stale/page'))
         ->assertHeaderMissing('X-Inertia')
         ->assertHeaderMissing('X-Inertia-Location')
-        ->assertJsonPath('code', 'stale_write')
-        ->assertSessionHasErrors(['stale_write' => STALE_WRITE_EN]);
+        ->assertJsonPath('code', 'stale_write');
 
     // What the client does next: it visits the page again. That page carries the error for the form and the toast.
+    // (No assertSessionHasErrors() in between: it starts the test session a second time, and with JSON session
+    // serialisation the next request then reads the error bag as empty. A real request loads the session once.)
     $page = $this->withHeaders(staleWriteInertia())->get('/_stale/page');
 
     $page->assertOk()
@@ -120,7 +131,8 @@ it('never sends an Inertia form to another site', function (string $referer): vo
 it('gives other stale-save exceptions the same answer through StaleWrite::response()', function (): void {
     Route::middleware('web')->patch('/_stale/version-number', fn () => StaleWrite::response(request()));
 
-    $this->patch('/_stale/version-number')
+    $this->withUnencryptedCookie('locale', 'en')
+        ->patch('/_stale/version-number')
         ->assertStatus(409)
         ->assertJsonPath('code', 'stale_write')
         ->assertJsonPath('title', STALE_WRITE_EN);
