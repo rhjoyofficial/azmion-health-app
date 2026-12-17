@@ -22,8 +22,12 @@ use Illuminate\Support\Str;
 function etagRow(string $updatedAt = '2027-01-15 06:00:00.123456+00'): string
 {
     $id = (string) Str::uuid7();
-    DB::table('areas')->insert(['id' => $id, 'level' => 'country', 'code' => 'T-'.Str::upper(Str::random(10)), 'name_en' => 'Test', 'name_bn' => 'পরীক্ষা', 'sort' => 1]);
-    DB::statement('UPDATE areas SET updated_at = ?::timestamptz WHERE id = ?', [$updatedAt, $id]);
+    // The time goes in with the INSERT (as text, so it keeps its microseconds). It used to be set by an UPDATE
+    // after the insert, which only gives this time while it is later than the day the test runs.
+    DB::table('areas')->insert([
+        'id' => $id, 'level' => 'country', 'code' => 'T-'.Str::upper(Str::random(10)), 'name_en' => 'Test', 'name_bn' => 'পরীক্ষা', 'sort' => 1,
+        'updated_at' => $updatedAt,
+    ]);
 
     return $id;
 }

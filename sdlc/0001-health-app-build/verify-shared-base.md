@@ -296,3 +296,206 @@ Piece 6 (plan-WP-09 wording):
 - The GitHub CI run of the pushed branch was not looked at.
 - Neither work package was merged or rebased onto this base, so "WP-08 and WP-09 build on it without change" is not proven here.
 - The whole suite was not run serially, only the new tests (as the brief asked); the gate ran it in 12 processes.
+
+## Independent verification, round 1 fixes (17 Dec 2026)
+
+An independent verifier checked the base at `c068922` and reported NOT VERIFIED: 1 HIGH (B-1), 2 MEDIUM (B-2, C-1), 15 LOW (its report: `H:/WORK/AZMION/shared-base-scratch/verify-independent/REPORT.md`, probes beside it). This section is what was done about each finding. Work log, probes and every output quoted here: `H:/WORK/AZMION/shared-base-scratch/fix-r1/` (`PROGRESS.md` first).
+
+- Checkout `H:/WORK/AZMION/healthcare-app-basev`, branch `wp/08-09-shared-base`, from `c068922` to code head **458846d**. This section is in the commit after it (a document only). Pushed after every finding.
+- PHP ran only in one-off containers of this checkout (`run --rm --no-deps`), on the database `dorodi_test_basefix` (the parallel run makes `dorodi_test_basefix_test_N`). No other database and no other checkout was touched.
+- Every fix was made test first: the failing test committed (Pint run on it first), its red output kept, then the code with no test file changed. Test files changed by each code or document commit, and files outside the tests changed by each test commit:
+
+```
+1e457dc test files changed: 0     (B-1 fix)
+79ff1e1 test files changed: 0     (B-2 fix)
+14e84a9 test files changed: 0     (B-2, README numbers)
+7391d5a test files changed: 0     (C-1 fix)
+6ca9899 test files changed: 0     (C-3 fix)
+458846d test files changed: 0     (README, C-2 and F-1 to F-3)
+3285b56 files outside tests: 0    (B-1 test)
+db09892 files outside tests: 0    (B-2 test)
+8055df6 files outside tests: 0    (C-1, a test helper corrected before the fix)
+74e6b7e files outside tests: 0    (C-1 test)
+a6f9a17 files outside tests: 0    (LOW: two unheld lines, the em dash)
+f880b46 files outside tests: 0    (C-3 test)
+```
+
+- No commit carries an AI line or trailer (`git log c068922..HEAD` searched for "co-authored", "claude", "anthropic", "generated with": 0 hits). Added lines since `c068922`: 1761, with an em or en dash: 0; commit messages: 0.
+
+### B-1 (HIGH). A picture file that carries more than its picture is refused, and the refusal costs the same whatever the junk
+
+- Test `3285b56` (`tests/Unit/Core/Files/ImageReencoderJunkTest.php`, 32 cases). Red before the fix: `19 failed, 13 passed` (the files were accepted; the one-row PNG allocated 128 MB before it was refused). Fix `1e457dc`.
+- The whole class of file, not the one file. A PNG: its pixel data is ONE zlib stream that must inflate to exactly the rows the header declares. `PngStructure::checkPixelStream()` inflates it once, 2 KiB of input at a time, before any decoder sees the file, and refuses at the first byte past the last row, at data after the end of the stream, and at a stream that is cut short. Before that, the structure read refuses pixel data that is larger compressed than the rows can need (rows + a quarter + 1 KiB) and a file that does not pay for its chunks in bytes (1024 chunks free, then one for each KiB of file), so thousands of empty or tiny chunks stop the read. A JPEG: the scans together get 4 bytes for each sample the frame declares (and 1 KiB), and the search for the next marker never looks further than that; segments are paid for like PNG chunks.
+- Refusals for these files are `image_unreadable`. Cost of a refusal: 3 to 5 ms of CPU and no memory to speak of, for 1 MB, 2 MB, 8 MB and 20 MB of junk alike.
+- Before and after, measured with the verifier's own files and runner (`probes/one.php`, a process for each file, CPU from `getrusage`, PHP peak on top of the upload, process high-water mark), "photo" limits, `memory_limit` 1G. Before: the verifier's numbers on `c068922`. After: this branch at the end (`after-b2-all.jsonl`).
+
+```
+file (photo limits, memory_limit 1G)           bytes | before     cpu ms  php MB  hwm MB | after                     cpu ms  php MB  hwm MB
+x_png_idat_bomb_1024mb_out.png               1043707 | ok          2162       4     3.3 | refused image_unreadable       4       0     0.3
+x_png_idat_bomb_2gb.png                      2087330 | ok          4314       6     6.1 | refused image_unreadable       3       0     0.3
+x_png_idat_bomb_8192mb_out.png               8349065 | ok         17125    23.9    23.8 | refused image_unreadable       3       0     0.3
+x_png_16x16_then_bomb_2048mb.png             2087413 | ok          4306       6     6.1 | refused image_unreadable       4       0     0.3
+x_png_16x16_stream_end_then_2mb_idat.png     2087432 | ok            14       6     6.1 | refused image_unreadable       3       0     0.3
+x_png_many_empty_idat.png                    9600558 | ok           608     9.2     9.5 | refused image_unreadable       5       0     0.3
+x_png_4096x4096_one_row.png                       69 | refused image_unreadable      64     126    61.3 | refused image_unreadable       4       0     0.4
+x_com_spam_10mb.jpg                         10000709 | ok          1300       0     0.8 | refused image_unreadable       3       0     0.3
+x_jpeg_20mb_rst_in_scan.jpg                 20000634 | ok          1020       0     0.8 | refused image_unreadable       3       0     0.3
+x_jpeg_20mb_ff00_in_scan.jpg                20000634 | ok            93       0     0.8 | refused image_unreadable       3       0     0.3
+x_jpeg_20mb_zeros_in_scan.jpg               20000634 | ok            36       0     0.8 | refused image_unreadable       3       0     0.3
+x_sof_says_64_data_640.jpg                     74744 | ok             6       0     0.8 | refused image_unreadable       3       0     0.3
+h_6000x4000.jpg                               375630 | ok          1539     136   134.6 | ok                          1395     136   134.8
+x_png_4096x4096_rgba8.png                      65299 | ok          1564     126   125.8 | ok                          1573     126   125.7
+x_gray_6144x4096_data_16.jpg                     373 | ok          1505     138   136.1 | ok                          1161     138   136.3
+h_noise_4096.jpg                            48140728 | ok           970     126   125.7 | ok                           830     126   125.7
+```
+
+- Nothing honest was lost. All 174 files of the verifier, under "photo" and "strict" limits (348 runs): 0 processes died; the only outcomes that changed after B-1 are 15 runs of 11 hostile files, all in the table above (some under both limits; `compare-b1.txt`). One of them is a new refusal of another kind: `x_sof_says_64_data_640.jpg`, a 640 x 480 scan under a header that says 64 x 64, is refused because its scan is larger than its declared picture can need.
+- New rule a caller can meet: a real PNG or JPEG whose compressed data is larger than these bounds is refused as `image_unreadable`. No encoder writes such a file: deflate grows data that does not compress by 5 bytes in 64 KiB, and a JPEG of noise at quality 100 was measured at 2 bytes a pixel, where the bound is 4 bytes a sample (6 a pixel and more). Every honest file of the verifier has the outcome it had.
+
+### B-2 (MEDIUM). The memory promise, restated honestly: the class works out its real peak before it starts and refuses what cannot fit
+
+- Test `db09892` (`tests/Unit/Core/Files/ImageReencoderMemoryTest.php`, 5 cases; the child script `tests/Fixtures/Files/reencode-under-limit.php` runs one re-encode in a process of its own under a given `memory_limit`). Red before the fix: `4 failed, 1 passed`: 9 fatal errors in the sweep of limits (in `PngStructure` and in `pngPixelsOnly()`), 281 MB held for a 3800 x 3800 PNG of noise against 256, `image_unreadable` where `image_too_large` is due, 45.8 MB held to read a 16 MB file. Fix `79ff1e1`, README numbers as measured `14e84a9`.
+- What changed in the promise. `MAX_WORKING_BYTES` stays 256 MiB, and it is now said plainly that it is what one re-encode uses ON TOP of the upload the caller holds. The plan now counts what it left out: the class's own copy of the file that the decoder reads from, that copy while it grows, and the new file while GD writes it. All of it is worked out from the header and the file size before anything is decoded; what does not fit the budget, or the memory the request has left, is `image_too_large`. Before the file is even read, twice its size and 4 MiB must be free.
+- The lower ceiling for PNG, taken as the honest fix: for a PNG the size of the file counts (13 bytes a pixel + the file + 4 MiB must fit 256 MiB). A 4096 x 4096 PNG passes up to about 44 MiB of file, a 12 megapixel one up to about 100 MiB, a PNG of noise up to about 3900 x 3900. The verifier's two PNGs of noise (70.8 MB and 53.1 MB, 4096 x 4096) were accepted before and are refused now. A JPEG is as before, except one with bytes after its end marker (those are cut off into a copy, and the copy counts).
+- The real use was brought down too, so that the plan is above what is held: `PngStructure` checksums and copies a kept chunk in pieces of 1 MiB (it held a one-chunk file three times); the class lets go of its copy as soon as the decoder is done; the new file goes from GD through `Files\PixelsOnly` in pieces of 64 KiB and exists once (it stood in an output buffer, was copied out, and copied again while it was cut down).
+- Before and after, the verifier's files and runner again:
+
+```
+file (photo limits)                            bytes | before     cpu ms  php MB  hwm MB | after                     cpu ms  php MB  hwm MB
+h_noise_4096.png      memory_limit 1G       70800429 | ok          4872   325.7     326 | refused image_too_large      193     124   124.1
+h_noise_4096.png      memory_limit 365M     70800429 | DIED  Fatal error: Allowed memory size exhausted, ImageReencoder.php line 322 | refused image_too_large      200     124   124.1
+h_noise_4096.png      memory_limit 380M     70800429 | DIED  the same                    | refused image_too_large      204     124   124.1
+h_noise_4096.png      memory_limit 395M     70800429 | DIED  the same                    | refused image_too_large      226     124   124.0
+h_noise_4096.png      memory_limit 350M     70800429 | refused image_too_large  195  124   124.1 | refused image_too_large      215     124   124.1
+h_noise_4096_rgb.png  memory_limit 1G       53093042 | ok          5320   268.7   268.2 | refused image_too_large      130      77    75.3
+h_noise_4096.jpg      memory_limit 1G       48140728 | ok           970     126   125.7 | ok                           917     126   125.7
+h_noise_4096_prog444.jpg  memory_limit 1G   27670001 | ok          1486     126   157.4 | ok                          1505     126   157.5
+```
+
+- No fatal error at any limit. The verifier's five noise pictures at twelve limits from 150M to 1G: 60 runs, 0 died (`after-b2-memlimit.txt`). Fine sweeps of `memory_limit` in steps of 1 or 2 MiB across the edge between refusal and success, five pictures (PNG 700, 1536 and 2048 square, JPEG 1024 and 2048 square): 0 died, and the answers are only `refused:image_too_large` below the edge and `ok` from it (`after-b2-sweep.txt`). Before the fix a 1024 x 1024 PNG died at every limit from 16M to 26M and a JPEG at 12M (`before-b2-sweep.txt`), and the test's own sweep met 9 fatal errors.
+- What is accepted stays inside the plan (noise PNG, the worst case; `after-b2-edge.txt`), and well inside 256 MiB:
+
+```
+2048 x 2048 noise PNG: file 16.0 MiB, planned  72.0 MiB, ok,      held  48.3 MiB on top of the upload
+3000 x 3000 noise PNG: file 34.3 MiB, planned 149.9 MiB, ok,      held 105.0 MiB
+3800 x 3800 noise PNG: file 55.1 MiB, planned 238.1 MiB, ok,      held 174.2 MiB   (before the fix: 281.5 MB held, accepted)
+3900 x 3900 noise PNG: file 58.0 MiB, planned 250.6 MiB, ok,      held 180.3 MiB
+3960 x 3960 noise PNG: file 59.8 MiB, planned 258.3 MiB, refused image_too_large, held 60.8 MiB
+```
+
+- The pictures themselves did not change: of the verifier's 174 files, the 183 runs that write a picture write byte for byte the file they wrote before B-2 (`compare-b2.txt` and the hashes of `out-after/` against `out-after-b2/`); only the two noise PNGs changed, to `image_too_large`.
+- Sizing rule in the README, restated: PHP workers x (256 MiB + the largest upload); with less memory large pictures are refused, no request dies.
+- Known and left: the refusal of a PNG that is too large for the budget is made after the structure read, so it costs one copy of the file (124 MB and 0.2 s for the 70.8 MB file; inside the budget). Refusing from the header and the file size alone, before the copy, would be cheaper; not done.
+
+### C-1 (MEDIUM). A writer cannot forget the row version: the database moves it
+
+- A test helper was corrected first, `8055df6` (`etagRow` in `tests/Feature/Core/Http/ETagTest.php` set a row's time by an UPDATE after the insert; it now puts it in with the INSERT; the same 45 tests passed before the fix). Test `74e6b7e`: `tests/Feature/Schema/RowVersionTest.php` (18 cases), four new cases in `tests/Feature/Schema/Concurrency/StaleWriteRaceTest.php`, `SourceScan::rowVersionCalls()`, the planted fixture `tests/Fixtures/Architecture/RowVersionCalls.php`. Fix `7391d5a`.
+- The verifier's scenario S7, with real commits on two connections, at READ COMMITTED and at REPEATABLE READ (the test asserts the level with `SHOW transaction_isolation`): a query-builder write without `ETag::touch()`, committed, then a save from the page that was opened before it; and two writes that set `updated_at` from Carbon 0.7 s apart inside one second. Red before the fix (`red-c1.clean.txt`, 18 failed, 9 passed), the four S7 cases among them:
+
+```
+   FAILED  Tests\Feature\Schema\Concurrency\StaleWriteRaceTest > it refuses a save from a page older than a committed write that never called touch()   (READ COMMITTED, REPEATABLE READ)
+  Expecting 'W/"a293bf2cea0af168e5095a9270766a88"' not to be 'W/"a293bf2cea0af168e5095a9270766a88"'.
+   FAILED  Tests\Feature\Schema\Concurrency\StaleWriteRaceTest > it gives a new version to each of two writes that set updated_at from Carbon inside one second   (READ COMMITTED, REPEATABLE READ)
+  Expecting 'W/"f7c5f4e801cbcfb28490d127596e66e7"' not to be 'W/"f7c5f4e801cbcfb28490d127596e66e7"'.
+  Tests:    18 failed, 9 passed (37 assertions)
+```
+
+  Green after the fix (`green-c1.clean.txt`): `Tests:    27 passed (69 assertions)`: the version moves, the save from the older page is `stale_write`, the row keeps what the first writer wrote, at both levels.
+- The choice taken (the lead's leaning, with two refinements). One helper that a migration calls, `App\Core\Database\RowVersion::guard($table, $columns = [])`. It puts the trigger `zz_row_version` on the table (BEFORE UPDATE, for each row, named to fire after every other BEFORE UPDATE trigger) with the shared function `core_row_version()`: when an UPDATE changes the row and did not move `updated_at` forward itself, `updated_at` becomes `greatest(clock_timestamp(), old value + 1 microsecond)`. A row never has a version again that it had before.
+    - Refinement 1: an UPDATE that changes nothing does not move the version (`WHEN (OLD *<> NEW)`). `ETag::check()` locks the row with such an UPDATE; so do WP-08 before it computes the sharing version (the person row) and WP-09 before the staff-roles version (the user row), and the two-step guard of WP-07 (`UPDATE users SET id = id`). A trigger that moved the time on every UPDATE would make `check()` refuse every save and make those locks turn open forms stale.
+    - Refinement 2, for the cost the lead named: `guard($table, ['col', ...])` fires only when one of the named columns changes, for a table that is written often for other reasons. It narrows only what the trigger adds: a writer that sets `updated_at` itself (every Eloquent save) still moves the version, so that writer must also leave `updated_at` alone.
+- The check that fails the gate: `RowVersionTest` reads every `ETag::check(`, `ETag::touch(` and `ETag::of(` call in `app/` and fails when the table is not a plain string literal, when a named table has no trigger, when the trigger is switched off, or when another BEFORE UPDATE trigger sorts after it. Proven on the planted fixture (8 calls read with their table, 8 calls that hide it, at their lines) and on a scratch table for each of the four failures.
+- Which tables the two plans guard, which are hot, and what the owners do:
+    - `areas` (WP-09; cold): guarded by the base, migration `2026_12_16_002100_guard_areas_row_version`. Nothing to do.
+    - `persons` (WP-08, the two profile routes; written by the profile save and by whatever else WP-08 and later packages write on a person): WP-08 calls `RowVersion::guard('persons')` in its own migration and names in its plan the other writers of a person row; each of them now makes an open profile form stale. If one of them is frequent and writes columns the form does not show, guard with the columns of the form.
+    - `roles` (WP-09; cold): `RowVersion::guard('roles')`. The form also shows the role's grants, which are rows of another table: the trigger does not see them, so whoever writes grants (the save, and the catalogue seeder of plan-WP-09 decision 33) calls `ETag::touch('roles', $id)`.
+    - `staff_profiles` (WP-09, new table, key `user_id`; cold): `RowVersion::guard('staff_profiles')` in the migration that creates it.
+    - `cms_entries` (WP-09, the row version is for the order number; the hot one: publish, schedule and unpublish also write this row): guard with the columns the order form shows, and make those other writers leave `updated_at` alone, or accept that a publish makes an open order form stale.
+    - `users`: no row version in either plan (its forms use set versions after a no-op lock, which the trigger lets through). It gets no trigger; a sign-in costs nothing more.
+- Options not taken: a trigger on every table that has `updated_at` (171 of the 212 tables, the hot ones included; it changes what `updated_at` means everywhere to close a hole that five tables have); a separate integer version column (it changes the form of the version both plans quote, and every guarded table); a check of the catalogue inside `ETag::check()` at run time (a query on every save; the gate test says the same thing before release).
+- Consequences to know: on a guarded table `updated_at` can no longer be set back or kept still while the row changes (a test puts a wanted time in with the INSERT); `touch()` stays in the save (it gives the answer its new version and writes the `Clock`'s time); a table with a generated column cannot be guarded as a whole row (PostgreSQL refuses the trigger: name the columns).
+- The migration's `down()` and `up()` were rehearsed on the scratch database (`rollback-c1.txt`: trigger and function present, gone after rollback, present after migrate).
+
+### The 15 LOW findings
+
+- B-3 (key-colour transparency of a true-colour PNG lost when scaled down): carried to WP-09 (CMS images are the only pictures that are scaled and may be RGB with a key). The fix needs a second full-size canvas before the resample, which changes the memory plan of B-2: a design choice, not a 20-line fix.
+- B-4 (cheap ways to make the class work for nothing): four of the six files are fixed by B-1 (comment flood, restart-marker flood, 800 000 empty chunks: refused in 3 to 5 ms; the 69-byte one-row PNG: refused in 4 ms with no allocation, 126 MB before). The other two are honest pictures that compress very well (373 bytes decode as 25 megapixels: 1.2 s, 138 MB, inside the budget): accepted in the class, carried to WP-08 and WP-09 as "every upload route has a rate limit".
+- B-5 (a JPEG whose scan is cut short but ends with an end marker comes out grey): accepted. No safety issue; telling it from a very well compressed picture needs libjpeg's warnings, and refusing on those would also refuse real photos with harmless ones.
+- B-6 (colour profile dropped, EXIF orientation read only as one SHORT, every PNG written as 8 bit RGBA, libpng's own limit on very long strips): accepted, each is by design and listed under "Choices and departures".
+- C-2 (at REPEATABLE READ a save can end in SQLSTATE 40001 after both attempts): accepted for the base, written into the README (commit `458846d`). The save is made for READ COMMITTED, the server default, where the verifier measured 0 errors in 150 saves; an Action that raises the level catches the last 40001 and throws `StaleWrite` itself. Mapping every 40001 of the app to `stale_write` in the exception handler would be a design choice (other transactions fail that way too). Carried to WP-08 and WP-09 only if one of their saves raises the level; none is planned to.
+- C-3, the NUL accepted after the hex: fixed. Test `f880b46` (red: 3 failed, `Failed asserting that true is false`), fix `6ca9899` (`ETag` takes only space, tab and line ends off a sent version). The other three notes of C-3: a lock taken inside a savepoint that rolls back is gone (PostgreSQL; the README already puts the save on the outermost transaction): accepted; a missing `If-Match` answers 409 and the route answers 428 itself: carried to WP-08 (its decision 8); a list of versions or `*` in `If-Match` is refused: accepted, no client of ours sends one.
+- D-1 (a direct call of the resolver with a wildcard scope that is not a literal skips the guard of `BasePolicy`): carried to WP-08. The resolver it binds must answer false for every scope that is not a Scope value (its decision 3 says so), with a test that asks it `*` and `vault_*` directly. A rule that keeps `actsFor()` inside `BasePolicy` would be a design choice for both plans.
+- A-2, no test held the backslash and control-character check of the Referer in `StaleWrite`: fixed, test `a6f9a17` (four cases; with the check taken out all four fail, `low-mutation2.txt`).
+- A-2, no test held "a resolver may only name users of its own kind" in `KindRoutedDisplayName`: fixed, test `a6f9a17` (with the condition taken out it fails, `low-mutation.txt`).
+- E-1 (a menu item pushed after the list with a weaker key than its route passes both menu tests): accepted for the base, carried to WP-09 as the owner of the menu. Display only; the server still answers 403.
+- F-1 (`AccountDisplayName::for()` has no batch form): README (`458846d`): a list is named with `labels()`, never with `for()` in a loop. Carried to WP-08 and WP-09 for their list pages.
+- F-2 (the router never looks at `users.status`): README (`458846d`): a resolver itself leaves out a user whose name must no longer show, and its module tests that. Carried to WP-08 (patient names) and WP-09 (staff and partner names).
+- F-3 (an account nobody names and without a phone is `''`; a resolver that throws takes the page with it): README (`458846d`): the page shows its own word for an empty name, and a resolver never throws for a row that is gone. Accepted in the base.
+- H, the em dash literal in `AdminNavTest.php`: fixed, `a6f9a17` (written as the escape `"\u{2014}"`; the test forbids the same character as before).
+- H, the two plans are not in this branch: accepted. They live on the branches of their work packages (`plan-WP-08.md` on WP-08's, `plan-WP-09.md` on WP-09's) and meet this file when the base is merged there; a copy here would be a second version of each plan to keep in step.
+
+### Public names, constants and limits that changed (both plans quote the old ones)
+
+- New: `App\Core\Database\RowVersion` with `guard(string $table, array $columns = []): void`, `unguard(string $table): void`, `guards(string $table): bool`, `RowVersion::TRIGGER = 'zz_row_version'`, `RowVersion::FUNCTION = 'core_row_version'`; migration `2026_12_16_002100_guard_areas_row_version` (it sorts before the `2026_12_16_003000` of both plans).
+- New rule for both plans: a table used with `ETag::check()`, `touch()` or `of()` in `app/` needs `RowVersion::guard()` in a migration, and those calls name the table as a plain string literal; else the gate fails.
+- New: `PngStructure::checkPixelStream(ImageShape $shape): void`; `ImageShape::$pixelBytes` (last constructor argument, default 0); `Files\PixelsOnly` (`@internal`).
+- Changed limit: `ImageReencoder::MAX_WORKING_BYTES` is still 256 MiB but now counts the class's copy of the file and the written file, and is on top of the upload. For a PNG the file size counts: plan-WP-09 must not promise that any PNG up to 4096 x 4096 passes; one above about 44 MiB of file is `image_too_large`.
+- New refusals as `image_unreadable`: a PNG whose pixel stream does not end exactly with its last row, has data after it, or is larger compressed than its rows can need; a PNG or JPEG with more chunks or segments than its size pays for; a JPEG whose scans are larger than 4 bytes a declared sample.
+- Changed behaviour: `ETag` no longer takes a NUL or a vertical tab off a sent version (space, tab and line ends only). On a guarded table `updated_at` only moves forward.
+- Unchanged: every signature of `ETag`, `StaleWrite`, `ImageReencoder::reencode()`, `ImageLimits`, `FileRefused` and its reasons; `MAX_SIDE`, `MAX_DECODE_PIXELS`, `MAX_MULTISCAN_PIXELS`.
+
+### The gate after the fixes (literal output)
+
+Command: `pwsh -NoProfile -File H:/WORK/AZMION/healthcare-app-basev/scripts/check.ps1 -ServerPath H:/WORK/AZMION/healthcare-app-basev -EnvFile H:/WORK/AZMION/healthcare-app-2026-12-03/infra/local/.env -TestDatabase dorodi_test_basefix`, on code head `458846d`, exit code read from `$LASTEXITCODE` after the run ended: **0**. ONE run, at the very end (it ended on 18 Dec 2026 at 01:40), no step rerun; `kit-root-fallback.test.tsx` did not time out. Full output: `H:/WORK/AZMION/shared-base-scratch/fix-r1/gate.clean.txt`, the exit code in `gate-exit.txt`.
+
+Summary lines of the run, in order:
+
+```
+161 tables, 1384 columns: apps\server\tests\Schema\spec02-columns.json matches spec/02
+196 spec rows, 209 keys: apps\server\tests\Schema\spec08-settings.json matches spec/08
+16 modules, 172 spec rows: apps\server\tests\Schema\spec03-permissions.json matches spec/03
+Finished in 1368ms on 295 files using 4 threads.
+ Test Files  70 passed (70)
+      Tests  680 passed (680)
+ Test Files  7 passed (7)
+      Tests  226 passed (226)
+✓ built in 30.34s
+    PASS   ......................................................... 991 files
+ [OK] No errors
+OK: composer dump-autoload --no-dev has no Database\Sample; the dev autoloader has it.
+```
+
+Last lines of the run:
+
+```
+  Tests:    4374 passed (32770 assertions)
+  Duration: 534.23s
+
+  Parallel: 12 processes
+
+
+ALL CHECKS PASSED
+GATE EXIT CODE (LASTEXITCODE): 0
+```
+
+Test counts, before (the gate of this file's first part, on `66f9708`) and after:
+
+- PHP (Pest, PostgreSQL 18, parallel): 4307 passed (32586 assertions) before, **4374 passed (32770 assertions)** after: 67 more (B-1 32, B-2 5, C-1 18 + 4, the Referer 4, display names 1, C-3 3).
+- JS (jsdom): 70 files, 680 tests, before and after. Browser (Chromium): 7 files, 226 tests, before and after. No JS file was changed.
+- Pint 983 files before, 991 after. Larastan level 7: no errors, before and after.
+
+### Found on the way (reported, not fixed)
+
+- `tests/Feature/Core/Database/PartitionsTest.php > it bounds each month` fails when it runs in ONE process after the concurrency tests of `tests/Feature/Schema` (they leave committed `audit_logs` rows of the current month, and the test expects none). Seen once, with a hand-made order (Schema before Core/Database; `neighbours-c1.clean.txt`); alone, and in the gate's order, it passes. The new race cases of this round leave no row behind (checked: 0 rows in `audit_logs` and no test area after their run).
+- `tests/Feature/Core/Files/FileStoreTest.php` has 5 cases that render a page and so need the Vite manifest: in a checkout that was never built they fail with "Vite manifest not found" when run by hand; the gate builds first.
+
+### Not checked in this round
+
+- The fixes were not looked at by the independent verifier again; this section is the builder's own account.
+- Neither work package was merged or rebased onto this base: `RowVersion::guard()` was run on `areas` and on scratch tables only, not on `persons`, `roles`, `staff_profiles` or `cms_entries`, and no real save of WP-08 or WP-09 ran against the trigger.
+- The trigger's cost on a bulk UPDATE of many rows was not timed.
+- `pg_dump` and restore of a database with the trigger were not run; only that the definition PostgreSQL prints for both forms of the trigger creates the same trigger again (`probe-roundtrip.txt`).
+- No file from a real phone or camera was run through the re-encoder; every picture is made by GD, by hand in the tests, or by the verifier's generator. The bounds of B-1 (compressed size against declared size) were not tried against files from many real encoders.
+- The memory numbers are from one PHP build (8.5.13, bundled GD, libpng 1.6.48, libjpeg-turbo, zlib 1.3.1) at `memory_limit` 1G and the limits named above; no container memory limit was set, and no two re-encodes ran at once.
+- The whole suite was not run serially, only the test files each finding touches and their neighbours; the gate ran it in parallel.
+- The GitHub CI run of the pushed branch was not looked at.

@@ -52,6 +52,10 @@ it('never matches an empty, wildcard, listed or other version', function (string
     'a list of versions' => [fn (): string => ETag::ofSet('x', ['1']).', '.ETag::ofSet('x', ['2'])],
     'upper case' => [fn (): string => strtoupper(substr(ETag::ofSet('x', ['1']), 3, -1))],
     'not a version at all' => ['version-7'],
+    // Only blanks around a version are let go. A NUL or another control character is not a blank.
+    'the version with a NUL after it' => [fn (): string => substr(ETag::ofSet('x', ['1']), 3, -1)."\0"],
+    'the version with a NUL before it' => [fn (): string => "\0".ETag::ofSet('x', ['1'])],
+    'the version with a vertical tab after it' => [fn (): string => ETag::ofSet('x', ['1'])."\v"],
 ]);
 
 it('reads the version a request sent: the If-Match header, else the version field', function (): void {

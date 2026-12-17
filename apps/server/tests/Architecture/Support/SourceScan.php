@@ -559,6 +559,69 @@ final class SourceScan
     }
 
     /**
+     * Every use of a row's version (shared base, independent verification finding C-1): `ETag::check(`,
+     * `ETag::touch(` and `ETag::of(`, each with the table it names. The table must stand in the source as a plain
+     * string literal (first, or as `table:`). Anything else comes back with a null table: a variable, a constant,
+     * an expression, spread arguments, the method taken as a callable. Then no test can say which table it is.
+     * `self::of()` inside ETag itself is not a use (it passes on the table it was given).
+     *
+     * @param  list<string>  $files
+     * @return list<array{call: string, table: string|null}> "path:line ETag::check()" and the table
+     */
+    public static function rowVersionCalls(array $files): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            $imported = self::imports($tokens)['class'];
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token) || $token[0] !== T_DOUBLE_COLON) {
+                    continue;
+                }
+                $class = self::previousToken($tokens, $i);
+                $at = self::nextIndex($tokens, $i);
+                $method = $at === null ? null : $tokens[$at];
+                if ($at === null || $class === null || ! is_array($method) || ! in_array(strtolower($method[1]), ['check', 'touch', 'of'], true)
+                    || self::shortName(self::resolveClass($class[1], $imported)) !== 'ETag') {
+                    continue;
+                }
+                $open = self::nextIndex($tokens, $at);
+                if ($open === null || $tokens[$open] !== '(') {
+                    continue;
+                }
+                $found[] = [
+                    'call' => self::where($path, $method[2])." {$class[1]}::{$method[1]}()",
+                    'table' => self::tableArgument(self::callArguments($tokens, $open)),
+                ];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The table a row version call names, when it is a plain string literal: the first argument, or `table:`.
+     *
+     * @param  list<list<array{0:int,1:string,2:int}|string>>  $arguments
+     */
+    private static function tableArgument(array $arguments): ?string
+    {
+        foreach ($arguments as $index => $argument) {
+            $first = $argument[0];
+            $named = is_array($first) && $first[0] === T_STRING && ($argument[1] ?? null) === ':';
+            if ($named ? strtolower($first[1]) !== 'table' : $index !== 0) {
+                continue;
+            }
+            $value = $named ? array_slice($argument, 2) : $argument;
+            $only = count($value) === 1 ? $value[0] : null;
+
+            return is_array($only) && $only[0] === T_CONSTANT_ENCAPSED_STRING ? substr($only[1], 1, -1) : null;
+        }
+
+        return null;
+    }
+
+    /**
      * Float constants: M_PI, M_E and every other M_*, INF, NAN, PHP_FLOAT_*. Class constants (`self::INF`)
      * and declarations are not counted.
      *

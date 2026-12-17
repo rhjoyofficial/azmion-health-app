@@ -126,6 +126,12 @@ it('never sends an Inertia form to another site', function (string $referer): vo
     'a host that only starts like ours' => ['http://localhost.evil.example/admin'],
     'userinfo before another host' => ['http://localhost@evil.example/admin'],
     'a backslash trick' => ['http://evil.example\\@localhost/admin'],
+    // These four are bare paths, which are read on this host. Only the check for a backslash or a control character stops
+    // them (a browser reads a backslash as a slash, so slash and backslash is "//host", another site).
+    'a path with a backslash, which a browser reads as another host' => ['/\\evil.example/admin'],
+    'a path with a tab in it' => ["/admin\t/roles"],
+    'a path with a control character in it' => ["/admin\x01/roles"],
+    'a path with a delete character in it' => ["/admin\x7F/roles"],
 ]);
 
 it('gives other stale-save exceptions the same answer through StaleWrite::response()', function (): void {
