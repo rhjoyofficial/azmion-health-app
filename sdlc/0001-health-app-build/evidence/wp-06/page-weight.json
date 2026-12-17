@@ -1,0 +1,33 @@
+{
+    "page": "dev/ui-kit/layouts/patient (bn, Light, 360 px)",
+    "locale": "bn",
+    "js": {
+        "files": 65,
+        "raw": 1033666,
+        "gzip": 329776
+    },
+    "css": {
+        "files": 1,
+        "raw": 126509,
+        "gzip": 21010
+    },
+    "fonts": {
+        "files": 6,
+        "raw": 263640,
+        "gzip": 263640,
+        "names": [
+            "hind-siliguri-bengali-400-normal.woff2",
+            "hind-siliguri-bengali-500-normal.woff2",
+            "hind-siliguri-bengali-600-normal.woff2",
+            "hind-siliguri-latin-400-normal.woff2",
+            "hind-siliguri-latin-500-normal.woff2",
+            "hind-siliguri-latin-600-normal.woff2"
+        ]
+    },
+    "total": {
+        "raw": 1423815,
+        "transfer": 614426
+    },
+    "note": "Production gallery build. JS and CSS gzip -9, fonts are woff2 as served. The server HTML is not counted.",
+    "budget": 680000
+}

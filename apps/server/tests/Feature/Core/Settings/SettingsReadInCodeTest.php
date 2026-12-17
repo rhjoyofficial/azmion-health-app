@@ -17,7 +17,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
  * SETTINGS_NOT_READ_YET_MAX is lowered with it, never raised. WP-26 empties the list.
  */
 
-const SETTINGS_NOT_READ_YET_MAX = 204;
+const SETTINGS_NOT_READ_YET_MAX = 196;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -28,7 +28,7 @@ const SETTINGS_NOT_READ_YET = [
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
     'booking.hold_minutes', 'booking.max_days_ahead', 'booking.max_reschedules', 'booking.reschedule_min_hours',
-    'brand.colour_tokens', 'brand.logo_file', 'brand.name_bn', 'brand.name_en', 'brand.support_phone',
+    'brand.support_phone',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'caregiver.may_share_recordings', 'complaints.resolve_days',
     'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'data_rights.response_days', 'doctor.brief',
@@ -38,9 +38,9 @@ const SETTINGS_NOT_READ_YET = [
     'family.max_members', 'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
-    'intake.voice_note.max_seconds', 'invite.reward_tokens', 'invite.reward_tokens_new_user', 'lang.enabled',
-    'lang.number_grouping', 'lang.patient_default', 'lang.staff_default', 'low_data.default_on',
-    'low_data.image_max_kb', 'low_data.page_size', 'low_data.video_off_by_default', 'loyalty.enabled',
+    'intake.voice_note.max_seconds', 'invite.reward_tokens', 'invite.reward_tokens_new_user',
+    'lang.number_grouping', 'lang.patient_default', 'lang.staff_default',
+    'low_data.image_max_kb', 'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
     'noshow.doctor_flag_after_count', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp',
     'noshow.patient_grace_minutes', 'notifications.lock_screen_detail', 'notifications.quiet_hours',
@@ -75,7 +75,7 @@ const SETTINGS_NOT_READ_YET = [
     'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'slots.generate_ahead_days',
     'slots.keep_past_days', 'support.first_reply_hours', 'text.max_chars', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka', 'two_step.roles_may_disable',
-    'ui.large_text_default', 'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
+    'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
 ];

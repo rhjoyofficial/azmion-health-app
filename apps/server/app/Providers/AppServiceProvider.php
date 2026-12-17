@@ -6,12 +6,15 @@ namespace App\Providers;
 
 use App\Core\Health\HealthCheck;
 use App\Core\Health\HealthReport;
+use App\Http\Errors\ErrorPages;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Lang;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Inertia\Inertia;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -37,6 +40,21 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
+        $this->loadJsonTranslations();
+
+        // R15: web errors render the kit's ErrorPage (App\Http\Errors\ErrorPages).
+        Inertia::handleExceptionsUsing(ErrorPages::handle(...));
+    }
+
+    /**
+     * One JSON file per namespace and language: lang/json/<namespace>/{bn,en}.json (plan-WP-06
+     * decision 14). Parallel work never edits the same file; the browser loads the same files.
+     */
+    protected function loadJsonTranslations(): void
+    {
+        foreach (glob(lang_path('json/*'), GLOB_ONLYDIR) ?: [] as $folder) {
+            Lang::addJsonPath($folder);
+        }
     }
 
     /**

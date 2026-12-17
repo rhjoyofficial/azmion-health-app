@@ -1,43 +1,73 @@
 import { createInertiaApp } from '@inertiajs/react';
-import { Toaster } from '@/components/ui/sonner';
+import type { ComponentType } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
+import { currentBrandName } from '@/kit/theme/brand-theme';
+import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import AppLayout from '@/layouts/app-layout';
 import AuthLayout from '@/layouts/auth-layout';
 import SettingsLayout from '@/layouts/settings/layout';
+import type { Locale } from '@/types/ui-kit';
 import { configureEcho } from '@laravel/echo-react';
 
 configureEcho({
     broadcaster: 'reverb',
 });
 
-const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
+type PageModule = { default: ComponentType };
+
+// R11: the dev gallery pages ship only in a build made with VITE_DEV_UI_KIT=true.
+const pages = import.meta.glob<PageModule>([
+    './pages/**/*.tsx',
+    '!./pages/**/*.test.tsx',
+    '!./pages/dev/**',
+]);
+const devPages =
+    import.meta.env.VITE_DEV_UI_KIT === 'true'
+        ? import.meta.glob<PageModule>([
+              './pages/dev/**/*.tsx',
+              '!./pages/dev/**/*.test.tsx',
+          ])
+        : {};
+
+// The server rendered <html lang>; load that language's words before the first paint.
+const firstLocale: Locale =
+    document.documentElement.lang === 'en' ? 'en' : 'bn';
+await preloadMessages(firstLocale);
 
 void createInertiaApp({
-    title: (title) => (title ? `${title} - ${appName}` : appName),
+    resolve: async (name) => {
+        const load =
+            pages[`./pages/${name}.tsx`] ?? devPages[`./pages/${name}.tsx`];
+
+        if (!load) {
+            throw new Error(`Page not found: ${name}`);
+        }
+
+        return (await load()).default;
+    },
+    title: (title) =>
+        title ? `${title} - ${currentBrandName()}` : currentBrandName(),
     layout: (name) => {
         switch (true) {
-            case name === 'welcome':
-                return null;
+            case name === 'welcome' ||
+                name === 'error' ||
+                name.startsWith('dev/'):
+                return KitRoot;
             case name.startsWith('auth/'):
-                return AuthLayout;
+                return [KitRoot, AuthLayout];
             case name.startsWith('settings/'):
-                return [AppLayout, SettingsLayout];
+                return [KitRoot, AppLayout, SettingsLayout];
             default:
-                return AppLayout;
+                return [KitRoot, AppLayout];
         }
     },
     strictMode: true,
     withApp(app) {
-        return (
-            <TooltipProvider delayDuration={0}>
-                {app}
-                <Toaster />
-            </TooltipProvider>
-        );
+        return <TooltipProvider delayDuration={0}>{app}</TooltipProvider>;
     },
     progress: {
-        color: '#4B5563',
+        color: 'var(--surface-primary)',
     },
 });
 

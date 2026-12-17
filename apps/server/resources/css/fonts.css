@@ -1,0 +1,10 @@
+/* Self-hosted fonts (plan-WP-06 decision 5, BR-09: no third-party font request on any page).
+   Each file declares one @font-face per subset with a unicode-range, so a browser downloads
+   only the subsets a page really shows: an English page without Bangla text never fetches the
+   Hind Siliguri bengali file (the taka sign comes from a local Bengali font first, R19). */
+@import '@fontsource-variable/inter/wght.css';
+@import '@fontsource/hind-siliguri/400.css';
+@import '@fontsource/hind-siliguri/500.css';
+@import '@fontsource/hind-siliguri/600.css';
+@import '@fontsource/hind-siliguri/700.css';
+@import '@fontsource/jetbrains-mono/500.css';

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 use App\Core\Http\InvalidListQuery;
 use App\Core\Http\ListQuery;
+use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Fixtures\Core\KitListItem;
 
 /*
@@ -209,3 +211,217 @@ it('lets an endpoint refuse a filter value in the same 422 shape', function (): 
 
     expect($errors)->toBe(['filter.status' => ['Use open or closed.']]);
 });
+
+// Verifier round 1, LOW 7: every setter returns a copy, so a shared base query is never changed.
+it('returns a copy from defaultLimit, like every other setter', function (): void {
+    $base = ListQuery::from(Request::create('/x'))->sorts('created_at');
+    $small = $base->defaultLimit(5);
+
+    expect($small->pages(KitListItem::query())->toArray()['meta']['limit'])->toBe(5)
+        ->and($base->pages(KitListItem::query())->toArray()['meta']['limit'])->toBe(20);
+});
+
+// Verifier round 1, LOW 8: a browser that opens a list URL with a bad sort or filter gets the
+// page back without the bad part and the list error, never raw problem+json. JSON keeps the 422.
+function kitWebList(): void
+{
+    Route::middleware('web')->get('/_kit/web-items', fn (Request $r) => ListQuery::from($r)
+        ->filters(['status' => 'status'])
+        ->sorts('created_at', 'rank')
+        ->pages(KitListItem::query())
+        ->toArray());
+    Route::getRoutes()->refreshNameLookups();
+}
+
+it('sends a plain browser visit back to the list without the bad sort, keeping the rest', function (): void {
+    kitWebList();
+
+    $this->get('/_kit/web-items?sort=foo&filter[status]=open&lang=bn')
+        ->assertRedirect('/_kit/web-items?filter[status]=open&lang=bn')
+        ->assertSessionHasErrors(['list' => __('common.errors.list_invalid')]);
+});
+
+it('drops only the unknown filter of a plain browser visit', function (): void {
+    kitWebList();
+
+    $this->get('/_kit/web-items?filter[nope]=x&filter[status]=open&sort=rank')
+        ->assertRedirect('/_kit/web-items?filter[status]=open&sort=rank')
+        ->assertSessionHasErrors('list');
+});
+
+it('keeps the 422 problem for a JSON client of the same list', function (): void {
+    kitWebList();
+
+    $this->getJson('/_kit/web-items?sort=foo')
+        ->assertStatus(422)
+        ->assertJsonPath('errors.sort.0', 'Sort by one of: created_at, rank.');
+});
+
+// Verifier round 2, MEDIUM A: a filter name is a key, never a dot path. A dotted name, a nested
+// array or an array value is removed like any other bad part, and the redirect never points
+// back at the same URL (a browser would loop).
+it('drops a dotted filter name of a plain browser visit', function (string $query, string $target): void {
+    kitWebList();
+
+    $this->get('/_kit/web-items?'.$query)
+        ->assertRedirect($target)
+        ->assertSessionHasErrors('list');
+})->with([
+    'dotted name alone' => ['filter[a.b]=1', '/_kit/web-items'],
+    'dotted name beside a good filter' => ['filter[a.b]=1&filter[status]=open', '/_kit/web-items?filter[status]=open'],
+    'nested arrays under an unknown name' => ['filter[a][b][c]=1&sort=rank', '/_kit/web-items?sort=rank'],
+    'an array as the value of a known filter' => ['filter[status][]=open&filter[status][]=closed', '/_kit/web-items'],
+    'a nested array as the value' => ['filter[status][x][y]=1', '/_kit/web-items'],
+    'filter sent as a plain string' => ['filter=open&sort=rank', '/_kit/web-items?sort=rank'],
+]);
+
+it('never redirects a plain browser visit to the URL it came from, and the redirects end on the list', function (string $query): void {
+    kitWebList();
+    $url = url('/_kit/web-items?'.$query);
+
+    // Each bad part costs at most one hop (the list reports the first bad part it meets), so a
+    // request with n query keys settles within n hops. Every hop must move to a new URL.
+    $seen = [urldecode($url)];
+    for ($hop = 0; $hop < 5; $hop++) {
+        $response = $this->get($url);
+        if (! $response->isRedirect()) {
+            break;
+        }
+        $url = (string) $response->headers->get('Location');
+        expect(urldecode($url))->not->toBeIn($seen);
+        $seen[] = urldecode($url);
+    }
+
+    expect($hop)->toBeGreaterThan(0)->toBeLessThan(5);
+    $this->get($url)->assertOk();
+})->with([
+    'filter[a.b]=1',
+    'filter[a.b.c]=1&filter[status]=open',
+    'filter[.]=1',
+    'filter[]=x',
+    'filter[status]=',
+    'filter[a][b]=1',
+    'filter[status][]=open',
+    'filter=x',
+    'sort=foo',
+    'sort[]=rank',
+    'limit=0',
+    'page=abc',
+    'sort=foo&filter[a.b]=1&limit=-1',
+]);
+
+function kitInertiaHeaders(): array
+{
+    return [
+        'X-Inertia' => 'true',
+        'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request()),
+    ];
+}
+
+it('never sends an Inertia visit back to the same bad URL it came from', function (): void {
+    kitWebList();
+    $url = url('/_kit/web-items?filter[a.b]=1&sort=rank');
+
+    $response = $this->withHeaders(kitInertiaHeaders() + ['Referer' => $url])->get($url);
+
+    $response->assertRedirect(url('/_kit/web-items?sort=rank'))
+        ->assertSessionHasErrors('list');
+});
+
+// An endpoint that names a bad part its URL does not hold (its own code is wrong, not the link):
+// no redirect can help, so the page shows the list error (422) instead of looping.
+it('renders the list error page when no redirect can drop the bad part', function (array $headers): void {
+    $this->withoutVite();
+    Route::middleware('web')->get('/_kit/odd-items', fn () => throw InvalidListQuery::filter('elsewhere', 'Not in the link.'));
+    Route::getRoutes()->refreshNameLookups();
+    $url = url('/_kit/odd-items?sort=rank');
+
+    $response = $this->withHeaders($headers + ['Referer' => $url])->get($url);
+
+    expect($response->isRedirect())->toBeFalse();
+    $response->assertStatus(422);
+
+    if ($headers === []) {
+        $response->assertInertia(fn (Assert $page) => $page->component('error')->where('status', 422)->has('brand')->etc());
+    } else {
+        // An Inertia visit gets the page object as JSON.
+        $response->assertHeader('X-Inertia', 'true')
+            ->assertJsonPath('component', 'error')
+            ->assertJsonPath('props.status', 422)
+            ->assertJsonPath('props.brand.name_en', 'Dorodi');
+    }
+})->with([
+    'plain browser visit' => [[]],
+    'Inertia visit' => fn (): array => kitInertiaHeaders(),
+]);
+
+// Verifier round 3, LOW 1: the Referer is the client's word. An Inertia visit only goes back to a
+// previous URL on this site; any other gives the cleaned current URL.
+it('never sends an Inertia visit to a previous URL on another site', function (string $referer): void {
+    kitWebList();
+
+    $this->withHeaders(kitInertiaHeaders() + ['Referer' => $referer])
+        ->get('/_kit/web-items?sort=foo&lang=bn')
+        ->assertRedirect(url('/_kit/web-items?lang=bn'))
+        ->assertSessionHasErrors('list');
+})->with([
+    'another host' => 'http://evil.example/x',
+    'same host name, another port' => 'http://localhost:9999/_kit/web-items',
+    'protocol-relative' => '//evil.example/x',
+    'not a URL' => 'javascript:alert(1)',
+    'backslash host trick' => '/\\evil.example/x',
+]);
+
+it('reads a bare-path previous URL on this site', function (): void {
+    kitWebList();
+
+    $this->withHeaders(kitInertiaHeaders() + ['Referer' => '/_kit/web-items?sort=rank'])
+        ->get('/_kit/web-items?sort=foo')
+        ->assertRedirect(url('/_kit/web-items?sort=rank'))
+        ->assertSessionHasErrors('list');
+});
+
+it('still sends an Inertia visit back to a same-site previous URL', function (): void {
+    kitWebList();
+
+    $this->withHeaders(kitInertiaHeaders() + ['Referer' => url('/_kit/web-items?sort=rank')])
+        ->get('/_kit/web-items?sort=foo')
+        ->assertRedirect(url('/_kit/web-items?sort=rank'))
+        ->assertSessionHasErrors('list');
+});
+
+// Verifier round 3, LOW 2: the parts of the query nobody complained about come back byte for
+// byte (PHP turns a dot in a top-level name into "_" when it parses; the redirect must not).
+it('keeps every untouched query part exactly as sent', function (string $query, string $kept): void {
+    kitWebList();
+
+    $response = $this->get('/_kit/web-items?'.$query);
+
+    expect($response->headers->get('Location'))->toBe(url('/_kit/web-items').($kept === '' ? '' : '?'.$kept));
+})->with([
+    'dotted top-level name' => ['utm.source=fb&sort=foo', 'utm.source=fb'],
+    'encoded space and plus' => ['q=a%20b+c&filter[nope]=1&x=%2F', 'q=a%20b+c&x=%2F'],
+    'order and repeats kept' => ['b=2&sort=foo&a=1&a=2', 'b=2&a=1&a=2'],
+    'encoded brackets of the bad filter' => ['filter%5Bnope%5D=1&filter[status]=open&utm.id=7', 'filter[status]=open&utm.id=7'],
+    'a bad array sort' => ['sort[]=rank&keep=yes', 'keep=yes'],
+    'only bad parts' => ['sort=foo', ''],
+]);
+
+// Verifier round 4, LOW 3: parse_url reads "http://evil.example\@host/x" as this host, while a
+// browser would go to evil.example. A Referer with a backslash, a control character or userinfo
+// is refused, and the origin must equal this one exactly.
+it('refuses a Referer that only looks like this site', function (string $referer): void {
+    kitWebList();
+
+    $this->withHeaders(kitInertiaHeaders() + ['Referer' => $referer])
+        ->get('/_kit/web-items?sort=foo&lang=bn')
+        ->assertRedirect(url('/_kit/web-items?lang=bn'))
+        ->assertSessionHasErrors('list');
+})->with([
+    'backslash before userinfo' => fn (): string => 'http://evil.example\\@'.parse_url(url('/'), PHP_URL_HOST).':'.parse_url(url('/'), PHP_URL_PORT).'/_kit/web-items?sort=rank',
+    'userinfo' => fn (): string => 'http://someone@'.parse_url(url('/'), PHP_URL_HOST).':'.parse_url(url('/'), PHP_URL_PORT).'/_kit/web-items?sort=rank',
+    'this host as userinfo' => fn (): string => url('/').'@evil.example/_kit/web-items',
+    'control character' => fn (): string => url('/_kit/web-items')."\x01?sort=rank",
+    'backslash in the path' => fn (): string => url('/_kit\\web-items?sort=rank'),
+    'other scheme' => fn (): string => str_replace('http://', 'https://', url('/_kit/web-items?sort=rank')),
+]);

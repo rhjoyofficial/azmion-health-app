@@ -45,6 +45,12 @@ return [
     'debug' => (bool) env('APP_DEBUG', false),
 
     /*
+    | The dev-only UI kit gallery /dev/ui-kit (plan-WP-06 R10): served only when APP_ENV is local,
+    | APP_DEBUG is on AND this flag is on. Off by default; never set it outside a developer PC.
+    */
+    'dev_ui_kit' => (bool) env('DEV_UI_KIT', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------

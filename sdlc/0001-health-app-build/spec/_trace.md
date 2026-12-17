@@ -176,3 +176,24 @@ Counts (script `build/build_spec_trace.py`): 174 FR; in a spec part 174/174; wit
 | FR-WEB-06 | work in a low-data mode (smaller images, audio-first) | 02 04 05 06 08 | PA-15, PA-19, PA-93, PA-105, WB-27, WB-30 | FL-51, FL-56, FL-61 |
 | FR-WEB-07 | follow easy-use design: large text option, plain Bangla, few steps | 02 04 05 06 08 | PA-02, PA-93, WB-01 | FL-01, FL-51 |
 | FR-WEB-08 | deliver a SEPARATE doctor app for Android AND iOS (CR-01) (queue, cal... | 01 02 03 04 05 06 | DA-01, DA-02, DA-04 | FL-23 |
+
+## Build trace: WP-06 web UI kit (13 Dec 2026)
+
+What WP-06 builds toward each requirement, where it lives (paths under `apps/server/`) and the test that proves it. "Kit only" = the web building block exists; the screens that use it come in later WPs (plan-WP-06 "Carried to later plans").
+
+| FR | WP-06 part | Where | Proof |
+|---|---|---|---|
+| FR-ACC-09 | Bangla and English on every web screen: JSON translations per namespace, `t()` with plurals, language toggle, server-decided language, words follow a change on an Inertia visit | `lang/json/*/{bn,en}.json`, `resources/js/kit/i18n/`, `resources/js/kit/theme/kit-root.tsx`, `app/Http/Middleware/SetLocale.php`, `app/Core/Ui/UiPreferences.php` | `TranslationsTest`, `i18n-keys.test.ts`, `i18n.test.tsx`, `kit-root-visit.test.tsx`, `FormatParityTest` + `format-parity.test.ts` |
+| FR-WEB-06 | Low-data mode: toggle, smaller first list page (`ListQuery::defaultLimit`), per-language message files | `resources/js/kit/navigation/preferences.tsx`, `app/Core/Http/ListQuery.php`, `resources/js/kit/i18n/messages.ts` | `UiKitDemoTest` (R6 e), `parts.test.tsx` |
+| FR-WEB-07 | Large text option, plain words, touch sizes, accessible kit (axe, keyboard) | `resources/js/kit/` (all), `resources/css/tokens.css` | `tokens.test.ts` (AA contrast), axe in every kit and gallery test, `test:browser` (four combinations) |
+| FR-ACC-04 | "Acting for" bar always visible in the work-area layouts (kit only) | `resources/js/kit/navigation/bars.tsx` | `parts.test.tsx` (ActingForBar) |
+| FR-FND-11 | SAMPLE DATA ribbon from the shared `sampleMode` prop | `resources/js/kit/navigation/bars.tsx`, `app/Core/Ui/SharedUiProps.php` | `layouts.test.tsx` (ribbon), `SharedPropsTest` |
+| FR-FND-02 | Audit trail panel and reader (kit only; first route in WP-09) | `app/Core/Audit/AuditTrailReader.php`, `resources/js/kit/data/audit-trail.tsx` | `AuditTrailReaderTest`, `audit-trail.test.tsx` |
+| FR-FND-01 | Sidebar menu filtered by `auth.permissions` (kit only; real permissions in WP-07) | `resources/js/kit/navigation/nav-tree.ts`, `sidebar.tsx` | `sidebar.test.tsx` (permission filter, three levels) |
+| FR-ADM-09 | Brand from settings: name (bn/en), logo and colour tokens read from `brand.*` settings, shared on every page, painted as CSS variables; a broken setting falls back to the design brand | `app/Core/Ui/BrandTheme.php`, `app/Core/Ui/BrandTokens.php`, `app/Core/Ui/ColourScale.php`, `app/Core/Ui/SharedUiProps.php`, `resources/js/kit/theme/brand-theme.tsx` | `BrandStyleTest`, `BrandTokensTest`, `SharedPropsTest`, `UiKitBrandFixtureTest`, `brand-theme.test.tsx`, `brand.browser.test.tsx` (alternate brand, AA contrast) |
+| FR-FND-03 | No personal field in shared props; brand colours allow-listed (no injection) | `app/Core/Ui/SharedUiProps.php`, `app/Core/Ui/BrandTokens.php` | `SharedPropsTest`, `BrandStyleTest`, `BrandTokensTest` |
+| FR-WEB-01 | Website layout and footer (kit only; content in WP-10) | `resources/js/kit/layouts/website-layout.tsx`, `resources/js/kit/navigation/website-footer.tsx` | `layouts.test.tsx` |
+| FR-WEB-04 | Patient web layout with sidebar (kit only; booking and calls later) | `resources/js/kit/layouts/work-area-layouts.tsx` | `layouts.test.tsx` |
+| FR-ACC-06 | Form kit for consent and sign-up forms: checkbox, ErrorSummary, Bangla validation messages (kit only) | `resources/js/kit/forms/`, `lang/bn/validation.php` | `forms.test.tsx`, `fields.test.tsx`, `ValidationMessagesTest` |
+
+Also built, no FR of its own: error pages under Inertia (R15, `app/Http/Errors/ErrorPages.php`, `ErrorPagesTest`), the dev gallery behind three locks (`app/Http/Dev/`, `UiKitRouteTest`), design tokens from Figma with the AA owner decision (`design/tokens/`, `tokens.test.ts`).

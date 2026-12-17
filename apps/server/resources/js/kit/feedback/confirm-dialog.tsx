@@ -1,0 +1,206 @@
+// ConfirmDialog 52:1169 Kind=Confirm and Kind=Danger, on Radix AlertDialog (decision 26):
+// focus starts on the safe button (Cancel), Escape cancels, the scrim does not close it (a typed
+// reason is never lost to a stray tap), focus returns to the opener.
+// `reasonRequired` adds a "type a reason" field (emergency access, amend, cancel, waive; spec/01
+// 6.2): Confirm stays disabled until the trimmed reason reaches the minimum length, and Confirm's
+// description says how many characters are still missing.
+// `busy` = the action is running: Confirm shows a spinner, Cancel and Escape do nothing.
+// The dialog never closes itself on Confirm: the caller closes it when the action succeeded.
+import * as AlertDialogPrimitive from '@radix-ui/react-alert-dialog';
+import { CircleHelp, TriangleAlert } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Button } from '@/kit/actions/button';
+import { FormField } from '@/kit/forms/form-field';
+import { Textarea } from '@/kit/forms/textarea';
+import { useI18n } from '@/kit/i18n/i18n';
+import { cn } from '@/lib/utils';
+import {
+    IconBadge,
+    OverlayBody,
+    modalCardClass,
+    scrimClass,
+    useReturnFocus,
+} from './overlay-parts';
+
+export type ReasonRule = {
+    minLength: number;
+    maxLength?: number;
+    /** Field label; default "Reason". */
+    label?: string;
+};
+
+export type ConfirmDialogProps = {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    title: string;
+    description?: ReactNode;
+    /** confirm = primary main action; danger = red main action that says what cannot be undone. */
+    tone?: 'confirm' | 'danger';
+    icon?: LucideIcon;
+    confirmLabel: string;
+    cancelLabel?: string;
+    /** Called with the trimmed reason when `reasonRequired` is set, else with undefined. */
+    onConfirm: (reason?: string) => void;
+    busy?: boolean;
+    reasonRequired?: ReasonRule;
+    className?: string;
+    children?: ReactNode;
+};
+
+export function ConfirmDialog({
+    open,
+    onOpenChange,
+    title,
+    description,
+    tone = 'confirm',
+    icon,
+    confirmLabel,
+    cancelLabel,
+    onConfirm,
+    busy = false,
+    reasonRequired,
+    className,
+    children,
+}: ConfirmDialogProps) {
+    const { t } = useI18n();
+    const titleId = useId();
+    const remainingId = useId();
+    const focus = useReturnFocus();
+    const [reason, setReason] = useState('');
+    const [wasOpen, setWasOpen] = useState(open);
+
+    // A closed dialog forgets its reason (adjusting state on a prop change, during render).
+    if (open !== wasOpen) {
+        setWasOpen(open);
+
+        if (!open) {
+            setReason('');
+        }
+    }
+
+    const trimmed = reason.trim();
+    const remaining = reasonRequired
+        ? Math.max(0, reasonRequired.minLength - trimmed.length)
+        : 0;
+    const blocked = remaining > 0;
+
+    const changeOpen = (next: boolean) => {
+        if (busy && !next) {
+            return;
+        }
+
+        onOpenChange(next);
+    };
+
+    const confirm = () => {
+        if (busy || blocked) {
+            return;
+        }
+
+        onConfirm(reasonRequired ? trimmed : undefined);
+    };
+
+    return (
+        <AlertDialogPrimitive.Root open={open} onOpenChange={changeOpen}>
+            <AlertDialogPrimitive.Portal>
+                <AlertDialogPrimitive.Overlay className={scrimClass} />
+                <AlertDialogPrimitive.Content
+                    className={cn(modalCardClass, className)}
+                    onOpenAutoFocus={focus.onOpenAutoFocus}
+                    onCloseAutoFocus={focus.onCloseAutoFocus}
+                    onEscapeKeyDown={(event) => {
+                        if (busy) {
+                            event.preventDefault();
+                        }
+                    }}
+                    {...(description ? {} : { 'aria-describedby': undefined })}
+                >
+                    <IconBadge
+                        icon={
+                            icon ??
+                            (tone === 'danger' ? TriangleAlert : CircleHelp)
+                        }
+                        tone={tone}
+                    />
+                    <AlertDialogPrimitive.Title
+                        id={titleId}
+                        className="text-h2 text-text-primary"
+                    >
+                        {title}
+                    </AlertDialogPrimitive.Title>
+                    {description || children || reasonRequired ? (
+                        <OverlayBody
+                            labelledBy={titleId}
+                            className="flex flex-col gap-4"
+                        >
+                            {description ? (
+                                <AlertDialogPrimitive.Description>
+                                    {description}
+                                </AlertDialogPrimitive.Description>
+                            ) : null}
+                            {children}
+                            {reasonRequired ? (
+                                <FormField
+                                    label={
+                                        reasonRequired.label ??
+                                        t('feedback.confirm.reason_label')
+                                    }
+                                    hint={t('feedback.confirm.reason_hint', {
+                                        min: reasonRequired.minLength,
+                                    })}
+                                    required
+                                    disabled={busy}
+                                >
+                                    {(control) => (
+                                        <Textarea
+                                            {...control}
+                                            rows={3}
+                                            value={reason}
+                                            maxLength={reasonRequired.maxLength}
+                                            onChange={(event) =>
+                                                setReason(event.target.value)
+                                            }
+                                        />
+                                    )}
+                                </FormField>
+                            ) : null}
+                        </OverlayBody>
+                    ) : null}
+                    {blocked ? (
+                        <p
+                            id={remainingId}
+                            className="text-caption-regular text-text-secondary"
+                        >
+                            {t('feedback.confirm.reason_remaining', {
+                                count: remaining,
+                            })}
+                        </p>
+                    ) : null}
+                    <div className="flex flex-col-reverse gap-3 sm:flex-row">
+                        <AlertDialogPrimitive.Cancel asChild>
+                            <Button
+                                variant="secondary"
+                                className="sm:flex-1"
+                                disabled={busy}
+                            >
+                                {cancelLabel ?? t('common.actions.cancel')}
+                            </Button>
+                        </AlertDialogPrimitive.Cancel>
+                        <Button
+                            variant={tone === 'danger' ? 'danger' : 'primary'}
+                            className="sm:flex-1"
+                            onClick={confirm}
+                            loading={busy}
+                            disabled={blocked}
+                            aria-describedby={blocked ? remainingId : undefined}
+                        >
+                            {confirmLabel}
+                        </Button>
+                    </div>
+                </AlertDialogPrimitive.Content>
+            </AlertDialogPrimitive.Portal>
+        </AlertDialogPrimitive.Root>
+    );
+}
