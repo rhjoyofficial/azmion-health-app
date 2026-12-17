@@ -18,8 +18,8 @@ Route::post('auth/register', RegisterController::class)->middleware('throttle:se
 Route::post('auth/gates/consent', GateConsentController::class)->middleware('throttle:second_step')->name('api.auth.gates.consent');
 Route::get('consent-texts/current', ConsentTextsController::class)->middleware('throttle:public')->name('api.consent-texts.current');
 
-// Group C (flows): the phone move (decision 38): STEP on start; the app keeps the ticket.
-Route::prefix('me/phone-change')->middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient,app:doctor', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])
+// Group C (flows): the phone move (decision 38): STEP on start; the app keeps the ticket. Behind the re-consent gate (B-N3).
+Route::prefix('me/phone-change')->middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient,app:doctor', 'consent-current', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])
     ->name('api.me.phone-change')->group(function (): void {
         Route::post('/', [PhoneMoveController::class, 'start'])->middleware(['step_up', 'throttle:otp_send']);
         Route::post('{change}/confirm', [PhoneMoveController::class, 'confirm'])->whereUuid('change')->middleware('throttle:otp_verify')->name('.confirm');

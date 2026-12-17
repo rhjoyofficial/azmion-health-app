@@ -52,21 +52,27 @@ Route::prefix('app/pin/forgot')->middleware(['guest-surface:app', 'auth-page'])-
 });
 
 // Self-service (decision 27, R20): a person without any role can still sign out and keep the session alive.
+// These three stay open while a new consent text waits (B-N3; the list is in tests/Feature/Accounts/ConsentGateRoutesTest.php).
 Route::post('sign-out', [SessionController::class, 'signOut'])->middleware('auth')->name('sign-out');
 Route::post('session/keepalive', [SessionController::class, 'keepalive'])->middleware(['auth', 'device-session', 'idle', 'throttle:api'])->name('session.keepalive');
 Route::post('step-up', [SessionController::class, 'stepUp'])
     ->middleware(['auth', 'device-session', 'idle', 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN, 'throttle:second_step'])->name('step-up');
 
 // Signed in on each surface: home and the own security page (decisions 13 to 18, 22, 25; WB-27, DC-30, staff page).
+// Decision 33, B-N3: the re-consent gate is deny by default on the patient surface. Every signed-in /app route carries
+// `consent-current` (after the sign-in checks, before the permission check) except the device list below, which must
+// stay reachable to shut a stolen device out. ConsentGateRoutesTest walks the real route list and fails on a route
+// without the gate that is not on its list.
 foreach (['app', 'console', 'admin'] as $s) {
-    $signedIn = ['auth', 'device-session', 'surface:'.$s, 'idle', ...($s === 'app' ? ['consent-current'] : [])];
-    Route::prefix($s)->middleware($signedIn)->name($s.'.')->group(function () use ($s): void {
+    $signedIn = ['auth', 'device-session', 'surface:'.$s, 'idle'];
+    $consent = $s === 'app' ? ['consent-current'] : [];
+    Route::prefix($s)->middleware($signedIn)->name($s.'.')->group(function () use ($s, $consent): void {
         Route::get('/', [HomeController::class, match ($s) {
             'app' => 'patient', 'console' => 'console', default => 'admin'
         }])
-            ->middleware(['can:'.PermissionKeys::MENUS_READ_OWN, 'throttle:api'])->name('home');
+            ->middleware([...$consent, 'can:'.PermissionKeys::MENUS_READ_OWN, 'throttle:api'])->name('home');
 
-        Route::middleware(['auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])->group(function () use ($s): void {
+        Route::middleware([...$consent, 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])->group(function () use ($s): void {
             Route::get('settings/security', [SecurityController::class, 'show'])->middleware('throttle:api')->defaults('surface', $s)->name('settings.security');
             Route::post('settings/two-step/disable', [SecurityController::class, 'disableTwoStep'])->middleware(['step_up', 'throttle:second_step'])->defaults('surface', $s)->name('settings.two-step.disable');
             Route::post('settings/two-step/enable', [SecurityController::class, 'enableTwoStep'])->middleware('throttle:second_step')->defaults('surface', $s)->name('settings.two-step.enable');
@@ -80,6 +86,7 @@ foreach (['app', 'console', 'admin'] as $s) {
             }
         });
 
+        // No consent gate here, on purpose (B-N3): seeing and signing out devices is always allowed.
         Route::middleware(['auth-page', 'can:'.PermissionKeys::DEVICES_MANAGE_OWN, 'throttle:api'])->group(function () use ($s): void {
             Route::get('settings/devices', [SecurityController::class, 'show'])->defaults('surface', $s)->name('settings.devices');
             Route::delete('settings/devices/{device}', [SecurityController::class, 'revokeDevice'])->whereUuid('device')->defaults('surface', $s)->name('settings.devices.revoke');
