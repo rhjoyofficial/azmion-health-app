@@ -194,6 +194,33 @@ it('keeps the fallback when the resolver has no name, or an empty one, for a use
         ->toBe([ShortAuditActorLabels::short($blank->id), 'Rahima Begum', ShortAuditActorLabels::short($unknown->id)]);
 });
 
+it('takes from a resolver only the names of users of its own kind, whatever else it answers', function (): void {
+    $staff = User::factory()->kind('staff')->create();
+    $doctor = User::factory()->kind('doctor')->create();
+    $patient = User::factory()->kind('patient')->create();
+    // A resolver that answers for users it was never asked about: another kind's, and a kind nobody names.
+    $greedy = new class([$staff->id => 'Staff Karim', $doctor->id => 'Not a staff name', $patient->id => 'Not a staff name']) implements DisplayNamesForKind
+    {
+        /** @param array<string, string> $names */
+        public function __construct(private readonly array $names) {}
+
+        public function kind(): string
+        {
+            return 'staff';
+        }
+
+        public function namesFor(array $userIds): array
+        {
+            return $this->names;
+        }
+    };
+    $router = displayNamesRouter(displayNamesFake('patient', [$patient->id => 'Rahima Begum']), $greedy);
+
+    // The same whichever kind is asked first.
+    expect($router->labels(displayNamesActors($staff, $doctor, $patient)))->toBe(['Staff Karim', ShortAuditActorLabels::short($doctor->id), 'Rahima Begum'])
+        ->and($router->labels(displayNamesActors($patient, $doctor, $staff)))->toBe(['Rahima Begum', ShortAuditActorLabels::short($doctor->id), 'Staff Karim']);
+});
+
 it('labels an actor whose account is gone, or whose id is not an id, with the short id', function (): void {
     $router = displayNamesRouter(displayNamesFake('patient', []));
     $gone = (string) Str::uuid7();

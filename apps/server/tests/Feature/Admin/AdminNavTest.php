@@ -273,7 +273,8 @@ it('has the same words in both languages, and no em dash', function (): void {
 
     expect(array_keys($bangla))->toBe(array_keys($english));
     foreach ([...$english, ...$bangla] as $text) {
-        expect($text)->toBeString()->not->toBe('')->not->toContain('—');
+        // The dash is written as an escape, so this file holds none itself (repo rule: no em dash anywhere).
+        expect($text)->toBeString()->not->toBe('')->not->toContain("\u{2014}");
     }
     foreach (array_keys($english) as $key) {
         expect($key)->toStartWith('admin_nav.');
