@@ -182,6 +182,7 @@ Fix: failing tests first (ec3e4d7: 18 fail; four earlier tests that reversed a u
 
 ## Not checked
 - CI on GitHub: green on PR #9 (run 49153554978).
+- 16 Dec: a later CI run on 58e343c (a documentation commit) went red once. Cause: the reschedule factory picked a random time for the new slot, which could overlap another slot of the same doctor. Failing test 1c6b1d1, fix f938570 (the new slot is placed a day after the doctor's last slot; no test file changed by the fix). `check.ps1` ALL CHECKS PASSED, **3,091 passed (24,668 assertions)** on f938570; CI green on PR #9, run 49785892870, `3091 passed (24668 assertions)`.
 - The Bangla journey document's WP-05 section (plan "Docs" list): not written in this step.
 - Production PostgreSQL settings (no production database yet).
 - The Actions that will use these tables and the sample parts of later WPs; the carried items list what they must do.
