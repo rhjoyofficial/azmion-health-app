@@ -135,10 +135,15 @@ For Joy's eye:
 - R17 consequence: a user with two-step off and no active role is refused at commit. WP-08's account closure must turn two-step on first.
 - `GET /api/v1/admin/message-log` goes to WP-15; the real SMS gateway is its own WP.
 - R9 is narrower as built: Accounts imports `SignInFlow`, `AuthPages`, controllers and Support classes. The test bans only Foundation jobs, listeners, policies and middleware.
+- Round 2, N9, for the WP-25 runbook: when the owner's freeze link locked the ONLY active admin (audit action `account.last_admin_frozen`, one critical log line with the user id), nobody inside the app can unlock it. The way back is an operator step on the server: unlock that account, or give ADM to a second verified person. No command for it exists yet; WP-25 writes and tests the step.
+- Round 2, B-N2H, for WP-25: `APP_URL` must be the public https address. Every other public name, and the name a health probe or load balancer calls, goes into `TRUSTED_HOSTS` (comma separated, exact names). Outside `local` and the tests a call under any other Host header is answered 400, also `/up`; a probe by IP address must send the public Host or the IP must be listed. The proxy must still overwrite `X-Forwarded-Host` (verifier round 2).
+- Round 2, for the verifier of round 3 and anyone who serves the app with `APP_ENV=production` on a local port: add `-e APP_URL=http://127.0.0.1:<port>` or `-e TRUSTED_HOSTS=127.0.0.1`, or every page answers 400.
 
 ## Verifier subagent (fresh context)
 
 Round 1 (head 1cd6a84): NOT VERIFIED. It found no BLOCKER and no HIGH, and everything it attacked over HTTP held. Every finding was fixed test-first: a failing-test commit, then a fix commit that touches no test file. Each is recorded as a departure, B-V1 to B-V6.
+
+Round 2 (head d91c3c4): NOT VERIFIED. No BLOCKER, no HIGH; three MEDIUM, ten LOW, four points outside the plan. Fixed test-first in "Round 2 fixes (17 Dec)" below, departures B-N1 to B-N12, B-N2H, B-X1, B-X2.
 
 ## Round 1 fixes (14 Dec)
 
@@ -174,6 +179,165 @@ Open from round 1, for Joy:
 - The panel is an equal half of the screen; Figma's widths differ per frame.
 - On AD-01 the logo shows twice at 1440 (header and panel).
 
+## Round 2 fixes (17 Dec)
+
+Verifier round 2 (head d91c3c4): NOT VERIFIED. No BLOCKER and no HIGH; three MEDIUM (N1 to N3), ten LOW (N4 to N13) and four points seen outside the plan. Its report: `H:/WORK/AZMION/wp07-scratch/verify-r2/REPORT.md`. Before the first fix `origin/main` (916b825: WP-04, the rename, WP-05, WP-06) was merged in as a merge commit, 1156ad6; one conflict, `tests/Feature/Core/Settings/SettingsReadInCodeTest.php`, kept the WP-07 side; the gate on the merge was green (exit 0: 4031 PHP, 668 JS, 226 browser).
+
+Every finding below was reproduced first, then fixed test-first: a commit with the failing test, then a fix commit that leaves that test file unchanged. Each build choice is a departure in plan-WP-07.md (B-N1 to B-N12, B-N2H, B-X1, B-X2). The raw outputs are kept in `H:/WORK/AZMION/wp07-scratch/fix-r2/out/` (`<finding>-failing.txt`, `<finding>-passing.txt`). Where the rule was not followed to the letter it is said in the finding.
+
+### N1 MEDIUM: forgot PIN told a registered number from an unregistered one
+- Test `7989d89` (`ForgotPinEnumerationTest`), fix `a7b3ef7`, departure B-N1. The patient side now writes a `pin_reset` code row for every number, so a wrong code counts down and locks the same way whether the number has an account or not. One assertion of the existing `CodeRequestTest` changed with the fix (it asserted the old "no row for an unknown number"). The failing-test commit was amended once before any push (test defects: cold settings queries, a header that stayed between calls).
+```
+before:  -                'triesLeft' => 4,
+         +                'triesLeft' => null,
+         Tests:    2 failed, 1 passed (8 assertions)
+after:   Tests:    76 passed (581 assertions)
+```
+
+### N2 MEDIUM: the freeze link in the SMS came from the Host header
+- Link helper: test `266b3af` (`FreezeLinkAddressTest`, `OutboundLinksTest` with a planted violation), fix `ee338f7`, departure B-N2. One helper, `App\Core\Http\PublicUrl`, builds every link that leaves in a message from the configured public address (`APP_URL`), fails closed when that is missing or not https outside local and the tests, and a source scan refuses `url()`, `route()`, `URL::` and the request host anywhere under `app/` outside it. Repair `9ced544`: the scan test found its root with `base_path()`, which fails when the architecture tests run before an app is booted; it now finds it from its own file. That is a change to a test file after its fix commit.
+```
+before:  the scan named exactly: app/Modules/Accounts/Actions/ConfirmPhoneChange.php:133 url()
+         Tests:    27 failed, 1 passed (38 assertions)
+after:   Tests:    53 passed (371 assertions)
+```
+- The wider host question, decided: trusted hosts are ON. Tests `9405c51` and `c7fc60a` (`TrustedHostsTest`), fix `5f541c1`, departure B-N2H. Outside a developer PC and the tests the server answers only for the host of `APP_URL` and the hosts listed in the new `TRUSTED_HOSTS`, exact names, fail closed. The second test commit corrects the first before any fix: the framework refuses an unknown host with 400, not 404 as the first version assumed (docs used: Laravel 13.x through Context7 and the vendor source of `Illuminate\Http\Middleware\TrustHosts` in the container).
+```
+before:  Failed asserting that 200 is identical to 400.   (a page under Host: evil.example, production mode)
+         Failed asserting that 302 is identical to 400.   (a guest redirect under evil.example)
+         Tests:    6 failed, 7 passed (16 assertions)
+after:   Tests:    431 passed (6132 assertions)   (with the production-mode neighbours, Ui, Health, Architecture)
+```
+
+### N3 MEDIUM: the re-consent gate missed signed-in routes
+- Test `d183602` (`ConsentGateRoutesTest`), fix `8c35a57`, OpenAPI note `f3f5ad3`, departure B-N3. The test walks the REAL route list: every route a signed-in patient can reach, web and API, must carry `consent-current` unless it is in the one explicit open list in that test. Open on purpose: the renew page and its post, sign-out, the keep-alive, step-up, and the device list with its sign-out actions (web and API).
+```
+before:  +    'GET api/v1/me/permissions'
+         +    'GET api/v1/me/two-factor'
+         +    'POST api/v1/admin/users/{user}/lock'
+         Tests:    12 failed, 7 passed (119 assertions)
+after:   Tests:    19 passed (212 assertions)
+```
+
+### N4 LOW: a malformed bearer token answered 500
+- Test `7af9617` (`MalformedBearerTest`), fix `9764d33`, departure B-N4. Sanctum now uses our `AccessToken` model, which checks the shape of the token text before the table is asked.
+```
+before:  Failed asserting that 500 is identical to 401.
+         SQLSTATE[22P02]: Invalid text representation: 7 ERROR:  invalid input syntax for type bigint: "x"
+         Tests:    46 failed, 7 passed (186 assertions)
+after:   Tests:    89 passed (609 assertions)
+```
+
+### N5 LOW: `SESSION_ENCRYPT=` (empty) turned encryption off
+- Test `a9b9c4e` (`SessionEncryptDefaultTest`), fix `a0fc7f7`, departure B-N5. Only a real `false` turns it off.
+```
+before:  Failed asserting that '' is identical to true.
+         Tests:    5 failed, 5 passed (25 assertions)
+after:   Tests:    16 passed (65 assertions)
+```
+
+### N6 LOW: API titles and validation ignored `Accept-Language` (decision 42)
+- Test `d78e3c1` (`ApiLanguageTest`), fix `5dd03c5`, departure B-N6. On `/api/v1` the language follows `Accept-Language` among the enabled languages (q-values, region tags, `q=0`, `*`, a size limit); the web keeps the page language. The shared `tests/TestCase.php` changed with the fix: a test call no longer sends Symfony's default `Accept-Language: en-us,en;q=0.5` unless the test sets one.
+```
+before:  Tests:    21 failed, 49 passed (463 assertions)   (the API answered Bangla whatever the header)
+after:   Tests:    70 passed (523 assertions)
+         wide run (Foundation, Accounts, Core/Http, Health, ErrorPagesTest, RouteCoverageTest): 957 passed, 8 failed;
+         the 8 were the trusted-hosts and channel tests of the next two items, written and not yet fixed.
+```
+
+### N7 LOW: API refusals were not problem+json, and a 404 named a model class
+- Test `0f4c519` (`ApiErrorContractTest`), fix `600b0f1`, departure B-N7. One table (`App\Core\Http\ApiProblems`) turns every framework error under `/api/v1` into problem+json with a stable code and a bn/en title; a 404 says nothing about classes or ids. Line 79 of the existing `ErrorPagesTest` changed with the fix, on purpose (it asserted the old shape).
+```
+before:  Tests:    53 failed, 3 passed (536 assertions)
+after:   Tests:    332 passed (4757 assertions)
+```
+
+### N8 LOW: the recovery-code banner was spent by a page that does not draw it
+- Test `e5ff542` (`RecoveryCodeNoticeKeptTest`), fix `d4d1dc5`, departure B-N8. The notice stays in the session until one of the six pages that draw the banner was served.
+```
+before:  Tests:    7 failed, 4 passed (101 assertions)
+after:   Tests:    46 passed (265 assertions)
+```
+
+### N9 LOW (owner decision): the freeze link and the only active admin
+- Test `9cdd331` (`FreezeLastAdminTest`), fix `d05433d`, departure B-N9. Built as decided: the link from the SMS always freezes, also the only active admin. It stops the phone move, ends every session, writes the audit rows (`account.last_admin_frozen` when no active admin is left), raises a critical log line and tells the other admins. The test states this behaviour on purpose.
+```
+before:  Failed asserting that 0 is identical to 1.
+         Tests:    5 failed, 1 passed (31 assertions)
+after:   Tests:    244 passed (1305 assertions)
+```
+
+### N10 LOW: the two phone-move codes were checked one after the other
+- Test `5c7b688` (`PhoneMoveCodesTogetherTest`), fix `c906953`, departure B-N10. Both codes are checked together and spent only when both are right; a typo in one no longer burns the other, and the page always offers a way on.
+```
+before:  Tests:    9 failed (66 assertions)
+after:   Tests:    254 passed (2119 assertions)
+```
+
+### N11 LOW: a refused purpose answered 202
+- Test `205f81d` (`CodePurposeRefusedTest`), fix `4e0b053`, departure B-N11.
+```
+before:  Failed asserting that 202 is identical to 422.
+         Tests:    11 failed, 8 passed (35 assertions)
+after:   Tests:    118 passed (686 assertions)
+```
+
+### N12 LOW (documents)
+- `afe10f2`: the Proof line of plan-WP-07.md names the folder (departure B-N12). The command and its literal output on this branch:
+```
+php artisan test --compact tests/Feature/Schema/Concurrency --filter=SignIn
+
+  ..................................
+
+  Tests:    34 passed (117 assertions)
+  Duration: 25.68s
+```
+- This section and the gate block below bring this file up to the new head.
+
+### N13 LOW: a JS unit test depended on the speed of the PC
+- One commit, `1c39660` (no separate failing-test commit: the fix IS a change to the test file, `kit-root-fallback.test.tsx`, which now imports the module up front instead of paying its first load inside the timed test). Proof with the test timeout forced down to 500 ms:
+```
+before:  TestTimeoutError: Test timed out in 500ms.
+          Test Files  1 failed (1)
+               Tests  1 failed | 4 passed (5)
+after:    Test Files  1 passed (1)
+               Tests  5 passed (5)
+```
+
+### Seen outside the plan
+- (a) SMS to the new number after a phone move: test `e95d225` (`PhoneMoveNoticesTest`), fix `006dd78`, departure B-X1. Both numbers now get the SMS, bn and en.
+```
+before:  Failed asserting that actual size 0 matches expected size 1.
+         Tests:    3 failed, 1 passed (9 assertions)
+after:   Tests:    62 passed (509 assertions)
+```
+- (b) The starter channel in `routes/channels.php`: test `0937346` (`BroadcastChannelsTest`), fix `ed17b56`, departure B-X2. Removed; the test proves nothing broadcasts and no page subscribes.
+```
+before:  +    0 => 'App.Models.User.{id}'
+         Tests:    2 failed, 1 passed (3 assertions)
+after:   in the 431 passed above
+```
+- (c) The stray folder `apps/server/C:/Users/media/AppData/Local/Temp/v`: it was empty and untracked; removed with `rmdir`. Nothing to commit.
+- (d) No absolute lifetime for a web session: NOT built. It is the open question below.
+
+### Decisions taken in this round (Joy can overrule each)
+- N9: the freeze link works for the only active admin too (his decision, built as written). The way back is an operator step on the server, see "Carried forward".
+- The host question: trusted hosts are built and on (B-N2H). Reason: small (one class, one config key, one line in `bootstrap/app.php`), the framework's own mechanism, off on a developer PC and in the tests, and it closes the whole class of "an address built from the caller's Host header", not only the freeze link. Cost: WP-25 must set `APP_URL` and `TRUSTED_HOSTS` right, or the server answers 400 to everybody.
+- N3: step-up and the device list (with "sign out this device" and "sign out the others") stay open while the consent is due. Reason: a person must always be able to see and end their own sessions, and step-up grants nothing by itself. The verifier expected these behind the gate too. To close them, take the lines out of `CONSENT_GATE_OPEN` in `ConsentGateRoutesTest` and add `consent-current` to the routes.
+- OPEN QUESTION for Joy, not built: should a web session have an absolute lifetime? Today a browser that stays active never has to sign in again (the app token ends after `sessions.mobile_max_days`: 90 days for a patient, 30 for a doctor). Recommended default: yes, as two settings, staff 12 hours and patient web 30 days, checked in the same place as the idle limit. Reason: a stolen session cookie that is kept active would otherwise work for ever, and staff sessions open health data. It needs two new rows in spec/08, so it is a spec change and a small work package of its own, not a fix.
+
+### The new tests once more, serially
+Every test file added or changed in round 2 (17 files) plus `SignInOpenApiTest`, one process, no `--parallel`, on f3f5ad3:
+```
+  Tests:    359 passed (5484 assertions)
+  Duration: 227.61s
+EXIT=0
+```
+
+### Gate on the new head
+
+The full gate has NOT yet run on this head; its last lines are pasted here by the next commit.
+
 ## Not checked
 
 - The CI run on GitHub (CI_RESULT above).
@@ -182,3 +346,8 @@ Open from round 1, for Joy:
 - A real SMS gateway (K6: none in this build; code requests answer 503 outside local).
 - The physical step-up and timeout dialogs on a phone.
 - One incident outside the build, plainly: during the first round-trip attempt, `php artisan serve` stripped the container's `-e` overrides. Its child process read `apps/server/.env`, which points at the dev DB `dorodi` and the redis queue. The dev `dorodi-horizon-1` worker (main checkout) failed 10 queued `DeliverCode` jobs for the sample-block numbers, and that left 10 rows in `dorodi.failed_jobs` (ids 1 to 10; the table was empty before). No other `dorodi` table got a row (otp_codes, message_logs, audit_logs, device_sessions and notifications counted 0 new). The rows were not deleted, because the brief forbids touching `dorodi` data. Owner cleanup: `php artisan queue:flush` in the main checkout. The harness now uses `php -S`, which inherits the scratch environment; a dry run proved that before the real run. The trap is recorded in the build brief and the lessons file.
+- Round 2 (17 Dec): the verifier's HTTP scripts (`verify-r2/php/`) were NOT run again against a served app. Every round 2 fix is proven by feature tests through the HTTP kernel; the round 3 verifier repeats the attacks over real HTTP.
+- Round 2: trusted hosts were seen acting only in tests that switch the environment to production, never in a real production container. `X-Forwarded-Host` from a listed proxy against the trusted names is not tested.
+- Round 2, N8: a prefetch of one of the six banner pages would spend the notice (no page prefetches them today; not tested).
+- Round 2: the new Bangla texts (the freeze notice to the admins, the SMS to the new number, the seven API error titles, "the move ran out of time") were written by the build and are not yet read by Joy.
+- Round 2: no new browser journey was added; the round 2 behaviour is server-side. CI on GitHub: still no PR.
