@@ -15,6 +15,9 @@ use Tests\Architecture\Support\SourceScan;
  * reason, and those files never touch a message sender.
  */
 
+/** apps/server, found from this file: an architecture test may run before any Laravel app exists (no base_path()). */
+define('OUTBOUND_LINK_ROOT', str_replace('\\', '/', dirname(__DIR__, 2)));
+
 /** Ways to build an address from the request or the URL generator (all lower case). */
 const OUTBOUND_LINK_FUNCTIONS = ['url', 'route', 'asset', 'secure_url', 'secure_asset', 'action'];
 const OUTBOUND_LINK_URL_FACADE = ['to', 'secure', 'route', 'signedroute', 'temporarysignedroute', 'asset', 'secureasset', 'action', 'current', 'full', 'previous', 'query'];
@@ -51,16 +54,20 @@ function outboundLinkViolations(array $files): array
 }
 
 test('no code under app/ builds an address from the request or the URL generator, except the listed files (N2)', function (): void {
-    $root = str_replace('\\', '/', base_path('app')).'/';
-    $files = array_values(array_filter(SourceScan::appFiles(),
-        fn (string $path): bool => ! array_key_exists(substr(str_replace('\\', '/', $path), strlen($root)), OUTBOUND_LINK_ALLOWED)));
+    $files = array_values(array_filter(SourceScan::appFiles(), function (string $path): bool {
+        $path = str_replace('\\', '/', $path);
+        expect($path)->toStartWith(OUTBOUND_LINK_ROOT.'/app/');
+
+        return ! array_key_exists(substr($path, strlen(OUTBOUND_LINK_ROOT.'/app/')), OUTBOUND_LINK_ALLOWED);
+    }));
+    expect(count($files))->toBeGreaterThan(100);
 
     expect(outboundLinkViolations($files))->toBe([]);
 });
 
 test('every allow-listed file exists, still needs its place on the list, and never touches a message sender', function (): void {
     foreach (OUTBOUND_LINK_ALLOWED as $relative => $reason) {
-        $path = base_path('app/'.$relative);
+        $path = OUTBOUND_LINK_ROOT.'/app/'.$relative;
         expect(is_file($path))->toBeTrue("{$relative} is on the list but does not exist")
             ->and($reason)->not->toBe('');
         if ($relative !== 'Core/Http/PublicUrl.php') {
@@ -74,7 +81,7 @@ test('every allow-listed file exists, still needs its place on the list, and nev
 });
 
 test('the helper itself reads only the configured address: no request, no URL generator', function (): void {
-    $path = base_path('app/Core/Http/PublicUrl.php');
+    $path = OUTBOUND_LINK_ROOT.'/app/Core/Http/PublicUrl.php';
 
     expect(outboundLinkViolations([$path]))->toBe([])
         ->and((string) file_get_contents($path))->toContain("config('app.url')")
@@ -83,7 +90,7 @@ test('the helper itself reads only the configured address: no request, no URL ge
 });
 
 test('the rule catches a planted violation: every way of building an address from the request is found', function (): void {
-    $found = outboundLinkViolations([base_path('tests/Architecture/Support/Planted/OutboundLinkFromRequest.php')]);
+    $found = outboundLinkViolations([OUTBOUND_LINK_ROOT.'/tests/Architecture/Support/Planted/OutboundLinkFromRequest.php']);
     $names = array_map(fn (string $hit): string => (string) preg_replace('/^.*:\d+ /', '', $hit), $found);
 
     expect($names)->toEqualCanonicalizing([
