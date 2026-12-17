@@ -39,7 +39,12 @@ final class FreezeFromLink
         return true;
     }
 
-    /** @throws CodeProblem ticket_invalid, ticket_used */
+    /**
+     * Rows of a phone move in the lock order ConfirmPhoneChange owns: the account and the open `phone_change`
+     * tickets (LockAccount::byOwnerLink), then the open requests.
+     *
+     * @throws CodeProblem ticket_invalid, ticket_used
+     */
     public function handle(string $token): void
     {
         DB::transaction(function () use ($token): void {

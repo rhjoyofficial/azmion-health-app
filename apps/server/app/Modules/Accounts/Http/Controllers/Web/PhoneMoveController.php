@@ -41,7 +41,14 @@ final class PhoneMoveController
         $open = $request->session()->get(SecurityController::PHONE_CHANGE);
         if ($ticket === null || ! is_array($open) || ($open['id'] ?? null) !== $change) {
             $request->session()->forget([RateLimits::SESSION_TICKET, SecurityController::PHONE_CHANGE]);
-            throw CodeProblem::ticketInvalid();
+            // R3-L3: a confirm that arrives again after this account's move finished (the session let go of it) gets
+            // the answer of the first when it carries the same codes; otherwise it is told the step was already
+            // completed, not that something is wrong with its ticket.
+            $user = self::user($request);
+            if ($confirm->repeatsFinished($user, $at, $change, (string) $request->input('old_code'), (string) $request->input('new_code'))) {
+                return back(303);
+            }
+            throw $confirm->isCompleted($user, $change) ? CodeProblem::ticketUsed() : CodeProblem::ticketInvalid();
         }
         $device = $request->session()->get(SignInFlow::SESSION_DEVICE);
         try {

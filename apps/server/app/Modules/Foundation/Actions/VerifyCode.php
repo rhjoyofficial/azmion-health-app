@@ -112,11 +112,27 @@ final class VerifyCode
             return $this->consumeAll($ids, $now, $max) ? new CodeSetCheck(true) : new CodeSetCheck(false, dead: array_keys($asked));
         }
 
+        // The wrong tries are counted in id order, like consumeAll() locks: inside a caller's transaction the row locks
+        // stay until its commit, and one order for the code rows means two requests cannot deadlock on them.
+        $toCount = [];
+        foreach ($live as $field => $id) {
+            if ($id !== null && ! $right[$field]) {
+                $toCount[$field] = $id;
+            }
+        }
+        asort($toCount);
+        $attempts = [];
+        foreach ($toCount as $field => $id) {
+            [$sql, $bindings] = self::countWrongStatement($id, $now, $max);
+            $counted = DB::transaction(fn (): array => DB::select($sql, $bindings));
+            $attempts[$field] = $counted === [] ? null : (int) ((array) $counted[0])['attempts'];
+        }
+
+        // The answer keeps the order the fields were asked in.
         $wrong = [];
         $dead = [];
         foreach ($asked as $field => $one) {
-            $id = $live[$field];
-            if ($id === null) {
+            if ($live[$field] === null) {
                 $dead[] = $field;
 
                 continue;
@@ -124,18 +140,52 @@ final class VerifyCode
             if ($right[$field]) {
                 continue;
             }
-            [$sql, $bindings] = self::countWrongStatement($id, $now, $max);
-            $counted = DB::transaction(fn (): array => DB::select($sql, $bindings));
-            $attempts = $counted === [] ? null : (int) ((array) $counted[0])['attempts'];
-            if ($attempts === null || $attempts >= $max) {
+            $count = $attempts[$field];
+            if ($count === null || $count >= $max) {
                 $dead[] = $field;
 
                 continue;
             }
-            $wrong[$field] = $surface->isPatientSide() ? $max - $attempts : null;
+            $wrong[$field] = $surface->isPatientSide() ? $max - $count : null;
         }
 
         return new CodeSetCheck(false, $wrong, $dead);
+    }
+
+    /**
+     * Were these the codes a FINISHED step was passed with? For the second arrival of a step that already finished
+     * (the same phone-move confirm sent twice, verifier round 3 R3-M1): for each field the newest code of that phone
+     * and purpose must be one that was spent by its right code (not voided by wrong tries), and what was typed must
+     * match it (constant time). Reads only: nothing is counted and nothing is spent, so it can never pass a step; the
+     * caller uses it only to give a finished step the answer it already gave.
+     *
+     * @param  array<string, array{phone_hash: string, purpose: string, code: string}>  $asked  field name => the raw
+     *                                                                                          32-byte blind index of the phone, the purpose, what was typed
+     */
+    public function sameAsSpent(Surface $surface, array $asked): bool
+    {
+        $max = $this->settings->int('otp.max_attempts');
+        foreach ($asked as $one) {
+            $purpose = CodePurpose::forRequest($one['purpose'], $surface);
+            if ($purpose === null || preg_match('/^\d{6}$/', $one['code']) !== 1) {
+                return false;
+            }
+            $family = $purpose->storedValues();
+            $marks = implode(', ', array_fill(0, count($family), '?'));
+            $row = DB::selectOne("SELECT id, code_hash, attempts, consumed_at IS NOT NULL AS spent FROM otp_codes
+                WHERE phone_hash = ? AND audience = ? AND purpose IN ({$marks})
+                ORDER BY created_at DESC, id DESC
+                LIMIT 1", [Bytea::literal($one['phone_hash']), $surface->audience(), ...$family]);
+            if (! is_object($row)) {
+                return false;
+            }
+            $row = (array) $row;
+            if ($row['spent'] !== true || (int) $row['attempts'] >= $max || ! $this->hasher->check((string) $row['id'], $one['code'], (string) $row['code_hash'])) {
+                return false;
+            }
+        }
+
+        return $asked !== [];
     }
 
     /**
