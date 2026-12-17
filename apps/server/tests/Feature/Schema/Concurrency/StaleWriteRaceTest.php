@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -22,6 +23,9 @@ use Illuminate\Support\Str;
  * helper exists to stop, so the cases above are not green by accident.
  *
  * The row is a committed `areas` country (no parent, nothing points at it), removed at the end.
+ *
+ * The cases at the end are the independent verifier's scenario S7 (finding C-1): a writer that never calls
+ * ETag::touch(). The version must move all the same, or a save from the older page writes over that change.
  */
 
 const STALE_RACE_CHILD = 'stale_race_child';
@@ -237,3 +241,61 @@ it('is the counter-proof: comparing before the lock lets both saves through at R
         staleRaceRemove($id);
     }
 });
+
+it('refuses a save from a page older than a committed write that never called touch()', function (string $isolation): void {
+    $id = staleRaceRow();
+    staleRaceConnection(STALE_RACE_CHILD, $isolation);
+
+    try {
+        $writer = DB::connection(STALE_RACE_SETUP);
+        $saver = DB::connection(STALE_RACE_CHILD);
+        $page = (string) ETag::of('areas', $id, STALE_RACE_SETUP);
+
+        // A writer that knows nothing of versions: a plain query-builder update, committed at once.
+        $writer->table('areas')->where('id', $id)->update(['name_en' => 'Changed by a writer without touch']);
+        $afterWriter = (string) ETag::of('areas', $id, STALE_RACE_SETUP);
+
+        // The save from the page that was opened before that write, as every Action writes it.
+        $save = 'ok';
+        try {
+            $saver->transaction(function () use ($saver, $id, $page): void {
+                ETag::check('areas', $id, $page, STALE_RACE_CHILD);
+                $saver->table('areas')->where('id', $id)->update(['name_en' => 'The older page wrote over it']);
+                ETag::touch('areas', $id, STALE_RACE_CHILD);
+            }, 2);
+        } catch (StaleWrite) {
+            $save = StaleWrite::CODE;
+        }
+
+        expect($saver->scalar('SHOW transaction_isolation'))->toBe(strtolower($isolation))
+            ->and($afterWriter)->not->toBe($page)
+            ->and($save)->toBe(StaleWrite::CODE)
+            ->and($writer->table('areas')->where('id', $id)->value('name_en'))->toBe('Changed by a writer without touch');
+    } finally {
+        DB::purge(STALE_RACE_CHILD);
+        staleRaceRemove($id);
+    }
+})->with(['READ COMMITTED', 'REPEATABLE READ']);
+
+it('gives a new version to each of two writes that set updated_at from Carbon inside one second', function (string $isolation): void {
+    $id = staleRaceRow();
+    staleRaceConnection(STALE_RACE_CHILD, $isolation);
+
+    try {
+        $writer = DB::connection(STALE_RACE_CHILD);
+        // The query builder writes a Carbon time without its microseconds: both writes store the same second.
+        $time = CarbonImmutable::parse('2031-05-01 08:00:00.100000 UTC');
+
+        $writer->transaction(fn () => $writer->table('areas')->where('id', $id)->update(['name_en' => 'Builder 1', 'updated_at' => $time]));
+        $one = (string) ETag::of('areas', $id, STALE_RACE_SETUP);
+        $writer->transaction(fn () => $writer->table('areas')->where('id', $id)->update(['name_en' => 'Builder 2', 'updated_at' => $time->addMicroseconds(700_000)]));
+        $two = (string) ETag::of('areas', $id, STALE_RACE_SETUP);
+
+        // A page that was opened between the two writes must not pass for fresh after the second.
+        expect($two)->not->toBe($one)
+            ->and(fn () => $writer->transaction(fn () => ETag::check('areas', $id, $one, STALE_RACE_CHILD)))->toThrow(StaleWrite::class);
+    } finally {
+        DB::purge(STALE_RACE_CHILD);
+        staleRaceRemove($id);
+    }
+})->with(['READ COMMITTED', 'REPEATABLE READ']);
