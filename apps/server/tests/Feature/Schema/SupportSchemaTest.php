@@ -9,8 +9,10 @@ use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Models\ScheduledNotification;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Admin\Models\Area;
 use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
+use App\Modules\Services\Models\Partner;
 use App\Modules\Support\Models\Complaint;
 use App\Modules\Support\Models\ComplaintEvent;
 use App\Modules\Support\Models\DangerSign;
@@ -410,9 +412,12 @@ describe('helplines, hospitals and danger_signs', function (): void {
         'missing danger sign rule set' => [DangerSign::class, ['rule_set_id' => supportMissingId()], 'danger_signs_rule_set_id_foreign'],
     ]);
 
-    it('accepts the edges and any uuid in the WP-05 columns (areas, partners)', function (): void {
-        schemaAccepts(fn () => Helpline::factory()->create(['scope' => 'upazila', 'area_id' => supportMissingId(), 'available' => null]));
-        schemaAccepts(fn () => Hospital::factory()->create(['lat' => null, 'lng' => null, 'partner_id' => supportMissingId(), 'phone' => null, 'address' => null]));
+    // The area columns were joined to areas in 2026_12_14_001200 (AreasSchemaTest proves the FKs and the level rule).
+    // The partner column was joined to partners in 2026_12_14_001900.
+    it('accepts the edges, and refuses a made-up partner', function (): void {
+        schemaAccepts(fn () => Helpline::factory()->create(['scope' => 'upazila', 'area_id' => Area::factory()->create()->id, 'available' => null]));
+        schemaAccepts(fn () => Hospital::factory()->create(['lat' => null, 'lng' => null, 'partner_id' => Partner::factory(), 'phone' => null, 'address' => null]));
+        schemaRefuses(fn () => Hospital::factory()->create(['partner_id' => supportMissingId()]), 'hospitals_partner_id_foreign');
         schemaAccepts(fn () => Hospital::factory()->create(['lat' => '-90.000000', 'lng' => '180.000000']));
     });
 

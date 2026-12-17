@@ -1,0 +1,168 @@
+<?php
+
+declare(strict_types=1);
+
+use Database\Seeders\Core\SettingDefinitionSeeder;
+
+/*
+ * spec/08 section 5: every key read in code is defined, and every defined key is read (plan-WP-05 decision 20).
+ *
+ * "Read" = a literal key passed to SettingsService (`$settings->`, `$this->settings->`, `app(SettingsService::class)->`
+ * with get, fresh, bool, int, string, file, enum, list, json, set or valuesFrom), found in app/ with comments left out.
+ * SampleMode reads system.sample_mode the same way. A key built at run time ("rate_limits.{$name}") cannot be seen:
+ * read such keys through a constant list that this test can check, or name them literally.
+ *
+ * The second half cannot pass before the feature work packages: SETTINGS_NOT_READ_YET holds every defined key no code
+ * reads yet. It may only shrink: a key that code starts to read must leave it (the test fails until it does), and
+ * SETTINGS_NOT_READ_YET_MAX is lowered with it, never raised. WP-26 empties the list.
+ */
+
+const SETTINGS_NOT_READ_YET_MAX = 204;
+
+const SETTINGS_NOT_READ_YET = [
+    'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
+    'access.emergency_review_days', 'accounts.number_reuse_block_days', 'accounts.own_account_age',
+    'accounts.phone_move_evidence_days', 'accounts.profile_required_fields', 'ai.adapter.llm', 'ai.adapter.ocr',
+    'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
+    'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
+    'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
+    'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
+    'booking.hold_minutes', 'booking.max_days_ahead', 'booking.max_reschedules', 'booking.reschedule_min_hours',
+    'brand.colour_tokens', 'brand.logo_file', 'brand.name_bn', 'brand.name_en', 'brand.support_phone',
+    'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
+    'calls.sms_fallback_seconds', 'calls.token_minutes', 'caregiver.may_share_recordings', 'complaints.resolve_days',
+    'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'data_rights.response_days', 'doctor.brief',
+    'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
+    'doctor_chat.fee_taka', 'doctors.approval_checklist', 'doctors.credential_warn_days',
+    'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
+    'family.max_members', 'followup.report_window_days', 'fraud.max_accounts_per_device',
+    'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
+    'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
+    'intake.voice_note.max_seconds', 'invite.reward_tokens', 'invite.reward_tokens_new_user', 'lang.enabled',
+    'lang.number_grouping', 'lang.patient_default', 'lang.staff_default', 'low_data.default_on',
+    'low_data.image_max_kb', 'low_data.page_size', 'low_data.video_off_by_default', 'loyalty.enabled',
+    'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
+    'noshow.doctor_flag_after_count', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp',
+    'noshow.patient_grace_minutes', 'notifications.lock_screen_detail', 'notifications.quiet_hours',
+    'otp.max_attempts', 'otp.valid_minutes', 'pass.decision_minutes', 'payments.discount_borne_by',
+    'payments.gateway_fee_on_refund', 'payments.money_model', 'payments.platform_fee_bp',
+    'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
+    'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
+    'pin.daily_lock_attempts', 'pin.lock_minutes', 'pin.max_attempts', 'pin.resets_per_7_days',
+    'quality.review_criteria', 'quality.sample_bp', 'queue.instant.accept_seconds', 'queue.instant.max_wait_minutes',
+    'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
+    'rate_limits.hw_lookup', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
+    'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.two_factor',
+    'rate_limits.upload', 'rate_limits.webhooks', 'recordings.default_mode', 'recordings.patient_replay_days',
+    'refunds.destination', 'refunds.doctor_no_show_bp', 'refunds.instant_queue_timeout_bp',
+    'refunds.not_enough_service_bp', 'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp',
+    'reminders.before_consult_minutes', 'reminders.medicine_default_times', 'reminders.snooze_minutes',
+    'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
+    'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
+    'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
+    'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
+    'retention.deletion_logs.years', 'retention.device_sessions.days_after_revoke',
+    'retention.doctors.years_after_leave', 'retention.exports.days', 'retention.finance.years',
+    'retention.fraud_signals.years', 'retention.health_records.years_after_last_activity',
+    'retention.incidents.years', 'retention.message_logs.days', 'retention.notifications.days',
+    'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
+    'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
+    'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
+    'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
+    'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours', 'security.pin_reset_cooloff_hours',
+    'sessions.mobile_idle_days', 'sessions.mobile_max_days', 'sessions.patient_web_idle_minutes',
+    'sessions.staff_idle_minutes', 'sessions.step_up_minutes', 'shifts.rate.chat_review_hour_taka',
+    'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'slots.generate_ahead_days',
+    'slots.keep_past_days', 'support.first_reply_hours', 'text.max_chars', 'tokens.default_earn_per_taka',
+    'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka', 'two_step.roles_may_disable',
+    'ui.large_text_default', 'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
+    'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
+    'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
+];
+
+/**
+ * The literal setting keys a piece of PHP passes to SettingsService, comments left out.
+ *
+ * @return list<string>
+ */
+function settingsReadScan(string $php): array
+{
+    $code = '';
+    foreach (token_get_all($php) as $token) {
+        if (is_array($token) && in_array($token[0], [T_COMMENT, T_DOC_COMMENT], true)) {
+            continue;
+        }
+        $code .= is_array($token) ? $token[1] : $token;
+    }
+
+    preg_match_all(
+        '/(?:\$settings|\$this->settings|app\(\s*SettingsService::class\s*\))\s*->\s*'
+        .'(?:get|fresh|bool|int|string|file|enum|list|json|set|valuesFrom)\(\s*(?:\'([^\'$]+)\'|"([^"$\{]+)")/',
+        $code,
+        $matches,
+    );
+    $keys = array_filter([...$matches[1], ...$matches[2]], fn (string $key): bool => $key !== '');
+
+    return array_values(array_unique($keys));
+}
+
+/** @return array<string, list<string>> key => files (relative to app/) that read it */
+function settingsReadInApp(): array
+{
+    $reads = [];
+    $files = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(app_path(), FilesystemIterator::SKIP_DOTS));
+    foreach ($files as $file) {
+        if ($file->getExtension() !== 'php') {
+            continue;
+        }
+        foreach (settingsReadScan((string) file_get_contents($file->getPathname())) as $key) {
+            $reads[$key][] = str_replace(DIRECTORY_SEPARATOR, '/', substr($file->getPathname(), strlen(app_path()) + 1));
+        }
+    }
+    ksort($reads);
+
+    return $reads;
+}
+
+/** @return list<string> */
+function settingsDefinedKeys(): array
+{
+    return array_column(SettingDefinitionSeeder::catalogue(), 'key');
+}
+
+it('finds literal keys passed to SettingsService and ignores comments and other calls (planted code)', function (): void {
+    $planted = <<<'PHP'
+        <?php
+        // $this->settings->int('in.a_comment');
+        /** $settings->bool('in.a_docblock') */
+        $a = $this->settings->int('files.url_minutes');
+        $b = $settings->fresh( 'system.sample_mode', SettingScope::global());
+        $c = app(SettingsService::class)->enum("lang.digits");
+        $d = $request->get('not.a_setting');
+        $e = config('app.min_version');
+        $f = $this->settings->json("rate_limits.{$name}");
+        PHP;
+
+    expect(settingsReadScan($planted))->toBe(['files.url_minutes', 'system.sample_mode', 'lang.digits']);
+});
+
+it('defines every key that code reads', function (): void {
+    $undefined = array_diff_key(settingsReadInApp(), array_flip(settingsDefinedKeys()));
+
+    expect($undefined)->toBe([]);
+});
+
+it('reads every defined key, apart from the shrinking "not read yet" list', function (): void {
+    $read = array_keys(settingsReadInApp());
+    $defined = settingsDefinedKeys();
+
+    $unreadAndUnlisted = array_values(array_diff($defined, $read, SETTINGS_NOT_READ_YET));
+    $listedButRead = array_values(array_intersect(SETTINGS_NOT_READ_YET, $read));
+    $listedButUndefined = array_values(array_diff(SETTINGS_NOT_READ_YET, $defined));
+
+    expect($unreadAndUnlisted)->toBe([], 'defined, never read and not on the list')
+        ->and($listedButRead)->toBe([], 'read in code now: remove from SETTINGS_NOT_READ_YET and lower SETTINGS_NOT_READ_YET_MAX')
+        ->and($listedButUndefined)->toBe([], 'not a defined key')
+        ->and(array_unique(SETTINGS_NOT_READ_YET))->toHaveCount(count(SETTINGS_NOT_READ_YET))
+        ->and(count(SETTINGS_NOT_READ_YET))->toBeLessThanOrEqual(SETTINGS_NOT_READ_YET_MAX);
+});

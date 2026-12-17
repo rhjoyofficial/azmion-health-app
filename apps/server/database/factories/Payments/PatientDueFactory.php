@@ -11,6 +11,7 @@ use App\Core\Ledger\LedgerAccounts;
 use App\Core\Ledger\LedgerPoster;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\DoctorPortal\Models\BookingIntervention;
 use App\Modules\Payments\Models\PatientDue;
 use Illuminate\Database\Eloquent\Factories\Factory;
 use Illuminate\Support\Str;
@@ -31,9 +32,10 @@ final class PatientDueFactory extends Factory
         return [
             'person_id' => Person::factory(),
             'payer_user_id' => fn (array $attributes) => Person::query()->whereKey($attributes['person_id'])->value('user_id'),
-            // booking_interventions is a WP-05 table: the FK comes in WP-05, this uuid is a stand-in until then.
-            'booking_intervention_id' => fn (): string => (string) Str::uuid7(),
             'booking_id' => fn (array $attributes) => Booking::factory()->create(['person_id' => $attributes['person_id']])->id,
+            // The intervention the due was raised for, on the same booking (composite FK, plan-WP-05 decision 3).
+            'booking_intervention_id' => fn (array $attributes): string => (string) BookingIntervention::factory()
+                ->create(['booking_id' => $attributes['booking_id']])->getKey(),
             'amount_taka' => 100,
             'status' => 'open',
             'raised_entry_id' => fn (): string => self::sampleEntryId(EntryKind::FeeDifference),

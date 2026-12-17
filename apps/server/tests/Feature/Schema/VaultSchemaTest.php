@@ -6,6 +6,7 @@ use App\Core\Ids\SystemActor;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
+use App\Modules\DoctorPortal\Models\DoctorChat;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Vault\Models\CriticalAlert;
@@ -66,8 +67,9 @@ describe('vault_items', function (): void {
         expect(VaultItem::query()->count())->toBe(14);
     });
 
-    it('takes any uuid in service_order_id until WP-05 builds service orders', function (): void {
-        schemaAccepts(fn () => VaultItem::factory()->create(['service_order_id' => vaultMissingId()]));
+    // WP-05 joined service_order_id (composite with person_id, 001900; CrossForeignKeysTest proves the person rule).
+    it('refuses a made-up service order since WP-05 joined it (001900)', function (): void {
+        schemaRefuses(fn () => VaultItem::factory()->create(['service_order_id' => vaultMissingId()]), 'vault_items_service_order_foreign');
     });
 
     it('refuses a made-up consult or prescription version since the lead joined the groups (001100)', function (): void {
@@ -324,7 +326,7 @@ describe('critical_alerts', function (): void {
     it('accepts a handled alert with its shift and doctor, every outcome, and both escalations', function (): void {
         schemaAccepts(function (): void {
             CriticalAlert::factory()->handled()->create([
-                'duty_shift_id' => DutyShift::factory(), 'assigned_doctor_id' => Doctor::factory(), 'doctor_chat_id' => vaultMissingId(),
+                'duty_shift_id' => DutyShift::factory(), 'assigned_doctor_id' => Doctor::factory(), 'doctor_chat_id' => DoctorChat::factory(),
             ]);
             foreach (['advised_emergency', 'false_alarm', 'other'] as $outcome) {
                 CriticalAlert::factory()->create(['acknowledged_at' => now(), 'outcome' => $outcome]);

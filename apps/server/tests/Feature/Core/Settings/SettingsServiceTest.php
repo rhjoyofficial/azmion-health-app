@@ -278,23 +278,35 @@ it('refuses an upload target that is not below the largest original (spec/08 che
         ->and($this->settings->int('uploads.max_original_mb'))->toBe(2);
 });
 
-it('checks the upload pair at the moment a scheduled change takes effect', function (): void {
+it('checks the upload pair against a change scheduled for later, too (plan-WP-05 R11)', function (): void {
     $this->settings->set('uploads.max_original_mb', 2, SettingScope::global(), 'smaller from Feb', CarbonImmutable::parse('2027-02-01 00:00:00'));
 
-    // 3000 KB is fine today (default 50 MB) and refused from February, when the original limit is 2 MB = 2048 KB.
-    $this->settings->set('uploads.target_kb', 3000, SettingScope::global(), 'today');
-    expect(fn () => $this->settings->set('uploads.target_kb', 3000, SettingScope::global(), 'r', CarbonImmutable::parse('2027-02-02 00:00:00')))
+    // 3000 KB fits today's 50 MB, but a value saved now stays in force into February, when the original limit is
+    // 2 MB = 2048 KB. WP-02 checked only the moment the new value took effect and let it through; R11 refuses it.
+    expect(fn () => $this->settings->set('uploads.target_kb', 3000, SettingScope::global(), 'today'))
+        ->toThrow(InvalidSettingValue::class, 'not below the largest original (2 MB = 2048 KB) (against uploads.max_original_mb at global, from 2027-02-01T00:00:00Z)')
+        ->and(fn () => $this->settings->set('uploads.target_kb', 3000, SettingScope::global(), 'r', CarbonImmutable::parse('2027-02-02 00:00:00')))
         ->toThrow(InvalidSettingValue::class, 'not below the largest original (2 MB');
+
+    $this->settings->set('uploads.target_kb', 2000, SettingScope::global(), 'fits both');
+    expect($this->settings->int('uploads.target_kb'))->toBe(2000);
 });
 
-it('seeds the kit definitions from spec/08, and reseeding keeps what an admin saved', function (): void {
+it('seeds the definitions from the catalogue, and reseeding keeps what an admin saved', function (): void {
     $this->settings->set('lang.digits', 'bangla', SettingScope::global(), 'Bangla screens');
     $this->seed(SettingDefinitionSeeder::class);
 
-    expect(DB::table('setting_definitions')->where('group', '!=', 'test')->orderBy('key')->pluck('key')->all())->toBe([
-        'api.idempotency_hours', 'files.url_minutes', 'lang.digits', 'lang.number_grouping', 'retention.access_logs.years', 'retention.audit_logs.years',
-        'system.sample_mode', 'uploads.allowed_types', 'uploads.max_original_mb', 'uploads.target_kb',
-    ])
+    // WP-02 seeded 10 kit keys; since WP-05 the seed is the whole catalogue (SettingCatalogueTest checks it row by row).
+    $catalogueKeys = array_column(SettingDefinitionSeeder::catalogue(), 'key');
+    sort($catalogueKeys);
+
+    $seeded = DB::table('setting_definitions')->where('group', '!=', 'test')->pluck('key')->all();
+    sort($seeded);
+
+    expect($seeded)->toBe($catalogueKeys)
+        ->and($catalogueKeys)->toContain('api.idempotency_hours', 'files.url_minutes', 'lang.digits', 'lang.number_grouping',
+            'retention.access_logs.years', 'retention.audit_logs.years', 'system.sample_mode', 'uploads.allowed_types',
+            'uploads.max_original_mb', 'uploads.target_kb')
         ->and($this->settings->enum('lang.digits'))->toBe('bangla')
         ->and(DB::table('setting_definitions')->where('key', 'uploads.target_kb')->value('takes_effect'))->toBe('new_records')
         ->and(DB::table('setting_definitions')->where('key', 'system.sample_mode')->value('is_sensitive'))->toBeTrue();
@@ -316,4 +328,40 @@ it('shows old and new setting values in clear in the audit log, never as hashes'
         ->and($after[0])->toEqual(['value' => 'bangla', 'effective_from' => '2027-01-15T06:00:00.000000Z'])
         ->and($after[2]['value'])->toBe(['image/png', 'application/pdf'])
         ->and(implode(' ', $rows->pluck('after')->all()))->not->toContain('hmac-sha256:');
+});
+
+it('reads a nullable file setting as null until a file is set (brand.logo_file, plan-WP-05 R6)', function (): void {
+    expect($this->settings->file('brand.logo_file'))->toBeNull();
+
+    $fileId = '0193b3a0-7c4e-7a1b-9c3d-0000000010f0';
+    $this->settings->set('brand.logo_file', $fileId, SettingScope::global(), 'New mark');
+
+    expect($this->settings->file('brand.logo_file'))->toBe($fileId)
+        ->and(fn () => $this->settings->set('brand.logo_file', 'logo.png', SettingScope::global(), 'r'))
+        ->toThrow(InvalidSettingValue::class, 'brand.logo_file must be a file id');
+});
+
+it('lists every value a key can take from a moment on, at every scope (valuesFrom, plan-WP-05 R11)', function (): void {
+    $global = fn (array $values): array => array_map(fn (array $v): array => [$v['scope'], $v['from']->toIso8601ZuluString(), $v['value']], $values);
+    $at = CarbonImmutable::parse('2027-01-15 06:00:00');
+
+    // Nothing saved: the default, as the global value.
+    expect($global($this->settings->valuesFrom('test.minutes', $at)))->toBe([['global', '2027-01-15T06:00:00Z', 15]]);
+
+    $this->settings->set('test.minutes', 20, SettingScope::global(), 'base');
+    $this->clock->advance('1 second');
+    $this->settings->set('test.minutes', 25, SettingScope::global(), 'newer base');
+    $this->settings->set('test.minutes', 40, SettingScope::doctor(SETTINGS_TEST_DOCTOR), 'doctor');
+    $this->settings->set('test.minutes', 30, SettingScope::speciality(SETTINGS_TEST_SPECIALITY), 'later', CarbonImmutable::parse('2027-02-01 00:00:00'));
+    $now = $this->clock->now();
+
+    // In force on each level now (the newest global only), then every value scheduled after now.
+    $values = $global($this->settings->valuesFrom('test.minutes', $now));
+    expect($values)->toHaveCount(3)
+        ->and($values)->toContain(['global', '2027-01-15T06:00:01Z', 25])
+        ->and($values)->toContain(['doctor '.SETTINGS_TEST_DOCTOR, '2027-01-15T06:00:01Z', 40])
+        ->and($values)->toContain(['speciality '.SETTINGS_TEST_SPECIALITY, '2027-02-01T00:00:00Z', 30])
+        // From February the speciality value is in force, no longer scheduled.
+        ->and($global($this->settings->valuesFrom('test.minutes', CarbonImmutable::parse('2027-03-01 00:00:00'))))
+        ->toContain(['speciality '.SETTINGS_TEST_SPECIALITY, '2027-03-01T00:00:00Z', 30]);
 });

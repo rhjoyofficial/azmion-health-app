@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Providers;
+
+use App\Core\Sample\SampleMode;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * Registers the sample data parts (plan-WP-05 decisions 26 and 27, R16) on the SampleMode::DATA tag, in tag order.
+ *
+ * Production guard, layer (b) of four: the parts are registered only when APP_ENV is local or testing AND their
+ * classes exist. They live in database/sample under Database\Sample, mapped in composer autoload-dev only, so a
+ * production install (`composer install --no-dev`) does not hold them at all (layer a). SampleRunner refuses outside
+ * local and testing or with sample mode off (layer c), and each part checks sample mode again in seed() (layer d).
+ */
+final class SampleDataServiceProvider extends ServiceProvider
+{
+    /** Tag order (R16: the logins need the specialities, the sample lab and the fee rows; rule data needs the ADM). */
+    private const array PARTS = [
+        'Database\Sample\CatalogueSample',
+        'Database\Sample\PartnerSample',
+        'Database\Sample\LoginsSample',
+        'Database\Sample\PeopleSample',
+        'Database\Sample\MedicineSample',
+        'Database\Sample\RuleDataSample',
+    ];
+
+    private const array ENVIRONMENTS = ['local', 'testing'];
+
+    public function register(): void
+    {
+        $parts = self::partsFor((string) $this->app->environment());
+        if ($parts !== []) {
+            $this->app->tag($parts, SampleMode::DATA);
+        }
+    }
+
+    /** @return list<class-string> the parts registered in this environment, in tag order */
+    public static function partsFor(string $environment): array
+    {
+        if (! in_array($environment, self::ENVIRONMENTS, true)) {
+            return [];
+        }
+
+        $parts = [];
+        foreach (self::PARTS as $class) {
+            if (! class_exists($class)) {
+                return [];
+            }
+            $parts[] = $class;
+        }
+
+        return $parts;
+    }
+}

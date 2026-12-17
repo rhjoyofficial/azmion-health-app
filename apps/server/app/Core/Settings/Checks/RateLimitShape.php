@@ -1,0 +1,76 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Settings\Checks;
+
+use App\Core\Settings\CrossSettingCheck;
+use App\Core\Settings\Models\SettingDefinition;
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
+use Carbon\CarbonImmutable;
+
+/**
+ * spec/08 2.10 `rate_limits.<limiter>` (spec/03 section 8.3): a value keeps the shape of its default, so the limiter
+ * code can read it. A pair is [count, minutes]; an object names one pair (or one count, for ai_helper's hour and
+ * day) per caller, with the default's keys exactly. Counts 1 to 10000 come from the definition; minutes are 1 to 1440.
+ */
+final class RateLimitShape implements CrossSettingCheck
+{
+    public const array LIMITERS = [
+        'otp_send', 'otp_verify', 'pin_verify', 'second_step', 'two_factor', 'api', 'public', 'qr_verify',
+        'booking_write', 'upload', 'ai_helper', 'hw_lookup', 'webhooks', 'exports',
+    ];
+
+    private const int MAX_MINUTES = 1440;
+
+    public function keys(): array
+    {
+        return array_map(fn (string $limiter): string => "rate_limits.{$limiter}", self::LIMITERS);
+    }
+
+    public function problem(string $key, mixed $value, SettingScope $scope, CarbonImmutable $effectiveFrom, SettingsService $settings): ?string
+    {
+        $default = SettingDefinition::query()->find($key)?->default_value;
+
+        return self::shapeProblem($value, $default, '');
+    }
+
+    private static function shapeProblem(mixed $value, mixed $default, string $where): ?string
+    {
+        $at = $where === '' ? '' : "{$where} ";
+
+        if (is_int($default)) {
+            return is_int($value) ? null : "{$at}must be a count";
+        }
+        if (is_array($default) && array_is_list($default)) {
+            if (! is_array($value) || ! array_is_list($value) || count($value) !== 2 || ! is_int($value[0]) || ! is_int($value[1])) {
+                return "{$at}must be a pair [count, minutes]";
+            }
+
+            return $value[1] <= self::MAX_MINUTES ? null : "{$at}minutes must be at most ".self::MAX_MINUTES;
+        }
+        if (is_array($default)) {
+            $want = array_map(strval(...), array_keys($default));
+            sort($want);
+            if (! is_array($value) || ($value !== [] && array_is_list($value))) {
+                return "{$at}must be an object with the keys ".implode(', ', $want);
+            }
+            $have = array_map(strval(...), array_keys($value));
+            sort($have);
+            if ($want !== $have) {
+                return "{$at}must have exactly the keys ".implode(', ', $want);
+            }
+            foreach ($default as $name => $part) {
+                $problem = self::shapeProblem($value[$name], $part, (string) $name);
+                if ($problem !== null) {
+                    return $problem;
+                }
+            }
+
+            return null;
+        }
+
+        return null; // no default to compare with: the definition seed is missing
+    }
+}

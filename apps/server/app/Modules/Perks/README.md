@@ -1,0 +1,31 @@
+# Perks module (M14)
+
+Bionic shop customers and links, perk tiers, customer types, coupons and their uses, invite codes, token earn rules, token lots, loyalty tiers and loyalty status (spec/02 section 15). WP-05 built the tables and plain models; the Actions come with WP-14. Tokens live in the Core ledger (`reward_tokens` book, `App\Core\Ledger`); only `LedgerPoster` writes it. 120 tokens = 1 taka; a redeem rounds DOWN to whole taka and spends only the tokens needed.
+
+## How each token movement is posted (anything else is refused at COMMIT)
+
+| Movement                         | Entry kind         | Entry source                                                           | Lines                                                                                                                                           |
+| -------------------------------- | ------------------ | ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| Earn on a service purchase (13t) | `token_earn`       | `('checkout', checkout id)`, checkout paid                             | T1000 Dr / T2000 (payer) Cr, one lot `service_purchase`                                                                                         |
+| Earn on a shop purchase          | `token_earn`       | `('shop_order', md5(shop_order_ref)::uuid)`                            | T1000 Dr / T2000 Cr, one lot `shop_purchase`                                                                                                    |
+| Invite reward (15)               | `invite_reward`    | `('invite_redemption', redemption id)`, named by its `reward_entry_id` | T1000 Dr / T2000 Cr for the inviter and/or the invitee, one lot each                                                                            |
+| Refund re-issue (6t, 7t)         | `refund`           | `('refund', refund id)`, refund succeeded                              | T1000 Dr / T2000 (payer) Cr, at most `token_released_taka x tokens_per_taka_snapshot`; all re-issues of one checkout at most its `tokens_spent` |
+| Redeem (1t)                      | `checkout_settled` | `('checkout', checkout id)`, checkout paid or free                     | T2000 (payer) Dr = `tokens_spent` / T3000 Cr                                                                                                    |
+| Expiry (14t)                     | `token_expire`     | `('token_lot', lot id)`                                                | T2000 (owner) Dr = what the lot held / T3100 Cr                                                                                                 |
+
+The lot and its entry are written in the same transaction. A lot is born full; afterwards only `remaining` goes down, and only before `expires_at` (a lot past its expiry is never spent). An expiry is one UPDATE `SET expired_tokens = remaining, remaining = 0` after `expires_at`, plus its entry in the same transaction.
+
+## What the database refuses (migrations-dev/perks 2026_12_14_001700 and 001710)
+
+- Token book (plan-WP-05 decision 6, R1): a lot on an entry of an earlier transaction, of the wrong kind or book, of another cause, or whose T2000 credit is not its amount; a T2000 credit with no lot; a T2000 debit that is not the one redeem of a settled checkout (on its payer, equal to `tokens_spent`) or the expiry of an expired lot; a paid or free checkout that spent tokens with no redeem; at COMMIT, a user whose lots do not add up to their T2000 balance. Finance corrections on T2000 are refused (carried to WP-14 / WP-24).
+- Lots, coupon uses, invite redemptions and loyalty status are never deleted or truncated; their key columns never change; `reversed_at`, `qualified_at`, `reward_entry_id` and `unlinked_at` are set once.
+- Coupon uses past `max_uses` or `max_uses_per_user`, outside the validity window, on an inactive coupon, on a checkout that is not open, by a user who is not the payer, or worth more than the coupon gives (value, percent half up, maximum, minimum spend, purpose; re-checked when the checkout changes). At COMMIT a checkout's `coupon_discount_taka` equals the sum of its uses. A use is reversed (its place freed) only while its checkout is cancelled or expired, and such a checkout never becomes paid or free; a paid checkout's coupon comes back through its refund (WP-14).
+- Changing the terms of a token earn rule or a loyalty tier (a new term is a new row); a loyalty `computed_at` that goes backwards.
+- A loyalty discount (2026_12_14_001900) on a tier that does not apply to the purpose, above the tier cap or above `discount_bp` of the subtotal (half up, re-checked when the subtotal changes), or on a tier that is inactive or outside its validity window when the checkout takes it.
+- A Bionic link whose consent is not a given `bionic_link` consent of the login's own person; two live links per login or per shop customer; the invite code owner as their own invitee.
+
+## For the Actions (WP-14)
+
+- Serialisation is in the database (a no-op UPDATE on the coupon, the checkout and the user's T2000 account); the second writer waits at READ COMMITTED and gets a serialization error at REPEATABLE READ: retry it.
+- FIFO order across lots is the Action's job; the database proves amounts and causes, not the order.
+- The deferred checks run at COMMIT; tests run them with `SET CONSTRAINTS ALL IMMEDIATE`.

@@ -7,6 +7,7 @@ use App\Core\Database\Partitions;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Time\TestClock;
 use App\Modules\Calls\Models\CallQualityStat;
+use App\Modules\Education\Models\HealthVideoEvent;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
@@ -85,13 +86,31 @@ it('puts a call quality minute and a message log on either side of a UTC month e
     ]);
 });
 
+it('puts a health video event on either side of a UTC month end in its own month, and gives a new partition its BRIN index and append-only trigger (WP-05)', function (): void {
+    app(Partitions::class)->ensure('health_video_events', CarbonImmutable::parse('2031-05-01'), CarbonImmutable::parse('2031-06-01'));
+    foreach (['2031-05-31 23:59:59.999999+00', '2031-06-01 00:00:00+00'] as $at) {
+        HealthVideoEvent::factory()->create(['occurred_at' => CarbonImmutable::parse($at)]);
+    }
+
+    $events = DB::select("SELECT to_char(occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS.US') AS at, tableoid::regclass::text AS part FROM health_video_events WHERE occurred_at >= '2031-05-01' ORDER BY occurred_at");
+    $triggers = DB::table('pg_trigger')->whereRaw("tgrelid = 'health_video_events_2031_05'::regclass")->pluck('tgname')->all();
+    $indexes = DB::table('pg_indexes')->where('tablename', 'health_video_events_2031_05')->pluck('indexdef')->implode("\n");
+
+    expect(array_map(fn ($r) => [$r->at, $r->part], $events))->toBe([
+        ['2031-05-31 23:59:59.999999', 'health_video_events_2031_05'],
+        ['2031-06-01 00:00:00.000000', 'health_video_events_2031_06'],
+    ])->and($triggers)->toContain('health_video_events_append_only')
+        ->and($indexes)->toContain('USING brin (occurred_at)')
+        ->and($indexes)->toContain('(id, occurred_at)');
+});
+
 it('has no default partition, so a row for a month without one is refused loudly', function (): void {
     TestClock::install('2040-01-15 06:00:00');
 
     expect(fn () => DB::transaction(fn () => app(AuditLogger::class)->audit('booking.created', PlainSubject::fixture(), [], ['status' => 'held'])))
         ->toThrow(QueryException::class, 'no partition of relation "audit_logs" found for row');
 
-    $defaults = DB::selectOne("SELECT count(*) AS n FROM pg_partitioned_table p JOIN pg_class c ON c.oid = p.partrelid WHERE c.relname IN ('audit_logs', 'access_logs', 'notifications', 'call_quality_stats', 'message_logs') AND p.partdefid <> 0");
+    $defaults = DB::selectOne("SELECT count(*) AS n FROM pg_partitioned_table p JOIN pg_class c ON c.oid = p.partrelid WHERE c.relname IN ('audit_logs', 'access_logs', 'notifications', 'call_quality_stats', 'message_logs', 'health_video_events') AND p.partdefid <> 0");
     expect($defaults->n)->toBe(0);
 });
 
@@ -127,7 +146,7 @@ it('gives every new partition its own TRUNCATE refusal (statement triggers are n
 
     expect(fn () => DB::transaction(fn () => DB::statement("TRUNCATE {$table}_2031_05")))
         ->toThrow(QueryException::class, "table {$table}_2031_05: TRUNCATE refused");
-})->with(['audit_logs', 'access_logs', 'notifications', 'call_quality_stats', 'message_logs']);
+})->with(['audit_logs', 'access_logs', 'notifications', 'call_quality_stats', 'message_logs', 'health_video_events']);
 
 it('leaves no partition of any partitioned table without its TRUNCATE refusal', function (): void {
     TestClock::install('2031-05-20 10:00:00');

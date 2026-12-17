@@ -1,0 +1,4009 @@
+{
+    "access.consult_window_days": {
+        "allowed": null,
+        "allowed_text": "1 to 90",
+        "default": 14,
+        "default_text": "14",
+        "effect": "now",
+        "max": 90,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.5",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "access.emergency_minutes": {
+        "allowed": null,
+        "allowed_text": "10 to 120",
+        "default": 30,
+        "default_text": "30",
+        "effect": "now",
+        "max": 120,
+        "min": 10,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "access.emergency_notify_patient": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "access.emergency_review_days": {
+        "allowed": null,
+        "allowed_text": "1 to 7",
+        "default": 1,
+        "default_text": "1",
+        "effect": "now",
+        "max": 7,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "accounts.number_reuse_block_days": {
+        "allowed": null,
+        "allowed_text": "0 to 365",
+        "default": 90,
+        "default_text": "90",
+        "effect": "now",
+        "max": 365,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.9",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "accounts.own_account_age": {
+        "allowed": null,
+        "allowed_text": "12 to 18",
+        "default": 16,
+        "default_text": "16",
+        "effect": "now",
+        "max": 18,
+        "min": 12,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.9",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "accounts.phone_move_evidence_days": {
+        "allowed": null,
+        "allowed_text": "7 to 365",
+        "default": 30,
+        "default_text": "30",
+        "effect": "now",
+        "max": 365,
+        "min": 7,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.9",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "accounts.profile_required_fields": {
+        "allowed": null,
+        "allowed_text": "from the profile field list",
+        "default": [
+            "name",
+            "birth_date",
+            "sex",
+            "area"
+        ],
+        "default_text": "[name, birth_date, sex, area]",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.9",
+        "step_up": false,
+        "type": "text_list",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "ai.adapter.llm": {
+        "allowed": null,
+        "allowed_text": "key of an active `ai_vendors` row",
+        "default": "fake",
+        "default_text": "fake",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "ai.adapter.ocr": {
+        "allowed": null,
+        "allowed_text": "key of an active `ai_vendors` row",
+        "default": "fake",
+        "default_text": "fake",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "ai.adapter.stt_batch": {
+        "allowed": null,
+        "allowed_text": "key of an active `ai_vendors` row",
+        "default": "fake",
+        "default_text": "fake",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "ai.adapter.stt_live": {
+        "allowed": null,
+        "allowed_text": "key of an active `ai_vendors` row",
+        "default": "fake",
+        "default_text": "fake",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "ai.breaker_failures": {
+        "allowed": null,
+        "allowed_text": "1 to 50",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 50,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "ai.confidence_bands": {
+        "allowed": null,
+        "allowed_text": "0 to 10000, high > medium",
+        "default": {
+            "high": 8000,
+            "medium": 5000
+        },
+        "default_text": "{\"high\":8000,\"medium\":5000} (bp)",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "ai.daily_budget_usd_micros": {
+        "allowed": null,
+        "allowed_text": "0 to 1000000000 each",
+        "default": {
+            "default": 2000000
+        },
+        "default_text": "{\"default\":2000000} (USD 2 per capability per day)",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "ai.helper.rule_text": {
+        "allowed": null,
+        "allowed_text": "both languages filled",
+        "default": {
+            "bn": "...",
+            "en": "This helper gives general information only. It does not diagnose or prescribe."
+        },
+        "default_text": "{\"bn\":\"...\",\"en\":\"This helper gives general information only. It does not diagnose or prescribe.\"}",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "ai.indicator": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": false,
+        "default_text": "false",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "ai.live_batch_ms": {
+        "allowed": null,
+        "allowed_text": "500 to 10000",
+        "default": 1500,
+        "default_text": "1500",
+        "effect": "now",
+        "max": 10000,
+        "min": 500,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "ai.prompt_min_gap_seconds": {
+        "allowed": null,
+        "allowed_text": "10 to 600",
+        "default": 60,
+        "default_text": "60",
+        "effect": "now",
+        "max": 600,
+        "min": 10,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "ai.usd_to_bdt_rate": {
+        "allowed": null,
+        "allowed_text": "1000 to 100000",
+        "default": 12250,
+        "default_text": "12250 (taka x 100, so 122.50)",
+        "effect": "now",
+        "max": 100000,
+        "min": 1000,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "ai.vendor_mode": {
+        "allowed": [
+            "fake",
+            "test_vendor",
+            "self_hosted"
+        ],
+        "allowed_text": "fake, test_vendor, self_hosted",
+        "default": "fake",
+        "default_text": "fake",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "alerts.critical_ack_minutes": {
+        "allowed": null,
+        "allowed_text": "5 to 120",
+        "default": 15,
+        "default_text": "15",
+        "effect": "now",
+        "max": 120,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.6",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "api.idempotency_hours": {
+        "allowed": null,
+        "allowed_text": "1 to 168",
+        "default": 24,
+        "default_text": "24",
+        "effect": "now",
+        "max": 168,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "api.v1_sunset_days": {
+        "allowed": null,
+        "allowed_text": "30 to 730",
+        "default": 180,
+        "default_text": "180",
+        "effect": "now",
+        "max": 730,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "app.min_version": {
+        "allowed": null,
+        "allowed_text": "semantic versions",
+        "default": {
+            "doctor": {
+                "android": "0.1.0",
+                "ios": "0.1.0"
+            },
+            "patient": {
+                "android": "0.1.0",
+                "ios": "0.1.0"
+            }
+        },
+        "default_text": "{\"patient\":{\"android\":\"0.1.0\",\"ios\":\"0.1.0\"},\"doctor\":{\"android\":\"0.1.0\",\"ios\":\"0.1.0\"}}",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "app_lock.background_seconds": {
+        "allowed": null,
+        "allowed_text": "0 to 3600",
+        "default": 60,
+        "default_text": "60",
+        "effect": "now",
+        "max": 3600,
+        "min": 0,
+        "scopes": [
+            "G",
+            "R"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "booking.doctor_drop_hold_minutes": {
+        "allowed": null,
+        "allowed_text": "5 to 60",
+        "default": 15,
+        "default_text": "15",
+        "effect": "new",
+        "max": 60,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.5",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "booking.hold_minutes": {
+        "allowed": null,
+        "allowed_text": "3 to 30",
+        "default": 10,
+        "default_text": "10",
+        "effect": "new",
+        "max": 30,
+        "min": 3,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.5",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "booking.max_days_ahead": {
+        "allowed": null,
+        "allowed_text": "1 to 90",
+        "default": 30,
+        "default_text": "30",
+        "effect": "now",
+        "max": 90,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.5",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "booking.max_reschedules": {
+        "allowed": null,
+        "allowed_text": "0 to 5",
+        "default": 2,
+        "default_text": "2",
+        "effect": "new",
+        "max": 5,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.5",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "booking.reschedule_min_hours": {
+        "allowed": null,
+        "allowed_text": "0 to 168",
+        "default": 6,
+        "default_text": "6",
+        "effect": "new",
+        "max": 168,
+        "min": 0,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.5",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "brand.colour_tokens": {
+        "allowed": null,
+        "allowed_text": "hex colour for each fixed token name of the design system; a missing token falls back to the design system value; text and on-colour pairs checked against WCAG AA on save",
+        "default": {
+            "ai": "#5B47D6",
+            "danger": "#C62828",
+            "on_primary": "#FFFFFF",
+            "perk": "#8A5F00",
+            "primary": "#0E7C74",
+            "surface": "#FFFFFF",
+            "text": "#1B1F23"
+        },
+        "default_text": "{\"primary\":\"#0E7C74\",\"on_primary\":\"#FFFFFF\",\"ai\":\"#5B47D6\",\"perk\":\"#8A5F00\",\"danger\":\"#C62828\",\"surface\":\"#FFFFFF\",\"text\":\"#1B1F23\"}",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.1",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "brand.logo_file": {
+        "allowed": null,
+        "allowed_text": "SVG or PNG, max 1 MB",
+        "default": null,
+        "default_text": "seeded mark from `design/brand`",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.1",
+        "step_up": false,
+        "type": "file",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "brand.name_bn": {
+        "allowed": null,
+        "allowed_text": "empty, or 2 to 40 chars",
+        "default": "",
+        "default_text": "empty (Bangla screens then show `brand.name_en`, \"Dorodi\")",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.1",
+        "step_up": false,
+        "type": "text",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "brand.name_en": {
+        "allowed": null,
+        "allowed_text": "2 to 40 chars",
+        "default": "Dorodi",
+        "default_text": "Dorodi",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.1",
+        "step_up": false,
+        "type": "text",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "brand.support_phone": {
+        "allowed": null,
+        "allowed_text": "phone format",
+        "default": "Sample 09600-000000",
+        "default_text": "Sample 09600-000000",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.1",
+        "step_up": false,
+        "type": "text",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "calls.invite_code.expiry_minutes": {
+        "allowed": null,
+        "allowed_text": "5 to 1440",
+        "default": 30,
+        "default_text": "30",
+        "effect": "new",
+        "max": 1440,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.7",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "calls.ring_seconds": {
+        "allowed": null,
+        "allowed_text": "15 to 120",
+        "default": 45,
+        "default_text": "45",
+        "effect": "now",
+        "max": 120,
+        "min": 15,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.7",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "calls.room_empty_seconds": {
+        "allowed": null,
+        "allowed_text": "60 to 1800",
+        "default": 300,
+        "default_text": "300",
+        "effect": "now",
+        "max": 1800,
+        "min": 60,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.7",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "calls.sms_fallback_seconds": {
+        "allowed": null,
+        "allowed_text": "10 to 120",
+        "default": 30,
+        "default_text": "30",
+        "effect": "now",
+        "max": 120,
+        "min": 10,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.7",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "calls.token_minutes": {
+        "allowed": null,
+        "allowed_text": "2 to 60",
+        "default": 10,
+        "default_text": "10",
+        "effect": "now",
+        "max": 60,
+        "min": 2,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.7",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "caregiver.may_share_recordings": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": false,
+        "default_text": "false",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.7",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "complaints.resolve_days": {
+        "allowed": null,
+        "allowed_text": "1 to 60",
+        "default": 7,
+        "default_text": "7",
+        "effect": "new",
+        "max": 60,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.14",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "consult.default_minutes": {
+        "allowed": null,
+        "allowed_text": "5 to 60",
+        "default": 15,
+        "default_text": "15",
+        "effect": "new",
+        "max": 60,
+        "min": 5,
+        "scopes": [
+            "G",
+            "S",
+            "D"
+        ],
+        "section": "2.2",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "consult.types": {
+        "allowed": null,
+        "allowed_text": "subset of {video, audio}, at least one",
+        "default": [
+            "video",
+            "audio"
+        ],
+        "default_text": "[video, audio]",
+        "effect": "new",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.2",
+        "step_up": false,
+        "type": "text_list",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "coverage.outside_text": {
+        "allowed": null,
+        "allowed_text": "both languages filled",
+        "default": {
+            "bn": "...",
+            "en": "This area is not covered yet. Emergency help still works."
+        },
+        "default_text": "{\"bn\":\"...\",\"en\":\"This area is not covered yet. Emergency help still works.\"}",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.2",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "CE",
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "data_rights.response_days": {
+        "allowed": null,
+        "allowed_text": "1 to 90",
+        "default": 30,
+        "default_text": "30",
+        "effect": "new",
+        "max": 90,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.14",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "doctor.brief": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "doctor.drafts": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "doctor.live_prompts": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": false,
+        "default_text": "false",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "doctor.live_transcript": {
+        "allowed": null,
+        "allowed_text": "true only after the evaluation passes (07 section 10)",
+        "default": false,
+        "default_text": "false",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "doctor.voice_note_summary": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "doctor_chat.fee_taka": {
+        "allowed": null,
+        "allowed_text": "0 to 5000",
+        "default": 0,
+        "default_text": "0",
+        "effect": "new",
+        "max": 5000,
+        "min": 0,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.3",
+        "step_up": false,
+        "type": "money_taka",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "doctors.approval_checklist": {
+        "allowed": null,
+        "allowed_text": "1 to 20 items",
+        "default": [
+            "BMDC number checked (Sample)",
+            "degree certificate seen",
+            "NID seen",
+            "photo matches",
+            "speciality evidence",
+            "signed terms"
+        ],
+        "default_text": "[BMDC number checked (Sample), degree certificate seen, NID seen, photo matches, speciality evidence, signed terms]",
+        "effect": "new",
+        "items": [
+            1,
+            20
+        ],
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.11",
+        "step_up": false,
+        "type": "text_list",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "doctors.credential_warn_days": {
+        "allowed": null,
+        "allowed_text": "7 to 180",
+        "default": 60,
+        "default_text": "60",
+        "effect": "now",
+        "max": 180,
+        "min": 7,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.11",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "documents.invoice_purposes": {
+        "allowed": null,
+        "allowed_text": "subset of checkout purpose types",
+        "default": [
+            "package",
+            "plan",
+            "service_order"
+        ],
+        "default_text": "[package, plan, service_order]",
+        "effect": "new",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.13",
+        "step_up": false,
+        "type": "text_list",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "documents.number_prefix": {
+        "allowed": null,
+        "allowed_text": "2 to 6 capital letters",
+        "default": {
+            "credit_note": "CRN",
+            "invoice": "INV",
+            "receipt": "RCT"
+        },
+        "default_text": "{\"receipt\":\"RCT\",\"invoice\":\"INV\",\"credit_note\":\"CRN\"}",
+        "effect": "new",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.13",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "dues.allowed": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.19",
+        "step_up": true,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "dues.max_open_taka": {
+        "allowed": null,
+        "allowed_text": "0 to 100000",
+        "default": 1000,
+        "default_text": "1000",
+        "effect": "now",
+        "max": 100000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.19",
+        "step_up": true,
+        "type": "money_taka",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "family.max_members": {
+        "allowed": null,
+        "allowed_text": "2 to 20",
+        "default": 8,
+        "default_text": "8",
+        "effect": "new",
+        "max": 20,
+        "min": 2,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.9",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "files.url_minutes": {
+        "allowed": null,
+        "allowed_text": "1 to 60",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 60,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.8",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "followup.report_window_days": {
+        "allowed": null,
+        "allowed_text": "0 to 60",
+        "default": 14,
+        "default_text": "14",
+        "effect": "new",
+        "max": 60,
+        "min": 0,
+        "scopes": [
+            "G",
+            "S",
+            "D"
+        ],
+        "section": "2.5",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "fraud.max_accounts_per_device": {
+        "allowed": null,
+        "allowed_text": "1 to 20",
+        "default": 8,
+        "default_text": "8 (= family size)",
+        "effect": "now",
+        "max": 20,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "fraud.rewards_per_device_days": {
+        "allowed": null,
+        "allowed_text": "1 to 3650",
+        "default": 90,
+        "default_text": "90",
+        "effect": "now",
+        "max": 3650,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "helper.doctor_finder": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "helper.general_info": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "helper.medicine_explainer": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true (test build, CR-06)",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "helper.own_condition_to_duty_doctor": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "helper.report_reader": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": false,
+        "default_text": "false",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "helper.triage": {
+        "allowed": null,
+        "allowed_text": "cannot be false while any `helper.*` is true",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "hw.assist_session_hours": {
+        "allowed": null,
+        "allowed_text": "1 to 24",
+        "default": 4,
+        "default_text": "4",
+        "effect": "now",
+        "max": 24,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.9",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "intake.voice_note.max_seconds": {
+        "allowed": null,
+        "allowed_text": "30 to 600",
+        "default": 120,
+        "default_text": "120",
+        "effect": "new",
+        "max": 600,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.8",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "invite.reward_tokens": {
+        "allowed": null,
+        "allowed_text": "0 to 1000000",
+        "default": 6000,
+        "default_text": "6000 (= BDT 50 at 120 tokens per taka)",
+        "effect": "new",
+        "max": 1000000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.15",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "invite.reward_tokens_new_user": {
+        "allowed": null,
+        "allowed_text": "0 to 1000000",
+        "default": 0,
+        "default_text": "0",
+        "effect": "new",
+        "max": 1000000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.15",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "lang.digits": {
+        "allowed": [
+            "latin",
+            "bangla"
+        ],
+        "allowed_text": "latin, bangla",
+        "default": "latin",
+        "default_text": "latin",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.1",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "lang.enabled": {
+        "allowed": null,
+        "allowed_text": "subset of {bn, en}, at least one",
+        "default": [
+            "bn",
+            "en"
+        ],
+        "default_text": "[bn, en]",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.1",
+        "step_up": false,
+        "type": "text_list",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "lang.patient_default": {
+        "allowed": [
+            "bn",
+            "en"
+        ],
+        "allowed_text": "bn, en",
+        "default": "bn",
+        "default_text": "bn",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.1",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "lang.staff_default": {
+        "allowed": [
+            "bn",
+            "en"
+        ],
+        "allowed_text": "bn, en",
+        "default": "en",
+        "default_text": "en",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.1",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "low_data.default_on": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": false,
+        "default_text": "false",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G",
+            "A"
+        ],
+        "section": "2.17",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "low_data.image_max_kb": {
+        "allowed": null,
+        "allowed_text": "20 to 1000",
+        "default": 150,
+        "default_text": "150",
+        "effect": "now",
+        "max": 1000,
+        "min": 20,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.17",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "low_data.page_size": {
+        "allowed": null,
+        "allowed_text": "5 to 50",
+        "default": 10,
+        "default_text": "10",
+        "effect": "now",
+        "max": 50,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.17",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "low_data.video_off_by_default": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.17",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "loyalty.enabled": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.15",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "loyalty.stack_with_perk": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": false,
+        "default_text": "false (ASSUMPTION: the better of the perk tier and the loyalty tier applies, not both)",
+        "effect": "new",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.15",
+        "step_up": true,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "loyalty.window_days": {
+        "allowed": null,
+        "allowed_text": "30 to 365",
+        "default": 90,
+        "default_text": "90",
+        "effect": "now",
+        "max": 365,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.15",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "money.two_person_threshold_taka": {
+        "allowed": null,
+        "allowed_text": "0 to 1000000",
+        "default": 2000,
+        "default_text": "2000",
+        "effect": "now",
+        "max": 1000000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.3",
+        "step_up": false,
+        "type": "money_taka",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "noshow.doctor_flag_after_count": {
+        "allowed": null,
+        "allowed_text": "1 to 20",
+        "default": 3,
+        "default_text": "3",
+        "effect": "now",
+        "max": 20,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.4",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "noshow.doctor_grace_minutes": {
+        "allowed": null,
+        "allowed_text": "0 to 30",
+        "default": 5,
+        "default_text": "5",
+        "effect": "new",
+        "max": 30,
+        "min": 0,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.4",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "noshow.patient_fee_kept_bp": {
+        "allowed": null,
+        "allowed_text": "0 to 10000",
+        "default": 10000,
+        "default_text": "10000",
+        "effect": "new",
+        "max": 10000,
+        "min": 0,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.4",
+        "step_up": false,
+        "type": "bp",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "noshow.patient_grace_minutes": {
+        "allowed": null,
+        "allowed_text": "0 to 30",
+        "default": 10,
+        "default_text": "10",
+        "effect": "new",
+        "max": 30,
+        "min": 0,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.4",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "notifications.lock_screen_detail": {
+        "allowed": [
+            "generic",
+            "title_only"
+        ],
+        "allowed_text": "generic, title_only",
+        "default": "generic",
+        "default_text": "generic",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.6",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "notifications.quiet_hours": {
+        "allowed": null,
+        "allowed_text": "HH:MM pair; calls, danger and critical alerts, and medicine reminders the patient or doctor set for a time inside the window ignore it (RT-36)",
+        "default": {
+            "from": "23:00",
+            "to": "07:00"
+        },
+        "default_text": "{\"from\":\"23:00\",\"to\":\"07:00\"}",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.6",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "otp.max_attempts": {
+        "allowed": null,
+        "allowed_text": "3 to 10",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 10,
+        "min": 3,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "otp.valid_minutes": {
+        "allowed": null,
+        "allowed_text": "1 to 15",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 15,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "pass.decision_minutes": {
+        "allowed": null,
+        "allowed_text": "5 to 1440",
+        "default": 30,
+        "default_text": "30",
+        "effect": "now",
+        "max": 1440,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.19",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "payments.discount_borne_by": {
+        "allowed": [
+            "platform",
+            "shared"
+        ],
+        "allowed_text": "platform, shared",
+        "default": "platform",
+        "default_text": "platform",
+        "effect": "new",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.3",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "payments.gateway_fee_on_refund": {
+        "allowed": [
+            "platform_bears"
+        ],
+        "allowed_text": "platform_bears",
+        "default": "platform_bears",
+        "default_text": "platform_bears",
+        "effect": "new",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.3",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "payments.money_model": {
+        "allowed": [
+            "platform_collects",
+            "pass_through"
+        ],
+        "allowed_text": "platform_collects, pass_through",
+        "default": "platform_collects",
+        "default_text": "platform_collects",
+        "effect": "new",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.3",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "payments.platform_fee_bp": {
+        "allowed": null,
+        "allowed_text": "0 to 10000",
+        "default": 2000,
+        "default_text": "2000 (20%)",
+        "effect": "new",
+        "max": 10000,
+        "min": 0,
+        "scopes": [
+            "G",
+            "S",
+            "D"
+        ],
+        "section": "2.3",
+        "step_up": false,
+        "type": "bp",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "payments.sslcommerz_ipn_ips": {
+        "allowed": null,
+        "allowed_text": "IPv4 or CIDR",
+        "default": [],
+        "default_text": "[] (empty = check off)",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.3",
+        "step_up": false,
+        "type": "text_list",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "payouts.bank_change_cooloff_hours": {
+        "allowed": null,
+        "allowed_text": "0 to 336",
+        "default": 48,
+        "default_text": "48",
+        "effect": "now",
+        "max": 336,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.11",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "payouts.earnings_hold_days": {
+        "allowed": null,
+        "allowed_text": "0 to 60",
+        "default": 7,
+        "default_text": "7",
+        "effect": "new",
+        "max": 60,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.11",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "payouts.min_withdrawal_taka": {
+        "allowed": null,
+        "allowed_text": "0 to 100000",
+        "default": 1000,
+        "default_text": "1000",
+        "effect": "new",
+        "max": 100000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.11",
+        "step_up": false,
+        "type": "money_taka",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "payouts.run_weekday": {
+        "allowed": null,
+        "allowed_text": "1 to 7",
+        "default": 4,
+        "default_text": "4 (Thursday, ISO)",
+        "effect": "new",
+        "max": 7,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.11",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "payouts.schedule": {
+        "allowed": [
+            "weekly",
+            "fortnightly",
+            "monthly"
+        ],
+        "allowed_text": "weekly, fortnightly, monthly",
+        "default": "weekly",
+        "default_text": "weekly",
+        "effect": "new",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.11",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "perks.enabled": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.15",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "pin.daily_lock_attempts": {
+        "allowed": null,
+        "allowed_text": "5 to 50",
+        "default": 10,
+        "default_text": "10",
+        "effect": "now",
+        "max": 50,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "pin.lock_minutes": {
+        "allowed": null,
+        "allowed_text": "5 to 1440",
+        "default": 30,
+        "default_text": "30",
+        "effect": "now",
+        "max": 1440,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "pin.max_attempts": {
+        "allowed": null,
+        "allowed_text": "3 to 10",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 10,
+        "min": 3,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "pin.resets_per_7_days": {
+        "allowed": null,
+        "allowed_text": "1 to 10",
+        "default": 3,
+        "default_text": "3",
+        "effect": "now",
+        "max": 10,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "quality.review_criteria": {
+        "allowed": null,
+        "allowed_text": "1 to 20 items",
+        "default": [
+            "identity checked",
+            "consent present",
+            "history taken",
+            "advice clear",
+            "prescription matches diagnosis"
+        ],
+        "default_text": "[identity checked, consent present, history taken, advice clear, prescription matches diagnosis]",
+        "effect": "new",
+        "items": [
+            1,
+            20
+        ],
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.14",
+        "step_up": false,
+        "type": "text_list",
+        "who": [
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "quality.sample_bp": {
+        "allowed": null,
+        "allowed_text": "0 to 10000",
+        "default": 500,
+        "default_text": "500 (5% of consults)",
+        "effect": "now",
+        "max": 10000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.14",
+        "step_up": false,
+        "type": "bp",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "queue.instant.accept_seconds": {
+        "allowed": null,
+        "allowed_text": "10 to 120",
+        "default": 30,
+        "default_text": "30",
+        "effect": "new",
+        "max": 120,
+        "min": 10,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.5",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "queue.instant.max_wait_minutes": {
+        "allowed": null,
+        "allowed_text": "5 to 120",
+        "default": 20,
+        "default_text": "20",
+        "effect": "new",
+        "max": 120,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.5",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "rate_limits.<limiter>": {
+        "allowed": null,
+        "allowed_text": "counts 1 to 10000, minutes 1 to 1440",
+        "default": null,
+        "default_text": "per 03 section 8.3, e.g. `rate_limits.otp_send` = {\"per_phone\":[5,60],\"per_device\":[10,60],\"per_ip\":[10,60]}; `rate_limits.api` = [120,1]; `rate_limits.ai_helper` = {\"hour\":30,\"day\":200}",
+        "effect": "now",
+        "limiters": {
+            "ai_helper": {
+                "day": 200,
+                "hour": 30
+            },
+            "api": [
+                120,
+                1
+            ],
+            "booking_write": [
+                10,
+                60
+            ],
+            "exports": [
+                5,
+                1440
+            ],
+            "hw_lookup": {
+                "per_phone": [
+                    3,
+                    1440
+                ],
+                "per_user": [
+                    20,
+                    60
+                ]
+            },
+            "otp_send": {
+                "per_device": [
+                    10,
+                    60
+                ],
+                "per_ip": [
+                    10,
+                    60
+                ],
+                "per_phone": [
+                    5,
+                    60
+                ]
+            },
+            "otp_verify": [
+                5,
+                30
+            ],
+            "pin_verify": [
+                5,
+                30
+            ],
+            "public": [
+                60,
+                1
+            ],
+            "qr_verify": [
+                30,
+                1
+            ],
+            "second_step": [
+                5,
+                30
+            ],
+            "two_factor": [
+                5,
+                5
+            ],
+            "upload": [
+                30,
+                60
+            ],
+            "webhooks": [
+                300,
+                1
+            ]
+        },
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "recordings.default_mode": {
+        "allowed": [
+            "off",
+            "audio_only",
+            "audio_video"
+        ],
+        "allowed_text": "off, audio_only, audio_video",
+        "default": "audio_video",
+        "default_text": "audio_video",
+        "effect": "new",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.7",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "recordings.patient_replay_days": {
+        "allowed": null,
+        "allowed_text": "0 to 30",
+        "default": 7,
+        "default_text": "7",
+        "effect": "new",
+        "max": 30,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.7",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "refunds.destination": {
+        "allowed": [
+            "original_method",
+            "wallet",
+            "patient_choice"
+        ],
+        "allowed_text": "original_method, wallet, patient_choice",
+        "default": "patient_choice",
+        "default_text": "patient_choice",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.4",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "refunds.doctor_no_show_bp": {
+        "allowed": null,
+        "allowed_text": "0 to 10000",
+        "default": 10000,
+        "default_text": "10000",
+        "effect": "new",
+        "max": 10000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.4",
+        "step_up": false,
+        "type": "bp",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "refunds.instant_queue_timeout_bp": {
+        "allowed": null,
+        "allowed_text": "0 to 10000",
+        "default": 10000,
+        "default_text": "10000",
+        "effect": "new",
+        "max": 10000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.4",
+        "step_up": false,
+        "type": "bp",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "refunds.not_enough_service_bp": {
+        "allowed": null,
+        "allowed_text": "0 to 10000",
+        "default": 10000,
+        "default_text": "10000",
+        "effect": "new",
+        "max": 10000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.4",
+        "step_up": false,
+        "type": "bp",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "refunds.patient_cancel_full_hours": {
+        "allowed": null,
+        "allowed_text": "0 to 168",
+        "default": 24,
+        "default_text": "24",
+        "effect": "new",
+        "max": 168,
+        "min": 0,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.4",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "refunds.patient_cancel_late_bp": {
+        "allowed": null,
+        "allowed_text": "0 to 10000",
+        "default": 5000,
+        "default_text": "5000",
+        "effect": "new",
+        "max": 10000,
+        "min": 0,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.4",
+        "step_up": false,
+        "type": "bp",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "reminders.before_consult_minutes": {
+        "allowed": null,
+        "allowed_text": "1 to 4 items, each 5 to 2880",
+        "default": [
+            1440,
+            60,
+            10
+        ],
+        "default_text": "[1440, 60, 10]",
+        "each": [
+            5,
+            2880
+        ],
+        "effect": "new",
+        "items": [
+            1,
+            4
+        ],
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.6",
+        "step_up": false,
+        "type": "int_list",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "reminders.medicine_default_times": {
+        "allowed": null,
+        "allowed_text": "HH:MM, Asia/Dhaka, 1 to 6 items",
+        "default": [
+            "08:00",
+            "14:00",
+            "21:00"
+        ],
+        "default_text": "[\"08:00\", \"14:00\", \"21:00\"]",
+        "effect": "new",
+        "items": [
+            1,
+            6
+        ],
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.6",
+        "step_up": false,
+        "type": "text_list",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "reminders.snooze_minutes": {
+        "allowed": null,
+        "allowed_text": "5 to 60",
+        "default": 10,
+        "default_text": "10",
+        "effect": "now",
+        "max": 60,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.6",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "reports.min_cell_size": {
+        "allowed": null,
+        "allowed_text": "1 to 50",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 50,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.14",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.access_logs.years": {
+        "allowed": null,
+        "allowed_text": "5 to 30",
+        "default": 7,
+        "default_text": "7",
+        "effect": "now",
+        "max": 30,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.accounts.years_after_close": {
+        "allowed": null,
+        "allowed_text": "0 to 10",
+        "default": 1,
+        "default_text": "1",
+        "effect": "now",
+        "max": 10,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.ai_chat.days": {
+        "allowed": null,
+        "allowed_text": "30 to 3650",
+        "default": 365,
+        "default_text": "365",
+        "effect": "now",
+        "max": 3650,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.ai_chat_danger.years": {
+        "allowed": null,
+        "allowed_text": "1 to 30",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 30,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "retention.ai_jobs.days": {
+        "allowed": null,
+        "allowed_text": "30 to 3650",
+        "default": 1825,
+        "default_text": "1825",
+        "effect": "now",
+        "max": 3650,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.audit_logs.years": {
+        "allowed": null,
+        "allowed_text": "5 to 30",
+        "default": 7,
+        "default_text": "7",
+        "effect": "now",
+        "max": 30,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.backup_runs.days": {
+        "allowed": null,
+        "allowed_text": "30 to 3650",
+        "default": 365,
+        "default_text": "365",
+        "effect": "now",
+        "max": 3650,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.call_quality.days": {
+        "allowed": null,
+        "allowed_text": "30 to 3650",
+        "default": 365,
+        "default_text": "365",
+        "effect": "now",
+        "max": 3650,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.complaints.years": {
+        "allowed": null,
+        "allowed_text": "1 to 20",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 20,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.consent_records.years_after_close": {
+        "allowed": null,
+        "allowed_text": "7 to 30; never shorter than the data the consent covers",
+        "default": 7,
+        "default_text": "7",
+        "effect": "now",
+        "max": 30,
+        "min": 7,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.data_rights.years": {
+        "allowed": null,
+        "allowed_text": "1 to 20",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 20,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.deletion_logs.years": {
+        "allowed": null,
+        "allowed_text": "5 to 30",
+        "default": 7,
+        "default_text": "7",
+        "effect": "now",
+        "max": 30,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.device_sessions.days_after_revoke": {
+        "allowed": null,
+        "allowed_text": "30 to 3650",
+        "default": 365,
+        "default_text": "365",
+        "effect": "now",
+        "max": 3650,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.doctors.years_after_leave": {
+        "allowed": null,
+        "allowed_text": "5 to 30",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 30,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.exports.days": {
+        "allowed": null,
+        "allowed_text": "1 to 30",
+        "default": 7,
+        "default_text": "7",
+        "effect": "now",
+        "max": 30,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.finance.years": {
+        "allowed": null,
+        "allowed_text": "7 to 20",
+        "default": 7,
+        "default_text": "7",
+        "effect": "now",
+        "max": 20,
+        "min": 7,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.fraud_signals.years": {
+        "allowed": null,
+        "allowed_text": "1 to 10",
+        "default": 2,
+        "default_text": "2",
+        "effect": "now",
+        "max": 10,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.health_records.years_after_last_activity": {
+        "allowed": null,
+        "allowed_text": "5 to 30",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 30,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "retention.incidents.years": {
+        "allowed": null,
+        "allowed_text": "1 to 20",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 20,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.message_logs.days": {
+        "allowed": null,
+        "allowed_text": "7 to 365",
+        "default": 30,
+        "default_text": "30",
+        "effect": "now",
+        "max": 365,
+        "min": 7,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.notifications.days": {
+        "allowed": null,
+        "allowed_text": "30 to 3650",
+        "default": 365,
+        "default_text": "365",
+        "effect": "now",
+        "max": 3650,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.operations.years": {
+        "allowed": null,
+        "allowed_text": "1 to 20",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 20,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.perks.years": {
+        "allowed": null,
+        "allowed_text": "1 to 20",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 20,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.quality.years": {
+        "allowed": null,
+        "allowed_text": "1 to 20",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 20,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.recordings.years": {
+        "allowed": null,
+        "allowed_text": "1 to 10",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 10,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.recordings_video.years": {
+        "allowed": null,
+        "allowed_text": "0 to 10, never above `retention.recordings.years`",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 10,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.reviews.years": {
+        "allowed": null,
+        "allowed_text": "1 to 20",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 20,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.stats.years": {
+        "allowed": null,
+        "allowed_text": "1 to 20",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 20,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.support.years": {
+        "allowed": null,
+        "allowed_text": "1 to 20",
+        "default": 5,
+        "default_text": "5",
+        "effect": "now",
+        "max": 20,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.transcripts.years": {
+        "allowed": null,
+        "allowed_text": "0 to 10",
+        "default": 1,
+        "default_text": "1",
+        "effect": "now",
+        "max": 10,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "retention.video_events.days": {
+        "allowed": null,
+        "allowed_text": "30 to 1825",
+        "default": 365,
+        "default_text": "365",
+        "effect": "now",
+        "max": 1825,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.16",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "reviews.ask_after_minutes": {
+        "allowed": null,
+        "allowed_text": "0 to 1440",
+        "default": 30,
+        "default_text": "30",
+        "effect": "new",
+        "max": 1440,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.14",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "reviews.ratings_enabled": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": false,
+        "default_text": "false",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.14",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "rx.amend_reason_min_chars": {
+        "allowed": null,
+        "allowed_text": "5 to 200",
+        "default": 10,
+        "default_text": "10",
+        "effect": "now",
+        "max": 200,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.13",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "rx.list_a_min_video_seconds": {
+        "allowed": null,
+        "allowed_text": "0 to 1800",
+        "default": 120,
+        "default_text": "120",
+        "effect": "new",
+        "max": 1800,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.13",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "rx.paper_size": {
+        "allowed": [
+            "A4",
+            "A5"
+        ],
+        "allowed_text": "A4, A5",
+        "default": "A4",
+        "default_text": "A4",
+        "effect": "new",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.13",
+        "step_up": false,
+        "type": "enum",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "rx.sign_session_max_hours": {
+        "allowed": null,
+        "allowed_text": "0 (off) to 72",
+        "default": 12,
+        "default_text": "12",
+        "effect": "now",
+        "max": 72,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "security.pin_reset_cooloff_hours": {
+        "allowed": null,
+        "allowed_text": "0 to 168",
+        "default": 24,
+        "default_text": "24",
+        "effect": "now",
+        "max": 168,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "sessions.mobile_idle_days": {
+        "allowed": null,
+        "allowed_text": "1 to 365 each",
+        "default": {
+            "doctor": 7,
+            "patient": 30
+        },
+        "default_text": "{\"patient\":30,\"doctor\":7}",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "sessions.mobile_max_days": {
+        "allowed": null,
+        "allowed_text": "1 to 365 each",
+        "default": {
+            "doctor": 30,
+            "patient": 90
+        },
+        "default_text": "{\"patient\":90,\"doctor\":30}",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "sessions.patient_web_idle_minutes": {
+        "allowed": null,
+        "allowed_text": "5 to 1440",
+        "default": 60,
+        "default_text": "60",
+        "effect": "now",
+        "max": 1440,
+        "min": 5,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "sessions.staff_idle_minutes": {
+        "allowed": null,
+        "allowed_text": "5 to 480",
+        "default": 30,
+        "default_text": "30",
+        "effect": "now",
+        "max": 480,
+        "min": 5,
+        "scopes": [
+            "G",
+            "R"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "sessions.step_up_minutes": {
+        "allowed": null,
+        "allowed_text": "1 to 60",
+        "default": 10,
+        "default_text": "10",
+        "effect": "now",
+        "max": 60,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "shifts.rate.chat_review_hour_taka": {
+        "allowed": null,
+        "allowed_text": "0 to 100000",
+        "default": 300,
+        "default_text": "300",
+        "effect": "new",
+        "max": 100000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.11",
+        "step_up": false,
+        "type": "money_taka",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "shifts.rate.instant_gp_hour_taka": {
+        "allowed": null,
+        "allowed_text": "0 to 100000",
+        "default": 400,
+        "default_text": "400",
+        "effect": "new",
+        "max": 100000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.11",
+        "step_up": false,
+        "type": "money_taka",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "shifts.rate.speciality_hour_taka": {
+        "allowed": null,
+        "allowed_text": "0 to 100000",
+        "default": 600,
+        "default_text": "600",
+        "effect": "new",
+        "max": 100000,
+        "min": 0,
+        "scopes": [
+            "G",
+            "S"
+        ],
+        "section": "2.11",
+        "step_up": false,
+        "type": "money_taka",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "slots.generate_ahead_days": {
+        "allowed": null,
+        "allowed_text": "7 to 90",
+        "default": 30,
+        "default_text": "30",
+        "effect": "now",
+        "max": 90,
+        "min": 7,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.5",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "slots.keep_past_days": {
+        "allowed": null,
+        "allowed_text": "30 to 3650",
+        "default": 90,
+        "default_text": "90",
+        "effect": "now",
+        "max": 3650,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.5",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "support.first_reply_hours": {
+        "allowed": null,
+        "allowed_text": "1 to 168",
+        "default": 24,
+        "default_text": "24",
+        "effect": "new",
+        "max": 168,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.14",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "system.sample_mode": {
+        "allowed": null,
+        "allowed_text": "true; false only when every active rule set has `sample_mode` = false (published by a named medical lead and reviewed by a different user) and no `is_sample` doctor is bookable",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.1",
+        "step_up": true,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "text.max_chars": {
+        "allowed": null,
+        "allowed_text": "100 to 10000 each",
+        "default": {
+            "chat": 1000,
+            "default": 2000,
+            "symptoms": 1000
+        },
+        "default_text": "{\"default\":2000,\"symptoms\":1000,\"chat\":1000}",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.8",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "tokens.default_earn_per_taka": {
+        "allowed": null,
+        "allowed_text": "0 to 10000",
+        "default": 1,
+        "default_text": "1 (1 token for each whole taka paid, when no earn rule matches)",
+        "effect": "new",
+        "max": 10000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.15",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "tokens.expiry_days": {
+        "allowed": null,
+        "allowed_text": "30 to 3650",
+        "default": 365,
+        "default_text": "365",
+        "effect": "new",
+        "max": 3650,
+        "min": 30,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.15",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "tokens.max_redeem_bp": {
+        "allowed": null,
+        "allowed_text": "0 to 10000",
+        "default": 5000,
+        "default_text": "5000",
+        "effect": "new",
+        "max": 10000,
+        "min": 0,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.15",
+        "step_up": false,
+        "type": "bp",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "tokens.per_taka": {
+        "allowed": null,
+        "allowed_text": "1 to 100000",
+        "default": 120,
+        "default_text": "120 (120 tokens = BDT 1)",
+        "effect": "now",
+        "max": 100000,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.15",
+        "step_up": true,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "two_step.roles_may_disable": {
+        "allowed": null,
+        "allowed_text": "any subset of PAT, FAD, DOC, DUT; no other role code can be saved (CR-05)",
+        "default": [
+            "PAT",
+            "FAD",
+            "DOC",
+            "DUT"
+        ],
+        "default_text": "PAT, FAD, DOC, DUT",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.10",
+        "step_up": true,
+        "type": "text_list",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "ui.large_text_default": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": false,
+        "default_text": "false",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.17",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "uploads.allowed_types": {
+        "allowed": null,
+        "allowed_text": "from a fixed safe list in code (the list of what the server can scan)",
+        "default": [
+            "image/jpeg",
+            "image/png",
+            "image/heic",
+            "application/pdf",
+            "audio/aac",
+            "audio/ogg",
+            "audio/mp4"
+        ],
+        "default_text": "[image/jpeg, image/png, image/heic, application/pdf, audio/aac, audio/ogg, audio/mp4]",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.8",
+        "step_up": false,
+        "type": "text_list",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "uploads.max_original_mb": {
+        "allowed": null,
+        "allowed_text": "1 to 200",
+        "default": 50,
+        "default_text": "50",
+        "effect": "now",
+        "max": 200,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.8",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "uploads.target_kb": {
+        "allowed": null,
+        "allowed_text": "100 to 10240",
+        "default": 1024,
+        "default_text": "1024",
+        "effect": "new",
+        "max": 10240,
+        "min": 100,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.8",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "vault.ocr": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": false,
+        "default_text": "false",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.12",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "vault.share_window_presets": {
+        "allowed": null,
+        "allowed_text": "1 to 6 items, each 1 to 8760",
+        "default": [
+            24,
+            72,
+            168,
+            720
+        ],
+        "default_text": "[24, 72, 168, 720] (hours)",
+        "each": [
+            1,
+            8760
+        ],
+        "effect": "now",
+        "items": [
+            1,
+            6
+        ],
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.8",
+        "step_up": false,
+        "type": "int_list",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "videos.disclaimer_text": {
+        "allowed": null,
+        "allowed_text": "both languages filled",
+        "default": {
+            "bn": "এটি সাধারণ স্বাস্থ্য তথ্য, ব্যক্তিগত চিকিৎসা পরামর্শ নয়।",
+            "en": "General information, not personal medical advice."
+        },
+        "default_text": "{\"bn\":\"এটি সাধারণ স্বাস্থ্য তথ্য, ব্যক্তিগত চিকিৎসা পরামর্শ নয়।\",\"en\":\"General information, not personal medical advice.\"}",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.20",
+        "step_up": false,
+        "type": "json",
+        "who": [
+            "ML"
+        ],
+        "who_adm_now": true
+    },
+    "videos.doctor_needs_approval": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true (ASSUMPTION)",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.20",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM",
+            "ML"
+        ],
+        "who_adm_now": false
+    },
+    "videos.enabled": {
+        "allowed": null,
+        "allowed_text": "-",
+        "default": true,
+        "default_text": "true",
+        "effect": "now",
+        "max": null,
+        "min": null,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.20",
+        "step_up": false,
+        "type": "bool",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "videos.low_data_kbps": {
+        "allowed": null,
+        "allowed_text": "100 to 1500",
+        "default": 300,
+        "default_text": "300",
+        "effect": "new",
+        "max": 1500,
+        "min": 100,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.20",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "videos.max_minutes": {
+        "allowed": null,
+        "allowed_text": "1 to 120",
+        "default": 15,
+        "default_text": "15",
+        "effect": "now",
+        "max": 120,
+        "min": 1,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.20",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "videos.max_upload_mb": {
+        "allowed": null,
+        "allowed_text": "10 to 4000",
+        "default": 500,
+        "default_text": "500",
+        "effect": "now",
+        "max": 4000,
+        "min": 10,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.20",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    },
+    "videos.standard_max_height": {
+        "allowed": null,
+        "allowed_text": "360 to 1080",
+        "default": 720,
+        "default_text": "720",
+        "effect": "new",
+        "max": 1080,
+        "min": 360,
+        "scopes": [
+            "G"
+        ],
+        "section": "2.20",
+        "step_up": false,
+        "type": "int",
+        "who": [
+            "ADM"
+        ],
+        "who_adm_now": false
+    }
+}

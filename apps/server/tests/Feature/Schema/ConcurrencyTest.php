@@ -15,6 +15,7 @@ use App\Modules\Payments\Models\PayoutRun;
 use App\Modules\Payments\Models\WithdrawalRequest;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
+use App\Modules\Support\Models\SupportTask;
 use Database\Factories\Prescriptions\MedicineRuleFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -773,4 +774,45 @@ describe('WP-04', function (): void {
                 ->and($consult->status)->toBe($race['second'] === null ? 'in_progress' : 'waiting');
         }
     })->with(['start first', 'pass first'])->with(raceLevels());
+});
+
+/*
+ * WP-05 races (plan-WP-05 file list). Each group proved its own races next to its schema tests, on two committing
+ * connections at both isolation levels: coupons, token spends and expiry, and the refund token caps in
+ * PerksConcurrencyTest; entitlement usages and plan members in ServicesSchemaTest; a video publish against its
+ * rendition leaving ready in EducationSchemaTest; a booking pass against an intervention in DoctorPortalSchemaTest.
+ * The one race of the plan's list with no home yet is here.
+ */
+describe('WP-05', function (): void {
+    beforeEach(function (): void {
+        $this->marker = (string) raceValue($this->a, "SELECT uuidv7(interval '-2 milliseconds')::text");
+    });
+
+    afterEach(function (): void {
+        if ($this->a->inTransaction()) {
+            $this->a->rollBack();
+        }
+        raceCleanupSince($this->a, $this->marker);
+    });
+
+    it('keeps one pending patient decision per booking when two dearer passes race (decision 11)', function (string $isolation): void {
+        $ids = raceCommitted(function (): array {
+            $booking = Booking::factory()->create();
+            $task = fn (): string => (string) SupportTask::factory()->create(['booking_id' => $booking->id, 'person_id' => $booking->person_id])->getKey();
+
+            return ['booking' => (string) $booking->id, 'doctor' => (string) $booking->doctor_id,
+                'tasks' => [$task(), $task()], 'doctors' => [(string) Doctor::factory()->create()->id, (string) Doctor::factory()->create()->id]];
+        });
+        $pass = fn (int $i): string => sprintf("INSERT INTO booking_interventions (booking_id, doctor_id, action, reason, new_doctor_id,
+            old_fee_taka, new_fee_taka, fee_difference_taka, patient_decision, decision_due_at, support_task_id)
+            VALUES (%s, %s, 'pass', 'Doctor is unwell today', %s, 500, 700, 200, 'pending', now() + interval '30 minutes', %s)",
+            $this->a->quote($ids['booking']), $this->a->quote($ids['doctor']), $this->a->quote($ids['doctors'][$i]), $this->a->quote($ids['tasks'][$i]));
+
+        $race = raceTwoWriters($this->a, $pass(0), $pass(1), $isolation);
+
+        expect($race['first'])->toBeNull()
+            ->and($race['second'])->toMatch('/booking_interventions_one_pending_unique|could not serialize/')
+            ->and($race['waited'])->toBeTrue()
+            ->and((int) raceValue($this->a, "SELECT count(*) FROM booking_interventions WHERE booking_id = ? AND patient_decision = 'pending'", [$ids['booking']]))->toBe(1);
+    })->with(raceLevels());
 });

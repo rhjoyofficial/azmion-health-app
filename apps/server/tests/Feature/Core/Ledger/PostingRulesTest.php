@@ -143,7 +143,8 @@ it('posts every spec/02 posting row balanced and accepted by the database', func
     $before = array_map(fn (string $id): int => F::balance($id), array_combine(array_keys($change), array_keys($change)));
 
     $entry = app(LedgerPoster::class)->post($book, $kind, 'checkout', (string) Str::uuid7(), $lines, businessRef: (string) Str::uuid7());
-    F::runCommitChecksNow();
+    // The token rows post T2000 lines with no lot: only the kit's checks here (the token book is TokenBookTest).
+    F::runLedgerChecksNow();
 
     $stored = JournalEntry::query()->with('lines')->findOrFail($entry->id);
     expect($stored->book)->toBe($book)

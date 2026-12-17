@@ -19,6 +19,7 @@ it('accepts a value that fits its type and limits', function (SettingType $type,
     'int list items' => [SettingType::IntList, [24, 72], 1, 6, ['item_min' => 1, 'item_max' => 8760]],
     'json numbers in range' => [SettingType::Json, ['patient' => 90, 'doctor' => 30], 1, 365, ['required_keys' => ['patient', 'doctor']]],
     'file id' => [SettingType::File, '0193b3a0-7c4e-7a1b-9c3d-2f1e0a9b8c7d', null, null, null],
+    'file empty when nullable' => [SettingType::File, null, null, null, ['nullable' => true]],
     'duration' => [SettingType::Duration, 120, 30, 600, null],
 ]);
 
@@ -47,6 +48,8 @@ it('refuses a value that does not fit, and says why', function (SettingType $typ
     'json float' => [SettingType::Json, ['a' => 1.5], null, null, null, 'must hold whole numbers only'],
     'json scalar' => [SettingType::Json, 'x', null, null, null, 'must be an object or a list'],
     'file not a uuid' => [SettingType::File, 'logo.png', null, null, null, 'must be a file id'],
+    'file empty when not nullable' => [SettingType::File, null, null, null, null, 'must be a file id'],
+    'file not a uuid when nullable' => [SettingType::File, 'logo.png', null, null, ['nullable' => true], 'must be a file id'],
 ]);
 
 it('reads a scope chain from the most specific level to global', function (): void {

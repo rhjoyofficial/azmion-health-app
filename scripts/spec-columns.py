@@ -1,7 +1,8 @@
 """Read the table definitions of spec/02 (data model) and write them as JSON for SpecColumnsTest.
 
-Usage (repo root):  python scripts/spec-columns.py  (default: sections 2 to 10)
-The numbers are spec/02 section numbers (2 = M01 ... 10 = M09). Output:
+Usage (repo root):  python scripts/spec-columns.py           (default: sections 2 to 17)
+                    python scripts/spec-columns.py --check   (regenerate in memory; fail on any difference, plan-WP-05 R12)
+The numbers are spec/02 section numbers (2 = M01 ... 17 = M16). Output:
 apps/server/tests/Schema/spec02-columns.json  ->  {table: {"append_only": bool, "has_id": bool,
 "columns": {column: {"type": str, "nullable": bool}}}}
 
@@ -39,10 +40,15 @@ TYPES = {
     "time": "time", "time[]": "_time",
 }
 
-# spec/02 lines that state no NULL / NOT NULL. Each is a lead decision written in plan-WP-04 (decision list).
+# spec/02 lines that state no NULL / NOT NULL. Each is a lead decision written in a plan (plan-WP-04 decision list,
+# plan-WP-05 decision 14): the first event has no earlier status, every event has a new one.
 STATED_HERE = {
-    ("complaint_events", "from_status"): True,   # the first event of a complaint has no earlier status
+    ("complaint_events", "from_status"): True,
     ("complaint_events", "to_status"): False,
+    ("incident_events", "from_status"): True,
+    ("incident_events", "to_status"): False,
+    ("service_order_events", "from_status"): True,
+    ("service_order_events", "to_status"): False,
 }
 
 
@@ -167,7 +173,7 @@ def table_rows(table: str, rows: list[str]) -> dict:
     return columns
 
 
-def main(sections: list[int]) -> int:
+def main(sections: list[int], check: bool) -> int:
     lines = SPEC.read_text(encoding="utf-8").splitlines()
     result: dict[str, dict] = {}
     section = None
@@ -204,15 +210,25 @@ def main(sections: list[int]) -> int:
         print("WARNING", w, file=sys.stderr)
     if warnings:
         return 1
+    # indent=4 matches the repo formatter (vp fmt), so scripts/check.ps1 stays green after a regenerate.
+    text = json.dumps(result, indent=4, ensure_ascii=False, sort_keys=True) + "\n"
+    summary = f"{len(result)} tables, {sum(len(t['columns']) for t in result.values())} columns"
+    if check:
+        if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
+            print(f"{OUT.relative_to(ROOT)} differs from spec/02: run python scripts/spec-columns.py", file=sys.stderr)
+            return 1
+        print(f"{summary}: {OUT.relative_to(ROOT)} matches spec/02")
+        return 0
     OUT.parent.mkdir(parents=True, exist_ok=True)
     # newline="\n": on Windows, text mode would write CRLF.
     with OUT.open("w", encoding="utf-8", newline="\n") as fh:
-        # indent=4 matches the repo formatter (vp fmt), so scripts/check.ps1 stays green after a regenerate.
-        json.dump(result, fh, indent=4, ensure_ascii=False, sort_keys=True)
-        fh.write("\n")
-    print(f"{len(result)} tables, {sum(len(t['columns']) for t in result.values())} columns -> {OUT.relative_to(ROOT)}")
+        fh.write(text)
+    print(f"{summary} -> {OUT.relative_to(ROOT)}")
     return 0
 
 
 if __name__ == "__main__":
-    sys.exit(main([int(a) for a in sys.argv[1:]] or [2, 3, 4, 5, 6, 7, 8, 9, 10]))
+    args = sys.argv[1:]
+    check = "--check" in args
+    numbers = [int(a) for a in args if a != "--check"]
+    sys.exit(main(numbers or list(range(2, 18)), check))

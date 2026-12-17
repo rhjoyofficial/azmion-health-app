@@ -1,0 +1,11 @@
+# Web module (M15)
+
+App versions for the "please update" screen (spec/02 section 16, FR-WEB-05, FR-WEB-08). WP-05 built the table and a plain model; the endpoint the apps call at start comes with its feature work package. Website pages, blog and legal pages live in `cms_entries` (M11 Admin); patient web booking uses the Booking and Calls tables.
+
+## What the database already refuses
+
+- `app_versions`: an app other than `patient_app` / `doctor_app`, a platform other than `android` / `ios`, a version that is not `x.y.z`, a minimum above the latest (compared as numbers: 1.9.0 < 1.10.0), a store link that is not https, and a second row for the same app and platform.
+
+## For the feature work packages
+
+- Two homes for one fact (plan-WP-05 R21): `app_versions.min_supported_version` drives the update screen; the setting `app.min_version` is read only by the 426 middleware. WP-15 reconciles them by CR.

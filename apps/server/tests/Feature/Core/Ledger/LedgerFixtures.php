@@ -58,6 +58,16 @@ final class LedgerFixtures
     }
 
     /**
+     * Runs only the kit's own commit checks (balanced lines and entries). For tests that post T2000 lines with no
+     * token lot behind them: the token book check (plan-WP-05 decision 6, R1) refuses those at COMMIT, and is
+     * proven on its own in tests/Feature/Schema/TokenBookTest.php.
+     */
+    public static function runLedgerChecksNow(): void
+    {
+        DB::statement('SET CONSTRAINTS journal_lines_balanced, journal_entries_balanced IMMEDIATE');
+    }
+
+    /**
      * A second connection to the same test database, outside the test transaction, that really commits.
      * The test must not touch the ledger tables on the default connection while using it, or the two
      * connections of this one process could wait on each other.

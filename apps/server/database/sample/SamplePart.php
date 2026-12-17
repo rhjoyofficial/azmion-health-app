@@ -1,0 +1,175 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Database\Sample;
+
+use App\Core\Database\Casts\Bytea;
+use App\Core\Ids\SystemActor;
+use App\Core\Sample\SampleData;
+use App\Core\Sample\SampleMode;
+use App\Core\Sample\SampleTally;
+use App\Core\Time\Clock;
+use Carbon\CarbonImmutable;
+use Closure;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
+
+/**
+ * Shared base of the WP-05 sample parts (plan-WP-05 decisions 25 to 27).
+ *
+ * - Production guard, layer (d): seed() and reset() check sample mode again (the runner checked it once).
+ * - Repeatable: ensure() inserts a row only when no row with its natural key exists, so a second seed adds nothing
+ *   and never rewrites an immutable row (tier terms, earn rules). Ids are left to uuidv7().
+ * - A reset removes only what the part seeded: rows with is_sample = true, or rows with its fixed keys.
+ */
+abstract class SamplePart implements SampleData
+{
+    public function __construct(
+        protected readonly SampleMode $mode,
+        protected readonly Clock $clock,
+    ) {}
+
+    final public function seed(SampleTally $tally): void
+    {
+        $this->mode->assertOn('Seeding sample data ('.class_basename(static::class).')');
+        $this->write($tally);
+    }
+
+    final public function reset(SampleTally $tally): void
+    {
+        $this->mode->assertOn('Removing sample data ('.class_basename(static::class).')');
+        $this->remove($tally);
+    }
+
+    abstract protected function write(SampleTally $tally): void;
+
+    abstract protected function remove(SampleTally $tally): void;
+
+    /**
+     * The id of the row with this natural key, inserted with $values when missing.
+     *
+     * @param  array<string, mixed>  $key
+     * @param  array<string, mixed>  $values
+     */
+    protected function ensure(SampleTally $tally, string $table, array $key, array $values = []): string
+    {
+        $id = DB::table($table)->where($key)->value('id');
+        if (is_string($id)) {
+            return $id;
+        }
+
+        $id = DB::table($table)->insertGetId([...$key, ...$values]);
+        $tally->add($table, 1);
+
+        return (string) $id;
+    }
+
+    /**
+     * Insert a row of a table without an id column (composite keys) when missing.
+     *
+     * @param  array<string, mixed>  $key
+     * @param  array<string, mixed>  $values
+     */
+    protected function ensureKeyed(SampleTally $tally, string $table, array $key, array $values = []): void
+    {
+        if (! DB::table($table)->where($key)->exists()) {
+            DB::table($table)->insert([...$key, ...$values]);
+            $tally->add($table, 1);
+        }
+    }
+
+    /** @param  Closure(Builder): Builder  $where */
+    protected function delete(SampleTally $tally, string $table, Closure $where): void
+    {
+        $removed = $where(DB::table($table))->delete();
+        if ($removed > 0) {
+            $tally->add($table, $removed);
+        }
+    }
+
+    /**
+     * An approved, bookable sample doctor with a verified BMDC credential expiring $credentialDays after $today.
+     *
+     * @param  list<string>  $specialities  slugs, the first is primary
+     */
+    protected function doctor(SampleTally $tally, string $userId, string $bmdc, string $name, string $sex, array $specialities, string $today, int $credentialDays): string
+    {
+        $now = $this->clock->now();
+        $doctorId = $this->ensure($tally, 'doctors', ['bmdc_number' => $bmdc], [
+            'user_id' => $userId, 'full_name' => $name, 'title' => 'Dr.', 'sex' => $sex, 'languages' => self::textArray(['bn', 'en']),
+            'bio_en' => 'Sample doctor for testing.', 'bio_bn' => 'পরীক্ষার জন্য নমুনা ডাক্তার।', 'status' => 'approved', 'is_bookable' => true,
+            'approved_at' => $now, 'approved_by' => SystemActor::ID, 'is_sample' => true,
+        ]);
+        foreach ($specialities as $index => $slug) {
+            $specialityId = DB::table('specialities')->where('slug', $slug)->value('id');
+            if (! is_string($specialityId)) {
+                throw new RuntimeException("Sample doctors need the speciality {$slug}: CatalogueSample must run first.");
+            }
+            $this->ensureKeyed($tally, 'doctor_specialities', ['doctor_id' => $doctorId, 'speciality_id' => $specialityId], ['is_primary' => $index === 0]);
+        }
+
+        $objectKey = "sample/credentials/{$bmdc}.pdf";
+        $fileId = $this->ensure($tally, 'files', ['bucket' => 'clinical-docs', 'object_key' => $objectKey], [
+            'mime' => 'application/pdf', 'size_bytes' => 1024, 'sha256' => Bytea::literal(hash('sha256', $objectKey, true)),
+            'encryption' => 'bucket',
+        ]);
+        $day = CarbonImmutable::parse($today);
+        $this->ensure($tally, 'doctor_credentials', ['doctor_id' => $doctorId, 'type' => 'bmdc_registration', 'replaces_id' => null], [
+            'number' => $bmdc, 'issued_on' => $day->subYears(5)->toDateString(), 'expires_on' => $day->addDays($credentialDays)->toDateString(),
+            'file_id' => $fileId, 'status' => 'verified', 'verified_by' => SystemActor::ID, 'verified_at' => $now,
+        ]);
+
+        return $doctorId;
+    }
+
+    /**
+     * Remove the doctor rows of these sample users: shifts they sit on, credentials and their files, specialities.
+     *
+     * @param  array<array-key, mixed>  $users
+     */
+    protected function removeDoctors(SampleTally $tally, array $users): void
+    {
+        $doctors = DB::table('doctors')->whereIn('user_id', $users)->where('is_sample', true)->pluck('id')->all();
+        $shifts = DB::table('duty_shift_members')->whereIn('doctor_id', $doctors)->distinct()->pluck('duty_shift_id')->all();
+        $files = DB::table('doctor_credentials')->whereIn('doctor_id', $doctors)->pluck('file_id')->all();
+
+        $this->delete($tally, 'duty_shift_members', fn (Builder $q) => $q->whereIn('doctor_id', $doctors));
+        $this->delete($tally, 'duty_shifts', fn (Builder $q) => $q->whereIn('id', $shifts)
+            ->whereNotExists(fn (Builder $m) => $m->from('duty_shift_members')->whereColumn('duty_shift_members.duty_shift_id', 'duty_shifts.id')));
+        $this->delete($tally, 'doctor_credentials', fn (Builder $q) => $q->whereIn('doctor_id', $doctors));
+        $this->delete($tally, 'files', fn (Builder $q) => $q->whereIn('id', $files));
+        $this->delete($tally, 'doctor_specialities', fn (Builder $q) => $q->whereIn('doctor_id', $doctors));
+        $this->delete($tally, 'doctors', fn (Builder $q) => $q->whereIn('id', $doctors));
+    }
+
+    /**
+     * A PostgreSQL text[] literal.
+     *
+     * @param  list<string>  $values
+     */
+    protected static function textArray(array $values): string
+    {
+        return '{'.implode(',', array_map(fn (string $v): string => '"'.str_replace(['\\', '"'], ['\\\\', '\\"'], $v).'"', $values)).'}';
+    }
+
+    /**
+     * A PostgreSQL uuid[] literal.
+     *
+     * @param  list<string>  $ids
+     */
+    protected static function uuidArray(array $ids): string
+    {
+        return '{'.implode(',', $ids).'}';
+    }
+
+    /** @return array<string, string> upazila name (English) => area id, from the reference areas (AreaSeeder) */
+    protected static function upazilas(): array
+    {
+        /** @var array<string, string> $ids */
+        $ids = DB::table('areas')->where('level', 'upazila')->orderBy('sort')->pluck('id', 'name_en')->all();
+
+        return $ids;
+    }
+}

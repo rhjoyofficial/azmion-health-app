@@ -60,6 +60,12 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Spec yardsticks match the spec text (spec/02 columns, spec/08 settings)
+        working-directory: .
+        run: |
+          python3 scripts/spec-columns.py --check
+          python3 scripts/spec-settings.py --check
+
       - name: Setup PHP 8.5
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
@@ -95,6 +101,9 @@ jobs:
 
       - name: PHP static analysis (Larastan)
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Production autoload has no sample data (plan-WP-05 R23)
+        run: sh scripts/no-dev-autoload.sh
 
       - name: Start Garage S3 for the file store tests
         working-directory: .
