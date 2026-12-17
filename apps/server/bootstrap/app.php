@@ -4,6 +4,7 @@ use App\Core\Http\ApiProblems;
 use App\Core\Http\Middleware\MarkHttpRequest;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SetApiLocale;
 use App\Http\Middleware\SetLocale;
 use App\Modules\Foundation\Http\Middleware\SetActiveRole;
 use Illuminate\Foundation\Application;
@@ -35,6 +36,11 @@ return Application::configure(basePath: dirname(__DIR__))
         // R18: forwarded headers only from the proxies in config('trustedproxy.proxies') (TRUSTED_PROXIES; empty = none,
         // fail closed), read by the framework's TrustProxies at each request. Only For, Proto and Host are believed.
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_HOST);
+
+        // Decision 42 (N6): an /api/v1 answer speaks the language of Accept-Language. Global, ahead of the framework's own
+        // middleware, so a 404 outside every route, a 413 or a 503 does too. It stays above the R23 line: a later
+        // prepend() runs earlier, so the mark below is still the first thing every request meets.
+        $middleware->prepend(SetApiLocale::class);
 
         // R23: marks every HTTP request, so SettingsService::asSystem() (console only) is refused inside one.
         $middleware->prepend(MarkHttpRequest::class);
