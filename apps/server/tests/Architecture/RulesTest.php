@@ -240,3 +240,38 @@ arch('the Foundation module never uses the Accounts module')
 arch('the Accounts module never uses Foundation jobs, listeners, policies or middleware')
     ->expect('App\\Modules\\Accounts')
     ->not->toUse(['App\\Modules\\Foundation\\Jobs', 'App\\Modules\\Foundation\\Listeners', 'App\\Modules\\Foundation\\Policies', 'App\\Modules\\Foundation\\Http\\Middleware']);
+
+/*
+ * Shared base of WP-08 and WP-09 (plan-WP-08 decision 3 and review R2, plan-WP-09 "Shared base" piece 1): the Core
+ * question "may this user act for this person" always says for what. A caregiver who was given only "pay" must not
+ * pass a booking Policy, so no code may ask without a scope, or with an empty or wildcard one. PHP itself refuses a
+ * call with two arguments only when it runs; this reads the source, so the test run refuses it first.
+ */
+
+test('the scope rule finds every planted scope-less "acting for" call, and only those', function (): void {
+    $fixture = dirname(__DIR__).'/Fixtures/Architecture/ScopelessActingFor.php';
+    $planted = [];
+    foreach (file($fixture) ?: [] as $index => $line) {
+        if (str_contains($line, '// BAD')) {
+            $planted[] = $index + 1;
+        }
+    }
+
+    $reported = array_map(
+        fn (string $hit): int => (int) (preg_match('/:(\d+) ->/', $hit, $match) === 1 ? $match[1] : 0),
+        SourceScan::actingForWithoutScope([$fixture]),
+    );
+
+    expect($planted)->toHaveCount(13)
+        ->and($reported)->toBe($planted);
+});
+
+test('nobody asks "acting for" without a scope: actingFor() and actsFor() always name one, never empty or a wildcard (R2)', function (): void {
+    $files = SourceScan::appFiles();
+
+    expect([
+        ...SourceScan::actingForWithoutScope($files),
+        // call_user_func([$policy, 'actingFor'], ...): the same question handed over by name.
+        ...SourceScan::literals($files, ['actingFor', 'actsFor']),
+    ])->toBe([]);
+});

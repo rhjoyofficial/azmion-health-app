@@ -445,6 +445,120 @@ final class SourceScan
     }
 
     /**
+     * Calls of the "acting for" question that do not say for what (shared base of WP-08 and WP-09, review R2):
+     * `->actingFor($user, $person)` or `->actsFor($user, $person)` with no third argument; a scope written as a
+     * literal that is empty, a wildcard or anything but a plain lower-case word (`''`, `'*'`, `'vault_*'`, null);
+     * a call that spreads its arguments or is taken as a callable (`->actingFor(...)`), because then the scope is
+     * not in the source. A scope given as a variable, a constant or an enum value is accepted here: BasePolicy
+     * refuses a bad one when it runs. Declarations (`function actsFor(`) are not calls.
+     *
+     * @param  list<string>  $files
+     * @return list<string> "path:line ->name() why" for each call found
+     */
+    public static function actingForWithoutScope(array $files): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token) || $token[0] !== T_STRING || ! in_array(strtolower($token[1]), ['actingfor', 'actsfor'], true)
+                    || ! in_array(self::previous($tokens, $i), [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON], true)) {
+                    continue;
+                }
+                $open = self::nextIndex($tokens, $i);
+                if ($open === null || $tokens[$open] !== '(') {
+                    continue;
+                }
+                $why = self::scopeProblem(self::callArguments($tokens, $open));
+                if ($why !== null) {
+                    $found[] = self::where($path, $token[2])." ->{$token[1]}() {$why}";
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The arguments of the call whose `(` is at $open, split at the top-level commas; whitespace and comments left out.
+     *
+     * @param  list<array{0:int,1:string,2:int}|string>  $tokens
+     * @return list<list<array{0:int,1:string,2:int}|string>>
+     */
+    private static function callArguments(array $tokens, int $open): array
+    {
+        $arguments = [];
+        $current = [];
+        $depth = 0;
+        for ($j = $open + 1, $n = count($tokens); $j < $n; $j++) {
+            $token = $tokens[$j];
+            if (is_array($token)) {
+                if (in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                    continue;
+                }
+                if (in_array($token[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true)) {
+                    $depth++;
+                }
+            } elseif (in_array($token, ['(', '[', '{'], true)) {
+                $depth++;
+            } elseif (in_array($token, [')', ']', '}'], true)) {
+                if ($depth === 0) {
+                    break;
+                }
+                $depth--;
+            } elseif ($token === ',' && $depth === 0) {
+                $arguments[] = $current;
+                $current = [];
+
+                continue;
+            }
+            $current[] = $token;
+        }
+        if ($current !== []) {
+            $arguments[] = $current;
+        }
+
+        return $arguments;
+    }
+
+    /**
+     * Why the scope of an "acting for" call is not usable, or null when it is (see actingForWithoutScope()).
+     *
+     * @param  list<list<array{0:int,1:string,2:int}|string>>  $arguments
+     */
+    private static function scopeProblem(array $arguments): ?string
+    {
+        $positional = [];
+        $named = [];
+        foreach ($arguments as $argument) {
+            $first = $argument[0];
+            if (is_array($first) && $first[0] === T_ELLIPSIS) {
+                return count($argument) === 1 ? 'is taken as a callable, so its scope is not in the source' : 'spreads its arguments, so its scope is not in the source';
+            }
+            if (is_array($first) && $first[0] === T_STRING && ($argument[1] ?? null) === ':') {
+                $named[strtolower($first[1])] = array_slice($argument, 2);
+
+                continue;
+            }
+            $positional[] = $argument;
+        }
+
+        $scope = $named['scope'] ?? $positional[2] ?? null;
+        if ($scope === null || $scope === []) {
+            return 'has no scope argument';
+        }
+        $only = count($scope) === 1 ? $scope[0] : null;
+        if (is_array($only) && $only[0] === T_STRING && in_array(strtolower($only[1]), ['null', 'true', 'false'], true)) {
+            return "has no scope ({$only[1]})";
+        }
+        if (is_array($only) && $only[0] === T_CONSTANT_ENCAPSED_STRING && preg_match('/^[a-z][a-z0-9_]*$/', substr($only[1], 1, -1)) !== 1) {
+            return "has an empty or wildcard scope ({$only[1]})";
+        }
+
+        return null;
+    }
+
+    /**
      * Float constants: M_PI, M_E and every other M_*, INF, NAN, PHP_FLOAT_*. Class constants (`self::INF`)
      * and declarations are not counted.
      *

@@ -70,7 +70,7 @@ it('changes the answer when a module binds a real resolver', function (string $c
 })->with([
     'acting for' => [ActingForResolver::class, new class implements ActingForResolver
     {
-        public function actsFor(User $user, string $personId): bool
+        public function actsFor(User $user, string $personId, string $scope): bool
         {
             return true;
         }
@@ -119,6 +119,80 @@ it('passes the user, the person, the scope and the item to the resolver', functi
 
     expect($spy->calls)->toBe([[$stranger->id, $note->person_id, 'vault_item', $note->id]]);
 });
+
+/** A resolver that says yes to everything and notes what it was asked. */
+function kitActingForSpy(): ActingForResolver
+{
+    return new class implements ActingForResolver
+    {
+        /** @var list<array{string, string, string}> */
+        public array $calls = [];
+
+        public function actsFor(User $user, string $personId, string $scope): bool
+        {
+            $this->calls[] = [$user->id, $personId, $scope];
+
+            return true;
+        }
+    };
+}
+
+it('asks "acting for" with the scope the policy names (shared base, R2)', function (): void {
+    $spy = kitActingForSpy();
+    app()->instance(ActingForResolver::class, $spy);
+    $stranger = kitUser();
+    $note = kitNoteOf(kitUser());
+
+    expect(Gate::forUser($stranger)->allows('view', $note))->toBeTrue()
+        ->and($spy->calls)->toBe([[$stranger->id, $note->person_id, 'vault_all']]);
+});
+
+it('has no default scope: the contract and the helper both require one', function (): void {
+    $contract = (new ReflectionMethod(ActingForResolver::class, 'actsFor'))->getParameters();
+    $helper = (new ReflectionMethod(BasePolicy::class, 'actingFor'))->getParameters();
+
+    foreach ([$contract, $helper] as $parameters) {
+        expect(array_map(fn (ReflectionParameter $parameter): string => $parameter->getName(), $parameters))->toBe(['user', 'personId', 'scope'])
+            ->and((string) $parameters[2]->getType())->toBe('string')
+            ->and($parameters[2]->isOptional())->toBeFalse();
+    }
+});
+
+it('answers no, without asking the resolver, for a scope that is empty, a wildcard or not a plain word', function (string $scope): void {
+    $spy = kitActingForSpy();
+    app()->instance(ActingForResolver::class, $spy);
+    $policy = new class extends BasePolicy
+    {
+        public function ask(User $user, string $personId, string $scope): bool
+        {
+            return $this->actingFor($user, $personId, $scope);
+        }
+    };
+
+    expect($policy->ask(kitUser(), (string) Str::uuid7(), $scope))->toBeFalse()
+        ->and($spy->calls)->toBe([]);
+})->with(['empty' => '', 'blank' => ' ', 'wildcard' => '*', 'half a wildcard' => 'vault_*', 'sql wildcard' => '%', 'upper case' => 'Bookings', 'a list' => 'bookings,payments', 'padded' => ' bookings']);
+
+it('passes a plain scope word on to the resolver', function (string $scope): void {
+    $spy = kitActingForSpy();
+    app()->instance(ActingForResolver::class, $spy);
+    $policy = new class extends BasePolicy
+    {
+        public function ask(User $user, string $personId, string $scope): bool
+        {
+            return $this->actingFor($user, $personId, $scope);
+        }
+    };
+    $user = kitUser();
+    $person = (string) Str::uuid7();
+
+    expect($policy->ask($user, $person, $scope))->toBeTrue()
+        ->and($spy->calls)->toBe([[$user->id, $person, $scope]]);
+})->with(['profile', 'bookings', 'consult_on_behalf', 'vault_all', 'act_for', 'manage', 'removed_record']);
+
+it('keeps the deny-all default deaf to every scope', function (string $scope): void {
+    expect((new NobodyActsFor)->actsFor(kitUser(), (string) Str::uuid7(), $scope))->toBeFalse();
+})->with(['bookings', 'manage', 'act_for', '']);
 
 it('denies an ability the policy does not define, even to the owner', function (): void {
     $owner = kitUser();
