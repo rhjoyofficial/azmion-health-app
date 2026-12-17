@@ -527,7 +527,7 @@ paths:
         post:
             operationId: confirmPhoneChange
             summary: Both codes; switches the number and signs every other device out.
-            description: 'Problems: code_invalid (422), ticket_invalid (422), number_taken (409, only after the new code is right).'
+            description: 'The two codes are checked together and spent only when both are right. Problems: code_invalid (422; `errors.old_code` / `errors.new_code` name the wrong one, `tries_left` is the fewest left; the right code stays good), phone_change_expired (422; a code expired or ran out of tries, the move is closed, start again), ticket_invalid (422), number_taken (409, only after both codes are right; the move is closed).'
             tags: [Me]
             security: [{ bearer: [] }]
             parameters:

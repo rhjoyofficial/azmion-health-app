@@ -12,13 +12,15 @@ use App\Modules\Accounts\Http\Requests\PhoneMoveRequest;
 use App\Modules\Foundation\Http\Controllers\Web\SecurityController;
 use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\CodeProblem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
 /**
  * The phone move on the security pages (decision 38). The ticket lives in the encrypted session (the limiters'
- * ticket key); the page sees only the masked numbers and the request id, and posts the two codes.
+ * ticket key); the page sees only the masked numbers and the request id, and posts the two codes. The two code
+ * boxes stay open only while the move can still finish (B-N10).
  */
 final class PhoneMoveController
 {
@@ -42,8 +44,18 @@ final class PhoneMoveController
             throw CodeProblem::ticketInvalid();
         }
         $device = $request->session()->get(SignInFlow::SESSION_DEVICE);
-        $confirm->handle(self::user($request), $at, $ticket, $change, (string) $request->input('old_code'), (string) $request->input('new_code'),
-            is_string($device) ? $device : null);
+        try {
+            $confirm->handle(self::user($request), $at, $ticket, $change, (string) $request->input('old_code'), (string) $request->input('new_code'),
+                is_string($device) ? $device : null);
+        } catch (CodeProblem|AuthProblem $refused) {
+            // B-N10: a wrong code keeps the two boxes open (code_invalid). Any other refusal means this move can never
+            // finish (a dead code or ticket, a taken number): it is closed and the page shows the start form again.
+            if (! ($refused instanceof CodeProblem && $refused->problemCode === 'code_invalid')) {
+                $confirm->close(self::user($request), $at, $ticket, $change, 'the move could not be finished');
+                $request->session()->forget([RateLimits::SESSION_TICKET, SecurityController::PHONE_CHANGE]);
+            }
+            throw $refused;
+        }
         $request->session()->forget([RateLimits::SESSION_TICKET, SecurityController::PHONE_CHANGE]);
 
         return back(303);
