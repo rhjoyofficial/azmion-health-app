@@ -5,23 +5,32 @@ declare(strict_types=1);
 namespace App\Core\Files;
 
 /**
- * Reads the start of a JPEG the way libjpeg will, and refuses anything two readers could read two ways
- * (security review of the shared base, finding 1).
+ * Walks a JPEG from its start marker to its end marker the way libjpeg will, and refuses anything two readers
+ * could read two ways or that costs the decoder more than a picture should (security review of the shared base).
  *
- * Why: PHP's getimagesize and libjpeg (inside GD) do not walk a JPEG alike. A marker with no length (TEM, RSTn)
- * is skipped by libjpeg, while PHP takes the next two bytes for a length and jumps. A file built on that showed
- * PHP 64 x 64 and made GD allocate 6000 x 6000. So the size that is checked must be the size libjpeg will use:
+ * Two readers, two sizes. PHP's getimagesize and libjpeg (inside GD) do not walk a JPEG alike. A marker with no
+ * length (TEM, RSTn) is skipped by libjpeg, while PHP takes the next two bytes for a length and jumps. A file built
+ * on that showed PHP 64 x 64 and made GD allocate 6000 x 6000. So the size that is checked must be the size libjpeg
+ * will use:
  * - every segment starts exactly where the one before ended (no gap, no fill byte);
- * - before the scan only what a photo needs: APP0 to APP15, COM, DQT, DHT, DRI and ONE frame header
+ * - before the first scan only what a photo needs: APP0 to APP15, COM, DQT, DHT, DRI and ONE frame header
  *   (SOF0 baseline, SOF1 extended, SOF2 progressive); anything else is refused: TEM, RSTn, a second SOI, EOI,
  *   DNL, DHP, EXP, arithmetic and lossless frames, reserved markers;
- * - the frame header is 8 bit, has a width and a height, 1, 3 or 4 components with sampling factors 1 to 4;
- * - the first scan header follows the frame and names 1 to "all" components.
- * From there on libjpeg cannot change the size: a second frame header after the first scan is its own error.
+ * - the frame header is 8 bit, has a width and a height, 1, 3 or 4 components with sampling factors 1 to 4.
  *
- * The frame also tells what libjpeg will hold in its own memory, outside PHP's memory_limit (finding 2): for a
+ * Memory outside PHP's limit. The frame and the first scan tell what libjpeg will hold in its own memory: for a
  * progressive JPEG, or one whose first scan does not carry every component, the DCT coefficients of the whole
  * picture, 2 bytes a sample (6 bytes a pixel without chroma subsampling, 3 with the usual 4:2:0).
+ *
+ * Time. A progressive JPEG is sent as scans, and libjpeg goes over the whole picture for each one (measured:
+ * 0.85 ms of CPU for each scan and megapixel; a scan can be 12 bytes). A real encoder writes about 10; a 2 MB file
+ * can carry 65000. So the walk does not stop at the first scan:
+ * - scan data is skipped correctly (FF 00 is a data byte, FF D0 to FF D7 are restart markers, any other FF xx is
+ *   the next marker) and scans are counted: at most ImageReencoder::MAX_JPEG_SCANS for a multi-scan JPEG, exactly
+ *   one for a JPEG whose first scan carries every component (libjpeg takes no second one there either);
+ * - between two scans only DHT, DQT, DRI, COM, APP0 to APP15, the next scan header or the end marker;
+ * - the file must reach its end marker (EOI): a JPEG cut short is refused, where GD would paint the rest grey;
+ * - the decoder is given the bytes up to and including EOI, nothing that follows.
  *
  * @internal used only by ImageReencoder
  */
@@ -29,13 +38,18 @@ final class JpegStructure
 {
     private const int SOS = 0xDA;
 
+    private const int EOI = 0xD9;
+
     /** Baseline, extended sequential, progressive: the Huffman-coded frames libjpeg decodes. */
     private const array FRAMES = [0xC0, 0xC1, 0xC2];
 
     private const int PROGRESSIVE = 0xC2;
 
-    /** DQT, DHT, DRI, COM: the other segments allowed before the scan (APP0 to APP15 are a range). */
+    /** DQT, DHT, DRI, COM: the other segments allowed before and between scans (APP0 to APP15 are a range). */
     private const array TABLES = [0xDB, 0xC4, 0xDD, 0xFE];
+
+    /** In scan data: FF 00 is a stuffed data byte, FF D0 to FF D7 restart markers. Any other FF xx ends the data. */
+    private const string NEXT_MARKER = '/\xFF[^\x00\xD0-\xD7]/';
 
     /** @throws FileRefused reason `image_unreadable` */
     public static function read(string $jpeg): ImageShape
@@ -46,9 +60,21 @@ final class JpegStructure
         }
 
         $frame = null;
+        $multiScan = false;
+        $scans = 0;
         $at = 2;
-        while ($at + 4 <= $size && $jpeg[$at] === "\xFF") {
+        while ($at + 2 <= $size && $jpeg[$at] === "\xFF") {
             $marker = ord($jpeg[$at + 1]);
+            if ($marker === self::EOI) {
+                if ($frame === null || $scans === 0) {
+                    break;
+                }
+
+                return self::shape(substr($jpeg, 0, $at + 2), $frame, $multiScan);
+            }
+            if ($at + 4 > $size) {
+                break;
+            }
             $length = (ord($jpeg[$at + 2]) << 8) | ord($jpeg[$at + 3]);
             if ($length < 2 || $at + 2 + $length > $size) {
                 break;
@@ -59,10 +85,25 @@ final class JpegStructure
                 if ($frame === null) {
                     break;
                 }
+                $inScan = self::componentsInScan($payload, count($frame['sampling']));
+                if ($scans === 0) {
+                    // libjpeg decides this at the first scan, the same way: has_multiple_scans.
+                    $multiScan = $frame['progressive'] || $inScan < count($frame['sampling']);
+                }
+                $scans++;
+                if ($scans > ($multiScan ? ImageReencoder::MAX_JPEG_SCANS : 1)) {
+                    break;
+                }
+                // Over the scan's data, to the marker after it.
+                if (preg_match(self::NEXT_MARKER, $jpeg, $next, PREG_OFFSET_CAPTURE, $at + 2 + $length) !== 1) {
+                    break;
+                }
+                $at = $next[0][1];
 
-                return self::shape($jpeg, $frame, $payload);
+                continue;
             }
             if (in_array($marker, self::FRAMES, true)) {
+                // One frame header, and before the first scan (a scan needs it, so a later one is a second one).
                 if ($frame !== null) {
                     break;
                 }
@@ -108,24 +149,29 @@ final class JpegStructure
     }
 
     /**
-     * @param  array{progressive: bool, width: int<1, max>, height: int<1, max>, sampling: non-empty-list<array{0: int<1, 4>, 1: int<1, 4>}>}  $frame
-     * @param  string  $scan  the payload of the first scan header: component count, 2 bytes a component, 3 more
+     * A scan header: component count, 2 bytes a component, then 3 more. Gives the count: 1 to all of the frame's.
      */
-    private static function shape(string $jpeg, array $frame, string $scan): ImageShape
+    private static function componentsInScan(string $payload, int $components): int
     {
-        $components = count($frame['sampling']);
-        $inScan = $scan === '' ? 0 : ord($scan[0]);
-        if ($inScan < 1 || $inScan > $components || strlen($scan) !== 4 + 2 * $inScan) {
+        $inScan = $payload === '' ? 0 : ord($payload[0]);
+        if ($inScan < 1 || $inScan > $components || strlen($payload) !== 4 + 2 * $inScan) {
             throw FileRefused::imageUnreadable();
         }
-        // libjpeg decides this at the first scan, the same way: has_multiple_scans.
-        $multiScan = $frame['progressive'] || $inScan < $components;
 
+        return $inScan;
+    }
+
+    /**
+     * @param  string  $decodable  the file up to and including its end marker
+     * @param  array{progressive: bool, width: int<1, max>, height: int<1, max>, sampling: non-empty-list<array{0: int<1, 4>, 1: int<1, 4>}>}  $frame
+     */
+    private static function shape(string $decodable, array $frame, bool $multiScan): ImageShape
+    {
         return new ImageShape(
             $frame['width'],
             $frame['height'],
-            $jpeg,
-            $components,
+            $decodable,
+            count($frame['sampling']),
             $multiScan,
             $multiScan ? self::coefficientBytes($frame['width'], $frame['height'], $frame['sampling']) : 0,
         );

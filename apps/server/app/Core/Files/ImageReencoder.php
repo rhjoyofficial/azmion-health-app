@@ -24,7 +24,7 @@ use Throwable;
  * 3. Width and height are checked against the caller's limits, the pixel ceilings, the working budget and the
  *    memory left. A file that declares 30000 x 30000 is refused here, before a pixel is allocated. GD would
  *    otherwise ask for 4 bytes a pixel and the request would die.
- * 4. Only then GD decodes, and a PNG reaches it with only the chunks a picture needs. The picture is drawn on a
+ * 4. Only then GD decodes: a JPEG up to its end marker, a PNG with only the chunks a picture needs. The picture is drawn on a
  *    new canvas (scaled down to the cap when the caller allows it), turned upright from the EXIF orientation (GD
  *    ignores it, so a portrait phone photo would lie on its side), and written again. The new file is then cut
  *    down to the parts a picture needs: no EXIF, GPS, text chunk, comment, colour profile or byte after the image
@@ -69,6 +69,15 @@ final class ImageReencoder
      */
     public const int MAX_WORKING_BYTES = 256 * 1024 * 1024;
 
+    /**
+     * The most scans a progressive (multi-scan) JPEG may have. libjpeg goes over the whole picture once for every
+     * scan (measured: 0.85 ms of CPU for each scan and megapixel), and a scan can be 12 bytes, so a small file
+     * with thousands of scans costs minutes. Real encoders write 10 (libjpeg's standard script, which GD and most
+     * cameras' software use) to about 14 (optimised scripts): 32 leaves room and keeps the worst case, 32 scans of
+     * MAX_MULTISCAN_PIXELS, at about half a second. A JPEG whose first scan carries every component has one scan.
+     */
+    public const int MAX_JPEG_SCANS = 32;
+
     private const int JPEG_QUALITY = 85;
 
     /** The PNG signature is 8 bytes, the JPEG one 3. */
@@ -102,8 +111,8 @@ final class ImageReencoder
         if ($shape->components === 4) {
             throw FileRefused::type('image/jpeg with four colour components (CMYK)', $limits->types);
         }
-        // PHP's own header read must say the same size, or two readers see two pictures.
-        [$width, $height] = $this->headerSize($bytes, $type);
+        // PHP's own header read, of the very bytes the decoder will get, must say the same size.
+        [$width, $height] = $this->headerSize($shape->decodable, $type);
         if ($width !== $shape->width || $height !== $shape->height) {
             throw FileRefused::imageUnreadable();
         }
@@ -122,7 +131,7 @@ final class ImageReencoder
         }
 
         // Read before the pixels are copied: the orientation lives in the metadata that is about to go.
-        $orientation = $type === 'image/jpeg' ? $this->orientation($bytes) : 1;
+        $orientation = $type === 'image/jpeg' ? $this->orientation($shape->decodable) : 1;
 
         $source = $this->decode($shape->decodable);
         // Whatever was read above, the decoder has the last word: its picture must have the size that was checked.
