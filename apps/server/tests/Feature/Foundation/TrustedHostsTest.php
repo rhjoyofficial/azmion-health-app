@@ -8,7 +8,7 @@ use Tests\Support\FlowsFixtures;
 
 // Verifier round 2, N2, the wider host question (plan-WP-07 B-N2H, decided by the fix lead for the owner to overrule).
 // Outside a developer PC and the tests the server answers only for its own names: the host of APP_URL and the hosts
-// listed in TRUSTED_HOSTS. Any other Host header is refused (404) wherever the request's address is read, so no
+// listed in TRUSTED_HOSTS. Any other Host header is refused (400, the framework's answer) wherever the request's address is read, so no
 // redirect, page address or link is ever built from a name the caller chose. The framework's TrustHosts middleware
 // does the work (it is off in `local` and in the tests by its own rule); this file switches the environment to
 // production to see it act.
@@ -79,11 +79,11 @@ it('in production a page asked for under an unknown host is refused, and the kno
 })->with([
     'the host of APP_URL' => ['dorodi.example', 200],
     'a listed host' => ['api.dorodi.example', 200],
-    'an unknown host' => ['evil.example', 404],
-    'a subdomain that is not listed' => ['www.dorodi.example', 404],
-    'a look-alike ending' => ['dorodi.example.evil.example', 404],
-    'a look-alike start' => ['evildorodi.example', 404],
-    'an IP address' => ['203.0.113.7', 404],
+    'an unknown host' => ['evil.example', 400],
+    'a subdomain that is not listed' => ['www.dorodi.example', 400],
+    'a look-alike ending' => ['dorodi.example.evil.example', 400],
+    'a look-alike start' => ['evildorodi.example', 400],
+    'an IP address' => ['203.0.113.7', 400],
 ]);
 
 it('in production an unknown host never reaches a redirect', function (): void {
@@ -91,7 +91,7 @@ it('in production an unknown host never reaches a redirect', function (): void {
 
     $answer = $this->get('https://evil.example/app');
 
-    expect($answer->status())->toBe(404)
+    expect($answer->status())->toBe(400)
         ->and((string) $answer->headers->get('Location'))->not->toContain('evil.example');
 });
 
