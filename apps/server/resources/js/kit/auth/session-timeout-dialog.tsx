@@ -11,6 +11,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Dialog } from '@/kit/feedback/dialog';
 import { useI18n } from '@/kit/i18n/i18n';
+import { adminNav } from '@/kit/navigation/admin-nav';
 import type { NavNode } from '@/kit/navigation/nav-tree';
 import {
     AdminLayout,
@@ -122,8 +123,9 @@ export function SessionTimeoutDialog({
     );
 }
 
-// The two-item menus of the WP-07 work pages. The real menus come with their WPs (WP-08 patient,
-// WP-09 admin, WP-19 console); these paths are the WP-07 route table's own.
+// The menus of the work pages. Admin: the registry `kit/navigation/admin-nav.ts` (shared base of
+// WP-08 and WP-09), where each work package adds its pages. Patient and console: the two-item
+// menus of WP-07 until their own WPs bring the real ones (WP-08 patient, WP-19 console).
 const menus: Record<AuthSurface, NavNode[]> = {
     patient_web: [
         {
@@ -153,20 +155,7 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/settings/security',
         },
     ],
-    admin: [
-        {
-            key: 'home',
-            labelKey: 'nav.admin.home',
-            icon: House,
-            href: '/admin',
-        },
-        {
-            key: 'security',
-            labelKey: 'auth.security.title',
-            icon: ShieldCheck,
-            href: '/admin/settings/security',
-        },
-    ],
+    admin: adminNav,
 };
 
 type SharedSignedIn = {

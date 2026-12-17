@@ -169,7 +169,7 @@ export default function NavigationSection() {
                     <WorkTopBar
                         withMenuButton={false}
                         titleTag="p"
-                        title={t('nav.admin.applications')}
+                        title={t('admin_nav.applications')}
                         search={
                             <TopBarSearch
                                 name="q-admin"

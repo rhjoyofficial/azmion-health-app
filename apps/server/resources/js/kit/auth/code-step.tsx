@@ -293,7 +293,14 @@ export function AuthFrame({
                         photo && 'lg:max-w-none lg:px-10',
                     )}
                 >
-                    <BrandLogo size="sm" />
+                    {/* AD-01: from 1024 px the dark photo panel carries the logo, so the top bar
+                        does not repeat it (the language switch stays). */}
+                    <BrandLogo
+                        size="sm"
+                        className={cn(
+                            photo && surface === 'admin' && 'lg:hidden',
+                        )}
+                    />
                     <span className="text-caption-regular text-text-secondary">
                         {t(areaKey[surface])}
                     </span>

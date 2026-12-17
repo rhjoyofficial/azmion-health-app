@@ -13,6 +13,11 @@ export type NavNode = {
     href?: string;
     /** Shown only when `auth.permissions` holds this name (AD-03 role filter). */
     permission?: string;
+    /**
+     * Shown only when `auth.permissions` holds ANY ONE of these names (the admin registry,
+     * `admin-nav.ts`). An empty list shows to nobody: no key never means everyone.
+     */
+    permissions?: readonly string[];
     /** A small number pill (waiting items). */
     count?: number;
     children?: NavNode[];
@@ -25,6 +30,13 @@ export function visibleNodes(
 ): NavNode[] {
     return nodes.flatMap((node) => {
         if (node.permission && !permissions.includes(node.permission)) {
+            return [];
+        }
+
+        if (
+            node.permissions &&
+            !node.permissions.some((name) => permissions.includes(name))
+        ) {
             return [];
         }
 

@@ -8,6 +8,7 @@
     "common.badge.sample": "Sample",
     "common.errors.error_prefix": "Error:",
     "common.errors.list_invalid": "This list cannot be searched or sorted that way. Clear the filters and try again.",
+    "common.errors.stale_write": "Someone else changed this. Reload and try again.",
     "common.errors.summary_title.one": "There is {count} problem on this page",
     "common.errors.summary_title.other": "There are {count} problems on this page",
     "common.field.counter": "{count} of {max} characters",

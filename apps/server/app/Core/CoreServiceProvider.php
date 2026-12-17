@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Core\Areas\AreaTree;
+use App\Core\Areas\PlainAreaTree;
 use App\Core\Audit\AuditContext;
 use App\Core\Audit\VerifyAuditSeals;
 use App\Core\Auth\Contracts\AccountDisplayName;
@@ -15,13 +17,13 @@ use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Auth\Defaults\ClosedSignInGates;
-use App\Core\Auth\Defaults\MaskedPhoneName;
 use App\Core\Auth\Defaults\NeverFresh;
 use App\Core\Auth\Defaults\NobodyActsFor;
 use App\Core\Auth\Defaults\NoConsultAccess;
 use App\Core\Auth\Defaults\NoEmergencyAccess;
 use App\Core\Auth\Defaults\NoPermissions;
 use App\Core\Auth\Defaults\NoShares;
+use App\Core\Auth\KindRoutedDisplayName;
 use App\Core\Database\PartitionsCommand;
 use App\Core\Files\FileStore;
 use App\Core\Notify\ChannelRegistry;
@@ -58,6 +60,7 @@ use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
+use App\Core\Ui\Contracts\AuditActorLabels;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -114,8 +117,15 @@ final class CoreServiceProvider extends ServiceProvider
         // real ones. Scoped where the real answer depends on the request (step-up freshness, the signed-in user).
         $this->app->bindIf(StepUpGate::class, NeverFresh::class);
         $this->app->singletonIf(PermissionLookup::class, NoPermissions::class);
-        $this->app->singletonIf(AccountDisplayName::class, MaskedPhoneName::class);
+        // Display names (shared base of WP-08 and WP-09, R9): ONE class behind both contracts, bound here and
+        // nowhere else. A module adds its account kind with $this->app->tag([...], DisplayNamesForKind::TAG);
+        // it never binds either contract. Fallbacks: the masked phone (pages), the short id (trails).
+        $this->app->singleton(KindRoutedDisplayName::class);
+        $this->app->bind(AccountDisplayName::class, KindRoutedDisplayName::class);
+        $this->app->bind(AuditActorLabels::class, KindRoutedDisplayName::class);
         $this->app->singletonIf(SignInGates::class, ClosedSignInGates::class);
+        // The areas reader: straight from the table until WP-09 binds its cached reader in front.
+        $this->app->singletonIf(AreaTree::class, PlainAreaTree::class);
 
         // SMS (plan-WP-07 decision 8, K6): no gateway in this build; the log-only sender is bound by Foundation on a
         // developer PC with sample mode on, so everywhere else a code request answers 503 and nothing is stored.

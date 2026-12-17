@@ -14,7 +14,7 @@ final class KitNotePolicy extends BasePolicy
     public function view(User $user, KitNote $note): bool|Response
     {
         if ($note->owner_id === $user->id
-            || $this->actingFor($user, $note->person_id)
+            || $this->actingFor($user, $note->person_id, 'vault_all')
             || $this->hasConsultWith($user, $note->person_id)
             || $this->hasShare($user, $note->person_id, 'vault_item', $note->id)
             || $this->isEmergencyAccess($user, $note->person_id)) {
