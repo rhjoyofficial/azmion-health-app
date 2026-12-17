@@ -2,6 +2,7 @@
 
 use App\Core\Http\ApiProblems;
 use App\Core\Http\Middleware\MarkHttpRequest;
+use App\Core\Http\TrustedHosts;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetApiLocale;
@@ -36,6 +37,12 @@ return Application::configure(basePath: dirname(__DIR__))
         // R18: forwarded headers only from the proxies in config('trustedproxy.proxies') (TRUSTED_PROXIES; empty = none,
         // fail closed), read by the framework's TrustProxies at each request. Only For, Proto and Host are believed.
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_HOST);
+
+        // B-N2H: outside a developer PC and the tests the server answers only for the host of APP_URL and the hosts of
+        // TRUSTED_HOSTS, each as an exact name (no subdomains). Any other Host header is refused (404) wherever the
+        // address of the call is read, so no redirect, page address or link is built from a name the caller chose.
+        // Read at each request (a closure), so the config cache and the tests see the current values.
+        $middleware->trustHosts(at: fn (): array => TrustedHosts::patterns(), subdomains: false);
 
         // Decision 42 (N6): an /api/v1 answer speaks the language of Accept-Language. Global, ahead of the framework's own
         // middleware, so a 404 outside every route, a 413 or a 503 does too. It stays above the R23 line: a later
