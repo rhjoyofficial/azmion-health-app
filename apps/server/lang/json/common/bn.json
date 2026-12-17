@@ -8,6 +8,7 @@
     "common.badge.sample": "নমুনা",
     "common.errors.error_prefix": "ভুল:",
     "common.errors.list_invalid": "তালিকার এই খোঁজ বা সাজানো চলবে না। ফিল্টার মুছে আবার চেষ্টা করুন।",
+    "common.errors.stale_write": "অন্য কেউ এটি পরিবর্তন করেছেন। আবার লোড করে চেষ্টা করুন।",
     "common.errors.summary_title.one": "এই পাতায় {count}টি সমস্যা আছে",
     "common.errors.summary_title.other": "এই পাতায় {count}টি সমস্যা আছে",
     "common.field.counter": "{max} অক্ষরের মধ্যে {count}",

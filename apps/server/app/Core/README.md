@@ -117,6 +117,50 @@ Rules for callers:
 - WP-09 puts its cache in front (`Admin\Support\CachedAreaTree`, wrapping `PlainAreaTree`) by binding `AreaTree` in its own provider, and changes the one line of `AreaTreeTest` that names the bound class. The contract does not change.
 - Tests: `tests/Feature/Core/Areas/AreaTreeTest.php` (12).
 
+### 6. `ETag` and the one `stale_write` answer (plan-WP-09 decision 53, plan-WP-08 decision 8; spec/05 1.7)
+
+Two people open the same record and both save. The second save must be refused, not written over the first.
+
+`App\Core\Http\ETag` (final, static):
+
+- `ETag::of(string $table, string $id, ?string $connection = null, string $key = 'id'): ?string`: the version of the row now, for showing a record. Null when there is no such row or the id is not a UUID.
+- `ETag::forModel(Model $model): string`: the same for a saved model, read from the database (never from the model's own `updated_at`). `LogicException` for an unsaved model, `ModelNotFoundException` when the row is gone.
+- `ETag::check(string $table, string $id, ?string $sent, ?string $connection = null, string $key = 'id'): string`: locks the row and throws `StaleWrite` when `$sent` is not the row's version (null, empty, old, `*`, a list, not a version, or the row is gone). Returns the row's version.
+- `ETag::touch(string $table, string $id, ?string $connection = null, string $key = 'id'): string`: gives the row its new version after the writes and returns it. `updated_at` becomes the `Clock`'s time with microseconds, and at least one microsecond later than it was (`greatest(now, updated_at + 1 microsecond)`), so two saves in one microsecond, a frozen clock or a clock set back still move the version.
+- `ETag::ofSet(string $name, array $ids): string`: the version of a set that is not one row (a person's live sharing grants, a staff user's roles): the same for the same ids in any order, different as soon as an id comes or goes; the name is part of it.
+- `ETag::matches(?string $sent, string $current): bool`: for `ofSet` and other versions compared in PHP. A client may send the version as it got it (`W/"..."`), as `"..."` or bare; nothing else matches.
+- `ETag::sent(Request $request): ?string`: the `If-Match` header, else the `version` field; null when there is none.
+
+What a row version is: `W/"<first 32 hex of sha256("<table>:<key value>:<updated_at as microseconds since 1970>")>"`, a weak validator. It is made and compared in SQL, so `updated_at` never passes through Carbon and the query builder (they drop the microseconds; the value would either never match or let two saves of one second both pass). The table must have `updated_at timestamptz(6)` and a UUID key (`key:` names the column when it is not `id`, for example `staff_profiles.user_id`). Table and key names come from code and must be plain lower-case words; anything else throws `InvalidArgumentException`.
+
+The save, the same in every Action:
+
+```php
+DB::transaction(function () use ($id, $sent): string {
+    ETag::check('areas', $id, $sent);   // 1. lock the row, refuse a stale version
+    // 2. the writes
+    return ETag::touch('areas', $id);   // 3. the new version, for the answer
+}, 2);                                  // two attempts
+```
+
+- `check()` and `touch()` throw `LogicException` outside a transaction: the lock would be gone before the write.
+- `check()` locks with a no-op UPDATE (`SET updated_at = updated_at`) and compares in that same statement. The second of two saves waits for the first and then sees its version. At REPEATABLE READ the waiter gets a serialization failure (40001) instead; the second attempt of `DB::transaction` runs again, sees the new version and is refused as stale. Inside an outer transaction (a savepoint) that retry does not happen, so the two attempts go on the outermost transaction.
+- Comparing before the lock (`ETag::of()` and `matches()` and then writing) lets both saves through. `StaleWriteRaceTest` keeps that as a counter-proof.
+- A set version: lock the row the set hangs on first (a no-op UPDATE of the person or the user), then compute `ofSet()`, then `matches()`, then throw `new StaleWrite` yourself.
+- A missing version: `sent()` gives null and `check()` refuses null as stale. An API route that must answer 428 `precondition_required` for a missing `If-Match` (plan-WP-08 decision 8) checks for null itself before `check()`; the base has no 428.
+
+`App\Core\Http\StaleWrite` (final exception, `ShouldntReport`): the ONE answer to every stale save.
+
+- `StaleWrite::CODE = 'stale_write'`; `StaleWrite::WORDS = 'common.errors.stale_write'` ("Someone else changed this. Reload and try again." / "অন্য কেউ এটি পরিবর্তন করেছেন। আবার লোড করে চেষ্টা করুন।", in `lang/json/common`).
+- `new StaleWrite` (no arguments), thrown by `ETag::check()` and by any place that compares another form of version (a settings version number, a CMS `based_on_version`, a set hash). Laravel calls `render(Request $request): JsonResponse`.
+- `StaleWrite::response(Request $request): JsonResponse`: the same answer for a place that has its own exception class.
+- The answer is an RFC 9457 problem (`ProblemDetails`), `code: stale_write`, title and detail in the language of the request:
+    - 412 when the request sent `If-Match` (an API client);
+    - 409 otherwise (the version came as a form field);
+    - an Inertia form: 409 with the header `X-Inertia-Redirect: <the page the form is on>`. The Inertia client then visits that page again, so the person sees the fresh values, with the words in `errors.stale_write` and as an error toast (`flash.toast`), once. The page comes from the Referer and only when it is a page of this site; otherwise the answer is the plain 409 with no redirect and nothing flashed.
+
+Tests: `tests/Unit/Core/Http/ETagTest.php` (10), `tests/Feature/Core/Http/ETagTest.php` (24), `tests/Feature/Core/Http/StaleWriteTest.php` (11), `tests/Feature/Schema/Concurrency/StaleWriteRaceTest.php` (5: two forked processes on their own connections saving the same row at READ COMMITTED and at REPEATABLE READ, exactly one passes; a stale page against a fresh one; the counter-proof).
+
 ## FKs added later (the WP that creates the target table adds them)
 
 Done in WP-03 (migration 2026_12_12_000500): `files.owner_person_id` and `access_logs.person_id` -> persons RESTRICT; `access_logs.emergency_access_id` -> emergency_accesses; `notification_templates.edited_by` -> users (the system user, `App\Core\Ids\SystemActor`).

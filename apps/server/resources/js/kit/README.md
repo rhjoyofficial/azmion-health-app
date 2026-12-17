@@ -31,3 +31,13 @@ Shared base of WP-08 and WP-09 (plan-WP-09 decision 46, CR-15). The ONE menu tre
 ### Words
 
 The admin menu words live in `lang/json/admin_nav/{bn,en}.json` (34 keys today). They were `nav.admin.*` in the `nav` namespace until this piece; the gallery sample menu (`pages/dev/ui-kit/demo-menus.ts`) uses the same words with sample routes.
+
+## A stale save on a form (`stale_write`)
+
+Shared base of WP-08 and WP-09 (plan-WP-09 decision 53, plan-WP-08 decision 8). The server side is `App\Core\Http\ETag` and `StaleWrite` (see `app/Core/README.md`, section 6). What a page does:
+
+- The page gets the record's version as a prop (the controller sends `ETag::of(...)` or `ETag::forModel(...)`), and the form sends it back as the field `version` with the save.
+- When someone else saved in between, the server answers 409 with `X-Inertia-Redirect` to the page the form is on. The Inertia client follows it by itself: the page is visited again with the fresh values and the fresh version. No code in the form is needed for that.
+- After that visit the page has `errors.stale_write` (the words, in the person's language) and one error toast. A form that wants the words next to its buttons reads `errors.stale_write`; the toast shows either way.
+- What the person typed is not saved and is not kept: the form shows the fresh values. A form with a lot of typing may keep its own copy, but must never send the old `version` again.
+- The base adds no kit component for this. Nothing was run in a real browser against a real save (see `verify-shared-base.md`, "Not checked"); the first form that uses it (WP-08 profile, WP-09 roles) proves it end to end.
