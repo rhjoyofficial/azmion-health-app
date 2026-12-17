@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Core;
 
+use App\Core\Areas\AreaTree;
+use App\Core\Areas\PlainAreaTree;
 use App\Core\Audit\AuditContext;
 use App\Core\Audit\VerifyAuditSeals;
 use App\Core\Auth\Contracts\AccountDisplayName;
@@ -122,6 +124,8 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(AccountDisplayName::class, KindRoutedDisplayName::class);
         $this->app->bind(AuditActorLabels::class, KindRoutedDisplayName::class);
         $this->app->singletonIf(SignInGates::class, ClosedSignInGates::class);
+        // The areas reader: straight from the table until WP-09 binds its cached reader in front.
+        $this->app->singletonIf(AreaTree::class, PlainAreaTree::class);
 
         // SMS (plan-WP-07 decision 8, K6): no gateway in this build; the log-only sender is bound by Foundation on a
         // developer PC with sample mode on, so everywhere else a code request answers 503 and nothing is stored.

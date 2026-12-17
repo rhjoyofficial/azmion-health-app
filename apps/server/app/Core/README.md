@@ -99,6 +99,24 @@ Six pieces both work packages build on. Neither work package rebuilds or rebinds
 
 Not a Core class: it is in the UI kit, `resources/js/kit/navigation/admin-nav.ts` (`export const adminNav: NavNode[]`), with the words in `lang/json/admin_nav/{bn,en}.json` and the server-side check `tests/Feature/Admin/AdminNavTest.php`. The contract, and how a work package adds a page, is in `resources/js/kit/README.md`. In short: an item names its words, the literal path of its GET route on the admin surface and the permission key that route asks for with `can:`; it shows when `auth.permissions` holds any one of its keys; `AdminNavTest` walks the tree against the routes, the permission catalogue and both languages, and holds the exact list of pages (`ADMIN_NAV_LEAVES`), which each work package extends with its own lines.
 
+### 5. `AreaTree`, the areas read contract (plan-WP-09 decision 24, plan-WP-08 decision 5)
+
+Folder `app/Core/Areas`. Read-only. Every picker and every "is this an upazila" check reads areas through it, never the `areas` table; every area write is WP-09's.
+
+- `App\Core\Areas\AreaTree` (interface), exactly two methods:
+    - `tree(): array` (`list<AreaNode>`): the divisions in the order of `sort`, each with its districts, each with its upazilas. The country row and the unions are not part of it.
+    - `findUpazila(string $id): ?UpazilaPlace`: the upazila with its district and division, each without children. Null when the id belongs to another level, is unknown, or is not an id at all (a text that is not a UUID never reaches the database, so it cannot break the caller's transaction). The id may be in any case.
+- `App\Core\Areas\AreaNode` (final readonly): `id`, `level` (`division`, `district` or `upazila`), `code`, `nameEn`, `nameBn`, `sort`, `inCoverage` (bool), `children` (`list<AreaNode>`); `name(string $locale): string` (Bangla for `bn`, English otherwise); `toArray(): array` and `AreaNode::fromArray(array $data): self` (plain values, so a cache can hold the tree; another shape throws `InvalidArgumentException`).
+- `App\Core\Areas\UpazilaPlace` (final readonly): `upazila`, `district`, `division` (each an `AreaNode`); `toArray()` and `UpazilaPlace::fromArray(array $data): self`.
+- `App\Core\Areas\PlainAreaTree` (final): the Core default, bound with `singletonIf(AreaTree::class, PlainAreaTree::class)` in `CoreServiceProvider`. One query a call (the tree: one `select` over the three levels, built in PHP; find: one self-join), nothing cached, same order at every level (`sort`, then English name, then id).
+
+Rules for callers:
+
+- The tree lists EVERY upazila, in coverage or not, each with its flag. A picker never filters by coverage: a person outside coverage must still be able to say where they live (BR-14, PA-20). Coverage is a booking question (WP-09 `CheckCoverage`).
+- `inCoverage` is the stored flag of the row. On an upazila it is the truth. On a district or a division it is whatever WP-09 keeps there (decision 22: "an upazila below is covered"); the reader gives it as stored and does not work it out. Today's seed leaves it false on both.
+- WP-09 puts its cache in front (`Admin\Support\CachedAreaTree`, wrapping `PlainAreaTree`) by binding `AreaTree` in its own provider, and changes the one line of `AreaTreeTest` that names the bound class. The contract does not change.
+- Tests: `tests/Feature/Core/Areas/AreaTreeTest.php` (12).
+
 ## FKs added later (the WP that creates the target table adds them)
 
 Done in WP-03 (migration 2026_12_12_000500): `files.owner_person_id` and `access_logs.person_id` -> persons RESTRICT; `access_logs.emergency_access_id` -> emergency_accesses; `notification_templates.edited_by` -> users (the system user, `App\Core\Ids\SystemActor`).
