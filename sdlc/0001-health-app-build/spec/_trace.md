@@ -129,7 +129,7 @@ Counts (script `build/build_spec_trace.py`): 174 FR; in a spec part 174/174; wit
 | FR-ADM-06 | run quality review of sampled consults (medical lead) | 01 02 03 04 05 06 07 08 | AD-28 | FL-32 |
 | FR-ADM-07 | edit website pages and blog (CMS) | 02 04 05 06 | AD-39, AD-40 | FL-47, FL-61 |
 | FR-ADM-08 | report and export (CSV/XLSX) on consults, money, doctors, complaints | 01 02 03 04 05 06 | AD-05, AD-55 | FL-28, FL-53 |
-| FR-ADM-09 | set brand from settings: product name (default "BioHealth"), Bangla d... | 02 04 05 06 08 | PA-01, WB-01, AD-38, DOC-01 | FL-47, FL-61 |
+| FR-ADM-09 | set brand from settings: product name (default "Dorodi"), Bangla d... | 02 04 05 06 08 | PA-01, WB-01, AD-38, DOC-01 | FL-47, FL-61 |
 | FR-ADM-10 | keep a clinical incident log: report, investigate, close | 02 04 05 06 | DC-20, AD-19, AD-29 | FL-21, FL-35 |
 | FR-AID-01 | give the doctor a pre-visit AI brief from the form, voice note and hi... | 02 04 05 06 07 08 | DA-13, DC-05 | FL-08 |
 | FR-AID-02 | listen silently to the call (D1) and keep a live transcript | 01 02 04 05 06 07 08 | DA-16, DA-19, DC-06 | FL-09, FL-12, FL-60 |

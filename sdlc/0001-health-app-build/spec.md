@@ -1,4 +1,4 @@
-# Spec 0001: Azmion health app (working name BioHealth), every feature on test data
+# Spec 0001: Azmion health app (working name Dorodi), every feature on test data
 
 - Change folder: `sdlc/0001-health-app-build/` · Tier: T2 (health data, money, logins) · Stage: 2 Design, waiting for "accept spec"
 - Inputs, both ACCEPTED 5 Dec 2026: `requirements.md` (174 FR after the spec review of 6 Dec: CR-01 iOS too, CR-02 no named medical lead, CR-03..CR-14 from Joy's answers, section 8 below), `intent.md`
@@ -55,7 +55,7 @@ Screens per surface: patient app PA 109, doctor app DA 59, website and patient w
 | 09 Documents | [74:53996](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=74-53996) | DOC-01..DOC-06: A4 prescription (full, minimal, amended, cancelled), receipt, invoice, data export, QR verify (4 results x 2 sizes), payout statement |
 | 10 Feature Flows | [76:54167](https://www.figma.com/design/ZwupI8SFRsgTUa8nXdtSSp?node-id=76-54167) | FL-01..FL-63 (FL-55..63 added 6 Dec), every step, decision and error branch, 442 real screen thumbnails linked to their frames |
 
-Checked 6 Dec by script (after the spec review round): exactly these 11 pages in this order; 315/315 screen ids present as frames (PA 109, DA 59, WB 32, DC 34, AD 75, DOC 6); 63/63 flows; every amount written amount-first "500৳" (Joy, 6 Dec; 0 old-format amounts on any page); 0 Bangla digits; no "বায়োহেলথ" left (name shows "BioHealth"). History: 5 Dec check was 294/294 screens, 54/54 flows.
+Checked 6 Dec by script (after the spec review round): exactly these 11 pages in this order; 315/315 screen ids present as frames (PA 109, DA 59, WB 32, DC 34, AD 75, DOC 6); 63/63 flows; every amount written amount-first "500৳" (Joy, 6 Dec; 0 old-format amounts on any page); 0 Bangla digits; no "দরদী" left (name shows "Dorodi"). History: 5 Dec check was 294/294 screens, 54/54 flows.
 <!-- FIGMA END -->
 
 ## 5. Requirements covered
@@ -193,7 +193,7 @@ Counts (script `build/build_spec_trace.py`): 174 FR; in a spec part 174/174; wit
 | FR-ADM-06 | run quality review of sampled consults (medical lead) | 01 02 03 04 05 06 07 08 | AD-28 | FL-32 |
 | FR-ADM-07 | edit website pages and blog (CMS) | 02 04 05 06 | AD-39, AD-40 | FL-47, FL-61 |
 | FR-ADM-08 | report and export (CSV/XLSX) on consults, money, doctors, complaints | 01 02 03 04 05 06 | AD-05, AD-55 | FL-28, FL-53 |
-| FR-ADM-09 | set brand from settings: product name (default "BioHealth"), Bangla d... | 02 04 05 06 08 | PA-01, WB-01, AD-38, DOC-01 | FL-47, FL-61 |
+| FR-ADM-09 | set brand from settings: product name (default "Dorodi"), Bangla d... | 02 04 05 06 08 | PA-01, WB-01, AD-38, DOC-01 | FL-47, FL-61 |
 | FR-ADM-10 | keep a clinical incident log: report, investigate, close | 02 04 05 06 | DC-20, AD-19, AD-29 | FL-21, FL-35 |
 | FR-AID-01 | give the doctor a pre-visit AI brief from the form, voice note and hi... | 02 04 05 06 07 08 | DA-13, DC-05 | FL-08 |
 | FR-AID-02 | listen silently to the call (D1) and keep a live transcript | 01 02 04 05 06 07 08 | DA-16, DA-19, DC-06 | FL-09, FL-12, FL-60 |
@@ -266,7 +266,7 @@ Joy answered JQ-01..JQ-14 on 6 Dec 2026 (`SPEC-REVIEW-0001.html`). Nine took the
 | CR-09 | tokens platform-wide, 120 tokens = BDT 1 by default, earn rules, usage (loyalty) tiers, redeem rounds down (FR-PAY-12) | 02 token_earn_rules, loyalty_tiers, loyalty_status, token book only until redeem; 03 C-22; 05 earn rules and loyalty endpoints; 01 TokenEarnJob, LoyaltyRecomputeJob; 04 FL-29, FL-59; 06 PA-28, PA-29, PA-79, WB-19, AD-72, AD-73; 08 `tokens.per_taka` 120, `loyalty.*` |
 | CR-10 | video recording is the default; admin may change it per speciality or consult type; no presets | 02 recording_mode_rules, consults.recording_mode_source; 05 recording-mode-rules endpoints; 01 recording design; 04 FL-62; 06 AD-74, AD-32; 08 `recordings.default_mode` |
 | CR-11 | health videos by doctors and the company (FR-EDU-01..06) | 02 module M16 (5 tables); 03 M16 matrix, threats T57 to T61; 05 M16 (16 endpoints) + doctor videos (5); 01 TranscodeHealthVideoJob, `health-videos` bucket; 04 FL-55, FL-56; 06 PA-105..108, DA-58, DA-59, WB-30, WB-31, DC-33, DC-34, AD-67..71; 08 section 2.20 |
-| CR-12 | brand fully from settings; empty Bangla name shows "BioHealth" | 02 M11 brand note; 05 `/meta/app-config`, `/admin/brand/preview`; 01 BrandTheme; 04 FL-47 step 5, FL-61; 06 AD-38; 08 `brand.name_bn`, `brand.colour_tokens` |
+| CR-12 | brand fully from settings; empty Bangla name shows "Dorodi" | 02 M11 brand note; 05 `/meta/app-config`, `/admin/brand/preview`; 01 BrandTheme; 04 FL-47 step 5, FL-61; 06 AD-38; 08 `brand.name_bn`, `brand.colour_tokens` |
 | CR-13 | build order: website, then patient app, then doctor app | 01 inputs and build order note; 06 inputs line; carried into Stage 3a build readiness |
 | CR-14 | prescription timing pictograms; doctor picks timing kind (before food with minutes, after food, with food, bedtime) and dose marks morning-noon-night | 02 prescription_items timing_kind, timing_minutes, dose_morning, dose_noon, dose_night; 05 prescription PUT; 07 reminders; 04 FL-63; 06 DA-23, DA-24, DA-26, DC-08, DC-09, PA-60, PA-63, DOC-01; Figma component "Rx timing" 109:2442 |
 

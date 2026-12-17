@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-    title: BioHealth API
+    title: Dorodi API
     version: 0.1.0
     description: >
         The one REST API the patient and doctor apps use (FR-FND-13). Every path is under /api/v1.

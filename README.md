@@ -1,4 +1,4 @@
-# Azmion health app (working name BioHealth)
+# Azmion health app (working name Dorodi)
 
 Telemedicine for Bangladesh: patient app + doctor app (Android and iOS, Flutter), website, doctor console and admin (Laravel + PostgreSQL + React via Inertia), LiveKit calls, a small AI service. Test data only for now.
 

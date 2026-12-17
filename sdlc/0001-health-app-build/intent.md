@@ -1,4 +1,4 @@
-# Intent: Azmion health app (working name BioHealth): build every feature on test data
+# Intent: Azmion health app (working name Dorodi): build every feature on test data
 
 - Change folder: `sdlc/0001-health-app-build/` · Tier: T2 (health data, money, logins) · Stage: 1b Plan, ACCEPTED 5 Dec (next: 2 Design) · Product owner: Joy
 - Originator: Azmion / Bor de Guna management, through Joy · chat + his notes 3 Dec 2026, direction changed 5 Dec 2026

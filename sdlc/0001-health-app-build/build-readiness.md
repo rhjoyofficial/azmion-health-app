@@ -1,4 +1,4 @@
-# Build readiness: Azmion health app (working name BioHealth), spec 0001
+# Build readiness: Azmion health app (working name Dorodi), spec 0001
 
 - Change folder: `sdlc/0001-health-app-build/` · Stage: 3a Build readiness (once per product, before the first plan.md) · Owner: Joy
 - Reads: requirements.md (accepted 5 Dec 2026, CR-01..CR-14 to 6 Dec), intent.md (accepted 5 Dec 2026, CR-13 note 6 Dec), spec.md (accepted 6 Dec 2026, 14:25 Dhaka)
@@ -6,7 +6,7 @@
 
 ## 1. Read-back (understanding check)
 
-1. We build a telemedicine service for Bangladesh, working name BioHealth (a setting): a public website, patient web, doctor console, admin panel, a patient app and a separate doctor app (Android + iPhone), a call server and a small AI service.
+1. We build a telemedicine service for Bangladesh, working name Dorodi (a setting): a public website, patient web, doctor console, admin panel, a patient app and a separate doctor app (Android + iPhone), a call server and a small AI service.
 2. Everything runs on test data only: sample doctors, sample patients, sandbox payments, fake AI first. No deployment, hosting, real patients or legal answers in this build (intent, out of scope).
 3. Must-haves: sign-up with phone code + PIN, families and caregivers, consent (two ticks, AI listens silently, D1), find and book a doctor or join the instant GP queue, video/audio call recorded in full on our own server, AI drafts for the doctor (doctor signs), e-prescription PDF with QR and timing pictograms, health vault, payments in whole taka with a ledger, wallet, dues, tokens and loyalty, notifications, admin for every staff role, health videos, partner services, Bionic perks.
 4. Hard rules: every business value is an admin setting (BR-08); money is integer whole taka, rounded half up by one rule, shown "500৳" (BR-11, Joy 6 Dec); audit log on every health, money, consent and role change; deny by default; Bangla first for patients, Latin digits; AI never prescribes; danger signs show emergency help first.

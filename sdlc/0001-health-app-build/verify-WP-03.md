@@ -17,7 +17,7 @@
 | Tests on PostgreSQL 18 | `php artisan test --parallel` | all pass | **1,327 passed (19,542 assertions)** in parallel AND in a serial full run (WP-02 ended at 1,002; round 1 found a serial-only failure) |
 | CI (GitHub) | `ci` workflow on the PR | green | PR #6: run 49004846698 **success**, `Tests: 1327 passed (19542 assertions)` (PostgreSQL, parallel) |
 
-Per file (DB `biohealth_test_lead`):
+Per file (DB `dorodi_test_lead`):
 
 | File | Result |
 |---|---|

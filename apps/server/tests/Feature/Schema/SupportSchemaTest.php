@@ -135,13 +135,13 @@ describe('message_logs', function (): void {
     });
 
     it('keeps the body encrypted and the number only as a 32-byte bytea blind index', function (): void {
-        $log = MessageLog::factory()->to('+8801711000099')->create(['body_enc' => 'Your BioHealth code is 482913']);
+        $log = MessageLog::factory()->to('+8801711000099')->create(['body_enc' => 'Your Dorodi code is 482913']);
         $raw = DB::selectOne('SELECT body_enc, pg_typeof(to_hash)::text AS hash_type, octet_length(to_hash) AS hash_len FROM message_logs WHERE id = ?', [$log->id]);
 
         expect($raw->body_enc)->not->toContain('482913')
             ->and($raw->hash_type)->toBe('bytea')
             ->and($raw->hash_len)->toBe(32)
-            ->and($log->fresh()?->body_enc)->toBe('Your BioHealth code is 482913')
+            ->and($log->fresh()?->body_enc)->toBe('Your Dorodi code is 482913')
             ->and(MessageLog::query()->where('to_hash', Bytea::literal(BlindIndex::of(BlindIndex::PHONE, '+8801711000099')))->value('id'))
             ->toBe($log->id);
     });

@@ -26,12 +26,12 @@ jobs:
       postgres:
         image: postgres:18.7
         env:
-          POSTGRES_USER: biohealth
+          POSTGRES_USER: dorodi
           POSTGRES_PASSWORD: ci-only-password
-          POSTGRES_DB: biohealth_test
+          POSTGRES_DB: dorodi_test
         ports: ['5432:5432']
         options: >-
-          --health-cmd "pg_isready -U biohealth"
+          --health-cmd "pg_isready -U dorodi"
           --health-interval 5s --health-timeout 3s --health-retries 20
       valkey:
         image: valkey/valkey:9.2.1
@@ -43,7 +43,7 @@ jobs:
     env:
       DB_HOST: 127.0.0.1
       DB_PORT: 5432
-      DB_USERNAME: biohealth
+      DB_USERNAME: dorodi
       DB_PASSWORD: ci-only-password
       REDIS_HOST: 127.0.0.1
       APP_VERSION: ${{ github.sha }}

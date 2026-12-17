@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Review: Spec 0001: Azmion health app (working name BioHealth), every feature on test data</title>
+<title>Review: Spec 0001: Azmion health app (working name Dorodi), every feature on test data</title>
 <style>
 :root { --ink:#0F1B2A; --muted:#5b6675; --line:#dde3ea; --brand:#0E7C74; --bg:#F7F9FA; }
 * { box-sizing:border-box; }
@@ -37,7 +37,7 @@ button { background:var(--brand); color:#fff; border:0; border-radius:10px; padd
 <main>
 <div class="top">
   <span class="chip">SDLC: T2, Stage 2 Design</span><span class="chip">Gate: accept spec</span>
-  <h1>Spec 0001: Azmion health app (working name BioHealth), every feature on test data</h1>
+  <h1>Spec 0001: Azmion health app (working name Dorodi), every feature on test data</h1>
   <div class="how"><b>How to review:</b> start with <b>Your decisions</b> (14 questions; my recommendation is the default). Then look at the Figma pages and mark each one. The 8 spec parts are long: open a part only where you want detail; "OK" is fine without reading every line. Choose your gate decision, press <b>Save my answers</b>, then tell me <b>"spec review saved"</b>. Typing is kept in this browser.</div>
 </div>
 <section id="overview"><h2>Overview</h2><ul>
@@ -142,7 +142,7 @@ button { background:var(--brand); color:#fff; border:0; border-radius:10px; padd
 <textarea name="fig09_note" placeholder="What to change (use ids: FL-12, PA-07, JQ-03, table name, setting key)"></textarea></div><div class="q"><div class="qh">10 Feature Flows</div><div class="opts"><label><input type="radio" name="fig10" value="ok"> OK</label>
 <label><input type="radio" name="fig10" value="change"> Change</label></div>
 <textarea name="fig10_note" placeholder="What to change (use ids: FL-12, PA-07, JQ-03, table name, setting key)"></textarea></div></section><section id="p01"><h2>01 Architecture</h2><p>Apps, layers, modules, call and AI pipeline, queues, storage. Read sections 1-6; 13-14 are the gaps and red-team fixes.</p>
-<details><summary>Open the full part (522 lines, file spec/01-architecture.md)</summary><div class="body"><h1>01 Architecture: Azmion health app (working name BioHealth)</h1>
+<details><summary>Open the full part (522 lines, file spec/01-architecture.md)</summary><div class="body"><h1>01 Architecture: Azmion health app (working name Dorodi)</h1>
 <ul>
 <li>Change: <code>sdlc/0001-health-app-build/</code> · Tier T2 · Stage 2 Design · owner of this file: A1 spec-core</li>
 <li>Inputs: <code>requirements.md</code> (165 FR, accepted 5 Dec 2026), <code>intent.md</code> (accepted 5 Dec 2026), <code>DESIGN-PLAN-0001.md</code> section 3 (fixed decisions), research R2, R4 and audit A2.</li>
@@ -252,7 +252,7 @@ flowchart LR
     ST[Azmion staff: operations, finance, content editor, medical lead, admin]
     AP[Approver: management, read only]
   end
-  BH((BioHealth system))
+  BH((Dorodi system))
   P -- patient app, website --&gt; BH
   HW -- patient app / web, assisted mode --&gt; BH
   D -- doctor app, doctor console --&gt; BH
@@ -1342,7 +1342,7 @@ sequenceDiagram
 <li><strong>Local infrastructure needs Docker.</strong> LiveKit Egress runs as a Docker image and needs Redis shared with LiveKit (F11). This PC had BIOS virtualization off and no WSL (memory, Oct 2026), the same blocker as the Android emulator in the intent. Recording and the AI agent therefore need either virtualization switched on here or the infra stack on the Mac. Joy's action before Module M05 build.</li>
 <li><strong>LiveKit server-side SDK in PHP.</strong> <code>StartTrackEgress</code> is deprecated (F10) and the community PHP SDK lagged the protocol (A2: last tag Mar 2026). Design: Laravel uses PHP only for access tokens and webhook verification; egress and the agent are driven from services/ai (Python, first-party SDK). Fixed in this design; listed so build readiness checks the Python SDK's <code>StartEgress</code> support.</li>
 <li><strong>Platform-collects money model may need a payment licence (R4: draft PSO regulation).</strong> Not a build blocker (sandbox only, both models behind a setting, FR-PAY-02), but the ledger must keep doctor service and platform fee as separate lines (R4 VAT note). Done in 02; listed so the legal adviser sees it later.</li>
-<li><strong>Push text and privacy.</strong> No FR says what a push may show on a locked screen. Design default: generic text ("You have a new message from BioHealth"), detail only inside the app; a setting can allow more. A2 to confirm in <code>03-permissions-security.md</code>.</li>
+<li><strong>Push text and privacy.</strong> No FR says what a push may show on a locked screen. Design default: generic text ("You have a new message from Dorodi"), detail only inside the app; a setting can allow more. A2 to confirm in <code>03-permissions-security.md</code>.</li>
 <li><strong>Doctor app lock (proposed CR-03 from the lead).</strong> FR-ACC-12 names only the patient app. The design gives the doctor app the same <code>AppLock</code> component and the same account PIN. Needs Joy's word to become CR-03 in requirements.md.</li>
 <li><strong>Instant queue paid up front (G5) vs FR-BKG-05 refund rules.</strong> The automatic refund on queue timeout is a new refund reason (<code>instant_queue_timeout</code>) that does not appear in the settings catalogue of requirements section 8; added in <code>08-settings-rules.md</code> as <code>queue.instant.max_wait_minutes</code>. The lead's decision covers it; listed so the requirements trace picks it up.</li>
 <li><strong>NID and date of birth may be "restricted" personal data (R4).</strong> Design keeps NID in <code>person_identities</code>; date of birth stays on <code>persons</code> because age rules need it on every booking. If the law later needs an in-country real-time copy of restricted data, <code>persons</code> is affected too. Noted for FR-FND-10.</li>
@@ -20765,7 +20765,7 @@ Design:
 <td>product name, logo, colours</td>
 <td>upload logo; set name; preview apps, PDF, site; save</td>
 <td>F, V</td>
-<td>name = "BioHealth" working</td>
+<td>name = "Dorodi" working</td>
 </tr>
 <tr>
 <td>AD-39</td>
@@ -22985,7 +22985,7 @@ sequenceDiagram
 <tr>
 <td><code>brand.name_en</code></td>
 <td>text</td>
-<td>BioHealth</td>
+<td>Dorodi</td>
 <td>2 to 40 chars</td>
 <td>G</td>
 <td>ADM</td>
@@ -22996,7 +22996,7 @@ sequenceDiagram
 <tr>
 <td><code>brand.name_bn</code></td>
 <td>text</td>
-<td>বায়োহেলথ</td>
+<td>দরদী</td>
 <td>2 to 40 chars</td>
 <td>G</td>
 <td>ADM</td>
@@ -25158,7 +25158,7 @@ stateDiagram-v2
 | O (over the counter) | one row, <code>applies_when</code> = {}, <code>on_violation</code> = allow | - |
 | A (video first) | <code>applies_when</code> = {"video_seconds_below":"setting"}, <code>on_violation</code> = refuse (reads <code>consults.video_seconds</code> against <code>rx.list_a_min_video_seconds</code>, not the booked or last mode, RT-32) | "List A medicine: needs a video consult." |
 | B-1 (follow-up, add-on) | <code>applies_when</code> = {"label_not":"follow_up"}, <code>on_violation</code> = warn | "List B-1: usually only in a follow-up. Confirm you have enough history." |
-| B-2 (follow-up, continue only) | <code>applies_when</code> = {"label_not":"follow_up"}, <code>on_violation</code> = refuse; second row <code>applies_when</code> = {"requires_prior_rx_days":180}, <code>on_violation</code> = refuse | "List B-2: only to continue a medicine the patient already takes, in a follow-up. Link the earlier prescription if it is from outside BioHealth." |
+| B-2 (follow-up, continue only) | <code>applies_when</code> = {"label_not":"follow_up"}, <code>on_violation</code> = refuse; second row <code>applies_when</code> = {"requires_prior_rx_days":180}, <code>on_violation</code> = refuse | "List B-2: only to continue a medicine the patient already takes, in a follow-up. Link the earlier prescription if it is from outside Dorodi." |
 | blocked | <code>applies_when</code> = {}, <code>on_violation</code> = refuse (database check: blocked rows must refuse) | "Not allowed by telemedicine." |</p>
 <p>Conditions understood by the checker (closed list; a new condition needs code and a test):
 | <code>applies_when</code> key | Meaning |

@@ -28,7 +28,7 @@ final class MessageLogFactory extends Factory
             'to_hash' => BlindIndex::of(BlindIndex::PHONE, $phone),
             'to_masked' => '01XXXXXX'.substr($phone, -3),
             'template_key' => 'otp.code',
-            'body_enc' => 'Your BioHealth code is '.fake()->numerify('######'),
+            'body_enc' => 'Your Dorodi code is '.fake()->numerify('######'),
             'provider' => 'log_only',
             'status' => 'logged',
             'provider_ref' => null,

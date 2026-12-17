@@ -26,7 +26,7 @@ done
 docker exec "$name" /garage key info "$AWS_ACCESS_KEY_ID" >/dev/null
 
 for bucket in vault clinical-docs recordings replay-cache staging exports public-media backups health-videos; do
-  docker exec "$name" /garage bucket create "biohealth-test-${bucket}" >/dev/null
-  docker exec "$name" /garage bucket allow --read --write --owner "biohealth-test-${bucket}" --key "$AWS_ACCESS_KEY_ID" >/dev/null
+  docker exec "$name" /garage bucket create "dorodi-test-${bucket}" >/dev/null
+  docker exec "$name" /garage bucket allow --read --write --owner "dorodi-test-${bucket}" --key "$AWS_ACCESS_KEY_ID" >/dev/null
 done
 echo "Garage ready on 127.0.0.1:${port} with 9 test buckets."

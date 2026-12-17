@@ -1,4 +1,4 @@
-# 01 Architecture: Azmion health app (working name BioHealth)
+# 01 Architecture: Azmion health app (working name Dorodi)
 
 - Change: `sdlc/0001-health-app-build/` · Tier T2 · Stage 2 Design · owner of this file: A1 spec-core
 - Inputs: `requirements.md` (174 FR after the spec review CRs of 6 Dec, CR-03..CR-14; accepted 5 Dec 2026), `intent.md` (accepted 5 Dec 2026), `DESIGN-PLAN-0001.md` section 3 (fixed decisions), research R2, R4 and audit A2.
@@ -38,7 +38,7 @@ flowchart LR
     ST[Azmion staff: operations, finance, content editor, medical lead, admin]
     AP[Approver: management, read only]
   end
-  BH((BioHealth system))
+  BH((Dorodi system))
   P -- patient app, website --> BH
   HW -- patient app / web, assisted mode --> BH
   D -- doctor app, doctor console --> BH
@@ -428,7 +428,7 @@ Found while designing; requirements.md was NOT edited. Each needs a decision or 
 10. **Local infrastructure needs Docker.** LiveKit Egress runs as a Docker image and needs Redis shared with LiveKit (F11). This PC had BIOS virtualization off and no WSL (memory, Oct 2026), the same blocker as the Android emulator in the intent. Recording and the AI agent therefore need either virtualization switched on here or the infra stack on the Mac. Joy's action before Module M05 build.
 11. **LiveKit server-side SDK in PHP.** `StartTrackEgress` is deprecated (F10) and the community PHP SDK lagged the protocol (A2: last tag Mar 2026). Design: Laravel uses PHP only for access tokens and webhook verification; egress and the agent are driven from services/ai (Python, first-party SDK). Fixed in this design; listed so build readiness checks the Python SDK's `StartEgress` support.
 12. **Platform-collects money model may need a payment licence (R4: draft PSO regulation).** Not a build blocker (sandbox only, both models behind a setting, FR-PAY-02), but the ledger must keep doctor service and platform fee as separate lines (R4 VAT note). Done in 02; listed so the legal adviser sees it later.
-13. **Push text and privacy.** No FR says what a push may show on a locked screen. Design default: generic text ("You have a new message from BioHealth"), detail only inside the app; a setting can allow more. A2 to confirm in `03-permissions-security.md`.
+13. **Push text and privacy.** No FR says what a push may show on a locked screen. Design default: generic text ("You have a new message from Dorodi"), detail only inside the app; a setting can allow more. A2 to confirm in `03-permissions-security.md`.
 14. **Doctor app lock (CR-03).** CLOSED 6 Dec: Joy accepted (JQ-05); FR-ACC-12 now names both apps. The doctor app uses the same `AppLock` component and the same account PIN.
 15. **Instant queue paid up front (G5) vs FR-BKG-05 refund rules.** The automatic refund on queue timeout is a new refund reason (`instant_queue_timeout`) that does not appear in the settings catalogue of requirements section 8; added in `08-settings-rules.md` as `queue.instant.max_wait_minutes`. The lead's decision covers it; listed so the requirements trace picks it up.
 16. **NID and date of birth may be "restricted" personal data (R4).** Design keeps NID in `person_identities`; date of birth stays on `persons` because age rules need it on every booking. If the law later needs an in-country real-time copy of restricted data, `persons` is affected too. Noted for FR-FND-10.

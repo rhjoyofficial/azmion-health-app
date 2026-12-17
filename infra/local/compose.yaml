@@ -2,10 +2,10 @@
 # Start:  docker compose -f infra/local/compose.yaml up -d
 # Host ports avoid the defaults (5432, 6379, 8025, 1025) that Laragon uses on this PC.
 # All ports listen on 127.0.0.1 only. Values come from infra/local/.env (made by scripts/setup-local.ps1).
-name: biohealth
+name: dorodi
 
 x-server: &server
-  image: biohealth-php:8.5.13
+  image: dorodi-php:8.5.13
   build:
     context: ./php
   working_dir: /var/www/server
@@ -28,9 +28,9 @@ services:
     # 12 parallel test processes at the default 64 x 100 lock slots ran out ("out of shared memory", 13 Dec).
     command: ["postgres", "-c", "max_locks_per_transaction=256"]
     environment:
-      POSTGRES_USER: ${DB_USERNAME:-biohealth}
+      POSTGRES_USER: ${DB_USERNAME:-dorodi}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?run scripts/setup-local.ps1 first}
-      POSTGRES_DB: ${DB_DATABASE:-biohealth}
+      POSTGRES_DB: ${DB_DATABASE:-dorodi}
     ports:
       - "127.0.0.1:${PG_PORT:-55432}:5432"
     volumes:

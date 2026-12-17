@@ -76,7 +76,7 @@ span.need { color: #1d5fa8; font-weight: 600; }
 # ------------------------------------------------------------------ page 0: Bangla summary
 p0 = f"""
 <div class="page bn">
-<h1>হেলথ অ্যাপ (কাজের নাম: BioHealth): এক পাতায় পুরো পরিকল্পনা</h1>
+<h1>হেলথ অ্যাপ (কাজের নাম: দরদী): এক পাতায় পুরো পরিকল্পনা</h1>
 <div class="sub">তারিখ 3 ডিসেম্বর 2026। অনুমোদন করবেন: Dr. Chowdhury Md Moin। কারিগরি দায়িত্ব: Joy। এখন পরিকল্পনার ধাপ, কোনো কোড লেখা হয়নি। বিস্তারিত পরের 9 পাতায় ইংরেজিতে।</div>
 <div class="tiles">
 {tile("3", "জায়গায় চলবে: ওয়েবসাইট, Android, iPhone")}
@@ -124,7 +124,7 @@ p0 = f"""
 # ------------------------------------------------------------------ page 1: whole story
 p1 = f"""
 <div class="page">
-<h1>Health app (working name: BioHealth): product and technology plan <span class="pg">page 2 of 10</span></h1>
+<h1>Health app (working name: Dorodi): product and technology plan <span class="pg">page 2 of 10</span></h1>
 <div class="sub">For approval by Dr. Chowdhury Md Moin. Prepared 3 Dec 2026 from the company's notes, Joy's answers to 54 questions, 4 desk research reports and the BMDC Telemedicine Guidelines (July 2020, read in full). Stage: plan only, no code written. Nothing here was tested on a device yet. Amounts in BDT.</div>
 <div class="tiles">
 {tile("3", "surfaces on one backend: website, Android, iPhone")}

@@ -1714,7 +1714,7 @@ flowchart TD
 | 3 | admin | save with a reason | AD-38 | `brand_version` + 1; audit row | none |
 | 4 | system | apps start or resume | all PA, DA | `/meta/app-config` returns the new version; BrandTheme re-themes | offline: last brand kept |
 | 5 | system | website and new PDFs | WB, DOC-01 | new brand; signed PDFs keep the brand they were signed with | none |
-| 6 | system | Bangla name empty | PA, WB | Bangla screens show "BioHealth" (falls back to the English name) | none |
+| 6 | system | Bangla name empty | PA, WB | Bangla screens show "Dorodi" (falls back to the English name) | none |
 
 ```mermaid
 flowchart TD

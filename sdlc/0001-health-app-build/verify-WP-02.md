@@ -1,6 +1,6 @@
 # Verify: WP-02 Core kit (`app/Core`)
 
-- Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-02.md accepted 12 Dec 2026 (Joy: "resume the BioHealth work, accept plan, proceed")
+- Change folder: `sdlc/0001-health-app-build/` · reads plan-WP-02.md accepted 12 Dec 2026 (Joy: "resume the Dorodi work, accept plan, proceed")
 - Branch checked: `wp/02-core-kit` at 7a185fd (code) · PR: opened after the verifier
 - Checked on Joy's PC, 12 Dec 2026, about 15:00 to 16:40 Dhaka (verifier after). Departures from the plan: plan-WP-02.md, section "Departures during the build" (14 items).
 

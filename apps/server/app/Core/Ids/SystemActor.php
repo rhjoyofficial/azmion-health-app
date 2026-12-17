@@ -14,5 +14,5 @@ final class SystemActor
 {
     public const string ID = '019b1000-0000-7000-8000-000000000001';
 
-    public const string EMAIL = 'system@biohealth.invalid';
+    public const string EMAIL = 'system@dorodi.invalid';
 }

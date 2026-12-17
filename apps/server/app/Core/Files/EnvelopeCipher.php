@@ -90,7 +90,7 @@ final class EnvelopeCipher
 
     private static function context(string $fileId): string
     {
-        return 'biohealth-file:'.$fileId;
+        return 'dorodi-file:'.$fileId;
     }
 
     /**
