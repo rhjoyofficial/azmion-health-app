@@ -138,12 +138,15 @@ For Joy's eye:
 - Round 2, N9, for the WP-25 runbook: when the owner's freeze link locked the ONLY active admin (audit action `account.last_admin_frozen`, one critical log line with the user id), nobody inside the app can unlock it. The way back is an operator step on the server: unlock that account, or give ADM to a second verified person. No command for it exists yet; WP-25 writes and tests the step.
 - Round 2, B-N2H, for WP-25: `APP_URL` must be the public https address. Every other public name, and the name a health probe or load balancer calls, goes into `TRUSTED_HOSTS` (comma separated, exact names). Outside `local` and the tests a call under any other Host header is answered 400, also `/up`; a probe by IP address must send the public Host or the IP must be listed. The proxy must still overwrite `X-Forwarded-Host` (verifier round 2).
 - Round 2, for the verifier of round 3 and anyone who serves the app with `APP_ENV=production` on a local port: add `-e APP_URL=http://127.0.0.1:<port>` or `-e TRUSTED_HOSTS=127.0.0.1`, or every page answers 400.
+- Round 3: R3-L4 (web addresses answer a hand-made JSON call in the framework's words, a model class name in a 404) and R3-L8 (the problem body against spec/05 1.4: no `request_id`, 422 for malformed JSON) are open and owned by no work package yet; the lead names the owner. R3-L5, R3-L6 and R3-L7 are accepted, see "Round 3 fix (18 Dec)".
 
 ## Verifier subagent (fresh context)
 
 Round 1 (head 1cd6a84): NOT VERIFIED. It found no BLOCKER and no HIGH, and everything it attacked over HTTP held. Every finding was fixed test-first: a failing-test commit, then a fix commit that touches no test file. Each is recorded as a departure, B-V1 to B-V6.
 
 Round 2 (head d91c3c4): NOT VERIFIED. No BLOCKER, no HIGH; three MEDIUM, ten LOW, four points outside the plan. Fixed test-first in "Round 2 fixes (17 Dec)" below, departures B-N1 to B-N12, B-N2H, B-X1, B-X2.
+
+Round 3 (head ca38d53): NOT VERIFIED, one reason: R3-M1, a second arrival of the right phone-move confirm destroyed the move and answered 500 (a database deadlock). No BLOCKER, no HIGH; everything else passed. Fixed test-first in "Round 3 fix (18 Dec)" below, departures B-R3M1 and B-R3L1; eight LOW (R3-L1 to R3-L8), each with its outcome there.
 
 ## Round 1 fixes (14 Dec)
 
@@ -357,6 +360,94 @@ GATE_EXIT=0
 
 Test counts, before (the merge commit 1156ad6) and after: PHP 4031 to 4335, JS unit 668 to 668, browser 226 to 226. The three spec yardsticks did not move.
 
+## Round 3 fix (18 Dec)
+
+Verifier round 3 (head ca38d53): NOT VERIFIED, for one reason: R3-M1. No BLOCKER, no HIGH; the gate was green, all 13 round 2 findings and the 2 fixed extras were FIXED over real HTTP, ten of ten mutations went red. Its report: `H:/WORK/AZMION/wp07-scratch/verify-r3/REPORT.md`. The raw outputs of this round are kept in `H:/WORK/AZMION/wp07-scratch/fix-r3/out/`.
+
+### R3-M1 MEDIUM: a second arrival of the RIGHT phone-move confirm destroyed the move and answered 500
+- The finding: under the N10 fix the two codes were spent in one transaction and the move was finished in a later one. A second arrival of the same right confirm read "spent by its twin" as a dead code and closed the move. Its closing took the request row and then the ticket row; the finish took the ticket and then the request. PostgreSQL ended one of them (40P01): HTTP 500, and a rightful move was lost.
+- Commits, in order: test `3dca86f` (`tests/Feature/Schema/Concurrency/PhoneMoveRaceTest.php`, 18 cases), test `df250b9` (`tests/Feature/Accounts/PhoneMoveRepeatTest.php`, 5 cases), test-only `e8cfe1e`, test-only `8efff36`, fix `dfb8a03` (six files under `app/`, no test file). Departure B-R3M1.
+- The race test: forked processes, each on its own connection at its own isolation level, a barrier so they start together, real commits, the fixtures committed through a second connection and removed afterwards. Cases: the same right confirm twice (READ COMMITTED and REPEATABLE READ, the API action and the web action with the page's own closing step), four of the same at once (API and web), the right pair against a pair with one typo (both levels, API and web), two wrong pairs (both levels), two wrong pairs on the last try (both levels), a confirm against "cancel" (both levels), a confirm against the owner's freeze link (both levels).
+- The two test-only commits between the first failing test and the fix, plainly:
+  - `e8cfe1e`: at REPEATABLE READ the freeze link, when it waited behind a confirm, may end with "could not serialize access" (the account then stays active, the link stays good). It waits inside a nested transaction, which the framework cannot run again. READ COMMITTED, the level the app runs at, stays strict: both must succeed. A deadlock is never accepted at either level.
+  - `8efff36`: (1) the race test now removes its own audit rows by the time they were written. Their ids come from the test clock and sort before the cleanup marker, so they stayed in the database and made `RevokeRoleLastAdminTest` fail once in a run of several folders (found by that run, before the fix was committed). (2) the web case of `PhoneMoveRepeatTest` now asks for the first answer when the second post carries the same codes, and `ticket_used` only with a wrong code (before: `ticket_used` in both cases; the lead asked for the same success answer where it is safe).
+- Red, on ca38d53 with the first two test files (`red-1.plain.txt`, `red-2.plain.txt`), and again on 8efff36, the last head before the fix (`red-final.plain.txt`):
+```
+ca38d53:  PhoneMoveRaceTest     Tests:    13 failed, 5 passed (35 assertions)
+          PhoneMoveRepeatTest   Tests:    2 failed, 3 passed (41 assertions)
+8efff36:  both files            Tests:    15 failed, 8 passed (76 assertions)
+
+the same right confirm twice, READ COMMITTED, API (the web case reads the same):
+  +        0 => 'error: Illuminate\Database\QueryException: SQLSTATE[40P01]: Deadlock detected: 7 ERROR:  deadlock detected DETAIL:  Process 229732 waits for ShareLock on transaction 898952; blocked by process 229733. Process 229733 waits for ShareLock on transaction 898953; blocked by process 229732.
+  +        1 => 'phone_change_expired',
+the same at REPEATABLE READ:
+  +        0 => 'error: Illuminate\Database\QueryException: SQLSTATE[40001]: Serialization failure: 7 ERROR:  could not serialize access due to concurrent update
+```
+- What else went red before the fix, beyond the verifier's finding: the right pair against a typo (deadlock, or a serialization failure at REPEATABLE READ), two wrong pairs at REPEATABLE READ (one try counted instead of two), and the owner's freeze link against a confirm at BOTH levels: a second deadlock, on `users`, because the finish took the account row last. The verifier did not report that one.
+- Green, on the fix (`green-final.txt`, five runs one after the other, then the Proof command of the plan):
+```
+  Tests:    23 passed (115 assertions)     (5 of 5 runs)
+
+php artisan test --compact tests/Feature/Schema/Concurrency --filter=SignIn
+  Tests:    52 passed (179 assertions)     (before round 3: 34 passed)
+
+php artisan test --compact tests/Feature/Accounts tests/Feature/Schema/Concurrency tests/Feature/Ui/AuthPagesWiringTest.php tests/Feature/Foundation/AuthTicketTest.php tests/Feature/Foundation/CodeRequestTest.php tests/Architecture
+  Tests:    280 passed (2365 assertions)
+```
+- The fix, in short (the whole of it is departure B-R3M1): the confirm is ONE transaction; every path takes the rows of a phone move in one order, written in the class comment of `app/Modules/Accounts/Actions/ConfirmPhoneChange.php`, which owns it: 1 the `users` row of the account, 2 the `phone_change` row(s) of `auth_tickets`, 3 the `phone_change_requests` row(s), 4 the `otp_codes` rows in id order. `close()`, `StartPhoneChange::cancel` and the freeze link follow it. The cancel now reads the request under its lock (it could write "rejected" over a move that had just finished). N10 holds as it was: `PhoneMoveCodesTogetherTest` and `PhoneChangeTest` are unchanged and green in the 280 above.
+- What the second arrival gets now: with the codes the move was finished with, the answer of the first (API 204; web 303 back to the page with no problem on it), and nothing is written again (no second audit row, event, SMS or counted try: asserted). With any other code: 409 `ticket_used`, "This step was already completed." Never `phone_change_expired` when the number moved. The finished move of another account stays `ticket_invalid`.
+
+### The verifier's own attack, again, over real HTTP
+A one-off container served the app with `php -S` and `server.php` on port 8099 (database `dorodi_test_wp07fix_http`, migrated and seeded; six workers; never `artisan serve`), with the code of `dfb8a03`. `w01_double.php` is the verifier's `v02e_double.php` plus sections E and E2 of its `v02_phone.php`, with the round count as an argument (`fix-r3/php/`). 30 rounds each (`served-30.txt`):
+```
+one confirm alone: 204 in 787 ms
+=== API: the second identical right confirm starts 0 ms after the first, 30 rounds
+  30 x  first=204 ; second=204 ; moved=true ; request=completed ; SMS to the new number=1 ; freeze SMS to the old number=1 ; completed audit rows=1 ; phone_changed events=1
+=== API: the second identical right confirm starts 50 ms after the first, 30 rounds
+  30 x  first=204 ; second=204 ; moved=true ; request=completed ; SMS to the new number=1 ; freeze SMS to the old number=1 ; completed audit rows=1 ; phone_changed events=1
+=== API: the second identical right confirm starts 150 ms after the first, 30 rounds
+  30 x  first=204 ; second=204 ; moved=true ; request=completed ; SMS to the new number=1 ; freeze SMS to the old number=1 ; completed audit rows=1 ; phone_changed events=1
+=== API: the right pair against a pair with one typo, same instant, 30 rounds
+  23 x  right=204  ; typo=409 ticket_used ; wrong tries counted on the new code=0 ; moved=true ; request=completed
+  7 x  right=204  ; typo=422 code_invalid ; wrong tries counted on the new code=1 ; moved=true ; request=completed
+=== WEB: the confirm form posted twice from one browser session, the second 0 ms after the first, 30 rounds
+  30 x  first=303 ; second=303 ; problem shown on the page after both=null ; move still open on the page=false ; moved=true ; request=completed ; phone_changed events=1
+=== WEB: the confirm form posted twice from one browser session, the second 50 ms after the first, 30 rounds
+  30 x  first=303 ; second=303 ; problem shown on the page after both=null ; move still open on the page=false ; moved=true ; request=completed ; phone_changed events=1
+=== WEB: the confirm form posted twice from one browser session, the second 150 ms after the first, 30 rounds
+  30 x  first=303 ; second=303 ; problem shown on the page after both=null ; move still open on the page=false ; moved=true ; request=completed ; phone_changed events=1
+ERROR lines in the server log now: 0
+ERROR lines with a deadlock (40P01) in the server log now: 0
+lines with a serialization failure (40001) in the server log now: 0
+```
+The verifier's `v02e_double.php` itself, unchanged, on the same server (`served-verifier-v02e.txt`; in its round 3 run: 4 of 6 destroyed at 50 ms, 5 of 8 on the web, 19 deadlock lines):
+```
+=== API: the second identical confirm starts 50 ms after the first, 6 rounds
+  6 x  first=204 ; second=204 ; moved=true ; request=completed ; SMS to the new number=1 ; other devices signed out=1
+=== API: the second identical confirm starts 150 ms after the first, 6 rounds
+  6 x  first=204 ; second=204 ; moved=true ; request=completed ; SMS to the new number=1 ; other devices signed out=1
+=== API: the second identical confirm starts 300 ms after the first, 6 rounds
+  6 x  first=204 ; second=204 ; moved=true ; request=completed ; SMS to the new number=1 ; other devices signed out=1
+=== API: the second identical confirm starts 1500 ms after the first, 6 rounds
+  6 x  first=204 ; second=204 ; moved=true ; request=completed ; SMS to the new number=1 ; other devices signed out=1
+=== WEB: the confirm form posted twice at the same instant from one browser session (a double click that the page did not stop), 8 rounds
+  8 x  303 + 303 ; moved=true ; request=completed
+ERROR lines with a deadlock in the server log now: 0
+```
+
+### The LOW findings of round 3
+- R3-L1 (documents): FIXED. Departure B-R3L1 in plan-WP-07.md names the three test files (`CodeRequestTest.php` in fix `a7b3ef7`; `kit-root-fallback.test.tsx`, the only file of `1c39660`; `OutboundLinksTest.php` in `9ced544`, after its fix commit).
+- R3-L2 (comments): FIXED, `e6c9394`. `bootstrap/app.php` and the class comment of `app/Core/Http/TrustedHosts.php` say 400, the answer the framework gives.
+- R3-L3 (a late second confirm was told its codes no longer work although the number moved): FIXED with R3-M1 (`PhoneMoveRepeatTest`, test `df250b9` and `8efff36`, fix `dfb8a03`).
+- R3-L4 (a hand-made JSON call on a WEB address gets the framework's own body, with a model class name in a 404): CARRIED FORWARD as "R3-L4, web addresses answer a JSON caller in the framework's words". Not fixed here because it is a choice, not a repair: B-N7 left the addresses outside /api alone on purpose, and the fix has to pick a body shape for them. A browser, an Inertia visit and `*/*` get the clean page.
+- R3-L5 (`/api` itself, outside `/api/v1`, answers the framework's "route could not be found"): ACCEPTED. `/api` is not an address of the API (every route is under `/api/v1`), the body names no class, and B-N7's promise is for an /api/v1 caller; the rule `api/*` is read in about nine places, so widening it is more than a small repair.
+- R3-L6 (a trusted host name passes with any port, and the port comes back in a redirect): ACCEPTED. It is how the framework compares host names; a caller only redirects himself, and no link in a message uses the request's address (PublicUrl).
+- R3-L7 (the 400 for an unknown host on a web address is the framework's plain English page): ACCEPTED. A real visitor sees it only when the DNS or the proxy is set wrong (the WP-25 note on `TRUSTED_HOSTS` in "Carried forward" covers that setup); a branded page for it would be new design work on the error pages, not a repair.
+- R3-L8 (spec/05 1.4 shows `request_id` in the problem body and 400 for malformed JSON; the API sends no `request_id` and answers broken JSON with 422 `validation_failed`): CARRIED FORWARD as "R3-L8, problem body against spec/05 1.4". It was not opened by round 2 or 3, and it needs a decision first: build the two points or change the spec line.
+
+### Gate on the new head
+The full gate runs on the head that holds this section; the commit after it pastes the block here.
+
 ## Not checked
 
 - The CI run on GitHub (CI_RESULT above).
@@ -370,3 +461,8 @@ Test counts, before (the merge commit 1156ad6) and after: PHP 4031 to 4335, JS u
 - Round 2, N8: a prefetch of one of the six banner pages would spend the notice (no page prefetches them today; not tested).
 - Round 2: the new Bangla texts (the freeze notice to the admins, the SMS to the new number, the seven API error titles, "the move ran out of time") were written by the build and are not yet read by Joy.
 - Round 2: no new browser journey was added; the round 2 behaviour is server-side. CI on GitHub: still no PR.
+- Round 3 (18 Dec): a real double click in a browser on the phone-move form. The web proof is two posts from a script with a real session (cookies and XSRF token of a real sign-in), and the web action in the race test.
+- Round 3: the served app ran in the `local` environment (the codes are read from the dev message log), not in production mode. No 500 was seen, so the production shape of one was not looked at again.
+- Round 3: of the verifier's scripts only the phone-move ones were run again (`v02e_double.php` unchanged; sections E and E2 of `v02_phone.php` inside `w01_double.php`). The other attacks of round 3 were not repeated over HTTP; the gate covers them by tests.
+- Round 3: three neighbours were read, not raced. A NEW move started while the old one is being confirmed (its transaction touches request rows only). A staff lock of the account during a confirm (`LockAccount::handle` takes `users` rows only). A sign-up with the same new number at the same instant as the confirm: the unique index on the number then refuses the later writer and the answer would likely be a 500 (read, not run); this was so before round 2 and needs the same person to hold the new SIM in both flows.
+- Round 3: at REPEATABLE READ a freeze link that waited behind a confirm ends with a serialization failure (the link stays good). The app runs at READ COMMITTED, where both succeed in the test.
