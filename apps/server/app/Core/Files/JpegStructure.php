@@ -32,6 +32,13 @@ namespace App\Core\Files;
  * - the file must reach its end marker (EOI): a JPEG cut short is refused, where GD would paint the rest grey;
  * - the decoder is given the bytes up to and including EOI, nothing that follows.
  *
+ * Which way up. The one thing wanted from the metadata is the EXIF orientation, and it is read here, not by PHP's
+ * exif extension: that one parses every directory, maker note and thumbnail of the upload and copies every value
+ * (measured: a 64 KB block of 1000 tags sharing one value made PHP hold 102 MB, and a malformed block raised
+ * warnings). Here: the first APP1 segment that starts with "Exif\0\0" (64 KB at most, by the segment's own length
+ * field), its first directory only, ONE entry: Orientation as one SHORT from 1 to 8. No offset is followed, no
+ * value is copied, a later block is not looked at. Anything else means upright (1), never a refusal.
+ *
  * @internal used only by ImageReencoder
  */
 final class JpegStructure
@@ -39,6 +46,16 @@ final class JpegStructure
     private const int SOS = 0xDA;
 
     private const int EOI = 0xD9;
+
+    /** The segment a camera puts its EXIF block in, and how that block starts. */
+    private const int APP1 = 0xE1;
+
+    private const string EXIF = "Exif\0\0";
+
+    /** The EXIF tag "Orientation" and the only form it is taken in: one SHORT. */
+    private const int ORIENTATION = 0x0112;
+
+    private const int SHORT = 3;
 
     /** Baseline, extended sequential, progressive: the Huffman-coded frames libjpeg decodes. */
     private const array FRAMES = [0xC0, 0xC1, 0xC2];
@@ -62,6 +79,8 @@ final class JpegStructure
         $frame = null;
         $multiScan = false;
         $scans = 0;
+        // null until the first EXIF block has been seen; that block alone decides.
+        $orientation = null;
         $at = 2;
         while ($at + 2 <= $size && $jpeg[$at] === "\xFF") {
             $marker = ord($jpeg[$at + 1]);
@@ -70,7 +89,7 @@ final class JpegStructure
                     break;
                 }
 
-                return self::shape(substr($jpeg, 0, $at + 2), $frame, $multiScan);
+                return self::shape(substr($jpeg, 0, $at + 2), $frame, $multiScan, $orientation ?? 1);
             }
             if ($at + 4 > $size) {
                 break;
@@ -110,6 +129,8 @@ final class JpegStructure
                 $frame = self::frame($marker, $payload);
             } elseif (! ($marker >= 0xE0 && $marker <= 0xEF) && ! in_array($marker, self::TABLES, true)) {
                 break;
+            } elseif ($marker === self::APP1 && $orientation === null && str_starts_with($payload, self::EXIF)) {
+                $orientation = self::orientation(substr($payload, strlen(self::EXIF)));
             }
             $at += 2 + $length;
         }
@@ -162,10 +183,64 @@ final class JpegStructure
     }
 
     /**
+     * The orientation an EXIF block names, 1 to 8; 1 (upright) when it names none this reader takes. $tiff is the
+     * block after its "Exif" name: byte order, the number 42, where the first directory starts; the directory is a
+     * count and then 12 bytes an entry (tag, type, count, value). Only that directory is read, and it must lie
+     * whole inside the block. The first Orientation entry decides, whatever it holds.
+     *
+     * @return int<1, 8>
+     */
+    private static function orientation(string $tiff): int
+    {
+        $size = strlen($tiff);
+        $order = substr($tiff, 0, 2);
+        if ($size < 8 || ($order !== 'MM' && $order !== 'II')) {
+            return 1;
+        }
+        $bigEndian = $order === 'MM';
+        if (self::number($tiff, 2, 2, $bigEndian) !== 42) {
+            return 1;
+        }
+        $directory = self::number($tiff, 4, 4, $bigEndian);
+        if ($directory < 8 || $directory + 2 > $size) {
+            return 1;
+        }
+        $entries = self::number($tiff, $directory, 2, $bigEndian);
+        if ($directory + 2 + 12 * $entries > $size) {
+            return 1;
+        }
+
+        for ($entry = $directory + 2; $entries > 0; $entries--, $entry += 12) {
+            if (self::number($tiff, $entry, 2, $bigEndian) !== self::ORIENTATION) {
+                continue;
+            }
+            $value = self::number($tiff, $entry + 8, 2, $bigEndian);
+            $oneShort = self::number($tiff, $entry + 2, 2, $bigEndian) === self::SHORT && self::number($tiff, $entry + 4, 4, $bigEndian) === 1;
+
+            return $oneShort && $value >= 1 && $value <= 8 ? $value : 1;
+        }
+
+        return 1;
+    }
+
+    /** The unsigned number of $length bytes at $at, in the block's byte order. The caller has checked the bounds. */
+    private static function number(string $bytes, int $at, int $length, bool $bigEndian): int
+    {
+        $value = 0;
+        for ($i = 0; $i < $length; $i++) {
+            $byte = ord($bytes[$at + $i]);
+            $value = $bigEndian ? ($value << 8) | $byte : $value | ($byte << (8 * $i));
+        }
+
+        return $value;
+    }
+
+    /**
      * @param  string  $decodable  the file up to and including its end marker
      * @param  array{progressive: bool, width: int<1, max>, height: int<1, max>, sampling: non-empty-list<array{0: int<1, 4>, 1: int<1, 4>}>}  $frame
+     * @param  int<1, 8>  $orientation
      */
-    private static function shape(string $decodable, array $frame, bool $multiScan): ImageShape
+    private static function shape(string $decodable, array $frame, bool $multiScan, int $orientation): ImageShape
     {
         return new ImageShape(
             $frame['width'],
@@ -174,6 +249,7 @@ final class JpegStructure
             count($frame['sampling']),
             $multiScan,
             $multiScan ? self::coefficientBytes($frame['width'], $frame['height'], $frame['sampling']) : 0,
+            $orientation,
         );
     }
 

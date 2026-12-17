@@ -20,6 +20,7 @@ final readonly class ImageShape
      * @param  int  $components  colour components of a JPEG (1 grey, 3 colour, 4 CMYK); 0 for a PNG
      * @param  bool  $multiScan  a JPEG the decoder cannot decode row by row (progressive, or a scan per component)
      * @param  int  $nativeBytes  what the decoder will hold in its own memory, outside PHP's memory_limit
+     * @param  int<1, 8>  $orientation  the EXIF orientation of a JPEG, read by JpegStructure; 1 (upright) for a PNG
      */
     public function __construct(
         public int $width,
@@ -28,5 +29,6 @@ final readonly class ImageShape
         public int $components = 0,
         public bool $multiScan = false,
         public int $nativeBytes = 0,
+        public int $orientation = 1,
     ) {}
 }

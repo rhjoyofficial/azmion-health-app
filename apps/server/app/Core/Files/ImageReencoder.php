@@ -130,8 +130,9 @@ final class ImageReencoder
             throw FileRefused::imageTooLarge($limits->maxSide);
         }
 
-        // Read before the pixels are copied: the orientation lives in the metadata that is about to go.
-        $orientation = $type === 'image/jpeg' ? $this->orientation($shape->decodable) : 1;
+        // The orientation lives in the metadata that is about to go. JpegStructure read that one number itself;
+        // the upload is never given to PHP's exif extension.
+        $orientation = $shape->orientation;
 
         $source = $this->decode($shape->decodable);
         // Whatever was read above, the decoder has the last word: its picture must have the size that was checked.
@@ -207,27 +208,6 @@ final class ImageReencoder
         $limit = ini_parse_quantity((string) ini_get('memory_limit'));
 
         return $limit <= 0 || $insidePhp <= $limit - memory_get_usage(true);
-    }
-
-    /** The EXIF orientation of a JPEG, 1 to 8; 1 (upright) when there is none or it cannot be read. */
-    private function orientation(string $bytes): int
-    {
-        $stream = fopen('php://memory', 'r+b');
-        if ($stream === false) {
-            return 1;
-        }
-        try {
-            fwrite($stream, $bytes);
-            rewind($stream);
-            $exif = @exif_read_data($stream);
-        } catch (Throwable) {
-            $exif = false;
-        } finally {
-            fclose($stream);
-        }
-        $orientation = is_array($exif) ? ($exif['Orientation'] ?? 1) : 1;
-
-        return is_int($orientation) && $orientation >= 1 && $orientation <= 8 ? $orientation : 1;
     }
 
     private function decode(string $bytes): GdImage
