@@ -70,6 +70,9 @@ final class PngStructure
      */
     private const int INFLATE_STEP = 2048;
 
+    /** A kept chunk is checksummed and copied in pieces of this size, so its data is never held a second time. */
+    private const int COPY_STEP = 1 << 20;
+
     /** @throws FileRefused reason `image_unreadable` */
     public static function read(string $png): ImageShape
     {
@@ -103,7 +106,6 @@ final class PngStructure
                     break;
                 }
             }
-            $data = substr($png, $at + 8, $length);
             if ($pixels === 'inside' && $type !== 'IDAT') {
                 $pixels = 'after';
             }
@@ -113,7 +115,8 @@ final class PngStructure
                 if ($type !== 'IHDR') {
                     break;
                 }
-                $header = self::header($data);
+                // One byte more than a header has, so that a longer one is seen for what it is.
+                $header = self::header(substr($png, $at + 8, min($length, 14)));
                 $keep = true;
             } elseif ($type === 'IHDR') {
                 break;
@@ -156,11 +159,8 @@ final class PngStructure
                 break;
             }
 
-            if ($keep) {
-                if (substr($png, $at + 8 + $length, 4) !== pack('N', crc32($type.$data))) {
-                    break;
-                }
-                $clean .= substr($png, $at, 12 + $length);
+            if ($keep && ! self::keepChunk($png, $at, $length, $clean)) {
+                break;
             }
             if ($type === 'IEND') {
                 return new ImageShape($header['width'], $header['height'], $clean, pixelBytes: $header['rows']);
@@ -215,6 +215,28 @@ final class PngStructure
         if (! $ended || $left !== 0) {
             throw FileRefused::imageUnreadable();
         }
+    }
+
+    /**
+     * Appends the chunk at $at (its length, type, data and checksum) to $clean and says whether its checksum is
+     * right. The data is read a piece at a time: a pixel chunk can be the whole file, and taking it out as one
+     * string, and again with its type in front for the checksum, held the file three times (independent
+     * verification, finding B-2).
+     */
+    private static function keepChunk(string $png, int $at, int $length, string &$clean): bool
+    {
+        $checksum = hash_init('crc32b');
+        $clean .= substr($png, $at, 4);
+        // The checksum covers the type and the data.
+        for ($from = $at + 4, $end = $at + 8 + $length; $from < $end; $from += self::COPY_STEP) {
+            $piece = substr($png, $from, min(self::COPY_STEP, $end - $from));
+            hash_update($checksum, $piece);
+            $clean .= $piece;
+        }
+        $stored = substr($png, $at + 8 + $length, 4);
+        $clean .= $stored;
+
+        return hash_final($checksum, true) === $stored;
     }
 
     /**

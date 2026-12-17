@@ -33,9 +33,13 @@ use Throwable;
  *
  * Refusals are FileRefused with reason `type`, `image_too_small`, `image_too_large` or `image_unreadable`.
  *
- * Memory: one re-encode never plans to use more than MAX_WORKING_BYTES (256 MiB), counting what GD takes inside
- * PHP's memory_limit and what libjpeg takes outside it. A server that runs N PHP workers must be able to hold
- * N x 256 MiB of re-encodes at once, or let fewer requests re-encode at a time (see Core/README.md).
+ * Memory: one re-encode never plans to use more than MAX_WORKING_BYTES (256 MiB) on top of the upload it was
+ * handed: its own copy of the file (what the decoder reads from), what GD takes for the pixels, the new file
+ * while it is written, all inside PHP's memory_limit, and what libjpeg takes outside it. It works that out from
+ * the header and the file size before it starts, and refuses (`image_too_large`) what does not fit the budget or
+ * the memory this request has left; running out is a fatal error no code can catch. A server that runs N PHP
+ * workers must be able to hold N x (256 MiB and the largest upload) of re-encodes at once, or let fewer requests
+ * re-encode at a time (see Core/README.md).
  */
 final class ImageReencoder
 {
@@ -62,11 +66,15 @@ final class ImageReencoder
     public const int MAX_MULTISCAN_PIXELS = self::MAX_SIDE * self::MAX_SIDE;
 
     /**
-     * What one re-encode may plan to use in all: 256 MiB, inside PHP's memory_limit (GD's pixels) and outside it
-     * (libjpeg's coefficients) together. It is what the heaviest allowed picture needs, a 4096 x 4096 progressive
-     * JPEG without chroma subsampling: 5 + 4 + 6.75 bytes a pixel and 4 MiB to spare. A 25 megapixel baseline JPEG
-     * plans for about 190 MiB, a 12 megapixel phone photo for about 110 MiB; a PNG fits up to 21 to 25 megapixels.
-     * Size the server on this number: PHP workers x 256 MiB is the most all re-encodes can hold at one moment.
+     * What one re-encode may plan to use in all, on top of the upload it was handed: 256 MiB, inside PHP's
+     * memory_limit (the class's own copy of the file, GD's pixels, the new file while it is written) and outside
+     * it (libjpeg's coefficients) together. It is what the heaviest allowed picture needs, a 4096 x 4096
+     * progressive JPEG without chroma subsampling and with nothing after its end marker: 5 + 4 + 6.75 bytes a
+     * pixel and 4 MiB to spare. A 25 megapixel baseline JPEG plans for about 190 MiB, a 12 megapixel phone photo
+     * for about 110 MiB. For a PNG the size of the file counts as well (the decoder reads from a copy of it):
+     * 13 bytes a pixel, the file and 4 MiB, so a 4096 x 4096 PNG fits up to 44 MiB of file, a 12 megapixel one up
+     * to 100 MiB. Size the server on this number: PHP workers x (256 MiB and the largest upload) is the most all
+     * re-encodes can hold at one moment.
      */
     public const int MAX_WORKING_BYTES = 256 * 1024 * 1024;
 
@@ -92,8 +100,8 @@ final class ImageReencoder
 
     private const int SPARE_BYTES = 4 * 1024 * 1024;
 
-    /** The parts of a PNG a picture needs. Every other chunk (text, time, EXIF, colour profile, physical size) goes. */
-    private const array PNG_CHUNKS = ['IHDR', 'PLTE', 'IDAT', 'IEND'];
+    /** GD's file reaches PixelsOnly in pieces of about this size, so it never stands in an output buffer whole. */
+    private const int WRITE_PIECE = 65536;
 
     /**
      * @throws FileRefused reason `type`, `image_too_small`, `image_too_large` or `image_unreadable`
@@ -105,6 +113,13 @@ final class ImageReencoder
         $type = ContentType::sniff(substr($bytes, 0, self::SIGNATURE_BYTES));
         if ($type === null || ! in_array($type, $limits->types, true)) {
             throw FileRefused::type($type, $limits->types);
+        }
+
+        // The structure readers make the class's own copy of the file (what the decoder is given). Even that copy
+        // is asked for first: running out of memory is a fatal error no code can catch. Twice the file, because
+        // the copy grows piece by piece and PHP may move a growing string to a larger block, holding both.
+        if (! $this->roomFor(2 * strlen($bytes) + self::SPARE_BYTES)) {
+            throw FileRefused::imageTooLarge($limits->maxSide);
         }
 
         // Read strictly, by our own rules, before any decoder: what the decoder will allocate for, and what it is given.
@@ -127,7 +142,9 @@ final class ImageReencoder
         }
         [$newWidth, $newHeight] = $this->fit($width, $height, $limits->maxSide);
         $ceiling = $shape->multiScan ? self::MAX_MULTISCAN_PIXELS : self::MAX_DECODE_PIXELS;
-        if ($width * $height > $ceiling || ! $this->fitsInMemory($type, $width * $height, $newWidth * $newHeight, $shape->nativeBytes)) {
+        // A JPEG with nothing after its end marker is given to the decoder as it came: no copy was made.
+        $copyBytes = strlen($shape->decodable) === strlen($bytes) && $type === 'image/jpeg' ? 0 : strlen($shape->decodable);
+        if ($width * $height > $ceiling || ! $this->fitsInMemory($type, $width * $height, $newWidth, $newHeight, $shape->nativeBytes, $copyBytes)) {
             throw FileRefused::imageTooLarge($limits->maxSide);
         }
 
@@ -142,6 +159,8 @@ final class ImageReencoder
         $orientation = $shape->orientation;
 
         $source = $this->decode($shape->decodable);
+        // The decoder is done with the class's copy of the file: it goes before the new file is written.
+        unset($shape);
         // Whatever was read above, the decoder has the last word: its picture must have the size that was checked.
         if (imagesx($source) !== $width || imagesy($source) !== $height) {
             throw FileRefused::imageUnreadable();
@@ -151,7 +170,7 @@ final class ImageReencoder
         $canvas = $this->upright($canvas, $orientation);
 
         return new ReencodedImage(
-            $this->pixelsOnly($this->encode($canvas, $type), $type),
+            $this->encode($canvas, $type),
             $type,
             imagesx($canvas),
             imagesy($canvas),
@@ -195,26 +214,56 @@ final class ImageReencoder
     }
 
     /**
-     * Would decoding and redrawing fit? Counted from the header numbers, before anything is allocated.
+     * Would the whole re-encode fit? Counted from the header numbers and the file size, before anything more is
+     * allocated.
      *
-     * Inside PHP's memory_limit, for the two heaviest moments: the decoded source next to the new canvas, and (the
-     * source freed) the canvas next to its turned copy, at 4 bytes a pixel, plus 4 MiB to spare. A 12 megapixel
-     * photo needs about 110 MB. GD allocates through PHP, so running out is a fatal error no code can catch; this
-     * check refuses first.
+     * Inside PHP's memory_limit: $copyBytes, the class's own copy of the file that the decoder reads from, and on
+     * top of it the heaviest of four moments: that copy while it is made; the decoded source next to the new
+     * canvas; the canvas next to its turned copy (4 bytes a pixel each); the canvas next to the new file while GD
+     * writes it. A string that grows may be moved to a larger block and is for that moment held twice: so the
+     * copy counts twice while it is made, and the new file is counted at the largest it can be, twice. Plus 4 MiB
+     * to spare. A 12 megapixel photo needs about 110 MiB. GD allocates
+     * through PHP, so running out is a fatal error no code can catch; this check refuses first.
      *
      * $nativeBytes is what the decoder holds in its own memory on top (JpegStructure). PHP's memory_limit does not
      * see it, so it is held against the working budget: inside and outside together never pass MAX_WORKING_BYTES,
      * however much memory PHP has left.
      */
-    private function fitsInMemory(string $type, int $sourcePixels, int $newPixels, int $nativeBytes): bool
+    private function fitsInMemory(string $type, int $sourcePixels, int $newWidth, int $newHeight, int $nativeBytes, int $copyBytes): bool
     {
-        $insidePhp = max($sourcePixels * self::DECODE_BYTES_PER_PIXEL[$type] + $newPixels * 4, $newPixels * 8) + self::SPARE_BYTES;
+        $newPixels = $newWidth * $newHeight;
+        $insidePhp = $copyBytes + max(
+            $copyBytes,
+            $sourcePixels * self::DECODE_BYTES_PER_PIXEL[$type] + $newPixels * 4,
+            $newPixels * 8,
+            $newPixels * 4 + 2 * $this->largestFile($type, $newWidth, $newHeight),
+        ) + self::SPARE_BYTES;
         if ($insidePhp + $nativeBytes > self::MAX_WORKING_BYTES) {
             return false;
         }
+
+        // The copy is held already: it is part of what this request uses now.
+        return $this->roomFor($insidePhp - $copyBytes);
+    }
+
+    /**
+     * The largest file GD can write for a picture of this size. PNG: every row with its filter byte, as it is
+     * when nothing compresses (noise), and one part in 128 for block and chunk headers. JPEG at quality 85: 2 bytes
+     * a pixel (noise, the densest picture there is, was measured at 0.76). 64 KiB for headers and tables.
+     */
+    private function largestFile(string $type, int $width, int $height): int
+    {
+        $bytes = $type === 'image/png' ? intdiv($height * (1 + 4 * $width) * 129, 128) : 2 * $width * $height;
+
+        return $bytes + 65536;
+    }
+
+    /** Does this request have $bytes of memory left under PHP's memory_limit? */
+    private function roomFor(int $bytes): bool
+    {
         $limit = ini_parse_quantity((string) ini_get('memory_limit'));
 
-        return $limit <= 0 || $insidePhp <= $limit - memory_get_usage(true);
+        return $limit <= 0 || $bytes <= $limit - memory_get_usage(true);
     }
 
     private function decode(string $bytes): GdImage
@@ -288,80 +337,26 @@ final class ImageReencoder
         return $image;
     }
 
+    /**
+     * Writes the picture again and keeps only what a picture needs (PixelsOnly). GD writes into an output buffer
+     * that hands every 64 KiB on to PixelsOnly, so the new file is held once, not once in the buffer, once as a
+     * string and once more while it is cut down.
+     */
     private function encode(GdImage $image, string $type): string
     {
-        ob_start();
+        $kept = new PixelsOnly($type);
+        ob_start($kept->take(...), self::WRITE_PIECE);
         try {
             $written = $type === 'image/png' ? imagepng($image) : imagejpeg($image, null, self::JPEG_QUALITY);
         } finally {
-            $bytes = (string) ob_get_clean();
+            // Hands the last piece to PixelsOnly; nothing of the file reaches the real output.
+            ob_end_clean();
         }
-        if (! $written || $bytes === '') {
+        $bytes = $kept->bytes();
+        if (! $written || $bytes === null || $bytes === '') {
             throw FileRefused::imageUnreadable();
         }
 
         return $bytes;
-    }
-
-    /**
-     * The file GD wrote, cut down to what a picture needs. GD adds little (a comment naming itself in a JPEG, the
-     * physical size in a PNG), but "nothing but pixels" should not depend on the GD version.
-     */
-    private function pixelsOnly(string $bytes, string $type): string
-    {
-        return $type === 'image/png' ? $this->pngPixelsOnly($bytes) : $this->jpegPixelsOnly($bytes);
-    }
-
-    /** Signature, then only the IHDR, PLTE, IDAT and IEND chunks; nothing after IEND. */
-    private function pngPixelsOnly(string $png): string
-    {
-        $out = substr($png, 0, 8);
-        $at = 8;
-        $size = strlen($png);
-        while ($at + 12 <= $size) {
-            $length = unpack('N', substr($png, $at, 4));
-            $length = is_array($length) && is_int($length[1]) ? $length[1] : -1;
-            $chunkType = substr($png, $at + 4, 4);
-            if ($length < 0 || $at + 12 + $length > $size) {
-                break;
-            }
-            if (in_array($chunkType, self::PNG_CHUNKS, true)) {
-                $out .= substr($png, $at, 12 + $length);
-            }
-            if ($chunkType === 'IEND') {
-                return $out;
-            }
-            $at += 12 + $length;
-        }
-
-        throw FileRefused::imageUnreadable();
-    }
-
-    /**
-     * Start of image, then every segment but the application blocks APP1 to APP15 (EXIF, XMP, colour profiles) and
-     * comments; from the start of scan on, the coded picture as it is. The JFIF header (APP0) stays.
-     */
-    private function jpegPixelsOnly(string $jpeg): string
-    {
-        $out = substr($jpeg, 0, 2);
-        $at = 2;
-        $size = strlen($jpeg);
-        while ($at + 4 <= $size && $jpeg[$at] === "\xFF") {
-            $marker = ord($jpeg[$at + 1]);
-            if ($marker === 0xDA) {
-                return $out.substr($jpeg, $at);
-            }
-            $length = unpack('n', substr($jpeg, $at + 2, 2));
-            $length = is_array($length) && is_int($length[1]) ? $length[1] : 0;
-            if ($length < 2) {
-                break;
-            }
-            if (! ($marker >= 0xE1 && $marker <= 0xEF) && $marker !== 0xFE) {
-                $out .= substr($jpeg, $at, 2 + $length);
-            }
-            $at += 2 + $length;
-        }
-
-        throw FileRefused::imageUnreadable();
     }
 }

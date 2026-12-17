@@ -141,10 +141,14 @@ final class JpegStructure
                 // scans can be is searched only that far, in a copy of that stretch: the junk is never walked.
                 $from = $at + 2 + $length;
                 $stretch = $size - $from > $scanBytesLeft + 2 ? substr($jpeg, $from, $scanBytesLeft + 2) : null;
-                if (preg_match(self::NEXT_MARKER, $stretch ?? $jpeg, $next, PREG_OFFSET_CAPTURE, $stretch === null ? $from : 0) !== 1) {
+                $found = preg_match(self::NEXT_MARKER, $stretch ?? $jpeg, $next, PREG_OFFSET_CAPTURE, $stretch === null ? $from : 0) === 1;
+                $inStretch = $stretch !== null;
+                // Let go of the copy at once: the copy for the decoder is made later and must not stand beside it.
+                unset($stretch);
+                if (! $found) {
                     break;
                 }
-                $at = $next[0][1] + ($stretch === null ? 0 : $from);
+                $at = $next[0][1] + ($inStretch ? $from : 0);
                 $scanBytesLeft -= $at - $from;
 
                 continue;
