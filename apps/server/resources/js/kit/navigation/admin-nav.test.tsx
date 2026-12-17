@@ -175,8 +175,8 @@ describe('the admin work area', () => {
         );
     }
 
-    function menuLinks(): string[] {
-        const menu = screen.getByRole('navigation', { name: 'Main menu' });
+    function menuLinks(name = 'Main menu'): string[] {
+        const menu = screen.getByRole('navigation', { name });
 
         return within(menu)
             .queryAllByRole('link')
@@ -210,7 +210,7 @@ describe('the admin work area', () => {
             { locale: 'bn' },
         );
 
-        expect(menuLinks()).toEqual([
+        expect(menuLinks('প্রধান মেনু')).toEqual([
             'হোম /admin',
             'নিরাপত্তা /admin/settings/security',
         ]);
