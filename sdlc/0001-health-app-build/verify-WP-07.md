@@ -446,7 +446,26 @@ ERROR lines with a deadlock in the server log now: 0
 - R3-L8 (spec/05 1.4 shows `request_id` in the problem body and 400 for malformed JSON; the API sends no `request_id` and answers broken JSON with 422 `validation_failed`): CARRIED FORWARD as "R3-L8, problem body against spec/05 1.4". It was not opened by round 2 or 3, and it needs a decision first: build the two points or change the spec line.
 
 ### Gate on the new head
-The full gate runs on the head that holds this section; the commit after it pastes the block here.
+One full gate, on head **a283487** (the code head is e6c9394; the commit after it changes only plan-WP-07.md and this file), tree clean, exit code read from `$LASTEXITCODE`. It passed on the first run; no step was rerun and none timed out. The only commit after a283487 pastes this block.
+
+```
+161 tables, 1384 columns: apps\server\tests\Schema\spec02-columns.json matches spec/02
+196 spec rows, 209 keys: apps\server\tests\Schema\spec08-settings.json matches spec/08
+16 modules, 172 spec rows: apps\server\tests\Schema\spec03-permissions.json matches spec/03
+Finished in 933ms on 290 files using 4 threads.
+ Test Files  69 passed (69)
+      Tests  668 passed (668)
+ Test Files  7 passed (7)
+      Tests  226 passed (226)
+    PASS   ......................................................... 984 files
+ [OK] No errors
+  Tests:    4358 passed (36865 assertions)
+  Duration: 555.69s
+ALL CHECKS PASSED
+GATE_EXIT=0
+```
+
+Test counts, before (the gate on 085ef27) and after: PHP 4335 to 4358 (the 23 new tests: 18 in `PhoneMoveRaceTest`, 5 in `PhoneMoveRepeatTest`), JS unit 668 to 668, browser 226 to 226. The three spec yardsticks did not move.
 
 ## Not checked
 
