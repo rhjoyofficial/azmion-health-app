@@ -26,6 +26,10 @@ function indexUsePlan(string $sql, array $bindings = []): string
         DB::statement('ANALYZE '.$table);
     }
     DB::statement('SET LOCAL enable_seqscan = off');
+    // A plan that needs a Sort loses to one that reads an index in order: PostgreSQL 18 counts disabled nodes before
+    // cost. Without this, a table whose pages outlive its rows (after a race test) made an index that only filters,
+    // plus a Sort, a hair cheaper than the index built for the query's ORDER BY (slots, 17 Dec 2026).
+    DB::statement('SET LOCAL enable_sort = off');
 
     return collect(DB::select('EXPLAIN '.$sql, $bindings))->map(fn (object $row): string => $row->{'QUERY PLAN'})->implode("\n");
 }
