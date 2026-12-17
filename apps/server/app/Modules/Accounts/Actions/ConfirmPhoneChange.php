@@ -7,6 +7,7 @@ namespace App\Modules\Accounts\Actions;
 use App\Core\Audit\AuditLogger;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
+use App\Core\Http\PublicUrl;
 use App\Core\Notify\Models\NotificationTemplate;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\Sms\SmsSender;
@@ -35,7 +36,8 @@ use Illuminate\Support\Facades\DB;
  * answer say the number already has an account (409 `number_taken`; the move is closed then too). Then in one transaction:
  * the ticket is spent, the phone switched, every other device signed out (their tokens die), the request completed,
  * `phone_changed` written, audit; after the commit the notice to the account and the "this was not me" SMS with a
- * single-use freeze link (72 hours) to the OLD number.
+ * single-use freeze link (72 hours) to the OLD number. The link's address is the configured public one (PublicUrl,
+ * B-N2), never the host the request named.
  */
 final class ConfirmPhoneChange
 {
@@ -59,6 +61,9 @@ final class ConfirmPhoneChange
         }
         $old = (string) $user->phone_enc;
         $new = $state['new'];
+        // B-N2: the freeze link is built from the configured public address. If that cannot be used, refuse here,
+        // before a code is looked at: nothing is spent and the move works once the address is set.
+        PublicUrl::base();
 
         $check = $this->verifyCode->handleTogether($surface, [
             'old_code' => ['phone' => $old, 'purpose' => 'phone_change_old', 'code' => $oldCode],
@@ -91,8 +96,9 @@ final class ConfirmPhoneChange
             $this->audit->audit('phone_change.completed', $request, after: ['status' => 'completed']);
 
             // R12: the freeze link is a public-website ticket of its own kind (72 h, single use), whatever the surface.
-            return $this->issue->handle(TicketKind::Freeze, Surface::PatientWeb, (string) $request->getAttribute('old_phone_hash'),
-                $user->account_kind, $user->id)->ticket;
+            // B-N2: its address is the configured one (PublicUrl), never the host this request named.
+            return PublicUrl::to('/freeze/'.$this->issue->handle(TicketKind::Freeze, Surface::PatientWeb,
+                (string) $request->getAttribute('old_phone_hash'), $user->account_kind, $user->id)->ticket);
         });
 
         $locale = $user->locale;
@@ -121,7 +127,7 @@ final class ConfirmPhoneChange
     }
 
     /** The "this was not me" SMS to the number that was just replaced (no account holds it any more). */
-    private static function tellOldNumber(string $old, string $freezeToken, string $locale): void
+    private static function tellOldNumber(string $old, string $freezeLink, string $locale): void
     {
         $template = NotificationTemplate::query()->publishedFor('security.phone_change_not_me', NotifyChannel::Sms, $locale)->first()
             ?? NotificationTemplate::query()->publishedFor('security.phone_change_not_me', NotifyChannel::Sms, $locale === 'bn' ? 'en' : 'bn')->first();
@@ -130,7 +136,7 @@ final class ConfirmPhoneChange
             return;
         }
         try {
-            $sms->send($old, app(TemplateRenderer::class)->render((string) $template->body, ['link' => url('/freeze/'.$freezeToken)]), 'security.phone_change_not_me');
+            $sms->send($old, app(TemplateRenderer::class)->render((string) $template->body, ['link' => $freezeLink]), 'security.phone_change_not_me');
         } catch (SmsUnavailable) {
             // No gateway: the account owner still has the in-app notice and the device list.
         }
