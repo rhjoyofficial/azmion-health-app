@@ -42,9 +42,8 @@ final class SharedUiProps
             // guest. Bound by Foundation (IdleLimits); Core names only the contract (R9).
             'sessionTimeout' => fn (): ?array => app()->bound(SessionTimeouts::class) ? app(SessionTimeouts::class)->for($request) : null,
             'sidebar' => fn (): string => UiPreferences::for($request)->sidebar(),
-            // plan-WP-07 decision 14 (B-V4): one-time notices of the first signed-in page (not Inertia's page `flash`,
-            // which R2 keeps for itself and which a guest gate page in between would spend).
-            'notices' => fn (): array => ['recoveryCodeUsed' => self::recoveryCodeUsed($request)],
+            // `notices` (plan-WP-07 decision 14, B-V4, N8) is the one shared prop that is not in this list: its value
+            // depends on the page being built, so RecoveryCodeNotice provides it (HandleInertiaRequests::handle).
         ];
     }
 
@@ -69,7 +68,7 @@ final class SharedUiProps
 
     /**
      * The session key the second step puts the codes left in after a recovery-code sign-in (plan-WP-07 decision 14).
-     * Taken out by the first signed-in page that renders, so a redirect or a guest page in between never loses it.
+     * Read and removed only by RecoveryCodeNotice: it waits until a page that draws the banner has been served.
      */
     public const string RECOVERY_CODE_USED_SESSION_KEY = 'security.recovery_code_used';
 
@@ -100,17 +99,6 @@ final class SharedUiProps
             'roles' => $roles,
             'active_role' => is_string($active) && in_array($active, $roles, true) ? $active : null,
         ];
-    }
-
-    /** The codes left after a recovery-code sign-in, once, on a signed-in page; else null. */
-    private static function recoveryCodeUsed(Request $request): ?int
-    {
-        if (! $request->user() instanceof User || ! $request->hasSession()) {
-            return null;
-        }
-        $left = $request->session()->pull(self::RECOVERY_CODE_USED_SESSION_KEY);
-
-        return is_int($left) ? $left : null;
     }
 
     /** @return list<string> the codes of the user's active roles, sorted; none when the database cannot answer */
