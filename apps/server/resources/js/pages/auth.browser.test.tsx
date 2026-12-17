@@ -353,7 +353,14 @@ function signedIn(
                       : ['ADM', 'ML'],
                 active_role: surface === 'admin' ? 'ADM' : null,
             },
-            permissions: [],
+            // The admin menu is the registry: an item shows only with its permission key.
+            permissions:
+                surface === 'admin'
+                    ? [
+                          'foundation.menus.read_own',
+                          'accounts.security.manage_own',
+                      ]
+                    : [],
         },
         sampleMode: surface === 'admin',
         sessionTimeout: timeout ?? null,
@@ -1084,6 +1091,51 @@ describe('sign-in photo panel (owner decision 14 Dec 2026)', () => {
         );
         view.unmount();
     });
+
+    /** Visible brand logos at the top of the page: in the top bar and in the photo panel. */
+    const visibleLogos = (where: 'top bar' | 'panel' | 'both') => {
+        const scopes = [
+            ...(where === 'panel'
+                ? []
+                : [...document.querySelectorAll('header')]),
+            ...(where === 'top bar'
+                ? []
+                : [...document.querySelectorAll('[data-photo-panel]')]),
+        ];
+
+        return scopes
+            .flatMap((scope) => [
+                ...scope.querySelectorAll<HTMLImageElement>(
+                    'img[src*="/brand/"]',
+                ),
+            ])
+            .filter((logo) => logo.checkVisibility()).length;
+    };
+
+    it.each([
+        [
+            'WB-14',
+            () => <PatientSignIn {...signIn('patient_web')} />,
+            '/app/sign-in',
+        ],
+        [
+            'DC-01',
+            () => <ConsoleSignIn {...signIn('console')} />,
+            '/console/sign-in',
+        ],
+        ['AD-01', () => <AdminSignIn {...signIn('admin')} />, '/admin/sign-in'],
+    ] as const)(
+        '%s shows exactly one logo at 1440 (the panel beside it never repeats the top bar) and the top-bar logo at 360',
+        async (_frame, render, url) => {
+            await page.viewport(1440, 900);
+            const view = await renderKitPage(render(), { locale: 'en', url });
+            expect(visibleLogos('both')).toBe(1);
+
+            await page.viewport(360, 900);
+            await expect.poll(() => visibleLogos('top bar')).toBe(1);
+            view.unmount();
+        },
+    );
 });
 
 describe('WP-07 pages beside their Figma frames (Light)', () => {

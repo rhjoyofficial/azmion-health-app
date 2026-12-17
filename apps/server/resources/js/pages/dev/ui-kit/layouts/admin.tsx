@@ -14,11 +14,11 @@ export default function AdminLayoutDemo({ state, switches }: DemoProps) {
 
     return (
         <>
-            <Head title={t('nav.admin.applications')} />
+            <Head title={t('admin_nav.applications')} />
             <AdminLayout
                 // The gallery never signs anyone out.
                 onSignOut={() => undefined}
-                title={t('nav.admin.applications')}
+                title={t('admin_nav.applications')}
                 nav={adminMenu}
                 activeKey="applications"
                 permissions={adminPermissions}

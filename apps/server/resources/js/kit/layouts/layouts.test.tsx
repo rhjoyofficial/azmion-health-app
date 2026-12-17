@@ -35,12 +35,12 @@ const nav: NavNode[] = [
     },
     {
         key: 'finance',
-        labelKey: 'nav.admin.finance',
+        labelKey: 'admin_nav.finance',
         icon: Wallet,
         children: [
             {
                 key: 'payouts',
-                labelKey: 'nav.admin.payouts',
+                labelKey: 'admin_nav.payouts',
                 href: '/admin/finance/payouts',
             },
         ],

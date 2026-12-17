@@ -8,7 +8,7 @@ use RuntimeException;
 
 /**
  * An upload FileStore will not keep. $reason is stable for API error codes and tests: type, size, active_content,
- * pdf_encrypted, pdf_unreadable.
+ * pdf_encrypted, pdf_unreadable; from ImageReencoder: image_too_small, image_too_large, image_unreadable.
  * Messages never repeat the file's name (spec/03 section 8.6).
  */
 final class FileRefused extends RuntimeException
@@ -47,5 +47,26 @@ final class FileRefused extends RuntimeException
     public static function pdfUnreadable(string $why): self
     {
         return new self('pdf_unreadable', "PDF cannot be checked: {$why}.");
+    }
+
+    /** ImageReencoder: a side of the picture is below what the caller accepts (read from the header). */
+    public static function imageTooSmall(int $minSide): self
+    {
+        return new self('image_too_small', "Image is too small; each side must be at least {$minSide} px.");
+    }
+
+    /**
+     * ImageReencoder: the picture's long side is above what the caller accepts, or it declares more pixels than
+     * this server will decode. Read from the header, before any pixel is decoded.
+     */
+    public static function imageTooLarge(int $maxSide): self
+    {
+        return new self('image_too_large', "Image is too large; the long side can be at most {$maxSide} px.");
+    }
+
+    /** ImageReencoder: the header or the pixels cannot be read (broken, cut short, or not what the header says). */
+    public static function imageUnreadable(): self
+    {
+        return new self('image_unreadable', 'Image cannot be read.');
     }
 }
