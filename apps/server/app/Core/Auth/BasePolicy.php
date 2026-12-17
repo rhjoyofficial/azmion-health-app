@@ -22,6 +22,9 @@ use Illuminate\Container\Container;
  */
 abstract class BasePolicy
 {
+    /** One scope word, as `access_grants.scope` writes them: `bookings`, `vault_all`, `act_for`. Never empty, never a wildcard. */
+    private const string SCOPE_WORD = '/\\A[a-z][a-z0-9_]*\\z/';
+
     /** Runs before every ability of the policy. It may refuse early; it can never allow. */
     final public function before(User $user, string $ability, mixed ...$arguments): ?false
     {
@@ -40,10 +43,19 @@ abstract class BasePolicy
         return Response::denyAsNotFound();
     }
 
-    /** Family adult or caregiver acting for this person (RL-04, RL-05). */
-    protected function actingFor(User $user, string $personId): bool
+    /**
+     * Family adult or caregiver acting for this person, for this scope (RL-04, RL-05). The scope has no default:
+     * say what the ability is about (`'bookings'`, `'payments'`, `'vault_all'` ...), so a caregiver who was given
+     * another scope gets no. A scope that is not one plain lower-case word (empty, `*`, a list) is answered no
+     * here, before any resolver is asked.
+     */
+    protected function actingFor(User $user, string $personId, string $scope): bool
     {
-        return $this->resolve(ActingForResolver::class)->actsFor($user, $personId);
+        if (preg_match(self::SCOPE_WORD, $scope) !== 1) {
+            return false;
+        }
+
+        return $this->resolve(ActingForResolver::class)->actsFor($user, $personId, $scope);
     }
 
     /** Doctor of a consult with this person, inside the consult window (RL-01 a). */
