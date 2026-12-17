@@ -39,7 +39,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_HOST);
 
         // B-N2H: outside a developer PC and the tests the server answers only for the host of APP_URL and the hosts of
-        // TRUSTED_HOSTS, each as an exact name (no subdomains). Any other Host header is refused (404) wherever the
+        // TRUSTED_HOSTS, each as an exact name (no subdomains). Any other Host header is refused (400) wherever the
         // address of the call is read, so no redirect, page address or link is built from a name the caller chose.
         // Read at each request (a closure), so the config cache and the tests see the current values.
         $middleware->trustHosts(at: fn (): array => TrustedHosts::patterns(), subdomains: false);

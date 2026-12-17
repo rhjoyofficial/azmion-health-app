@@ -8,7 +8,7 @@ namespace App\Core\Http;
  * The names this server answers for (plan-WP-07 B-N2H, verifier round 2 N2): the name in the configured public
  * address (APP_URL) and the names listed in TRUSTED_HOSTS (`config('app.trusted_hosts')`), each as an exact name. No
  * subdomain is trusted unless it is listed. bootstrap/app.php hands patterns() to the framework's TrustHosts
- * middleware, which refuses any other name wherever the address of the call is read (404), so no redirect, page
+ * middleware, which refuses any other name wherever the address of the call is read (400), so no redirect, page
  * address or link is built from a name the caller chose. The framework leaves the check off on a developer PC
  * (`local`) and in the tests.
  *
