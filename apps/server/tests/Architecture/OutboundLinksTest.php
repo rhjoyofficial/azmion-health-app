@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+use Tests\Architecture\Support\SourceScan;
+
+/*
+ * Verifier round 2, N2 (plan-WP-07 decision 38, B-N2). A link that LEAVES the server in a message (SMS, push, mail,
+ * a stored notice) is built by App\Core\Http\PublicUrl from the configured public address (APP_URL), never from the
+ * request: the Host header is chosen by whoever sends the request, so `url('/freeze/...')` let a caller put any
+ * domain into the freeze SMS.
+ *
+ * The rule is wider than "message code", on purpose (a scan cannot know where a string ends up): NO file under app/
+ * builds an absolute address from the request or the URL generator, except the files listed below, each with its
+ * reason, and those files never touch a message sender.
+ */
+
+/** Ways to build an address from the request or the URL generator (all lower case). */
+const OUTBOUND_LINK_FUNCTIONS = ['url', 'route', 'asset', 'secure_url', 'secure_asset', 'action'];
+const OUTBOUND_LINK_URL_FACADE = ['to', 'secure', 'route', 'signedroute', 'temporarysignedroute', 'asset', 'secureasset', 'action', 'current', 'full', 'previous', 'query'];
+const OUTBOUND_LINK_METHODS = ['getschemeandhttphost', 'gethttphost', 'gethost', 'root', 'fullurl', 'fullurlwithquery', 'fullurlwithoutquery', 'url', 'signedroute', 'temporarysignedroute'];
+const OUTBOUND_LINK_HOST_NAMES = ['Host', 'host', 'HTTP_HOST', 'X-Forwarded-Host', 'x-forwarded-host', 'HTTP_X_FORWARDED_HOST', 'SERVER_NAME'];
+
+/**
+ * The only files that may use those calls, with the reason. None of them sends or stores a message; each builds an
+ * address for the answer to the SAME request (the caller only reads back the host it sent, and TrustHosts refuses
+ * an unknown host in production).
+ */
+const OUTBOUND_LINK_ALLOWED = [
+    'Core/Http/PublicUrl.php' => 'the one helper: reads config(app.url), never the request',
+    'Core/Http/ListQuery.php' => 'next/previous page links of a list answer, read back by the caller of that request',
+    'Core/Http/InvalidListQuery.php' => 'the `instance` member of a problem answer to that request',
+    'Core/Files/FileStore.php' => 'Storage disk url()/temporaryUrl(): the disk builds it from its own config (ASSET/S3 address)',
+];
+
+/** Classes an allow-listed file may not mention: with them a request-built address could leave in a message. */
+const OUTBOUND_LINK_SENDERS = ['SmsSender', 'Notifier', 'TemplateRenderer', 'Mail', 'Mailable', 'Notification', 'NotificationTemplate', 'MessageLog'];
+
+/**
+ * @param  list<string>  $files
+ * @return list<string>
+ */
+function outboundLinkViolations(array $files): array
+{
+    return [
+        ...SourceScan::globalCalls($files, OUTBOUND_LINK_FUNCTIONS),
+        ...SourceScan::staticCalls($files, ['URL', 'Url'], OUTBOUND_LINK_URL_FACADE),
+        ...SourceScan::methodCalls($files, OUTBOUND_LINK_METHODS),
+        ...SourceScan::literals($files, OUTBOUND_LINK_HOST_NAMES),
+    ];
+}
+
+test('no code under app/ builds an address from the request or the URL generator, except the listed files (N2)', function (): void {
+    $root = str_replace('\\', '/', base_path('app')).'/';
+    $files = array_values(array_filter(SourceScan::appFiles(),
+        fn (string $path): bool => ! array_key_exists(substr(str_replace('\\', '/', $path), strlen($root)), OUTBOUND_LINK_ALLOWED)));
+
+    expect(outboundLinkViolations($files))->toBe([]);
+});
+
+test('every allow-listed file exists, still needs its place on the list, and never touches a message sender', function (): void {
+    foreach (OUTBOUND_LINK_ALLOWED as $relative => $reason) {
+        $path = base_path('app/'.$relative);
+        expect(is_file($path))->toBeTrue("{$relative} is on the list but does not exist")
+            ->and($reason)->not->toBe('');
+        if ($relative !== 'Core/Http/PublicUrl.php') {
+            expect(outboundLinkViolations([$path]))->not->toBe([], "{$relative} no longer builds an address: take it off the list");
+        }
+        $source = (string) file_get_contents($path);
+        foreach (OUTBOUND_LINK_SENDERS as $sender) {
+            expect(preg_match('/\b'.preg_quote($sender, '/').'\b/', $source))->toBe(0, "{$relative} mentions {$sender}");
+        }
+    }
+});
+
+test('the helper itself reads only the configured address: no request, no URL generator', function (): void {
+    $path = base_path('app/Core/Http/PublicUrl.php');
+
+    expect(outboundLinkViolations([$path]))->toBe([])
+        ->and((string) file_get_contents($path))->toContain("config('app.url')")
+        ->not->toContain('Request')
+        ->not->toContain('request(');
+});
+
+test('the rule catches a planted violation: every way of building an address from the request is found', function (): void {
+    $found = outboundLinkViolations([base_path('tests/Architecture/Support/Planted/OutboundLinkFromRequest.php')]);
+    $names = array_map(fn (string $hit): string => (string) preg_replace('/^.*:\d+ /', '', $hit), $found);
+
+    expect($names)->toEqualCanonicalizing([
+        'url()', 'route()', 'asset()', 'secure_url()', 'action()',
+        'URL::to()', 'URL::signedRoute()',
+        '->getSchemeAndHttpHost()', '->getHttpHost()', '->getHost()', '->root()', '->fullUrl()', '->url()',
+        "'Host'", "'HTTP_HOST'",
+    ]);
+});
