@@ -181,7 +181,9 @@ final class ETag
     /** The 32 hex of a sent version, or null when it is not one. */
     private static function bare(?string $sent): ?string
     {
-        if ($sent === null || preg_match(self::SENT, trim($sent), $match) !== 1) {
+        // Blanks around it are let go (a header may carry them). trim() without a list would also take off NUL
+        // and vertical tab, and a value with those is not a version.
+        if ($sent === null || preg_match(self::SENT, trim($sent, " \t\r\n"), $match) !== 1) {
             return null;
         }
 
