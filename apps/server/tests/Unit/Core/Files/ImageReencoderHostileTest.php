@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Files\FileRefused;
 use App\Core\Files\ImageLimits;
 use App\Core\Files\ImageReencoder;
+use App\Core\Files\JpegStructure;
 
 /*
  * ImageReencoder against files made to hurt the server (shared base, piece 2; two findings of the security review
@@ -448,3 +449,166 @@ it('still takes the PNGs real programs write', function (Closure $png, array $pi
         ['red' => 0, 'green' => 0, 'blue' => 0, 'alpha' => 127],
     ],
 ]);
+
+// ---------------------------------------------------------------------------------------------------------------
+// 4. Time: a JPEG with very many scans (third finding of the review)
+// ---------------------------------------------------------------------------------------------------------------
+//
+// A progressive JPEG is sent as scans, and for each one libjpeg goes over the whole picture again. A real encoder
+// writes about 10. Nothing in the format stops a file from carrying thousands: 12 bytes a scan was measured, and
+// 0.85 ms of CPU for each scan and megapixel (a 106 KB file of 4096 x 4096 with 310 scans: 4.3 s; with 65000
+// scans, 2 MB: a quarter of an hour). Memory limits do not see it. So the whole file is walked here, to its end
+// marker, before the decoder: scans are counted, and only what may stand between two scans is allowed there.
+
+/** @return list<array{at: int, end: int}> every scan of a JPEG: from its FF DA to the marker after its data */
+function hostileJpegScans(string $jpeg): array
+{
+    $scans = [];
+    $at = 2;
+    while ($at + 4 <= strlen($jpeg) && ord($jpeg[$at + 1]) !== 0xD9) {
+        $length = (int) unpack('n', substr($jpeg, $at + 2, 2))[1];
+        if (ord($jpeg[$at + 1]) !== 0xDA) {
+            $at += 2 + $length;
+
+            continue;
+        }
+        // In scan data FF 00 is a data byte and FF D0 to FF D7 are restart markers; any other FF xx ends the scan.
+        if (preg_match('/\xFF[^\x00\xD0-\xD7]/', $jpeg, $match, PREG_OFFSET_CAPTURE, $at + 2 + $length) !== 1) {
+            break;
+        }
+        $scans[] = ['at' => $at, 'end' => (int) $match[0][1]];
+        $at = (int) $match[0][1];
+    }
+
+    return $scans;
+}
+
+/** The same JPEG with its last scan sent $times more times, or with $bytes put in front of its last scan. */
+function hostileJpegMoreScans(string $jpeg, int $times, string $bytes = ''): string
+{
+    $scans = hostileJpegScans($jpeg);
+    $last = $scans[count($scans) - 1];
+    $scan = substr($jpeg, $last['at'], $last['end'] - $last['at']);
+
+    return substr($jpeg, 0, $last['at']).$bytes.$scan.str_repeat($scan, $times).substr($jpeg, $last['end']);
+}
+
+/**
+ * A grey 16 x 16 baseline JPEG with a restart marker after every block, written by hand (GD cannot write restart
+ * markers): four blocks, each "DC +4, then nothing", so the picture is one flat grey.
+ */
+function hostileJpegWithRestarts(): string
+{
+    $oneCode = fn (int $class, int $symbol): string => hostileSegment(0xC4, chr($class)."\x01".str_repeat("\x00", 15).chr($symbol));
+
+    return "\xFF\xD8"
+        .hostileSegment(0xDB, "\x00".str_repeat("\x10", 64))                   // one quantisation table, all 16
+        .hostileSegment(0xC0, "\x08".pack('nn', 16, 16)."\x01\x01\x11\x00")     // baseline, 16 x 16, one component
+        .$oneCode(0x00, 0x03)                                                   // DC table: code 0 = "3 bits follow"
+        .$oneCode(0x10, 0x00)                                                   // AC table: code 0 = end of block
+        .hostileSegment(0xDD, pack('n', 1))                                     // restart after every block
+        .hostileSegment(0xDA, "\x01\x01\x00\x00\x3F\x00")
+        // A block is the bits 0 100 0 (DC code, the value 4, end of block), filled up with ones: 0x47.
+        ."\x47\xFF\xD0\x47\xFF\xD1\x47\xFF\xD2\x47"
+        ."\xFF\xD9";
+}
+
+/** A JPEG of noise, so its scan data is full of stuffed FF bytes like a real photo's. */
+function hostileNoiseJpeg(bool $progressive): string
+{
+    mt_srand(7);
+    $image = imagecreatetruecolor(96, 64);
+    for ($y = 0; $y < 64; $y++) {
+        for ($x = 0; $x < 96; $x++) {
+            imagesetpixel($image, $x, $y, mt_rand(0, 0xFFFFFF));
+        }
+    }
+    imageinterlace($image, $progressive);
+    ob_start();
+    imagejpeg($image, null, 95);
+
+    return (string) ob_get_clean();
+}
+
+it('states how many scans a JPEG may have', function (): void {
+    // A real encoder writes 10 (libjpeg's standard script, which GD uses) to about 14; three times that is room.
+    expect(ImageReencoder::MAX_JPEG_SCANS)->toBe(32)
+        ->and(hostileJpegScans(hostileJpeg(64, 64, progressive: true)))->toHaveCount(10)
+        ->and(hostileJpegScans(hostileJpeg(64, 64)))->toHaveCount(1);
+});
+
+it('refuses a progressive JPEG with thousands of scans, fast and before the decoder', function (): void {
+    // 2048 x 2048 with 1510 scans in 30 KB: 5 seconds of CPU when decoded. Its pixels alone would be 16 MB,
+    // so the 8 MB of a cheap refusal also proves the decoder never started.
+    $jpeg = hostileJpegMoreScans(hostileJpeg(2048, 2048, progressive: true), 1500);
+    expect(strlen($jpeg))->toBeLessThan(100_000)
+        ->and(hostileJpegScans($jpeg))->toHaveCount(1510);
+
+    $started = hrtime(true);
+    $reason = hostileCheapRefusal($jpeg);
+    $seconds = (hrtime(true) - $started) / 1e9;
+
+    expect($reason)->toBe('image_unreadable')
+        ->and($seconds)->toBeLessThan(1.0);
+});
+
+it('refuses one scan more than the limit, and a second scan in a JPEG that has only one', function (): void {
+    $progressive = hostileJpeg(64, 64, progressive: true);
+
+    expect(hostileJpegScans(hostileJpegMoreScans($progressive, 23)))->toHaveCount(33)
+        ->and(hostileCheapRefusal(hostileJpegMoreScans($progressive, 23)))->toBe('image_unreadable')
+        // A baseline JPEG that carries all its components in its first scan has exactly that one scan.
+        ->and(hostileCheapRefusal(hostileJpegMoreScans(hostileJpeg(), 1)))->toBe('image_unreadable');
+});
+
+it('refuses, between two scans, everything that may not stand there', function (string $between): void {
+    expect(hostileCheapRefusal(hostileJpegMoreScans(hostileJpeg(64, 64, progressive: true), 0, $between)))->toBe('image_unreadable');
+})->with([
+    'a second frame header' => [hostileFrame(0xC2, 6000, 6000)],
+    'DNL, another line count' => [hostileSegment(0xDC, pack('n', 6000))],
+    'TEM' => ["\xFF\x01"],
+    'a second start of image' => ["\xFF\xD8"],
+    'fill bytes' => ["\xFF\xFF"],
+    'a segment longer than the file' => ["\xFF\xFE\xFF\xFF"],
+]);
+
+it('refuses a JPEG that is cut short, instead of decoding the rest as grey', function (): void {
+    $jpeg = hostileNoiseJpeg(progressive: false);
+
+    expect(substr($jpeg, -2))->toBe("\xFF\xD9")
+        ->and(hostileCheapRefusal(substr($jpeg, 0, -2)))->toBe('image_unreadable')
+        ->and(hostileCheapRefusal(substr($jpeg, 0, intdiv(strlen($jpeg), 2))))->toBe('image_unreadable')
+        // The last byte is FF: a marker with no second byte.
+        ->and(hostileCheapRefusal(substr($jpeg, 0, -1)))->toBe('image_unreadable');
+});
+
+it('gives the decoder a JPEG only up to its end marker', function (): void {
+    $jpeg = hostileNoiseJpeg(progressive: true);
+    $shape = JpegStructure::read($jpeg.'<?php echo "TAIL"; ?>'.hostileJpeg());
+
+    expect($shape->decodable)->toBe($jpeg)
+        ->and([$shape->width, $shape->height, $shape->multiScan])->toBe([96, 64, true]);
+});
+
+it('still takes what real encoders write: stuffed bytes, restart markers, ten scans, tables between scans', function (Closure $jpeg, array $size): void {
+    $out = (new ImageReencoder)->reencode($jpeg(), new ImageLimits);
+
+    expect([$out->width, $out->height])->toBe($size);
+})->with([
+    'a noisy baseline photo (FF 00 in its data)' => [fn () => hostileNoiseJpeg(progressive: false), [96, 64]],
+    'a noisy progressive photo (ten scans, Huffman tables between them)' => [fn () => hostileNoiseJpeg(progressive: true), [96, 64]],
+    'a baseline JPEG with restart markers' => [fn () => hostileJpegWithRestarts(), [16, 16]],
+    'a comment and an application block between two scans' => [fn () => hostileJpegMoreScans(hostileJpeg(64, 64, progressive: true), 0, hostileSegment(0xFE, 'between').hostileSegment(0xE5, 'app')), [64, 64]],
+]);
+
+it('reads the flat grey of the hand-written JPEG with restart markers', function (): void {
+    // If the restart markers were taken for the end of the scan, the blocks after the first would be missing.
+    $out = (new ImageReencoder)->reencode(hostileJpegWithRestarts(), new ImageLimits);
+    $image = imagecreatefromstring($out->bytes);
+    $first = imagecolorsforindex($image, (int) imagecolorat($image, 2, 2));
+    $last = imagecolorsforindex($image, (int) imagecolorat($image, 13, 13));
+
+    expect(abs($first['red'] - 136))->toBeLessThanOrEqual(3)
+        ->and(abs($last['red'] - 136))->toBeLessThanOrEqual(3)
+        ->and($last['green'])->toBe($last['red']);
+});
