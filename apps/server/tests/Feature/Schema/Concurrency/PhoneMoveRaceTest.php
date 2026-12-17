@@ -43,7 +43,9 @@ use Tests\Support\FactorsFixtures;
  * refusal (it closes the move on every refusal but a typo).
  *
  * Fixtures are committed through phone_move_race_a; every row made is removed at the end by its UUIDv7 key (triggers
- * off for that cleanup session only).
+ * off for that cleanup session only). Audit rows are removed by the time they were written instead: AuditLogger makes
+ * their id from the clock's time, which the test clock holds at the start of the second, so those ids sort BEFORE the
+ * marker and the key rule would leave them behind for the next test file of the same process.
  */
 
 const PHONE_MOVE_RACE_CHILD = 'phone_move_race_child';
@@ -161,7 +163,7 @@ function phoneMoveRaceCommitted(Closure $make): mixed
     }
 }
 
-function phoneMoveRaceCleanupSince(PDO $pdo, string $marker): void
+function phoneMoveRaceCleanupSince(PDO $pdo, string $marker, string $since): void
 {
     $pdo->exec("SET lock_timeout = '0'");
     $pdo->exec('SET session_replication_role = replica');
@@ -172,6 +174,7 @@ function phoneMoveRaceCleanupSince(PDO $pdo, string $marker): void
     foreach ($tables as $table) {
         $pdo->prepare("DELETE FROM \"{$table}\" WHERE id >= ?::uuid")->execute([$marker]);
     }
+    $pdo->prepare('DELETE FROM audit_logs WHERE created_at >= ?::timestamptz')->execute([$since]);
     $pdo->exec('SET session_replication_role = DEFAULT');
 }
 
@@ -280,6 +283,7 @@ beforeEach(function (): void {
     TestClock::install(CarbonImmutable::now('UTC')->startOfSecond()->format('Y-m-d H:i:s'));
     $this->pdo = phoneMoveRacePdo();
     $this->marker = (string) Str::uuid7();
+    $this->since = (string) phoneMoveRaceValue($this->pdo, 'SELECT clock_timestamp()');
     // The children read the settings on their own connections: the catalogue is committed for the test when none is,
     // and removed after RefreshDatabase's rollback has let go of the rows.
     if ((int) phoneMoveRaceValue($this->pdo, 'SELECT count(*) FROM setting_definitions') === 0) {
@@ -298,7 +302,7 @@ afterEach(function (): void {
     if ($this->pdo->inTransaction()) {
         $this->pdo->rollBack();
     }
-    phoneMoveRaceCleanupSince($this->pdo, $this->marker);
+    phoneMoveRaceCleanupSince($this->pdo, $this->marker, $this->since);
 });
 
 it('SignIn: the same right phone-move confirm sent twice at once moves the number once, and both get the same answer (R3-M1)', function (string $isolation, string $surface): void {

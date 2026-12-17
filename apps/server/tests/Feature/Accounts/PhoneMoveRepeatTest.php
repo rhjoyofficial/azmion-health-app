@@ -95,7 +95,7 @@ it('a second confirm of a finished move with a wrong code is told the step was a
     expect(r3RepeatWritten($move))->toBe($before);
 })->with(['old', 'new']);
 
-it('a second post of the web confirm after the move finished says the step was already completed, not that the ticket is invalid', function (): void {
+it('a second post of the web confirm after the move finished gets the first answer with the same codes, and "already completed" with a wrong one', function (): void {
     $user = FlowsFixtures::patient();
     $old = (string) $user->phone_enc;
     $new = FlowsFixtures::phone();
@@ -107,12 +107,25 @@ it('a second post of the web confirm after the move finished says the step was a
     $this->post("/app/settings/phone/{$id}/confirm", $codes, ['X-Inertia' => 'true'])->assertStatus(303);
     expect($user->refresh()->phone_enc)->toBe($new)->and(session('phone_change'))->toBeNull();
 
-    // The second arrival: the session no longer holds the move, the request it names is this account's finished one.
-    $this->post("/app/settings/phone/{$id}/confirm", $codes, ['X-Inertia' => 'true'])->assertStatus(303);
+    $page = fn (): array => json_decode((string) json_encode($this->get('/app/settings/security')->assertOk()->viewData('page')['props']), true);
+    $written = fn (): array => [DB::table('audit_logs')->count(), DB::table('message_logs')->count(), (int) DB::table('otp_codes')->sum('attempts'),
+        DB::table('auth_events')->where('user_id', $user->id)->where('event', 'phone_changed')->count()];
+    $before = $written();
 
-    $props = json_decode((string) json_encode($this->get('/app/settings/security')->assertOk()->viewData('page')['props']), true);
+    // The second arrival: the session no longer holds the move, the request it names is this account's finished one.
+    // With the codes the move was finished with it is answered like the first: back to the page, no problem on it.
+    $this->post("/app/settings/phone/{$id}/confirm", $codes, ['X-Inertia' => 'true'])->assertStatus(303);
+    $props = $page();
+    expect($props['problem'] ?? null)->toBeNull()
+        ->and($props['phoneChange'] ?? null)->toBeNull();
+
+    // With a wrong code it is told the step was already completed, not that its ticket is invalid.
+    $this->post("/app/settings/phone/{$id}/confirm", ['old_code' => $codes['old_code'], 'new_code' => r3RepeatWrong($codes['new_code'])],
+        ['X-Inertia' => 'true'])->assertStatus(303);
+    $props = $page();
     expect($props['problem']['code'] ?? null)->toBe('ticket_used')
         ->and($props['phoneChange'] ?? null)->toBeNull()
+        ->and($written())->toBe($before)
         ->and($user->refresh()->phone_enc)->toBe($new)
         ->and(DB::table('phone_change_requests')->where('id', $id)->value('status'))->toBe('completed');
 });
