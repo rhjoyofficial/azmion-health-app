@@ -24,7 +24,8 @@ use Throwable;
  * 3. Width and height are checked against the caller's limits, the pixel ceilings, the working budget and the
  *    memory left. A file that declares 30000 x 30000 is refused here, before a pixel is allocated. GD would
  *    otherwise ask for 4 bytes a pixel and the request would die.
- * 4. Only then GD decodes: a JPEG up to its end marker, a PNG with only the chunks a picture needs. The picture is drawn on a
+ * 4. A PNG's pixel data is inflated once and must be exactly the declared rows (PngStructure::checkPixelStream).
+ * 5. Only then GD decodes: a JPEG up to its end marker, a PNG with only the chunks a picture needs. The picture is drawn on a
  *    new canvas (scaled down to the cap when the caller allows it), turned upright from the EXIF orientation (GD
  *    ignores it, so a portrait phone photo would lie on its side), and written again. The new file is then cut
  *    down to the parts a picture needs: no EXIF, GPS, text chunk, comment, colour profile or byte after the image
@@ -128,6 +129,12 @@ final class ImageReencoder
         $ceiling = $shape->multiScan ? self::MAX_MULTISCAN_PIXELS : self::MAX_DECODE_PIXELS;
         if ($width * $height > $ceiling || ! $this->fitsInMemory($type, $width * $height, $newWidth * $newHeight, $shape->nativeBytes)) {
             throw FileRefused::imageTooLarge($limits->maxSide);
+        }
+
+        // A PNG's pixel data must be exactly the picture: one stream, the declared rows, nothing behind them. Only
+        // now, after the size checks, so that no more is ever inflated than an allowed picture.
+        if ($type === 'image/png') {
+            PngStructure::checkPixelStream($shape);
         }
 
         // The orientation lives in the metadata that is about to go. JpegStructure read that one number itself;

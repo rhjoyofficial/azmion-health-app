@@ -32,6 +32,16 @@ namespace App\Core\Files;
  * - the file must reach its end marker (EOI): a JPEG cut short is refused, where GD would paint the rest grey;
  * - the decoder is given the bytes up to and including EOI, nothing that follows.
  *
+ * Time, the rest (independent verification, finding B-1 and its JPEG twin). After the last block of a scan libjpeg
+ * walks whatever stands before the next marker, restart marker by restart marker (measured: 20 MB of them behind a
+ * 16 x 16 picture, one second of CPU), and this class walked every segment of a file made of 2.5 million empty
+ * comments. So:
+ * - the coded data of all scans together is at most MOST_SCAN_BYTES_A_SAMPLE (4) bytes for each sample of the
+ *   picture, and 1 KiB. The densest honest JPEG measured, noise at quality 100 without subsampling, has 1.37. A
+ *   file that goes on past that is searched only that far (in a copy of that stretch), so the junk is never
+ *   walked, here or in the decoder;
+ * - a file pays for its segments in bytes: after the first 1024 segments, one more for each KiB of file so far.
+ *
  * Which way up. The one thing wanted from the metadata is the EXIF orientation, and it is read here, not by PHP's
  * exif extension: that one parses every directory, maker note and thumbnail of the upload and copies every value
  * (measured: a 64 KB block of 1000 tags sharing one value made PHP hold 102 MB, and a malformed block raised
@@ -68,6 +78,16 @@ final class JpegStructure
     /** In scan data: FF 00 is a stuffed data byte, FF D0 to FF D7 restart markers. Any other FF xx ends the data. */
     private const string NEXT_MARKER = '/\xFF[^\x00\xD0-\xD7]/';
 
+    /**
+     * The most coded scan data a picture can need, in bytes for each sample (a sample is one value of one colour
+     * component, on the grid rounded up to whole blocks). Three times the densest honest JPEG measured (noise at
+     * quality 100 without chroma subsampling: 1.37); a camera photo has 0.1 to 0.5.
+     */
+    private const int MOST_SCAN_BYTES_A_SAMPLE = 4;
+
+    /** Segments a file may have whatever its size; beyond them, one more for each KiB of file so far. */
+    private const int FREE_SEGMENTS = 1024;
+
     /** @throws FileRefused reason `image_unreadable` */
     public static function read(string $jpeg): ImageShape
     {
@@ -79,6 +99,9 @@ final class JpegStructure
         $frame = null;
         $multiScan = false;
         $scans = 0;
+        $segments = 0;
+        // Bytes of coded scan data the picture may still have; known once the frame header is read.
+        $scanBytesLeft = 0;
         // null until the first EXIF block has been seen; that block alone decides.
         $orientation = null;
         $at = 2;
@@ -91,7 +114,8 @@ final class JpegStructure
 
                 return self::shape(substr($jpeg, 0, $at + 2), $frame, $multiScan, $orientation ?? 1);
             }
-            if ($at + 4 > $size) {
+            // A file made of thousands of empty or tiny segments: refused at the first one too many.
+            if ($at + 4 > $size || ++$segments > self::FREE_SEGMENTS + intdiv($at, 1024)) {
                 break;
             }
             $length = (ord($jpeg[$at + 2]) << 8) | ord($jpeg[$at + 3]);
@@ -113,11 +137,15 @@ final class JpegStructure
                 if ($scans > ($multiScan ? ImageReencoder::MAX_JPEG_SCANS : 1)) {
                     break;
                 }
-                // Over the scan's data, to the marker after it.
-                if (preg_match(self::NEXT_MARKER, $jpeg, $next, PREG_OFFSET_CAPTURE, $at + 2 + $length) !== 1) {
+                // Over the scan's data, to the marker after it. A file that goes on for longer than this picture's
+                // scans can be is searched only that far, in a copy of that stretch: the junk is never walked.
+                $from = $at + 2 + $length;
+                $stretch = $size - $from > $scanBytesLeft + 2 ? substr($jpeg, $from, $scanBytesLeft + 2) : null;
+                if (preg_match(self::NEXT_MARKER, $stretch ?? $jpeg, $next, PREG_OFFSET_CAPTURE, $stretch === null ? $from : 0) !== 1) {
                     break;
                 }
-                $at = $next[0][1];
+                $at = $next[0][1] + ($stretch === null ? 0 : $from);
+                $scanBytesLeft -= $at - $from;
 
                 continue;
             }
@@ -127,6 +155,7 @@ final class JpegStructure
                     break;
                 }
                 $frame = self::frame($marker, $payload);
+                $scanBytesLeft = self::MOST_SCAN_BYTES_A_SAMPLE * self::samples($frame['width'], $frame['height'], $frame['sampling']) + 1024;
             } elseif (! ($marker >= 0xE0 && $marker <= 0xEF) && ! in_array($marker, self::TABLES, true)) {
                 break;
             } elseif ($marker === self::APP1 && $orientation === null && str_starts_with($payload, self::EXIF)) {
@@ -261,6 +290,17 @@ final class JpegStructure
      */
     private static function coefficientBytes(int $width, int $height, array $sampling): int
     {
+        return intdiv(self::samples($width, $height, $sampling) * 2 * 9, 8);
+    }
+
+    /**
+     * The samples of a picture: every colour component on its own grid, rounded up to whole MCUs (the blocks the
+     * coder works in).
+     *
+     * @param  non-empty-list<array{0: int<1, 4>, 1: int<1, 4>}>  $sampling
+     */
+    private static function samples(int $width, int $height, array $sampling): int
+    {
         $maxHorizontal = max(array_column($sampling, 0));
         $maxVertical = max(array_column($sampling, 1));
         $mcuColumns = intdiv($width + 8 * $maxHorizontal - 1, 8 * $maxHorizontal);
@@ -271,6 +311,6 @@ final class JpegStructure
             $samples += ($mcuColumns * $horizontal * 8) * ($mcuRows * $vertical * 8);
         }
 
-        return intdiv($samples * 2 * 9, 8);
+        return $samples;
     }
 }
