@@ -18,7 +18,7 @@ import { SidebarUser } from './sidebar';
 const post = vi.mocked(router.post);
 
 const nav: NavNode[] = [
-    { key: 'home', labelKey: 'nav.admin.home', icon: House, href: '/admin' },
+    { key: 'home', labelKey: 'admin_nav.home', icon: House, href: '/admin' },
 ];
 
 beforeEach(() => {

@@ -55,19 +55,19 @@ async function tabTo(name: string | RegExp, limit = 15): Promise<string[]> {
 }
 
 const tree: NavNode[] = [
-    { key: 'home', labelKey: 'nav.admin.home', icon: House, href: '/admin' },
+    { key: 'home', labelKey: 'admin_nav.home', icon: House, href: '/admin' },
     {
         key: 'operations',
-        labelKey: 'nav.admin.operations',
+        labelKey: 'admin_nav.operations',
         icon: Building2,
         children: [
             {
                 key: 'doctors',
-                labelKey: 'nav.admin.doctors',
+                labelKey: 'admin_nav.doctors',
                 children: [
                     {
                         key: 'applications',
-                        labelKey: 'nav.admin.applications',
+                        labelKey: 'admin_nav.applications',
                         href: '/admin/doctors/applications',
                     },
                 ],

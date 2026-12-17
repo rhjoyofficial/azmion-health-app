@@ -39,32 +39,32 @@ const media = vi.hoisted(() => {
 });
 
 const tree: NavNode[] = [
-    { key: 'home', labelKey: 'nav.admin.home', icon: House, href: '/admin' },
+    { key: 'home', labelKey: 'admin_nav.home', icon: House, href: '/admin' },
     {
         key: 'operations',
-        labelKey: 'nav.admin.operations',
+        labelKey: 'admin_nav.operations',
         icon: Building2,
         children: [
             {
                 key: 'doctors',
-                labelKey: 'nav.admin.doctors',
+                labelKey: 'admin_nav.doctors',
                 children: [
                     {
                         key: 'applications',
-                        labelKey: 'nav.admin.applications',
+                        labelKey: 'admin_nav.applications',
                         href: '/admin/doctors/applications',
                         count: 3,
                     },
                     {
                         key: 'doctors-list',
-                        labelKey: 'nav.admin.doctors_list',
+                        labelKey: 'admin_nav.doctors_list',
                         href: '/admin/doctors',
                     },
                 ],
             },
             {
                 key: 'fraud',
-                labelKey: 'nav.admin.fraud',
+                labelKey: 'admin_nav.fraud',
                 href: '/admin/fraud',
                 permission: 'fraud.view',
             },
@@ -72,18 +72,18 @@ const tree: NavNode[] = [
     },
     {
         key: 'finance',
-        labelKey: 'nav.admin.finance',
+        labelKey: 'admin_nav.finance',
         icon: Wallet,
         children: [
             {
                 key: 'payouts',
-                labelKey: 'nav.admin.payouts',
+                labelKey: 'admin_nav.payouts',
                 href: '/admin/finance/payouts',
                 permission: 'finance.view',
             },
             {
                 key: 'refunds',
-                labelKey: 'nav.admin.refunds',
+                labelKey: 'admin_nav.refunds',
                 href: '/admin/finance/refunds',
                 permission: 'finance.view',
             },
