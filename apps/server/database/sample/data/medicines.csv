@@ -1,0 +1,201 @@
+generic_name,brand_name,strength,form,manufacturer
+paracetamol,Sample Parace,500 mg,tablet,Sample Pharma Ltd
+paracetamol,Sample Parace,665 mg,tablet,Sample Pharma Ltd
+ibuprofen,Sample Ibubel,200 mg,tablet,Sample Pharma Ltd
+ibuprofen,Sample Ibubel,400 mg,tablet,Sample Pharma Ltd
+aspirin,Sample Aspcor,75 mg,tablet,Sample Pharma Ltd
+aspirin,Sample Aspcor,300 mg,tablet,Sample Pharma Ltd
+naproxen,Sample Napdano,250 mg,tablet,Sample Pharma Ltd
+naproxen,Sample Napdano,500 mg,tablet,Sample Pharma Ltd
+diclofenac,Sample Diceva,50 mg,tablet,Sample Pharma Ltd
+diclofenac,Sample Diceva,75 mg,tablet,Sample Pharma Ltd
+tramadol,Sample Trafina,50 mg,capsule,Sample Pharma Ltd
+tramadol,Sample Trafina,100 mg,capsule,Sample Pharma Ltd
+codeine,Sample Codglo,15 mg,tablet,Sample Pharma Ltd
+codeine,Sample Codglo,30 mg,tablet,Sample Pharma Ltd
+morphine,Sample Morhira,10 mg,tablet,Sample Pharma Ltd
+morphine,Sample Morhira,30 mg,tablet,Sample Pharma Ltd
+amoxicillin,Sample Amoira,250 mg,capsule,Sample Pharma Ltd
+amoxicillin,Sample Amoira,500 mg,capsule,Sample Pharma Ltd
+azithromycin,Sample Azijaya,250 mg,tablet,Sample Pharma Ltd
+azithromycin,Sample Azijaya,500 mg,tablet,Sample Pharma Ltd
+cefixime,Sample Cefkira,200 mg,capsule,Sample Pharma Ltd
+cefixime,Sample Cefkira,400 mg,capsule,Sample Pharma Ltd
+cefuroxime,Sample Ceflumo,250 mg,tablet,Sample Pharma Ltd
+cefuroxime,Sample Ceflumo,500 mg,tablet,Sample Pharma Ltd
+ciprofloxacin,Sample Cipmira,250 mg,tablet,Sample Pharma Ltd
+ciprofloxacin,Sample Cipmira,500 mg,tablet,Sample Pharma Ltd
+levofloxacin,Sample Levnova,500 mg,tablet,Sample Pharma Ltd
+levofloxacin,Sample Levnova,750 mg,tablet,Sample Pharma Ltd
+doxycycline,Sample Doxora,50 mg,capsule,Sample Pharma Ltd
+doxycycline,Sample Doxora,100 mg,capsule,Sample Pharma Ltd
+metronidazole,Sample Metpira,200 mg,tablet,Sample Pharma Ltd
+metronidazole,Sample Metpira,400 mg,tablet,Sample Pharma Ltd
+clarithromycin,Sample Claquin,250 mg,tablet,Sample Pharma Ltd
+clarithromycin,Sample Claquin,500 mg,tablet,Sample Pharma Ltd
+flucloxacillin,Sample Flurosa,250 mg,capsule,Sample Pharma Ltd
+flucloxacillin,Sample Flurosa,500 mg,capsule,Sample Pharma Ltd
+nitrofurantoin,Sample Nitsora,50 mg,capsule,Sample Pharma Ltd
+nitrofurantoin,Sample Nitsora,100 mg,capsule,Sample Pharma Ltd
+fluconazole,Sample Flutara,50 mg,capsule,Sample Pharma Ltd
+fluconazole,Sample Flutara,150 mg,capsule,Sample Pharma Ltd
+albendazole,Sample Albace,200 mg,tablet,Sample Pharma Ltd
+albendazole,Sample Albace,400 mg,tablet,Sample Pharma Ltd
+ivermectin,Sample Ivebel,6 mg,tablet,Sample Pharma Ltd
+ivermectin,Sample Ivebel,12 mg,tablet,Sample Pharma Ltd
+omeprazole,Sample Omecor,20 mg,capsule,Sample Pharma Ltd
+omeprazole,Sample Omecor,40 mg,capsule,Sample Pharma Ltd
+esomeprazole,Sample Esodano,20 mg,capsule,Sample Pharma Ltd
+esomeprazole,Sample Esodano,40 mg,capsule,Sample Pharma Ltd
+pantoprazole,Sample Paneva,20 mg,tablet,Sample Pharma Ltd
+pantoprazole,Sample Paneva,40 mg,tablet,Sample Pharma Ltd
+ranitidine,Sample Ranfina,150 mg,tablet,Sample Pharma Ltd
+ranitidine,Sample Ranfina,300 mg,tablet,Sample Pharma Ltd
+domperidone,Sample Domglo,10 mg,tablet,Sample Pharma Ltd
+domperidone,Sample Domglo,20 mg,tablet,Sample Pharma Ltd
+ondansetron,Sample Ondhira,4 mg,tablet,Sample Pharma Ltd
+ondansetron,Sample Ondhira,8 mg,tablet,Sample Pharma Ltd
+metoclopramide,Sample Metira,5 mg,tablet,Sample Pharma Ltd
+metoclopramide,Sample Metira,10 mg,tablet,Sample Pharma Ltd
+loperamide,Sample Lopjaya,2 mg,capsule,Sample Pharma Ltd
+loperamide,Sample Lopjaya,4 mg,capsule,Sample Pharma Ltd
+lactulose,Sample Lackira,3.35 g/5 ml,syrup,Sample Pharma Ltd
+lactulose,Sample Lackira,10 g/15 ml,syrup,Sample Pharma Ltd
+oral rehydration salts,Sample OraRehlumo,10.25 g,powder,Sample Pharma Ltd
+oral rehydration salts,Sample OraRehlumo,20.5 g,powder,Sample Pharma Ltd
+zinc sulfate,Sample ZinSulmira,10 mg,tablet,Sample Pharma Ltd
+zinc sulfate,Sample ZinSulmira,20 mg,tablet,Sample Pharma Ltd
+metformin,Sample Metnova,500 mg,tablet,Sample Pharma Ltd
+metformin,Sample Metnova,850 mg,tablet,Sample Pharma Ltd
+gliclazide,Sample Gliora,40 mg,tablet,Sample Pharma Ltd
+gliclazide,Sample Gliora,80 mg,tablet,Sample Pharma Ltd
+glimepiride,Sample Glipira,1 mg,tablet,Sample Pharma Ltd
+glimepiride,Sample Glipira,2 mg,tablet,Sample Pharma Ltd
+sitagliptin,Sample Sitquin,50 mg,tablet,Sample Pharma Ltd
+sitagliptin,Sample Sitquin,100 mg,tablet,Sample Pharma Ltd
+empagliflozin,Sample Emprosa,10 mg,tablet,Sample Pharma Ltd
+empagliflozin,Sample Emprosa,25 mg,tablet,Sample Pharma Ltd
+insulin glargine,Sample InsGlasora,100 IU/ml 3 ml,injection,Sample Pharma Ltd
+insulin glargine,Sample InsGlasora,100 IU/ml 10 ml,injection,Sample Pharma Ltd
+amlodipine,Sample Amltara,5 mg,tablet,Sample Pharma Ltd
+amlodipine,Sample Amltara,10 mg,tablet,Sample Pharma Ltd
+losartan,Sample Losace,25 mg,tablet,Sample Pharma Ltd
+losartan,Sample Losace,50 mg,tablet,Sample Pharma Ltd
+telmisartan,Sample Telbel,40 mg,tablet,Sample Pharma Ltd
+telmisartan,Sample Telbel,80 mg,tablet,Sample Pharma Ltd
+bisoprolol,Sample Biscor,2.5 mg,tablet,Sample Pharma Ltd
+bisoprolol,Sample Biscor,5 mg,tablet,Sample Pharma Ltd
+atenolol,Sample Atedano,25 mg,tablet,Sample Pharma Ltd
+atenolol,Sample Atedano,50 mg,tablet,Sample Pharma Ltd
+metoprolol,Sample Meteva,25 mg,tablet,Sample Pharma Ltd
+metoprolol,Sample Meteva,50 mg,tablet,Sample Pharma Ltd
+enalapril,Sample Enafina,5 mg,tablet,Sample Pharma Ltd
+enalapril,Sample Enafina,10 mg,tablet,Sample Pharma Ltd
+ramipril,Sample Ramglo,2.5 mg,capsule,Sample Pharma Ltd
+ramipril,Sample Ramglo,5 mg,capsule,Sample Pharma Ltd
+hydrochlorothiazide,Sample Hydhira,12.5 mg,tablet,Sample Pharma Ltd
+hydrochlorothiazide,Sample Hydhira,25 mg,tablet,Sample Pharma Ltd
+furosemide,Sample Furira,20 mg,tablet,Sample Pharma Ltd
+furosemide,Sample Furira,40 mg,tablet,Sample Pharma Ltd
+spironolactone,Sample Spijaya,25 mg,tablet,Sample Pharma Ltd
+spironolactone,Sample Spijaya,50 mg,tablet,Sample Pharma Ltd
+atorvastatin,Sample Atokira,10 mg,tablet,Sample Pharma Ltd
+atorvastatin,Sample Atokira,20 mg,tablet,Sample Pharma Ltd
+rosuvastatin,Sample Roslumo,5 mg,tablet,Sample Pharma Ltd
+rosuvastatin,Sample Roslumo,10 mg,tablet,Sample Pharma Ltd
+clopidogrel,Sample Clomira,75 mg,tablet,Sample Pharma Ltd
+clopidogrel,Sample Clomira,300 mg,tablet,Sample Pharma Ltd
+warfarin,Sample Warnova,1 mg,tablet,Sample Pharma Ltd
+warfarin,Sample Warnova,5 mg,tablet,Sample Pharma Ltd
+isosorbide mononitrate,Sample IsoMonora,20 mg,tablet,Sample Pharma Ltd
+isosorbide mononitrate,Sample IsoMonora,30 mg,tablet,Sample Pharma Ltd
+digoxin,Sample Digpira,0.125 mg,tablet,Sample Pharma Ltd
+digoxin,Sample Digpira,0.25 mg,tablet,Sample Pharma Ltd
+salbutamol,Sample Salquin,100 mcg,inhaler,Sample Pharma Ltd
+salbutamol,Sample Salquin,200 mcg,inhaler,Sample Pharma Ltd
+montelukast,Sample Monrosa,5 mg,tablet,Sample Pharma Ltd
+montelukast,Sample Monrosa,10 mg,tablet,Sample Pharma Ltd
+budesonide,Sample Budsora,100 mcg,inhaler,Sample Pharma Ltd
+budesonide,Sample Budsora,200 mcg,inhaler,Sample Pharma Ltd
+theophylline,Sample Thetara,200 mg,tablet,Sample Pharma Ltd
+theophylline,Sample Thetara,300 mg,tablet,Sample Pharma Ltd
+cetirizine,Sample Cetace,5 mg,tablet,Sample Pharma Ltd
+cetirizine,Sample Cetace,10 mg,tablet,Sample Pharma Ltd
+fexofenadine,Sample Fexbel,120 mg,tablet,Sample Pharma Ltd
+fexofenadine,Sample Fexbel,180 mg,tablet,Sample Pharma Ltd
+loratadine,Sample Lorcor,5 mg,tablet,Sample Pharma Ltd
+loratadine,Sample Lorcor,10 mg,tablet,Sample Pharma Ltd
+chlorpheniramine,Sample Chldano,2 mg,tablet,Sample Pharma Ltd
+chlorpheniramine,Sample Chldano,4 mg,tablet,Sample Pharma Ltd
+prednisolone,Sample Preeva,5 mg,tablet,Sample Pharma Ltd
+prednisolone,Sample Preeva,20 mg,tablet,Sample Pharma Ltd
+dexamethasone,Sample Dexfina,0.5 mg,tablet,Sample Pharma Ltd
+dexamethasone,Sample Dexfina,4 mg,tablet,Sample Pharma Ltd
+hydrocortisone,Sample Hydglo,0.5%,cream,Sample Pharma Ltd
+hydrocortisone,Sample Hydglo,1%,cream,Sample Pharma Ltd
+levothyroxine,Sample Levhira,25 mcg,tablet,Sample Pharma Ltd
+levothyroxine,Sample Levhira,50 mcg,tablet,Sample Pharma Ltd
+carbimazole,Sample Carira,5 mg,tablet,Sample Pharma Ltd
+carbimazole,Sample Carira,10 mg,tablet,Sample Pharma Ltd
+folic acid,Sample FolAcijaya,1 mg,tablet,Sample Pharma Ltd
+folic acid,Sample FolAcijaya,5 mg,tablet,Sample Pharma Ltd
+ferrous sulfate,Sample FerSulkira,200 mg,tablet,Sample Pharma Ltd
+ferrous sulfate,Sample FerSulkira,325 mg,tablet,Sample Pharma Ltd
+calcium carbonate,Sample CalCarlumo,500 mg,tablet,Sample Pharma Ltd
+calcium carbonate,Sample CalCarlumo,1250 mg,tablet,Sample Pharma Ltd
+cholecalciferol,Sample Chomira,1000 IU,capsule,Sample Pharma Ltd
+cholecalciferol,Sample Chomira,20000 IU,capsule,Sample Pharma Ltd
+vitamin b complex,Sample VitBnova,standard,tablet,Sample Pharma Ltd
+vitamin b complex,Sample VitBnova,forte,tablet,Sample Pharma Ltd
+sertraline,Sample Serora,50 mg,tablet,Sample Pharma Ltd
+sertraline,Sample Serora,100 mg,tablet,Sample Pharma Ltd
+escitalopram,Sample Escpira,5 mg,tablet,Sample Pharma Ltd
+escitalopram,Sample Escpira,10 mg,tablet,Sample Pharma Ltd
+fluoxetine,Sample Fluquin,20 mg,capsule,Sample Pharma Ltd
+fluoxetine,Sample Fluquin,40 mg,capsule,Sample Pharma Ltd
+amitriptyline,Sample Amirosa,10 mg,tablet,Sample Pharma Ltd
+amitriptyline,Sample Amirosa,25 mg,tablet,Sample Pharma Ltd
+clonazepam,Sample Closora,0.5 mg,tablet,Sample Pharma Ltd
+clonazepam,Sample Closora,2 mg,tablet,Sample Pharma Ltd
+diazepam,Sample Diatara,2 mg,tablet,Sample Pharma Ltd
+diazepam,Sample Diatara,5 mg,tablet,Sample Pharma Ltd
+alprazolam,Sample Alpace,0.25 mg,tablet,Sample Pharma Ltd
+alprazolam,Sample Alpace,0.5 mg,tablet,Sample Pharma Ltd
+olanzapine,Sample Olabel,5 mg,tablet,Sample Pharma Ltd
+olanzapine,Sample Olabel,10 mg,tablet,Sample Pharma Ltd
+risperidone,Sample Riscor,1 mg,tablet,Sample Pharma Ltd
+risperidone,Sample Riscor,2 mg,tablet,Sample Pharma Ltd
+carbamazepine,Sample Cardano,200 mg,tablet,Sample Pharma Ltd
+carbamazepine,Sample Cardano,400 mg,tablet,Sample Pharma Ltd
+sodium valproate,Sample SodValeva,200 mg,tablet,Sample Pharma Ltd
+sodium valproate,Sample SodValeva,500 mg,tablet,Sample Pharma Ltd
+levetiracetam,Sample Levfina,250 mg,tablet,Sample Pharma Ltd
+levetiracetam,Sample Levfina,500 mg,tablet,Sample Pharma Ltd
+phenytoin,Sample Pheglo,50 mg,capsule,Sample Pharma Ltd
+phenytoin,Sample Pheglo,100 mg,capsule,Sample Pharma Ltd
+gabapentin,Sample Gabhira,100 mg,capsule,Sample Pharma Ltd
+gabapentin,Sample Gabhira,300 mg,capsule,Sample Pharma Ltd
+tamsulosin,Sample Tamira,0.2 mg,capsule,Sample Pharma Ltd
+tamsulosin,Sample Tamira,0.4 mg,capsule,Sample Pharma Ltd
+finasteride,Sample Finjaya,1 mg,tablet,Sample Pharma Ltd
+finasteride,Sample Finjaya,5 mg,tablet,Sample Pharma Ltd
+misoprostol,Sample Miskira,100 mcg,tablet,Sample Pharma Ltd
+misoprostol,Sample Miskira,200 mcg,tablet,Sample Pharma Ltd
+mifepristone,Sample Miflumo,10 mg,tablet,Sample Pharma Ltd
+mifepristone,Sample Miflumo,200 mg,tablet,Sample Pharma Ltd
+oxytocin,Sample Oxymira,5 IU/ml,injection,Sample Pharma Ltd
+oxytocin,Sample Oxymira,10 IU/ml,injection,Sample Pharma Ltd
+medroxyprogesterone,Sample Mednova,5 mg,tablet,Sample Pharma Ltd
+medroxyprogesterone,Sample Mednova,10 mg,tablet,Sample Pharma Ltd
+clotrimazole,Sample Cloora,1%,cream,Sample Pharma Ltd
+clotrimazole,Sample Cloora,2%,cream,Sample Pharma Ltd
+mupirocin,Sample Muppira,2% 5 g,ointment,Sample Pharma Ltd
+mupirocin,Sample Muppira,2% 15 g,ointment,Sample Pharma Ltd
+permethrin,Sample Perquin,1%,cream,Sample Pharma Ltd
+permethrin,Sample Perquin,5%,cream,Sample Pharma Ltd
+acyclovir,Sample Acyrosa,200 mg,tablet,Sample Pharma Ltd
+acyclovir,Sample Acyrosa,400 mg,tablet,Sample Pharma Ltd
+salmeterol,Sample Salsora,25 mcg,inhaler,Sample Pharma Ltd
+salmeterol,Sample Salsora,50 mcg,inhaler,Sample Pharma Ltd
+glyceryl trinitrate,Sample GlyTritara,400 mcg,spray,Sample Pharma Ltd
+glyceryl trinitrate,Sample GlyTritara,0.4 mg tablet,spray,Sample Pharma Ltd

@@ -1,0 +1,599 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Settings\CrossSettingCheck;
+use App\Core\Settings\Models\SettingDefinition;
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
+use App\Core\Settings\SettingType;
+use App\Core\Time\Clock;
+use Database\Seeders\Core\AiVendorSeeder;
+use Database\Seeders\Core\SettingDefinitionSeeder;
+use Illuminate\Support\Facades\DB;
+
+/*
+ * The settings catalogue against the spec text itself (plan-WP-05 decisions 17 and 19, review R5, R6, R10, R12).
+ *
+ * `tests/Schema/spec08-settings.json` is written by `python scripts/spec-settings.py` from spec/08 section 2 (never
+ * edit it by hand; `--check` in scripts/check.ps1 and CI fails when it drifts). `database/data/settings-catalogue.php`
+ * is the one source of the definitions: SettingDefinitionSeeder reads only that file. It returns a list of rows:
+ *
+ *   key          the setting key
+ *   spec_row     the spec/08 key it comes from ('rate_limits.<limiter>' for the 14 limiters; null only for a row in
+ *                CATALOGUE_DEPARTURES)
+ *   type         setting_definitions.type
+ *   default      the default value (PHP value, stored as JSON)
+ *   min, max     setting_definitions.min_value / max_value (null when none)
+ *   allowed      setting_definitions.allowed (null when none)
+ *   scopes       list of setting_definitions.scope_types names: global, speciality, doctor, area, role
+ *   who          the edit permission key (setting_definitions.edit_permission), mapped from the spec Who cell
+ *   effect       now | new_records
+ *   sensitive    bool
+ *   step_up      bool (setting_definitions.needs_step_up)
+ *   step_up_class why it needs step-up or not: money | role | brand | spec | none (verifier round 2, owner decision:
+ *                every row states it; step_up is true exactly when it is not none)
+ *   description  plain English, from the spec row
+ */
+
+/** Catalogue rows that are not spec/08 rows, each with the decision that adds it. */
+const CATALOGUE_DEPARTURES = [
+    'lang.number_grouping' => "Joy's decision J1 (plan-WP-03), carried as a spec change",
+];
+
+/** Defaults that differ from spec/08 on purpose (plan-WP-05 decision 17, R5, R6). */
+const CATALOGUE_DEFAULT_CHANGES = [
+    'brand.name_bn' => 'দরদী',     // CR-16 (13 Dec) sets the Bangla name; spec/08 still says empty
+    'brand.logo_file' => null,       // null = the bundled mark in public/brand (R6)
+];
+
+/** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */
+const CATALOGUE_TEXT_COLOUR = '#0F1B2A';
+
+/** The three ai_vendors keys AiVendorSeeder writes (decision 21); each ai.adapter.* may name one of them (decision 18). */
+const CATALOGUE_AI_VENDOR_KEYS = ['fake', 'self_hosted_stt', 'test_vendor'];
+
+/** Allowed lists the spec states in words, not as a list (decision 17 "Allowed lists", spec/08 check 10). */
+const CATALOGUE_ALLOWED_LISTS = [
+    'two_step.roles_may_disable' => ['PAT', 'FAD', 'DOC', 'DUT'],
+    'lang.enabled' => ['bn', 'en'],
+    'consult.types' => ['video', 'audio'],
+    'accounts.profile_required_fields' => ['name', 'birth_date', 'sex', 'area', 'blood_group', 'photo', 'preferred_language'],
+    // The checkout purpose types of spec/02 M08 (checkouts_purpose_type_check).
+    'documents.invoice_purposes' => ['booking', 'doctor_chat', 'package', 'plan', 'service_order', 'wallet_topup', 'fee_difference'],
+];
+
+/*
+ * Step-up (R10 as widened by verifier rounds 1 and 2). spec/08 section 0, "Who" column: "Money settings and
+ * role-related settings need a fresh second step". A setting needs step-up when spec/08 marks it "(step-up)", when its
+ * type is money_taka, or when it is in the list below. The list is the whole catalogue swept by that rule:
+ * - money: its value changes an amount of money (a fee, share, refund, kept fee, discount, reward or payout), who bears
+ *   it, where it goes, when or whether it is paid out, or the window or switch that decides whether a fee is kept or
+ *   refunded and whether a discount or reward is given;
+ * - role: its value names roles, may be overridden per role (scope R), sets how fresh the second step itself is, or
+ *   sets what a role may do, or for how long, in another person's record or on another person's behalf;
+ * - brand: the brand settings (spec/03 M11, CR-12; R10); spec: marked "(step-up)" by spec/08 and none of the above.
+ * Every catalogue row states its class (step_up_class); the test derives the class again from these lists and the
+ * two must agree for all 210 rows. The sweep test keeps the lists honest: a row with class none that sits in a money
+ * section, is bp or money_taka, has scope R, or whose key or description speaks of money or roles fails the build
+ * unless it is named in CATALOGUE_NOT_MONEY_OR_ROLE with its reason.
+ */
+const CATALOGUE_STEP_UP_MONEY = [
+    'payments.money_model', 'payments.platform_fee_bp', 'payments.discount_borne_by', 'payments.gateway_fee_on_refund',
+    'payments.sslcommerz_ipn_ips', // which senders may tell us a payment is paid
+    'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp', 'refunds.doctor_no_show_bp',
+    'refunds.not_enough_service_bp', 'refunds.instant_queue_timeout_bp', 'refunds.destination',
+    'noshow.patient_grace_minutes', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp',
+    'payouts.schedule', 'payouts.run_weekday', 'payouts.earnings_hold_days', 'payouts.bank_change_cooloff_hours',
+    'tokens.per_taka', 'tokens.default_earn_per_taka', 'tokens.expiry_days', 'tokens.max_redeem_bp',
+    'invite.reward_tokens', 'invite.reward_tokens_new_user',
+    'perks.enabled', 'loyalty.enabled', 'loyalty.window_days', 'loyalty.stack_with_perk',
+    'fraud.rewards_per_device_days', // how often one device may take a coupon or an invite reward
+    'ai.daily_budget_usd_micros', 'ai.usd_to_bdt_rate', // company spend on AI vendors
+    'dues.allowed',
+    // Verifier round 2: windows outside the money sections that decide whether a fee is kept or refunded.
+    'queue.instant.max_wait_minutes', // after this wait with no doctor the instant fee is refunded
+    'followup.report_window_days', // inside this window a report follow-up is free
+    'booking.reschedule_min_hours', // the cancel window too: up to this many hours a booking may be cancelled
+];
+
+const CATALOGUE_STEP_UP_ROLE = [
+    'two_step.roles_may_disable', 'sessions.staff_idle_minutes', 'app_lock.background_seconds', 'sessions.step_up_minutes',
+    // Verifier round 2: what a role may do, or for how long, in another person's record or on their behalf.
+    'hw.assist_session_hours', 'access.emergency_minutes', 'access.consult_window_days', 'caregiver.may_share_recordings',
+    'videos.doctor_needs_approval',
+    // Verifier round 3 (owner decision): the same rule, applied to every row it fits.
+    'rx.sign_session_max_hours', 'recordings.patient_replay_days', 'accounts.own_account_age',
+    'access.emergency_notify_patient', 'access.emergency_review_days',
+];
+
+/** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
+const CATALOGUE_NOT_MONEY_OR_ROLE = [
+    'noshow.doctor_flag_after_count' => 'an alert count for operations; no money moves on it',
+    'pass.decision_minutes' => 'time to answer a pass; no answer takes the cancel path, whose money is refunds.*',
+    'doctors.approval_checklist' => 'what an admin checks before approving a doctor; it gives no role a power over another person\'s record',
+    'doctors.credential_warn_days' => 'credential warning window',
+    'quality.sample_bp' => 'share of consults sampled for quality review, not money',
+    'booking.hold_minutes' => 'how long a slot waits while the patient pays; an unpaid hold is released, no money moves',
+    'booking.max_reschedules' => 'how often a booking may move; a move keeps the fee, and cancelling is booking.reschedule_min_hours and refunds.*',
+    'booking.doctor_drop_hold_minutes' => 'how long the slot waits for a call-back; money back is the doctor\'s enough-service answer and refunds.not_enough_service_bp',
+    'calls.token_minutes' => 'life of a call join token (a credential, not reward tokens)',
+    'text.max_chars' => 'length of free text fields',
+    'retention.finance.years' => 'how long finance records are kept; no money moves on it',
+    'ai.adapter.stt_batch' => 'which vendor adapter runs a capability (system wiring, sensitive), not a role power or money',
+    'ai.adapter.stt_live' => 'which vendor adapter runs a capability (system wiring, sensitive), not a role power or money',
+    'ai.adapter.llm' => 'which vendor adapter runs a capability (system wiring, sensitive), not a role power or money',
+    'ai.adapter.ocr' => 'which vendor adapter runs a capability (system wiring, sensitive), not a role power or money',
+    'recordings.default_mode' => 'whether new consults record audio or video; no role gains access by it',
+    'calls.invite_code.expiry_minutes' => 'life of an unused call invite code; the caregiver\'s place in the call ends with the call',
+    'family.max_members' => 'size of a family group',
+    'sessions.patient_web_idle_minutes' => 'a patient\'s own sign-in, not another person\'s record',
+    'sessions.mobile_max_days' => 'a user\'s own sign-in per app, not another person\'s record',
+    'sessions.mobile_idle_days' => 'a user\'s own sign-in per app, not another person\'s record',
+    'fraud.max_accounts_per_device' => 'a fraud signal threshold; it raises a signal, it gives or takes no money',
+];
+
+/** Key prefixes the sweep's words catch that are neither money nor role, with the reason. */
+const CATALOGUE_NOT_MONEY_OR_ROLE_PREFIXES = [
+    'retention.' => 'how long data is kept (spec/08 section 2.16); it gives no role a power and moves no money',
+];
+
+/** spec/08 sections that hold money settings: fees, refunds and no-shows, perks and loyalty, fee difference and dues. */
+const CATALOGUE_MONEY_SECTIONS = ['2.3', '2.4', '2.11', '2.15', '2.19'];
+
+/** Sensitive: money, security and AI vendor settings (spec/08 section 1, decision 17). */
+const CATALOGUE_SENSITIVE_SECTIONS = ['2.3', '2.10', '2.15', '2.19'];
+
+const CATALOGUE_SENSITIVE_PATTERNS = [
+    '/^(refunds|noshow)\..*_bp$/', '/^shifts\.rate\./', '/^payouts\./', '/^ai\.vendor_mode$/', '/^ai\.adapter\./',
+    '/^ai\.daily_budget_usd_micros$/', '/^ai\.usd_to_bdt_rate$/', '/^system\.sample_mode$/',
+    '/^uploads\.allowed_types$/', '/^files\.url_minutes$/',
+];
+
+const CATALOGUE_SCOPE_NAMES = ['G' => 'global', 'S' => 'speciality', 'D' => 'doctor', 'A' => 'area', 'R' => 'role'];
+
+/** @return array<string, array<string, mixed>> */
+function catalogueSpecRows(): array
+{
+    /** @var array<string, array<string, mixed>> */
+    return json_decode((string) file_get_contents(base_path('tests/Schema/spec08-settings.json')), true, flags: JSON_THROW_ON_ERROR);
+}
+
+/** @return array<string, array<string, mixed>> catalogue rows by key */
+function catalogueRows(): array
+{
+    $file = base_path('database/data/settings-catalogue.php');
+    if (! is_file($file)) {
+        throw new RuntimeException('database/data/settings-catalogue.php does not exist yet');
+    }
+
+    /** @var list<array<string, mixed>> $rows */
+    $rows = require $file;
+    $byKey = [];
+    foreach ($rows as $row) {
+        $byKey[(string) $row['key']] = $row;
+    }
+
+    return $byKey;
+}
+
+/** The spec row of a catalogue row: the limiter row for rate_limits.*, else the row with the same key. */
+function catalogueSpecFor(string $key): ?array
+{
+    $spec = catalogueSpecRows();
+
+    return str_starts_with($key, 'rate_limits.') ? ($spec['rate_limits.<limiter>'] ?? null) : ($spec[$key] ?? null);
+}
+
+/** Decision 17: Who cell -> one edit permission key. */
+function catalogueExpectedPermission(array $spec): string
+{
+    $who = $spec['who'];
+    sort($who);
+
+    return match (true) {
+        $spec['who_adm_now'], $who === ['ADM', 'ML'], $who === ['ADM', 'CE', 'ML'] => 'settings.edit_clinical',
+        $who === ['ADM'] => 'settings.edit',
+        $who === ['ML'] => 'settings.edit_medical_lead',
+        $who === ['ADM', 'CE'] => 'settings.edit_content',
+        default => 'unmapped Who '.implode(', ', $spec['who']),
+    };
+}
+
+/** Objects compared by key, not key order (jsonb and the yardstick reorder keys); lists keep their order. */
+function catalogueNormal(mixed $value): mixed
+{
+    if (! is_array($value)) {
+        return $value;
+    }
+    if (! array_is_list($value)) {
+        ksort($value);
+    }
+
+    return array_map(catalogueNormal(...), $value);
+}
+
+function catalogueMatches(string $key, array $patterns): bool
+{
+    foreach ($patterns as $pattern) {
+        if (preg_match($pattern, $key) === 1) {
+            return true;
+        }
+    }
+
+    return false;
+}
+
+it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void {
+    $spec = catalogueSpecRows();
+
+    expect($spec)->toHaveCount(196)
+        ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
+});
+
+it('holds 210 definitions with unique keys and every field', function (): void {
+    $file = base_path('database/data/settings-catalogue.php');
+    expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
+
+    /** @var list<array<string, mixed>> $rows */
+    $rows = require $file;
+    $fields = ['key', 'spec_row', 'type', 'default', 'min', 'max', 'allowed', 'scopes', 'who', 'effect', 'sensitive', 'step_up', 'step_up_class', 'description'];
+    $problems = [];
+    foreach ($rows as $i => $row) {
+        $missing = array_diff($fields, array_keys($row));
+        $extra = array_diff(array_keys($row), $fields);
+        if ($missing !== [] || $extra !== []) {
+            $problems[] = ($row['key'] ?? "row {$i}").': missing ['.implode(',', $missing).'] extra ['.implode(',', $extra).']';
+        }
+        if (! is_string($row['description'] ?? null) || trim($row['description']) === '') {
+            $problems[] = ($row['key'] ?? "row {$i}").': no description';
+        }
+    }
+
+    expect($rows)->toHaveCount(210)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(210)
+        ->and($problems)->toBe([]);
+});
+
+it('has every spec row exactly once (the limiter row as its 14 keys) and nothing else but named departures', function (): void {
+    $rows = catalogueRows();
+    $spec = catalogueSpecRows();
+    $problems = [];
+
+    foreach ($spec as $specKey => $entry) {
+        $want = $specKey === 'rate_limits.<limiter>'
+            ? array_map(fn (string $l): string => "rate_limits.{$l}", array_keys($entry['limiters']))
+            : [$specKey];
+        foreach ($want as $key) {
+            if (! isset($rows[$key])) {
+                $problems[] = "{$key}: missing";
+            } elseif ($rows[$key]['spec_row'] !== $specKey) {
+                $problems[] = "{$key}: spec_row {$rows[$key]['spec_row']}, want {$specKey}";
+            }
+        }
+    }
+    foreach ($rows as $key => $row) {
+        $known = catalogueSpecFor($key) !== null
+            && (! str_starts_with($key, 'rate_limits.') || isset($spec['rate_limits.<limiter>']['limiters'][substr($key, 12)]));
+        if (! $known && ! array_key_exists($key, CATALOGUE_DEPARTURES)) {
+            $problems[] = "{$key}: not a spec/08 row and not a named departure";
+        }
+        if (array_key_exists($key, CATALOGUE_DEPARTURES) && $row['spec_row'] !== null) {
+            $problems[] = "{$key}: a departure has spec_row null";
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
+it('follows the spec for type, scopes, effect and edit permission (decision 17)', function (): void {
+    $problems = [];
+
+    foreach (catalogueRows() as $key => $row) {
+        $spec = catalogueSpecFor($key);
+        if ($spec === null) {
+            continue; // departures, checked below
+        }
+        $type = $spec['type'];
+        $scopes = array_map(fn (string $s): string => CATALOGUE_SCOPE_NAMES[$s], $spec['scopes']);
+        $effect = $spec['effect'] === 'new' ? 'new_records' : 'now';
+        $permission = catalogueExpectedPermission($spec);
+        $haveScopes = $row['scopes'];
+        sort($scopes);
+        sort($haveScopes);
+
+        if ($row['type'] !== $type) {
+            $problems[] = "{$key}: type {$row['type']}, spec {$type}";
+        }
+        if ($haveScopes !== $scopes) {
+            $problems[] = "{$key}: scopes ".implode(',', $haveScopes).', spec '.implode(',', $scopes);
+        }
+        if ($row['effect'] !== $effect) {
+            $problems[] = "{$key}: effect {$row['effect']}, spec {$effect}";
+        }
+        if ($row['who'] !== $permission) {
+            $problems[] = "{$key}: who {$row['who']}, want {$permission}";
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
+/** The step-up class the lists above give a catalogue row (money, role, brand, spec or none). */
+function catalogueStepUpClass(string $key): string
+{
+    $spec = catalogueSpecFor($key);
+
+    return match (true) {
+        $spec === null => 'none',
+        str_starts_with($key, 'brand.') => 'brand',
+        in_array($key, CATALOGUE_STEP_UP_ROLE, true) => 'role',
+        $spec['type'] === 'money_taka' || in_array($key, CATALOGUE_STEP_UP_MONEY, true) => 'money',
+        $spec['step_up'] => 'spec',
+        default => 'none',
+    };
+}
+
+it('marks step-up and sensitive settings as decision 17 and R10 say', function (): void {
+    $problems = [];
+
+    foreach (catalogueRows() as $key => $row) {
+        $spec = catalogueSpecFor($key);
+        $class = catalogueStepUpClass($key);
+        $stepUp = $class !== 'none';
+        if (($row['step_up_class'] ?? null) !== $class) {
+            $problems[] = "{$key}: step_up_class ".var_export($row['step_up_class'] ?? null, true).", want {$class}";
+        }
+        if ($spec !== null && ($spec['step_up'] || $spec['type'] === 'money_taka') && ! $stepUp) {
+            $problems[] = "{$key}: spec/08 marks it step-up or it is money_taka";
+        }
+        $sensitive = $spec !== null
+            && (in_array($spec['section'], CATALOGUE_SENSITIVE_SECTIONS, true) || catalogueMatches($key, CATALOGUE_SENSITIVE_PATTERNS));
+
+        if ($row['step_up'] !== $stepUp) {
+            $problems[] = "{$key}: step_up ".var_export($row['step_up'], true).', want '.var_export($stepUp, true);
+        }
+        if ($row['sensitive'] !== $sensitive) {
+            $problems[] = "{$key}: sensitive ".var_export($row['sensitive'], true).', want '.var_export($sensitive, true);
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
+it('classifies every catalogue row, and step-up is true exactly when the class is not none (verifier round 2)', function (): void {
+    $classes = ['money', 'role', 'brand', 'spec', 'none'];
+    $problems = [];
+
+    foreach (catalogueRows() as $key => $row) {
+        if (! in_array($row['step_up_class'] ?? null, $classes, true)) {
+            $problems[] = "{$key}: no step_up_class";
+        } elseif ($row['step_up'] !== ($row['step_up_class'] !== 'none')) {
+            $problems[] = "{$key}: step_up ".var_export($row['step_up'], true)." with class {$row['step_up_class']}";
+        }
+    }
+
+    expect($problems)->toBe([])
+        ->and(count(catalogueRows()))->toBe(210)
+        ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 148, 'role' => 14, 'spec' => 1]);
+});
+
+it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
+    $listed = [...CATALOGUE_STEP_UP_MONEY, ...CATALOGUE_STEP_UP_ROLE];
+    $words = '/refund|fee|paid|pay|charg|money|taka|discount|token|reward|wallet|price|cost|free\\b|role|permission|cancel'
+        .'|record|access|family|caregiver|dependant|replay|session/i';
+    $problems = [];
+
+    foreach (catalogueRows() as $key => $row) {
+        $spec = catalogueSpecFor($key);
+        $named = array_key_exists($key, CATALOGUE_NOT_MONEY_OR_ROLE)
+            || collect(array_keys(CATALOGUE_NOT_MONEY_OR_ROLE_PREFIXES))->contains(fn (string $prefix): bool => str_starts_with($key, $prefix));
+        $flagged = $spec !== null && ($spec['type'] === 'money_taka' || $spec['type'] === 'bp'
+            || in_array($spec['section'], CATALOGUE_MONEY_SECTIONS, true)
+            || in_array('role', $row['scopes'], true)
+            || preg_match($words, $key.' '.$row['description']) === 1);
+
+        if ($flagged && ! $row['step_up'] && ! $named) {
+            $problems[] = "{$key}: looks like money or role but has no step-up and no named reason";
+        }
+        if ($named && $row['step_up']) {
+            $problems[] = "{$key}: named as neither money nor role but needs step-up";
+        }
+    }
+    foreach ([...$listed, ...array_keys(CATALOGUE_NOT_MONEY_OR_ROLE)] as $key) {
+        if (! array_key_exists($key, catalogueRows())) {
+            $problems[] = "{$key}: listed but not in the catalogue";
+        }
+    }
+
+    expect($problems)->toBe([])
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(62);
+});
+
+it('keeps the departure rows as decided (J1)', function (): void {
+    $row = catalogueRows()['lang.number_grouping'];
+
+    expect($row['type'])->toBe('enum')
+        ->and($row['default'])->toBe('lakh')
+        ->and($row['allowed'])->toBe(['lakh', 'international'])
+        ->and($row['scopes'])->toBe(['global'])
+        ->and($row['who'])->toBe('settings.edit')
+        ->and($row['effect'])->toBe('now');
+});
+
+it('has the spec defaults, ranges and allowed lists, apart from the named default changes', function (): void {
+    $problems = [];
+    $spec = catalogueSpecRows();
+
+    foreach (catalogueRows() as $key => $row) {
+        $entry = catalogueSpecFor($key);
+        if ($entry === null) {
+            continue;
+        }
+        $type = $entry['type'];
+        $want = str_starts_with($key, 'rate_limits.') ? $spec['rate_limits.<limiter>']['limiters'][substr($key, 12)] : $entry['default'];
+
+        if (array_key_exists($key, CATALOGUE_DEFAULT_CHANGES)) {
+            $want = CATALOGUE_DEFAULT_CHANGES[$key];
+        } elseif ($key === 'brand.colour_tokens') {
+            $want['text'] = CATALOGUE_TEXT_COLOUR;
+        }
+        if ($type === 'json' && is_array($want)) {
+            // spec/08 writes the Bangla sample text as "..."; the catalogue holds real Bangla text there.
+            foreach ($want as $k => $v) {
+                if ($v === '...') {
+                    $have = $row['default'][$k] ?? null;
+                    if (! is_string($have) || preg_match('/\p{Bengali}/u', $have) !== 1) {
+                        $problems[] = "{$key}.{$k}: must hold Bangla sample text";
+                    }
+                    $want[$k] = $have;
+                }
+            }
+        }
+        if (catalogueNormal($row['default']) !== catalogueNormal($want)) {
+            $problems[] = "{$key}: default ".json_encode($row['default'], JSON_UNESCAPED_UNICODE).', spec '.json_encode($want, JSON_UNESCAPED_UNICODE);
+        }
+        if (in_array($type, ['int', 'bp', 'money_taka', 'duration'], true) && ($row['min'] !== $entry['min'] || $row['max'] !== $entry['max'])) {
+            $problems[] = "{$key}: range {$row['min']} to {$row['max']}, spec {$entry['min']} to {$entry['max']}";
+        }
+        if ($type === 'enum') {
+            $allowed = str_starts_with($key, 'ai.adapter.') ? CATALOGUE_AI_VENDOR_KEYS : $entry['allowed'];
+            $have = is_array($row['allowed']) ? $row['allowed'] : [];
+            sort($allowed);
+            sort($have);
+            if ($have !== $allowed) {
+                $problems[] = "{$key}: allowed ".implode(',', $have).', spec '.implode(',', $allowed);
+            }
+        }
+        if (isset($entry['items']) && ($row['min'] !== $entry['items'][0] || $row['max'] !== $entry['items'][1])) {
+            $problems[] = "{$key}: item count {$row['min']} to {$row['max']}, spec {$entry['items'][0]} to {$entry['items'][1]}";
+        }
+        if ($type === 'int_list' && isset($entry['each'])
+            && catalogueNormal($row['allowed']) !== catalogueNormal(['item_min' => $entry['each'][0], 'item_max' => $entry['each'][1]])) {
+            $problems[] = "{$key}: each item ".json_encode($row['allowed']).', spec '.json_encode($entry['each']);
+        }
+        if (isset(CATALOGUE_ALLOWED_LISTS[$key]) && $row['allowed'] !== CATALOGUE_ALLOWED_LISTS[$key]) {
+            $problems[] = "{$key}: allowed ".json_encode($row['allowed']).', want '.json_encode(CATALOGUE_ALLOWED_LISTS[$key]);
+        }
+    }
+    $logo = catalogueRows()['brand.logo_file'];
+    if ($logo['allowed'] !== ['nullable' => true]) {
+        $problems[] = 'brand.logo_file: allowed must be {"nullable": true} (R6)';
+    }
+
+    expect($problems)->toBe([]);
+});
+
+it('has no default that breaks its own definition', function (): void {
+    $problems = [];
+
+    foreach (catalogueRows() as $key => $row) {
+        $problem = SettingType::from((string) $row['type'])->problem($row['default'], $row['min'], $row['max'], $row['allowed']);
+        if ($problem !== null) {
+            $problems[] = "{$key}: {$problem}";
+        }
+    }
+
+    expect($problems)->toBe([]);
+});
+
+it('has a place for step-up on every definition: needs_step_up boolean NOT NULL default false (migration 001210)', function (): void {
+    $column = DB::selectOne(
+        "SELECT udt_name, is_nullable, column_default FROM information_schema.columns
+         WHERE table_schema = 'public' AND table_name = 'setting_definitions' AND column_name = 'needs_step_up'",
+    );
+
+    expect($column)->not->toBeNull()
+        ->and($column->udt_name)->toBe('bool')
+        ->and($column->is_nullable)->toBe('NO')
+        ->and($column->column_default)->toBe('false');
+
+    DB::table('setting_definitions')->insert([
+        'key' => 'test.step_up_default', 'group' => 'test', 'type' => 'bool', 'default_value' => 'true',
+        'edit_permission' => 'settings.edit', 'takes_effect' => 'now', 'is_sensitive' => false,
+        'description_en' => 'Test row.', 'scope_types' => '{global}',
+    ]);
+    $definition = SettingDefinition::query()->findOrFail('test.step_up_default');
+    expect($definition->needs_step_up)->toBeFalse();
+});
+
+it('seeds exactly the 210 catalogue rows, step-up included', function (): void {
+    $this->seed(SettingDefinitionSeeder::class);
+    $rows = catalogueRows();
+    $problems = [];
+
+    $stored = DB::table('setting_definitions')->get()->keyBy('key');
+    foreach ($rows as $key => $row) {
+        $db = $stored[$key] ?? null;
+        if ($db === null) {
+            $problems[] = "{$key}: not seeded";
+
+            continue;
+        }
+        $scopes = $row['scopes'];
+        $want = [
+            'type' => $row['type'],
+            'default_value' => $row['default'],
+            'min_value' => $row['min'],
+            'max_value' => $row['max'],
+            'allowed' => $row['allowed'],
+            'scope_types' => '{'.implode(',', $scopes).'}',
+            'edit_permission' => $row['who'],
+            'takes_effect' => $row['effect'],
+            'is_sensitive' => $row['sensitive'],
+            'needs_step_up' => $row['step_up'],
+            'description_en' => $row['description'],
+        ];
+        $have = [
+            'type' => $db->type,
+            'default_value' => json_decode((string) $db->default_value, true),
+            'min_value' => $db->min_value === null ? null : json_decode((string) $db->min_value, true),
+            'max_value' => $db->max_value === null ? null : json_decode((string) $db->max_value, true),
+            'allowed' => $db->allowed === null ? null : json_decode((string) $db->allowed, true),
+            'scope_types' => $db->scope_types,
+            'edit_permission' => $db->edit_permission,
+            'takes_effect' => $db->takes_effect,
+            'is_sensitive' => $db->is_sensitive,
+            'needs_step_up' => $db->needs_step_up ?? null,
+            'description_en' => $db->description_en,
+        ];
+        foreach ($want as $column => $value) {
+            if (catalogueNormal($have[$column]) !== catalogueNormal($value)) {
+                $problems[] = "{$key}.{$column}: ".json_encode($have[$column], JSON_UNESCAPED_UNICODE).', want '.json_encode($value, JSON_UNESCAPED_UNICODE);
+            }
+        }
+    }
+
+    expect($stored)->toHaveCount(210)
+        ->and($problems)->toBe([]);
+});
+
+it('passes every registered save check (cross-setting and format) on the full set of defaults', function (): void {
+    $this->seed(SettingDefinitionSeeder::class);
+    // ai.adapter.* defaults name the seeded `fake` vendor (decision 21); the AI module's check reads ai_vendors.
+    $this->seed(AiVendorSeeder::class);
+    $settings = app(SettingsService::class);
+    $now = app(Clock::class)->now();
+    $problems = [];
+    $checks = 0;
+
+    foreach (app()->tagged(SettingsService::CROSS_CHECKS) as $check) {
+        expect($check)->toBeInstanceOf(CrossSettingCheck::class);
+        $checks++;
+        foreach ($check->keys() as $key) {
+            if (! isset(catalogueRows()[$key])) {
+                $problems[] = $check::class." names {$key}, which is not defined";
+
+                continue;
+            }
+            $problem = $check->problem($key, $settings->fresh($key), SettingScope::global(), $now, $settings);
+            if ($problem !== null) {
+                $problems[] = $check::class." on {$key}: {$problem}";
+            }
+        }
+    }
+
+    expect($checks)->toBe(22)
+        ->and($problems)->toBe([]);
+});

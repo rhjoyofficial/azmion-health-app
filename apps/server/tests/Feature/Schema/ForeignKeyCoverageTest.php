@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Support\Facades\DB;
+
+/*
+ * plan-WP-05 review item R14: every reference column (a uuid or uuid[] whose name ends in _id, _ids or _by) has a
+ * foreign key, unless it is named here with its reason. The same columns are listed under "No FK by design" in
+ * app/Core/README.md and the module READMEs; a new column with no FK must join both lists in the same change.
+ */
+const FK_COVERAGE_EXCEPTIONS = [
+    // Very large or partitioned logs; users and persons are tombstoned, never deleted (WP-02, WP-03).
+    'access_logs.user_id' => 'partitioned log',
+    'access_logs.subject_id' => 'polymorphic',
+    'audit_logs.actor_user_id' => 'partitioned log',
+    'audit_logs.acting_for_person_id' => 'partitioned log',
+    'audit_logs.subject_id' => 'polymorphic',
+    'audit_logs.device_session_id' => 'partitioned log; device sessions are pruned',
+    'audit_logs.request_id' => 'a request id, no table',
+    'notifications.user_id' => 'partitioned',
+    'notifications.person_id' => 'partitioned',
+    'call_quality_stats.call_participant_id' => 'partitioned',
+    'call_quality_stats.consult_id' => 'partitioned',
+    'scheduled_notifications.notification_id' => 'notifications is partitioned',
+    'booking_interventions.notification_id' => 'notifications is partitioned',
+    'health_video_events.user_id' => 'partitioned, append-only (decision 4)',
+    'health_video_events.video_id' => 'partitioned, append-only (decision 4)',
+    // Records that outlive what they describe.
+    'deletion_logs.person_id' => 'outlives what it describes',
+    'deletion_logs.record_id' => 'outlives what it describes',
+    'deletion_logs.job_run_id' => 'a job run id, no table',
+    'recording_access_logs.user_id' => 'audit log that outlives the recording',
+    'recording_access_logs.recording_id' => 'audit log that outlives the recording',
+    // Polymorphic: the Action checks the target.
+    'access_grants.grantee_id' => 'polymorphic',
+    'access_grants.item_id' => 'polymorphic',
+    'checkouts.purpose_id' => 'polymorphic',
+    'checkout_lines.payee_id' => 'polymorphic',
+    'consent_records.target_id' => 'polymorphic',
+    'emergency_accesses.context_id' => 'polymorphic',
+    'fraud_signals.subject_id' => 'polymorphic',
+    'privacy_rules.item_id' => 'polymorphic',
+    'recording_access_logs.basis_id' => 'polymorphic',
+    'scheduled_notifications.ref_id' => 'polymorphic',
+    'timeline_entries.ref_id' => 'polymorphic',
+    'user_roles.scope_id' => 'polymorphic',
+    'settings.scope_id' => 'polymorphic setting scope',
+    'setting_changes.scope_id' => 'polymorphic setting scope',
+    'journal_entries.source_id' => 'polymorphic ledger source',
+    'ledger_accounts.owner_id' => 'polymorphic ledger owner',
+    'ai_jobs.subject_id' => 'polymorphic (decision 4)',
+    'ai_draft_diffs.final_id' => 'polymorphic (decision 4)',
+    'entitlement_usages.source_id' => 'polymorphic, checked by its guard (decision 10)',
+    'personal_access_tokens.tokenable_id' => 'framework, polymorphic',
+    // Kit cache, framework tables, and device sessions (pruned by retention while the records stay).
+    'ledger_balances.last_entry_id' => 'cache of the journal',
+    'consent_records.device_session_id' => 'device sessions are pruned, consents kept',
+    'prescription_versions.signed_device_session_id' => 'device sessions are pruned, prescriptions kept',
+    'sessions.user_id' => 'framework session table',
+    // Arrays cannot carry a FK.
+    'ai_draft_items.source_segment_ids' => 'array',
+    'ai_live_prompts.source_segment_ids' => 'array',
+    'danger_sign_checks.ticked_sign_ids' => 'array',
+    'queue_entries.declined_doctor_ids' => 'array',
+    'insurance_claims.document_file_ids' => 'array (decision 4)',
+    // spec/02 names no FK (plan-WP-03).
+    'bookings.cancelled_by' => 'spec/02 names none',
+    'booking_status_history.changed_by' => 'spec/02 names none',
+];
+
+it('has a foreign key on every reference column, except the named ones (R14)', function (): void {
+    $missing = array_map(fn (object $row): string => $row->col, DB::select(
+        "SELECT c.relname || '.' || a.attname AS col
+         FROM pg_class c
+         JOIN pg_namespace n ON n.oid = c.relnamespace AND n.nspname = current_schema()
+         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
+         WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition
+           AND a.atttypid IN ('uuid'::regtype, 'uuid[]'::regtype)
+           AND a.attname ~ '(_id|_ids|_by)$'
+           AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.contype = 'f' AND k.conrelid = c.oid AND a.attnum = ANY (k.conkey))
+         ORDER BY 1"
+    ));
+    $named = array_keys(FK_COVERAGE_EXCEPTIONS);
+    sort($named);
+
+    expect(array_values(array_diff($missing, $named)))->toBe([], 'reference columns with no FK and no reason')
+        ->and(array_values(array_diff($named, $missing)))->toBe([], 'named exceptions that now have a FK or no longer exist');
+});

@@ -4,27 +4,22 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
-use App\Models\User;
 use Illuminate\Database\Console\Seeds\WithoutModelEvents;
 use Illuminate\Database\Seeder;
 
-class DatabaseSeeder extends Seeder
+/**
+ * Reference data only (plan-WP-05 decision 21): `php artisan db:seed` may run in any environment, so it never creates
+ * a login (the starter kit's "Test User" with a fixed password is gone). Test logins come from `php artisan
+ * sample:seed` (local and testing only).
+ */
+final class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        // Reference data first (settings definitions, chart of accounts, notification templates).
+        // Settings definitions, chart of accounts, notification templates, AI vendors.
         $this->call(CoreSeeder::class);
-
-        // User::factory(10)->create();
-
-        User::factory()->create([
-            'name' => 'Test User',
-            'email' => 'test@example.com',
-        ]);
+        $this->call(Admin\AreaSeeder::class);
     }
 }

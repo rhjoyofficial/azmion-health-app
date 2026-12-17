@@ -26,7 +26,8 @@ trait RunsSampleAction
         $counts = $run->counts ?? [];
         $this->info("Sample {$action->value} finished (run {$run->id}, seed version {$run->seed_version}).");
         if ($counts === []) {
-            $this->line('No sample data is registered yet: nothing was written.');
+            // An empty tally: no part is registered, or (a second seed) every sample row was already in place.
+            $this->line('No row was written or removed: no sample part is registered, or the sample set is already in place.');
         } else {
             $this->table(['Table', 'Rows'], array_map(null, array_keys($counts), array_values($counts)));
         }

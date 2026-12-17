@@ -18,6 +18,7 @@ final class CoreSeeder extends Seeder
             Core\SettingDefinitionSeeder::class,
             Core\ChartOfAccountsSeeder::class,
             Core\NotificationTemplateSeeder::class,
+            Core\AiVendorSeeder::class,
         ]);
     }
 }

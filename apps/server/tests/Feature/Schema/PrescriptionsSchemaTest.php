@@ -553,8 +553,11 @@ describe('prescription_shares, follow_up_plans, medication_reminders: columns', 
         schemaRefuses(fn () => MedicationReminder::factory()->create(['times_local' => []]), 'medication_reminders_times_check');
     });
 
-    it('takes any uuid in the WP-05 columns (decision 1), and reads reminder times back', function (): void {
-        $share = PrescriptionShare::factory()->create(['partner_id' => rxMissingId(), 'service_order_id' => rxMissingId()]);
+    // The WP-05 columns were joined in 2026_12_14_001900 (CrossForeignKeysTest proves the pharmacy and partner rules).
+    it('refuses a made-up partner or service order since WP-05 joined them, and reads reminder times back', function (): void {
+        schemaRefuses(fn () => PrescriptionShare::factory()->create(['partner_id' => rxMissingId()]), 'prescription_shares_partner_id_foreign');
+        schemaRefuses(fn () => PrescriptionShare::factory()->create(['service_order_id' => rxMissingId()]), 'prescription_shares_service_order_foreign');
+        $share = PrescriptionShare::factory()->create();
         $reminder = MedicationReminder::factory()->create(['times_local' => ['08:00', '22:00']]);
 
         expect($share->exists)->toBeTrue()

@@ -23,7 +23,16 @@ beforeEach(function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     DB::statement('CREATE TEMP TABLE sample_probe (owner text NOT NULL)');
     ProbeSampleData::$calls = [];
+    // These tests drive the runner with probes only: the real WP-05 parts (SampleDataServiceProvider, registered in
+    // testing) are proven in tests/Feature/Sample/SampleDataTest.php.
+    sampleCommandsClearParts();
 });
+
+/** Empty the sample data tag (the container has no public "untag"). */
+function sampleCommandsClearParts(): void
+{
+    (fn () => $this->tags[SampleMode::DATA] = [])->call(app());
+}
 
 function registerProbes(bool $secondFails = false): void
 {
@@ -62,15 +71,15 @@ it('refuses both commands when system.sample_mode is off, and writes nothing', f
         ->and(DB::table('sample_probe')->count())->toBe(0);
 });
 
-it('runs in testing with sample mode on and records the run, even with no sample data registered yet', function (): void {
+it('runs in testing with sample mode on and records the run, even when no part is registered', function (): void {
     $this->artisan('sample:seed')
-        ->expectsOutputToContain('No sample data is registered yet')
+        ->expectsOutputToContain('No row was written or removed')
         ->assertExitCode(0);
 
     $run = SampleDataRun::query()->sole();
     expect($run->action)->toBe(SampleAction::Seed)
         ->and($run->status)->toBe(SampleRunStatus::Ok)
-        ->and($run->seed_version)->toBe('none')
+        ->and($run->seed_version)->toBe('wp05-1')
         ->and($run->started_at->toIso8601ZuluString())->toBe('2027-01-15T06:00:00Z')
         ->and($run->finished_at?->toIso8601ZuluString())->toBe('2027-01-15T06:00:00Z')
         ->and($run->counts)->toBe([])

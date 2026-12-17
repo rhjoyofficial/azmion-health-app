@@ -86,6 +86,14 @@ final class SettingsService
         return is_string($value) ? $value : throw new LogicException("{$key}: stored value is not text");
     }
 
+    /** file settings: a file id, or null where the definition is nullable (null = the bundled default, e.g. brand.logo_file). */
+    public function file(string $key, ?SettingScope $scope = null): ?string
+    {
+        $value = $this->typed($key, $scope, 'file', SettingType::File);
+
+        return $value === null || is_string($value) ? $value : throw new LogicException("{$key}: stored value is not a file id");
+    }
+
     public function enum(string $key, ?SettingScope $scope = null): string
     {
         $value = $this->typed($key, $scope, 'enum', SettingType::Enum);
@@ -184,6 +192,47 @@ final class SettingsService
 
             $this->cache->changing($key);
         });
+    }
+
+    /**
+     * Every value $key can take from $from on, at every scope (plan-WP-05 R11), straight from the database: on each
+     * level that holds a value (global, and each doctor, speciality, area or role override), the one in force at $from
+     * and every one scheduled after it; global falls back to the definition's default. A cross-setting check tests the
+     * new value against each of these, so a doctor override or a value scheduled for next month cannot break a rule
+     * that today's global values keep. Read inside the write transaction (after WRITE_LOCK): committed values only.
+     *
+     * @return list<array{scope: string, from: CarbonImmutable, value: mixed}> scope is "global" or "<level> <id>"
+     */
+    public function valuesFrom(string $key, CarbonImmutable $from): array
+    {
+        $definition = $this->definition($key);
+        $fromUs = (int) $from->format('Uu');
+
+        $rows = DB::table('setting_changes')
+            ->where('key', $key)
+            ->orderBy('scope_type')
+            ->orderBy('scope_id')
+            ->orderByDesc('effective_from')
+            ->orderByDesc('version')
+            ->get(['scope_type', 'scope_id', 'new_value', 'effective_from',
+                DB::raw('(extract(epoch from effective_from) * 1000000)::bigint AS from_us')]);
+
+        $values = [];
+        $inForce = [];
+        foreach ($rows as $row) {
+            $scope = $row->scope_id === null ? (string) $row->scope_type : $row->scope_type.' '.$row->scope_id;
+            $value = json_decode((string) $row->new_value, true);
+            if ((int) $row->from_us > $fromUs) {
+                $values[] = ['scope' => $scope, 'from' => CarbonImmutable::parse((string) $row->effective_from)->utc(), 'value' => $value];
+            } elseif (! isset($inForce[$scope])) {
+                // Newest first per level, so the first change already in force is that level's value at $from.
+                $inForce[$scope] = ['scope' => $scope, 'from' => $from, 'value' => $value];
+            }
+        }
+        $global = ScopeType::Global->value;
+        $inForce[$global] ??= ['scope' => $global, 'from' => $from, 'value' => $definition->default_value];
+
+        return [...array_values($inForce), ...$values];
     }
 
     /**

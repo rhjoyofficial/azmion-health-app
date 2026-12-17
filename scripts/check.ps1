@@ -2,7 +2,7 @@
 #   pwsh scripts/check.ps1
 #   pwsh scripts/check.ps1 -ServerPath <worktree> -EnvFile <main checkout>/infra/local/.env -TestDatabase dorodi_test_<name>
 # Needs the local services running: docker compose -f infra/local/compose.yaml up -d
-# PHP checks run inside the `app` container (D-21); JS checks run on this PC with pnpm.
+# PHP checks run inside the `app` container (D-21); JS checks and the spec yardstick scripts run on this PC.
 # -ServerPath: a second git worktree. The running `app` container mounts the MAIN checkout, so
 # `exec app` would test the wrong code: PHP steps then run in a one-off container of that worktree
 # (`run --rm --no-deps`, same project name, shared PostgreSQL and Valkey; never `up`), plan-WP-06 R12.
@@ -22,6 +22,9 @@ $server = Join-Path $root 'apps/server'
 
 # Order matters: the page tests need the Vite manifest, so the build runs before the PHP tests.
 $steps = @(
+    # The test yardsticks are regenerated from the spec text in memory and must equal the committed json (plan-WP-05 R12).
+    @{ Name = 'Spec yardstick spec/02 (columns)';  Py = @('scripts/spec-columns.py', '--check') }
+    @{ Name = 'Spec yardstick spec/08 (settings)'; Py = @('scripts/spec-settings.py', '--check') }
     # Format and lint run as two commands capped at 4 threads, not `vp check`: on Windows, vite-plus 1.8.0
     # sometimes crashes on exit at its default 12 threads (exit 5, after printing "pass"; 5 of 50 runs at 12
     # threads, 0 of 110 at 4 or 1; 13 Dec). CI on Linux keeps `pnpm check`.
@@ -35,6 +38,8 @@ $steps = @(
     @{ Name = 'Production build';            Js = @('build') }
     @{ Name = 'PHP style (Pint)';            Php = @('./vendor/bin/pint', '--test') }
     @{ Name = 'PHP static analysis (Larastan level 7)'; Php = @('./vendor/bin/phpstan', 'analyse', '--no-progress', '--memory-limit=1G') }
+    # A production install (`composer install --no-dev`) cannot load the sample data classes (plan-WP-05 R23).
+    @{ Name = 'Production autoload has no sample data'; Php = @('sh', 'scripts/no-dev-autoload.sh') }
     @{ Name = 'PHP tests (Pest, parallel)';  Php = @('php', 'artisan', 'test', '--parallel') }
 )
 
@@ -49,6 +54,9 @@ foreach ($step in $steps) {
         } else {
             & docker compose -f $compose exec -T app @($step.Php)
         }
+    } elseif ($step.Py) {
+        Push-Location $root
+        try { & python @($step.Py) } finally { Pop-Location }
     } else {
         Push-Location $server
         try { & pnpm @($step.Js) } finally { Pop-Location }

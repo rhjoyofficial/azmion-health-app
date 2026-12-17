@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $edit_permission
  * @property string $takes_effect
  * @property bool $is_sensitive
+ * @property bool $needs_step_up
  * @property string $description_en
  */
 final class SettingDefinition extends Model
@@ -42,6 +43,7 @@ final class SettingDefinition extends Model
             'max_value' => 'json',
             'allowed' => 'json',
             'is_sensitive' => 'boolean',
+            'needs_step_up' => 'boolean',
         ];
     }
 

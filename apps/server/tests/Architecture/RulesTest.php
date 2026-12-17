@@ -154,8 +154,14 @@ foreach (glob(dirname(__DIR__, 2).'/app/Modules/*/Models') ?: [] as $modelsDir) 
     $module = basename(dirname($modelsDir));
     arch("only the {$module} module uses its own models")
         ->expect("App\\Modules\\{$module}\\Models")
-        ->toOnlyBeUsedIn(["App\\Modules\\{$module}", 'Database\Factories', 'Database\Seeders']);
+        ->toOnlyBeUsedIn(["App\\Modules\\{$module}", 'Database\Factories', 'Database\Seeders', 'Database\Sample']);
 }
+
+// spec/02 M14 data direction (FR-BNC-03, plan-WP-05 decision 28): perks read only what they are given; the Perks
+// module never reaches into a patient's account, bookings, calls, prescriptions or vault. Proven by a planted violation.
+arch('the Perks module never uses the Accounts, Booking, Calls, Prescriptions or Vault modules')
+    ->expect('App\\Modules\\Perks')
+    ->not->toUse(['App\\Modules\\Accounts', 'App\\Modules\\Booking', 'App\\Modules\\Calls', 'App\\Modules\\Prescriptions', 'App\\Modules\\Vault']);
 
 test('only Core\Crypto and Core\Audit compute HMACs (blind indexes and audit hashes have their own keys)', function (): void {
     $files = SourceScan::appFiles(skipDirs: ['Core/Crypto', 'Core/Audit']);

@@ -16,7 +16,7 @@ use Illuminate\Support\Str;
  * - text_list: min_value / max_value bound the item count; `allowed` (a list) names the only items.
  * - int_list: min_value / max_value bound the item count; `allowed` = {"item_min": n, "item_max": n} bounds each item.
  * - json: an object or list; `allowed` = {"required_keys": [...]}; min_value / max_value bound every whole number inside.
- * - file: a file id (uuid).
+ * - file: a file id (uuid); `allowed` = {"nullable": true} also accepts null (meaning a bundled default, e.g. brand.logo_file).
  */
 enum SettingType: string
 {
@@ -47,8 +47,17 @@ enum SettingType: string
             self::TextList => $this->textListProblem($value, $min, $max, $allowed),
             self::IntList => $this->intListProblem($value, $min, $max, $allowed),
             self::Json => $this->jsonProblem($value, $min, $max, $allowed),
-            self::File => is_string($value) && Str::isUuid($value) ? null : 'must be a file id',
+            self::File => $this->fileProblem($value, $allowed),
         };
+    }
+
+    private function fileProblem(mixed $value, mixed $allowed): ?string
+    {
+        if ($value === null && is_array($allowed) && ($allowed['nullable'] ?? false) === true) {
+            return null;
+        }
+
+        return is_string($value) && Str::isUuid($value) ? null : 'must be a file id';
     }
 
     private function numberProblem(mixed $value, mixed $min, mixed $max): ?string

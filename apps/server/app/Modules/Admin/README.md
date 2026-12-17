@@ -1,0 +1,15 @@
+# Admin module (M11)
+
+Areas, CMS entries and versions, incidents with their events, quality reviews, recording requests and replays, and the daily metrics (spec/02 section 12). WP-05 built the tables and plain models; Actions, Policies and screens come with the admin WPs.
+
+## What the database already enforces (WP-05)
+
+- `areas`: a parent exactly one level up (country > division > district > upazila > union); `level`, `parent_id` and `code` never change (a moved area is a new row). `core_area_level_guard` keeps `persons`, `bookings`, `hospitals` and `partners` on upazilas and `helplines` on the level of their scope. An area a partner serves cannot be deleted.
+- `cms_entries.published_version_id` points at a version of the same entry (composite FK, NO ACTION, added late in 001400 because the two tables point at each other).
+- A recording request is approved, delivered or closed only with its approver (`approved_by` RESTRICT); a replay belongs to the request's recording (composite FK; an expired replay clears only the replay link).
+- `incident_events` is append-only; `daily_metrics` is keyed by its natural key, has no model and its `value` is signed (a metric, not money).
+
+## For later work packages
+
+- `daily_metrics` is written by a job with a plain upsert (no model, decision 16).
+- Area reference rows for the test build come from `Database\Seeders\Admin\AreaSeeder` (wave 2, decision 21).

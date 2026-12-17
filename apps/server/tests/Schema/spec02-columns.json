@@ -45,6 +45,402 @@
         },
         "has_id": true
     },
+    "ai_chat_messages": {
+        "append_only": true,
+        "columns": {
+            "ai_job_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "body_enc": {
+                "nullable": false,
+                "type": "text"
+            },
+            "capability": {
+                "nullable": true,
+                "type": "text"
+            },
+            "danger_check_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "doctor_chat_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "refusal_reason": {
+                "nullable": true,
+                "type": "text"
+            },
+            "refused": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "role": {
+                "nullable": false,
+                "type": "text"
+            },
+            "sent_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "session_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "triage_class": {
+                "nullable": true,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "ai_chat_sessions": {
+        "append_only": false,
+        "columns": {
+            "closed_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "highest_triage": {
+                "nullable": false,
+                "type": "text"
+            },
+            "last_message_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "legal_hold_until": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "person_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "started_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "user_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "ai_draft_diffs": {
+        "append_only": false,
+        "columns": {
+            "added_count": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "computed_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "diff": {
+                "nullable": false,
+                "type": "jsonb"
+            },
+            "draft_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "edited_count": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "final_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "final_type": {
+                "nullable": false,
+                "type": "text"
+            },
+            "kept_count": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "removed_count": {
+                "nullable": false,
+                "type": "int4"
+            }
+        },
+        "has_id": true
+    },
+    "ai_draft_items": {
+        "append_only": false,
+        "columns": {
+            "confidence_bp": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "decision": {
+                "nullable": true,
+                "type": "text"
+            },
+            "draft_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "item_key": {
+                "nullable": false,
+                "type": "text"
+            },
+            "section": {
+                "nullable": false,
+                "type": "text"
+            },
+            "sort": {
+                "nullable": false,
+                "type": "int2"
+            },
+            "source_segment_ids": {
+                "nullable": false,
+                "type": "_uuid"
+            },
+            "text_enc": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "ai_drafts": {
+        "append_only": false,
+        "columns": {
+            "ai_job_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "consult_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "content_enc": {
+                "nullable": false,
+                "type": "text"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "person_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "reviewed_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "reviewed_by_doctor_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "ai_jobs": {
+        "append_only": false,
+        "columns": {
+            "audio_seconds": {
+                "nullable": true,
+                "type": "int4"
+            },
+            "consult_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "error": {
+                "nullable": true,
+                "type": "text"
+            },
+            "finished_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "input_tokens": {
+                "nullable": true,
+                "type": "int4"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "model": {
+                "nullable": true,
+                "type": "text"
+            },
+            "output_tokens": {
+                "nullable": true,
+                "type": "int4"
+            },
+            "started_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            },
+            "subject_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "subject_type": {
+                "nullable": true,
+                "type": "text"
+            },
+            "vendor_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "ai_live_prompts": {
+        "append_only": false,
+        "columns": {
+            "ai_job_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "consult_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "dismissed_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "shown_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "source_segment_ids": {
+                "nullable": false,
+                "type": "_uuid"
+            },
+            "text_enc": {
+                "nullable": false,
+                "type": "text"
+            },
+            "used": {
+                "nullable": true,
+                "type": "bool"
+            }
+        },
+        "has_id": true
+    },
+    "ai_vendors": {
+        "append_only": false,
+        "columns": {
+            "capabilities": {
+                "nullable": false,
+                "type": "_text"
+            },
+            "endpoint_env_key": {
+                "nullable": false,
+                "type": "text"
+            },
+            "is_active": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "key": {
+                "nullable": false,
+                "type": "text"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "model": {
+                "nullable": true,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "app_versions": {
+        "append_only": false,
+        "columns": {
+            "app": {
+                "nullable": false,
+                "type": "text"
+            },
+            "latest_version": {
+                "nullable": false,
+                "type": "text"
+            },
+            "min_supported_version": {
+                "nullable": false,
+                "type": "text"
+            },
+            "notes_bn": {
+                "nullable": true,
+                "type": "text"
+            },
+            "notes_en": {
+                "nullable": true,
+                "type": "text"
+            },
+            "platform": {
+                "nullable": false,
+                "type": "text"
+            },
+            "store_url": {
+                "nullable": true,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "areas": {
+        "append_only": false,
+        "columns": {
+            "code": {
+                "nullable": false,
+                "type": "text"
+            },
+            "in_coverage": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "level": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_en": {
+                "nullable": false,
+                "type": "text"
+            },
+            "parent_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "sort": {
+                "nullable": false,
+                "type": "int2"
+            }
+        },
+        "has_id": true
+    },
     "assist_sessions": {
         "append_only": false,
         "columns": {
@@ -129,6 +525,144 @@
             "target": {
                 "nullable": false,
                 "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "bionic_customers": {
+        "append_only": false,
+        "columns": {
+            "customer_type_key": {
+                "nullable": false,
+                "type": "text"
+            },
+            "imported_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "is_sample": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "perk_tier_key": {
+                "nullable": false,
+                "type": "text"
+            },
+            "phone_hash": {
+                "nullable": false,
+                "type": "bytea"
+            },
+            "shop_customer_ref": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "bionic_links": {
+        "append_only": false,
+        "columns": {
+            "bionic_customer_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "consent_record_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "linked_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "unlinked_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "user_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "booking_interventions": {
+        "append_only": false,
+        "columns": {
+            "action": {
+                "nullable": false,
+                "type": "text"
+            },
+            "booking_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "decided_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "decision_due_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "doctor_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "fee_difference_checkout_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "fee_difference_taka": {
+                "nullable": true,
+                "type": "int8"
+            },
+            "new_booking_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "new_doctor_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "new_fee_taka": {
+                "nullable": true,
+                "type": "int8"
+            },
+            "new_slot_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "notification_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "old_fee_taka": {
+                "nullable": true,
+                "type": "int8"
+            },
+            "patient_decision": {
+                "nullable": true,
+                "type": "text"
+            },
+            "patient_due_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "reason": {
+                "nullable": false,
+                "type": "text"
+            },
+            "refund_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "settlement": {
+                "nullable": true,
+                "type": "text"
+            },
+            "support_task_id": {
+                "nullable": false,
+                "type": "uuid"
             }
         },
         "has_id": true
@@ -631,6 +1165,74 @@
         },
         "has_id": true
     },
+    "cms_entries": {
+        "append_only": false,
+        "columns": {
+            "is_legal_draft": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "locale": {
+                "nullable": false,
+                "type": "text"
+            },
+            "published_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "published_version_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "slug": {
+                "nullable": false,
+                "type": "text"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "cms_entry_versions": {
+        "append_only": false,
+        "columns": {
+            "blocks": {
+                "nullable": false,
+                "type": "jsonb"
+            },
+            "edited_by": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "entry_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "seo": {
+                "nullable": true,
+                "type": "jsonb"
+            },
+            "summary": {
+                "nullable": true,
+                "type": "text"
+            },
+            "title": {
+                "nullable": false,
+                "type": "text"
+            },
+            "version": {
+                "nullable": false,
+                "type": "int4"
+            }
+        },
+        "has_id": true
+    },
     "complaint_events": {
         "append_only": true,
         "columns": {
@@ -857,6 +1459,52 @@
         },
         "has_id": true
     },
+    "consult_notes": {
+        "append_only": false,
+        "columns": {
+            "ai_draft_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "amend_reason": {
+                "nullable": true,
+                "type": "text"
+            },
+            "assessment_enc": {
+                "nullable": true,
+                "type": "text"
+            },
+            "consult_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "objective_enc": {
+                "nullable": true,
+                "type": "text"
+            },
+            "plan_enc": {
+                "nullable": true,
+                "type": "text"
+            },
+            "signed_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "signed_by_doctor_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "subjective_enc": {
+                "nullable": true,
+                "type": "text"
+            },
+            "version_no": {
+                "nullable": false,
+                "type": "int2"
+            }
+        },
+        "has_id": true
+    },
     "consults": {
         "append_only": false,
         "columns": {
@@ -951,6 +1599,124 @@
         },
         "has_id": true
     },
+    "corporate_accounts": {
+        "append_only": false,
+        "columns": {
+            "billing_note": {
+                "nullable": true,
+                "type": "text"
+            },
+            "contact_name": {
+                "nullable": true,
+                "type": "text"
+            },
+            "contact_phone": {
+                "nullable": true,
+                "type": "text"
+            },
+            "is_sample": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "name": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "coupon_redemptions": {
+        "append_only": false,
+        "columns": {
+            "checkout_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "coupon_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "device_fingerprint_hash": {
+                "nullable": true,
+                "type": "bytea"
+            },
+            "discount_taka": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "redeemed_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "reversed_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "user_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "coupons": {
+        "append_only": false,
+        "columns": {
+            "applies_to": {
+                "nullable": false,
+                "type": "_text"
+            },
+            "code": {
+                "nullable": false,
+                "type": "citext"
+            },
+            "created_by": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "is_active": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "max_discount_taka": {
+                "nullable": true,
+                "type": "int8"
+            },
+            "max_uses": {
+                "nullable": true,
+                "type": "int4"
+            },
+            "max_uses_per_user": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "min_spend_taka": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "valid_from": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "valid_to": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "value_bp": {
+                "nullable": true,
+                "type": "int4"
+            },
+            "value_taka": {
+                "nullable": true,
+                "type": "int8"
+            }
+        },
+        "has_id": true
+    },
     "critical_alerts": {
         "append_only": false,
         "columns": {
@@ -1038,6 +1804,58 @@
             }
         },
         "has_id": true
+    },
+    "customer_types": {
+        "append_only": false,
+        "columns": {
+            "is_default": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "key": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_en": {
+                "nullable": false,
+                "type": "text"
+            },
+            "rules": {
+                "nullable": false,
+                "type": "jsonb"
+            },
+            "token_earn_bp": {
+                "nullable": false,
+                "type": "int4"
+            }
+        },
+        "has_id": true
+    },
+    "daily_metrics": {
+        "append_only": false,
+        "columns": {
+            "day": {
+                "nullable": false,
+                "type": "date"
+            },
+            "dimension": {
+                "nullable": false,
+                "type": "text"
+            },
+            "metric": {
+                "nullable": false,
+                "type": "text"
+            },
+            "value": {
+                "nullable": false,
+                "type": "int8"
+            }
+        },
+        "has_id": false
     },
     "danger_sign_checks": {
         "append_only": false,
@@ -1321,6 +2139,94 @@
         },
         "has_id": true
     },
+    "doctor_chat_messages": {
+        "append_only": true,
+        "columns": {
+            "bmdc_snapshot": {
+                "nullable": true,
+                "type": "text"
+            },
+            "body_enc": {
+                "nullable": true,
+                "type": "text"
+            },
+            "chat_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "doctor_name_snapshot": {
+                "nullable": true,
+                "type": "text"
+            },
+            "file_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "sender_side": {
+                "nullable": false,
+                "type": "text"
+            },
+            "sender_user_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "sent_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            }
+        },
+        "has_id": true
+    },
+    "doctor_chats": {
+        "append_only": false,
+        "columns": {
+            "ai_chat_session_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "answered_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "assigned_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "assigned_doctor_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "checkout_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "consult_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "fee_taka": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "origin": {
+                "nullable": false,
+                "type": "text"
+            },
+            "person_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "sla_due_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
     "doctor_credentials": {
         "append_only": false,
         "columns": {
@@ -1371,6 +2277,86 @@
         },
         "has_id": true
     },
+    "doctor_daily_stats": {
+        "append_only": false,
+        "columns": {
+            "avg_duration_s": {
+                "nullable": true,
+                "type": "int4"
+            },
+            "avg_wait_s": {
+                "nullable": true,
+                "type": "int4"
+            },
+            "consults": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "day": {
+                "nullable": false,
+                "type": "date"
+            },
+            "doctor_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "earnings_taka": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "no_shows": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "rating_count": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "rating_sum": {
+                "nullable": false,
+                "type": "int4"
+            }
+        },
+        "has_id": false
+    },
+    "doctor_favourites": {
+        "append_only": false,
+        "columns": {
+            "default_dose": {
+                "nullable": true,
+                "type": "text"
+            },
+            "default_dose_marks": {
+                "nullable": true,
+                "type": "text"
+            },
+            "default_duration_days": {
+                "nullable": true,
+                "type": "int2"
+            },
+            "default_instructions_bn": {
+                "nullable": true,
+                "type": "text"
+            },
+            "default_timing_kind": {
+                "nullable": true,
+                "type": "text"
+            },
+            "default_timing_minutes": {
+                "nullable": true,
+                "type": "int2"
+            },
+            "doctor_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "medicine_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
     "doctor_qualifications": {
         "append_only": false,
         "columns": {
@@ -1414,6 +2400,32 @@
             }
         },
         "has_id": false
+    },
+    "doctor_templates": {
+        "append_only": false,
+        "columns": {
+            "body": {
+                "nullable": false,
+                "type": "jsonb"
+            },
+            "doctor_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name": {
+                "nullable": false,
+                "type": "text"
+            },
+            "use_count": {
+                "nullable": false,
+                "type": "int4"
+            }
+        },
+        "has_id": true
     },
     "doctors": {
         "append_only": false,
@@ -1611,6 +2623,44 @@
             "user_id": {
                 "nullable": false,
                 "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "entitlement_usages": {
+        "append_only": false,
+        "columns": {
+            "benefit_key": {
+                "nullable": false,
+                "type": "text"
+            },
+            "booking_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "person_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "reversed_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "service_order_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "source_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "source_type": {
+                "nullable": false,
+                "type": "text"
+            },
+            "used_at": {
+                "nullable": false,
+                "type": "timestamptz"
             }
         },
         "has_id": true
@@ -1819,6 +2869,224 @@
         },
         "has_id": true
     },
+    "health_video_events": {
+        "append_only": true,
+        "columns": {
+            "event": {
+                "nullable": false,
+                "type": "text"
+            },
+            "low_data": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "occurred_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "surface": {
+                "nullable": false,
+                "type": "text"
+            },
+            "user_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "video_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "health_video_renditions": {
+        "append_only": false,
+        "columns": {
+            "bitrate_kbps": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "error": {
+                "nullable": true,
+                "type": "text"
+            },
+            "file_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "height": {
+                "nullable": false,
+                "type": "int2"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            },
+            "video_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "health_video_reports": {
+        "append_only": false,
+        "columns": {
+            "action_note": {
+                "nullable": true,
+                "type": "text"
+            },
+            "handled_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "handled_by": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "note": {
+                "nullable": true,
+                "type": "text"
+            },
+            "reason": {
+                "nullable": false,
+                "type": "text"
+            },
+            "reporter_user_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            },
+            "video_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "health_video_topics": {
+        "append_only": false,
+        "columns": {
+            "is_active": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "key": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_en": {
+                "nullable": false,
+                "type": "text"
+            },
+            "sort": {
+                "nullable": false,
+                "type": "int2"
+            }
+        },
+        "has_id": true
+    },
+    "health_videos": {
+        "append_only": false,
+        "columns": {
+            "cover_file_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "description": {
+                "nullable": true,
+                "type": "text"
+            },
+            "doctor_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "duration_seconds": {
+                "nullable": true,
+                "type": "int4"
+            },
+            "is_sample": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "language": {
+                "nullable": false,
+                "type": "text"
+            },
+            "play_count": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "published_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "publisher_type": {
+                "nullable": false,
+                "type": "text"
+            },
+            "review_note": {
+                "nullable": true,
+                "type": "text"
+            },
+            "reviewed_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "reviewed_by": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "source_file_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            },
+            "submitted_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "title": {
+                "nullable": false,
+                "type": "text"
+            },
+            "topic_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "unpublish_reason": {
+                "nullable": true,
+                "type": "text"
+            },
+            "unpublished_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "unpublished_by": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "uploaded_by": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
     "helplines": {
         "append_only": false,
         "columns": {
@@ -1911,6 +3179,140 @@
         },
         "has_id": true
     },
+    "incident_events": {
+        "append_only": true,
+        "columns": {
+            "at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "by_user_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "from_status": {
+                "nullable": true,
+                "type": "text"
+            },
+            "incident_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "note_enc": {
+                "nullable": true,
+                "type": "text"
+            },
+            "to_status": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "incidents": {
+        "append_only": false,
+        "columns": {
+            "actions_enc": {
+                "nullable": true,
+                "type": "text"
+            },
+            "category": {
+                "nullable": false,
+                "type": "text"
+            },
+            "closed_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "consult_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "description_enc": {
+                "nullable": false,
+                "type": "text"
+            },
+            "investigator_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "number": {
+                "nullable": false,
+                "type": "text"
+            },
+            "person_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "reported_by": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "root_cause_enc": {
+                "nullable": true,
+                "type": "text"
+            },
+            "severity": {
+                "nullable": false,
+                "type": "text"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "insurance_claims": {
+        "append_only": false,
+        "columns": {
+            "approved_taka": {
+                "nullable": true,
+                "type": "int8"
+            },
+            "booking_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "claimed_taka": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "decided_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "decision_note": {
+                "nullable": true,
+                "type": "text"
+            },
+            "document_file_ids": {
+                "nullable": false,
+                "type": "_uuid"
+            },
+            "insurer_partner_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "person_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "service_order_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            },
+            "submitted_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            }
+        },
+        "has_id": true
+    },
     "intake_form_templates": {
         "append_only": false,
         "columns": {
@@ -1954,6 +3356,46 @@
             },
             "template_id": {
                 "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "invite_codes": {
+        "append_only": false,
+        "columns": {
+            "code": {
+                "nullable": false,
+                "type": "text"
+            },
+            "user_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "invite_redemptions": {
+        "append_only": false,
+        "columns": {
+            "device_fingerprint_hash": {
+                "nullable": true,
+                "type": "bytea"
+            },
+            "invite_code_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "invitee_user_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "qualified_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "reward_entry_id": {
+                "nullable": true,
                 "type": "uuid"
             }
         },
@@ -2023,6 +3465,86 @@
             "total_taka": {
                 "nullable": false,
                 "type": "int8"
+            }
+        },
+        "has_id": true
+    },
+    "loyalty_status": {
+        "append_only": false,
+        "columns": {
+            "computed_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "paid_consults_window": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "spend_taka_window": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "tier_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "user_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "loyalty_tiers": {
+        "append_only": false,
+        "columns": {
+            "applies_to": {
+                "nullable": false,
+                "type": "_text"
+            },
+            "discount_bp": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "is_active": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "key": {
+                "nullable": false,
+                "type": "text"
+            },
+            "max_discount_taka": {
+                "nullable": true,
+                "type": "int8"
+            },
+            "measure": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_en": {
+                "nullable": false,
+                "type": "text"
+            },
+            "sort": {
+                "nullable": false,
+                "type": "int2"
+            },
+            "threshold": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "valid_from": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "valid_to": {
+                "nullable": true,
+                "type": "timestamptz"
             }
         },
         "has_id": true
@@ -2361,6 +3883,168 @@
         },
         "has_id": true
     },
+    "package_purchases": {
+        "append_only": false,
+        "columns": {
+            "benefits_snapshot": {
+                "nullable": false,
+                "type": "jsonb"
+            },
+            "checkout_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "ends_on": {
+                "nullable": false,
+                "type": "date"
+            },
+            "package_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "person_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "starts_on": {
+                "nullable": false,
+                "type": "date"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "packages": {
+        "append_only": false,
+        "columns": {
+            "benefits": {
+                "nullable": false,
+                "type": "jsonb"
+            },
+            "code": {
+                "nullable": false,
+                "type": "text"
+            },
+            "is_active": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "name_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_en": {
+                "nullable": false,
+                "type": "text"
+            },
+            "price_taka": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "validity_days": {
+                "nullable": false,
+                "type": "int2"
+            }
+        },
+        "has_id": true
+    },
+    "partner_services": {
+        "append_only": false,
+        "columns": {
+            "code": {
+                "nullable": false,
+                "type": "text"
+            },
+            "is_active": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_en": {
+                "nullable": false,
+                "type": "text"
+            },
+            "partner_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "price_taka": {
+                "nullable": false,
+                "type": "int8"
+            }
+        },
+        "has_id": true
+    },
+    "partner_users": {
+        "append_only": false,
+        "columns": {
+            "partner_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "revoked_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "role": {
+                "nullable": false,
+                "type": "text"
+            },
+            "user_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "partners": {
+        "append_only": false,
+        "columns": {
+            "address": {
+                "nullable": true,
+                "type": "text"
+            },
+            "areas_served": {
+                "nullable": false,
+                "type": "_uuid"
+            },
+            "is_sample": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name": {
+                "nullable": false,
+                "type": "text"
+            },
+            "phone": {
+                "nullable": true,
+                "type": "text"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            },
+            "upazila_id": {
+                "nullable": true,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
     "patient_dues": {
         "append_only": false,
         "columns": {
@@ -2567,6 +4251,40 @@
             "total_taka": {
                 "nullable": false,
                 "type": "int8"
+            }
+        },
+        "has_id": true
+    },
+    "perk_tiers": {
+        "append_only": false,
+        "columns": {
+            "applies_to": {
+                "nullable": false,
+                "type": "_text"
+            },
+            "discount_bp": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "is_active": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "key": {
+                "nullable": false,
+                "type": "text"
+            },
+            "max_discount_taka": {
+                "nullable": true,
+                "type": "int8"
+            },
+            "name_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_en": {
+                "nullable": false,
+                "type": "text"
             }
         },
         "has_id": true
@@ -2787,6 +4505,108 @@
             "user_id": {
                 "nullable": false,
                 "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "plan_members": {
+        "append_only": false,
+        "columns": {
+            "added_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "person_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "removed_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "subscription_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "plan_subscriptions": {
+        "append_only": false,
+        "columns": {
+            "benefits_snapshot": {
+                "nullable": false,
+                "type": "jsonb"
+            },
+            "checkout_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "corporate_account_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "ends_on": {
+                "nullable": false,
+                "type": "date"
+            },
+            "holder_user_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "plan_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "starts_on": {
+                "nullable": false,
+                "type": "date"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "plans": {
+        "append_only": false,
+        "columns": {
+            "benefits": {
+                "nullable": false,
+                "type": "jsonb"
+            },
+            "code": {
+                "nullable": false,
+                "type": "text"
+            },
+            "is_active": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "max_members": {
+                "nullable": false,
+                "type": "int2"
+            },
+            "name_bn": {
+                "nullable": false,
+                "type": "text"
+            },
+            "name_en": {
+                "nullable": false,
+                "type": "text"
+            },
+            "period_days": {
+                "nullable": false,
+                "type": "int2"
+            },
+            "price_taka": {
+                "nullable": false,
+                "type": "int8"
             }
         },
         "has_id": true
@@ -3113,6 +4933,44 @@
         },
         "has_id": true
     },
+    "quality_reviews": {
+        "append_only": false,
+        "columns": {
+            "comments_enc": {
+                "nullable": true,
+                "type": "text"
+            },
+            "consult_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "done_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "reviewer_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "sample_batch": {
+                "nullable": false,
+                "type": "text"
+            },
+            "scores": {
+                "nullable": false,
+                "type": "jsonb"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            },
+            "total_score": {
+                "nullable": false,
+                "type": "int2"
+            }
+        },
+        "has_id": true
+    },
     "queue_entries": {
         "append_only": false,
         "columns": {
@@ -3273,6 +5131,56 @@
             "recording_id": {
                 "nullable": false,
                 "type": "uuid"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "recording_requests": {
+        "append_only": false,
+        "columns": {
+            "approved_by": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "closed_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "decision_reason": {
+                "nullable": true,
+                "type": "text"
+            },
+            "delivered_at": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "delivery_method": {
+                "nullable": true,
+                "type": "text"
+            },
+            "reason": {
+                "nullable": false,
+                "type": "text"
+            },
+            "recording_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "replay_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "requested_by": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "requester_kind": {
+                "nullable": false,
+                "type": "text"
             },
             "status": {
                 "nullable": false,
@@ -3719,6 +5627,124 @@
         },
         "has_id": true
     },
+    "service_order_events": {
+        "append_only": true,
+        "columns": {
+            "at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "by_user_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "from_status": {
+                "nullable": true,
+                "type": "text"
+            },
+            "note": {
+                "nullable": true,
+                "type": "text"
+            },
+            "order_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "to_status": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "service_order_items": {
+        "append_only": false,
+        "columns": {
+            "line_total_taka": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "medicine_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "name_snapshot": {
+                "nullable": false,
+                "type": "text"
+            },
+            "order_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "partner_service_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "quantity": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "unit_price_taka": {
+                "nullable": false,
+                "type": "int8"
+            }
+        },
+        "has_id": true
+    },
+    "service_orders": {
+        "append_only": false,
+        "columns": {
+            "address_enc": {
+                "nullable": true,
+                "type": "text"
+            },
+            "checkout_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "consent_record_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "kind": {
+                "nullable": false,
+                "type": "text"
+            },
+            "number": {
+                "nullable": false,
+                "type": "text"
+            },
+            "ordered_by": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "partner_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "person_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "prescription_version_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "scheduled_for": {
+                "nullable": true,
+                "type": "timestamptz"
+            },
+            "status": {
+                "nullable": false,
+                "type": "text"
+            },
+            "total_taka": {
+                "nullable": false,
+                "type": "int8"
+            }
+        },
+        "has_id": true
+    },
     "settlement_imports": {
         "append_only": false,
         "columns": {
@@ -4009,6 +6035,164 @@
                 "type": "text"
             },
             "title": {
+                "nullable": false,
+                "type": "text"
+            }
+        },
+        "has_id": true
+    },
+    "token_earn_rules": {
+        "append_only": false,
+        "columns": {
+            "booking_kind": {
+                "nullable": true,
+                "type": "text"
+            },
+            "created_by": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "doctor_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "fixed_tokens": {
+                "nullable": true,
+                "type": "int4"
+            },
+            "is_active": {
+                "nullable": false,
+                "type": "bool"
+            },
+            "max_amount_taka": {
+                "nullable": true,
+                "type": "int8"
+            },
+            "min_amount_taka": {
+                "nullable": true,
+                "type": "int8"
+            },
+            "mode": {
+                "nullable": true,
+                "type": "text"
+            },
+            "name": {
+                "nullable": false,
+                "type": "text"
+            },
+            "partner_service_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "priority": {
+                "nullable": false,
+                "type": "int2"
+            },
+            "speciality_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "tokens_per_taka": {
+                "nullable": true,
+                "type": "int4"
+            },
+            "transaction_type": {
+                "nullable": false,
+                "type": "text"
+            },
+            "valid_from": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "valid_to": {
+                "nullable": true,
+                "type": "timestamptz"
+            }
+        },
+        "has_id": true
+    },
+    "token_lots": {
+        "append_only": false,
+        "columns": {
+            "amount": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "earn_rule_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "earned_entry_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "expires_at": {
+                "nullable": false,
+                "type": "timestamptz"
+            },
+            "remaining": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "shop_order_ref": {
+                "nullable": true,
+                "type": "text"
+            },
+            "source": {
+                "nullable": false,
+                "type": "text"
+            },
+            "source_checkout_id": {
+                "nullable": true,
+                "type": "uuid"
+            },
+            "user_id": {
+                "nullable": false,
+                "type": "uuid"
+            }
+        },
+        "has_id": true
+    },
+    "transcript_segments": {
+        "append_only": false,
+        "columns": {
+            "call_participant_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "call_session_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "confidence_bp": {
+                "nullable": true,
+                "type": "int4"
+            },
+            "consult_id": {
+                "nullable": false,
+                "type": "uuid"
+            },
+            "end_ms": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "language": {
+                "nullable": true,
+                "type": "text"
+            },
+            "seq": {
+                "nullable": false,
+                "type": "int4"
+            },
+            "speaker_side": {
+                "nullable": false,
+                "type": "text"
+            },
+            "start_ms": {
+                "nullable": false,
+                "type": "int8"
+            },
+            "text_enc": {
                 "nullable": false,
                 "type": "text"
             }

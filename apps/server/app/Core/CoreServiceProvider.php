@@ -25,8 +25,26 @@ use App\Core\RuleSets\RuleSetService;
 use App\Core\Sample\SampleMode;
 use App\Core\Sample\SampleResetCommand;
 use App\Core\Sample\SampleSeedCommand;
+use App\Core\Settings\Checks\BilingualTextFilled;
+use App\Core\Settings\Checks\BrandColoursPassContrast;
+use App\Core\Settings\Checks\BrandColourTokenFormat;
+use App\Core\Settings\Checks\BrandNameBnLength;
+use App\Core\Settings\Checks\ClockTimes;
+use App\Core\Settings\Checks\ConfidenceBandsOrdered;
+use App\Core\Settings\Checks\ConsultWindowCoversFollowUp;
+use App\Core\Settings\Checks\DeviceAccountsCoverFamily;
+use App\Core\Settings\Checks\DocumentNumberPrefixes;
+use App\Core\Settings\Checks\IpOrCidrList;
+use App\Core\Settings\Checks\MobileIdleWithinMaxDays;
+use App\Core\Settings\Checks\PhoneFormat;
+use App\Core\Settings\Checks\QueueWaitAllowsThreeOffers;
+use App\Core\Settings\Checks\RateLimitShape;
+use App\Core\Settings\Checks\ReplayBelowRecordingRetention;
 use App\Core\Settings\Checks\SampleModeNeedsPublishedRules;
+use App\Core\Settings\Checks\SemanticVersions;
+use App\Core\Settings\Checks\TriageOnWhileHelpersOn;
 use App\Core\Settings\Checks\UploadTargetBelowOriginal;
+use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
@@ -49,9 +67,30 @@ final class CoreServiceProvider extends ServiceProvider
         // Modules add their spec/08 section 4 checks with $this->app->tag([...], SettingsService::CROSS_CHECKS).
         $this->app->scoped(SettingsService::class);
         $this->app->scoped(RuleSetService::class);
+        // spec/08 section 4 checks (by number) and the value-format rules of single rows (plan-WP-05 decision 18).
+        // Run in this order on save; the first problem refuses it. A format check comes before a check that reads
+        // the same value (BrandColourTokenFormat before BrandColoursPassContrast).
         $this->app->tag([
-            UploadTargetBelowOriginal::class,
-            SampleModeNeedsPublishedRules::class,
+            ReplayBelowRecordingRetention::class,      // 1
+            VideoRetentionWithinRecordings::class,     // 2
+            ConsultWindowCoversFollowUp::class,        // 3
+            QueueWaitAllowsThreeOffers::class,         // 4
+            UploadTargetBelowOriginal::class,          // 5
+            MobileIdleWithinMaxDays::class,            // 6
+            DeviceAccountsCoverFamily::class,          // 7
+            TriageOnWhileHelpersOn::class,             // 8
+            SampleModeNeedsPublishedRules::class,      // 11
+            BrandColourTokenFormat::class,
+            BrandColoursPassContrast::class,           // 14
+            BrandNameBnLength::class,
+            PhoneFormat::class,
+            BilingualTextFilled::class,
+            IpOrCidrList::class,
+            ClockTimes::class,
+            SemanticVersions::class,
+            DocumentNumberPrefixes::class,
+            ConfidenceBandsOrdered::class,
+            RateLimitShape::class,
         ], SettingsService::CROSS_CHECKS);
 
         // BasePolicy: deny-all answers until WP-08 / WP-12 / WP-16 bind the real resolvers.

@@ -45,6 +45,7 @@
     },
     "autoload-dev": {
         "psr-4": {
+            "Database\\Sample\\": "database/sample/",
             "Tests\\": "tests/"
         }
     },

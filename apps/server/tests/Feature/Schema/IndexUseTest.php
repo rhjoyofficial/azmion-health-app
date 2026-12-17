@@ -5,8 +5,8 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\DB;
 
 /*
- * Each hot "Q:" query of spec/02 for the WP-03 and WP-04 tables is served by the index built for it (plan-WP-03 and
- * plan-WP-04 proof).
+ * Each hot "Q:" query of spec/02 for the WP-03, WP-04 and WP-05 tables is served by the index built for it (plan-WP-03 and
+ * plan-WP-04 and plan-WP-05 proof).
  * The tables are near empty in a test, so the planner would rightly pick a sequential scan; `enable_seqscan = off`
  * (SET LOCAL: this test's transaction only) makes it show which index it CAN use. A missing or unusable index
  * shows up as the expected index name missing from the plan.
@@ -217,5 +217,131 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'emergency hospital list for the patient upazila (FR-NTF-08)' => [
         'SELECT * FROM hospitals WHERE rule_set_id = ? AND upazila_id = ? ORDER BY sort', [INDEX_USE_ID, INDEX_USE_ID],
         ['hospitals_upazila_list_index', 'hospitals_upazila_id_index'],
+    ],
+
+    // WP-05, spec/02 section 11 (M10 Doctor portal).
+    'doctor-reviewed chat inbox (FR-AIP-06)' => [
+        "SELECT * FROM doctor_chats WHERE status IN ('waiting','assigned') ORDER BY sla_due_at LIMIT 50", [], 'doctor_chats_inbox_index',
+    ],
+    "a doctor's own chats" => [
+        "SELECT * FROM doctor_chats WHERE assigned_doctor_id = ? AND status = 'assigned'", [INDEX_USE_ID], 'doctor_chats_assigned_doctor_status_index',
+    ],
+    "a patient's chats" => [
+        'SELECT * FROM doctor_chats WHERE person_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'doctor_chats_person_index',
+    ],
+    "a chat's messages in order" => [
+        'SELECT * FROM doctor_chat_messages WHERE chat_id = ? ORDER BY sent_at', [INDEX_USE_ID], 'doctor_chat_messages_chat_sent_index',
+    ],
+    // The one-pending UNIQUE has the same predicate, so it serves the filter too.
+    'intervention lapse job (CR-08)' => [
+        "SELECT * FROM booking_interventions WHERE patient_decision = 'pending' AND decision_due_at < now()", [],
+        ['booking_interventions_lapse_index', 'booking_interventions_one_pending_unique'],
+    ],
+
+    // WP-05, section 12 (M11 Admin).
+    'blog list' => [
+        "SELECT * FROM cms_entries WHERE kind = 'post' AND status = 'published' ORDER BY published_at DESC LIMIT 20", [],
+        'cms_entries_kind_status_published_index',
+    ],
+    'incident board' => [
+        "SELECT * FROM incidents WHERE status = 'open' ORDER BY severity", [], 'incidents_status_severity_index',
+    ],
+    "an incident's timeline" => [
+        'SELECT * FROM incident_events WHERE incident_id = ? ORDER BY at', [INDEX_USE_ID], 'incident_events_incident_at_index',
+    ],
+    'recording request queue' => [
+        "SELECT * FROM recording_requests WHERE status = 'requested' ORDER BY created_at LIMIT 50", [], 'recording_requests_status_created_index',
+    ],
+    "a reviewer's open sample" => [
+        "SELECT * FROM quality_reviews WHERE reviewer_id = ? AND status = 'assigned'", [INDEX_USE_ID], 'quality_reviews_reviewer_status_index',
+    ],
+
+    // WP-05, section 13 (M12 AI).
+    'transcript view (FR-AID-02)' => [
+        'SELECT * FROM transcript_segments WHERE consult_id = ? ORDER BY start_ms', [INDEX_USE_ID], 'transcript_segments_consult_start_index',
+    ],
+    "the AI worker's open jobs" => [
+        "SELECT * FROM ai_jobs WHERE status IN ('queued','running') ORDER BY created_at LIMIT 10", [], 'ai_jobs_open_index',
+    ],
+    "a consult's drafts by kind" => [
+        "SELECT * FROM ai_drafts WHERE consult_id = ? AND kind = 'soap'", [INDEX_USE_ID], 'ai_drafts_consult_kind_index',
+    ],
+    'my helper chats, newest first' => [
+        'SELECT * FROM ai_chat_sessions WHERE user_id = ? ORDER BY last_message_at DESC LIMIT 20', [INDEX_USE_ID],
+        'ai_chat_sessions_user_last_message_index',
+    ],
+    "a helper session's messages" => [
+        'SELECT * FROM ai_chat_messages WHERE session_id = ? ORDER BY sent_at', [INDEX_USE_ID], 'ai_chat_messages_session_sent_index',
+    ],
+
+    // WP-05, section 14 (M13 Services).
+    'partners serving my upazila (FR-SVC-05)' => [
+        'SELECT * FROM partners WHERE areas_served @> ARRAY[?::uuid]', [INDEX_USE_ID], 'partners_areas_served_index',
+    ],
+    'partners of a kind' => [
+        "SELECT * FROM partners WHERE kind = 'lab' AND status = 'active'", [], 'partners_kind_status_index',
+    ],
+    "a partner's price list" => [
+        'SELECT * FROM partner_services WHERE partner_id = ?', [INDEX_USE_ID], 'partner_services_partner_code_unique',
+    ],
+    'partner order queue, own orders only' => [
+        "SELECT * FROM service_orders WHERE partner_id = ? AND status = 'requested' ORDER BY created_at DESC LIMIT 20", [INDEX_USE_ID],
+        'service_orders_partner_queue_index',
+    ],
+    'my orders' => [
+        'SELECT * FROM service_orders WHERE person_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'service_orders_person_index',
+    ],
+    // PostgreSQL 18 can also skip-scan the partner queue index on status.
+    'admin order tracking' => [
+        "SELECT * FROM service_orders WHERE status = 'requested'", [], ['service_orders_status_index', 'service_orders_partner_queue_index'],
+    ],
+    'my claims' => [
+        'SELECT * FROM insurance_claims WHERE person_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'insurance_claims_person_index',
+    ],
+
+    // WP-05, section 15 (M14 Perks).
+    'Bionic link by phone (FR-BNC-02)' => [
+        "SELECT * FROM bionic_customers WHERE phone_hash = '\\x00'::bytea", [], 'bionic_customers_phone_hash_index',
+    ],
+    // On a near-empty table the planner may answer from any index holding one of the two columns (PostgreSQL 18
+    // skip scan included); every one of them serves the query (repo CLAUDE.md: accept every index that serves).
+    'coupon per-user limit' => [
+        'SELECT count(*) FROM coupon_redemptions WHERE coupon_id = ? AND user_id = ?', [INDEX_USE_ID, INDEX_USE_ID],
+        ['coupon_redemptions_coupon_user_index', 'coupon_redemptions_coupon_checkout_unique', 'coupon_redemptions_user_id_index',
+            'coupon_redemptions_checkout_index'],
+    ],
+    'FIFO token spend (FR-PAY-12)' => [
+        'SELECT * FROM token_lots WHERE user_id = ? AND remaining > 0 ORDER BY expires_at', [INDEX_USE_ID], 'token_lots_fifo_index',
+    ],
+    'token expiry job' => [
+        'SELECT * FROM token_lots WHERE remaining > 0 AND expires_at <= now()', [], 'token_lots_fifo_index',
+    ],
+    'earn rule match (CR-09)' => [
+        "SELECT * FROM token_earn_rules WHERE transaction_type = 'consult' AND is_active ORDER BY priority DESC", [],
+        'token_earn_rules_match_index',
+    ],
+    'admin tier report' => [
+        'SELECT count(*) FROM loyalty_status WHERE tier_id = ?', [INDEX_USE_ID], 'loyalty_status_tier_id_index',
+    ],
+
+    // WP-05, sections 16 and 17 (M15, M16 Health videos).
+    // The plain topic index serves the topic filter too; the list index also gives the order.
+    'patient topic list (CR-11)' => [
+        "SELECT * FROM health_videos WHERE status = 'published' AND topic_id = ? AND language = 'bn' ORDER BY published_at DESC LIMIT 20",
+        [INDEX_USE_ID], ['health_videos_status_topic_language_published_index', 'health_videos_topic_id_index'],
+    ],
+    'doctor My videos' => [
+        'SELECT * FROM health_videos WHERE doctor_id = ? ORDER BY created_at DESC LIMIT 20', [INDEX_USE_ID], 'health_videos_doctor_created_index',
+    ],
+    // The topic list index leads with status, so it serves the filter too.
+    'admin video review queue' => [
+        "SELECT * FROM health_videos WHERE status = 'in_review' ORDER BY submitted_at LIMIT 50", [],
+        ['health_videos_review_queue_index', 'health_videos_status_topic_language_published_index'],
+    ],
+    'video search by title (trigram)' => [
+        "SELECT * FROM health_videos WHERE title ILIKE '%diabetes%'", [], 'health_videos_title_trgm_index',
+    ],
+    'video reports queue' => [
+        "SELECT * FROM health_video_reports WHERE status = 'open' ORDER BY created_at LIMIT 50", [], 'health_video_reports_status_created_index',
     ],
 ]);

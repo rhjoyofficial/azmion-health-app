@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace Database\Factories\Support;
 
+use App\Modules\Admin\Models\Area;
 use App\Modules\Support\Models\Hospital;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Str;
 
 /**
  * Default: an upazila health complex with an emergency room in a fresh draft `hospitals` rule set (entries can be
- * written only while the set is a draft). upazila_id names no real area yet: areas come with WP-05.
+ * written only while the set is a draft), in a new upazila.
  *
  * @extends Factory<Hospital>
  */
@@ -23,8 +23,8 @@ final class HospitalFactory extends Factory
     {
         return [
             'rule_set_id' => fn (): string => SupportRuleSets::draft('hospitals'),
-            // FK to areas comes with WP-05 (plan-WP-04 decision 1): any uuid for now.
-            'upazila_id' => (string) Str::uuid7(),
+            // An upazila (the database refuses an area of another level, plan-WP-05 decision 2).
+            'upazila_id' => fn (): string => Area::factory()->create()->id,
             'name_en' => 'Sample Upazila Health Complex',
             'name_bn' => 'নমুনা উপজেলা স্বাস্থ্য কমপ্লেক্স',
             'kind' => 'upazila_health_complex',
