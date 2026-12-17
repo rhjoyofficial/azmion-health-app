@@ -76,7 +76,8 @@ it('sends an expired page back with a notice instead of an error modal', functio
 
 it('leaves JSON errors as JSON', function (): void {
     $this->getJson('/no-such-page')->assertNotFound()->assertJsonStructure(['message']);
-    $this->get('/api/v1/no-such-thing')->assertNotFound()->assertJsonStructure(['message']);
+    // Under /api/v1 the JSON is a problem (spec/05 1.4; ApiErrorContractTest), never the error page.
+    $this->get('/api/v1/no-such-thing')->assertNotFound()->assertHeader('Content-Type', 'application/problem+json')->assertJsonPath('code', 'not_found');
 });
 
 it('leaves the developer error page alone on a local machine with debug on', function (): void {

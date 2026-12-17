@@ -19,6 +19,7 @@ use App\Modules\Foundation\Http\Middleware\NoStore;
 use App\Modules\Foundation\Models\Permission;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Foundation\Support\AccessToken;
 use App\Modules\Foundation\Support\IdleLimits;
 use App\Modules\Foundation\Support\PermissionSet;
 use Carbon\CarbonInterface;
@@ -33,7 +34,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Laravel\Sanctum\Events\TokenAuthenticated;
-use Laravel\Sanctum\PersonalAccessToken;
+use Laravel\Sanctum\Sanctum;
 use RuntimeException;
 
 /**
@@ -60,6 +61,8 @@ final class FoundationServiceProvider extends ServiceProvider
         RateLimits::register();
         $this->answerCataloguePermissions();
         $this->flushPermissionSetsOnRoleChanges();
+        // Decision 28 (N4): the token model that checks a token text before it asks the table.
+        Sanctum::usePersonalAccessTokenModel(AccessToken::class);
         $this->registerSessionMiddleware();
         $this->renderRefusedTokens();
         $this->loadRoutes();
@@ -158,7 +161,7 @@ final class FoundationServiceProvider extends ServiceProvider
                 return null;
             }
             $bearer = $request->bearerToken();
-            $token = is_string($bearer) ? PersonalAccessToken::findToken($bearer) : null;
+            $token = is_string($bearer) ? AccessToken::findToken($bearer) : null;
             $expires = $token?->getAttribute('expires_at');
             $code = $expires instanceof CarbonInterface && ! $expires->isFuture() ? 'token_expired' : 'token_revoked';
 

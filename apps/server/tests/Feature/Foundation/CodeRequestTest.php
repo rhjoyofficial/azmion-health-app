@@ -301,8 +301,13 @@ it('never sends a PIN reset code on the staff side; the patient side gets one wh
     $this->request->handle($this->phone, 'pin_reset', Surface::PatientWeb);
     expect(codesRowsFor($this->hash)['codes']->pluck('purpose')->all())->toBe(['pin_reset']);
 
+    // A number without an account gets a stand-in row (verifier round 2 N1, departure B-N1) and no SMS: the wrong-code
+    // answer must not tell the two apart. ForgotPinEnumerationTest holds the whole sequence.
     $this->request->handle('+8801999999999', 'pin_reset', Surface::PatientWeb);
-    expect(OtpCode::query()->count())->toBe(1);
+    $unknown = BlindIndex::of(BlindIndex::PHONE, '+8801999999999');
+    expect(codesRowsFor($unknown)['codes']->pluck('purpose')->all())->toBe(['pin_reset'])
+        ->and(OtpCode::query()->count())->toBe(2)
+        ->and(MessageLog::query()->where('to_hash', Bytea::literal($unknown))->count())->toBe(0);
 });
 
 it('sends the phone move codes: the new number always, the old one only to the signed-in account (decision 38)', function (): void {

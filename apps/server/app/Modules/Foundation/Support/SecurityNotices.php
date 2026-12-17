@@ -26,11 +26,13 @@ use Illuminate\Support\Facades\DB;
 final class SecurityNotices
 {
     /**
-     * The notices spec/03 also sends by SMS: 5.2 the PIN lock ("told by SMS log"), 6.2 a new sign-in ("push + SMS log").
+     * The notices spec/03 also sends by SMS: 5.2 the PIN lock ("told by SMS log"), 6.2 a new sign-in ("push + SMS log"),
+     * 6.4 the phone move ("both numbers get a notice": this one reaches the account's number, which is the NEW one by
+     * the time the move has committed; the old number gets the freeze link from ConfirmPhoneChange).
      * Their text goes through the bound SmsSender (the message log on a developer PC in sample mode; the R15 sample
      * guard keeps sample data on the log whatever sender is bound), never through the Notifier's log channel.
      */
-    public const array BY_SMS = ['security.pin_locked', 'security.new_sign_in'];
+    public const array BY_SMS = ['security.pin_locked', 'security.new_sign_in', 'security.phone_changed'];
 
     /** @param array<string, string|int> $values */
     public static function sendAfterCommit(User $user, string $key, array $values = []): void

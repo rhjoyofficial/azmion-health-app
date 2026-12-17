@@ -31,7 +31,7 @@ use Illuminate\Support\Str;
  * | patient sign-in / sign-up  | always (sign-up is open; a locked or closed account too)   | sign_in if a patient account holds the number, else sign_up |
  * | staff sign-in              | an ACTIVE account of the surface's kinds holds the number  | staff_sign_in        |
  * | new_device                 | an active account of the surface's kinds                   | new_device           |
- * | pin_reset                  | patient side and an active patient account; never on staff surfaces (R1) | pin_reset |
+ * | pin_reset                  | patient side: always. An active patient account gets the real code by SMS; any other number gets a stand-in row that no code can match and no SMS (verifier round 2, N1). Never on staff surfaces (R1) | pin_reset |
  * | phone_change_old           | the signed-in active account holds this number             | phone_change_old     |
  * | phone_change_new           | the signed-in account is active (the number is the new one) | phone_change_new    |
  *
@@ -39,6 +39,12 @@ use Illuminate\Support\Str;
  * Writing a code voids the older live codes of the same phone, audience and purpose family (`code_voided` event, R26), in one
  * transaction with the new row; then the text "Your Dorodi code is ..." goes to the SmsSender. Encrypted on the queue:
  * the payload holds the full phone number.
+ *
+ * The stand-in row of a forgot-PIN request (B-N1): VerifyCode shows the tries left on the patient side whenever a live
+ * code row exists, so a row must exist for every number, or the wrong-code answer tells who has an account. The
+ * stand-in is an ordinary `pin_reset` row whose hash is made from 32 random bytes, not from 6 digits: VerifyCode
+ * compares only 6-digit input, so nothing typed can ever match it. It counts wrong tries, is voided at the limit and
+ * expires exactly like a real one, and nothing is sent to the number.
  */
 final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
 {
@@ -67,13 +73,13 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
     public function handle(OtpHasher $hasher, SmsSender $sms, SettingsService $settings, Clock $clock): void
     {
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $this->phone);
-        [$stored, $accountId] = $this->decide($phoneHash);
+        [$stored, $accountId, $standIn] = $this->decide($phoneHash);
         if ($stored === null) {
             return;
         }
 
         $minutes = $settings->int('otp.valid_minutes');
-        $code = $hasher->generate();
+        $code = $standIn ? bin2hex(random_bytes(32)) : $hasher->generate();
 
         DB::transaction(function () use ($hasher, $clock, $phoneHash, $stored, $accountId, $minutes, $code): void {
             $now = $clock->now();
@@ -109,10 +115,15 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
             ]);
         });
 
-        $sms->send($this->phone, $this->text($code, $minutes), 'otp.'.$stored->value);
+        if (! $standIn) {
+            $sms->send($this->phone, $this->text($code, $minutes), 'otp.'.$stored->value);
+        }
     }
 
-    /** @return array{0: ?CodePurpose, 1: ?string} the purpose to store (null = write nothing) and the account it names */
+    /**
+     * @return array{0: ?CodePurpose, 1: ?string, 2: bool} the purpose to store (null = write nothing), the account it
+     *                                                     names, and whether the row is a stand-in that is never sent
+     */
     private function decide(string $phoneHash): array
     {
         $accounts = User::query()
@@ -122,12 +133,13 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         $active = $accounts->firstWhere('status', 'active');
 
         return match ($this->purpose) {
-            CodePurpose::SignIn => [$accounts->isEmpty() ? CodePurpose::SignUp : CodePurpose::SignIn, $accounts->first()?->id],
-            CodePurpose::StaffSignIn, CodePurpose::NewDevice => [$active === null ? null : $this->purpose, $active?->id],
-            CodePurpose::PinReset => [$this->surface->isPatientSide() && $active !== null ? CodePurpose::PinReset : null, $active?->id],
-            CodePurpose::PhoneChangeOld => $this->phoneMoveOld($phoneHash),
-            CodePurpose::PhoneChangeNew => [$this->signedInActive() === null ? null : CodePurpose::PhoneChangeNew, $this->userId],
-            default => [null, null],
+            CodePurpose::SignIn => [$accounts->isEmpty() ? CodePurpose::SignUp : CodePurpose::SignIn, $accounts->first()?->id, false],
+            CodePurpose::StaffSignIn, CodePurpose::NewDevice => [$active === null ? null : $this->purpose, $active?->id, false],
+            // Patient side: a row for every number (B-N1); only an active patient account gets a code that works.
+            CodePurpose::PinReset => [$this->surface->isPatientSide() ? CodePurpose::PinReset : null, $active?->id, $active === null],
+            CodePurpose::PhoneChangeOld => [...$this->phoneMoveOld($phoneHash), false],
+            CodePurpose::PhoneChangeNew => [$this->signedInActive() === null ? null : CodePurpose::PhoneChangeNew, $this->userId, false],
+            default => [null, null, false],
         };
     }
 

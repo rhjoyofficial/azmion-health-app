@@ -31,13 +31,16 @@ final class NotificationTemplateSeeder extends Seeder
         'security.phone_changed' => ['ফোন নম্বর বদলানো হয়েছে', 'আপনার অ্যাকাউন্টের ফোন নম্বর বদলানো হয়েছে এবং অন্য সব ডিভাইস সাইন আউট করা হয়েছে।', 'Phone number changed', 'The phone number of your account was changed and every other device was signed out.'],
         'security.phone_change_not_me' => ['ফোন নম্বর বদল', 'দরদী: এই নম্বর থেকে আপনার অ্যাকাউন্ট অন্য নম্বরে সরানো হয়েছে। আপনি না করলে ৭২ ঘণ্টার মধ্যে এখানে চাপুন: {{link}}', 'Phone number moved', 'Dorodi: your account was moved from this number to another one. If this was not you, open within 72 hours: {{link}}'],
         'security.account_locked' => ['অ্যাকাউন্ট বন্ধ করা হয়েছে', 'আপনার অ্যাকাউন্ট বন্ধ করা হয়েছে। সাহায্যের জন্য সাপোর্টে যোগাযোগ করুন।', 'Account locked', 'Your account was locked. Contact support for help.'],
+        // B-N9: to the admins that are left, when an account was frozen from the owner's "this was not me" link.
+        'security.account_frozen_by_link' => ['মালিকের লিংক থেকে অ্যাকাউন্ট বন্ধ', 'ফোন নম্বর বদলের পর মালিক "এটা আমি করিনি" লিংক থেকে একটি অ্যাকাউন্ট বন্ধ করেছেন। অডিট লগের সাপোর্ট কাজটি দেখুন।', 'Account frozen from the owner link', 'After a phone number change the owner froze an account from the "this was not me" link. See the support task in the audit log.'],
         'security.recovery_code_used' => ['রিকভারি কোড ব্যবহার হয়েছে', 'একটি রিকভারি কোড দিয়ে সাইন ইন হয়েছে। আপনার অথেনটিকেটর আবার সেট করুন।', 'Recovery code used', 'A recovery code was used to sign in. Set up your authenticator again.'],
         'security.second_step_reset' => ['দ্বিতীয় ধাপ রিসেট', 'একজন অ্যাডমিন একটি অ্যাকাউন্টের দ্বিতীয় ধাপ রিসেট করেছেন।', 'Second step reset', 'An admin reset the second step of an account.'],
         'security.enrol_window_used' => ['প্রথম দ্বিতীয় ধাপ সেট হয়েছে', 'অ্যাডমিনের খোলা সময়ের মধ্যে একটি কর্মী বা ডাক্তার অ্যাকাউন্ট তার প্রথম দ্বিতীয় ধাপ সেট করেছে।', 'First second step set', 'A staff or doctor account set its first second step inside the window an admin opened.'],
     ];
 
     /**
-     * The notices spec/03 also sends by SMS (5.2: the PIN lock "told by SMS log"; 6.2: a new sign-in "push + SMS log"),
+     * The notices spec/03 also sends by SMS (5.2: the PIN lock "told by SMS log"; 6.2: a new sign-in "push + SMS log";
+     * 6.4: the new number after a phone move),
      * key => [bn body, en body]; plan-WP-07 B-V5. Sent by SecurityNotices through the SmsSender. Plain words with the
      * brand first; no code, PIN, ticket, phone number or device name (a device name is typed by whoever signs in, so
      * it never goes into a text message to the owner).
@@ -52,6 +55,12 @@ final class NotificationTemplateSeeder extends Seeder
         'security.new_sign_in' => [
             'দরদী: একটি নতুন ডিভাইসে আপনার অ্যাকাউন্টে সাইন ইন হয়েছে। আপনি না হলে অ্যাপের ডিভাইস তালিকা থেকে সেটি সাইন আউট করুন।',
             'Dorodi: your account was signed in on a new device. If this was not you, sign it out from the device list in the app.',
+        ],
+        // spec/03 6.4, decision 38 "notices to both numbers": the NEW number of a finished phone move (the old one gets
+        // `security.phone_change_not_me` with the freeze link). No link, no number.
+        'security.phone_changed' => [
+            'দরদী: আপনার অ্যাকাউন্ট এখন এই নম্বর ব্যবহার করছে। অন্য সব ডিভাইস সাইন আউট করা হয়েছে। আপনি না করলে সাপোর্টে যোগাযোগ করুন।',
+            'Dorodi: your account now uses this number. Every other device was signed out. If this was not you, contact support.',
         ],
     ];
 

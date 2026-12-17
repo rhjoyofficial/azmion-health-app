@@ -20,7 +20,8 @@ use Symfony\Component\HttpFoundation\Response;
  *
  * Over the API it renders as problem+json with its extensions (`retry_after_seconds`, `tries_left`, `errors`) and
  * headers (`Retry-After`). On an Inertia page it goes back (303) with `{code, minutes, triesLeft}` in the session flash
- * `auth_problem`, the `problem` page prop of types/auth-pages.d.ts (the same flash the PIN refusals use).
+ * `auth_problem`, the `problem` page prop of types/auth-pages.d.ts (the same flash the PIN refusals use); a refusal
+ * that names form fields (codesInvalid) also puts its message under them (Inertia `errors`).
  */
 // An expected refusal answered to the caller (and counted in auth_events where it matters), never an error report.
 final class CodeProblem extends RuntimeException implements ShouldntReport
@@ -31,6 +32,7 @@ final class CodeProblem extends RuntimeException implements ShouldntReport
     /**
      * @param  array<string, mixed>  $extensions  extra problem members
      * @param  array<string, string>  $headers  response headers
+     * @param  array<string, string>  $pageErrors  field => message, put under the fields of an Inertia page
      */
     public function __construct(
         public readonly int $status,
@@ -39,6 +41,7 @@ final class CodeProblem extends RuntimeException implements ShouldntReport
         public readonly array $extensions = [],
         public readonly array $headers = [],
         public readonly ?int $minutes = null,
+        public readonly array $pageErrors = [],
     ) {
         parent::__construct($problemCode);
     }
@@ -68,6 +71,28 @@ final class CodeProblem extends RuntimeException implements ShouldntReport
     public static function codeInvalid(?int $triesLeft): self
     {
         return new self(422, 'code_invalid', 'code', $triesLeft === null ? [] : ['tries_left' => $triesLeft]);
+    }
+
+    /**
+     * One or both codes of a two-code step are wrong (the phone move, B-N10): each wrong field is named, and the
+     * tries left are the fewest left on any of them (only where the caller may see them, R3).
+     *
+     * @param  array<string, int|null>  $wrong  field => tries left on that field's own code
+     */
+    public static function codesInvalid(array $wrong): self
+    {
+        $message = self::message('code_invalid', null);
+        $left = array_filter($wrong, is_int(...));
+
+        return new self(422, 'code_invalid', array_key_first($wrong),
+            ['errors' => array_map(static fn (): array => [$message], $wrong)] + ($left === [] ? [] : ['tries_left' => min($left)]),
+            pageErrors: array_map(static fn (): string => $message, $wrong));
+    }
+
+    /** A code of the phone move can no longer pass (expired, replaced or out of tries): the move is closed, start again. */
+    public static function phoneChangeExpired(): self
+    {
+        return new self(422, 'phone_change_expired');
     }
 
     public static function ticketInvalid(): self
@@ -101,9 +126,11 @@ final class CodeProblem extends RuntimeException implements ShouldntReport
     {
         $triesLeft = $this->extensions['tries_left'] ?? null;
 
-        return redirect()->back(303)
+        $back = redirect()->back(303)
             ->with(self::FLASH, ['code' => $this->problemCode, 'minutes' => $this->minutes, 'triesLeft' => is_int($triesLeft) ? $triesLeft : null])
             ->withHeaders($this->headers);
+
+        return $this->pageErrors === [] ? $back : $back->withErrors($this->pageErrors);
     }
 
     private static function message(string $code, ?int $minutes): string

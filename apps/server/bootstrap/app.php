@@ -1,8 +1,11 @@
 <?php
 
+use App\Core\Http\ApiProblems;
 use App\Core\Http\Middleware\MarkHttpRequest;
+use App\Core\Http\TrustedHosts;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\SetApiLocale;
 use App\Http\Middleware\SetLocale;
 use App\Modules\Foundation\Http\Middleware\SetActiveRole;
 use Illuminate\Foundation\Application;
@@ -35,6 +38,17 @@ return Application::configure(basePath: dirname(__DIR__))
         // fail closed), read by the framework's TrustProxies at each request. Only For, Proto and Host are believed.
         $middleware->trustProxies(headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PROTO | Request::HEADER_X_FORWARDED_HOST);
 
+        // B-N2H: outside a developer PC and the tests the server answers only for the host of APP_URL and the hosts of
+        // TRUSTED_HOSTS, each as an exact name (no subdomains). Any other Host header is refused (400) wherever the
+        // address of the call is read, so no redirect, page address or link is built from a name the caller chose.
+        // Read at each request (a closure), so the config cache and the tests see the current values.
+        $middleware->trustHosts(at: fn (): array => TrustedHosts::patterns(), subdomains: false);
+
+        // Decision 42 (N6): an /api/v1 answer speaks the language of Accept-Language. Global, ahead of the framework's own
+        // middleware, so a 404 outside every route, a 413 or a 503 does too. It stays above the R23 line: a later
+        // prepend() runs earlier, so the mark below is still the first thing every request meets.
+        $middleware->prepend(SetApiLocale::class);
+
         // R23: marks every HTTP request, so SettingsService::asSystem() (console only) is refused inside one.
         $middleware->prepend(MarkHttpRequest::class);
 
@@ -51,4 +65,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        // spec/05 1.4 (N7): every framework error under /api/v1 answers problem+json; web pages keep their own answers.
+        $exceptions->render(fn (Throwable $e, Request $request) => ApiProblems::render($e, $request));
     })->create();

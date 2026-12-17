@@ -13,6 +13,7 @@ use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\CodeCheck;
 use App\Modules\Foundation\Support\CodeProblem;
 use App\Modules\Foundation\Support\CodePurpose;
+use App\Modules\Foundation\Support\CodeSetCheck;
 use App\Modules\Foundation\Support\OtpHasher;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -77,6 +78,142 @@ final class VerifyCode
         $triesLeft = $attempts === null || ! $surface->isPatientSide() ? null : max(0, $max - $attempts);
 
         return CodeCheck::failed($e164, $phoneHash, $triesLeft);
+    }
+
+    /**
+     * Several codes of ONE step, checked together (decision 38, verifier round 2 N10: the two codes of a phone move).
+     * All of them are spent in one transaction only when every one is right; otherwise none is spent, and each WRONG
+     * one is counted on its own row (the same statement as handle(), committed, R5). A right code beside a wrong one
+     * stays good for the next try: a typo in one box never burns the other code.
+     *
+     * @param  array<string, array{phone: string, purpose: string, code: string}>  $asked  field name => what was typed
+     *
+     * @throws CodeProblem for a bad number or purpose (nothing is written then)
+     */
+    public function handleTogether(Surface $surface, array $asked): CodeSetCheck
+    {
+        $max = $this->settings->int('otp.max_attempts');
+        $now = $this->clock->now();
+        $live = [];
+        $right = [];
+        foreach ($asked as $field => $one) {
+            $e164 = BdPhone::tryParse($one['phone']) ?? throw CodeProblem::phoneInvalid();
+            $purpose = CodePurpose::forRequest($one['purpose'], $surface) ?? throw CodeProblem::purposeNotAllowed();
+            $row = $this->newestLive(BlindIndex::of(BlindIndex::PHONE, $e164), $surface->audience(), $purpose, $now);
+            $live[$field] = $row['id'] ?? null;
+            $right[$field] = $row !== null && preg_match('/^\d{6}$/', $one['code']) === 1
+                && $this->hasher->check($row['id'], $one['code'], $row['code_hash']);
+        }
+
+        if ($asked !== [] && ! in_array(false, $right, true)) {
+            /** @var list<string> $ids */
+            $ids = array_values(array_filter($live));
+
+            return $this->consumeAll($ids, $now, $max) ? new CodeSetCheck(true) : new CodeSetCheck(false, dead: array_keys($asked));
+        }
+
+        // The wrong tries are counted in id order, like consumeAll() locks: inside a caller's transaction the row locks
+        // stay until its commit, and one order for the code rows means two requests cannot deadlock on them.
+        $toCount = [];
+        foreach ($live as $field => $id) {
+            if ($id !== null && ! $right[$field]) {
+                $toCount[$field] = $id;
+            }
+        }
+        asort($toCount);
+        $attempts = [];
+        foreach ($toCount as $field => $id) {
+            [$sql, $bindings] = self::countWrongStatement($id, $now, $max);
+            $counted = DB::transaction(fn (): array => DB::select($sql, $bindings));
+            $attempts[$field] = $counted === [] ? null : (int) ((array) $counted[0])['attempts'];
+        }
+
+        // The answer keeps the order the fields were asked in.
+        $wrong = [];
+        $dead = [];
+        foreach ($asked as $field => $one) {
+            if ($live[$field] === null) {
+                $dead[] = $field;
+
+                continue;
+            }
+            if ($right[$field]) {
+                continue;
+            }
+            $count = $attempts[$field];
+            if ($count === null || $count >= $max) {
+                $dead[] = $field;
+
+                continue;
+            }
+            $wrong[$field] = $surface->isPatientSide() ? $max - $count : null;
+        }
+
+        return new CodeSetCheck(false, $wrong, $dead);
+    }
+
+    /**
+     * Were these the codes a FINISHED step was passed with? For the second arrival of a step that already finished
+     * (the same phone-move confirm sent twice, verifier round 3 R3-M1): for each field the newest code of that phone
+     * and purpose must be one that was spent by its right code (not voided by wrong tries), and what was typed must
+     * match it (constant time). Reads only: nothing is counted and nothing is spent, so it can never pass a step; the
+     * caller uses it only to give a finished step the answer it already gave.
+     *
+     * @param  array<string, array{phone_hash: string, purpose: string, code: string}>  $asked  field name => the raw
+     *                                                                                          32-byte blind index of the phone, the purpose, what was typed
+     */
+    public function sameAsSpent(Surface $surface, array $asked): bool
+    {
+        $max = $this->settings->int('otp.max_attempts');
+        foreach ($asked as $one) {
+            $purpose = CodePurpose::forRequest($one['purpose'], $surface);
+            if ($purpose === null || preg_match('/^\d{6}$/', $one['code']) !== 1) {
+                return false;
+            }
+            $family = $purpose->storedValues();
+            $marks = implode(', ', array_fill(0, count($family), '?'));
+            $row = DB::selectOne("SELECT id, code_hash, attempts, consumed_at IS NOT NULL AS spent FROM otp_codes
+                WHERE phone_hash = ? AND audience = ? AND purpose IN ({$marks})
+                ORDER BY created_at DESC, id DESC
+                LIMIT 1", [Bytea::literal($one['phone_hash']), $surface->audience(), ...$family]);
+            if (! is_object($row)) {
+                return false;
+            }
+            $row = (array) $row;
+            if ($row['spent'] !== true || (int) $row['attempts'] >= $max || ! $this->hasher->check((string) $row['id'], $one['code'], (string) $row['code_hash'])) {
+                return false;
+            }
+        }
+
+        return $asked !== [];
+    }
+
+    /**
+     * Spend every code or none: the rows are locked first (in id order, so two requests cannot deadlock), and the
+     * codes are spent only when all of them are still open.
+     *
+     * @param  list<string>  $ids
+     */
+    private function consumeAll(array $ids, CarbonImmutable $now, int $max): bool
+    {
+        sort($ids);
+        $marks = implode(', ', array_fill(0, count($ids), '?'));
+        $at = $now->format('Y-m-d H:i:s.uP');
+
+        return DB::transaction(function () use ($ids, $marks, $at, $now, $max): bool {
+            $open = DB::select("SELECT id FROM otp_codes
+                WHERE id IN ({$marks}) AND consumed_at IS NULL AND expires_at > ? AND attempts < ?
+                ORDER BY id FOR UPDATE", [...$ids, $at, $max]);
+            if (count($open) !== count($ids)) {
+                return false;
+            }
+            foreach ($ids as $id) {
+                [$sql, $bindings] = self::consumeStatement($id, $now, $max);
+                DB::select($sql, $bindings);
+            }
+
+            return true;
+        });
     }
 
     /**

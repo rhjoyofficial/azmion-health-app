@@ -48,7 +48,8 @@ return [
     */
 
     // On by default (plan-WP-07 R20): the session holds sign-in step state; encrypted at rest in the sessions table.
-    'encrypt' => env('SESSION_ENCRYPT', true),
+    // Only a real `false` turns it off: an empty or unreadable value keeps it on (the same rule as `secure` below).
+    'encrypt' => is_bool($encrypt = env('SESSION_ENCRYPT')) ? $encrypt : true,
 
     /*
     |--------------------------------------------------------------------------

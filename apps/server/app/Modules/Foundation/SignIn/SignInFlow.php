@@ -95,7 +95,29 @@ final class SignInFlow
     /** Step 1: ask for a code; the same answer whatever the phone (RequestCode, decision 7). @throws CodeProblem */
     public function requestCode(Surface $surface, string $phone, string $locale, string $purpose = ''): CodeRequested
     {
-        return $this->requestCode->handle($phone, $purpose === CodePurpose::PinReset->value ? $purpose : self::signInPurpose($surface), $surface, $locale);
+        return $this->requestCode->handle($phone, self::requestPurpose($surface, $purpose), $surface, $locale);
+    }
+
+    /**
+     * The purpose a guest's code request stands for (decision 6, RT-50). No purpose is a sign-in. A sign-in under any of
+     * its names (`sign_in`, `sign_up`, `new_device`, and `staff_sign_in` where the surface takes it) is a sign-in code of
+     * the surface; `pin_reset` only on the patient side (R1). Everything else is refused with 422 before anything is
+     * written: the server-only purposes, an unknown word, and the phone move codes (asked only by the signed-in phone
+     * move, which calls RequestCode with its user).
+     *
+     * @throws CodeProblem purpose_not_allowed
+     */
+    private static function requestPurpose(Surface $surface, string $purpose): string
+    {
+        if ($purpose === '') {
+            return self::signInPurpose($surface);
+        }
+
+        return match (CodePurpose::forRequest($purpose, $surface)) {
+            CodePurpose::SignIn, CodePurpose::StaffSignIn, CodePurpose::NewDevice => self::signInPurpose($surface),
+            CodePurpose::PinReset => $surface->isPatientSide() ? CodePurpose::PinReset->value : throw CodeProblem::purposeNotAllowed(),
+            default => throw CodeProblem::purposeNotAllowed(),
+        };
     }
 
     /**

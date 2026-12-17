@@ -33,8 +33,25 @@ final class ConsumeTicket
         if ($row->getAttribute('consumed_at') !== null) {
             throw CodeProblem::ticketUsed();
         }
-        $expires = $row->getAttribute('expires_at');
-        if (! $expires instanceof CarbonInterface || ! $expires->greaterThan($this->clock->now())) {
+        if (! $this->unexpired($row)) {
+            throw CodeProblem::ticketInvalid();
+        }
+
+        return $row;
+    }
+
+    /**
+     * The ticket under its row lock, for a step that may arrive twice (ConfirmPhoneChange, verifier round 3 R3-M1): a
+     * live ticket, or a SPENT one, which the caller judges under the lock (`consumed_at` tells them apart; nothing is
+     * refused as `ticket_used` here). Unknown, mismatched, or expired without having been spent: 422 `ticket_invalid`,
+     * as find(). Call it inside a transaction, at the ticket's place in the caller's lock order.
+     *
+     * @throws CodeProblem
+     */
+    public function lockForStep(string $ticket, TicketKind $kind, Surface $surface, ?string $phoneHash = null, ?string $userId = null): AuthTicket
+    {
+        $row = $this->lookup($ticket, $kind, $surface, $phoneHash, $userId, lock: true);
+        if ($row->getAttribute('consumed_at') === null && ! $this->unexpired($row)) {
             throw CodeProblem::ticketInvalid();
         }
 
@@ -58,6 +75,18 @@ final class ConsumeTicket
         return $row;
     }
 
+    /**
+     * Spend every open ticket of this kind an account holds (B-N9: the owner's freeze link ends a phone move still
+     * open). Returns how many were open.
+     */
+    public function voidAll(string $userId, TicketKind $kind): int
+    {
+        $at = $this->clock->now()->format('Y-m-d H:i:s.uP');
+
+        return DB::update('UPDATE auth_tickets SET consumed_at = ?, updated_at = ? WHERE user_id = ? AND kind = ? AND consumed_at IS NULL',
+            [$at, $at, $userId, $kind->value]);
+    }
+
     /** @return array{0: string, 1: list<string>} */
     public static function consumeStatement(string $ticketId, CarbonImmutable $now): array
     {
@@ -68,14 +97,22 @@ final class ConsumeTicket
             RETURNING id', [$at, $at, $ticketId, $at]];
     }
 
-    private function lookup(string $ticket, TicketKind $kind, Surface $surface, ?string $phoneHash, ?string $userId): AuthTicket
+    private function unexpired(AuthTicket $row): bool
+    {
+        $expires = $row->getAttribute('expires_at');
+
+        return $expires instanceof CarbonInterface && $expires->greaterThan($this->clock->now());
+    }
+
+    private function lookup(string $ticket, TicketKind $kind, Surface $surface, ?string $phoneHash, ?string $userId, bool $lock = false): AuthTicket
     {
         // A real ticket is 43 base64url characters; anything else is refused without a query.
         if (preg_match('/^[A-Za-z0-9_-]{43}$/', $ticket) !== 1) {
             throw CodeProblem::ticketInvalid();
         }
 
-        $row = AuthTicket::query()->where('ticket_hash', Bytea::literal(hash('sha256', $ticket, true)))->first();
+        $query = AuthTicket::query()->where('ticket_hash', Bytea::literal(hash('sha256', $ticket, true)));
+        $row = ($lock ? $query->lockForUpdate() : $query)->first();
 
         $stored = $row?->getAttribute('phone_hash');
         $bound = $row instanceof AuthTicket

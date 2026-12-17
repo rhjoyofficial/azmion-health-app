@@ -11,8 +11,10 @@ use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\DeviceSessionRevoker;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\SecurityNotices;
+use App\Modules\Foundation\Support\TicketKind;
 use App\Modules\Foundation\Support\TwoStepRoles;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 
 /**
  * Account lock by staff (plan-WP-07 decision 30, R16), and the owner's freeze link (decision 38, R12):
@@ -31,6 +33,7 @@ final class LockAccount
         private readonly ActiveAdmins $admins,
         private readonly DeviceSessionRevoker $revoker,
         private readonly AuditLogger $audit,
+        private readonly ConsumeTicket $tickets,
     ) {}
 
     /** @throws AuthProblem not_found, cannot_lock_self, last_admin */
@@ -67,14 +70,36 @@ final class LockAccount
     /**
      * The owner's "this was not me" link after a phone move (decision 38, R12): the account is frozen the same way,
      * and the audit row stands as the ops task until WP-15's support queue exists.
+     *
+     * Owner decision of 17 Dec 2026 (B-N9): the link ALWAYS freezes, also the only active admin. The `last_admin`
+     * rule above is for staff locking staff; here the owner says the account is in the wrong hands, and an open
+     * stolen admin account is worse than no admin for a while. In every case: the account is locked, every session
+     * and token ended, any phone-move ticket still open spent, the admins that are left told
+     * (`security.account_frozen_by_link`). When no active admin is left the audit row `account.last_admin_frozen`
+     * and a CRITICAL log line are written: a server operator brings an admin back (runbook, WP-25).
      */
     public function byOwnerLink(string $userId): void
     {
         $target = User::query()->findOrFail($userId);
         DB::transaction(function () use ($target): void {
+            // As in handle(): the row locks of every admin first, so the count below is true under a race.
+            $admin = in_array('ADM', $this->roles->activeCodes($target->id), true);
+            if ($admin) {
+                $this->admins->lockAll();
+            }
             $this->lock->lockUser($target->id);
             $this->lockNow($target, 'Frozen by the owner from the phone change link', null, 'account.frozen_by_link');
+            $this->tickets->voidAll($target->id, TicketKind::PhoneChange);
             $this->audit->audit('support.task_queued', $target, after: ['task' => 'phone_change_not_me']);
+            SecurityNotices::sendToAdminsAfterCommit('security.account_frozen_by_link');
+
+            if ($admin && $this->admins->othersThan($target->id) === 0) {
+                // Its own action, because audit values are stored hashed: the action and the reason are what a reader sees.
+                $this->audit->audit('account.last_admin_frozen', $target, reason: 'No active admin is left. A server operator must bring an admin back (runbook: locked last admin).');
+                $id = $target->id;
+                DB::afterCommit(static fn () => Log::critical('The last active admin account was frozen by its owner link: no admin can sign in. '
+                    .'A server operator must bring an admin back (runbook: locked last admin).', ['user_id' => $id]));
+            }
         }, 2);
     }
 
