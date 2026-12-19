@@ -86,13 +86,22 @@ final class ObjectPath
         return new self(Bucket::PublicMedia, 'cms/'.self::id($entryId).'/{fileId}');
     }
 
-    /** brand/{fileId}: logo (FR-ADM-09). */
+    /**
+     * cms/images/{fileId}: a website picture uploaded before any entry names it (plan-WP-09 decision 44). Only a key of
+     * exactly this shape is a CMS original (`Admin\Actions\LiveCmsImage`); WP-10's copies live under another prefix.
+     */
+    public static function cmsImage(): self
+    {
+        return new self(Bucket::PublicMedia, 'cms/images/{fileId}');
+    }
+
     /** Source upload of a health video (CR-11); the two HLS renditions are written by the transcoder WP. */
     public static function healthVideoSource(string $videoId): self
     {
         return new self(Bucket::HealthVideos, 'videos/'.self::id($videoId).'/source/{fileId}');
     }
 
+    /** brand/{fileId}: logo (FR-ADM-09). */
     public static function brand(): self
     {
         return new self(Bucket::PublicMedia, 'brand/{fileId}');

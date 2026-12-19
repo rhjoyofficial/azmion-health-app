@@ -34,6 +34,8 @@ use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\Sms\SmsSender;
 use App\Core\Notify\Sms\UnavailableSmsSender;
+use App\Core\RuleSets\Contracts\NamedClinicians;
+use App\Core\RuleSets\Defaults\NoNamedClinicians;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Sample\SampleMode;
 use App\Core\Sample\SampleResetCommand;
@@ -82,6 +84,11 @@ final class CoreServiceProvider extends ServiceProvider
         // Modules add their spec/08 section 4 checks with $this->app->tag([...], SettingsService::CROSS_CHECKS).
         $this->app->scoped(SettingsService::class);
         $this->app->scoped(RuleSetService::class);
+        // plan-WP-09: modules add scope-picker readers with $this->app->tag([...], Settings\Contracts\ScopeTargets::TAG)
+        // (read through Settings\ScopeTargetDirectory; none = no targets) and entry handlers with
+        // $this->app->tag([...], RuleSetService::ENTRY_HANDLERS) (none for a kind = 404). Nobody is a named medical lead
+        // until Foundation binds its reader (decision 15, fail closed).
+        $this->app->singletonIf(NamedClinicians::class, NoNamedClinicians::class);
         // spec/08 section 4 checks (by number) and the value-format rules of single rows (plan-WP-05 decision 18).
         // Run in this order on save; the first problem refuses it. A format check comes before a check that reads
         // the same value (BrandColourTokenFormat before BrandColoursPassContrast).

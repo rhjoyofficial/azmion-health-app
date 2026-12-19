@@ -5,14 +5,20 @@ declare(strict_types=1);
 namespace App\Core\RuleSets;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Http\Middleware\MarkHttpRequest;
+use App\Core\Ids\SystemActor;
+use App\Core\RuleSets\Contracts\RuleEntries;
 use App\Core\RuleSets\Models\RuleSet;
 use App\Core\Settings\SettingsService;
 use App\Core\Settings\VersionedCache;
 use App\Core\Time\Clock;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
+use Illuminate\Contracts\Container\Container;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * Versioned rule data (spec/08 section 3, FR-ADM-03). Readers ask for the active version and store its id on the
@@ -23,17 +29,30 @@ use LogicException;
  * Life of a version: createDraft > submit > publish (or sendBack). Outside sample mode the publisher must differ
  * from the author (lead RT-14), checked here and again by the database. Each step runs as the signed-in user and
  * is audited; authorisation (who may edit or publish, step-up) is the caller's job. The entries of each kind
- * (medicine_rules, danger_signs, ...) belong to their modules, which also copy entries into a new draft.
+ * (medicine_rules, danger_signs, ...) belong to their modules, which also copy entries into a new draft; each
+ * module registers its `Contracts\RuleEntries` handler with the tag ENTRY_HANDLERS and callers reach it through
+ * entries() (plan-WP-09 decision 19).
+ *
+ * sample:seed publishes through asSystem() (plan-WP-09 decision 14): a console process only, never while an HTTP
+ * request is served. The copy records the user on the guard as today (the sample ADM), or the system actor when
+ * nobody is on the guard.
  */
 final class RuleSetService
 {
+    /** The container tag of the per-kind entry handlers (`Contracts\RuleEntries`). */
+    public const string ENTRY_HANDLERS = 'core.rule_sets.entry_handlers';
+
     private readonly VersionedCache $cache;
+
+    /** Set on the copy asSystem() returns. */
+    private bool $asSystem = false;
 
     public function __construct(
         private readonly Clock $clock,
         private readonly AuditLogger $audit,
         private readonly SettingsService $settings,
         CacheFactory $cache,
+        private readonly Container $app,
     ) {
         $seconds = config('core.settings.cache_seconds', 300);
         $this->cache = new VersionedCache($cache, 'core:rule_sets', is_int($seconds) ? $seconds : 300);
@@ -58,6 +77,31 @@ final class RuleSetService
     public function pin(RuleSetKind $kind): string
     {
         return $this->active($kind)->id;
+    }
+
+    /** A copy for console work (sample:seed): see the class note. */
+    public function asSystem(): self
+    {
+        $copy = clone $this;
+        $copy->asSystem = true;
+
+        return $copy;
+    }
+
+    /**
+     * The entry handler of $kind, the one registered last (a test may put a fake over a module's handler). No
+     * handler for the kind answers 404: a kind nobody registered is a page that does not exist (fail closed).
+     */
+    public function entries(RuleSetKind $kind): RuleEntries
+    {
+        $found = null;
+        foreach ($this->app->tagged(self::ENTRY_HANDLERS) as $handler) {
+            if ($handler instanceof RuleEntries && $handler->kind() === $kind) {
+                $found = $handler;
+            }
+        }
+
+        return $found ?? throw new NotFoundHttpException("No entry handler is registered for {$kind->value}.");
     }
 
     /** A new draft version, empty or (with $copyOf) marked as a copy of an earlier version of the same kind. */
@@ -193,6 +237,14 @@ final class RuleSetService
     private function actorId(): string
     {
         $id = Auth::id();
+        if ($this->asSystem) {
+            $request = $this->app->bound('request') ? $this->app->make('request') : null;
+            if (! $this->app->runningInConsole() || ($request instanceof Request && MarkHttpRequest::isMarked($request))) {
+                throw new LogicException('Rule data is changed as the system only from the console (sample:seed), never during an HTTP request.');
+            }
+
+            return is_string($id) ? $id : SystemActor::ID;
+        }
 
         return is_string($id) ? $id : throw new LogicException('Rule data is changed by a signed-in user only.');
     }

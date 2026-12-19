@@ -71,7 +71,8 @@ final class RuleDataSample extends SamplePart
             return; // R8: the same sample content is already active
         }
 
-        $service = app(RuleSetService::class);
+        // Console work: the system path (plan-WP-09 decision 14); the sample ADM on the guard stays the recorded actor.
+        $service = app(RuleSetService::class)->asSystem();
         $set = $service->createDraft($kind, 'Sample '.str_replace('_', ' ', $kind->value), $fingerprint);
         $tally->add('rule_sets', 1);
         foreach ($entries['rows'] as $row) {
