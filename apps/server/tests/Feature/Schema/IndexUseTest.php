@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Doctors\Models\Doctor;
 use Illuminate\Support\Facades\DB;
 
 /*
@@ -25,6 +26,10 @@ function indexUsePlan(string $sql, array $bindings = []): string
         DB::statement('ANALYZE '.$table);
     }
     DB::statement('SET LOCAL enable_seqscan = off');
+    // A plan that needs a Sort loses to one that reads an index in order: PostgreSQL 18 counts disabled nodes before
+    // cost. Without this, a table whose pages outlive its rows (after a race test) made an index that only filters,
+    // plus a Sort, a hair cheaper than the index built for the query's ORDER BY (slots, 17 Dec 2026).
+    DB::statement('SET LOCAL enable_sort = off');
 
     return collect(DB::select('EXPLAIN '.$sql, $bindings))->map(fn (object $row): string => $row->{'QUERY PLAN'})->implode("\n");
 }
@@ -345,3 +350,24 @@ it('serves each hot query with its own index', function (string $sql, array $bin
         "SELECT * FROM health_video_reports WHERE status = 'open' ORDER BY created_at LIMIT 50", [], 'health_video_reports_status_created_index',
     ],
 ]);
+
+it('still shows the slot index when the table holds pages and no rows', function (): void {
+    // What a race test leaves behind in a worker's database: rows written and deleted, so the table and its indexes
+    // keep their pages. On such a table the overlap guard (a GiST index; it needs a Sort for the ORDER BY) cost a
+    // hair less than slots_open_index, and the plan changed with the order of the tests (CI on 17 Dec 2026).
+    $doctor = Doctor::factory()->create();
+    DB::statement(
+        "INSERT INTO slots (doctor_id, starts_at, ends_at, modes, status)
+         SELECT ?, now() + make_interval(hours => g), now() + make_interval(hours => g, mins => 15), ARRAY['video'], 'open'
+         FROM generate_series(1, 3000) g",
+        [$doctor->id],
+    );
+    DB::statement('DELETE FROM slots');
+
+    $plan = indexUsePlan(
+        "SELECT * FROM slots WHERE doctor_id = ? AND status = 'open' AND starts_at > now() ORDER BY starts_at LIMIT 1",
+        [INDEX_USE_ID],
+    );
+
+    expect($plan)->toContain('slots_open_index');
+});
