@@ -43,7 +43,7 @@ final class UserFactory extends Factory
     public function withPhone(?string $phone = null): static
     {
         return $this->state(function (array $attributes) use ($phone): array {
-            $phone ??= '+8801'.fake()->unique()->numerify('#########');
+            $phone ??= '+8801'.fake()->unique()->numerify((string) fake()->numberBetween(3, 9).'########');
 
             return ['phone_enc' => $phone, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $phone)];
         });
