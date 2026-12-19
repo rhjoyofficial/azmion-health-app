@@ -36,6 +36,8 @@ const SPEC_COLUMN_DEPARTURES = [
     // plan-WP-09: no health data for a content editor, enforced by the database (decision 30); the system role a custom
     // role goes back to, for its permission ceiling (decision 55).
     'roles' => ['code' => 'D3', 'account_kind' => 'D3', 'no_health_data' => 'WP-09 30', 'based_on_role_id' => 'WP-09 55'],
+    // plan-WP-09: publish at a time (decision 41).
+    'cms_entries' => ['scheduled_version_id' => 'WP-09 41', 'scheduled_for' => 'WP-09 41'],
     // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.
     'refunds' => ['cause_ref' => 'WP-04 R7'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.
