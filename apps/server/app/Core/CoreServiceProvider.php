@@ -22,6 +22,7 @@ use App\Core\Auth\Defaults\NoConsultAccess;
 use App\Core\Auth\Defaults\NoEmergencyAccess;
 use App\Core\Auth\Defaults\NoPermissions;
 use App\Core\Auth\Defaults\NoShares;
+use App\Core\Database\NestedConcurrencyErrorDetector;
 use App\Core\Database\PartitionsCommand;
 use App\Core\Files\FileStore;
 use App\Core\Notify\ChannelRegistry;
@@ -58,6 +59,7 @@ use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
+use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -69,6 +71,10 @@ final class CoreServiceProvider extends ServiceProvider
     {
         // Time
         $this->app->singleton(Clock::class, SystemClock::class);
+
+        // Database: DB::transaction($work, $attempts) also runs again a serialization failure (40001) raised inside a
+        // nested transaction (WP-07 round 4); the framework's own detector loses its SQLSTATE there.
+        $this->app->singleton(ConcurrencyErrorDetector::class, NestedConcurrencyErrorDetector::class);
 
         // Audit + access log: one context per request or job (scoped, so a queue worker never reuses the last job's).
         $this->app->scoped(AuditContext::class);
