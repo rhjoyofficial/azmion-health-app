@@ -259,7 +259,7 @@ it('Approval: two admins approve the same request at once: one wins, the change 
     $approval = staffApprovalRaceAsk($requester, $target, '01922000001');
 
     $results = staffApprovalRaceParallel(2, $isolation, function (int $child) use ($approval, $b, $c): void {
-        app(DecideStaffApproval::class)->approve(staffApprovalRaceUser($child === 0 ? $b->id : $c->id), StaffApproval::query()->findOrFail($approval->id));
+        app(DecideStaffApproval::class)->approve(staffApprovalRaceUser($child === 0 ? $b->id : $c->id), StaffApproval::query()->findOrFail($approval->id), '01922000001');
     });
 
     $status = staffApprovalRaceValue($this->pdo, 'SELECT status FROM staff_approvals WHERE id = ?', [$approval->id]);
@@ -276,7 +276,7 @@ it('Approval: an approve against the requester\'s cancel: exactly one lands, and
     $results = staffApprovalRaceParallel(2, $isolation, function (int $child) use ($approval, $requester, $b): void {
         $row = StaffApproval::query()->findOrFail($approval->id);
         if ($child === 0) {
-            app(DecideStaffApproval::class)->approve(staffApprovalRaceUser($b->id), $row);
+            app(DecideStaffApproval::class)->approve(staffApprovalRaceUser($b->id), $row, '01922000002');
         } else {
             app(DecideStaffApproval::class)->cancel(staffApprovalRaceUser($requester->id), $row);
         }
@@ -298,7 +298,7 @@ it('Approval: an approve against another account taking the same number: never t
 
     $results = staffApprovalRaceParallel(2, $isolation, function (int $child) use ($approval, $requester, $ops, $b): void {
         if ($child === 0) {
-            app(DecideStaffApproval::class)->approve(staffApprovalRaceUser($b->id), StaffApproval::query()->findOrFail($approval->id));
+            app(DecideStaffApproval::class)->approve(staffApprovalRaceUser($b->id), StaffApproval::query()->findOrFail($approval->id), '01922000003');
         } else {
             app(ChangeStaffPhone::class)->handle(staffApprovalRaceUser($requester->id), staffApprovalRaceUser($ops->id), '01922000003', 'New SIM');
         }
