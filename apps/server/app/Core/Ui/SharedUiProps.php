@@ -27,9 +27,7 @@ final class SharedUiProps
     public static function share(Request $request): array
     {
         return [
-            // The starter shell (app.tsx's fallback layout, welcome) reads `name` and `sidebarOpen` until WP-09 retires it (R2).
-            'name' => fn (): string => BrandTheme::for($request)->name(UiPreferences::for($request)->locale()),
-            'sidebarOpen' => fn (): bool => UiPreferences::for($request)->sidebar() === 'expanded',
+            // `name` and `sidebarOpen` left with the starter shell (plan-WP-09 decision 47): the brand prop names the brand.
             'brand' => fn (): array => BrandTheme::for($request)->toProp(UiPreferences::for($request)->locale()),
             'prefs' => fn (): array => UiPreferences::for($request)->toArray(),
             'auth' => fn (): array => [
