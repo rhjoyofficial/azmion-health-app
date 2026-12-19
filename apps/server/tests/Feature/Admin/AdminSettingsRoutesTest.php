@@ -118,7 +118,8 @@ it('shows the editor: definition, global, overrides with their names, scheduled 
 
     $props = adminSettingsPage($this, '/admin/settings/'.ADMIN_SETTINGS_FEE, 'admin/settings/show');
 
-    expect(array_keys($props))->toEqualCanonicalizing(ADMIN_SETTINGS_SHOW)
+    // The shared props of every page (SharedPropsTest pins that set) are left out, as AuthPagesWiringTest does.
+    expect(array_keys(array_diff_key($props, array_flip(['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices']))))->toEqualCanonicalizing(ADMIN_SETTINGS_SHOW)
         ->and(array_keys($props['definition']))->toEqualCanonicalizing(ADMIN_SETTINGS_DEFINITION)
         ->and($props['definition']['scopes'])->toBe(['global', 'speciality', 'doctor'])
         ->and($props['definition']['default'])->toBe(2000)
