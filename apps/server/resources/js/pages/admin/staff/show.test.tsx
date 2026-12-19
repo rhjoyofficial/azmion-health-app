@@ -52,7 +52,7 @@ const props: StaffShowPageProps = {
     secondStep: { method: 'pin', enrolled: true, enrolUntil: null },
     isSelf: false,
     needsApprover: false,
-    approverOptions: [],
+    approvals: [],
     write: { stepUp: true },
     actions: {
         updateProfile: '/admin/staff/u1',
@@ -65,6 +65,7 @@ const props: StaffShowPageProps = {
         reopenInvite: null,
         history: '/admin/staff/u1/history',
         back: '/admin/staff',
+        approvals: '/admin/staff-approvals',
     },
 };
 
@@ -301,28 +302,15 @@ describe('staff detail', () => {
         );
     });
 
-    it('resets the second step with a second admin when the target holds ADM', async () => {
+    it('asks a second admin for the reset when the target holds ADM, with no approver id (FIX-1)', async () => {
         const user = userEvent.setup();
-        renderKit(
-            <StaffShow
-                {...props}
-                needsApprover
-                approverOptions={[
-                    { userId: 'u9', displayName: 'Shahana Begum' },
-                ]}
-            />,
-        );
+        renderKit(<StaffShow {...props} needsApprover />);
 
         await user.click(
             screen.getByRole('button', { name: 'Reset second step' }),
         );
         const dialog = screen.getByRole('alertdialog');
-        await user.selectOptions(
-            within(dialog).getByRole('combobox', {
-                name: 'Second admin who approves',
-            }),
-            'u9',
-        );
+        expect(within(dialog).queryByRole('combobox')).toBeNull();
         await user.type(
             within(dialog).getByRole('textbox', {
                 name: /^Reason for the change/,
@@ -335,7 +323,7 @@ describe('staff detail', () => {
 
         expect(post).toHaveBeenCalledWith(
             '/admin/staff/u1/reset-second-step',
-            { reason: 'Lost phone', approverId: 'u9' },
+            { reason: 'Lost phone' },
             expect.any(Object),
         );
     });
