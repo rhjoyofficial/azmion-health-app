@@ -550,6 +550,25 @@ Test counts, before (the gate on a283487) and after: PHP 4358 to 4391 (the 33 ne
 - R4-L1: BY DESIGN (reason above). R4-L2: FIXED `95a847a`. R4-L3: FIXED `6619b61`. R4-L4: FIXED `0f1e874`. R4-L5: FIXED `46a9524`. R4-L6: FIXED, test `ef74408`. R4-L7: FIXED, test `f66d056`.
 - The order flake of `TrustedProxiesTest` that hit the WP-09 merge gate: `3d35b4d` (cherry-pick of `d8a1075`).
 
+## Verifier round 5 (19 Dec): VERIFIED
+
+Fresh-context verifier, narrow, on 8935bae (report kept outside the repo: `H:/WORK/AZMION/wp07-scratch/verify-r5/REPORT.md`, 251 lines, STATUS FINAL).
+- R4-M1 over real HTTP: a new move started during a confirm, 0 x 500 in 90 rounds with the sync queue and 40 rounds with a real queue worker (240 jobs, 0 failed); a sign-in on a second device during a confirm, 0 x 500 in 58 rounds. No 40P01 or 40001 in any log (round 4: 4 of 60, 1 of 30, 2 of 20).
+- Other holders of the account lock: 13 pairs (sign out, staff lock, sign-up, freeze link, cancel, PIN change, PIN reset, the code job and others), 260 rounds, 0 x 500, 0 deadlocks.
+- The nested serialization detector retries only `ConfirmPhoneChange::decide` and `SignInFlow::nextOrDone`, and only at REPEATABLE READ or SERIALIZABLE; both are safe to run again. The app runs at READ COMMITTED.
+- No foreign key points at `user_two_factor`, so its no-op update holds no foreign-key check.
+- R4-L4 over HTTP: the sign-up won the race in 6 of 34 rounds; each time the confirm answered 409 `number_taken`, never 500.
+- R4-L1 accepted as by design; R4-L2 to R4-L7 fixed, each mutation went red (119 targeted tests green at baseline).
+- Repo rules: tests before fixes, repo identity, no AI trailer, no em or en dash.
+
+New LOW findings, all in code round 4 did not change, carried (not fixed in WP-07):
+- R5-L1: `ResetSecondStep` and `ResetPin` save a user loaded outside the retried block; on a forced retry the reset reports success while the old PIN still works. Fixed test-first on its own branch from `main` after WP-07 merges, before WP-09 calls `ResetSecondStep`.
+- R5-L2: a pin_reset ticket won on the old number still resets the PIN after a phone move (the new-number check covers sign-in tickets only). Fixed with R5-L1.
+- R5-L3: a freeze link and a new start at the same moment can leave an open move on a frozen account; it cannot finish (423) and expires in 30 minutes. Carried to WP-07b.
+- R5-L4: two starts at once can leave two pending moves; finishing both never gave two moves or a 500. Carried to WP-07b.
+
+Merge of `main` 768a83c (PRs #11 to #15) into this branch, 7654536: gate GATE_EXIT=0, PHP 4398 passed (37054 assertions), JS 668, browser 226, Larastan no errors.
+
 ## Not checked
 
 - The CI run on GitHub (CI_RESULT above).
