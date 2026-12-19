@@ -1,0 +1,115 @@
+// The record history page of plan-WP-09 decision 48 (roles, staff, rule data, areas, CMS entries):
+// the subject named, the trail newest first from the reader (cursor mode), a Back link, both
+// languages, Light and Night, axe clean; the empty trail says so.
+import { screen } from '@testing-library/react';
+import { beforeEach, describe, expect, it } from 'vite-plus/test';
+import type { AuditEntry } from '@/kit/data/audit-trail';
+import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
+import { renderKit } from '@/kit/test/render';
+import { expectNoAxeViolations } from '@/kit/test/setup';
+import type { RecordHistoryPageProps } from '@/types/admin-pages';
+import RecordHistory from './history';
+
+const entry: AuditEntry = {
+    id: 'a1',
+    occurred_at: '2026-12-19T10:30:00+06:00',
+    action: 'role.permissions_changed',
+    actor: { kind: 'user', label: 'Rafiq Hasan', role: 'ADM' },
+    acting_for: null,
+    reason: 'Operations need the roster',
+    changes: [
+        {
+            field: 'added',
+            kind: 'clear',
+            before: null,
+            after: 'shifts.roster.publish',
+        },
+    ],
+};
+
+function props(data: AuditEntry[] = [entry]): RecordHistoryPageProps {
+    return {
+        subject: { type: 'role', label: 'Operations staff' },
+        history: {
+            data,
+            meta: { limit: 20, has_more: false, next_cursor: null },
+            links: {},
+        },
+        actions: { back: '/admin/roles/r-ops' },
+    };
+}
+
+const words = {
+    en: {
+        title: 'History of Operations staff',
+        subject: 'Role',
+        back: 'Back',
+    },
+    bn: {
+        title: 'Operations staff-এর ইতিহাস',
+        subject: 'দায়িত্ব',
+        back: 'ফিরে যান',
+    },
+} as const;
+
+beforeEach(() => {
+    setAdminPage('/admin/roles/r-ops/history', {
+        permissions: ['foundation.roles.manage'],
+        name: 'Nadia Rahman',
+    });
+});
+
+describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
+    'record history, %s',
+    (_name, look) => {
+        it('names the record, shows the trail and has no axe violation', async () => {
+            applyTheme(look.theme);
+            const w = words[look.locale];
+            const { container } = renderKit(<RecordHistory {...props()} />, {
+                locale: look.locale,
+            });
+
+            expect(
+                screen.getByRole('heading', { level: 1, name: w.title }),
+            ).toBeInTheDocument();
+            expect(screen.getByText(w.subject)).toBeInTheDocument();
+            expect(screen.getByRole('link', { name: w.back })).toHaveAttribute(
+                'href',
+                '/admin/roles/r-ops',
+            );
+            expect(
+                screen.getByText('Operations need the roster', {
+                    exact: false,
+                }),
+            ).toBeInTheDocument();
+            expect(
+                screen.getByText('Rafiq Hasan', { exact: false }),
+            ).toBeInTheDocument();
+            await expectNoAxeViolations(container);
+        });
+    },
+);
+
+describe('record history', () => {
+    it('an empty trail says so', () => {
+        renderKit(<RecordHistory {...props([])} />);
+
+        expect(screen.getByText('No history yet')).toBeInTheDocument();
+    });
+
+    it.each([
+        ['staff', 'Staff member'],
+        ['rule_set', 'Rule data version'],
+        ['area', 'Coverage area'],
+        ['cms_entry', 'Website content'],
+    ] as const)('names a %s subject', (type, label) => {
+        renderKit(
+            <RecordHistory
+                {...props()}
+                subject={{ type, label: 'Barguna Sadar' }}
+            />,
+        );
+
+        expect(screen.getByText(label)).toBeInTheDocument();
+    });
+});
