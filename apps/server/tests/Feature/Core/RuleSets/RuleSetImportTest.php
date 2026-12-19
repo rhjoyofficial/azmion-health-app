@@ -76,7 +76,8 @@ it('replaces the entries of the draft with the lines of the file, and writes one
     $audit = DB::table('audit_logs')->where('subject_id', $draft->id)->where('action', 'like', 'rule_set.entr%')->get();
     expect($audit)->toHaveCount(1)
         ->and($audit[0]->action)->toBe('rule_set.entries_imported')
-        ->and(json_decode((string) $audit[0]->after, true))->toBe([
+        // jsonb keeps its own key order (shorter keys first), so the keys are compared as a set.
+        ->and(json_decode((string) $audit[0]->after, true))->toEqual([
             'entries_replaced' => 2, 'entries_written' => 3, 'file_sha256' => hash('sha256', $file), 'kind' => 'helplines',
         ]);
 });
