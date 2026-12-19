@@ -694,6 +694,7 @@ it('passes every registered save check (cross-setting and format) on the full se
         }
     }
 
-    expect($checks)->toBe(22)
+    // 23: BrandLogoFile joins (AdminServiceProvider, plan-WP-09 decision 25); its default null passes.
+    expect($checks)->toBe(23)
         ->and($problems)->toBe([]);
 });
