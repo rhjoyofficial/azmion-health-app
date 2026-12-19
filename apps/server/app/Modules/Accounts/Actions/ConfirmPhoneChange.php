@@ -147,7 +147,8 @@ final class ConfirmPhoneChange
      *                                                                             (something was written); null for the second arrival of a finished confirm; else the old number, the freeze
      *                                                                             link and the account's language of the move just finished
      *
-     * @throws CodeProblem a refusal that wrote nothing (the transaction rolls back): ticket_invalid, ticket_used
+     * @throws CodeProblem|AuthProblem a refusal that wrote nothing (the transaction rolls back): ticket_invalid,
+     *                                 ticket_used, account_locked
      */
     private function decide(string $userId, Surface $surface, string $ticket, string $requestId, string $oldCode, string $newCode, ?string $keepDeviceSessionId): CodeProblem|AuthProblem|array|null
     {
@@ -173,6 +174,11 @@ final class ConfirmPhoneChange
         if ($request->getAttribute('status') !== 'pending') {
             // Cancelled, or replaced by a newer move: this ticket finishes nothing, and no code is looked at.
             throw CodeProblem::ticketInvalid();
+        }
+        if ($user->status !== 'active') {
+            // A staff lock committed after this request passed sign-in (verifier round 4, R4-L3; the freeze link spends
+            // the ticket and rejects the request, so it is answered above): nothing is moved, spent or counted.
+            throw new AuthProblem('account_locked', 423);
         }
 
         // 4. The two codes, together.
