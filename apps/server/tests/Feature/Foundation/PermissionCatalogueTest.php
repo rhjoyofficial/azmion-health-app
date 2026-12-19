@@ -147,6 +147,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
         expect(array_column($extras, 'key'))->toEqualCanonicalizing([
             'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
             'foundation.users.unlock', 'foundation.second_step.reset', 'accounts.security.manage_own',
+            // plan-WP-09 decision 34: named departures, each with its source in the matrix.
+            'admin.settings.read_money', 'admin.settings.read_history', 'admin.clinical_rules.read',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')
@@ -162,6 +164,19 @@ describe('the matrix file against spec/03 section 3', function (): void {
             ->and($holders('settings.edit_clinical'))->toBe(['ML', 'ADM'])
             ->and($holders('settings.edit_medical_lead'))->toBe(['ML'])
             ->and($holders('settings.edit_content'))->toBe(['CE', 'ADM']);
+    });
+
+    it('grants the three WP-09 read keys as plan-WP-09 decision 34 says, none touching health data', function (): void {
+        $byKey = array_column(permsMatrix(), null, 'key');
+        $holders = fn (string $key): array => array_keys(array_filter(permsLetters($byKey[$key]), fn (string $l): bool => in_array($l[0], ['A', 'O', 'S', 'R'], true)));
+
+        expect($holders('admin.settings.read_money'))->toBe(['FIN', 'ADM'])
+            ->and($holders('admin.settings.read_history'))->toBe(['ADM', 'APR'])
+            ->and($holders('admin.clinical_rules.read'))->toBe(['OPS', 'CE', 'ML', 'ADM'])
+            ->and(array_filter(
+                ['admin.settings.read_money', 'admin.settings.read_history', 'admin.clinical_rules.read'],
+                fn (string $key): bool => $byKey[$key]['touches_health_data'] !== false,
+            ))->toBe([]);
     });
 
     it('holds every PermissionKeys constant and every settings edit permission', function (): void {

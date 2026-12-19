@@ -265,7 +265,7 @@ describe('GET /api/v1/me/permissions', function (): void {
 
 describe('the shared Inertia prop auth.permissions', function (): void {
     it('carries the keys of the signed-in user', function (): void {
-        Route::middleware('web')->get('/_perms-test/page', fn () => Inertia::render('welcome'));
+        Route::middleware('web')->get('/_perms-test/page', fn () => Inertia::render('website/holding'));
         $user = permsUser('doctor', ['DOC']);
 
         $props = permsPropsOf($this->actingAs($user)->get('/_perms-test/page')->assertOk());

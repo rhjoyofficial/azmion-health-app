@@ -27,7 +27,7 @@ use Tests\Support\FlowsFixtures;
  * props (SharedPropsTest pins that set) are left out.
  */
 
-const WIRING_SHARED_PROPS = ['errors', 'name', 'sidebarOpen', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices'];
+const WIRING_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices'];
 
 beforeEach(function (): void {
     $this->clock = FlowsFixtures::boot();

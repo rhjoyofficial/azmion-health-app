@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Route;
  * so the sign-in routes of the plan's route table are named before they exist.
  */
 const PERMS_ROUTE_PUBLIC = [
-    '#^GET /$#' => 'the welcome page (website)',
+    '#^GET /$#' => 'the holding page of the website until WP-10 (plan-WP-09 decision 47)',
     '#^GET up$#' => 'liveness for the load balancer (bootstrap/app.php health)',
     '#^GET api/v1/health$#' => 'health checks; EnsureHealthAccess asks for the health token',
     '#^POST locale$#' => 'the language toggle (plan-WP-06 decision 17), CSRF and throttle',
