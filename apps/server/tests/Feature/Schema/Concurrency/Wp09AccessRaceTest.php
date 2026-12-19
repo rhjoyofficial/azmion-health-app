@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Crypto\BlindIndex;
 use App\Core\Http\StaleWrite;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
@@ -16,6 +17,8 @@ use App\Modules\Foundation\Actions\SetStaffRoles;
 use App\Modules\Foundation\Actions\UpdateRolePermissions;
 use App\Modules\Foundation\Actions\UpdateStaffProfile;
 use App\Modules\Foundation\Models\Role;
+use App\Modules\Foundation\Models\StaffApproval;
+use App\Modules\Foundation\Support\SecondAdminApproval;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
@@ -267,10 +270,21 @@ it('Access: ChangeStaffPhone on an admin against a revoke of the other admin lea
     // The approver holds ADM but has never enrolled, so it does not count as an admin who can sign in.
     $z = wp09AccessStaff(['ADM'], 'Admin Z');
     wp09AccessCommitted(fn () => AccessFixtures::notEnrolled($z, $x));
+    // FIX-1: Y's pending request for X's new number, which Z approves (a consent, no longer a named approver id).
+    $approvalId = wp09AccessCommitted(function () use ($x, $y): string {
+        $approval = new StaffApproval;
+        $approval->forceFill(['action' => StaffApproval::PHONE_CHANGE, 'target_user_id' => $x->id, 'requested_by' => $y->id,
+            'payload_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801999999999'), 'new_phone_enc' => '+8801999999999', 'reason' => 'Race',
+            'status' => 'pending', 'expires_at' => CarbonImmutable::now()->addHour(), 'created_at' => CarbonImmutable::now(),
+            'updated_at' => CarbonImmutable::now()])->save();
 
-    $results = wp09AccessParallel(2, $isolation, function (int $child) use ($x, $y, $z): void {
+        return $approval->id;
+    });
+
+    $results = wp09AccessParallel(2, $isolation, function (int $child) use ($x, $y, $z, $approvalId): void {
         if ($child === 0) {
-            app(ChangeStaffPhone::class)->handle(wp09AccessUser($y->id), wp09AccessUser($x->id), '01999999999', 'Race', wp09AccessUser($z->id));
+            app(ChangeStaffPhone::class)->handle(wp09AccessUser($y->id), wp09AccessUser($x->id), '01999999999', 'Race',
+                new SecondAdminApproval($approvalId, wp09AccessUser($z->id), StaffApproval::PHONE_CHANGE));
         } else {
             app(RevokeRole::class)->handle(wp09AccessUser($y->id), 'ADM');
         }
