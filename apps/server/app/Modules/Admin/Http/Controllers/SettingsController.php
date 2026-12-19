@@ -178,7 +178,7 @@ final class SettingsController
         $byLabel = [];
         foreach (SettingDefinition::query()->pluck('key') as $key) {
             foreach (['en', 'bn'] as $locale) {
-                $label = __("settings_catalogue.{$key}.label", [], $locale);
+                $label = __("settings_catalogue.{$key}.label", locale: $locale);
                 if (is_string($label) && mb_stripos($label, $word) !== false) {
                     $byLabel[] = (string) $key;
                 }

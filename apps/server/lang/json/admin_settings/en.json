@@ -7,5 +7,8 @@
     "admin_settings.toast.scheduled": "Change saved for {when}.",
     "admin_settings.toast.cleared": "Override removed.",
     "admin_settings.toast.cancelled": "Scheduled change cancelled.",
-    "admin_settings.system_actor": "System"
+    "admin_settings.system_actor": "System",
+    "admin_settings.error.time_format": "Type the time as YYYY-MM-DD HH:MM, in Dhaka time.",
+    "admin_settings.error.time_past": "This time has passed. Choose now or a later time.",
+    "admin_settings.error.no_target": "Not found. Choose one from the list."
 }

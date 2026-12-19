@@ -7,6 +7,7 @@ namespace App\Modules\Admin\Http\Requests\Settings;
 use App\Core\Http\ProblemValidation;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
+use App\Core\Ui\Words;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -44,12 +45,12 @@ final class SettingReasonRequest extends FormRequest
             try {
                 $this->from = DhakaTime::fromDhaka($typed);
             } catch (InvalidArgumentException) {
-                $validator->errors()->add('effectiveFrom', (string) __('validation.date_format', ['attribute' => 'effectiveFrom', 'format' => 'YYYY-MM-DD HH:MM']));
+                $validator->errors()->add('effectiveFrom', Words::get('admin_settings.error.time_format'));
 
                 return;
             }
             if ($this->from->lessThan(app(Clock::class)->now())) {
-                $validator->errors()->add('effectiveFrom', (string) __('validation.after_or_equal', ['attribute' => 'effectiveFrom', 'date' => 'now']));
+                $validator->errors()->add('effectiveFrom', Words::get('admin_settings.error.time_past'));
             }
         }];
     }

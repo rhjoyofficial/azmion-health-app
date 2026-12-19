@@ -7,5 +7,8 @@
     "admin_settings.toast.scheduled": "পরিবর্তনটি {when} থেকে চালু হবে।",
     "admin_settings.toast.cleared": "আলাদা মান সরানো হয়েছে।",
     "admin_settings.toast.cancelled": "নির্ধারিত পরিবর্তন বাতিল হয়েছে।",
-    "admin_settings.system_actor": "সিস্টেম"
+    "admin_settings.system_actor": "সিস্টেম",
+    "admin_settings.error.time_format": "সময়টি YYYY-MM-DD HH:MM আকারে, ঢাকার সময়ে লিখুন।",
+    "admin_settings.error.time_past": "এই সময় পার হয়ে গেছে। এখন বা পরের কোনো সময় বেছে নিন।",
+    "admin_settings.error.no_target": "পাওয়া যায়নি। তালিকা থেকে একটি বেছে নিন।"
 }

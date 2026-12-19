@@ -12,6 +12,7 @@ use App\Core\Settings\ScopeType;
 use App\Core\Settings\SettingScope;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
+use App\Core\Ui\Words;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Validator;
@@ -52,10 +53,10 @@ class SettingValueRequest extends FormRequest
                 try {
                     $this->from = DhakaTime::fromDhaka($typed);
                 } catch (InvalidArgumentException) {
-                    $errors->add('effectiveFrom', (string) __('validation.date_format', ['attribute' => 'effectiveFrom', 'format' => 'YYYY-MM-DD HH:MM']));
+                    $errors->add('effectiveFrom', Words::get('admin_settings.error.time_format'));
                 }
                 if ($this->from !== null && $this->from->lessThan($now)) {
-                    $errors->add('effectiveFrom', (string) __('validation.after_or_equal', ['attribute' => 'effectiveFrom', 'date' => 'now']));
+                    $errors->add('effectiveFrom', Words::get('admin_settings.error.time_past'));
                 }
                 $notScheduled = $this->from === null ? null : NotScheduled::problem($this->definition(), $this->from, $now);
                 if ($notScheduled !== null) {
@@ -67,7 +68,7 @@ class SettingValueRequest extends FormRequest
             $id = $this->input('scopeId');
             if ($type !== null && $type !== ScopeType::Global && is_string($id) && ! $errors->has('scope') && ! $errors->has('scopeId')
                 && app(ScopeTargetDirectory::class)->labels($type, [strtolower($id)]) === []) {
-                $errors->add('scopeId', (string) __('validation.exists', ['attribute' => 'scopeId']));
+                $errors->add('scopeId', Words::get('admin_settings.error.no_target'));
             }
         }];
     }
