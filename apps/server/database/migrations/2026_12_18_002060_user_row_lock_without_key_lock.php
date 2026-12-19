@@ -31,6 +31,10 @@ return new class extends Migration
         DB::unprepared(self::lockFunction('id = id'));
     }
 
+    /**
+     * @param  literal-string  $noop
+     * @return literal-string
+     */
     private static function lockFunction(string $noop): string
     {
         return <<<SQL
