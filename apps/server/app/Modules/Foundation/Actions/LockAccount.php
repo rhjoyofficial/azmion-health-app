@@ -11,7 +11,6 @@ use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\DeviceSessionRevoker;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\SecurityNotices;
-use App\Modules\Foundation\Support\TicketKind;
 use App\Modules\Foundation\Support\TwoStepRoles;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -74,7 +73,7 @@ final class LockAccount
      * Owner decision of 17 Dec 2026 (B-N9): the link ALWAYS freezes, also the only active admin. The `last_admin`
      * rule above is for staff locking staff; here the owner says the account is in the wrong hands, and an open
      * stolen admin account is worse than no admin for a while. In every case: the account is locked, every session
-     * and token ended, any phone-move ticket still open spent, the admins that are left told
+     * and token ended, every ticket still open that acts on the account spent (lockNow), the admins that are left told
      * (`security.account_frozen_by_link`). When no active admin is left the audit row `account.last_admin_frozen`
      * and a CRITICAL log line are written: a server operator brings an admin back (runbook, WP-25).
      */
@@ -89,7 +88,6 @@ final class LockAccount
             }
             $this->lock->lockUser($target->id);
             $this->lockNow($target, 'Frozen by the owner from the phone change link', null, 'account.frozen_by_link');
-            $this->tickets->voidAll($target->id, TicketKind::PhoneChange);
             $this->audit->audit('support.task_queued', $target, after: ['task' => 'phone_change_not_me']);
             SecurityNotices::sendToAdminsAfterCommit('security.account_frozen_by_link');
 
@@ -118,6 +116,10 @@ final class LockAccount
     {
         $before = (string) DB::table('users')->where('id', $target->id)->value('status');
         DB::update("UPDATE users SET status = 'locked', updated_at = now() WHERE id = ?", [$target->id]);
+        // Every open ticket that acts on the account is spent with the lock (round 5 follow-up): a forgot-PIN or sign-in
+        // ticket won before it must not act after it, nor after an unlock. The freeze link stays (ConsumeTicket::voidAll).
+        // The tickets before the device rows: the lock order of ConfirmPhoneChange.
+        $this->tickets->voidAll($target->id);
         $revoked = $this->revoker->revokeAll($target->id, null, $by);
         $this->lock->event($target->id, 'account_locked', null);
         $this->audit->audit($action, $target, ['status' => $before], ['status' => 'locked', 'devices_signed_out_count' => count($revoked)], $reason);

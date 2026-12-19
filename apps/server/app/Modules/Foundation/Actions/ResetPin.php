@@ -47,28 +47,32 @@ final class ResetPin
         }
         SetPin::assertAcceptable($pin, $pinAgain);
 
+        // run() runs the block again once when PostgreSQL ends it (R17). The account is read inside, under the lock, so a
+        // second run starts from what is stored: the model the caller passed, saved in a first run that was rolled back,
+        // would believe its values are stored and leave the lock and the forced reset in place (verifier round 5, R5-L1).
         $problem = $this->lock->run(function () use ($user, $pin, $keepDeviceSessionId): ?AuthProblem {
             $this->lock->lockUser($user->id);
+            $account = User::query()->findOrFail($user->id);
             $now = $this->clock->now();
 
             $resets = (int) DB::scalar("SELECT count(*) FROM auth_events WHERE user_id = ? AND event = 'pin_reset' AND occurred_at > ?",
-                [$user->id, $this->lock->time($now->subDays(7))]);
+                [$account->id, $this->lock->time($now->subDays(7))]);
             if ($resets >= $this->settings->int('pin.resets_per_7_days')) {
                 $this->lock->refuse(AuthProblem::pinResetsExhausted());
             }
 
-            $user->forceFill([
-                'pin_hash' => $this->hasher->make($user->id, $pin),
+            $account->forceFill([
+                'pin_hash' => $this->hasher->make($account->id, $pin),
                 'pin_changed_at' => $now,
                 'pin_reset_at' => $now,
                 'pin_reset_required' => false,
                 'pin_locked_until' => null,
             ])->save();
-            $this->lock->event($user->id, 'pin_reset', SecondStepLock::PIN, $now);
-            $revoked = $this->revoker->revokeAll($user->id, $keepDeviceSessionId);
-            $this->audit->audit('pin.reset', $user,
+            $this->lock->event($account->id, 'pin_reset', SecondStepLock::PIN, $now);
+            $revoked = $this->revoker->revokeAll($account->id, $keepDeviceSessionId);
+            $this->audit->audit('pin.reset', $account,
                 after: ['pin_hash' => AuditLogger::CHANGED, 'pin_reset_at' => $now, 'devices_signed_out_count' => count($revoked)]);
-            SecurityNotices::sendAfterCommit($user, 'security.pin_reset');
+            SecurityNotices::sendAfterCommit($account, 'security.pin_reset');
 
             return null;
         });
@@ -76,5 +80,6 @@ final class ResetPin
         if ($problem instanceof AuthProblem) {
             throw $problem;
         }
+        $user->refresh();
     }
 }

@@ -569,6 +569,97 @@ New LOW findings, all in code round 4 did not change, carried (not fixed in WP-0
 
 Merge of `main` 768a83c (PRs #11 to #15) into this branch, 7654536: gate GATE_EXIT=0, PHP 4398 passed (37054 assertions), JS 668, browser 226, Larastan no errors.
 
+## R5-L1 and R5-L2 fix (19 Dec)
+
+Branch `fix/2026-12-19-wp07-r5-lows` from `main` ed9ce70 (WP-07 merged as PR #16). Raw outputs: `H:/WORK/AZMION/wp07-scratch/fix-r5/out/`. Commits, in order: test `0eb299d` (`FreshReadOnRetryTest`, 4 cases), fix `dbeb08e` (R5-L1), test `4950afb` (`TicketNumberBindingTest`, 4 cases), test-only `8d1d906` (a correction before the fix: the web case posts the new PIN as the page does, an Inertia visit; a plain post gets the refusal as JSON 422; still 4 of 4 red on the old code, `red-r5-l2b.txt`), fix `ba6a210` (R5-L2), then this docs commit. No fix commit touches a test file.
+
+### R5-L1: a transaction run again wrote too little
+- The test forces the second run, it does not wait for it: the Action runs on its own connection at REPEATABLE READ that really commits; at the statement right after its save of the user row a second connection changes a device row of the account and commits, and the Action's connection then locks that row, so PostgreSQL ends the transaction with a real 40001 and the framework runs it again (each case checks the failure happened and the Action started once more). Then it asserts what the Action reported.
+- Red on ed9ce70 (`red-r5-l1.txt`), `Tests: 4 failed (12 assertions)`:
+```
+ResetSecondStep  {"run":{"forced":true,"runsAfter":1},"pin_hash set":true,"pin_reset_required":true,"pin_locked_until":"2026-12-19T06:43:18Z"}   the old PIN still verifies
+ResetPin         {"run":{"forced":true,"runsAfter":1},"pin_reset_required":true,"pin_locked_until":"2026-12-19T06:43:19Z","pin_reset_at":null,"pin_changed_at":null}
+ChangePin        {"run":{"forced":true,"runsAfter":1},"pin_changed_at":null}
+SetPin           {"run":{"forced":true,"runsAfter":1},"pin_changed_at":null}
+```
+- Fix: inside the retried block, after `lockUser`, the account is read (`User::query()->findOrFail`) and that model is saved, audited and told; the caller's model is refreshed after the commit (before, it was changed in place). Green (`green-r5-l1.txt`): `Tests: 4 passed (22 assertions)`; `tests/Feature/Foundation tests/Feature/Accounts tests/Feature/Schema/Concurrency` `Tests: 933 passed (8069 assertions)` (`areas-r5-l1.txt`).
+- Every Action that runs in `SecondStepLock::run()` or a `DB::transaction` with 2 attempts was read for the same shape (a model loaded before the block and saved inside it). Found and fixed, each with its own case: `ResetSecondStep`, `ResetPin` (named by the verifier) and `ChangePin`, `SetPin`. The last two were safe in effect (every column they set differs on a second run: a new salt in the hash, a later time); with a clock that stands still between the runs they lost `pin_changed_at`. Not the shape (they read inside, or write with SQL or the query builder): `ConfirmPhoneChange` decide and close, `StartPhoneChange::cancel`, `LockAccount` handle and byOwnerLink, `UnlockAccount`, `EnableTwoStep`, `DisableTwoStep`, `StartTotpEnrolment`, `SwitchToPin`, `RegenerateRecoveryCodes`, `ConfirmTotp`, `VerifyPin`, `VerifySecondStep` (both blocks), `GrantRole`, `RevokeRole` (and `TwoStepForcer` inside them), `RevokeDeviceSession`, `SignOutOtherDevices`, `TwoStepRoleGuardJob`, `SignInFlow` nextOrDone and turnOnPinMethod.
+
+### R5-L2: a ticket won on the old number still acted after a phone move
+- The rule, in one place (`ConsumeTicket::numberStillHeld`): a ticket of an account counts only while the account holds the number the ticket was won with; otherwise 422 `ticket_invalid`, before anything is written, so the ticket is not spent. Each kind:
+  - `pin_reset`: `SignInFlow::resetPin` now locks the account first, reads it under the lock, compares, and only then spends the ticket and resets (the order of every path that signs devices out). This is the finding.
+  - `second_step`: the finish already compared under the lock (round 4); it now uses the same helper. The steps before the finish wrote to the account first (the PIN step counted a wrong PIN, a gate wrote a PIN, an authenticator or consent): `secondStep()` and `atGate()` now refuse such a ticket too. That check is a plain read, not under the lock: a move that commits after it orders the step before the move, which changes no PIN, count or consent; the finish asks again under the lock.
+  - `phone_change`: not changed. Its confirm checks the old-number code against the number the account holds NOW (read under the lock), so a move begun on a number the account no longer holds can never pass, and B-N10 closes it (`phone_change_expired`, ticket spent, request rejected). A `ticket_invalid` there would leave that request pending on the app.
+  - `freeze`: bound to the REPLACED number on purpose (the "this was not me" link); the helper refuses to be asked about it.
+  - `sign_up`: no account yet.
+- Red on the app code of ed9ce70 (`red-r5-l2.txt`, again after the correction `red-r5-l2b.txt`), `Tests: 4 failed (34 assertions)`:
+```
+app forgot PIN    Expected response status code [422] but received 204.                     the PIN was reset after the move
+web forgot PIN    Failed asserting that null is identical to 'ticket_invalid'.               the reset finished
+app PIN step      -'ticket_invalid' +'pin_invalid'                                            the wrong PIN was counted
+app consent gate  Failed asserting that true is false.                                        the consent was recorded, then the finish refused
+```
+- Green (`green-r5-l2.txt`, with `FreshReadOnRetryTest`): `Tests: 8 passed (73 assertions)`; `tests/Feature/Foundation tests/Feature/Accounts tests/Feature/Schema/Concurrency tests/Feature/Ui` `Tests: 1023 passed (9386 assertions)` (`areas-r5-l2.txt`).
+
+### Gate
+On **ba6a210** (the code head; this docs commit changes only CLAUDE.md and this file), tree clean, no other gate running, `gate.txt` (331 lines), exit code read from the log:
+
+```
+161 tables, 1384 columns: apps\server\tests\Schema\spec02-columns.json matches spec/02
+196 spec rows, 209 keys: apps\server\tests\Schema\spec08-settings.json matches spec/08
+16 modules, 172 spec rows: apps\server\tests\Schema\spec03-permissions.json matches spec/03
+ Test Files  69 passed (69)
+      Tests  668 passed (668)
+ Test Files  7 passed (7)
+      Tests  226 passed (226)
+    PASS   ......................................................... 992 files
+ [OK] No errors
+  Tests:    4406 passed (37127 assertions)
+ALL CHECKS PASSED
+GATE_EXIT=0
+```
+
+PHP 4398 (the gate on the merge 7654536) to 4406: the 8 new cases (4 in `FreshReadOnRetryTest`, 4 in `TicketNumberBindingTest`). JS 668 and browser 226 unchanged; the three spec yardsticks did not move. CLAUDE.md gets two lines: re-read every model a retried transaction saves, and a web form test posts as an Inertia visit.
+
+### Follow-up: a forgot-PIN ticket outlived a lock (19 Dec)
+Found while fixing R5-L2 and reported as out of scope; the lead ruled it an account-takeover path and in scope: a forgot-PIN ticket won BEFORE a staff lock or the owner's freeze link still reset the PIN after it (the lock spent only phone move tickets, and the reset never read the account's status), so a stolen-SIM holder could set a PIN of their own on a frozen account and wait for the unlock.
+- Test `084a8b1` (`PinResetAfterLockTest`, through the API route), red on c893fe9 (`red-lock.txt`), `Tests: 4 failed (29 assertions)`:
+```
+staff lock, then the reset         Expected response status code [409] but received 204.
+freeze link, then the reset        Expected response status code [409] but received 204.
+open tickets after a staff lock    [freeze, phone_change, pin_reset, second_step] stayed open, expected [freeze]
+locked account, ticket not spent   Expected response status code [423] but received 204.
+```
+- Fix `1a20af5`:
+  - `ConsumeTicket::voidAll($userId)` now spends every open ticket of the account except the freeze link (pin_reset, second_step, phone_change; sign_up has no account). It is called in `LockAccount::lockNow`, so it runs for both the staff lock and the freeze link, under the account lock, before the device rows (the lock order of `ConfirmPhoneChange`, whose comment now says so).
+  - `SignInFlow::resetPin` reads the status under the account lock. An account that is not active gets 423 `account_locked` before anything is written. This covers a ticket stored in the instant after a lock committed: the code step read the account as active, so that ticket is not spent by the lock.
+- The answers. spec/05 names no code for this route, so the house answers decide:
+  - A ticket spent by the lock gets 409 `ticket_used` (`ConsumeTicket::find`). This is already the answer for a phone move ticket spent by the freeze link, and the ticket stays spent after an unlock (asserted).
+  - An account that is not active gets 423 `account_locked`, as at every sign-in step.
+  - A lock by too many wrong PINs is not a case here: the account stays active, and the forgot-PIN reset is the way out of that lock (`PinResetTest`).
+- A sign-in in progress when the staff lock lands now gets 409 `ticket_used` at its next step, where before it got 423 `account_locked`. Signing in again shows `account_locked` (`LockAccountTest`, unchanged and green).
+- Green (`green-lock.txt`, with `LockAccountTest`, `FreezeLinkTest`, `FreezeLastAdminTest`): `Tests: 33 passed (222 assertions)`; `tests/Feature/Foundation tests/Feature/Accounts tests/Feature/Schema/Concurrency` `Tests: 941 passed (8177 assertions)` (`areas-lock.txt`).
+- Gate on **1a20af5** (`gate-lock.txt`), with a clean tree and no other gate running:
+  - result: `ALL CHECKS PASSED`, `GATE_EXIT=0`;
+  - PHP `Tests: 4410 passed (37184 assertions)`: 4406 plus the 4 new cases;
+  - JS 668 and browser 226, Larastan `[OK] No errors`, Pint 993 files;
+  - the three spec yardsticks did not change.
+
+### Follow-up 2: the unlock spends the tickets too (19 Dec)
+This closes the open point above. A ticket the code step stored in the instant after a lock committed was refused while the account stayed locked, but it was not spent, so it still acted after an unlock.
+- Test `4524712` (`UnlockSpendsTicketsTest`): the race is stood in for by the ticket issuer storing the ticket while the account is locked, as the code step does right after the lock commits; then the unlock, then the API route. Red on 6f4ca06 (`red-unlock.txt`), `Tests: 2 failed (4 assertions)`:
+```
+forgot-PIN ticket, after the unlock   Expected response status code [409] but received 204.   the PIN was reset
+sign-in ticket, after the unlock      Expected response status code [409] but received 200.   signed in
+```
+- Fix `152c2b0`: `UnlockAccount` calls `ConsumeTicket::voidAll` under the account lock, after the status changes and before the audit row. That spends every kind but the freeze link, as the lock does. A spent ticket answers 409 `ticket_used`. `UnlockAccount::handle` is the only unlock path: nothing else sets a locked account back to active (searched for `status` writes). A PIN lock (`pin_locked_until`) runs out by time and never changes the status.
+- Green (`green-unlock.txt`, with `PinResetAfterLockTest`, `LockAccountTest`, `FreezeLinkTest`): `Tests: 29 passed (181 assertions)`; `tests/Feature/Foundation tests/Feature/Accounts tests/Feature/Schema/Concurrency` `Tests: 943 passed (8189 assertions)` (`areas-unlock.txt`).
+- Gate on **152c2b0** (`gate-unlock.txt`), with a clean tree and no other gate running:
+  - result: `ALL CHECKS PASSED`, `GATE_EXIT=0`;
+  - PHP `Tests: 4412 passed (37196 assertions)`: 4410 plus the 2 new cases;
+  - JS 668 and browser 226, Larastan `[OK] No errors`, Pint 994 files;
+  - the three spec yardsticks did not change.
+
 ## Not checked
 
 - The CI run on GitHub (CI_RESULT above).
@@ -591,3 +682,7 @@ Merge of `main` 768a83c (PRs #11 to #15) into this branch, 7654536: gate GATE_EX
 - Round 4: the verifier's other scripts (a01, a02, a04, a07, a08) were not run again over HTTP; R3-M1 and the repeat rule are covered by `PhoneMoveRaceTest` and `PhoneMoveRepeatTest`, both green in the areas run and the gate.
 - Round 4: the Actions that call lockUser besides the phone move (PIN, authenticator, roles, staff lock, unlock, resets) were not raced one by one; they take the account row first, which this round keeps, and `UserRowLockTest` holds the lock itself.
 - Round 4: whether the freeze link that waits behind a confirm at REPEATABLE READ is now run again (the nested 40001 is now recognised; it depends on the freeze link's own attempts) was not looked at; the race test still accepts both outcomes there and is green.
+- R5 fix (19 Dec): no served app (php -S) was raced; the R5-L2 cases go through the routes in the test kernel (API and web), the moves through the API routes, except the gate case, whose move runs through the Actions the API controllers call (those routes sit behind the consent gate).
+- R5 fix: the second run of R5-L1 is forced at REPEATABLE READ only (40001). At READ COMMITTED a deadlock after the save (40P01) would run it again the same way; that path is not forced. The fix is the same for both.
+- R5 fix: a phone move that commits while a PIN step or a gate of a sign-in begun on the old number is running is caught only by the finish under the lock (the checks at those steps are plain reads, as decided above).
+- R5 follow-up: a ticket stored in the instant after a lock committed is now refused while the account is locked and spent by the unlock (follow-up 2). The race itself was not run with two connections: the test stores the ticket through the ticket issuer while the account is locked.

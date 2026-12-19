@@ -34,12 +34,16 @@ final class ChangePin
         SetPin::assertAcceptable($newPin, $newPinAgain);
         $this->verifyPin->handle($user, $oldPin);
 
+        // Run again once when PostgreSQL ends it (R17): the account is read inside, under the lock, so a second run writes
+        // every column again instead of trusting a model the rolled-back first run changed (verifier round 5, R5-L1).
         DB::transaction(function () use ($user, $newPin): void {
             $this->lock->lockUser($user->id);
+            $account = User::query()->findOrFail($user->id);
             $now = $this->clock->now();
-            $user->forceFill(['pin_hash' => $this->hasher->make($user->id, $newPin), 'pin_changed_at' => $now])->save();
-            $this->audit->audit('pin.changed', $user, after: ['pin_hash' => AuditLogger::CHANGED, 'pin_changed_at' => $now]);
-            SecurityNotices::sendAfterCommit($user, 'security.pin_changed');
+            $account->forceFill(['pin_hash' => $this->hasher->make($account->id, $newPin), 'pin_changed_at' => $now])->save();
+            $this->audit->audit('pin.changed', $account, after: ['pin_hash' => AuditLogger::CHANGED, 'pin_changed_at' => $now]);
+            SecurityNotices::sendAfterCommit($account, 'security.pin_changed');
         }, 2);
+        $user->refresh();
     }
 }

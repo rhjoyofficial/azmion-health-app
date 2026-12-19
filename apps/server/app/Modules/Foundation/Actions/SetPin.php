@@ -37,15 +37,18 @@ final class SetPin
     {
         self::assertAcceptable($pin, $pinAgain);
 
+        // Run again once when PostgreSQL ends it (R17): the account is read inside, under the lock, so a second run writes
+        // every column again instead of trusting a model the rolled-back first run changed (verifier round 5, R5-L1).
         DB::transaction(function () use ($user, $pin): void {
             $this->lock->lockUser($user->id);
-            if (DB::table('users')->where('id', $user->id)->value('pin_hash') !== null) {
+            $account = User::query()->findOrFail($user->id);
+            if ($account->pin_hash !== null) {
                 throw new LogicException('SetPin: the account already has a PIN (use ChangePin or ResetPin)');
             }
 
             $now = $this->clock->now();
-            $user->forceFill(['pin_hash' => $this->hasher->make($user->id, $pin), 'pin_changed_at' => $now])->save();
-            $this->audit->audit('pin.set', $user, after: ['pin_hash' => AuditLogger::CHANGED, 'pin_changed_at' => $now]);
+            $account->forceFill(['pin_hash' => $this->hasher->make($account->id, $pin), 'pin_changed_at' => $now])->save();
+            $this->audit->audit('pin.set', $account, after: ['pin_hash' => AuditLogger::CHANGED, 'pin_changed_at' => $now]);
 
             $twoFactor = UserTwoFactor::query()->where('user_id', $user->id)->first();
             if ($twoFactor === null) {
@@ -58,6 +61,7 @@ final class SetPin
                 SecurityNotices::sendToAdminsAfterCommit('security.enrol_window_used');
             }
         }, 2);
+        $user->refresh();
     }
 
     /** The two typed PINs match and the PIN may be used (checked before anything is read or locked). */
