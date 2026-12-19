@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
+use App\Core\Ids\SystemActor;
 use App\Models\User;
 use App\Modules\Foundation\Actions\InviteStaff;
 use App\Modules\Foundation\Actions\ReopenInvite;
@@ -109,7 +110,7 @@ it('asks for a fresh step-up and a reason', function (): void {
 
     AccessFixtures::signIn($this->admin, stepUp: false);
     expect(AccessFixtures::problem(fn () => inviteStaff($this->admin)))->toBe('step_up_required')
-        ->and(User::query()->where('account_kind', 'staff')->count())->toBe(1);
+        ->and(User::query()->where('account_kind', 'staff')->whereKeyNot(SystemActor::ID)->count())->toBe(1);
 });
 
 it('invites through POST /admin/staff, refuses a number typed differently twice, and is ADM only', function (): void {
