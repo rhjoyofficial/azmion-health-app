@@ -1,0 +1,637 @@
+// AD-08 staff detail (plan-WP-09 decisions 35 to 38, 54; not drawn in Figma: built from the kit
+// patterns of AD-07 and AD-08). ADM only. Cards: name and title (row version), the BMDC number
+// (its own step-up write, never on one's own profile), roles (Give role / Remove role, one
+// change at a time, with the roles set version; ADM and role-managing roles only once the
+// second step is set), the phone number (typed twice, shown in full, a lost-SIM change resets the
+// second step), and the account (lock, unlock, reset the second step, a new sign-in window).
+// When the target holds ADM a second admin approves the reset and the phone change. Every write
+// asks for a reason; the server checks every rule again and refuses one's own account.
+import { Link } from '@inertiajs/react';
+import { History, KeyRound, Lock, LockOpen, Phone, Save } from 'lucide-react';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
+import { router } from '@inertiajs/react';
+import { Button } from '@/kit/actions/button';
+import { Badge } from '@/kit/display/badge';
+import { Alert } from '@/kit/feedback/alert';
+import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { Sheet } from '@/kit/feedback/sheet';
+import { FormField } from '@/kit/forms/form-field';
+import { PhoneInput } from '@/kit/forms/phone-input';
+import { Select } from '@/kit/forms/select';
+import { TextInput } from '@/kit/forms/text-input';
+import { useFormat } from '@/kit/i18n/hooks';
+import { useI18n } from '@/kit/i18n/i18n';
+import { phonePairProblem } from '@/kit/admin/staff-invite-form';
+import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
+import type { StaffRoleOption, StaffShowPageProps } from '@/types/admin-pages';
+
+type Phone = { value: string | null; text: string };
+
+type Pending =
+    | { kind: 'profile' }
+    | { kind: 'bmdc' }
+    | { kind: 'give' | 'remove'; role: StaffRoleOption }
+    | { kind: 'phone' }
+    | { kind: 'lock' | 'unlock' | 'reset' | 'reopen' };
+
+const emptyPhone: Phone = { value: null, text: '' };
+
+export default function StaffShow({
+    profile,
+    roles,
+    roleOptions,
+    secondStep,
+    isSelf,
+    needsApprover,
+    approverOptions,
+    actions,
+}: StaffShowPageProps) {
+    const { t, locale } = useI18n();
+    const format = useFormat();
+    const { run, dialog } = useAdminRun();
+    const [displayName, setDisplayName] = useState(profile.displayName);
+    const [title, setTitle] = useState(profile.title ?? '');
+    const [bmdc, setBmdc] = useState(profile.bmdcNumber ?? '');
+    const [phoneOpen, setPhoneOpen] = useState(false);
+    const [phone, setPhone] = useState<Phone>(emptyPhone);
+    const [phoneAgain, setPhoneAgain] = useState<Phone>(emptyPhone);
+    const [phoneError, setPhoneError] = useState<{
+        field: 'phone' | 'phoneAgain';
+        message: string;
+    } | null>(null);
+    const [pending, setPending] = useState<Pending | null>(null);
+    const [approver, setApprover] = useState('');
+    const [approverError, setApproverError] = useState<string>();
+    const [busy, setBusy] = useState(false);
+    const roleName = (role: StaffRoleOption) =>
+        locale === 'bn' ? role.nameBn : role.nameEn;
+    const name = profile.displayName;
+
+    const close = () => {
+        setPending(null);
+        setApprover('');
+        setApproverError(undefined);
+    };
+    const callbacks = {
+        onSuccess: close,
+        onDeferred: close,
+        onError: close,
+        onFinish: () => setBusy(false),
+    };
+
+    const takesApprover =
+        needsApprover &&
+        pending !== null &&
+        (pending.kind === 'reset' ||
+            pending.kind === 'reopen' ||
+            pending.kind === 'phone');
+
+    const confirm = (reason?: string) => {
+        if (!pending) {
+            return;
+        }
+
+        if (takesApprover && approver === '') {
+            setApproverError(t('admin_staff.error.approver_required'));
+
+            return;
+        }
+
+        const withApprover = takesApprover ? { approverId: approver } : {};
+        setBusy(true);
+
+        switch (pending.kind) {
+            case 'profile':
+                router.visit(actions.updateProfile, {
+                    method: 'patch',
+                    data: {
+                        displayName: displayName.trim(),
+                        title: title.trim(),
+                        version: profile.version,
+                        reason,
+                    },
+                    preserveScroll: true,
+                    preserveState: true,
+                    ...callbacks,
+                });
+
+                return;
+            case 'bmdc':
+                run(
+                    {
+                        method: 'put',
+                        url: actions.setBmdc ?? '',
+                        data: {
+                            bmdcNumber: bmdc.trim(),
+                            version: profile.version,
+                            reason,
+                        },
+                    },
+                    callbacks,
+                );
+
+                return;
+            case 'give':
+            case 'remove':
+                run(
+                    {
+                        method: 'put',
+                        url: actions.setRoles ?? '',
+                        data: {
+                            roles:
+                                pending.kind === 'give'
+                                    ? [...roles.codes, pending.role.code]
+                                    : roles.codes.filter(
+                                          (code) => code !== pending.role.code,
+                                      ),
+                            rolesVersion: roles.rolesVersion,
+                            reason,
+                        },
+                    },
+                    callbacks,
+                );
+
+                return;
+            case 'phone':
+                run(
+                    {
+                        method: 'post',
+                        url: actions.changePhone ?? '',
+                        data: {
+                            phone: phone.value,
+                            phoneAgain: phoneAgain.value,
+                            reason,
+                            ...withApprover,
+                        },
+                    },
+                    {
+                        ...callbacks,
+                        onSuccess: () => {
+                            close();
+                            setPhone(emptyPhone);
+                            setPhoneAgain(emptyPhone);
+                        },
+                    },
+                );
+
+                return;
+            default: {
+                const url = {
+                    lock: actions.lock,
+                    unlock: actions.unlock,
+                    reset: actions.resetSecondStep,
+                    reopen: actions.reopenInvite,
+                }[pending.kind];
+
+                run(
+                    {
+                        method: 'post',
+                        url: url ?? '',
+                        data: { reason, ...withApprover },
+                    },
+                    callbacks,
+                );
+            }
+        }
+    };
+
+    const dialogText = (): {
+        title: string;
+        description?: ReactNode;
+        confirmLabel: string;
+        tone?: 'confirm' | 'danger';
+    } => {
+        switch (pending?.kind) {
+            case 'profile':
+                return {
+                    title: t('admin_staff.profile.confirm'),
+                    confirmLabel: t('admin_common.save_change'),
+                };
+            case 'bmdc':
+                return {
+                    title: t('admin_staff.bmdc.confirm'),
+                    description: bmdc.trim(),
+                    confirmLabel: t('admin_common.save_change'),
+                };
+            case 'give':
+                return {
+                    title: t('admin_staff.roles.give.title', {
+                        role: roleName(pending.role),
+                    }),
+                    confirmLabel: t('admin_staff.roles.give'),
+                };
+            case 'remove':
+                return {
+                    title: t('admin_staff.roles.remove.title', {
+                        role: roleName(pending.role),
+                    }),
+                    confirmLabel: t('admin_staff.roles.remove'),
+                    tone: 'danger',
+                };
+            case 'phone':
+                return {
+                    title: t('admin_staff.phone.confirm.title', {
+                        phone: phone.value ?? '',
+                    }),
+                    description: t('admin_staff.phone.body'),
+                    confirmLabel: t('admin_staff.phone.change'),
+                };
+            case 'lock':
+                return {
+                    title: t('admin_staff.lock.title', { name }),
+                    description: t('admin_staff.lock.body'),
+                    confirmLabel: t('admin_staff.lock'),
+                    tone: 'danger',
+                };
+            case 'unlock':
+                return {
+                    title: t('admin_staff.unlock.title', { name }),
+                    confirmLabel: t('admin_staff.unlock'),
+                };
+            case 'reset':
+                return {
+                    title: t('admin_staff.reset.title', { name }),
+                    description: t('admin_staff.reset.body'),
+                    confirmLabel: t('admin_staff.reset'),
+                    tone: 'danger',
+                };
+            case 'reopen':
+                return {
+                    title: t('admin_staff.reopen.title', { name }),
+                    confirmLabel: t('admin_staff.reopen'),
+                };
+            default:
+                return { title: '', confirmLabel: '' };
+        }
+    };
+
+    const text = dialogText();
+
+    const checkPhone = () => {
+        const problem = phonePairProblem(phone, phoneAgain);
+
+        if (problem) {
+            setPhoneError({
+                field:
+                    problem === 'admin_staff.error.phone_invalid'
+                        ? 'phone'
+                        : 'phoneAgain',
+                message: t(problem),
+            });
+
+            return;
+        }
+
+        setPhoneError(null);
+        setPhoneOpen(false);
+        setPending({ kind: 'phone' });
+    };
+
+    return (
+        <AdminPage
+            title={name}
+            description={[profile.title, profile.phoneMasked]
+                .filter(Boolean)
+                .join(' · ')}
+            back={{ href: actions.back, label: t('admin_common.back') }}
+            actions={
+                <Button variant="secondary" icon={History} asChild>
+                    <Link href={actions.history}>
+                        {t('admin_common.history')}
+                    </Link>
+                </Button>
+            }
+            dialog={dialog}
+        >
+            {isSelf ? (
+                <Alert tone="info" title={t('admin_staff.self')} />
+            ) : null}
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+                <AdminCard
+                    title={t('admin_staff.profile.title')}
+                    actions={
+                        profile.isSample ? (
+                            <Badge tone="sample">
+                                {t('common.badge.sample')}
+                            </Badge>
+                        ) : null
+                    }
+                >
+                    <FormField label={t('admin_staff.field.name')}>
+                        {(control) => (
+                            <TextInput
+                                {...control}
+                                maxLength={80}
+                                value={displayName}
+                                onChange={(event) =>
+                                    setDisplayName(event.target.value)
+                                }
+                            />
+                        )}
+                    </FormField>
+                    <FormField label={t('admin_staff.field.title')}>
+                        {(control) => (
+                            <TextInput
+                                {...control}
+                                maxLength={80}
+                                value={title}
+                                onChange={(event) =>
+                                    setTitle(event.target.value)
+                                }
+                            />
+                        )}
+                    </FormField>
+                    <Button
+                        icon={Save}
+                        className="self-start"
+                        disabled={
+                            displayName.trim() === '' ||
+                            (displayName === profile.displayName &&
+                                title === (profile.title ?? ''))
+                        }
+                        onClick={() => setPending({ kind: 'profile' })}
+                    >
+                        {t('admin_staff.profile.save')}
+                    </Button>
+                </AdminCard>
+                <AdminCard title={t('admin_staff.account.title')}>
+                    <dl className="flex flex-col gap-2 text-body">
+                        <div className="flex flex-wrap justify-between gap-2">
+                            <dt className="text-text-secondary">
+                                {t('admin_staff.column.status')}
+                            </dt>
+                            <dd className="text-text-primary">
+                                {t(`admin_staff.status.${profile.status}`)}
+                            </dd>
+                        </div>
+                        <div className="flex flex-wrap justify-between gap-2">
+                            <dt className="text-text-secondary">
+                                {t('admin_staff.column.two_step')}
+                            </dt>
+                            <dd className="text-text-primary">
+                                {secondStep.enrolled && secondStep.method
+                                    ? t(
+                                          `admin_staff.second_step.method.${secondStep.method}`,
+                                      )
+                                    : t('admin_staff.second_step.not_set')}
+                            </dd>
+                        </div>
+                    </dl>
+                    {secondStep.enrolUntil ? (
+                        <p className="text-small text-text-secondary">
+                            {t('admin_staff.second_step.window', {
+                                when: format.dateTime(secondStep.enrolUntil),
+                            })}
+                        </p>
+                    ) : null}
+                    <div className="flex flex-wrap gap-2">
+                        {actions.lock ? (
+                            <Button
+                                variant="secondary"
+                                icon={Lock}
+                                onClick={() => setPending({ kind: 'lock' })}
+                            >
+                                {t('admin_staff.lock')}
+                            </Button>
+                        ) : null}
+                        {actions.unlock ? (
+                            <Button
+                                variant="secondary"
+                                icon={LockOpen}
+                                onClick={() => setPending({ kind: 'unlock' })}
+                            >
+                                {t('admin_staff.unlock')}
+                            </Button>
+                        ) : null}
+                        {actions.resetSecondStep ? (
+                            <Button
+                                variant="secondary"
+                                icon={KeyRound}
+                                onClick={() => setPending({ kind: 'reset' })}
+                            >
+                                {t('admin_staff.reset')}
+                            </Button>
+                        ) : null}
+                        {actions.reopenInvite ? (
+                            <Button
+                                variant="secondary"
+                                onClick={() => setPending({ kind: 'reopen' })}
+                            >
+                                {t('admin_staff.reopen')}
+                            </Button>
+                        ) : null}
+                    </div>
+                </AdminCard>
+                {actions.setRoles ? (
+                    <AdminCard title={t('admin_staff.roles.title')}>
+                        <ul className="flex flex-col divide-y divide-border-default">
+                            {roleOptions.map((role) => {
+                                const held = roles.codes.includes(role.code);
+                                const blocked =
+                                    !held &&
+                                    role.needsEnrolment &&
+                                    !secondStep.enrolled;
+                                const label = held
+                                    ? t('admin_staff.roles.remove')
+                                    : t('admin_staff.roles.give');
+
+                                return (
+                                    <li
+                                        key={role.code}
+                                        className="flex flex-wrap items-center justify-between gap-3 py-3"
+                                    >
+                                        <span className="flex min-w-0 flex-col gap-0.5">
+                                            <span className="flex flex-wrap items-center gap-2 text-body-strong text-text-primary">
+                                                {roleName(role)}
+                                                {held ? (
+                                                    <Badge tone="success">
+                                                        {t(
+                                                            'admin_staff.roles.held',
+                                                        )}
+                                                    </Badge>
+                                                ) : null}
+                                            </span>
+                                            {blocked ? (
+                                                <span className="text-small text-text-secondary">
+                                                    {t(
+                                                        'admin_staff.roles.needs_enrolment',
+                                                    )}
+                                                </span>
+                                            ) : null}
+                                        </span>
+                                        <Button
+                                            size="sm"
+                                            variant="secondary"
+                                            aria-label={`${label}: ${roleName(role)}`}
+                                            disabled={blocked}
+                                            onClick={() =>
+                                                setPending({
+                                                    kind: held
+                                                        ? 'remove'
+                                                        : 'give',
+                                                    role,
+                                                })
+                                            }
+                                        >
+                                            {label}
+                                        </Button>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </AdminCard>
+                ) : null}
+                {actions.setBmdc ? (
+                    <AdminCard title={t('admin_staff.bmdc.title')}>
+                        <FormField
+                            label={t('admin_staff.bmdc.title')}
+                            hint={t('admin_staff.bmdc.hint')}
+                        >
+                            {(control) => (
+                                <TextInput
+                                    {...control}
+                                    maxLength={20}
+                                    autoCapitalize="characters"
+                                    value={bmdc}
+                                    onChange={(event) =>
+                                        setBmdc(
+                                            event.target.value.toUpperCase(),
+                                        )
+                                    }
+                                />
+                            )}
+                        </FormField>
+                        <Button
+                            icon={Save}
+                            className="self-start"
+                            disabled={bmdc === (profile.bmdcNumber ?? '')}
+                            onClick={() => setPending({ kind: 'bmdc' })}
+                        >
+                            {t('admin_staff.bmdc.save')}
+                        </Button>
+                    </AdminCard>
+                ) : null}
+                {actions.changePhone ? (
+                    <AdminCard title={t('admin_staff.phone.title')}>
+                        <p className="text-body text-text-primary">
+                            {t('admin_staff.phone.current', {
+                                phone: profile.phoneMasked,
+                            })}
+                        </p>
+                        <p className="text-small text-text-secondary">
+                            {t('admin_staff.phone.body')}
+                        </p>
+                        <Button
+                            variant="secondary"
+                            icon={Phone}
+                            className="self-start"
+                            onClick={() => setPhoneOpen(true)}
+                        >
+                            {t('admin_staff.phone.change')}
+                        </Button>
+                    </AdminCard>
+                ) : null}
+            </div>
+            {actions.changePhone ? (
+                <Sheet
+                    open={phoneOpen}
+                    onOpenChange={setPhoneOpen}
+                    title={t('admin_staff.phone.change')}
+                    description={t('admin_staff.phone.body')}
+                    footer={
+                        <Button onClick={checkPhone}>
+                            {t('admin_staff.invite.continue')}
+                        </Button>
+                    }
+                >
+                    <div className="flex flex-col gap-4">
+                        <FormField
+                            label={t('admin_staff.phone.new')}
+                            error={
+                                phoneError?.field === 'phone'
+                                    ? phoneError.message
+                                    : undefined
+                            }
+                        >
+                            {(control) => (
+                                <PhoneInput
+                                    {...control}
+                                    value={phone.value}
+                                    onValueChange={(result) =>
+                                        setPhone({
+                                            value: result.value,
+                                            text: result.text,
+                                        })
+                                    }
+                                />
+                            )}
+                        </FormField>
+                        <FormField
+                            label={t('admin_staff.phone.new_again')}
+                            error={
+                                phoneError?.field === 'phoneAgain'
+                                    ? phoneError.message
+                                    : undefined
+                            }
+                        >
+                            {(control) => (
+                                <PhoneInput
+                                    {...control}
+                                    value={phoneAgain.value}
+                                    onValueChange={(result) =>
+                                        setPhoneAgain({
+                                            value: result.value,
+                                            text: result.text,
+                                        })
+                                    }
+                                />
+                            )}
+                        </FormField>
+                    </div>
+                </Sheet>
+            ) : null}
+            <ConfirmDialog
+                open={pending !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        close();
+                    }
+                }}
+                tone={text.tone}
+                title={text.title}
+                description={text.description}
+                confirmLabel={text.confirmLabel}
+                busy={busy}
+                reasonRequired={{
+                    minLength: 1,
+                    maxLength: 500,
+                    label: t('admin_common.reason.label'),
+                }}
+                onConfirm={confirm}
+            >
+                {takesApprover ? (
+                    <FormField
+                        label={t('admin_staff.field.approver')}
+                        error={approverError}
+                    >
+                        {(control) => (
+                            <Select
+                                {...control}
+                                value={approver}
+                                onChange={(event) => {
+                                    setApprover(event.target.value);
+                                    setApproverError(undefined);
+                                }}
+                                options={approverOptions.map((option) => ({
+                                    value: option.userId,
+                                    label: option.displayName,
+                                }))}
+                            />
+                        )}
+                    </FormField>
+                ) : null}
+            </ConfirmDialog>
+        </AdminPage>
+    );
+}
