@@ -45,6 +45,7 @@ const CATALOGUE_DEPARTURES = [
     'auth.ticket_minutes' => 'plan-WP-07 R13 owner decision, by CR: life of a sign-up, number change or gate-step ticket',
     'auth.ticket_max_minutes' => 'plan-WP-07 R13 owner decision, by CR: the cap those renewals reach',
     'retention.auth_events.days' => 'plan-WP-07 R26 owner decision, by CR: retention of auth_events and auth_tickets',
+    'auth.staff_approval_minutes' => 'WP-09 security review 19 Dec (FIX-1): life of a request that waits for a second admin',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -267,7 +268,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 214 definitions with unique keys and every field', function (): void {
+it('holds 215 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -286,8 +287,8 @@ it('holds 214 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(214)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(214)
+    expect($rows)->toHaveCount(215)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(215)
         ->and($problems)->toBe([]);
 });
 
@@ -412,10 +413,10 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(214)
+        ->and(count(catalogueRows()))->toBe(215)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 139, 'role' => 27, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 140, 'role' => 27, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -597,7 +598,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 214 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 215 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -646,7 +647,7 @@ it('seeds exactly the 214 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(214)
+    expect($stored)->toHaveCount(215)
         ->and($problems)->toBe([]);
 });
 
