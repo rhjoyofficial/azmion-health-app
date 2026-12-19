@@ -240,7 +240,8 @@ it('asks for a step-up first on a key that needs one, and saves nothing', functi
     $this->withHeaders(SettingsFixtures::inertia(url('/admin/settings/pin.max_attempts')))->put('/admin/settings/pin.max_attempts', $body)
         ->assertStatus(303)
         ->assertSessionHas('auth_problem', fn (array $problem): bool => $problem['code'] === 'step_up_required');
-    $this->putJson('/admin/settings/pin.max_attempts', $body)->assertForbidden()->assertJsonPath('code', 'step_up_required');
+    // withHeaders() above stays on every later request of the test: drop the Inertia headers for the JSON call.
+    $this->flushHeaders()->putJson('/admin/settings/pin.max_attempts', $body)->assertForbidden()->assertJsonPath('code', 'step_up_required');
 
     expect(SettingChange::query()->count())->toBe(0);
 });
