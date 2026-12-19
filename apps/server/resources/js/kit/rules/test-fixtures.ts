@@ -1,6 +1,5 @@
 // Stub props of the rule data screens (group F tests): a danger-sign draft with three entries,
 // typed from admin-pages.d.ts so a contract change breaks the tests first.
-import { pageOf } from '@/kit/test/admin';
 import type {
     RuleDataIndexPageProps,
     RuleEntryColumn,
@@ -11,6 +10,16 @@ import type {
 } from '@/types/admin-pages';
 
 export const BASE = '/admin/rule-data/danger-signs';
+
+/** A page-mode ListQuery envelope around some rows (as pageOf in kit/test/admin, which this
+ * non-test file may not import: no-raw-colours keeps kit/test out of the kit scan). */
+function pageOf<T>(data: T[]) {
+    return {
+        data,
+        meta: { page: 1, limit: 20, total: data.length, last_page: 1 },
+        links: { first: null, last: null, prev: null, next: null },
+    };
+}
 
 export const versionRows: RuleSetVersionRow[] = [
     {
