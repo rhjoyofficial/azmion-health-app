@@ -322,8 +322,12 @@ describe('the two-step guard (decision 19, R17, CR-05)', function (): void {
             [$table],
         );
 
+        // The no-op UPDATE names a column that is no key (B-R4M1): the lock is FOR NO KEY UPDATE, so foreign-key
+        // checks against the user pass (UserRowLockTest holds both halves with two connections).
         expect($first)->toBe("a_user_lock_{$table}")
-            ->and(DB::scalar("SELECT pg_get_functiondef('foundation_lock_user_row()'::regprocedure)"))->toContain('UPDATE users SET id = id');
+            ->and(DB::scalar("SELECT pg_get_functiondef('foundation_lock_user_row()'::regprocedure)"))
+            ->toContain('UPDATE users SET updated_at = updated_at')
+            ->not->toContain('SET id = id');
     })->with(['user_two_factor', 'user_roles']);
 
     it('checks at commit: both guard triggers are DEFERRABLE INITIALLY DEFERRED', function (string $table): void {
