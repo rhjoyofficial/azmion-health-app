@@ -392,7 +392,8 @@ final class SignInFlow
 
         $issued = $this->issue->handle(TicketKind::SecondStep, $surface, $phoneHash, $user->account_kind, $user->id, state: ['stage' => 'second_step']);
         if ($this->maySkipSecondStep($surface, $user, $device)) {
-            $this->setStage($issued->model, 'gates', false);
+            // Skipped only because this device is known: the finish asks again under the account's lock (nextOrDone).
+            $issued->model->forceFill(['state_enc' => ['stage' => 'gates', 'second_step' => false, 'known_device' => true]])->save();
 
             return $this->nextOrDone($surface, $user, $issued->ticket, $issued->model, $device, $from);
         }
@@ -433,12 +434,31 @@ final class SignInFlow
         $from->to(SignInStep::SignedIn);
         $state = $row->getAttribute('state_enc');
         $secondStepPassed = is_array($state) && ($state['second_step'] ?? false) === true;
+        $viaKnownDevice = is_array($state) && ($state['known_device'] ?? false) === true;
+        $startedWith = $row->getAttribute('phone_hash');
 
-        $result = DB::transaction(function () use ($surface, $user, $ticket, $device, $secondStepPassed): SignInResult {
+        // The finish takes the user row FIRST, then its ticket and its device row: the order of every path that signs
+        // devices out (the phone move, the PIN reset, the staff lock, the freeze link). Before round 4 it took the
+        // device row first and the user row last, and closed a deadlock with them (verifier round 4, R4-L5).
+        // Under that lock the account is read again, because one of those paths may have finished while this sign-in
+        // waited: a locked account is refused; so is a sign-in that began with a number the account no longer holds
+        // (a phone move signs every other device out, and this one must not come in behind it), and one that skipped
+        // the second step for a device that is no longer known. Each is refused before anything is written, so the
+        // ticket is not spent. Run again once when PostgreSQL ends it at REPEATABLE READ (everything is read inside).
+        $result = DB::transaction(function () use ($surface, $user, $ticket, $device, $secondStepPassed, $viaKnownDevice, $startedWith): SignInResult {
+            $this->lock->lockUser($user->id);
+            $now = User::query()->findOrFail($user->id);
+            if ($now->status !== 'active') {
+                throw new AuthProblem('account_locked', 423);
+            }
+            $sameNumber = is_string($startedWith) && is_string($now->phone_hash) && hash_equals($now->phone_hash, $startedWith);
+            if (! $sameNumber || ($viaKnownDevice && $this->devices->knownRow($now, $device) === null)) {
+                throw CodeProblem::ticketInvalid();
+            }
             $this->tickets->consume($ticket, TicketKind::SecondStep, $surface, null, $user->id);
 
             return $this->establish($surface, $user, $device, $secondStepPassed);
-        });
+        }, 2);
 
         return new SignInResult(SignInStep::SignedIn, $user, deviceSessionId: $result->deviceSessionId, trustToken: $result->trustToken,
             apiToken: $result->apiToken, apiTokenExpiresAt: $result->apiTokenExpiresAt, newDevice: $result->newDevice,
