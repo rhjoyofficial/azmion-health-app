@@ -2,6 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
+use App\Modules\Foundation\Http\Controllers\Admin\RoleController;
+use App\Modules\Foundation\Http\Controllers\Admin\StaffController;
+use App\Modules\Foundation\Http\Controllers\Admin\StaffSecurityController;
 use App\Modules\Foundation\Http\Controllers\Web\ActiveRoleController;
 use App\Modules\Foundation\Http\Controllers\Web\ForgotPinController;
 use App\Modules\Foundation\Http\Controllers\Web\GateController;
@@ -10,6 +14,8 @@ use App\Modules\Foundation\Http\Controllers\Web\SecondStepController;
 use App\Modules\Foundation\Http\Controllers\Web\SecurityController;
 use App\Modules\Foundation\Http\Controllers\Web\SessionController;
 use App\Modules\Foundation\Http\Controllers\Web\SignInController;
+use App\Modules\Foundation\Models\Role;
+use App\Modules\Foundation\Support\AccessGuard;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
 
@@ -94,3 +100,39 @@ foreach (['app', 'console', 'admin'] as $s) {
         });
     });
 }
+
+// WP-09 group B (access): AD-07 the role editor and AD-08 the staff pages (plan-WP-09 routes table, decisions 29 to 38,
+// 54, 55). Signed in on the admin surface; every route names its permission (`can:`), every write the plan marks STEP
+// carries `step_up`, every route `throttle:api`; the Actions check the permission, the reason and the step-up again.
+// {adminRole} binds any role by id (the Role model's own binding is deny by default); {staffUser} binds staff and
+// partner accounts only (never the system actor), so a patient or doctor id is 404 on every staff route (decision 38). The record history
+// routes (/admin/roles/{role}/history, /admin/staff/{user}/history) are the lead's (step 4).
+Route::bind('adminRole', fn (string $value): Role => Role::query()->whereKey(strtolower($value))->firstOrFail());
+Route::bind('staffUser', fn (string $value): User => AccessGuard::staffAccounts()->whereKey(strtolower($value))->firstOrFail());
+
+Route::prefix('admin')
+    ->middleware(['auth', 'device-session', 'surface:admin', 'idle'])
+    ->name('admin.')
+    ->whereUuid(['adminRole', 'staffUser'])
+    ->group(function (): void {
+        $manage = 'can:'.PermissionKeys::ROLES_MANAGE;
+
+        Route::get('roles', [RoleController::class, 'index'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('roles.index');
+        Route::post('roles', [RoleController::class, 'store'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('roles.store');
+        Route::get('roles/{adminRole}', [RoleController::class, 'show'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('roles.show');
+        Route::put('roles/{adminRole}/permissions', [RoleController::class, 'updatePermissions'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('roles.permissions');
+        Route::delete('roles/{adminRole}', [RoleController::class, 'destroy'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('roles.destroy');
+
+        Route::get('staff', [StaffController::class, 'index'])->middleware(['can:'.PermissionKeys::USERS_LOCK, 'throttle:api'])->defaults('surface', 'admin')->name('staff.index');
+        Route::post('staff', [StaffController::class, 'store'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.store');
+        Route::get('staff/{staffUser}', [StaffController::class, 'show'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff.show');
+        Route::patch('staff/{staffUser}', [StaffController::class, 'update'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff.update');
+        Route::put('staff/{staffUser}/bmdc', [StaffController::class, 'bmdc'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.bmdc');
+        Route::post('staff/{staffUser}/phone', [StaffController::class, 'phone'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.phone');
+        Route::put('staff/{staffUser}/roles', [StaffController::class, 'roles'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.roles');
+        Route::post('staff/{staffUser}/reopen-invite', [StaffController::class, 'reopenInvite'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.reopen-invite');
+        Route::post('staff/{staffUser}/lock', [StaffSecurityController::class, 'lock'])->middleware(['can:'.PermissionKeys::USERS_LOCK, 'throttle:api'])->defaults('surface', 'admin')->name('staff.lock');
+        Route::post('staff/{staffUser}/unlock', [StaffSecurityController::class, 'unlock'])->middleware(['can:'.PermissionKeys::USERS_UNLOCK, 'throttle:api'])->defaults('surface', 'admin')->name('staff.unlock');
+        Route::post('staff/{staffUser}/reset-second-step', [StaffSecurityController::class, 'resetSecondStep'])
+            ->middleware(['can:'.PermissionKeys::SECOND_STEP_RESET, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.reset-second-step');
+    });

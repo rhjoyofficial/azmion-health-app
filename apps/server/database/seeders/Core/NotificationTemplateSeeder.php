@@ -36,6 +36,35 @@ final class NotificationTemplateSeeder extends Seeder
         'security.recovery_code_used' => ['রিকভারি কোড ব্যবহার হয়েছে', 'একটি রিকভারি কোড দিয়ে সাইন ইন হয়েছে। আপনার অথেনটিকেটর আবার সেট করুন।', 'Recovery code used', 'A recovery code was used to sign in. Set up your authenticator again.'],
         'security.second_step_reset' => ['দ্বিতীয় ধাপ রিসেট', 'একজন অ্যাডমিন একটি অ্যাকাউন্টের দ্বিতীয় ধাপ রিসেট করেছেন।', 'Second step reset', 'An admin reset the second step of an account.'],
         'security.enrol_window_used' => ['প্রথম দ্বিতীয় ধাপ সেট হয়েছে', 'অ্যাডমিনের খোলা সময়ের মধ্যে একটি কর্মী বা ডাক্তার অ্যাকাউন্ট তার প্রথম দ্বিতীয় ধাপ সেট করেছে।', 'First second step set', 'A staff or doctor account set its first second step inside the window an admin opened.'],
+        // plan-WP-09 group B: to every admin after a change of the role editor or the staff pages (decisions 33 to 37, 54).
+        'security.staff_invited' => ['নতুন কর্মী আমন্ত্রিত', 'একজন অ্যাডমিন একজন নতুন কর্মীকে আমন্ত্রণ জানিয়েছেন। কর্মী তালিকায় দেখুন।', 'New staff invited', 'An admin invited a new staff member. See the staff list.'],
+        'security.role_permissions_changed' => ['ভূমিকার অনুমতি বদলানো হয়েছে', 'একজন অ্যাডমিন একটি ভূমিকার অনুমতি বদলেছেন। রেকর্ড ইতিহাসে দেখুন।', 'Role permissions changed', 'An admin changed the permissions of a role. See the record history.'],
+        'security.staff_bmdc_changed' => ['কর্মীর বিএমডিসি নম্বর বদলানো হয়েছে', 'একজন অ্যাডমিন একজন কর্মীর বিএমডিসি নম্বর বদলেছেন। রেকর্ড ইতিহাসে দেখুন।', 'Staff BMDC number changed', 'An admin changed the BMDC number of a staff member. See the record history.'],
+        'security.staff_phone_changed' => ['কর্মীর ফোন নম্বর বদলানো হয়েছে', 'একজন অ্যাডমিন একজন কর্মীর ফোন নম্বর বদলেছেন। তার সব ডিভাইস সাইন আউট হয়েছে এবং দ্বিতীয় ধাপ রিসেট হয়েছে।', 'Staff phone number changed', 'An admin changed the phone number of a staff member. Every device was signed out and the second step was reset.'],
+        'security.admin_role_granted' => ['অ্যাডমিন ভূমিকা দেওয়া হয়েছে', 'একজন অ্যাডমিন আরেকটি অ্যাকাউন্টকে অ্যাডমিন ভূমিকা দিয়েছেন। কর্মী তালিকায় দেখুন।', 'Admin role given', 'An admin gave the admin role to another account. See the staff list.'],
+    ];
+
+    /**
+     * The text messages of the staff pages (plan-WP-09 decisions 36 and 54), key => [bn body, en body]. Sent by
+     * StaffTexts through the SmsSender to a staff number: the invite, and after a phone change one to the old number and
+     * one to the new. Brand first; no code, PIN or phone number; {{hours}} is the 24 hour sign-in window, {{link}} the
+     * admin sign-in address.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    public const array STAFF_SMS = [
+        'staff.invite' => [
+            'দরদী: আপনাকে কর্মী হিসেবে আমন্ত্রণ জানানো হয়েছে। {{hours}} ঘণ্টার মধ্যে এই নম্বর দিয়ে {{link}} এ সাইন ইন করে নিজের পিন সেট করুন।',
+            'Dorodi: you are invited as staff. Sign in within {{hours}} hours at {{link}} with this number and set your own PIN.',
+        ],
+        'staff.phone_changed_old' => [
+            'দরদী: আপনার কর্মী অ্যাকাউন্ট আর এই নম্বর ব্যবহার করছে না। আপনি না চাইলে এখনই একজন অ্যাডমিনকে জানান।',
+            'Dorodi: your staff account no longer uses this number. If you did not ask for this, tell an admin now.',
+        ],
+        'staff.phone_changed_new' => [
+            'দরদী: আপনার কর্মী অ্যাকাউন্ট এখন এই নম্বর ব্যবহার করছে। {{hours}} ঘণ্টার মধ্যে {{link}} এ সাইন ইন করে নতুন পিন সেট করুন।',
+            'Dorodi: your staff account now uses this number. Sign in within {{hours}} hours at {{link}} and set a new PIN.',
+        ],
     ];
 
     /**
@@ -94,7 +123,7 @@ final class NotificationTemplateSeeder extends Seeder
                 }
             }
         }
-        foreach (self::SECURITY_SMS as $key => [$bnBody, $enBody]) {
+        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS] as $key => [$bnBody, $enBody]) {
             foreach (['bn' => $bnBody, 'en' => $enBody] as $locale => $body) {
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
             }

@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation;
 
+use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\SessionTimeouts;
 use App\Core\Http\ProblemDetails;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Sms\SmsBinding;
+use App\Core\RuleSets\Contracts\NamedClinicians;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Models\User;
 use App\Modules\Foundation\Http\Middleware\EnsureDeviceSessionActive;
@@ -22,8 +24,11 @@ use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Foundation\Support\AccessToken;
 use App\Modules\Foundation\Support\IdleLimits;
+use App\Modules\Foundation\Support\NamedMedicalLeads;
+use App\Modules\Foundation\Support\PartnerDisplayNames;
 use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Foundation\Support\RoleScopeTargets;
+use App\Modules\Foundation\Support\StaffDisplayNames;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -57,6 +62,12 @@ final class FoundationServiceProvider extends ServiceProvider
         // WP-09 group A: the role targets of a setting override (plan-WP-09 decision 6).
         $this->app->singleton(RoleScopeTargets::class);
         $this->app->tag([RoleScopeTargets::class], ScopeTargets::TAG);
+        // WP-09 group B: the real medical-lead reader over Core's fail-closed default (decisions 15, 35), and the
+        // staff and partner names of the base's display-name contract (decision 49).
+        $this->app->singleton(NamedClinicians::class, NamedMedicalLeads::class);
+        $this->app->singleton(StaffDisplayNames::class);
+        $this->app->singleton(PartnerDisplayNames::class);
+        $this->app->tag([StaffDisplayNames::class, PartnerDisplayNames::class], DisplayNamesForKind::TAG);
     }
 
     public function boot(): void

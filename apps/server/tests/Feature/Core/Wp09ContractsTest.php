@@ -180,7 +180,8 @@ it('never answers global, holds a search to at most 50, and lets the reader regi
 it('names nobody a medical lead by default (fail closed)', function (): void {
     $user = User::factory()->kind('staff')->create();
 
-    expect(app(NamedClinicians::class))->toBeInstanceOf(NoNamedClinicians::class)
+    // Core's default names nobody; Foundation binds the real reader (group B), which names no plain staff user.
+    expect((new NoNamedClinicians)->isNamedMedicalLead($user->id))->toBeFalse()
         ->and(app(NamedClinicians::class)->isNamedMedicalLead($user->id))->toBeFalse();
 });
 
