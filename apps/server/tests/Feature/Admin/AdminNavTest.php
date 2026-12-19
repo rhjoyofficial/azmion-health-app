@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
+use Tests\Support\AdminNavRules;
 
 /*
  * The admin menu registry against the routes and the permissions (shared base of WP-08 and WP-09, piece 4;
@@ -203,23 +204,19 @@ function adminNavRoute(string $href): ?RoutingRoute
     return null;
 }
 
-/**
- * The permission keys the route asks for: every `can:<key>` of its middleware, and ALL of them must be held.
- * A work package that guards a menu page another way (a policy in the controller, an "any of" middleware)
- * teaches this function that way; until then such a page fails the test instead of passing unseen.
- *
- * @return list<string>
+/*
+ * How a route guards a page, and whether an item asks exactly that, live in Tests\Support\AdminNavRules
+ * (plan-WP-09 decision 46). Two forms are read: `can:<key>` (every one must be held) and `can_any:<k1>,<k2>,...`
+ * (one of them is enough, the route middleware App\Core\Http\Middleware\CanAny). The rule: an item with ONE key
+ * needs a route with `can:` and exactly that key; an item with more than one key (an any-of item) needs a route
+ * with `can_any:` and exactly the same set of keys. Any other pairing fails. A page guarded another way (a policy
+ * in the controller) is taught to AdminNavRules::routeGuard(); until then it fails here instead of passing unseen.
  */
-function adminNavRouteKeys(RoutingRoute $route): array
-{
-    $keys = [];
-    foreach ($route->gatherMiddleware() as $middleware) {
-        if (is_string($middleware) && str_starts_with($middleware, 'can:')) {
-            $keys[] = substr($middleware, 4);
-        }
-    }
 
-    return $keys;
+/** A GET route under /admin/_nav-test for the guard cases below (registered in this test process only). */
+function adminNavTestRoute(string $path, array $middleware): RoutingRoute
+{
+    return Route::get('/admin/_nav-test/'.$path, fn (): string => 'ok')->middleware($middleware);
 }
 
 it('is plain data: strings, numbers, icon names, lists and objects', function (): void {
@@ -317,14 +314,71 @@ it('points every item at a page of the admin panel that exists, and asks exactly
         expect(in_array('auth', $middleware, true))->toBeTrue("{$where}: the page is not behind sign-in")
             ->and(in_array('surface:admin', $middleware, true))->toBeTrue("{$where}: the page is not on the admin surface");
 
-        $routeKeys = adminNavRouteKeys($route);
-        expect($routeKeys)->not->toBe([], "{$where}: the route names no permission this test can read (see adminNavRouteKeys)");
         foreach ($node['permissions'] as $key) {
             expect(in_array($key, $catalogue, true))->toBeTrue("{$where}: {$key} is not in the permission catalogue");
-            // A person who holds only this key sees the item. The page must then let that person in.
-            expect($routeKeys)->toBe([$key], "{$where}: the item shows with {$key}, the route asks for ".implode(' and ', $routeKeys));
         }
+        // A person who holds only one of the item's keys sees the item. The page must then let that person in.
+        expect(AdminNavRules::guardProblem($node['permissions'], AdminNavRules::routeGuard($route)))->toBeNull($where);
     }
+});
+
+it('reads both route guards and says which form it read', function (): void {
+    expect(AdminNavRules::routeGuard(adminNavTestRoute('one', ['auth', 'can:admin.areas.manage'])))
+        ->toBe(['form' => 'can', 'keys' => ['admin.areas.manage']])
+        ->and(AdminNavRules::routeGuard(adminNavTestRoute('any', ['auth', 'can_any:settings.edit,admin.settings.read_money'])))
+        ->toBe(['form' => 'can_any', 'keys' => ['settings.edit', 'admin.settings.read_money']])
+        ->and(AdminNavRules::routeGuard(adminNavTestRoute('both', ['can:settings.edit', 'can_any:settings.edit,settings.edit_content'])))
+        ->toBe(['form' => 'mixed', 'keys' => ['settings.edit', 'settings.edit', 'settings.edit_content']])
+        ->and(AdminNavRules::routeGuard(adminNavTestRoute('none', ['auth'])))
+        ->toBe(['form' => null, 'keys' => []]);
+});
+
+it('lets an item ask what its route asks: one key with can:, an any-of list with can_any: of the same set', function (array $itemKeys, array $guard): void {
+    expect(AdminNavRules::guardProblem($itemKeys, $guard))->toBeNull();
+})->with([
+    'one key, can: with that key' => [['admin.areas.manage'], ['form' => 'can', 'keys' => ['admin.areas.manage']]],
+    'two keys, can_any: with the same two' => [['settings.edit', 'settings.edit_content'], ['form' => 'can_any', 'keys' => ['settings.edit', 'settings.edit_content']]],
+    'three keys, can_any: with the same three in another order' => [['a.b.c', 'd.e.f', 'g.h.i'], ['form' => 'can_any', 'keys' => ['g.h.i', 'a.b.c', 'd.e.f']]],
+]);
+
+it('refuses an item that asks other than its route asks (decision 46: the two failing shapes and their neighbours)', function (array $itemKeys, array $guard): void {
+    expect(AdminNavRules::guardProblem($itemKeys, $guard))->toBeString()->not->toBe('');
+})->with([
+    'an item with two keys on a route with a plain can:' => [['settings.edit', 'settings.edit_content'], ['form' => 'can', 'keys' => ['settings.edit']]],
+    'an item with two keys on a route that asks for both with can:' => [['settings.edit', 'settings.edit_content'], ['form' => 'can', 'keys' => ['settings.edit', 'settings.edit_content']]],
+    'an item with one key on a route with can_any:' => [['settings.edit'], ['form' => 'can_any', 'keys' => ['settings.edit', 'settings.edit_content']]],
+    'an item with one key on a route with can_any: of that key alone' => [['settings.edit'], ['form' => 'can_any', 'keys' => ['settings.edit']]],
+    'an any-of item on a can_any: route with one key more' => [['settings.edit', 'settings.edit_content'], ['form' => 'can_any', 'keys' => ['settings.edit', 'settings.edit_content', 'settings.edit_clinical']]],
+    'an any-of item on a can_any: route with one key less' => [['settings.edit', 'settings.edit_content', 'settings.edit_clinical'], ['form' => 'can_any', 'keys' => ['settings.edit', 'settings.edit_content']]],
+    'an any-of item that names one key twice' => [['settings.edit', 'settings.edit'], ['form' => 'can_any', 'keys' => ['settings.edit']]],
+    'a single-key item on a route with can: of another key' => [['settings.edit'], ['form' => 'can', 'keys' => ['admin.brand.set']]],
+    'a route with both forms' => [['settings.edit'], ['form' => 'mixed', 'keys' => ['settings.edit', 'settings.edit']]],
+    'a route with no guard this test can read' => [['settings.edit'], ['form' => null, 'keys' => []]],
+]);
+
+it('has nothing after the list and no second use of the name adminNav (finding E-1)', function (): void {
+    expect(AdminNavRules::trailProblems((string) file_get_contents(base_path(ADMIN_NAV_FILE))))->toBe([]);
+});
+
+it('refuses code after the list or a second use of the name adminNav (finding E-1)', function (string $tail, string $head): void {
+    $source = (string) file_get_contents(base_path(ADMIN_NAV_FILE));
+    $planted = str_replace("import {\n", $head."import {\n", $source).$tail;
+
+    expect($planted)->not->toBe($source)
+        ->and(AdminNavRules::trailProblems($planted))->not->toBe([]);
+})->with([
+    'an item pushed after the list' => ["adminNav.push({ key: 'roles', labelKey: 'admin_nav.home', href: '/admin', permissions: ['foundation.menus.read_own'] });\n", ''],
+    'an item pushed by index after the list' => ["adminNav[9] = { key: 'x', labelKey: 'admin_nav.home', href: '/admin', permissions: ['foundation.menus.read_own'] };\n", ''],
+    'a statement after the list that does not name it' => ["export const other = 1;\n", ''],
+    'a block comment after the list' => ["/* note */\n", ''],
+    'the name used before the list' => ['', "// adminNav is changed below\n"],
+    'a default export of the list' => ["export default adminNav;\n", ''],
+]);
+
+it('allows white space and line comments after the list', function (): void {
+    $source = (string) file_get_contents(base_path(ADMIN_NAV_FILE));
+
+    expect(AdminNavRules::trailProblems($source."\n// the end of the menu\n\n"))->toBe([]);
 });
 
 it('lists exactly the pages of the work packages built so far, in menu order', function (): void {
