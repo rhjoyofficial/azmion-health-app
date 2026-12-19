@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Settings\Checks\BilingualTextFilled;
 use App\Core\Settings\Checks\BrandColoursPassContrast;
 use App\Core\Settings\Checks\BrandColourTokenFormat;
+use App\Core\Settings\Checks\BrandLogoFile;
 use App\Core\Settings\Checks\BrandNameBnLength;
 use App\Core\Settings\Checks\ClockTimes;
 use App\Core\Settings\Checks\ConfidenceBandsOrdered;
@@ -83,6 +84,8 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         DocumentNumberPrefixes::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
         // AIServiceProvider and EducationServiceProvider, after the Core provider (bootstrap/providers.php).
         AdapterIsActiveVendor::class, LowDataBelowStandard::class,
+        // AdminServiceProvider: brand.logo_file names a live uploaded logo (plan-WP-09 decision 25).
+        BrandLogoFile::class,
     ]);
 });
 

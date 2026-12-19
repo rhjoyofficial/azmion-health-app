@@ -9,6 +9,7 @@ use App\Core\Settings\Checks\BrandLogoFile;
 use App\Core\Settings\SettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
+use Throwable;
 
 /**
  * The one reader of the brand (CR-12, FR-ADM-09; plan-WP-06 decisions 8 to 13, R3, R13): name, Bangla
@@ -64,7 +65,15 @@ final class BrandTheme
 
         // plan-WP-09 decision 26: the stored brand version (the number of brand changes in force); a gallery
         // override of the colours adds its own mark so a client never keeps the real brand for the preview.
-        $version = (string) app(SettingsService::class)->brandVersion();
+        try {
+            $version = (string) app(SettingsService::class)->brandVersion();
+            $logoUrl = self::logoUrl($logoFile);
+        } catch (Throwable) {
+            // The database is gone or broken (for example while an error page renders): design defaults, as UiSettings.
+            Log::warning('ui: the brand version or logo could not be read, defaults used');
+            $version = '0';
+            $logoUrl = null;
+        }
         if ($override !== null) {
             $version .= '-'.substr(hash('sha256', json_encode($tokens->values(), JSON_THROW_ON_ERROR)), 0, 8);
         }
@@ -72,7 +81,7 @@ final class BrandTheme
         $brand = new self(
             is_string($nameEn) ? $nameEn : self::DEFAULT_NAME_EN,
             is_string($nameBn) ? $nameBn : self::DEFAULT_NAME_BN,
-            self::logoUrl($logoFile) ?? self::DEFAULT_LOGO,
+            $logoUrl ?? self::DEFAULT_LOGO,
             $tokens->cssVariables(),
             $version,
         );

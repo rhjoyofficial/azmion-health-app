@@ -38,6 +38,9 @@ beforeEach(function (): void {
     $this->editor = FactorsFixtures::user(['ADM']);
     $this->actingAs($this->editor);
     FactorsFixtures::permissions(PermissionKeys::all());
+    // brand.logo_file must name a live uploaded logo (BrandLogoFile, plan-WP-09 decision 25): the row of the id below.
+    DB::table('files')->insert(['id' => '019b1000-0000-7000-8000-00000000f11e', 'bucket' => 'public-media', 'object_key' => 'brand/'.'019b1000-0000-7000-8000-00000000f11e', 'mime' => 'image/png',
+        'size_bytes' => 10, 'sha256' => DB::raw("decode(repeat('ab', 32), 'hex')"), 'encryption' => 'none']);
 });
 
 /**

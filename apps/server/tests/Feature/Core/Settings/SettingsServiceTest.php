@@ -343,6 +343,9 @@ it('reads a nullable file setting as null until a file is set (brand.logo_file, 
     expect($this->settings->file('brand.logo_file'))->toBeNull();
 
     $fileId = '0193b3a0-7c4e-7a1b-9c3d-0000000010f0';
+    // A live uploaded logo row (BrandLogoFile, plan-WP-09 decision 25).
+    DB::table('files')->insert(['id' => $fileId, 'bucket' => 'public-media', 'object_key' => 'brand/'.$fileId, 'mime' => 'image/png',
+        'size_bytes' => 10, 'sha256' => DB::raw("decode(repeat('ab', 32), 'hex')"), 'encryption' => 'none']);
     $this->settings->set('brand.logo_file', $fileId, SettingScope::global(), 'New mark');
 
     expect($this->settings->file('brand.logo_file'))->toBe($fileId)
