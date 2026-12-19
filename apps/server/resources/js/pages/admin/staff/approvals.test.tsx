@@ -138,23 +138,7 @@ describe('staff approvals', () => {
         ).toBeInTheDocument();
     });
 
-    it('approves after a confirm, posting nothing but the request url', async () => {
-        const user = userEvent.setup();
-        renderKit(<StaffApprovals {...page([theirs])} />);
-
-        await user.click(screen.getByRole('button', { name: 'Approve' }));
-        await user.click(
-            within(screen.getByRole('alertdialog')).getByRole('button', {
-                name: 'Approve',
-            }),
-        );
-
-        expect(post).toHaveBeenCalledWith(
-            '/admin/staff-approvals/a1/approve',
-            {},
-            expect.any(Object),
-        );
-    });
+    // Approving now needs the typed number for a phone change: approvals-phone.test.tsx.
 
     it('says when nothing waits', () => {
         renderKit(<StaffApprovals {...page([])} />);
