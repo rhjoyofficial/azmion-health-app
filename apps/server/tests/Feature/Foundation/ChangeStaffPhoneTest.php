@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Modules\Foundation\Actions\ChangeStaffPhone;
 use App\Modules\Foundation\Models\AuthTicket;
 use App\Modules\Foundation\Models\DeviceSession;
+use App\Modules\Foundation\Models\StaffApproval;
+use App\Modules\Foundation\Support\SecondAdminApproval;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -36,7 +38,18 @@ beforeEach(function (): void {
 
 function changeStaffPhone(User $actor, User $target, string $phone = '01922-222222', ?User $approver = null, string $reason = 'Lost SIM card'): void
 {
-    app(ChangeStaffPhone::class)->handle($actor, $target, $phone, $reason, $approver);
+    app(ChangeStaffPhone::class)->handle($actor, $target, $phone, $reason, $approver === null ? null : changeStaffPhoneConsent($actor, $target, $approver));
+}
+
+/** A pending request of $actor for the number CHANGE_PHONE_NEW of $target, and $approver's consent to it (FIX-1). */
+function changeStaffPhoneConsent(User $actor, User $target, User $approver): SecondAdminApproval
+{
+    $approval = StaffApproval::query()->where('target_user_id', $target->id)->where('status', 'pending')->first() ?? new StaffApproval;
+    $approval->exists || $approval->forceFill(['action' => StaffApproval::PHONE_CHANGE, 'target_user_id' => $target->id, 'requested_by' => $actor->id,
+        'payload_hash' => BlindIndex::of(BlindIndex::PHONE, CHANGE_PHONE_NEW), 'new_phone_enc' => CHANGE_PHONE_NEW, 'reason' => 'Lost SIM card',
+        'status' => 'pending', 'expires_at' => CarbonImmutable::now()->addHour(), 'created_at' => CarbonImmutable::now(), 'updated_at' => CarbonImmutable::now()])->save();
+
+    return new SecondAdminApproval($approval->id, $approver, StaffApproval::PHONE_CHANGE);
 }
 
 it('writes the new number, signs out every device, spends every open ticket and opens a new enrolment window', function (): void {
