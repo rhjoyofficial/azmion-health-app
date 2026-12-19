@@ -278,8 +278,9 @@ it('renames an area and changes its order with a reason; level, parent and code 
     expect([$row->name_bn, $row->name_en, $row->sort, $row->code, $row->level, $row->parent_id])
         ->toBe(['আগৈলঝাড়া উপজেলা', 'Agailjhara Upazila', 7, 'T-100602', 'upazila', $this->tree['districts'][1]->id])
         ->and($audit)->toHaveCount(1)
-        ->and($audit[0]['before'])->toBe(['name_bn' => 'আগৈলঝাড়া', 'name_en' => 'Agailjhara', 'sort' => 1])
-        ->and($audit[0]['after'])->toBe(['name_bn' => 'আগৈলঝাড়া উপজেলা', 'name_en' => 'Agailjhara Upazila', 'sort' => 7])
+        // audit_logs before/after are jsonb, which hands keys back in its own order: compare key-sorted, still strict.
+        ->and(collect($audit[0]['before'])->sortKeys()->all())->toBe(['name_bn' => 'আগৈলঝাড়া', 'name_en' => 'Agailjhara', 'sort' => 1])
+        ->and(collect($audit[0]['after'])->sortKeys()->all())->toBe(['name_bn' => 'আগৈলঝাড়া উপজেলা', 'name_en' => 'Agailjhara Upazila', 'sort' => 7])
         ->and($audit[0]['reason'])->toBe('BBS spelling')
         ->and(app(AreaTree::class)->findUpazila($other->id)?->upazila->nameEn)->toBe('Agailjhara Upazila');
 });
