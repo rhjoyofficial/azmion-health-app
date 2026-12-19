@@ -111,7 +111,9 @@ function permsRouteProblems(iterable $routes): array
 
         $hasAuth = array_filter($middleware, fn (string $m): bool => $m === 'auth' || str_starts_with($m, 'auth:')
             || str_starts_with($m, 'Illuminate\Auth\Middleware\Authenticate')) !== [];
+        // `can_any:<keys>` (plan-WP-09 decision 46, App\Core\Http\Middleware\CanAny) is a permission check too.
         $hasPermission = array_filter($middleware, fn (string $m): bool => str_starts_with($m, 'can:')
+            || str_starts_with($m, 'can_any:')
             || str_starts_with($m, 'Illuminate\Auth\Middleware\Authorize:')) !== [];
 
         foreach (permsRouteSubjects($route) as $subject) {

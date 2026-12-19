@@ -9,6 +9,7 @@ use App\Core\Auth\Contracts\SessionTimeouts;
 use App\Core\Http\ProblemDetails;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Sms\SmsBinding;
+use App\Core\Settings\Contracts\ScopeTargets;
 use App\Models\User;
 use App\Modules\Foundation\Http\Middleware\EnsureDeviceSessionActive;
 use App\Modules\Foundation\Http\Middleware\EnsureSurface;
@@ -22,6 +23,7 @@ use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Foundation\Support\AccessToken;
 use App\Modules\Foundation\Support\IdleLimits;
 use App\Modules\Foundation\Support\PermissionSet;
+use App\Modules\Foundation\Support\RoleScopeTargets;
 use Carbon\CarbonInterface;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Contracts\Debug\ExceptionHandler;
@@ -52,6 +54,9 @@ final class FoundationServiceProvider extends ServiceProvider
         SmsBinding::register($this->app);
         // Decision 27: the idle limits behind the shared `sessionTimeout` prop and the IdleTimeout middleware.
         $this->app->scoped(SessionTimeouts::class, IdleLimits::class);
+        // WP-09 group A: the role targets of a setting override (plan-WP-09 decision 6).
+        $this->app->singleton(RoleScopeTargets::class);
+        $this->app->tag([RoleScopeTargets::class], ScopeTargets::TAG);
     }
 
     public function boot(): void

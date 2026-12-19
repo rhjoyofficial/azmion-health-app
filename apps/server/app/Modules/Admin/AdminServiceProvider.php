@@ -4,6 +4,11 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin;
 
+use App\Core\Settings\Contracts\ScopeTargets;
+use App\Core\Settings\Models\SettingDefinition;
+use App\Modules\Admin\Policies\SettingDefinitionPolicy;
+use App\Modules\Admin\Support\AreaScopeTargets;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -19,10 +24,17 @@ final class AdminServiceProvider extends ServiceProvider
     public function register(): void
     {
         // Group D: CachedAreaTree bound to Core's AreaTree (decision 24).
+
+        // Group A: the area targets of a setting override (decision 6).
+        $this->app->singleton(AreaScopeTargets::class);
+        $this->app->tag([AreaScopeTargets::class], ScopeTargets::TAG);
     }
 
     public function boot(): void
     {
+        // Group A: who sees and edits which setting (decision 7).
+        Gate::policy(SettingDefinition::class, SettingDefinitionPolicy::class);
+
         if ($this->app->routesAreCached()) {
             return;
         }
