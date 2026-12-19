@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Http\ETag;
+use App\Modules\Foundation\Support\PermissionAliases;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
@@ -352,5 +353,46 @@ describe('PermissionCatalogueSeeder', function (): void {
 
         expect(DB::table('permissions')->count())->toBe(count(permsMatrix()))
             ->and(permsDbGrants())->toBe(permsSeedGrants());
+    });
+});
+
+describe('words and alias pairs of the role editor (plan-WP-09 decisions 33 and 50, group B)', function (): void {
+    beforeEach(function (): void {
+        $this->seed(PermissionCatalogueSeeder::class);
+    });
+
+    it('names every key of the catalogue in Bangla and in English, and no key that is not in it', function (): void {
+        $keys = array_map(fn (array $row): string => 'permissions.'.$row['key'], permsMatrix());
+        sort($keys);
+
+        foreach (['bn', 'en'] as $locale) {
+            /** @var array<string, string> $words */
+            $words = json_decode((string) file_get_contents(lang_path("json/permissions/{$locale}.json")), true, flags: JSON_THROW_ON_ERROR);
+            $named = array_keys($words);
+            sort($named);
+
+            expect($named)->toBe($keys, $locale);
+            foreach ($words as $key => $text) {
+                expect(trim($text))->not->toBe('', "{$locale} {$key}")->and($text)->not->toBe($key);
+            }
+        }
+
+        $bn = json_decode((string) file_get_contents(lang_path('json/permissions/bn.json')), true, flags: JSON_THROW_ON_ERROR);
+        $en = json_decode((string) file_get_contents(lang_path('json/permissions/en.json')), true, flags: JSON_THROW_ON_ERROR);
+        // Bangla is written per key, not the English copied over.
+        expect(count(array_filter($keys, fn (string $key): bool => $bn[$key] === $en[$key])))->toBe(0);
+    });
+
+    it('gives the two keys of each alias pair the same letters, and seeds no role one key of a pair without the other', function (): void {
+        $pairs = [['admin.web_pages.edit', 'web.pages.edit'], ['admin.clinical_rules.manage', 'prescriptions.medicine_rules.edit']];
+        $letters = array_column(permsMatrix(), 'letters', 'key');
+
+        expect(PermissionAliases::PAIRS)->toEqualCanonicalizing($pairs);
+        foreach ($pairs as [$first, $second]) {
+            expect($letters[$first])->toBe($letters[$second], "{$first} {$second}");
+            $holders = fn (string $key): array => DB::table('role_permissions')->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+                ->where('permissions.key', $key)->orderBy('role_permissions.role_id')->pluck('role_permissions.role_id')->all();
+            expect($holders($first))->toBe($holders($second))->and($holders($first))->not->toBe([]);
+        }
     });
 });
