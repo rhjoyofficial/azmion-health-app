@@ -84,6 +84,9 @@ final class RateLimits
                 self::count($value['day'] ?? null, 1440, 'day:'.self::callerKey($request)),
             ],
             'hw_lookup' => [self::pair($value['per_user'] ?? null, self::callerKey($request))],
+            // By IP only (plan-WP-09 decision 28): the key never asks for the user, which would wake the session guard
+            // and its remember-me cookie on a picture route that has no session.
+            'media' => [self::pair($value, 'ip:'.self::ip($request))],
             default => [self::pair($value, self::callerKey($request))],
         };
 

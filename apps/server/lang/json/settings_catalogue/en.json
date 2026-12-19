@@ -1,0 +1,4 @@
+{
+    "settings_catalogue.rate_limits.media.label": "Picture requests per IP",
+    "settings_catalogue.rate_limits.media.description": "How many website pictures one IP address may load: a count per number of minutes."
+}

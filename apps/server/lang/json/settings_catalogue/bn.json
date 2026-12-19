@@ -1,0 +1,4 @@
+{
+    "settings_catalogue.rate_limits.media.label": "প্রতি আইপি থেকে ছবির অনুরোধ",
+    "settings_catalogue.rate_limits.media.description": "একটি আইপি ঠিকানা থেকে ওয়েবসাইটের কতগুলো ছবি খোলা যাবে: কত মিনিটে কতবার।"
+}

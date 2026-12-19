@@ -5,8 +5,8 @@ declare(strict_types=1);
 /*
  * The setting definitions: the one source of truth (plan-WP-05 decision 17). SettingDefinitionSeeder reads only this
  * file; SettingCatalogueTest compares every row with spec/08 section 2 through tests/Schema/spec08-settings.json.
- * 196 spec rows = 213 definitions: the row `rate_limits.<limiter>` is its 14 limiters, plus lang.number_grouping (J1)
- * and the three WP-07 rows below.
+ * 196 spec rows = 214 definitions: the row `rate_limits.<limiter>` is its 14 limiters and the limiter media of
+ * plan-WP-09, plus lang.number_grouping (J1) and the three WP-07 rows below.
  *
  * Per row: key; spec_row (the spec/08 key, null only for a named departure); type; default (a SAMPLE, spec/08
  * status); min / max / allowed (as SettingType reads them); scopes (scope_types); who (edit permission key: ADM ->
@@ -30,6 +30,18 @@ declare(strict_types=1);
  *   pair as per_phone (otp_verify) or per_account (the other three), plus per_ip [60, 60], the same figure as O2, so
  *   the per-IP count never borrows the small per-account number (carrier NAT). A value without per_ip falls back to
  *   [60, 60] in RateLimits.
+ *
+ * Named departures of plan-WP-09 (decision 52, review R12, R13, R23; decision 28):
+ * - The 13 sign-in limits need step-up, class role: otp.valid_minutes, otp.max_attempts, pin.max_attempts,
+ *   pin.lock_minutes, pin.daily_lock_attempts, pin.resets_per_7_days, rate_limits.otp_send, rate_limits.otp_verify,
+ *   rate_limits.pin_verify, rate_limits.second_step, rate_limits.two_factor, sessions.mobile_max_days,
+ *   sessions.mobile_idle_days. They guard the step-up itself (T44).
+ * - app.min_version and app_lock.background_seconds are not sensitive: /meta/app-config publishes them to every app
+ *   before sign-in (app_lock.background_seconds keeps its step-up).
+ * - uploads.max_original_mb at most 100 instead of spec/08's 200 (lead decision of 18 Dec 2026): every refusal of a
+ *   picture stays inside the re-encoder's 256 MiB working budget.
+ * - NEW rate_limits.media [1200, 1] per IP: the limiter of the picture routes (decision 28, plan-WP-10 R5), so
+ *   pictures never spend the `public` bucket; spec_row rate_limits.<limiter>, sensitive like its siblings, class none.
  */
 
 return [
@@ -509,7 +521,7 @@ return [
     [
         'key' => 'uploads.max_original_mb', 'spec_row' => 'uploads.max_original_mb', 'type' => 'int',
         'default' => 50,
-        'min' => 1, 'max' => 200, 'allowed' => null,
+        'min' => 1, 'max' => 100, 'allowed' => null, // spec/08 says 200: plan-WP-09 decision 52 d
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Largest original upload, in MB, before reduction.',
@@ -609,7 +621,7 @@ return [
         'default' => 5,
         'min' => 1, 'max' => 15, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Life of a one-time code, in minutes.',
     ],
     [
@@ -617,7 +629,7 @@ return [
         'default' => 5,
         'min' => 3, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Wrong tries allowed on one one-time code.',
     ],
     [
@@ -625,7 +637,7 @@ return [
         'default' => 5,
         'min' => 3, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Wrong PIN tries before the PIN locks.',
     ],
     [
@@ -633,7 +645,7 @@ return [
         'default' => 30,
         'min' => 5, 'max' => 1440, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Minutes a PIN stays locked after too many wrong tries.',
     ],
     [
@@ -641,7 +653,7 @@ return [
         'default' => 10,
         'min' => 5, 'max' => 50, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Wrong PIN tries in a day before the PIN is locked until a reset.',
     ],
     [
@@ -649,7 +661,7 @@ return [
         'default' => 3,
         'min' => 1, 'max' => 10, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'PIN resets allowed in 7 days.',
     ],
     [
@@ -697,7 +709,7 @@ return [
         'default' => ['doctor' => 30, 'patient' => 90],
         'min' => 1, 'max' => 365, 'allowed' => ['required_keys' => ['patient', 'doctor']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Longest mobile sign-in, in days, per app.',
     ],
     [
@@ -705,7 +717,7 @@ return [
         'default' => ['doctor' => 7, 'patient' => 30],
         'min' => 1, 'max' => 365, 'allowed' => ['required_keys' => ['patient', 'doctor']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Days of no use before a mobile sign-in ends, per app; never above the longest sign-in.',
     ],
     [
@@ -721,7 +733,7 @@ return [
         'default' => 60,
         'min' => 0, 'max' => 3600, 'allowed' => null,
         'scopes' => ['global', 'role'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Seconds in the background before the app locks, per role.',
     ],
     [
@@ -761,7 +773,7 @@ return [
         'default' => ['per_device' => [10, 60], 'per_ip' => [60, 60], 'per_phone' => [5, 60]], // per_ip: plan-WP-07 O2
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Rate limit on sending one-time codes, per phone, device and IP: [count, minutes].',
     ],
     [
@@ -769,7 +781,7 @@ return [
         'default' => ['per_phone' => [5, 30], 'per_ip' => [60, 60]], // per_ip: plan-WP-07 B-A5
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Rate limit on checking one-time codes, per phone and per IP: [count, minutes].',
     ],
     [
@@ -777,7 +789,7 @@ return [
         'default' => ['per_account' => [5, 30], 'per_ip' => [60, 60]], // per_ip: plan-WP-07 B-A5
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Rate limit on checking a PIN, per account and per IP: [count, minutes].',
     ],
     [
@@ -785,7 +797,7 @@ return [
         'default' => ['per_account' => [5, 30], 'per_ip' => [60, 60]], // per_ip: plan-WP-07 B-A5
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Rate limit on the second sign-in step (PIN or authenticator), per account and per IP: [count, minutes].',
     ],
     [
@@ -793,7 +805,7 @@ return [
         'default' => ['per_account' => [5, 5], 'per_ip' => [60, 60]], // per_ip: plan-WP-07 B-A5
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Rate limit on two-factor checks, per account and per IP: [count, minutes].',
     ],
     [
@@ -869,6 +881,14 @@ return [
         'description' => 'Rate limit on data exports and reports, per user: [count, minutes].',
     ],
     [
+        'key' => 'rate_limits.media', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [1200, 1], // plan-WP-09 decision 28
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on website pictures (logo, page pictures, doctor photos), per IP only: [count, minutes].',
+    ],
+    [
         'key' => 'api.idempotency_hours', 'spec_row' => 'api.idempotency_hours', 'type' => 'int',
         'default' => 24,
         'min' => 1, 'max' => 168, 'allowed' => null,
@@ -889,7 +909,7 @@ return [
         'default' => ['doctor' => ['android' => '0.1.0', 'ios' => '0.1.0'], 'patient' => ['android' => '0.1.0', 'ios' => '0.1.0']],
         'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['patient', 'doctor']],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Lowest app version allowed, per app and platform; older apps get HTTP 426.',
     ],
     [

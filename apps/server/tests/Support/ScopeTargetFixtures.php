@@ -27,7 +27,8 @@ final class ScopeTargetFixtures
             Speciality::factory()->create(['id' => $id]);
         }
         foreach ($doctors as $id) {
-            Doctor::factory()->create(['id' => $id]);
+            // Not bookable: a bookable sample doctor would change what the sample-mode check counts (check 11).
+            Doctor::factory()->create(['id' => $id, 'is_bookable' => false]);
         }
         foreach ($areas as $id) {
             Area::factory()->create(['id' => $id]);
