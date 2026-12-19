@@ -524,7 +524,31 @@ laravel.log at the end of every section: ERROR lines=0 ; 40P01=0 ; 40001=0 ; 235
 - Section c: in this run the sign-up never reached the number between the confirm's check and its switch, so R4-L4's path was not hit over HTTP; it is proven by the steered race case (above), not by this run.
 
 ### Gate on the new head
-The full gate runs on the head that carries this section; the commit after it pastes the block here.
+Three full gates were run, one after the other, each after the other worktree's gate had finished (`gate-step0-merge-3.exit` present), tree clean, exit code read from the log. Gate 1 on `337e002`: GATE_EXIT=1 at Larastan (2 errors in migration 002060, `DB::unprepared()` expects a literal-string; JS 668 and browser 226 had passed, PHP tests not reached; `gate-1.txt`), fixed by `193b945`. Gate 2 on `193b945`: GATE_EXIT=1, `Tests: 2 failed, 4389 passed`, both `SignInSchemaTest` pinning the old statement text (`gate-2.txt`), corrected by `86ccfcd`. Gate 3 on **b973208** (the code head is `86ccfcd`; `b973208` changes only plan-WP-07.md and this file) passed; no step was rerun inside it and none timed out. The only commit after b973208 pastes this block and adds one line to CLAUDE.md.
+
+```
+161 tables, 1384 columns: apps\server\tests\Schema\spec02-columns.json matches spec/02
+196 spec rows, 209 keys: apps\server\tests\Schema\spec08-settings.json matches spec/08
+16 modules, 172 spec rows: apps\server\tests\Schema\spec03-permissions.json matches spec/03
+Finished in 988ms on 290 files using 4 threads.
+ Test Files  69 passed (69)
+      Tests  668 passed (668)
+ Test Files  7 passed (7)
+      Tests  226 passed (226)
+    PASS   ......................................................... 990 files
+ [OK] No errors
+  Tests:    4391 passed (37023 assertions)
+  Duration: 349.34s
+ALL CHECKS PASSED
+GATE_EXIT=0
+```
+
+Test counts, before (the gate on a283487) and after: PHP 4358 to 4391 (the 33 new tests: 9 in `UserRowLockTest`, 18 in `PhoneMoveNeighbourRaceTest`, 3 in `NestedSerializationRetryTest`, 3 in `PhoneMoveRound4Test`), JS unit 668 to 668, browser 226 to 226. The three spec yardsticks did not move.
+
+### Outcome of every round 4 finding
+- R4-M1 MEDIUM: FIXED (`d86c050`, with `46a9524` and `20ab00f` for the two shapes the new race test found behind it).
+- R4-L1: BY DESIGN (reason above). R4-L2: FIXED `95a847a`. R4-L3: FIXED `6619b61`. R4-L4: FIXED `0f1e874`. R4-L5: FIXED `46a9524`. R4-L6: FIXED, test `ef74408`. R4-L7: FIXED, test `f66d056`.
+- The order flake of `TrustedProxiesTest` that hit the WP-09 merge gate: `3d35b4d` (cherry-pick of `d8a1075`).
 
 ## Not checked
 
