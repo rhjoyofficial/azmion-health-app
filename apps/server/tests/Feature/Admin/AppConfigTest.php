@@ -95,16 +95,22 @@ it('never shows a role override of the app lock', function (): void {
 });
 
 it('adds the newest app_versions row per app and platform', function (): void {
-    foreach ([['patient', 'android', '1.0.0', '2027-01-01 00:00:00'], ['patient', 'android', '1.2.0', '2027-01-10 00:00:00'], ['doctor', 'ios', '0.9.0', '2027-01-05 00:00:00']] as [$app, $platform, $latest, $at]) {
+    // spec/02: app IN ('patient_app','doctor_app') and UNIQUE (app, platform), so a pair has one row; a release updates it.
+    foreach ([['patient_app', 'android', '1.0.0', '2027-01-01 00:00:00'], ['doctor_app', 'ios', '0.9.0', '2027-01-05 00:00:00']] as [$app, $platform, $latest, $at]) {
         DB::table('app_versions')->insert(['id' => (string) Str::uuid7(), 'app' => $app, 'platform' => $platform, 'latest_version' => $latest,
             'min_supported_version' => '0.1.0', 'store_url' => null, 'created_at' => $at, 'updated_at' => $at]);
     }
+    expect($this->getJson('/api/v1/meta/app-config')->json('app.latest.patient_app.android.latest_version'))->toBe('1.0.0');
+
+    DB::table('app_versions')->where('app', 'patient_app')->where('platform', 'android')
+        ->update(['latest_version' => '1.2.0', 'updated_at' => '2027-01-10 00:00:00']);
 
     $latest = $this->getJson('/api/v1/meta/app-config')->json('app.latest');
 
-    expect($latest['patient']['android']['latest_version'])->toBe('1.2.0')
-        ->and($latest['doctor']['ios']['latest_version'])->toBe('0.9.0')
-        ->and(array_keys($latest['patient']['android']))->toEqualCanonicalizing(['latest_version', 'min_supported_version', 'store_url']);
+    expect(array_keys($latest))->toEqualCanonicalizing(['patient_app', 'doctor_app'])
+        ->and($latest['patient_app']['android']['latest_version'])->toBe('1.2.0')
+        ->and($latest['doctor_app']['ios']['latest_version'])->toBe('0.9.0')
+        ->and(array_keys($latest['patient_app']['android']))->toEqualCanonicalizing(['latest_version', 'min_supported_version', 'store_url']);
 });
 
 it('carries a strong ETag of the body, answers 304 to it, and always asks to revalidate', function (): void {
@@ -118,6 +124,8 @@ it('carries a strong ETag of the body, answers 304 to it, and always asks to rev
     $again->assertStatus(304);
     expect($again->getContent())->toBe('');
 
+    // The test client left its marked HTTP request bound; asSystem() refuses inside one by design (R23).
+    app()->instance('request', Request::create('/'));
     app(SettingsService::class)->asSystem()->set('brand.support_phone', '09611-123456', SettingScope::global(), 'New number');
     $this->getJson('/api/v1/meta/app-config', ['If-None-Match' => $etag])->assertOk()->assertJsonPath('brand.support_phone', '09611-123456');
 });
