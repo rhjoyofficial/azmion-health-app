@@ -147,6 +147,20 @@ function wp09SettingsFixtures(string $cacheDir): array
         ];
     });
 
+    // One save rolled back in this process loads every class of the save path before the children fork: a cold
+    // child autoloading from the bind mount took about 200 ms to reach its insert, longer than the 150 ms head start.
+    try {
+        DB::transaction(function (): never {
+            wp09SettingsSave(SettingScope::global(), 21);
+
+            throw new RuntimeException('wp09SettingsFixtures warm-up');
+        });
+    } catch (RuntimeException $e) {
+        if ($e->getMessage() !== 'wp09SettingsFixtures warm-up') {
+            throw $e;
+        }
+    }
+
     return $ids;
 }
 
