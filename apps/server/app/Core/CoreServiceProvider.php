@@ -26,6 +26,7 @@ use App\Core\Auth\Defaults\NoShares;
 use App\Core\Auth\KindRoutedDisplayName;
 use App\Core\Database\PartitionsCommand;
 use App\Core\Files\FileStore;
+use App\Core\Http\Middleware\CanAny;
 use App\Core\Notify\ChannelRegistry;
 use App\Core\Notify\Channels\InAppChannel;
 use App\Core\Notify\Channels\LogChannel;
@@ -61,6 +62,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
 use App\Core\Ui\Contracts\AuditActorLabels;
+use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -151,6 +153,9 @@ final class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Route middleware of the kit (plan-WP-09 decision 46): `can_any:<k1>,<k2>` opens for any one of the keys.
+        $this->app->make(Router::class)->aliasMiddleware('can_any', CanAny::class);
+
         // Audit + Partitions commands
         if ($this->app->runningInConsole()) {
             $this->commands([VerifyAuditSeals::class, PartitionsCommand::class]);
