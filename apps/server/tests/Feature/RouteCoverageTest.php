@@ -31,6 +31,12 @@ const PERMS_ROUTE_PUBLIC = [
     '#^(GET|POST) freeze/\{[a-z_]+\}$#' => 'the "this was not me" link: signed, single use, confirm page then POST (R12)',
     '#^POST api/v1/auth/(otp/request|otp/verify|register|pin/verify|pin/reset|staff/otp/verify|two-factor/challenge|gates/set-pin|gates/consent)$#' => 'app sign-in steps (spec/05 PUBLIC rows, each limited; the two gates carry the second-step ticket, plan-WP-07 departure)',
     '#^GET api/v1/consent-texts/current$#' => 'the published sign-up texts the apps show before register (R14)',
+    // plan-WP-09 route table, the six public routes (decisions 28, 44, 45): pictures outside the web group (throttle
+    // media, per IP), the app configuration and the CMS reads (throttle public).
+    '#^GET brand/logo/\{file\}$#' => 'a logo a brand save named (public-media, no session, no cookie; decision 28)',
+    '#^GET media/\{file\}$#' => 'a live CMS original (public-media, no session, no cookie; decisions 28 and 44)',
+    '#^GET api/v1/meta/app-config$#' => 'what every app reads before sign-in: brand, minimum versions, app lock (decision 28)',
+    '#^GET api/v1/cms/(pages/\{slug\}|posts|posts/\{slug\})$#' => 'published website pages and posts (spec/05 M15, decision 45)',
 ];
 
 /** Routes a signed-in user may always call on the own session, whatever roles they hold (a user without roles must still sign out). */
