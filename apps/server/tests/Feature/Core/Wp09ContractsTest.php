@@ -143,7 +143,8 @@ const WP09_CONTRACTS_AREA_A = '0193b3a0-7c4e-7a1b-9c3d-0000000a0001';
 const WP09_CONTRACTS_AREA_B = '0193b3a0-7c4e-7a1b-9c3d-0000000a0002';
 
 it('has no scope targets of any type while no reader is registered (fail closed)', function (ScopeType $type): void {
-    $directory = app(ScopeTargetDirectory::class);
+    // Since wave 1 the modules tag readers for area, role, doctor and speciality, so the case runs on a container of its own.
+    $directory = new ScopeTargetDirectory(new Container);
 
     expect($directory->search($type, ''))->toBe([])
         ->and($directory->labels($type, [WP09_CONTRACTS_AREA_A]))->toBe([])
@@ -151,9 +152,11 @@ it('has no scope targets of any type while no reader is registered (fail closed)
 })->with(ScopeType::cases());
 
 it('sends a scope-picker call to the reader of its type, and keeps only the asked ids that are targets', function (): void {
-    app()->instance('wp09.reader.area', wp09ContractsReader([ScopeType::Area], [WP09_CONTRACTS_AREA_A => 'Savar', WP09_CONTRACTS_AREA_B => 'Dhamrai']));
-    app()->tag(['wp09.reader.area'], ScopeTargets::TAG);
-    $directory = app(ScopeTargetDirectory::class);
+    // On a container of its own, so the role reader a module tags since wave 1 does not answer the role case.
+    $container = new Container;
+    $container->instance('wp09.reader.area', wp09ContractsReader([ScopeType::Area], [WP09_CONTRACTS_AREA_A => 'Savar', WP09_CONTRACTS_AREA_B => 'Dhamrai']));
+    $container->tag(['wp09.reader.area'], ScopeTargets::TAG);
+    $directory = new ScopeTargetDirectory($container);
 
     expect($directory->answers(ScopeType::Area))->toBeTrue()
         ->and($directory->answers(ScopeType::Role))->toBeFalse()

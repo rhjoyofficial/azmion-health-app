@@ -88,6 +88,10 @@ it('shows the forgot-PIN page the same for a registered and an unregistered numb
     $seen = [];
     $shape = [];
     n1WarmUp();
+    // One web round for a third number too: the test process builds the web route's controller once, on its first
+    // call, and since plan-WP-09 decision 5b every settings read inside the RefreshDatabase transaction is a statement.
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.98'])->post('/app/pin/forgot/code', ['phone' => FlowsFixtures::phone()]);
+    $this->withServerVariables(['REMOTE_ADDR' => '203.0.113.98'])->post('/app/pin/forgot/verify', ['code' => '000000'], ['X-Inertia' => 'true']);
     foreach (n1Phones() as $kind => $phone) {
         $this->flushSession();
         $from = ['REMOTE_ADDR' => $kind === 'registered' ? '203.0.113.30' : '203.0.113.40'];
