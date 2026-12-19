@@ -174,6 +174,12 @@ final class SignInFlow
         if ($user->status !== 'active') {
             throw new AuthProblem('account_locked', 423);
         }
+        // A sign-in begun with a code to a number the account no longer holds (a phone move finished since) acts on the
+        // account no more, not even as a counted try (verifier round 5, R5-L2). A plain read: a move that commits after
+        // it orders this step before the move, which leaves PINs and counts alone; the finish asks again under the lock.
+        if (! $this->tickets->numberStillHeld($row, $user)) {
+            throw CodeProblem::ticketInvalid();
+        }
 
         $passed = $this->secondStep->handle($user, $pin, $code, $recoveryCode);
         $this->setStage($row, 'gates', true);
@@ -188,6 +194,11 @@ final class SignInFlow
         $row = $this->tickets->find($ticket, TicketKind::SecondStep, $surface);
         $user = User::query()->find((string) $row->getAttribute('user_id'));
         if (self::stage($row) !== 'gates' || ! $user instanceof User) {
+            throw CodeProblem::ticketInvalid();
+        }
+        // As at the PIN step (R5-L2): a gate writes to the account (a PIN, an authenticator, consent), so a sign-in begun
+        // with a code to a number the account no longer holds answers no gate. The finish asks again under the lock.
+        if (! $this->tickets->numberStillHeld($row, $user)) {
             throw CodeProblem::ticketInvalid();
         }
         // An authenticator enrolment started at the enrol gate creates the two-factor row, which closes the gate by the
@@ -277,12 +288,23 @@ final class SignInFlow
         return new SignInResult(SignInStep::Code, $user, $issued->ticket);
     }
 
-    /** Forgot PIN, the new PIN: the ticket is spent in the same transaction as the reset (ResetPin's refusals roll it back). */
+    /**
+     * Forgot PIN, the new PIN: the ticket is spent in the same transaction as the reset (ResetPin's refusals roll it back).
+     * The account is locked first, then its ticket is spent (the order of every path that signs devices out). Under that
+     * lock a ticket won with a code to a number the account no longer holds is refused before anything is written, so it
+     * is not spent (verifier round 5, R5-L2: after a phone move the old number's ticket still reset the PIN).
+     */
     public function resetPin(Surface $surface, string $ticket, string $pin, string $pinAgain): void
     {
         DB::transaction(function () use ($surface, $ticket, $pin, $pinAgain): void {
-            $row = $this->tickets->consume($ticket, TicketKind::PinReset, $surface);
-            $user = User::query()->findOrFail((string) $row->getAttribute('user_id'));
+            $row = $this->tickets->find($ticket, TicketKind::PinReset, $surface);
+            $userId = (string) $row->getAttribute('user_id');
+            $this->lock->lockUser($userId);
+            $user = User::query()->findOrFail($userId);
+            if (! $this->tickets->numberStillHeld($row, $user)) {
+                throw CodeProblem::ticketInvalid();
+            }
+            $this->tickets->consume($ticket, TicketKind::PinReset, $surface, null, $userId);
             $this->resetPin->handle($user, $pin, $pinAgain);
         });
     }
@@ -435,7 +457,6 @@ final class SignInFlow
         $state = $row->getAttribute('state_enc');
         $secondStepPassed = is_array($state) && ($state['second_step'] ?? false) === true;
         $viaKnownDevice = is_array($state) && ($state['known_device'] ?? false) === true;
-        $startedWith = $row->getAttribute('phone_hash');
 
         // The finish takes the user row FIRST, then its ticket and its device row: the order of every path that signs
         // devices out (the phone move, the PIN reset, the staff lock, the freeze link). Before round 4 it took the
@@ -445,14 +466,13 @@ final class SignInFlow
         // (a phone move signs every other device out, and this one must not come in behind it), and one that skipped
         // the second step for a device that is no longer known. Each is refused before anything is written, so the
         // ticket is not spent. Run again once when PostgreSQL ends it at REPEATABLE READ (everything is read inside).
-        $result = DB::transaction(function () use ($surface, $user, $ticket, $device, $secondStepPassed, $viaKnownDevice, $startedWith): SignInResult {
+        $result = DB::transaction(function () use ($surface, $user, $ticket, $row, $device, $secondStepPassed, $viaKnownDevice): SignInResult {
             $this->lock->lockUser($user->id);
             $now = User::query()->findOrFail($user->id);
             if ($now->status !== 'active') {
                 throw new AuthProblem('account_locked', 423);
             }
-            $sameNumber = is_string($startedWith) && is_string($now->phone_hash) && hash_equals($now->phone_hash, $startedWith);
-            if (! $sameNumber || ($viaKnownDevice && $this->devices->knownRow($now, $device) === null)) {
+            if (! $this->tickets->numberStillHeld($row, $now) || ($viaKnownDevice && $this->devices->knownRow($now, $device) === null)) {
                 throw CodeProblem::ticketInvalid();
             }
             $this->tickets->consume($ticket, TicketKind::SecondStep, $surface, null, $user->id);
