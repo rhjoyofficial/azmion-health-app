@@ -15,6 +15,7 @@ use App\Modules\Accounts\Actions\FreezeFromLink;
 use App\Modules\Accounts\Actions\StartPhoneChange;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Foundation\Actions\IssueTicket;
+use App\Modules\Foundation\Actions\RevokeDeviceSession;
 use App\Modules\Foundation\Jobs\DeliverCode;
 use App\Modules\Foundation\Models\OtpCode;
 use App\Modules\Foundation\SignIn\DeviceInfo;
@@ -50,7 +51,13 @@ use Tests\Support\FlowsFixtures;
  * - a new move started while a confirm runs, in three shapes: the whole start with the code jobs run in the request
  *   (sync queue), one code job alone (a queue worker), and the start's own transaction alone (the jobs still queued);
  * - the last step of a sign-in on a known second device while the confirm from the first device runs;
- * - "cancel" against a new start, and the owner's freeze link against a new start.
+ * - "cancel" against a new start, and the owner's freeze link against a new start;
+ * - "sign out this device" (RevokeDeviceSession, another holder of a device row that then writes an `auth_events` row)
+ *   while the confirm runs, which signs every other device out at its end;
+ * - "cancel" while a confirm is finishing (R4-L6: cancel takes the account row first and reads the request under its
+ *   lock, so it never writes "rejected" over a move that has just finished);
+ * - a sign-up that takes the new number while the confirm runs (R4-L4: the move ends with 409 `number_taken`, as when
+ *   the account was there before, never with the unique index as HTTP 500).
  *
  * Fixtures are committed through neighbour_race_a and removed at the end by their UUIDv7 key (audit rows by time,
  * tokens by owner).
@@ -285,6 +292,22 @@ function neighbourRaceConfirmHeldAtTicket(PDO $pdo, PDO $gate, array $move, stri
     neighbourRaceUntil($pdo, 1);
 
     return $confirm;
+}
+
+/** Waits until a session of this database waits for a lock while it runs a statement that starts with $start. */
+function neighbourRaceUntilStatement(PDO $pdo, string $start): void
+{
+    $until = microtime(true) + 12;
+    while (microtime(true) < $until) {
+        $waiting = (int) neighbourRaceValue($pdo, "SELECT count(*) FROM pg_stat_activity
+            WHERE datname = current_database() AND pid <> pg_backend_pid() AND wait_event_type = 'Lock' AND query ILIKE ?", [$start.'%']);
+        if ($waiting > 0) {
+            return;
+        }
+        usleep(20_000);
+    }
+
+    throw new RuntimeException("neighbourRaceUntilStatement: after 12 s nobody waits in a statement that starts with {$start}");
 }
 
 /** @return array{moved: bool, request: string, note: ?string, pending: int, account: string, liveDevices: int, tokens: int} */
@@ -528,4 +551,87 @@ it('SignIn: the owner freeze link against a new phone move of the same account n
         ->and($state['account'])->toBe('locked', $seen)
         ->and($state['request'])->toBe('rejected', $seen)
         ->and($state['moved'])->toBeFalse($seen);
+});
+
+it('SignIn: "sign out this device" while a confirm runs never deadlocks', function (string $isolation): void {
+    $move = neighbourRaceOpen();
+    $device = neighbourRaceCommitted(function () use ($move): string {
+        FlowsFixtures::trustedDevice(User::query()->findOrFail($move['user']), 'patient_app');
+
+        return (string) DB::table('device_sessions')->where('user_id', $move['user'])->whereNull('revoked_at')
+            ->orderByDesc('created_at')->orderByDesc('id')->value('id');
+    });
+    $confirm = neighbourRaceConfirmHeldAtTicket($this->pdo, $this->gate, $move, $isolation);
+
+    // The revoke takes the device row and then writes its `device_revoked` event, which references the account.
+    // Before round 4 it waited there for the account row the confirm held, holding the device row the confirm signs
+    // out at its end.
+    $revoke = neighbourRaceFork($isolation, fn () => app(RevokeDeviceSession::class)->handle(User::query()->findOrFail($move['user']), $device));
+    neighbourRaceUntil($this->pdo, 2, $revoke);
+    $this->gate->rollBack();
+
+    $results = ['confirm' => neighbourRaceAnswer($confirm), 'revoke' => neighbourRaceAnswer($revoke)];
+    $state = neighbourRaceState($this->pdo, $move);
+    $seen = json_encode(['results' => $results, 'state' => $state]);
+
+    expect($results)->toBe(['confirm' => 'ok', 'revoke' => 'ok'], $seen)
+        ->and($state['moved'])->toBeTrue($seen)
+        ->and($state['request'])->toBe('completed', $seen)
+        ->and($state['liveDevices'])->toBe(0, $seen);
+})->with(['READ COMMITTED', 'REPEATABLE READ']);
+
+it('SignIn: "cancel" that arrives while a confirm is finishing leaves the finished move alone (R4-L6)', function (string $isolation): void {
+    $move = neighbourRaceOpen();
+
+    // The gate holds the two code rows: the confirm holds the account, the ticket and the request, and waits there.
+    // Cancel arrives in that moment. As before round 3 (the request read without its lock, no account row) it read
+    // the request as pending and then wrote "rejected" over the move the confirm had just finished.
+    $this->gate->beginTransaction();
+    $this->gate->prepare('SELECT id FROM otp_codes WHERE id IN (?, ?) FOR UPDATE')->execute([$move['oldCodeId'], $move['newCodeId']]);
+    $confirm = neighbourRaceFork($isolation, fn () => neighbourRaceConfirm($move));
+    neighbourRaceUntil($this->pdo, 1);
+    $cancel = neighbourRaceFork($isolation, fn () => app(StartPhoneChange::class)->cancel(User::query()->findOrFail($move['user']), $move['request']));
+    neighbourRaceUntil($this->pdo, 2);
+    $this->gate->rollBack();
+
+    $results = ['confirm' => neighbourRaceAnswer($confirm), 'cancel' => neighbourRaceAnswer($cancel)];
+    $state = neighbourRaceState($this->pdo, $move);
+    $seen = json_encode(['results' => $results, 'state' => $state]);
+
+    expect($results)->toBe(['confirm' => 'ok', 'cancel' => 'ok'], $seen)
+        ->and($state['moved'])->toBeTrue($seen)
+        ->and($state['request'])->toBe('completed', $seen)
+        ->and($state['note'])->toBeNull($seen);
+})->with(['READ COMMITTED', 'REPEATABLE READ']);
+
+it('SignIn: a sign-up that takes the new number while a confirm runs ends the move with number_taken, never with a 500 (R4-L4)', function (): void {
+    $move = neighbourRaceOpen();
+    $confirm = neighbourRaceConfirmHeldAtTicket($this->pdo, $this->gate, $move, 'READ COMMITTED');
+
+    // The sign-up has written the account of the new number and not committed yet: the confirm does not see it when
+    // it checks the number, and its own write of the number then waits for it at the unique index. READ COMMITTED,
+    // the level the app runs at.
+    $default = DB::getDefaultConnection();
+    DB::setDefaultConnection('neighbour_race_gate_2');
+    DB::connection('neighbour_race_gate_2')->beginTransaction();
+    try {
+        $taker = FactorsFixtures::user(['PAT']);
+        $taker->forceFill(['phone_enc' => $move['new'], 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $move['new'])])->save();
+    } finally {
+        DB::setDefaultConnection($default);
+    }
+    $this->gate->rollBack();
+    neighbourRaceUntilStatement($this->pdo, 'update "users" set "phone_enc"');
+    DB::connection('neighbour_race_gate_2')->commit();
+
+    $results = ['confirm' => neighbourRaceAnswer($confirm)];
+    $state = neighbourRaceState($this->pdo, $move);
+    $seen = json_encode(['results' => $results, 'state' => $state]);
+
+    // The answer the move gets when the account was there before: 409 number_taken, the move closed, nothing moved.
+    expect($results['confirm'])->toBe('number_taken', $seen)
+        ->and($state['moved'])->toBeFalse($seen)
+        ->and($state['request'])->toBe('rejected', $seen)
+        ->and($state['note'])->toBe('the new number already has an account', $seen)
+        ->and(neighbourRaceValue($this->pdo, 'SELECT id FROM users WHERE phone_hash = ?::bytea', [$move['newHash']]))->toBe($taker->id);
 });
