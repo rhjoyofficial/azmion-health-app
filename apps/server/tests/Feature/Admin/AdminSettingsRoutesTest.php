@@ -104,6 +104,8 @@ it('reads the list in a fixed number of queries, whatever the page size (no N+1)
 
         return count(DB::getQueryLog());
     };
+    // The first visit of a request cycle also loads the permission set into its cache: warm it, then compare.
+    $count(5);
 
     expect($count(5))->toBe($count(100));
 });
