@@ -44,13 +44,17 @@ final class ResetSecondStep
     {
         $this->authorise($actor, $target, $reason, $approver);
 
+        // Run again once when PostgreSQL ends it (R17). Everything it writes is read inside, under the lock, so a second
+        // run starts from what is stored: a model loaded before it and saved in it would, after a rolled-back first run,
+        // believe its values are stored and write nothing (verifier round 5, R5-L1: the old PIN stayed valid).
         DB::transaction(function () use ($actor, $target, $reason, $approver): void {
             $this->lock->lockUser($target->id);
+            $account = User::query()->findOrFail($target->id);
             // Re-checked under the lock: the roles may have changed since the first look.
-            $this->authorise($actor, $target, $reason, $approver);
+            $this->authorise($actor, $account, $reason, $approver);
 
             $now = $this->clock->now();
-            $target->forceFill(['pin_hash' => null, 'pin_reset_required' => false, 'pin_locked_until' => null])->save();
+            $account->forceFill(['pin_hash' => null, 'pin_reset_required' => false, 'pin_locked_until' => null])->save();
 
             $twoFactor = UserTwoFactor::query()->firstOrNew(['user_id' => $target->id]);
             $before = $twoFactor->exists ? ['method' => $twoFactor->method, 'enabled' => $twoFactor->enabled] : [];
@@ -71,6 +75,7 @@ final class ResetSecondStep
 
             SecurityNotices::sendToAdminsAfterCommit('security.second_step_reset');
         }, 2);
+        $target->refresh();
     }
 
     private function authorise(User $actor, User $target, string $reason, ?User $approver): void
