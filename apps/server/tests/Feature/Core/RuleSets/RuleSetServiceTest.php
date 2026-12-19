@@ -21,7 +21,9 @@ use Tests\Support\FactorsFixtures;
 use Tests\Support\RuleSetFixtures;
 
 beforeEach(function (): void {
-    // A serializing store (CLAUDE.md trap), in a folder of its own.
+    // A serializing store (CLAUDE.md trap), in a folder of its own. The cache itself is proven with real commits in
+    // tests/Feature/Schema/Concurrency/RuleSetCacheCommittedTest.php (plan-WP-09 decision 5b); the cases here hold the
+    // behaviour.
     $this->cacheDir = storage_path('framework/cache/test-rule-sets-'.bin2hex(random_bytes(4)));
     config(['cache.default' => 'file', 'cache.stores.file.path' => $this->cacheDir]);
 
@@ -102,6 +104,7 @@ it('retires the old version on publish, so new records pin the new one and old r
         ->and(fn () => $this->ruleSets->pin(RuleSetKind::Hospitals))->toThrow(NoActiveRuleSet::class);
 });
 
+// The cache hit itself: RuleSetCacheCommittedTest (plan-WP-09 decision 5b). This case holds that pin follows each publish.
 it('serves the active version through a serializing cache and drops it on publish', function (): void {
     $first = ($this->publishNew)(RuleSetKind::CriticalValues);
     expect($this->ruleSets->pin(RuleSetKind::CriticalValues))->toBe($first->id);

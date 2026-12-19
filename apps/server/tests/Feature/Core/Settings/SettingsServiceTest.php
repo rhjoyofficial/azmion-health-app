@@ -27,7 +27,9 @@ const SETTINGS_TEST_AREA = '0193b3a0-7c4e-7a1b-9c3d-0000000000a0';
 const SETTINGS_TEST_ROLE = '0193b3a0-7c4e-7a1b-9c3d-0000000000f0';
 
 beforeEach(function (): void {
-    // A serializing store (CLAUDE.md trap: the array cache hides serialization bugs), in a folder of its own.
+    // A serializing store (CLAUDE.md trap: the array cache hides serialization bugs), in a folder of its own. The cache
+    // itself is proven with real commits in tests/Feature/Schema/Concurrency/SettingsCacheCommittedTest.php (plan-WP-09
+    // decision 5b: inside the RefreshDatabase transaction no read is stored); the cases here hold the behaviour.
     $this->cacheDir = storage_path('framework/cache/test-settings-'.bin2hex(random_bytes(4)));
     config(['cache.default' => 'file', 'cache.stores.file.path' => $this->cacheDir]);
 
@@ -225,19 +227,15 @@ it('lets a doctor value scheduled for later leave the speciality value in force 
     expect($this->settings->int('test.minutes', $scope))->toBe(45);
 });
 
-it('serves a cached value through a serializing store and drops it on change', function (): void {
+// "Serves a cached value through a serializing store and drops it on change" moved to SettingsCacheCommittedTest
+// (plan-WP-09 decision 5b): from 5b on a read inside a transaction is never stored, so only a committing test can see
+// a cache hit. A change is still seen at once:
+it('serves a change at once, to this service and to a new one', function (): void {
     $this->settings->set('uploads.allowed_types', ['image/png', 'application/pdf'], SettingScope::global(), 'r');
-    expect($this->settings->list('uploads.allowed_types'))->toBe(['image/png', 'application/pdf']);
-
-    // A second read comes from the file cache: prove it by changing the table behind the cache's back.
-    DB::statement('ALTER TABLE setting_changes DISABLE TRIGGER setting_changes_append_only');
-    DB::table('setting_changes')->update(['new_value' => '["image/jpeg"]']);
-    DB::statement('ALTER TABLE setting_changes ENABLE TRIGGER setting_changes_append_only');
     expect($this->settings->list('uploads.allowed_types'))->toBe(['image/png', 'application/pdf']);
 
     $this->settings->set('uploads.allowed_types', ['image/heic'], SettingScope::global(), 'r');
     expect($this->settings->list('uploads.allowed_types'))->toBe(['image/heic'])
-        // A new service (another request) reads the same cache and sees the change too.
         ->and(app()->build(SettingsService::class)->list('uploads.allowed_types'))->toBe(['image/heic']);
 });
 
