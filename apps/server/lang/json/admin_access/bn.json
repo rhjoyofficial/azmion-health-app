@@ -36,5 +36,17 @@
     "admin_access.toast.invite_reopened": "আমন্ত্রণ আবার খোলা হয়েছে।",
     "admin_access.toast.locked": "অ্যাকাউন্ট বন্ধ করা হয়েছে।",
     "admin_access.toast.unlocked": "অ্যাকাউন্ট খোলা হয়েছে।",
-    "admin_access.toast.second_step_reset": "দ্বিতীয় ধাপ রিসেট হয়েছে।"
+    "admin_access.toast.second_step_reset": "দ্বিতীয় ধাপ রিসেট হয়েছে।",
+    "admin_access.problem.approval_pending": "এই পরিবর্তনের একটি অনুরোধ আগে থেকেই দ্বিতীয় অ্যাডমিনের অপেক্ষায় আছে।",
+    "admin_access.problem.approval_not_open": "এই অনুরোধের সিদ্ধান্ত আগেই হয়েছে, বাতিল হয়েছে বা মেয়াদ শেষ হয়েছে।",
+    "admin_access.problem.approval_expired": "এই অনুরোধের মেয়াদ শেষ। প্রথম অ্যাডমিনকে আবার পাঠাতে বলুন।",
+    "admin_access.problem.approval_stale": "এই অ্যাকাউন্ট আর অ্যাডমিন নয়, তাই অনুরোধটি আর মেলে না। বাতিল করে আবার পরিবর্তন করুন।",
+    "admin_access.problem.approval_not_needed": "এই অ্যাকাউন্ট অ্যাডমিন নয়, তাই দ্বিতীয় অ্যাডমিন লাগবে না। সরাসরি পরিবর্তন করুন।",
+    "admin_access.problem.cannot_approve_own_request": "অনুরোধটি আপনি পাঠিয়েছেন, তাই অন্য একজন অ্যাডমিনকে অনুমোদন দিতে হবে।",
+    "admin_access.problem.cannot_approve_own_account": "অনুরোধটি আপনার নিজের অ্যাকাউন্ট নিয়ে, তাই অন্য একজন অ্যাডমিনকে সিদ্ধান্ত দিতে হবে।",
+    "admin_access.problem.not_your_request": "যে অ্যাডমিন অনুরোধটি পাঠিয়েছেন শুধু তিনিই এটি বাতিল করতে পারেন।",
+    "admin_access.toast.approval_requested": "অনুরোধ পাঠানো হয়েছে। এটি দ্বিতীয় অ্যাডমিনের অপেক্ষায় আছে।",
+    "admin_access.toast.approval_approved": "অনুমোদিত। পরিবর্তন করা হয়েছে।",
+    "admin_access.toast.approval_refused": "অনুরোধ প্রত্যাখ্যান করা হয়েছে।",
+    "admin_access.toast.approval_cancelled": "অনুরোধ বাতিল করা হয়েছে।"
 }

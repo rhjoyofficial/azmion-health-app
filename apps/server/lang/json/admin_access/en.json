@@ -36,5 +36,17 @@
     "admin_access.toast.invite_reopened": "Invite opened again.",
     "admin_access.toast.locked": "Account locked.",
     "admin_access.toast.unlocked": "Account unlocked.",
-    "admin_access.toast.second_step_reset": "Second step reset."
+    "admin_access.toast.second_step_reset": "Second step reset.",
+    "admin_access.problem.approval_pending": "A request for this change already waits for a second admin.",
+    "admin_access.problem.approval_not_open": "This request was already decided, cancelled or has expired.",
+    "admin_access.problem.approval_expired": "This request has expired. Ask the first admin to send it again.",
+    "admin_access.problem.approval_stale": "This account is no longer an admin, so this request no longer fits. Cancel it and make the change again.",
+    "admin_access.problem.approval_not_needed": "This account is not an admin, so no second admin is needed. Make the change directly.",
+    "admin_access.problem.cannot_approve_own_request": "You sent this request, so another admin must approve it.",
+    "admin_access.problem.cannot_approve_own_account": "This request is about your own account, so another admin must decide it.",
+    "admin_access.problem.not_your_request": "Only the admin who sent this request can cancel it.",
+    "admin_access.toast.approval_requested": "Request sent. It waits for a second admin.",
+    "admin_access.toast.approval_approved": "Approved. The change is made.",
+    "admin_access.toast.approval_refused": "Request refused.",
+    "admin_access.toast.approval_cancelled": "Request cancelled."
 }

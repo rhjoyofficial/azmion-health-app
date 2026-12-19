@@ -4,8 +4,10 @@
 // change at a time, with the roles set version; ADM and role-managing roles only once the
 // second step is set), the phone number (typed twice, shown in full, a lost-SIM change resets the
 // second step), and the account (lock, unlock, reset the second step, a new sign-in window).
-// When the target holds ADM a second admin approves the reset and the phone change. Every write
-// asks for a reason; the server checks every rule again and refuses one's own account.
+// When the target holds ADM the reset and the phone change only send a request: another admin
+// approves it from their own session (the card "Waiting for a second admin", WP-09 security
+// review FIX-1). Every write asks for a reason; the server checks every rule again and refuses
+// one's own account.
 import { Link } from '@inertiajs/react';
 import { History, KeyRound, Lock, LockOpen, Phone, Save } from 'lucide-react';
 import { useState } from 'react';
@@ -18,11 +20,11 @@ import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Sheet } from '@/kit/feedback/sheet';
 import { FormField } from '@/kit/forms/form-field';
 import { PhoneInput } from '@/kit/forms/phone-input';
-import { Select } from '@/kit/forms/select';
 import { TextInput } from '@/kit/forms/text-input';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { phonePairProblem } from '@/kit/admin/staff-invite-form';
+import { StaffApprovalList } from '@/kit/admin/staff-approvals';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type { StaffRoleOption, StaffShowPageProps } from '@/types/admin-pages';
 
@@ -44,7 +46,7 @@ export default function StaffShow({
     secondStep,
     isSelf,
     needsApprover,
-    approverOptions,
+    approvals,
     actions,
 }: StaffShowPageProps) {
     const { t, locale } = useI18n();
@@ -61,8 +63,6 @@ export default function StaffShow({
         message: string;
     } | null>(null);
     const [pending, setPending] = useState<Pending | null>(null);
-    const [approver, setApprover] = useState('');
-    const [approverError, setApproverError] = useState<string>();
     const [busy, setBusy] = useState(false);
     const roleName = (role: StaffRoleOption) =>
         locale === 'bn' ? role.nameBn : role.nameEn;
@@ -70,8 +70,6 @@ export default function StaffShow({
 
     const close = () => {
         setPending(null);
-        setApprover('');
-        setApproverError(undefined);
     };
     const callbacks = {
         onSuccess: close,
@@ -80,25 +78,16 @@ export default function StaffShow({
         onFinish: () => setBusy(false),
     };
 
-    const takesApprover =
+    const waitsForSecondAdmin =
         needsApprover &&
         pending !== null &&
-        (pending.kind === 'reset' ||
-            pending.kind === 'reopen' ||
-            pending.kind === 'phone');
+        (pending.kind === 'reset' || pending.kind === 'phone');
 
     const confirm = (reason?: string) => {
         if (!pending) {
             return;
         }
 
-        if (takesApprover && approver === '') {
-            setApproverError(t('admin_staff.error.approver_required'));
-
-            return;
-        }
-
-        const withApprover = takesApprover ? { approverId: approver } : {};
         setBusy(true);
 
         switch (pending.kind) {
@@ -162,7 +151,6 @@ export default function StaffShow({
                             phone: phone.value,
                             phoneAgain: phoneAgain.value,
                             reason,
-                            ...withApprover,
                         },
                     },
                     {
@@ -188,7 +176,7 @@ export default function StaffShow({
                     {
                         method: 'post',
                         url: url ?? '',
-                        data: { reason, ...withApprover },
+                        data: { reason },
                     },
                     callbacks,
                 );
@@ -306,6 +294,24 @@ export default function StaffShow({
         >
             {isSelf ? (
                 <Alert tone="info" title={t('admin_staff.self')} />
+            ) : null}
+            {approvals.length > 0 ? (
+                <AdminCard
+                    title={t('admin_staff.approval.title')}
+                    actions={
+                        <Button variant="secondary" asChild>
+                            <Link href={actions.approvals}>
+                                {t('admin_staff.approval.list_title')}
+                            </Link>
+                        </Button>
+                    }
+                >
+                    <StaffApprovalList
+                        rows={approvals}
+                        run={run}
+                        showAccount={false}
+                    />
+                </AdminCard>
             ) : null}
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                 <AdminCard
@@ -610,26 +616,11 @@ export default function StaffShow({
                 }}
                 onConfirm={confirm}
             >
-                {takesApprover ? (
-                    <FormField
-                        label={t('admin_staff.field.approver')}
-                        error={approverError}
-                    >
-                        {(control) => (
-                            <Select
-                                {...control}
-                                value={approver}
-                                onChange={(event) => {
-                                    setApprover(event.target.value);
-                                    setApproverError(undefined);
-                                }}
-                                options={approverOptions.map((option) => ({
-                                    value: option.userId,
-                                    label: option.displayName,
-                                }))}
-                            />
-                        )}
-                    </FormField>
+                {waitsForSecondAdmin ? (
+                    <Alert
+                        tone="info"
+                        title={t('admin_staff.approval.needs_second_admin')}
+                    />
                 ) : null}
             </ConfirmDialog>
         </AdminPage>

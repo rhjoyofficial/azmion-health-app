@@ -54,6 +54,7 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/settings/index',
         'admin/settings/security',
         'admin/settings/show',
+        'admin/staff/approvals',
         'admin/staff/index',
         'admin/staff/show',
         'console/home',

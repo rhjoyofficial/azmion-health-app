@@ -41,6 +41,9 @@ final class NotificationTemplateSeeder extends Seeder
         'security.role_permissions_changed' => ['ভূমিকার অনুমতি বদলানো হয়েছে', 'একজন অ্যাডমিন একটি ভূমিকার অনুমতি বদলেছেন। রেকর্ড ইতিহাসে দেখুন।', 'Role permissions changed', 'An admin changed the permissions of a role. See the record history.'],
         'security.staff_bmdc_changed' => ['কর্মীর বিএমডিসি নম্বর বদলানো হয়েছে', 'একজন অ্যাডমিন একজন কর্মীর বিএমডিসি নম্বর বদলেছেন। রেকর্ড ইতিহাসে দেখুন।', 'Staff BMDC number changed', 'An admin changed the BMDC number of a staff member. See the record history.'],
         'security.staff_phone_changed' => ['কর্মীর ফোন নম্বর বদলানো হয়েছে', 'একজন অ্যাডমিন একজন কর্মীর ফোন নম্বর বদলেছেন। তার সব ডিভাইস সাইন আউট হয়েছে এবং দ্বিতীয় ধাপ রিসেট হয়েছে।', 'Staff phone number changed', 'An admin changed the phone number of a staff member. Every device was signed out and the second step was reset.'],
+        // WP-09 security review 19 Dec (FIX-1): a change to an admin account waits for a second admin.
+        'security.staff_approval_requested' => ['দ্বিতীয় অ্যাডমিনের অনুমোদন দরকার', 'একজন অ্যাডমিন একটি অ্যাডমিন অ্যাকাউন্টের ফোন বদল বা দ্বিতীয় ধাপ রিসেট চেয়েছেন। কর্মী পাতায় অপেক্ষমাণ অনুরোধ দেখে অনুমোদন দিন বা প্রত্যাখ্যান করুন।', 'Second admin approval needed', 'An admin asked to change the phone number or reset the second step of an admin account. See the waiting requests on the staff pages and approve or refuse.'],
+        'security.staff_approval_refused' => ['অনুরোধ প্রত্যাখ্যাত', 'আপনার পাঠানো একটি অ্যাডমিন অ্যাকাউন্ট পরিবর্তনের অনুরোধ অন্য একজন অ্যাডমিন প্রত্যাখ্যান করেছেন।', 'Request refused', 'Another admin refused your request to change an admin account.'],
         'security.admin_role_granted' => ['অ্যাডমিন ভূমিকা দেওয়া হয়েছে', 'একজন অ্যাডমিন আরেকটি অ্যাকাউন্টকে অ্যাডমিন ভূমিকা দিয়েছেন। কর্মী তালিকায় দেখুন।', 'Admin role given', 'An admin gave the admin role to another account. See the staff list.'],
     ];
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Foundation\Http\Controllers\Admin\RoleController;
+use App\Modules\Foundation\Http\Controllers\Admin\StaffApprovalController;
 use App\Modules\Foundation\Http\Controllers\Admin\StaffController;
 use App\Modules\Foundation\Http\Controllers\Admin\StaffSecurityController;
 use App\Modules\Foundation\Http\Controllers\Web\ActiveRoleController;
@@ -15,6 +16,7 @@ use App\Modules\Foundation\Http\Controllers\Web\SecurityController;
 use App\Modules\Foundation\Http\Controllers\Web\SessionController;
 use App\Modules\Foundation\Http\Controllers\Web\SignInController;
 use App\Modules\Foundation\Models\Role;
+use App\Modules\Foundation\Models\StaffApproval;
 use App\Modules\Foundation\Support\AccessGuard;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
@@ -109,11 +111,13 @@ foreach (['app', 'console', 'admin'] as $s) {
 // routes (/admin/roles/{role}/history, /admin/staff/{user}/history) are the lead's (step 4).
 Route::bind('adminRole', fn (string $value): Role => Role::query()->whereKey(strtolower($value))->firstOrFail());
 Route::bind('staffUser', fn (string $value): User => AccessGuard::staffAccounts()->whereKey(strtolower($value))->firstOrFail());
+// A request that waits for a second admin (WP-09 security review 19 Dec, FIX-1); the Actions decide who may act on it.
+Route::bind('staffApproval', fn (string $value): StaffApproval => StaffApproval::query()->whereKey(strtolower($value))->firstOrFail());
 
 Route::prefix('admin')
     ->middleware(['auth', 'device-session', 'surface:admin', 'idle'])
     ->name('admin.')
-    ->whereUuid(['adminRole', 'staffUser'])
+    ->whereUuid(['adminRole', 'staffUser', 'staffApproval'])
     ->group(function (): void {
         $manage = 'can:'.PermissionKeys::ROLES_MANAGE;
 
@@ -135,4 +139,9 @@ Route::prefix('admin')
         Route::post('staff/{staffUser}/unlock', [StaffSecurityController::class, 'unlock'])->middleware(['can:'.PermissionKeys::USERS_UNLOCK, 'throttle:api'])->defaults('surface', 'admin')->name('staff.unlock');
         Route::post('staff/{staffUser}/reset-second-step', [StaffSecurityController::class, 'resetSecondStep'])
             ->middleware(['can:'.PermissionKeys::SECOND_STEP_RESET, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.reset-second-step');
+
+        Route::get('staff-approvals', [StaffApprovalController::class, 'index'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.index');
+        Route::post('staff-approvals/{staffApproval}/approve', [StaffApprovalController::class, 'approve'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.approve');
+        Route::post('staff-approvals/{staffApproval}/refuse', [StaffApprovalController::class, 'refuse'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.refuse');
+        Route::post('staff-approvals/{staffApproval}/cancel', [StaffApprovalController::class, 'cancel'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.cancel');
     });

@@ -490,5 +490,7 @@
     "settings_catalogue.videos.low_data_kbps.label": "কম ডেটার ভিডিও বিটরেট",
     "settings_catalogue.videos.low_data_kbps.description": "কম ডেটার ভিডিও সংস্করণের বিটরেট, kbps-এ; সাধারণ সংস্করণের বিটরেটের চেয়ে কম।",
     "settings_catalogue.videos.disclaimer_text.label": "ভিডিওর দায়মুক্তি",
-    "settings_catalogue.videos.disclaimer_text.description": "প্রতিটি স্বাস্থ্য ভিডিওর সাথে দেখানো দায়মুক্তি, বাংলা ও ইংরেজিতে।"
+    "settings_catalogue.videos.disclaimer_text.description": "প্রতিটি স্বাস্থ্য ভিডিওর সাথে দেখানো দায়মুক্তি, বাংলা ও ইংরেজিতে।",
+    "settings_catalogue.auth.staff_approval_minutes.label": "দ্বিতীয় অ্যাডমিনের অনুমোদনের সময়",
+    "settings_catalogue.auth.staff_approval_minutes.description": "অ্যাডমিন অ্যাকাউন্টের ফোন বদল বা দ্বিতীয় ধাপ রিসেটের অনুরোধ মেয়াদ শেষের আগে কত মিনিট দ্বিতীয় অ্যাডমিনের অপেক্ষায় থাকে (WP-09 নিরাপত্তা পর্যালোচনা)।"
 }

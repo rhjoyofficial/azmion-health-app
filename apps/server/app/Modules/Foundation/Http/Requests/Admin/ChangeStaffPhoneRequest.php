@@ -7,7 +7,7 @@ namespace App\Modules\Foundation\Http\Requests\Admin;
 use App\Core\Http\ProblemValidation;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** POST /admin/staff/{user}/phone (plan-WP-09 decision 54): the new number typed twice, a reason, the approver for an admin. */
+/** POST /admin/staff/{user}/phone (plan-WP-09 decision 54): the new number typed twice, a reason. An admin's number waits for a second admin (FIX-1). */
 final class ChangeStaffPhoneRequest extends FormRequest
 {
     use PhoneTypedTwice, ProblemValidation;
@@ -18,7 +18,6 @@ final class ChangeStaffPhoneRequest extends FormRequest
         return [
             'phone' => ['required', 'string', 'max:20'],
             'phoneAgain' => ['required', 'string', 'max:20'],
-            'approverId' => ['nullable', 'uuid'],
             'reason' => ['required', 'string', 'max:500'],
         ];
     }

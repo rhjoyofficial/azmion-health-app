@@ -490,5 +490,7 @@
     "settings_catalogue.videos.low_data_kbps.label": "Low-data video bitrate",
     "settings_catalogue.videos.low_data_kbps.description": "Bitrate of the low-data video rendition, in kbps; below the standard rendition's bitrate.",
     "settings_catalogue.videos.disclaimer_text.label": "Video disclaimer",
-    "settings_catalogue.videos.disclaimer_text.description": "Disclaimer shown with every health video, in Bangla and English."
+    "settings_catalogue.videos.disclaimer_text.description": "Disclaimer shown with every health video, in Bangla and English.",
+    "settings_catalogue.auth.staff_approval_minutes.label": "Second admin approval time",
+    "settings_catalogue.auth.staff_approval_minutes.description": "Minutes a phone change or second step reset of an admin account waits for a second admin before it expires (WP-09 security review)."
 }

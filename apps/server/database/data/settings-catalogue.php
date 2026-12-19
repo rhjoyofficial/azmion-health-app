@@ -5,8 +5,8 @@ declare(strict_types=1);
 /*
  * The setting definitions: the one source of truth (plan-WP-05 decision 17). SettingDefinitionSeeder reads only this
  * file; SettingCatalogueTest compares every row with spec/08 section 2 through tests/Schema/spec08-settings.json.
- * 196 spec rows = 214 definitions: the row `rate_limits.<limiter>` is its 14 limiters and the limiter media of
- * plan-WP-09, plus lang.number_grouping (J1) and the three WP-07 rows below.
+ * 196 spec rows = 215 definitions: the row `rate_limits.<limiter>` is its 14 limiters and the limiter media of
+ * plan-WP-09, plus lang.number_grouping (J1), the three WP-07 rows and the WP-09 security review row below.
  *
  * Per row: key; spec_row (the spec/08 key, null only for a named departure); type; default (a SAMPLE, spec/08
  * status); min / max / allowed (as SettingType reads them); scopes (scope_types); who (edit permission key: ADM ->
@@ -30,6 +30,9 @@ declare(strict_types=1);
  *   pair as per_phone (otp_verify) or per_account (the other three), plus per_ip [60, 60], the same figure as O2, so
  *   the per-IP count never borrows the small per-account number (carrier NAT). A value without per_ip falls back to
  *   [60, 60] in RateLimits.
+ *
+ * Named departure of the WP-09 security review (19 Dec, FIX-1; spec_row null, class none, not sensitive, like the
+ * WP-07 rows): NEW auth.staff_approval_minutes (60, 10 to 1440), the life of a request that waits for a second admin.
  *
  * Named departures of plan-WP-09 (decision 52, review R12, R13, R23; decision 28):
  * - The 13 sign-in limits need step-up, class role: otp.valid_minutes, otp.max_attempts, pin.max_attempts,
@@ -687,6 +690,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Longest a sign-up, number change or sign-in gate flow may take, in minutes from its start (plan-WP-07 R13).',
+    ],
+    [
+        'key' => 'auth.staff_approval_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 60,
+        'min' => 10, 'max' => 1440, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes a phone change or second step reset of an admin account waits for a second admin before it expires (WP-09 security review).',
     ],
     [
         'key' => 'sessions.staff_idle_minutes', 'spec_row' => 'sessions.staff_idle_minutes', 'type' => 'int',

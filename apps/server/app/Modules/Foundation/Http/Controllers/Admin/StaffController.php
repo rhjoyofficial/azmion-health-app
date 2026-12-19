@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Modules\Foundation\Actions\ChangeStaffPhone;
 use App\Modules\Foundation\Actions\InviteStaff;
 use App\Modules\Foundation\Actions\ReopenInvite;
+use App\Modules\Foundation\Actions\RequestStaffApproval;
 use App\Modules\Foundation\Actions\SetStaffBmdc;
 use App\Modules\Foundation\Actions\SetStaffRoles;
 use App\Modules\Foundation\Actions\UpdateStaffProfile;
@@ -25,6 +26,7 @@ use App\Modules\Foundation\Http\Requests\Admin\SetStaffRolesRequest;
 use App\Modules\Foundation\Http\Requests\Admin\UpdateStaffProfileRequest;
 use App\Modules\Foundation\Support\AccessGuard;
 use App\Modules\Foundation\Support\PermissionKeys;
+use App\Modules\Foundation\Support\StaffApprovals;
 use App\Modules\Foundation\Support\StaffEnrolment;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -147,7 +149,9 @@ final class StaffController
             ],
             'isSelf' => $isSelf,
             'needsApprover' => $isAdmin,
-            'approverOptions' => $isAdmin ? $this->approvers([$viewer->id, $id]) : [],
+            // The requests on this account that wait for a second admin (WP-09 security review 19 Dec, FIX-1).
+            'approvals' => array_values(StaffApprovalController::rows($viewer,
+                array_values(StaffApprovalController::open()->where('target_user_id', $id)->orderBy('created_at')->get()->all()))),
             'write' => ['stepUp' => true],
             'actions' => [
                 'updateProfile' => PublicUrl::to($base),
@@ -160,6 +164,7 @@ final class StaffController
                 'reopenInvite' => $url('/reopen-invite', ! $isSelf && ! $enrolled && ! $isAdmin && $staffUser->status === 'active'),
                 'history' => PublicUrl::to($base.'/history'),
                 'back' => PublicUrl::to('/admin/staff'),
+                'approvals' => PublicUrl::to('/admin/staff-approvals'),
             ],
         ]);
     }
@@ -190,10 +195,20 @@ final class StaffController
         return self::done("/admin/staff/{$staffUser->id}", 'admin_access.toast.bmdc_saved');
     }
 
-    public function phone(ChangeStaffPhoneRequest $request, User $staffUser, ChangeStaffPhone $change): RedirectResponse
+    /**
+     * An admin account's number waits for a second admin (a pending request, nothing changes yet; WP-09 security review
+     * 19 Dec, FIX-1); any other account's number changes at once.
+     */
+    public function phone(ChangeStaffPhoneRequest $request, User $staffUser, ChangeStaffPhone $change, RequestStaffApproval $ask, StaffApprovals $approvals): RedirectResponse
     {
-        $change->handle(self::actor($request), $staffUser, (string) $request->validated('phone'), (string) $request->validated('reason'),
-            self::approver($request));
+        $phone = (string) $request->validated('phone');
+        $reason = (string) $request->validated('reason');
+        if ($approvals->isAdmin($staffUser->id)) {
+            $ask->phoneChange(self::actor($request), $staffUser, $phone, $reason);
+
+            return self::done("/admin/staff/{$staffUser->id}", 'admin_access.toast.approval_requested');
+        }
+        $change->handle(self::actor($request), $staffUser, $phone, $reason);
 
         return self::done("/admin/staff/{$staffUser->id}", 'admin_access.toast.phone_changed');
     }
@@ -212,14 +227,6 @@ final class StaffController
         $reopen->handle(self::actor($request), $staffUser, (string) $request->validated('reason'));
 
         return self::done("/admin/staff/{$staffUser->id}", 'admin_access.toast.invite_reopened');
-    }
-
-    /** The approving admin a request names (null when none or not an account). */
-    public static function approver(Request $request): ?User
-    {
-        $id = $request->input('approverId');
-
-        return is_string($id) && $id !== '' ? User::query()->find($id) : null;
     }
 
     public static function actor(Request $request): User
@@ -263,26 +270,6 @@ final class StaffController
             'nameBn' => (string) $role->name_bn,
             'nameEn' => (string) $role->name_en,
             'needsEnrolment' => $role->code === 'ADM' || in_array((string) $role->id, $managing, true),
-        ])->all());
-    }
-
-    /**
-     * Active admins who may approve, without the given accounts.
-     *
-     * @param  list<string>  $except
-     * @return list<array{userId: string, displayName: string}>
-     */
-    private function approvers(array $except): array
-    {
-        $admins = User::query()->where('status', 'active')->whereNotIn('id', $except)
-            ->whereIn('id', DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
-                ->where('roles.code', 'ADM')->whereNull('user_roles.revoked_at')->select('user_roles.user_id'))
-            ->orderBy('created_at')->get();
-        $names = self::names(array_map(fn (User $user): string => $user->id, array_values($admins->all())));
-
-        return array_values($admins->map(fn (User $user): array => [
-            'userId' => $user->id,
-            'displayName' => $names[$user->id]['name'] ?? self::masked($user),
         ])->all());
     }
 

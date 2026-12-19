@@ -10,13 +10,16 @@ use App\Core\Database\Casts\Bytea;
 use App\Core\Phone\BdPhone;
 use App\Models\User;
 use App\Modules\Foundation\Models\StaffAccount;
+use App\Modules\Foundation\Models\StaffApproval;
 use App\Modules\Foundation\Support\AccessGuard;
 use App\Modules\Foundation\Support\AccessProblem;
 use App\Modules\Foundation\Support\ActiveAdmins;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\PermissionKeys;
+use App\Modules\Foundation\Support\SecondAdminApproval;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\SecurityNotices;
+use App\Modules\Foundation\Support\StaffApprovals;
 use App\Modules\Foundation\Support\StaffEnrolment;
 use App\Modules\Foundation\Support\StaffTexts;
 use App\Modules\Foundation\Support\TwoStepRoles;
@@ -28,7 +31,10 @@ use Illuminate\Support\Facades\DB;
  * (foundation.roles.manage), a fresh step-up, a reason; staff and partner accounts only, never one's own
  * (cannot_change_own_phone, 403). The new number through BdPhone (phone_invalid); refused when it holds an account of
  * that kind (phone_in_use, 409). When the target holds ADM, a second active admin (not the actor, not the target)
- * approves (approver_required, 403), as for a second step reset.
+ * approves for real (WP-09 security review 19 Dec, departure FIX-1): the first admin's request is only a pending
+ * staff_approvals row (RequestStaffApproval), and this Action runs when the second admin approves it
+ * (DecideStaffApproval), with that admin's consent, which spends the pending row under the locks below; without a
+ * consent an admin's number is refused (approver_required, 403).
  *
  * One transaction under the target's row lock (and every admin row first when the target holds ADM): the last
  * enrolled admin is never left out (last_admin, 409); the new number; every open ticket of the account spent, as a
@@ -47,10 +53,11 @@ final class ChangeStaffPhone
         private readonly ConsumeTicket $tickets,
         private readonly ResetSecondStep $reset,
         private readonly AuditLogger $audit,
+        private readonly StaffApprovals $approvals,
     ) {}
 
     /** @throws AccessProblem|AuthProblem */
-    public function handle(User $actor, User $target, string $phone, string $reason, ?User $approver = null): void
+    public function handle(User $actor, User $target, string $phone, string $reason, ?SecondAdminApproval $approval = null): void
     {
         $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason);
         $this->guard->staffTarget($target);
@@ -59,13 +66,13 @@ final class ChangeStaffPhone
         }
         $e164 = BdPhone::tryParse($phone) ?? throw new AccessProblem('phone_invalid', 422, 'phone');
         $hash = BlindIndex::of(BlindIndex::PHONE, $e164);
-        $this->checkApprover($actor, $target, $approver);
+        $this->checkApprover($actor, $target, $approval);
         if ($this->phoneInUse($target, $hash)) {
             throw new AccessProblem('phone_in_use', 409, 'phone');
         }
 
         try {
-            DB::transaction(function () use ($actor, $target, $e164, $hash, $reason, $approver): void {
+            DB::transaction(function () use ($actor, $target, $e164, $hash, $reason, $approval): void {
                 $targetIsAdmin = $this->isAdmin($target->id);
                 if ($targetIsAdmin) {
                     $this->admins->lockAll();
@@ -73,7 +80,11 @@ final class ChangeStaffPhone
                 $this->lock->lockUser($target->id);
                 $account = User::query()->findOrFail($target->id);
                 // Re-checked under the locks: the roles may have changed since the first look.
-                $this->checkApprover($actor, $account, $approver);
+                $this->checkApprover($actor, $account, $approval);
+                if ($approval !== null) {
+                    // The second admin's consent, spent under the locks: the same request, change and account.
+                    $this->approvals->spend($approval, StaffApproval::PHONE_CHANGE, $actor, $account, $hash);
+                }
                 if ($this->isAdmin($account->id) && $this->enrolment->isEnrolled($account->id) && $this->admins->othersThan($account->id) === 0) {
                     throw new AuthProblem('last_admin', 409);
                 }
@@ -84,7 +95,7 @@ final class ChangeStaffPhone
                 $old = is_string($account->phone_enc) ? $account->phone_enc : null;
                 $account->forceFill(['phone_enc' => $e164, 'phone_hash' => $hash])->save();
                 $this->tickets->voidAll($account->id);
-                $this->reset->handle($actor, $account, $reason, $approver);
+                $this->reset->handle($actor, $account, $reason, $approval);
                 $this->audit->audit('staff.phone_changed', StaffAccount::subject($account->id), [], [
                     'old_phone_masked' => $old === null ? null : BdPhone::mask($old), 'new_phone_masked' => BdPhone::mask($e164),
                 ], $reason);
@@ -105,14 +116,16 @@ final class ChangeStaffPhone
         $target->refresh();
     }
 
-    /** An admin's number changes only with a second active admin approving, as a second step reset does. */
-    private function checkApprover(User $actor, User $target, ?User $approver): void
+    /** An admin's number changes only with a second active admin's consent, as a second step reset does. */
+    private function checkApprover(User $actor, User $target, ?SecondAdminApproval $approval): void
     {
         if (! $this->isAdmin($target->id)) {
             return;
         }
-        if ($approver === null || in_array($approver->id, [$actor->id, $target->id], true) || ! $this->isAdmin($approver->id)) {
-            throw new AccessProblem('approver_required', 403, 'approverId');
+        $approver = $approval?->approver;
+        if ($approver === null || $approval->action !== StaffApproval::PHONE_CHANGE
+            || in_array($approver->id, [$actor->id, $target->id], true) || ! $this->isAdmin($approver->id)) {
+            throw new AccessProblem('approver_required', 403);
         }
     }
 

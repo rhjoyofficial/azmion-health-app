@@ -509,16 +509,17 @@ export type StaffShowPageProps = {
     };
     /** The admin's own account: roles, BMDC and phone are not changeable here (403 on the server too). */
     isSelf: boolean;
-    /** The target holds ADM: a reset or a phone change names a second admin (decisions 38, 54). */
+    /** The target holds ADM: a reset or a phone change waits for a second admin (decisions 38, 54; FIX-1). */
     needsApprover: boolean;
-    approverOptions: { userId: string; displayName: string }[];
+    /** The requests on this account that wait for a second admin (WP-09 security review, FIX-1). */
+    approvals: StaffApprovalRow[];
     write: WriteRules;
     actions: {
         /** PATCH { displayName, title, version, reason }. */
         updateProfile: string;
         /** PUT { bmdcNumber, version, reason }; null on one's own profile. */
         setBmdc: string | null;
-        /** POST { phone, phoneAgain, reason, approverId? }; null on one's own account. */
+        /** POST { phone, phoneAgain, reason }; null on one's own account. An admin's number waits for a second admin. */
         changePhone: string | null;
         /** PUT { roles, rolesVersion, reason }; null on one's own account. */
         setRoles: string | null;
@@ -528,7 +529,37 @@ export type StaffShowPageProps = {
         reopenInvite: string | null;
         history: string;
         back: string;
+        /** GET: every request that waits for a second admin. */
+        approvals: string;
     };
+};
+
+/** A change to an admin account that waits for a second admin (WP-09 security review, FIX-1). */
+export type StaffApprovalRow = {
+    approvalId: string;
+    action: 'staff_phone_change' | 'second_step_reset';
+    targetUserId: string;
+    targetName: string;
+    targetUrl: string;
+    requestedByName: string;
+    reason: string;
+    /** The new number, last three digits only (a phone change). */
+    newPhoneMasked: string | null;
+    /** This admin asked for it. */
+    isMine: boolean;
+    createdAt: IsoTime;
+    expiresAt: IsoTime;
+    /** POST, step-up; null for the requester and for the account itself. */
+    approveUrl: string | null;
+    /** POST, step-up; null for the requester and for the account itself. */
+    refuseUrl: string | null;
+    /** POST; only for the requester. */
+    cancelUrl: string | null;
+};
+
+/** GET /admin/staff-approvals (FIX-1). */
+export type StaffApprovalsPageProps = {
+    approvals: Paginated<StaffApprovalRow>;
 };
 
 // ---------------------------------------------------------------- Content (AD-39, AD-40; group D)
