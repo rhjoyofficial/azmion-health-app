@@ -7,7 +7,7 @@ namespace App\Modules\Admin\Actions;
 use App\Core\Files\Bucket;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
-use Carbon\CarbonImmutable;
+use App\Core\Time\Clock;
 use Illuminate\Support\Str;
 
 /**
@@ -29,8 +29,8 @@ final class LiveCmsImage
         return StoredFile::query()
             ->whereKey($id)
             ->where('bucket', Bucket::PublicMedia->value)
-            // The date does not take part in this key; any moment builds the same one.
-            ->where('object_key', ObjectPath::cmsImage()->key($id, CarbonImmutable::now()))
+            // The date does not take part in this key; any moment builds the same one (the Clock, the one time source).
+            ->where('object_key', ObjectPath::cmsImage()->key($id, app(Clock::class)->now()))
             ->whereNull('deleted_at')
             ->first();
     }
