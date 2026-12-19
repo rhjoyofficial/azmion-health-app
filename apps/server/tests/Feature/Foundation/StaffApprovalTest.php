@@ -94,7 +94,7 @@ it('makes the change when a second admin approves from their own session, with t
     $approval = staffApprovalOpen();
 
     AccessFixtures::signIn($this->approver);
-    $this->postJson("/admin/staff-approvals/{$approval->id}/approve")->assertStatus(303);
+    $this->postJson("/admin/staff-approvals/{$approval->id}/approve", ['phone' => '01922-222222'])->assertStatus(303);
 
     $after = StaffApproval::query()->findOrFail($approval->id);
     $approved = AccessFixtures::audits('staff_approval.approved');
@@ -216,12 +216,12 @@ it('refuses the approval when the account is no admin any more, or the number wa
     $holder->forceFill(['phone_enc' => STAFF_APPROVAL_NEW, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, STAFF_APPROVAL_NEW)])->save();
 
     AccessFixtures::signIn($this->approver);
-    $this->postJson("/admin/staff-approvals/{$approval->id}/approve")->assertStatus(409)->assertJsonPath('code', 'phone_in_use');
+    $this->postJson("/admin/staff-approvals/{$approval->id}/approve", ['phone' => '01922222222'])->assertStatus(409)->assertJsonPath('code', 'phone_in_use');
     expect(StaffApproval::query()->findOrFail($approval->id)->status)->toBe('pending');
 
     DB::table('users')->where('id', $holder->id)->update(['phone_enc' => null, 'phone_hash' => null]);
     DB::table('user_roles')->where('user_id', $this->target->id)->update(['revoked_at' => now()]);
-    $this->postJson("/admin/staff-approvals/{$approval->id}/approve")->assertStatus(409)->assertJsonPath('code', 'approval_stale');
+    $this->postJson("/admin/staff-approvals/{$approval->id}/approve", ['phone' => '01922222222'])->assertStatus(409)->assertJsonPath('code', 'approval_stale');
 
     expect(staffApprovalPhone($this->target))->toBe(STAFF_APPROVAL_OLD)
         ->and(StaffApproval::query()->findOrFail($approval->id)->status)->toBe('pending');
@@ -309,8 +309,8 @@ it('lets an approval run through the Action as well: the consent of a second adm
     $approval = staffApprovalOpen();
     AccessFixtures::signIn($this->approver);
 
-    app(DecideStaffApproval::class)->approve($this->approver, $approval);
+    app(DecideStaffApproval::class)->approve($this->approver, $approval, '01922222222');
 
     expect(staffApprovalPhone($this->target))->toBe(STAFF_APPROVAL_NEW)
-        ->and(AccessFixtures::problem(fn () => app(DecideStaffApproval::class)->approve($this->approver, $approval->refresh())))->toBe('approval_not_open');
+        ->and(AccessFixtures::problem(fn () => app(DecideStaffApproval::class)->approve($this->approver, $approval->refresh(), '01922222222')))->toBe('approval_not_open');
 });
