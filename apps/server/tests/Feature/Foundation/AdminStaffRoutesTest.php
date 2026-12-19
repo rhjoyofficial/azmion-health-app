@@ -122,7 +122,7 @@ it('shows a staff member: profile with its version, roles with their set version
     $props = adminStaffPage($this, "/admin/staff/{$ops->id}", 'admin/staff/show');
 
     expect(array_keys(array_diff_key($props, array_flip(ADMIN_STAFF_SHARED_PROPS))))->toEqualCanonicalizing(
-        ['profile', 'roles', 'roleOptions', 'secondStep', 'isSelf', 'needsApprover', 'approverOptions', 'write', 'actions'])
+        ['profile', 'roles', 'roleOptions', 'secondStep', 'isSelf', 'needsApprover', 'approvals', 'write', 'actions'])
         ->and(array_keys($props['profile']))->toEqualCanonicalizing(['userId', 'displayName', 'title', 'bmdcNumber', 'phoneMasked', 'status', 'isSample', 'version'])
         ->and($props['profile']['version'])->toBe(AccessFixtures::profileVersion($ops))
         ->and($props['roles'])->toBe(['codes' => ['OPS'], 'rolesVersion' => AccessFixtures::rolesVersion($ops)])
@@ -136,10 +136,9 @@ it('shows a staff member: profile with its version, roles with their set version
         ]);
 });
 
-it('closes the own-account actions on the own page, and names the approvers for an admin target', function (): void {
+it('closes the own-account actions on the own page, and marks an admin target as waiting for a second admin', function (): void {
     $self = adminStaffPage($this, "/admin/staff/{$this->admin->id}", 'admin/staff/show');
     $other = AccessFixtures::staff(['ADM'], 'Other Admin');
-    $third = AccessFixtures::staff(['ADM'], 'Third Admin');
     $target = adminStaffPage($this, "/admin/staff/{$other->id}", 'admin/staff/show');
 
     expect($self['isSelf'])->toBeTrue()
@@ -148,8 +147,7 @@ it('closes the own-account actions on the own page, and names the approvers for 
         ->and($self['actions']['setRoles'])->toBeNull()
         ->and($self['actions']['lock'])->toBeNull()
         ->and($target['needsApprover'])->toBeTrue()
-        ->and(collect($target['approverOptions'])->pluck('userId')->all())->toBe([$third->id])
-        ->and(collect($target['approverOptions'])->pluck('displayName')->all())->toBe(['Third Admin']);
+        ->and($target['approvals'])->toBe([]);
 });
 
 it('locks and unlocks through the routes (WP-07 Actions), with a reason', function (): void {
@@ -171,17 +169,18 @@ it('lets OPS lock no staff account (the WP-07 rule answers 404)', function (): v
     expect(User::query()->findOrFail($fin->id)->status)->toBe('active');
 });
 
-it('resets a second step through the route, with a second admin approving for an admin target', function (): void {
+it('resets a second step through the route; for an admin target it only asks a second admin (FIX-1)', function (): void {
     $ops = AccessFixtures::staff(['OPS'], 'Rahima Akter');
     $other = AccessFixtures::staff(['ADM'], 'Other Admin');
     $approver = AccessFixtures::staff(['ADM'], 'Approver Admin');
 
     $this->postJson("/admin/staff/{$ops->id}/reset-second-step", ['reason' => 'Lost phone'])->assertStatus(303);
-    $this->postJson("/admin/staff/{$other->id}/reset-second-step", ['reason' => 'Lost phone'])->assertForbidden();
     $this->postJson("/admin/staff/{$other->id}/reset-second-step", ['reason' => 'Lost phone', 'approverId' => $approver->id])->assertStatus(303);
+    $this->postJson("/admin/staff/{$other->id}/reset-second-step", ['reason' => 'Lost phone'])->assertStatus(409)->assertJsonPath('code', 'approval_pending');
 
     expect(DB::table('user_two_factor')->where('user_id', $ops->id)->value('enrol_opened_by'))->toBe($this->admin->id)
-        ->and(DB::table('user_two_factor')->where('user_id', $other->id)->value('enrol_opened_by'))->toBe($this->admin->id);
+        ->and(User::query()->findOrFail($other->id)->pin_hash)->not->toBeNull()
+        ->and(DB::table('staff_approvals')->where('target_user_id', $other->id)->where('status', 'pending')->count())->toBe(1);
 });
 
 it('reopens an invite through the route and asks for the step-up there', function (): void {
