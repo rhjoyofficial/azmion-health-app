@@ -51,7 +51,7 @@ it('is a contract that only reads', function (): void {
 
 it('is bound to the plain reader until a module binds another', function (): void {
     // WP-09 binds its cached reader in front (plan-WP-09 decision 24) and changes this one line to that class.
-    expect(app(AreaTree::class))->toBeInstanceOf(PlainAreaTree::class)
+    expect(app(AreaTree::class))->toBeInstanceOf(\App\Modules\Admin\Support\CachedAreaTree::class)
         ->and(app(AreaTree::class))->toBe(app(AreaTree::class));
 });
 
