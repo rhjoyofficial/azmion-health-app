@@ -287,7 +287,13 @@ final class SettingsService
      * check again. The level's settings row takes the next version and goes back to its newest write that still
      * stands (value and is_cleared), or holds nothing when none does. Refused for a change that has started, for a
      * cancel row, and for a change cancelled before. The same lock, permission, step-up, expected version (of the
-     * change's level), audit and SettingChanged as set(); no cross check runs (a cancel only removes a value).
+     * change's level), audit and SettingChanged as set().
+     *
+     * The cross checks run on what the cancel brings back (plan-WP-09 Risks, "a cancelled value against a cross
+     * check"): the value the change's level serves from the change's moment once it is cancelled (the level's earlier
+     * value, or its parent's when the level then holds nothing). A later save of the other key of a pair met only the
+     * values in force at its own moment, so it never met a value the cancelled change was going to replace; when a
+     * check fails the cancel is refused with the check's words and nothing is written.
      *
      * @throws InvalidSettingValue
      * @throws ModelNotFoundException<SettingChange> no change has this id
@@ -339,6 +345,9 @@ final class SettingsService
             $oldValue = $target->action === 'set' ? self::decode($target->new_value) : null;
             [$settingId, $version] = $this->writeLevel($key, $scopeType, $scopeId, $row, $holds ? (string) $back->new_value : null, ! $holds, $actorId, $now);
             $this->writeChange('cancel', $key, $scopeType, $scopeId, $oldValue, null, $version, $actorId, $reason, $now, $now, (string) $target->id);
+            // Read after the cancel row, inside this transaction: the cancelled change no longer serves.
+            $level = SettingScope::at($scopeType, $scopeId);
+            $this->runCrossChecks($key, $this->fresh($key, $level, $targetFrom), $level, $targetFrom);
             $this->audit->audit(
                 'setting.cancelled',
                 $this->subject($settingId),
