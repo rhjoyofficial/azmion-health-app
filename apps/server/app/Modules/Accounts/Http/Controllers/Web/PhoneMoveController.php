@@ -40,7 +40,11 @@ final class PhoneMoveController
         $ticket = RateLimits::currentTicket($request);
         $open = $request->session()->get(SecurityController::PHONE_CHANGE);
         if ($ticket === null || ! is_array($open) || ($open['id'] ?? null) !== $change) {
-            $request->session()->forget([RateLimits::SESSION_TICKET, SecurityController::PHONE_CHANGE]);
+            // A session without a usable move is cleared. A move that IS open here belongs to another request than the
+            // one posted (a late copy of an older confirm): it stays open (verifier round 4, R4-L2).
+            if ($ticket === null || ! is_array($open)) {
+                $request->session()->forget([RateLimits::SESSION_TICKET, SecurityController::PHONE_CHANGE]);
+            }
             // R3-L3: a confirm that arrives again after this account's move finished (the session let go of it) gets
             // the answer of the first when it carries the same codes; otherwise it is told the step was already
             // completed, not that something is wrong with its ticket.
