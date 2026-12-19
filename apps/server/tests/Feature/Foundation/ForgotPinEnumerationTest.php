@@ -49,6 +49,10 @@ function n1WarmUp(): void
 /** The statements one request ran, without their values: the timing shape of the request. */
 function n1Statements(Closure $request): array
 {
+    // Each production request builds its controller; the test process keeps the one a route's first call built.
+    foreach (app('router')->getRoutes()->getRoutes() as $route) {
+        $route->flushController();
+    }
     DB::flushQueryLog();
     DB::enableQueryLog();
     try {
