@@ -82,7 +82,9 @@ final class CoreServiceProvider extends ServiceProvider
         // Time
         $this->app->singleton(Clock::class, SystemClock::class);
 
-        // plan-WP-09 decision 4: a serialization failure in a nested transaction lets the outer one run again.
+        // Database: DB::transaction($work, $attempts) also runs again a serialization failure (40001) raised inside a
+        // nested transaction (WP-07 round 4; plan-WP-09 decision 4 needs the same); the framework's own detector loses
+        // its SQLSTATE there.
         $this->app->singleton(ConcurrencyErrorDetector::class, NestedConcurrencyErrorDetector::class);
 
         // Audit + access log: one context per request or job (scoped, so a queue worker never reuses the last job's).

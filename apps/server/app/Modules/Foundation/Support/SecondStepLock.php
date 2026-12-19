@@ -22,7 +22,8 @@ use LogicException;
  * How a check runs (each Action calls run() with its own work):
  * 1. lockUser(): a no-op UPDATE of the user row, which also returns its lock state. A second check of the same user
  *    waits here until the first commits (CLAUDE.md: a lock-only guard fails at REPEATABLE READ; an UPDATE makes the
- *    waiter get a serialization failure there, and run() retries once, R17).
+ *    waiter get a serialization failure there, and run() retries once, R17). The UPDATE names a column that is not
+ *    a key, see lockUser().
  * 2. refusal(): locked (`pin_locked_until` in the future: 423 `pin_locked` with the minutes left) or reset required
  *    (`pin_reset_required`: 423 `pin_reset_required` for a patient, `ask_admin` for anyone else, R1).
  * 3. The Action verifies, then recordFailure() or recordSuccess() in the same transaction, which commits; the Action
@@ -74,11 +75,25 @@ final class SecondStepLock
         throw new RefusedWithoutWriting($problem);
     }
 
-    /** No-op UPDATE of the user row (takes its lock, waits for a check in flight) and its fresh lock state. */
+    /**
+     * No-op UPDATE of the user row (takes its lock, waits for a check in flight) and its fresh lock state.
+     *
+     * What every caller gets: one holder at a time (a second lockUser, the lock trigger of user_two_factor and
+     * user_roles, and any other UPDATE of this user row wait until the holder's transaction ends), and a new row
+     * version, so a waiter at REPEATABLE READ is ended (40001) and run again with a fresh view (R17).
+     *
+     * What it does NOT do, on purpose (verifier round 4, R4-M1): stop other transactions from writing rows that
+     * REFERENCE this user. A foreign-key check takes FOR KEY SHARE on the user row. The first form, `SET id = id`,
+     * named the key column, and PostgreSQL then takes the full row lock (FOR UPDATE), which makes every such write
+     * wait: a path that held a code row, a request row or a device row and then wrote an `auth_events`,
+     * `phone_change_requests`, `auth_tickets` or `device_sessions` row closed a deadlock with the holder. `updated_at`
+     * is no key column: the lock is FOR NO KEY UPDATE, which lets those checks through and keeps everything above.
+     * UserRowLockTest holds both halves with two connections.
+     */
     public function lockUser(string $userId): LockState
     {
         $row = DB::selectOne(
-            'UPDATE users SET id = id WHERE id = ? RETURNING account_kind, pin_reset_required,
+            'UPDATE users SET updated_at = updated_at WHERE id = ? RETURNING account_kind, pin_reset_required,
                 to_char(pin_locked_until AT TIME ZONE \'UTC\', \'YYYY-MM-DD"T"HH24:MI:SS.US"Z"\') AS pin_locked_until',
             [$userId],
         );

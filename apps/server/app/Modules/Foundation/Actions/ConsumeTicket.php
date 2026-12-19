@@ -6,6 +6,7 @@ namespace App\Modules\Foundation\Actions;
 
 use App\Core\Database\Casts\Bytea;
 use App\Core\Time\Clock;
+use App\Models\User;
 use App\Modules\Foundation\Models\AuthTicket;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\CodeProblem;
@@ -13,6 +14,7 @@ use App\Modules\Foundation\Support\TicketKind;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * Read or spend a presented ticket (plan-WP-07 decision 9, R15). A ticket counts only for the kind and surface it was
@@ -76,15 +78,36 @@ final class ConsumeTicket
     }
 
     /**
-     * Spend every open ticket of this kind an account holds (B-N9: the owner's freeze link ends a phone move still
-     * open). Returns how many were open.
+     * Spend every open ticket that acts on the account, when it is locked (a staff lock or the owner's freeze link; B-N9
+     * ended a phone move still open, the round 5 follow-up every other kind too: a forgot-PIN ticket won before the
+     * lock still reset the PIN after it). A spent ticket answers 409 ticket_used, also after an unlock. Called under
+     * the account's row lock. Returns how many were open.
      */
-    public function voidAll(string $userId, TicketKind $kind): int
+    public function voidAll(string $userId): int
     {
         $at = $this->clock->now()->format('Y-m-d H:i:s.uP');
 
-        return DB::update('UPDATE auth_tickets SET consumed_at = ?, updated_at = ? WHERE user_id = ? AND kind = ? AND consumed_at IS NULL',
-            [$at, $at, $userId, $kind->value]);
+        // Every kind that acts on the account (pin_reset, second_step, phone_change; sign_up has no account yet), never
+        // the freeze link: it is bound to the replaced number and must keep working after a lock (round 5 follow-up).
+        return DB::update('UPDATE auth_tickets SET consumed_at = ?, updated_at = ? WHERE user_id = ? AND kind <> ? AND consumed_at IS NULL',
+            [$at, $at, $userId, TicketKind::Freeze->value]);
+    }
+
+    /**
+     * Does the account still hold the number this ticket was won with (verifier round 5, R5-L2)? A ticket of an account
+     * is issued for the phone a code proved (`phone_hash`). After a phone move the account holds another number, and a
+     * ticket won on the old one acts on the account no more: the step refuses it with ticket_invalid before it writes
+     * or spends anything. A step that writes asks this under the account's lock (SecondStepLock::lockUser), with the
+     * account read under that lock. Never for the freeze link: it is bound to the REPLACED number on purpose.
+     */
+    public function numberStillHeld(AuthTicket $row, User $account): bool
+    {
+        if ($row->getAttribute('kind') === TicketKind::Freeze->value) {
+            throw new LogicException('numberStillHeld: the freeze link is bound to the replaced number');
+        }
+        $issuedFor = $row->getAttribute('phone_hash');
+
+        return is_string($issuedFor) && is_string($account->phone_hash) && hash_equals($account->phone_hash, $issuedFor);
     }
 
     /** @return array{0: string, 1: list<string>} */

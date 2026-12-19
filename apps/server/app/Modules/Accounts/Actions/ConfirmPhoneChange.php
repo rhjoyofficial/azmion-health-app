@@ -26,6 +26,7 @@ use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\CodeProblem;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\TicketKind;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -43,16 +44,26 @@ use Illuminate\Support\Facades\DB;
  * OLD number. The link's address is the configured public one (PublicUrl, B-N2), never the host the request named.
  *
  * LOCK ORDER of a phone move. This comment owns it; every path that takes two or more of these rows takes them in
- * this order, so no two of them can deadlock:
- *   1. the `users` row of the account (SecondStepLock::lockUser, a no-op UPDATE: a second request of the same
- *      account waits here, and at REPEATABLE READ it is run again with a fresh view);
+ * this order, and no path waits for row 1 while it holds one of the others:
+ *   1. the `users` row of the account (SecondStepLock::lockUser, a no-op UPDATE of a column that is no key: a second
+ *      request of the same account waits here, and at REPEATABLE READ it is run again with a fresh view);
  *   2. the `auth_tickets` row(s) of kind `phone_change`;
  *   3. the `phone_change_requests` row(s);
- *   4. the `otp_codes` rows, in id order (VerifyCode::handleTogether).
- * Who takes them: decide() and close() here (1, 2, 3, 4); StartPhoneChange::cancel (1, 3); the owner's freeze link,
- * FreezeFromLink with LockAccount::byOwnerLink (1, then 2 by voidAll, then 3). StartPhoneChange::handle touches
- * request rows only (3). Before round 3 the finish took 2, 3, 1 and the closing 3, 2: two confirms of one move, or a
- * confirm and the freeze link, ended in a deadlock.
+ *   4. the `otp_codes` rows, in id order (VerifyCode::handleTogether);
+ *   then the account's other `device_sessions` rows (SignOutOtherDevices).
+ * Who takes them: decide() here (1, 2, 3, 4, then the device rows) and close() (1, 2, 3); StartPhoneChange::cancel
+ * (1, 3); the owner's freeze link, FreezeFromLink with LockAccount::byOwnerLink (1, then 2 by voidAll, then the device
+ * rows, then 3; a staff lock takes the same rows but 3); the last step of a sign-in, SignInFlow::nextOrDone (1, its
+ * own ticket, then its device row).
+ * Two paths do NOT take 1: StartPhoneChange::handle takes 3 (it rejects the older pending request) and DeliverCode
+ * takes 4 (it voids the live code); after that each only INSERTS rows that reference the account (a request, a ticket,
+ * an `auth_events` row). A foreign-key check needs only FOR KEY SHARE on the users row, and lockUser takes FOR NO
+ * KEY UPDATE, which lets it through: so neither waits for 1 while it holds 3 or 4.
+ * History: before round 3 the finish took 2, 3, 1 and the closing 3, 2 (two confirms of one move, or a confirm and
+ * the freeze link, deadlocked; R3-M1). In round 3 lockUser named the key column, which made it a FULL row lock that
+ * also stops foreign-key checks: a new start, a code job and the last step of a sign-in on a known device each closed
+ * a deadlock with a confirm (verifier round 4, R4-M1 and R4-L5). PhoneMoveRaceTest and PhoneMoveNeighbourRaceTest
+ * race every pair named here.
  *
  * The same confirm twice (a double tap, a retry after a lost answer): the second waits at 1 and then finds the ticket
  * spent and the request completed. When it carries the codes the move was finished with it gets the answer of the
@@ -80,7 +91,18 @@ final class ConfirmPhoneChange
 
         // Run again once when PostgreSQL ends it for a concurrent change (a waiter at REPEATABLE READ): decide()
         // reads everything it uses inside the transaction, so a second run starts clean.
-        $done = DB::transaction(fn (): CodeProblem|AuthProblem|array|null => $this->decide($user->id, $surface, $ticket, $requestId, $oldCode, $newCode, $keepDeviceSessionId), 2);
+        $decide = fn (): CodeProblem|AuthProblem|array|null => $this->decide($user->id, $surface, $ticket, $requestId, $oldCode, $newCode, $keepDeviceSessionId);
+        try {
+            $done = DB::transaction($decide, 2);
+        } catch (UniqueConstraintViolationException $taken) {
+            // A sign-up wrote the new number after decide() checked it and before the switch (verifier round 4, R4-L4).
+            // Everything rolled back, nothing is spent; decided once more, it sees that account and closes the move
+            // with 409 number_taken, the answer it gets when the account was there before.
+            if (! str_contains($taken->getMessage(), 'users_phone_hash_kind_unique')) {
+                throw $taken;
+            }
+            $done = DB::transaction($decide, 2);
+        }
 
         if ($done instanceof CodeProblem || $done instanceof AuthProblem) {
             // Committed first, refused now: the counted wrong try or the closed move stays (R5, B-N10).
@@ -138,7 +160,8 @@ final class ConfirmPhoneChange
      *                                                                             (something was written); null for the second arrival of a finished confirm; else the old number, the freeze
      *                                                                             link and the account's language of the move just finished
      *
-     * @throws CodeProblem a refusal that wrote nothing (the transaction rolls back): ticket_invalid, ticket_used
+     * @throws CodeProblem|AuthProblem a refusal that wrote nothing (the transaction rolls back): ticket_invalid,
+     *                                 ticket_used, account_locked
      */
     private function decide(string $userId, Surface $surface, string $ticket, string $requestId, string $oldCode, string $newCode, ?string $keepDeviceSessionId): CodeProblem|AuthProblem|array|null
     {
@@ -164,6 +187,11 @@ final class ConfirmPhoneChange
         if ($request->getAttribute('status') !== 'pending') {
             // Cancelled, or replaced by a newer move: this ticket finishes nothing, and no code is looked at.
             throw CodeProblem::ticketInvalid();
+        }
+        if ($user->status !== 'active') {
+            // A staff lock committed after this request passed sign-in (verifier round 4, R4-L3; the freeze link spends
+            // the ticket and rejects the request, so it is answered above): nothing is moved, spent or counted.
+            throw new AuthProblem('account_locked', 423);
         }
 
         // 4. The two codes, together.

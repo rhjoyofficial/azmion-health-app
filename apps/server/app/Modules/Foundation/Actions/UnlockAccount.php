@@ -12,7 +12,8 @@ use App\Modules\Foundation\Support\TwoStepRoles;
 
 /**
  * The lock reversed (plan-WP-07 decision 30): ADM only, with a written reason, never on oneself; a locked account
- * becomes active again (its devices stay signed out: the person signs in afresh). Anything else is 404 `not_found`.
+ * becomes active again (its devices stay signed out: the person signs in afresh, with a new code; every ticket still
+ * open is spent). Anything else is 404 `not_found`.
  */
 final class UnlockAccount
 {
@@ -20,6 +21,7 @@ final class UnlockAccount
         private readonly TwoStepRoles $roles,
         private readonly SecondStepLock $lock,
         private readonly AuditLogger $audit,
+        private readonly ConsumeTicket $tickets,
     ) {}
 
     /** @throws AuthProblem not_found */
@@ -36,6 +38,10 @@ final class UnlockAccount
             if ($updated !== 1) {
                 $this->lock->refuse(new AuthProblem('not_found', 404));
             }
+            // The lock spent the account's open tickets; one the code step stored in the instant after it committed was
+            // not spent, so the unlock spends them again (all but the freeze link): no ticket won before the unlock acts
+            // after it (round 5 follow-up 2).
+            $this->tickets->voidAll($target->id);
             $this->audit->audit('account.unlocked', $target, ['status' => 'locked'], ['status' => 'active'], $reason);
 
             return null;

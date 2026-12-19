@@ -467,6 +467,199 @@ GATE_EXIT=0
 
 Test counts, before (the gate on 085ef27) and after: PHP 4335 to 4358 (the 23 new tests: 18 in `PhoneMoveRaceTest`, 5 in `PhoneMoveRepeatTest`), JS unit 668 to 668, browser 226 to 226. The three spec yardsticks did not move.
 
+## Round 4 fix (19 Dec)
+
+Verifier round 4 (head 162096f): NOT VERIFIED, for one reason: R4-M1 (a new move started during a confirm ended in a deadlock and HTTP 500, 5 of 90 pairs, opened by the round 3 fix), plus seven LOW. R3-M1 itself was FIXED (300 of 300 rounds). Its report: `H:/WORK/AZMION/wp07-scratch/verify-r4/REPORT.md`. The raw outputs of this round are in `H:/WORK/AZMION/wp07-scratch/fix-r4/out/`. Departures B-R4M1 and B-R4L.
+
+### Commits, in order
+- test `9b2ff45` `UserRowLockTest` (9), test `1718f6f` `PhoneMoveNeighbourRaceTest` (13), fix `d86c050` R4-M1 (lockUser, migration 002060, the lock-order comment), fix `46a9524` R4-L5 (sign-in finish), test `d1924d1` `NestedSerializationRetryTest` (3), fix `20ab00f` (nested 40001 run again), test `f66d056` `PhoneMoveRound4Test` (3: R4-L2, R4-L3, R4-L7), test `ef74408` five more race cases (R4-L4, R4-L6, sign out this device), test-only `d5f774e` (R4-L2 reads the confirm address of the open move; the page has no id field), fix `95a847a` R4-L2, fix `6619b61` R4-L3, fix `0f1e874` R4-L4, then `3d35b4d` (cherry-pick of `d8a1075` from wp/09-admin-core: every test starts with no trusted hosts; the order flake of TrustedProxiesTest that hit the WP-09 merge gate), docs `337e002`, and two commits found by the gate (below): fix `193b945` (migration 002060 passes Larastan: its helper takes and returns a literal-string) and test `86ccfcd` (`tests/Feature/Schema/SignInSchemaTest.php` pinned the old statement text `UPDATE users SET id = id` of the lock trigger; it now asks for `SET updated_at = updated_at` and for no `SET id = id`; what it asserts, that the lock trigger takes the user row lock first, did not change). No fix commit touches a test file.
+
+### R4-M1 MEDIUM: the user row lock stopped foreign-key checks
+- Cause (the verifier's diagnosis, confirmed by `UserRowLockTest` with two connections): `UPDATE users SET id = id` names the key column, so PostgreSQL takes the full row lock, which blocks every `FOR KEY SHARE` of a foreign-key check. A path that held a request row, a code row or a device row and then wrote a row that references the account waited for the confirm, which waited for that row.
+- Red on 162096f (`red-lock.plain.txt`, `red-neighbour-2.plain.txt`, the second run with the fix held back, the same as the first run of the cut agent):
+```
+UserRowLockTest              Tests:    5 failed, 4 passed (18 assertions)      (55P03: the foreign-key check waited for the user row until lock_timeout)
+PhoneMoveNeighbourRaceTest   Tests:    12 failed, 1 passed (20 assertions)
+  the statements that were ended by 40P01 (counted in the output): insert into "phone_change_requests" 10, insert into "auth_events" 8, UPDATE device_sessions 4, insert into "auth_tickets" 1
+  e.g. "start":"error: Illuminate\Database\QueryException: SQLSTATE[40P01]: Deadlock detected ... while locking tuple (4,6) in relation "users" SQL statement "SELECT 1 FROM ONLY "public"."users" x WHERE "id" OPERATOR(pg_catalog.=) $1 FOR KEY SHARE OF x" ... SQL: insert into "phone_change_requests" ...
+```
+- After the R4-M1 fix alone (`after-m1.plain.txt`): `Tests: 5 failed, 17 passed (71 assertions)`; `UserRowLockTest` 9 of 9; every start, code job, cancel and freeze case green except the code job at REPEATABLE READ (40001, below); the four sign-in cases still deadlocked (R4-L5).
+- After the R4-L5 fix (`after-l5.plain.txt`, with `tests/Feature/Foundation`, `Accounts` and `Ui`): `Tests: 1 failed, 945 passed (9055 assertions)`; the one red case left: `"confirm":"error: Illuminate\Database\DeadlockException: SQLSTATE[40001]: Serialization failure ... SQL: SELECT id FROM otp_codes ... ORDER BY id FOR UPDATE"`.
+- Why that one was not run again although the confirm has `DB::transaction(.., 2)`: the 40001 is raised in VerifyCode's nested transaction; Laravel 13.46 hands it up as a `DeadlockException` built with code 0 (`is_int('40001')` is false) and `ConcurrencyErrorDetector` knows a 40001 only by that code. `NestedSerializationRetryTest` red (`red-retry.plain.txt`): `Tests: 1 failed, 2 passed`, `DeadlockException SQLSTATE[40001] ... SELECT n FROM core_retry_rows WHERE id = 1 FOR UPDATE`. Green with the fix (`green-retry.plain.txt`): `tests/Feature/Core/Database tests/Feature/Schema/Concurrency tests/Architecture  Tests: 147 passed (994 assertions)`.
+- Migration 002060 rehearsed on `dorodi_test_wp07fix` (`migration-rehearsal.txt`): `up: updated_at`, rollback `down: id = id`, migrate again DONE.
+- The lock-order comment of `ConfirmPhoneChange` no longer says the start touches request rows only or that no two paths can deadlock; it names every path and the rule that holds (no path waits for the user row while it holds one of the other rows). Searched: no other comment or document in the branch makes the claim (`grep -rniE "can deadlock|request rows only|no two of them"` over `app`, `database`, plan and verify: only the round 3 bullet under "Not checked", now marked WRONG with a pointer here, and VerifyCode's two comments about code rows in id order, which are true).
+
+### The LOW findings of round 4
+- R4-L1 (the repeat rule is a yes/no test of the two SPENT codes of a finished move without a counted try): BY DESIGN. The codes are spent, they belong to the asker's own finished move, and the answer tells nothing the asker does not already know (the move finished). It can never pass a step and never touches a live code (R4-L7 now pins that). It is limited by `throttle:otp_verify`. The note that a replay compares against the newest spent code of that number, not that move's own, goes with it: harmless for the same reason.
+- R4-L2 (web: a late copy of an older finished confirm dropped the move open in the session): FIXED, `95a847a`. Red (`red-lows.plain.txt`, then `red-l2b.plain.txt` after `d5f774e`): `Failed asserting that 'no open move' ends with "/settings/phone/<move 2>/confirm".` Green: the open move stays on the page and finishes with its own codes.
+- R4-L3 (a confirm that passed sign-in before a staff lock still moved the number): FIXED, `6619b61`. Red: `Failed asserting that null is identical to 'account_locked'` (the number moved). Green: 423 `account_locked`, the number, the ticket, the codes and the tries untouched.
+- R4-L4 (a sign-up of the same new number at the same instant: the confirm answered 500 on the unique index): FIXED, `0f1e874`. The race case steers the sign-up's uncommitted account between the confirm's check and its switch (it waits until `pg_stat_activity` shows the confirm waiting in `update "users" set "phone_enc"`). Red: `"confirm":"error: Illuminate\Database\UniqueConstraintViolationException: SQLSTATE[23505] ... users_phone_hash_kind_unique"`. Green: 409 `number_taken`, the move closed with the note "the new number already has an account", nothing moved.
+- R4-L5 (a sign-in on a known second device during a confirm answered 500): FIXED, `46a9524` (B-R4M1 (1)). Two more cases pin that such a sign-in never ends signed in behind a finished move.
+- R4-L6 (no test could fail on the change to `StartPhoneChange::cancel`): FIXED (test only), the cancel case of `ef74408`: the gate holds the two code rows so the confirm holds the request when cancel arrives. With the cancel of before round 3 it goes red at READ COMMITTED (`mutations-lows.plain.txt`: `"request":"rejected","note":"cancelled by the account owner"` over a moved number); at REPEATABLE READ the old cancel survives because its own transaction runs again, so READ COMMITTED is the case that pins it.
+- R4-L7 (no test pinned the `spent` guard of `VerifyCode::sameAsSpent`): FIXED (test only), the third case of `f66d056`: a live code of the old number typed into a replay of a finished move answers 409 `ticket_used` and the live code keeps 0 tries. With the guard taken out: `Expected response status code [409] but received 204.`
+- The other callers of the user row lock (the brief asked for races beyond the confirm): start, the code job, the sign-in finish, cancel and the freeze link are in `PhoneMoveNeighbourRaceTest`; "sign out this device" was added (`ef74408`, both levels), red with the old full row lock (a deadlock, then a serialization failure). The other Actions that call lockUser (PIN, authenticator, roles, staff lock, unlock, resets) take the user row first and only then other rows of the account, the order this round keeps; `UserRowLockTest` holds what the lock still does and no longer does.
+- Areas run on the final code: `tests/Feature/Accounts tests/Feature/Schema/Concurrency  Tests: 185 passed (1177 assertions)` (`green-l4.plain.txt`).
+
+### The verifier's races again, over real HTTP
+A one-off container of this worktree (`fixr4-http`, mine, removed after) served the code of `3d35b4d` with `php -S` and the framework's `server.php` from `public/` on port 8099, eight workers, database `dorodi_test_wp07fix_http` (migrate:fresh --seed, sample:seed), QUEUE sync, environment local: the verifier's harness. The scripts are the verifier's own `a03_races.php` and `a05_signin.php` with only the database name changed (`fix-r4/php/`). Outputs `served-start.txt`, `served-signin.txt`, `served-lock-signup.txt`.
+```
+a. a NEW move started while the first is being confirmed (API), 40 rounds          (verifier on 162096f: 4 x 500 in 60 rounds)
+  16 x  confirm 1=422 phone_change_expired ; start 2=201 ; number=old ; request 1=rejected ; then confirm 2=204 ; number at the end=N2 ; phone_changed events=1
+  13 x  confirm 1=204 ; start 2=201 ; number=N1 ; request 1=completed ; then confirm 2=422 phone_change_expired ; number at the end=N1 ; phone_changed events=1
+   9 x  confirm 1=204 ; start 2=201 ; number=N1 ; request 1=completed ; then confirm 2=422 code_invalid ; number at the end=N1 ; phone_changed events=1
+   2 x  confirm 1=422 ticket_invalid ; start 2=201 ; number=old ; request 1=rejected ; then confirm 2=204 ; number at the end=N2 ; phone_changed events=1
+f. the last step of a sign-in on a known second device against the confirm (API), 20 rounds   (verifier on 162096f: 2 x 500 in 20)
+  20 x  confirm=204 ; sign-in=422 ticket_invalid ; moved=true ; request=completed ; phone_changed events=1 ; live devices=1
+b. a staff lock while the move is being confirmed (API), 20 rounds                 (verifier: 10 of 20 moved the number AFTER the lock)
+  10 x  confirm=423 account_locked ; lock=200 ; account=locked ; moved=false ; request=pending ; live devices=0 ; tokens=0 ; freeze SMS old=0
+   9 x  confirm=204 ; lock=200 ; account=locked ; moved=true ; audit order: phone_change.completed > account.locked
+   1 x  confirm=401 token_revoked ; lock=200 ; account=locked ; moved=false
+c. a sign-up with the SAME new number at the same instant as the confirm (API), 20 rounds   (verifier: 6 x 500 in 20)
+  20 x  confirm=204 ; sign-up=409 number_taken ; new number held by: the mover ; request=completed
+laravel.log at the end of every section: ERROR lines=0 ; 40P01=0 ; 40001=0 ; 23505=0
+```
+- 100 rounds, 0 answers 500, 0 deadlocks (40P01) and 0 serialization failures in the log; the log file was never written after the smoke run, so no request logged an error at all. `php -S` with workers writes no status codes, so "500" is counted from the answers themselves, as the verifier did.
+- Every end state is whole: one `phone_changed` event per account; when the new start replaced move 1 before its confirm could spend the codes, move 1 is closed (`phone_change_expired` or `ticket_invalid`) and move 2 finishes, the same answer the code of ca38d53 gave; when move 1 finished first, move 2 cannot finish (its old-number code went to a number the account no longer holds), as the verifier explained.
+- The sign-in on the second device now always waits for the confirm's account row and is then refused (`ticket_invalid`, nothing written): the move signs every other device out and this one does not come in behind it; the person signs in again with the new number. Before (the verifier on 162096f): 500 in 2 of 20, `200 signed_in` in the other 18.
+- Section c: in this run the sign-up never reached the number between the confirm's check and its switch, so R4-L4's path was not hit over HTTP; it is proven by the steered race case (above), not by this run.
+
+### Gate on the new head
+Three full gates were run, one after the other, each after the other worktree's gate had finished (`gate-step0-merge-3.exit` present), tree clean, exit code read from the log. Gate 1 on `337e002`: GATE_EXIT=1 at Larastan (2 errors in migration 002060, `DB::unprepared()` expects a literal-string; JS 668 and browser 226 had passed, PHP tests not reached; `gate-1.txt`), fixed by `193b945`. Gate 2 on `193b945`: GATE_EXIT=1, `Tests: 2 failed, 4389 passed`, both `SignInSchemaTest` pinning the old statement text (`gate-2.txt`), corrected by `86ccfcd`. Gate 3 on **b973208** (the code head is `86ccfcd`; `b973208` changes only plan-WP-07.md and this file) passed; no step was rerun inside it and none timed out. The only commit after b973208 pastes this block and adds one line to CLAUDE.md.
+
+```
+161 tables, 1384 columns: apps\server\tests\Schema\spec02-columns.json matches spec/02
+196 spec rows, 209 keys: apps\server\tests\Schema\spec08-settings.json matches spec/08
+16 modules, 172 spec rows: apps\server\tests\Schema\spec03-permissions.json matches spec/03
+Finished in 988ms on 290 files using 4 threads.
+ Test Files  69 passed (69)
+      Tests  668 passed (668)
+ Test Files  7 passed (7)
+      Tests  226 passed (226)
+    PASS   ......................................................... 990 files
+ [OK] No errors
+  Tests:    4391 passed (37023 assertions)
+  Duration: 349.34s
+ALL CHECKS PASSED
+GATE_EXIT=0
+```
+
+Test counts, before (the gate on a283487) and after: PHP 4358 to 4391 (the 33 new tests: 9 in `UserRowLockTest`, 18 in `PhoneMoveNeighbourRaceTest`, 3 in `NestedSerializationRetryTest`, 3 in `PhoneMoveRound4Test`), JS unit 668 to 668, browser 226 to 226. The three spec yardsticks did not move.
+
+### Outcome of every round 4 finding
+- R4-M1 MEDIUM: FIXED (`d86c050`, with `46a9524` and `20ab00f` for the two shapes the new race test found behind it).
+- R4-L1: BY DESIGN (reason above). R4-L2: FIXED `95a847a`. R4-L3: FIXED `6619b61`. R4-L4: FIXED `0f1e874`. R4-L5: FIXED `46a9524`. R4-L6: FIXED, test `ef74408`. R4-L7: FIXED, test `f66d056`.
+- The order flake of `TrustedProxiesTest` that hit the WP-09 merge gate: `3d35b4d` (cherry-pick of `d8a1075`).
+
+## Verifier round 5 (19 Dec): VERIFIED
+
+Fresh-context verifier, narrow, on 8935bae (report kept outside the repo: `H:/WORK/AZMION/wp07-scratch/verify-r5/REPORT.md`, 251 lines, STATUS FINAL).
+- R4-M1 over real HTTP: a new move started during a confirm, 0 x 500 in 90 rounds with the sync queue and 40 rounds with a real queue worker (240 jobs, 0 failed); a sign-in on a second device during a confirm, 0 x 500 in 58 rounds. No 40P01 or 40001 in any log (round 4: 4 of 60, 1 of 30, 2 of 20).
+- Other holders of the account lock: 13 pairs (sign out, staff lock, sign-up, freeze link, cancel, PIN change, PIN reset, the code job and others), 260 rounds, 0 x 500, 0 deadlocks.
+- The nested serialization detector retries only `ConfirmPhoneChange::decide` and `SignInFlow::nextOrDone`, and only at REPEATABLE READ or SERIALIZABLE; both are safe to run again. The app runs at READ COMMITTED.
+- No foreign key points at `user_two_factor`, so its no-op update holds no foreign-key check.
+- R4-L4 over HTTP: the sign-up won the race in 6 of 34 rounds; each time the confirm answered 409 `number_taken`, never 500.
+- R4-L1 accepted as by design; R4-L2 to R4-L7 fixed, each mutation went red (119 targeted tests green at baseline).
+- Repo rules: tests before fixes, repo identity, no AI trailer, no em or en dash.
+
+New LOW findings, all in code round 4 did not change, carried (not fixed in WP-07):
+- R5-L1: `ResetSecondStep` and `ResetPin` save a user loaded outside the retried block; on a forced retry the reset reports success while the old PIN still works. Fixed test-first on its own branch from `main` after WP-07 merges, before WP-09 calls `ResetSecondStep`.
+- R5-L2: a pin_reset ticket won on the old number still resets the PIN after a phone move (the new-number check covers sign-in tickets only). Fixed with R5-L1.
+- R5-L3: a freeze link and a new start at the same moment can leave an open move on a frozen account; it cannot finish (423) and expires in 30 minutes. Carried to WP-07b.
+- R5-L4: two starts at once can leave two pending moves; finishing both never gave two moves or a 500. Carried to WP-07b.
+
+Merge of `main` 768a83c (PRs #11 to #15) into this branch, 7654536: gate GATE_EXIT=0, PHP 4398 passed (37054 assertions), JS 668, browser 226, Larastan no errors.
+
+## R5-L1 and R5-L2 fix (19 Dec)
+
+Branch `fix/2026-12-19-wp07-r5-lows` from `main` ed9ce70 (WP-07 merged as PR #16). Raw outputs: `H:/WORK/AZMION/wp07-scratch/fix-r5/out/`. Commits, in order: test `0eb299d` (`FreshReadOnRetryTest`, 4 cases), fix `dbeb08e` (R5-L1), test `4950afb` (`TicketNumberBindingTest`, 4 cases), test-only `8d1d906` (a correction before the fix: the web case posts the new PIN as the page does, an Inertia visit; a plain post gets the refusal as JSON 422; still 4 of 4 red on the old code, `red-r5-l2b.txt`), fix `ba6a210` (R5-L2), then this docs commit. No fix commit touches a test file.
+
+### R5-L1: a transaction run again wrote too little
+- The test forces the second run, it does not wait for it: the Action runs on its own connection at REPEATABLE READ that really commits; at the statement right after its save of the user row a second connection changes a device row of the account and commits, and the Action's connection then locks that row, so PostgreSQL ends the transaction with a real 40001 and the framework runs it again (each case checks the failure happened and the Action started once more). Then it asserts what the Action reported.
+- Red on ed9ce70 (`red-r5-l1.txt`), `Tests: 4 failed (12 assertions)`:
+```
+ResetSecondStep  {"run":{"forced":true,"runsAfter":1},"pin_hash set":true,"pin_reset_required":true,"pin_locked_until":"2026-12-19T06:43:18Z"}   the old PIN still verifies
+ResetPin         {"run":{"forced":true,"runsAfter":1},"pin_reset_required":true,"pin_locked_until":"2026-12-19T06:43:19Z","pin_reset_at":null,"pin_changed_at":null}
+ChangePin        {"run":{"forced":true,"runsAfter":1},"pin_changed_at":null}
+SetPin           {"run":{"forced":true,"runsAfter":1},"pin_changed_at":null}
+```
+- Fix: inside the retried block, after `lockUser`, the account is read (`User::query()->findOrFail`) and that model is saved, audited and told; the caller's model is refreshed after the commit (before, it was changed in place). Green (`green-r5-l1.txt`): `Tests: 4 passed (22 assertions)`; `tests/Feature/Foundation tests/Feature/Accounts tests/Feature/Schema/Concurrency` `Tests: 933 passed (8069 assertions)` (`areas-r5-l1.txt`).
+- Every Action that runs in `SecondStepLock::run()` or a `DB::transaction` with 2 attempts was read for the same shape (a model loaded before the block and saved inside it). Found and fixed, each with its own case: `ResetSecondStep`, `ResetPin` (named by the verifier) and `ChangePin`, `SetPin`. The last two were safe in effect (every column they set differs on a second run: a new salt in the hash, a later time); with a clock that stands still between the runs they lost `pin_changed_at`. Not the shape (they read inside, or write with SQL or the query builder): `ConfirmPhoneChange` decide and close, `StartPhoneChange::cancel`, `LockAccount` handle and byOwnerLink, `UnlockAccount`, `EnableTwoStep`, `DisableTwoStep`, `StartTotpEnrolment`, `SwitchToPin`, `RegenerateRecoveryCodes`, `ConfirmTotp`, `VerifyPin`, `VerifySecondStep` (both blocks), `GrantRole`, `RevokeRole` (and `TwoStepForcer` inside them), `RevokeDeviceSession`, `SignOutOtherDevices`, `TwoStepRoleGuardJob`, `SignInFlow` nextOrDone and turnOnPinMethod.
+
+### R5-L2: a ticket won on the old number still acted after a phone move
+- The rule, in one place (`ConsumeTicket::numberStillHeld`): a ticket of an account counts only while the account holds the number the ticket was won with; otherwise 422 `ticket_invalid`, before anything is written, so the ticket is not spent. Each kind:
+  - `pin_reset`: `SignInFlow::resetPin` now locks the account first, reads it under the lock, compares, and only then spends the ticket and resets (the order of every path that signs devices out). This is the finding.
+  - `second_step`: the finish already compared under the lock (round 4); it now uses the same helper. The steps before the finish wrote to the account first (the PIN step counted a wrong PIN, a gate wrote a PIN, an authenticator or consent): `secondStep()` and `atGate()` now refuse such a ticket too. That check is a plain read, not under the lock: a move that commits after it orders the step before the move, which changes no PIN, count or consent; the finish asks again under the lock.
+  - `phone_change`: not changed. Its confirm checks the old-number code against the number the account holds NOW (read under the lock), so a move begun on a number the account no longer holds can never pass, and B-N10 closes it (`phone_change_expired`, ticket spent, request rejected). A `ticket_invalid` there would leave that request pending on the app.
+  - `freeze`: bound to the REPLACED number on purpose (the "this was not me" link); the helper refuses to be asked about it.
+  - `sign_up`: no account yet.
+- Red on the app code of ed9ce70 (`red-r5-l2.txt`, again after the correction `red-r5-l2b.txt`), `Tests: 4 failed (34 assertions)`:
+```
+app forgot PIN    Expected response status code [422] but received 204.                     the PIN was reset after the move
+web forgot PIN    Failed asserting that null is identical to 'ticket_invalid'.               the reset finished
+app PIN step      -'ticket_invalid' +'pin_invalid'                                            the wrong PIN was counted
+app consent gate  Failed asserting that true is false.                                        the consent was recorded, then the finish refused
+```
+- Green (`green-r5-l2.txt`, with `FreshReadOnRetryTest`): `Tests: 8 passed (73 assertions)`; `tests/Feature/Foundation tests/Feature/Accounts tests/Feature/Schema/Concurrency tests/Feature/Ui` `Tests: 1023 passed (9386 assertions)` (`areas-r5-l2.txt`).
+
+### Gate
+On **ba6a210** (the code head; this docs commit changes only CLAUDE.md and this file), tree clean, no other gate running, `gate.txt` (331 lines), exit code read from the log:
+
+```
+161 tables, 1384 columns: apps\server\tests\Schema\spec02-columns.json matches spec/02
+196 spec rows, 209 keys: apps\server\tests\Schema\spec08-settings.json matches spec/08
+16 modules, 172 spec rows: apps\server\tests\Schema\spec03-permissions.json matches spec/03
+ Test Files  69 passed (69)
+      Tests  668 passed (668)
+ Test Files  7 passed (7)
+      Tests  226 passed (226)
+    PASS   ......................................................... 992 files
+ [OK] No errors
+  Tests:    4406 passed (37127 assertions)
+ALL CHECKS PASSED
+GATE_EXIT=0
+```
+
+PHP 4398 (the gate on the merge 7654536) to 4406: the 8 new cases (4 in `FreshReadOnRetryTest`, 4 in `TicketNumberBindingTest`). JS 668 and browser 226 unchanged; the three spec yardsticks did not move. CLAUDE.md gets two lines: re-read every model a retried transaction saves, and a web form test posts as an Inertia visit.
+
+### Follow-up: a forgot-PIN ticket outlived a lock (19 Dec)
+Found while fixing R5-L2 and reported as out of scope; the lead ruled it an account-takeover path and in scope: a forgot-PIN ticket won BEFORE a staff lock or the owner's freeze link still reset the PIN after it (the lock spent only phone move tickets, and the reset never read the account's status), so a stolen-SIM holder could set a PIN of their own on a frozen account and wait for the unlock.
+- Test `084a8b1` (`PinResetAfterLockTest`, through the API route), red on c893fe9 (`red-lock.txt`), `Tests: 4 failed (29 assertions)`:
+```
+staff lock, then the reset         Expected response status code [409] but received 204.
+freeze link, then the reset        Expected response status code [409] but received 204.
+open tickets after a staff lock    [freeze, phone_change, pin_reset, second_step] stayed open, expected [freeze]
+locked account, ticket not spent   Expected response status code [423] but received 204.
+```
+- Fix `1a20af5`:
+  - `ConsumeTicket::voidAll($userId)` now spends every open ticket of the account except the freeze link (pin_reset, second_step, phone_change; sign_up has no account). It is called in `LockAccount::lockNow`, so it runs for both the staff lock and the freeze link, under the account lock, before the device rows (the lock order of `ConfirmPhoneChange`, whose comment now says so).
+  - `SignInFlow::resetPin` reads the status under the account lock. An account that is not active gets 423 `account_locked` before anything is written. This covers a ticket stored in the instant after a lock committed: the code step read the account as active, so that ticket is not spent by the lock.
+- The answers. spec/05 names no code for this route, so the house answers decide:
+  - A ticket spent by the lock gets 409 `ticket_used` (`ConsumeTicket::find`). This is already the answer for a phone move ticket spent by the freeze link, and the ticket stays spent after an unlock (asserted).
+  - An account that is not active gets 423 `account_locked`, as at every sign-in step.
+  - A lock by too many wrong PINs is not a case here: the account stays active, and the forgot-PIN reset is the way out of that lock (`PinResetTest`).
+- A sign-in in progress when the staff lock lands now gets 409 `ticket_used` at its next step, where before it got 423 `account_locked`. Signing in again shows `account_locked` (`LockAccountTest`, unchanged and green).
+- Green (`green-lock.txt`, with `LockAccountTest`, `FreezeLinkTest`, `FreezeLastAdminTest`): `Tests: 33 passed (222 assertions)`; `tests/Feature/Foundation tests/Feature/Accounts tests/Feature/Schema/Concurrency` `Tests: 941 passed (8177 assertions)` (`areas-lock.txt`).
+- Gate on **1a20af5** (`gate-lock.txt`), with a clean tree and no other gate running:
+  - result: `ALL CHECKS PASSED`, `GATE_EXIT=0`;
+  - PHP `Tests: 4410 passed (37184 assertions)`: 4406 plus the 4 new cases;
+  - JS 668 and browser 226, Larastan `[OK] No errors`, Pint 993 files;
+  - the three spec yardsticks did not change.
+
+### Follow-up 2: the unlock spends the tickets too (19 Dec)
+This closes the open point above. A ticket the code step stored in the instant after a lock committed was refused while the account stayed locked, but it was not spent, so it still acted after an unlock.
+- Test `4524712` (`UnlockSpendsTicketsTest`): the race is stood in for by the ticket issuer storing the ticket while the account is locked, as the code step does right after the lock commits; then the unlock, then the API route. Red on 6f4ca06 (`red-unlock.txt`), `Tests: 2 failed (4 assertions)`:
+```
+forgot-PIN ticket, after the unlock   Expected response status code [409] but received 204.   the PIN was reset
+sign-in ticket, after the unlock      Expected response status code [409] but received 200.   signed in
+```
+- Fix `152c2b0`: `UnlockAccount` calls `ConsumeTicket::voidAll` under the account lock, after the status changes and before the audit row. That spends every kind but the freeze link, as the lock does. A spent ticket answers 409 `ticket_used`. `UnlockAccount::handle` is the only unlock path: nothing else sets a locked account back to active (searched for `status` writes). A PIN lock (`pin_locked_until`) runs out by time and never changes the status.
+- Green (`green-unlock.txt`, with `PinResetAfterLockTest`, `LockAccountTest`, `FreezeLinkTest`): `Tests: 29 passed (181 assertions)`; `tests/Feature/Foundation tests/Feature/Accounts tests/Feature/Schema/Concurrency` `Tests: 943 passed (8189 assertions)` (`areas-unlock.txt`).
+- Gate on **152c2b0** (`gate-unlock.txt`), with a clean tree and no other gate running:
+  - result: `ALL CHECKS PASSED`, `GATE_EXIT=0`;
+  - PHP `Tests: 4412 passed (37196 assertions)`: 4410 plus the 2 new cases;
+  - JS 668 and browser 226, Larastan `[OK] No errors`, Pint 994 files;
+  - the three spec yardsticks did not change.
+
 ## Not checked
 
 - The CI run on GitHub (CI_RESULT above).
@@ -483,5 +676,13 @@ Test counts, before (the gate on 085ef27) and after: PHP 4335 to 4358 (the 23 ne
 - Round 3 (18 Dec): a real double click in a browser on the phone-move form. The web proof is two posts from a script with a real session (cookies and XSRF token of a real sign-in), and the web action in the race test.
 - Round 3: the served app ran in the `local` environment (the codes are read from the dev message log), not in production mode. No 500 was seen, so the production shape of one was not looked at again.
 - Round 3: of the verifier's scripts only the phone-move ones were run again (`v02e_double.php` unchanged; sections E and E2 of `v02_phone.php` inside `w01_double.php`). The other attacks of round 3 were not repeated over HTTP; the gate covers them by tests.
-- Round 3: three neighbours were read, not raced. A NEW move started while the old one is being confirmed (its transaction touches request rows only). A staff lock of the account during a confirm (`LockAccount::handle` takes `users` rows only). A sign-up with the same new number at the same instant as the confirm: the unique index on the number then refuses the later writer and the answer would likely be a 500 (read, not run); this was so before round 2 and needs the same person to hold the new SIM in both flows.
+- Round 3: three neighbours were read, not raced. A NEW move started while the old one is being confirmed (its transaction touches request rows only; WRONG, corrected in round 4: it also inserts rows that reference the account, and with the full row lock of that round it deadlocked, see "Round 4 fix (19 Dec)"). A staff lock of the account during a confirm (`LockAccount::handle` takes `users` rows only). A sign-up with the same new number at the same instant as the confirm: the unique index on the number then refuses the later writer and the answer would likely be a 500 (read, not run); this was so before round 2 and needs the same person to hold the new SIM in both flows.
 - Round 3: at REPEATABLE READ a freeze link that waited behind a confirm ends with a serialization failure (the link stays good). The app runs at READ COMMITTED, where both succeed in the test.
+- Round 4 (19 Dec): the served races ran in the `local` environment with the sync queue only; not with a real queue worker (the verifier's 8102 shape) and not in production mode. The code job's race is covered by the steered case of `PhoneMoveNeighbourRaceTest` (a queue worker's `DeliverCode` in its own process).
+- Round 4: the verifier's other scripts (a01, a02, a04, a07, a08) were not run again over HTTP; R3-M1 and the repeat rule are covered by `PhoneMoveRaceTest` and `PhoneMoveRepeatTest`, both green in the areas run and the gate.
+- Round 4: the Actions that call lockUser besides the phone move (PIN, authenticator, roles, staff lock, unlock, resets) were not raced one by one; they take the account row first, which this round keeps, and `UserRowLockTest` holds the lock itself.
+- Round 4: whether the freeze link that waits behind a confirm at REPEATABLE READ is now run again (the nested 40001 is now recognised; it depends on the freeze link's own attempts) was not looked at; the race test still accepts both outcomes there and is green.
+- R5 fix (19 Dec): no served app (php -S) was raced; the R5-L2 cases go through the routes in the test kernel (API and web), the moves through the API routes, except the gate case, whose move runs through the Actions the API controllers call (those routes sit behind the consent gate).
+- R5 fix: the second run of R5-L1 is forced at REPEATABLE READ only (40001). At READ COMMITTED a deadlock after the save (40P01) would run it again the same way; that path is not forced. The fix is the same for both.
+- R5 fix: a phone move that commits while a PIN step or a gate of a sign-in begun on the old number is running is caught only by the finish under the lock (the checks at those steps are plain reads, as decided above).
+- R5 follow-up: a ticket stored in the instant after a lock committed is now refused while the account is locked and spent by the unlock (follow-up 2). The race itself was not run with two connections: the test stores the ticket through the ticket issuer while the account is locked.
