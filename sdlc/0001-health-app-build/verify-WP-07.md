@@ -645,6 +645,21 @@ locked account, ticket not spent   Expected response status code [423] but recei
   - JS 668 and browser 226, Larastan `[OK] No errors`, Pint 993 files;
   - the three spec yardsticks did not change.
 
+### Follow-up 2: the unlock spends the tickets too (19 Dec)
+This closes the open point above. A ticket the code step stored in the instant after a lock committed was refused while the account stayed locked, but it was not spent, so it still acted after an unlock.
+- Test `4524712` (`UnlockSpendsTicketsTest`): the race is stood in for by the ticket issuer storing the ticket while the account is locked, as the code step does right after the lock commits; then the unlock, then the API route. Red on 6f4ca06 (`red-unlock.txt`), `Tests: 2 failed (4 assertions)`:
+```
+forgot-PIN ticket, after the unlock   Expected response status code [409] but received 204.   the PIN was reset
+sign-in ticket, after the unlock      Expected response status code [409] but received 200.   signed in
+```
+- Fix `152c2b0`: `UnlockAccount` calls `ConsumeTicket::voidAll` under the account lock, after the status changes and before the audit row. That spends every kind but the freeze link, as the lock does. A spent ticket answers 409 `ticket_used`. `UnlockAccount::handle` is the only unlock path: nothing else sets a locked account back to active (searched for `status` writes). A PIN lock (`pin_locked_until`) runs out by time and never changes the status.
+- Green (`green-unlock.txt`, with `PinResetAfterLockTest`, `LockAccountTest`, `FreezeLinkTest`): `Tests: 29 passed (181 assertions)`; `tests/Feature/Foundation tests/Feature/Accounts tests/Feature/Schema/Concurrency` `Tests: 943 passed (8189 assertions)` (`areas-unlock.txt`).
+- Gate on **152c2b0** (`gate-unlock.txt`), with a clean tree and no other gate running:
+  - result: `ALL CHECKS PASSED`, `GATE_EXIT=0`;
+  - PHP `Tests: 4412 passed (37196 assertions)`: 4410 plus the 2 new cases;
+  - JS 668 and browser 226, Larastan `[OK] No errors`, Pint 994 files;
+  - the three spec yardsticks did not change.
+
 ## Not checked
 
 - The CI run on GitHub (CI_RESULT above).
@@ -670,4 +685,4 @@ locked account, ticket not spent   Expected response status code [423] but recei
 - R5 fix (19 Dec): no served app (php -S) was raced; the R5-L2 cases go through the routes in the test kernel (API and web), the moves through the API routes, except the gate case, whose move runs through the Actions the API controllers call (those routes sit behind the consent gate).
 - R5 fix: the second run of R5-L1 is forced at REPEATABLE READ only (40001). At READ COMMITTED a deadlock after the save (40P01) would run it again the same way; that path is not forced. The fix is the same for both.
 - R5 fix: a phone move that commits while a PIN step or a gate of a sign-in begun on the old number is running is caught only by the finish under the lock (the checks at those steps are plain reads, as decided above).
-- R5 follow-up: a forgot-PIN ticket stored in the instant after a lock committed is refused while the account is locked, but it is not spent: if an admin unlocks the account within the ticket's life (`otp.valid_minutes`), it could still be used. This was not raced. The code step reads the status without the account lock.
+- R5 follow-up: a ticket stored in the instant after a lock committed is now refused while the account is locked and spent by the unlock (follow-up 2). The race itself was not run with two connections: the test stores the ticket through the ticket issuer while the account is locked.
