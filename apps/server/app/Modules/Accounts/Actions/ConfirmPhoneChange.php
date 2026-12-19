@@ -43,16 +43,25 @@ use Illuminate\Support\Facades\DB;
  * OLD number. The link's address is the configured public one (PublicUrl, B-N2), never the host the request named.
  *
  * LOCK ORDER of a phone move. This comment owns it; every path that takes two or more of these rows takes them in
- * this order, so no two of them can deadlock:
- *   1. the `users` row of the account (SecondStepLock::lockUser, a no-op UPDATE: a second request of the same
- *      account waits here, and at REPEATABLE READ it is run again with a fresh view);
+ * this order, and no path waits for row 1 while it holds one of the others:
+ *   1. the `users` row of the account (SecondStepLock::lockUser, a no-op UPDATE of a column that is no key: a second
+ *      request of the same account waits here, and at REPEATABLE READ it is run again with a fresh view);
  *   2. the `auth_tickets` row(s) of kind `phone_change`;
  *   3. the `phone_change_requests` row(s);
- *   4. the `otp_codes` rows, in id order (VerifyCode::handleTogether).
- * Who takes them: decide() and close() here (1, 2, 3, 4); StartPhoneChange::cancel (1, 3); the owner's freeze link,
- * FreezeFromLink with LockAccount::byOwnerLink (1, then 2 by voidAll, then 3). StartPhoneChange::handle touches
- * request rows only (3). Before round 3 the finish took 2, 3, 1 and the closing 3, 2: two confirms of one move, or a
- * confirm and the freeze link, ended in a deadlock.
+ *   4. the `otp_codes` rows, in id order (VerifyCode::handleTogether);
+ *   then the account's other `device_sessions` rows (SignOutOtherDevices).
+ * Who takes them: decide() here (1, 2, 3, 4, then the device rows) and close() (1, 2, 3); StartPhoneChange::cancel
+ * (1, 3); the owner's freeze link, FreezeFromLink with LockAccount::byOwnerLink (1, then 2 by voidAll, then 3, then
+ * the device rows); the last step of a sign-in, SignInFlow::nextOrDone (1, its own ticket, then its device row).
+ * Two paths do NOT take 1: StartPhoneChange::handle takes 3 (it rejects the older pending request) and DeliverCode
+ * takes 4 (it voids the live code); after that each only INSERTS rows that reference the account (a request, a ticket,
+ * an `auth_events` row). A foreign-key check needs only FOR KEY SHARE on the users row, and lockUser takes FOR NO
+ * KEY UPDATE, which lets it through: so neither waits for 1 while it holds 3 or 4.
+ * History: before round 3 the finish took 2, 3, 1 and the closing 3, 2 (two confirms of one move, or a confirm and
+ * the freeze link, deadlocked; R3-M1). In round 3 lockUser named the key column, which made it a FULL row lock that
+ * also stops foreign-key checks: a new start, a code job and the last step of a sign-in on a known device each closed
+ * a deadlock with a confirm (verifier round 4, R4-M1 and R4-L5). PhoneMoveRaceTest and PhoneMoveNeighbourRaceTest
+ * race every pair named here.
  *
  * The same confirm twice (a double tap, a retry after a lost answer): the second waits at 1 and then finds the ticket
  * spent and the request completed. When it carries the codes the move was finished with it gets the answer of the
