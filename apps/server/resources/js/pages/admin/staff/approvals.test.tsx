@@ -10,7 +10,11 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
-import type { StaffApprovalRow, StaffShowPageProps } from '@/types/admin-pages';
+import type {
+    StaffApprovalRow,
+    StaffApprovalsPageProps,
+    StaffShowPageProps,
+} from '@/types/admin-pages';
 import StaffApprovals from './approvals';
 import StaffShow from './show';
 
@@ -45,10 +49,10 @@ const mine: StaffApprovalRow = {
     cancelUrl: '/admin/staff-approvals/a2/cancel',
 };
 
-const page = (rows: StaffApprovalRow[]) => ({
+const page = (rows: StaffApprovalRow[]): StaffApprovalsPageProps => ({
     approvals: {
         data: rows,
-        meta: { page: 1, perPage: 25, total: rows.length, lastPage: 1 },
+        meta: { page: 1, limit: 20, total: rows.length, last_page: 1 },
         links: { first: null, last: null, prev: null, next: null },
     },
 });
@@ -99,7 +103,7 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
         it('lists each request with the account, who asked and no axe violation', async () => {
             applyTheme(look.theme);
             const { container } = renderKit(
-                <StaffApprovals {...(page([theirs, mine]) as never)} />,
+                <StaffApprovals {...page([theirs, mine])} />,
                 { locale: look.locale },
             );
 
@@ -114,7 +118,7 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
 
 describe('staff approvals', () => {
     it('gives another admin approve and refuse, and the requester only cancel', () => {
-        renderKit(<StaffApprovals {...(page([theirs, mine]) as never)} />);
+        renderKit(<StaffApprovals {...page([theirs, mine])} />);
         const [first, second] = screen.getAllByRole('listitem');
 
         expect(
@@ -136,7 +140,7 @@ describe('staff approvals', () => {
 
     it('approves after a confirm, posting nothing but the request url', async () => {
         const user = userEvent.setup();
-        renderKit(<StaffApprovals {...(page([theirs]) as never)} />);
+        renderKit(<StaffApprovals {...page([theirs])} />);
 
         await user.click(screen.getByRole('button', { name: 'Approve' }));
         await user.click(
@@ -153,7 +157,7 @@ describe('staff approvals', () => {
     });
 
     it('says when nothing waits', () => {
-        renderKit(<StaffApprovals {...(page([]) as never)} />);
+        renderKit(<StaffApprovals {...page([])} />);
 
         expect(
             screen.getByText('No change waits for a second admin.'),
