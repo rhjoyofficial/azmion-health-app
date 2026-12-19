@@ -38,8 +38,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * Life of a version: createDraft > (entries) > submit > publish (or sendBack). Each step runs as the signed-in user
  * and is audited. Authorisation lives HERE (plan-WP-09 decision 14), so no caller can skip it: createDraft, submit,
  * sendBack and every entry write need admin.clinical_rules.manage; publish needs it and a fresh step-up, asked after
- * the permission. Outside sample mode the publisher must differ from the author (lead RT-14, checked again by the
- * database) and both must be named medical leads (decision 15, through the NamedClinicians contract). A publish holds
+ * the permission. Outside sample mode the publisher must be someone who did not write the version: not its author
+ * (lead RT-14) and not any user recorded in rule_set_contributors (every entry write, import, removal, reorder and the
+ * submit add one in the same transaction; security review of 19 Dec), both checked again by the database; and author
+ * and publisher must be named medical leads (decision 15, through the NamedClinicians contract). A publish holds
  * the settings write lock, then the set's row, then checks every entry again with the rules of its kind (decisions
  * 17 and 18) and refuses with the list of problems.
  *
@@ -160,6 +162,7 @@ final class RuleSetService
             if ($copyOf !== null) {
                 $this->entries($kind)->copy($copyOf, $set);
             }
+            $this->contributed($set, $actorId, 'created');
 
             $this->audit->audit('rule_set.created', $set, [], [
                 'status' => RuleSetStatus::Draft->value,
@@ -181,15 +184,16 @@ final class RuleSetService
      */
     public function writeEntry(RuleSet $draft, ?string $entryId, array $input): string
     {
-        $this->authorise();
+        $actorId = $this->authorise();
         $this->expectDraft($draft);
         $handler = $this->entries($draft->kind);
         $data = $handler->prepare($input);
         Validator::make($data, $handler->rules())->validate();
 
-        return DB::transaction(function () use ($draft, $entryId, $handler, $data): string {
+        return DB::transaction(function () use ($draft, $entryId, $handler, $data, $actorId): string {
             $set = $this->locked($draft, RuleSetStatus::Draft);
             $id = $handler->write($set, $entryId, $data);
+            $this->contributed($set, $actorId, $entryId === null ? 'entry_added' : 'entry_changed');
             $this->audit->audit($entryId === null ? 'rule_set.entry_added' : 'rule_set.entry_changed', $set, [], [
                 'entry_id' => $id,
                 'entry_key' => $handler->naturalKey($data),
@@ -201,13 +205,14 @@ final class RuleSetService
 
     public function deleteEntry(RuleSet $draft, string $entryId): void
     {
-        $this->authorise();
+        $actorId = $this->authorise();
         $this->expectDraft($draft);
         $handler = $this->entries($draft->kind);
 
-        DB::transaction(function () use ($draft, $entryId, $handler): void {
+        DB::transaction(function () use ($draft, $entryId, $handler, $actorId): void {
             $set = $this->locked($draft, RuleSetStatus::Draft);
             $handler->delete($set, $entryId);
+            $this->contributed($set, $actorId, 'entry_removed');
             $this->audit->audit('rule_set.entry_removed', $set, ['entry_id' => strtolower($entryId)], []);
         });
     }
@@ -215,16 +220,17 @@ final class RuleSetService
     /** @param  list<string>  $ids  every entry id of the draft, in the new order */
     public function reorderEntries(RuleSet $draft, array $ids): void
     {
-        $this->authorise();
+        $actorId = $this->authorise();
         $handler = $this->entries($draft->kind);
         if (! $handler->ordered()) {
             throw new RuleSetRefused("The {$draft->kind->value} entries have no order of their own, so there is no order to change.");
         }
         $this->expectDraft($draft);
 
-        DB::transaction(function () use ($draft, $ids, $handler): void {
+        DB::transaction(function () use ($draft, $ids, $handler, $actorId): void {
             $set = $this->locked($draft, RuleSetStatus::Draft);
             $handler->reorder($set, $ids);
+            $this->contributed($set, $actorId, 'entries_reordered');
             $this->audit->audit('rule_set.entries_reordered', $set, [], ['entries_written' => count($ids)]);
         });
     }
@@ -240,15 +246,16 @@ final class RuleSetService
      */
     public function import(RuleSet $draft, string $contents): array
     {
-        $this->authorise();
+        $actorId = $this->authorise();
         $this->expectDraft($draft);
         $handler = $this->entries($draft->kind);
         $sha256 = hash('sha256', $contents);
         $entries = $this->importedEntries($handler, CsvImport::read($contents, $handler->columns()));
 
-        return DB::transaction(function () use ($draft, $handler, $entries, $sha256): array {
+        return DB::transaction(function () use ($draft, $handler, $entries, $sha256, $actorId): array {
             $set = $this->locked($draft, RuleSetStatus::Draft);
             $replaced = $handler->replace($set, $entries);
+            $this->contributed($set, $actorId, 'entries_imported');
             $this->audit->audit('rule_set.entries_imported', $set, [], [
                 'kind' => $set->kind->value,
                 'entries_replaced' => $replaced,
@@ -265,10 +272,11 @@ final class RuleSetService
      */
     public function submit(RuleSet $set, ?string $changeNote = null): RuleSet
     {
-        $this->authorise();
+        $actorId = $this->authorise();
         $note = $changeNote === null ? '' : trim($changeNote);
 
-        return $this->move($set, RuleSetStatus::Draft, RuleSetStatus::InReview, 'rule_set.submitted', null, $note === '' ? [] : ['change_note' => $note]);
+        // The submitter vouches for the content, so they count as one who wrote it (decision 15).
+        return $this->move($set, RuleSetStatus::Draft, RuleSetStatus::InReview, 'rule_set.submitted', null, $note === '' ? [] : ['change_note' => $note], $actorId);
     }
 
     public function sendBack(RuleSet $set, string $reason): RuleSet
@@ -278,7 +286,7 @@ final class RuleSetService
             throw new RuleSetRefused('Sending a version back needs a reason.');
         }
 
-        return $this->move($set, RuleSetStatus::InReview, RuleSetStatus::Draft, 'rule_set.sent_back', trim($reason), []);
+        return $this->move($set, RuleSetStatus::InReview, RuleSetStatus::Draft, 'rule_set.sent_back', trim($reason), [], null);
     }
 
     /**
@@ -302,8 +310,12 @@ final class RuleSetService
             $sampleMode = $this->sampleMode();
 
             if (! $sampleMode) {
-                if ($set->created_by === $actorId) {
-                    throw new RuleSetRefused('Outside sample mode a version must be published by someone other than its author.');
+                // Everyone who wrote the version, not only its author (security review of 19 Dec); the database
+                // refuses the same publish (rule_sets_contributor_guard).
+                $wrote = $set->created_by === $actorId
+                    || DB::table('rule_set_contributors')->where('rule_set_id', $set->id)->where('user_id', $actorId)->exists();
+                if ($wrote) {
+                    throw new RuleSetRefused('Outside sample mode a version must be published by someone other than its author, by someone who did not write it (no entry added, changed, removed, reordered or loaded, and no submit).');
                 }
                 $leads = app(NamedClinicians::class);
                 if (! $leads->isNamedMedicalLead($set->created_by) || ! $leads->isNamedMedicalLead($actorId)) {
@@ -421,16 +433,34 @@ final class RuleSetService
 
     /**
      * @param  array<string, mixed>  $extra  more columns written with the status (the change note of a submit)
+     * @param  string|null  $contributor  the user recorded as one who wrote the version (the submitter), in the same transaction
      */
-    private function move(RuleSet $set, RuleSetStatus $from, RuleSetStatus $to, string $action, ?string $reason, array $extra): RuleSet
+    private function move(RuleSet $set, RuleSetStatus $from, RuleSetStatus $to, string $action, ?string $reason, array $extra, ?string $contributor): RuleSet
     {
-        return DB::transaction(function () use ($set, $from, $to, $action, $reason, $extra): RuleSet {
+        return DB::transaction(function () use ($set, $from, $to, $action, $reason, $extra, $contributor): RuleSet {
             $set = $this->locked($set, $from);
+            if ($contributor !== null) {
+                $this->contributed($set, $contributor, 'submitted');
+            }
             $set->update(['status' => $to, ...$extra]);
             $this->audit->audit($action, $set, ['status' => $from->value], ['status' => $to->value, ...$extra], $reason);
 
             return $set;
         });
+    }
+
+    /**
+     * Record $userId as one who wrote $set (rule_set_contributors, decision 15): once per version and user, keeping
+     * the first action. Called inside the transaction of the change, after the set's row lock.
+     */
+    private function contributed(RuleSet $set, string $userId, string $action): void
+    {
+        DB::table('rule_set_contributors')->insertOrIgnore([
+            'rule_set_id' => $set->id,
+            'user_id' => $userId,
+            'first_action' => $action,
+            'first_at' => $this->clock->now()->format('Y-m-d H:i:s.uP'),
+        ]);
     }
 
     /** The row again, locked, refused unless it is in the expected status. */
