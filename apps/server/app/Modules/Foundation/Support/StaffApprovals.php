@@ -86,6 +86,10 @@ final class StaffApprovals
                         SecurityNotices::sendAfterCommit($admin, 'security.staff_approval_requested');
                     }
                 }
+                if ($action === StaffApproval::PHONE_CHANGE) {
+                    // The account itself hears that a change of its number was asked (security review finding on FIX-1).
+                    SecurityNotices::sendAfterCommit($target, 'security.staff_phone_change_requested');
+                }
 
                 return $approval;
             }, 2);
@@ -141,6 +145,15 @@ final class StaffApprovals
             && DB::table('staff_approvals')->where('id', $consent->approvalId)->where('status', 'approved')
                 ->where('action', StaffApproval::PHONE_CHANGE)->where('target_user_id', $target->id)
                 ->where('requested_by', $requester->id)->where('decided_by', $consent->approver->id)->exists();
+    }
+
+    /** An approver typed another number than the one asked for: the attempt is recorded, the number is not. */
+    public function recordPhoneMismatch(StaffApproval $approval, User $approver): void
+    {
+        $this->audit->audit('staff_approval.phone_mismatch', $approval, ['status' => $approval->status], [
+            'status' => $approval->status, 'action' => $approval->action, 'target_user_id' => $approval->target_user_id,
+            'requested_by' => $approval->requested_by, 'tried_by' => $approver->id,
+        ]);
     }
 
     /** Closes a pending request as refused, cancelled or expired, with its audit row. The caller holds the row lock. */

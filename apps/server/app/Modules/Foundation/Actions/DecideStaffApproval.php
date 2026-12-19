@@ -6,6 +6,8 @@ namespace App\Modules\Foundation\Actions;
 
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Crypto\BlindIndex;
+use App\Core\Phone\BdPhone;
 use App\Models\User;
 use App\Modules\Foundation\Models\StaffApproval;
 use App\Modules\Foundation\Support\AccessProblem;
@@ -28,6 +30,12 @@ use Illuminate\Support\Facades\DB;
  * and spends the request only when it still matches (pending, not expired, the same change, the account still ADM,
  * the number still free). Any refusal rolls the whole of it back, the request included. An expired request is closed
  * as expired (that commits) and answers 409 approval_expired.
+ *
+ * A phone change also needs the full new number typed by the approver, who asked the staff member for it on a number
+ * already known (security review finding on FIX-1: the pages show only the masked number, so a requester could put in
+ * their own). Missing or unreadable: 422 approval_phone_required on `phone`. Under the lock its blind index is compared
+ * with the request's payload hash; another number spends nothing, writes the audit row staff_approval.phone_mismatch
+ * (without the number) and answers 422 approval_phone_mismatch on `phone`.
  */
 final class DecideStaffApproval
 {
@@ -38,12 +46,24 @@ final class DecideStaffApproval
     ) {}
 
     /** @throws AccessProblem|AuthProblem|AuthorizationException */
-    public function approve(User $approver, StaffApproval $approval): void
+    public function approve(User $approver, StaffApproval $approval, ?string $typedPhone = null): void
     {
         $this->mayDecide($approver, $approval);
 
-        DB::transaction(function () use ($approver, $approval): void {
+        $e164 = $typedPhone === null ? null : BdPhone::tryParse($typedPhone);
+        $typedHash = $e164 === null ? null : BlindIndex::of(BlindIndex::PHONE, $e164);
+
+        $matched = DB::transaction(function () use ($approver, $approval, $typedHash): bool {
             $locked = $this->lockOpen($approval);
+            // After the request's own state, so a decided request still answers approval_not_open.
+            if ($locked->action === StaffApproval::PHONE_CHANGE && $typedHash === null) {
+                throw new AccessProblem('approval_phone_required', 422, 'phone');
+            }
+            if ($locked->action === StaffApproval::PHONE_CHANGE && ! hash_equals((string) $locked->payload_hash, (string) $typedHash)) {
+                $this->approvals->recordPhoneMismatch($locked, $approver);
+
+                return false;
+            }
             $requester = User::query()->findOrFail($locked->requested_by);
             $target = User::query()->findOrFail($locked->target_user_id);
             $consent = new SecondAdminApproval($locked->id, $approver, $locked->action);
@@ -53,7 +73,13 @@ final class DecideStaffApproval
             } else {
                 $this->reset->handle($requester, $target, $locked->reason, $consent);
             }
+
+            return true;
         }, 2);
+
+        if (! $matched) {
+            throw new AccessProblem('approval_phone_mismatch', 422, 'phone');
+        }
     }
 
     /** @throws AccessProblem|AuthProblem|AuthorizationException */

@@ -88,5 +88,8 @@
     "admin_staff.approval.empty": "No change waits for a second admin.",
     "admin_staff.approval.confirm_approve": "Approve this change? It is made at once.",
     "admin_staff.approval.confirm_refuse": "Refuse this request?",
-    "admin_staff.approval.confirm_cancel": "Cancel your request?"
+    "admin_staff.approval.confirm_cancel": "Cancel your request?",
+    "admin_staff.approval.phone_label": "Full new number",
+    "admin_staff.approval.phone_hint": "Call the staff member on a number you already know and type the new number they give you.",
+    "admin_staff.approval.phone_required": "Type the full new number."
 }

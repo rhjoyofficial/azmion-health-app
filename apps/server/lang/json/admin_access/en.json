@@ -42,6 +42,8 @@
     "admin_access.problem.approval_expired": "This request has expired. Ask the first admin to send it again.",
     "admin_access.problem.approval_stale": "This account is no longer an admin, so this request no longer fits. Cancel it and make the change again.",
     "admin_access.problem.approval_not_needed": "This account is not an admin, so no second admin is needed. Make the change directly.",
+    "admin_access.problem.approval_phone_required": "Type the full new number, as the staff member gave it to you.",
+    "admin_access.problem.approval_phone_mismatch": "This is not the number that was asked for. Nothing was changed; check the number with the staff member.",
     "admin_access.problem.cannot_approve_own_request": "You sent this request, so another admin must approve it.",
     "admin_access.problem.cannot_approve_own_account": "This request is about your own account, so another admin must decide it.",
     "admin_access.problem.not_your_request": "Only the admin who sent this request can cancel it.",

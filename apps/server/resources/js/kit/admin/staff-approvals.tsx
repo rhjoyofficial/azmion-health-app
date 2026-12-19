@@ -3,13 +3,16 @@
 // for which account and until when; the admin sees only the buttons they may use (approve and
 // refuse for another admin, cancel for the one who asked). Approve and refuse ask for a fresh
 // step-up through `run`; the server checks every rule again. Used on the list page and on the
-// account's own page.
+// account's own page. Approving a phone change needs the full new number, asked of the staff
+// member on a number already known (the row shows only the masked number); the server compares it.
 import { Link } from '@inertiajs/react';
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { FormField } from '@/kit/forms/form-field';
+import { PhoneInput } from '@/kit/forms/phone-input';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { RunAction } from '@/kit/auth/step-up-dialog';
@@ -31,6 +34,17 @@ export function StaffApprovalList({
     const format = useFormat();
     const [pending, setPending] = useState<Pending | null>(null);
     const [busy, setBusy] = useState(false);
+    const [phone, setPhone] = useState<string | null>(null);
+    const [phoneError, setPhoneError] = useState<string | undefined>();
+
+    const choose = (next: Pending | null) => {
+        setPending(next);
+        setPhone(null);
+        setPhoneError(undefined);
+    };
+    const asksNumber =
+        pending?.kind === 'approve' &&
+        pending.row.action === 'staff_phone_change';
 
     if (rows.length === 0) {
         return (
@@ -49,13 +63,27 @@ export function StaffApprovalList({
             refuse: pending.row.refuseUrl,
             cancel: pending.row.cancelUrl,
         }[pending.kind];
+        if (asksNumber && phone === null) {
+            setPhoneError(t('admin_staff.approval.phone_required'));
+            return;
+        }
         setBusy(true);
         run(
-            { method: 'post', url: url ?? '', data: {} },
             {
-                onSuccess: () => setPending(null),
-                onDeferred: () => setPending(null),
-                onError: () => setPending(null),
+                method: 'post',
+                url: url ?? '',
+                data: asksNumber && phone !== null ? { phone } : {},
+            },
+            {
+                onSuccess: () => choose(null),
+                onDeferred: () => choose(null),
+                onError: (errors) => {
+                    if (asksNumber && errors.phone) {
+                        setPhoneError(errors.phone);
+                        return;
+                    }
+                    choose(null);
+                },
                 onFinish: () => setBusy(false),
             },
         );
@@ -108,7 +136,7 @@ export function StaffApprovalList({
                                 <Button
                                     icon={Check}
                                     onClick={() =>
-                                        setPending({ row, kind: 'approve' })
+                                        choose({ row, kind: 'approve' })
                                     }
                                 >
                                     {t('admin_staff.approval.approve')}
@@ -119,7 +147,7 @@ export function StaffApprovalList({
                                     variant="secondary"
                                     icon={X}
                                     onClick={() =>
-                                        setPending({ row, kind: 'refuse' })
+                                        choose({ row, kind: 'refuse' })
                                     }
                                 >
                                     {t('admin_staff.approval.refuse')}
@@ -129,7 +157,7 @@ export function StaffApprovalList({
                                 <Button
                                     variant="secondary"
                                     onClick={() =>
-                                        setPending({ row, kind: 'cancel' })
+                                        choose({ row, kind: 'cancel' })
                                     }
                                 >
                                     {t('admin_staff.approval.cancel')}
@@ -143,7 +171,7 @@ export function StaffApprovalList({
                 open={pending !== null}
                 onOpenChange={(open) => {
                     if (!open) {
-                        setPending(null);
+                        choose(null);
                     }
                 }}
                 tone={pending?.kind === 'approve' ? 'danger' : 'confirm'}
@@ -162,7 +190,26 @@ export function StaffApprovalList({
                 }
                 busy={busy}
                 onConfirm={confirm}
-            />
+            >
+                {asksNumber ? (
+                    <FormField
+                        label={t('admin_staff.approval.phone_label')}
+                        hint={t('admin_staff.approval.phone_hint')}
+                        error={phoneError}
+                    >
+                        {(control) => (
+                            <PhoneInput
+                                {...control}
+                                value={phone}
+                                onValueChange={(result) => {
+                                    setPhone(result.value ?? null);
+                                    setPhoneError(undefined);
+                                }}
+                            />
+                        )}
+                    </FormField>
+                ) : null}
+            </ConfirmDialog>
         </>
     );
 }

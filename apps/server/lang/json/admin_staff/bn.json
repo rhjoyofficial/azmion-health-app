@@ -88,5 +88,8 @@
     "admin_staff.approval.empty": "কোনো পরিবর্তন দ্বিতীয় অ্যাডমিনের অপেক্ষায় নেই।",
     "admin_staff.approval.confirm_approve": "এই পরিবর্তন অনুমোদন দেবেন? সঙ্গে সঙ্গে করা হবে।",
     "admin_staff.approval.confirm_refuse": "এই অনুরোধ প্রত্যাখ্যান করবেন?",
-    "admin_staff.approval.confirm_cancel": "আপনার অনুরোধ বাতিল করবেন?"
+    "admin_staff.approval.confirm_cancel": "আপনার অনুরোধ বাতিল করবেন?",
+    "admin_staff.approval.phone_label": "পুরো নতুন নম্বর",
+    "admin_staff.approval.phone_hint": "আগে থেকে জানা নম্বরে কর্মীকে ফোন করুন এবং তিনি যে নতুন নম্বর দেন তা লিখুন।",
+    "admin_staff.approval.phone_required": "পুরো নতুন নম্বর লিখুন।"
 }

@@ -42,6 +42,8 @@
     "admin_access.problem.approval_expired": "এই অনুরোধের মেয়াদ শেষ। প্রথম অ্যাডমিনকে আবার পাঠাতে বলুন।",
     "admin_access.problem.approval_stale": "এই অ্যাকাউন্ট আর অ্যাডমিন নয়, তাই অনুরোধটি আর মেলে না। বাতিল করে আবার পরিবর্তন করুন।",
     "admin_access.problem.approval_not_needed": "এই অ্যাকাউন্ট অ্যাডমিন নয়, তাই দ্বিতীয় অ্যাডমিন লাগবে না। সরাসরি পরিবর্তন করুন।",
+    "admin_access.problem.approval_phone_required": "কর্মী যে পুরো নতুন নম্বর দিয়েছেন তা লিখুন।",
+    "admin_access.problem.approval_phone_mismatch": "এটি অনুরোধ করা নম্বর নয়। কিছুই বদলানো হয়নি; কর্মীর সঙ্গে নম্বরটি মিলিয়ে নিন।",
     "admin_access.problem.cannot_approve_own_request": "অনুরোধটি আপনি পাঠিয়েছেন, তাই অন্য একজন অ্যাডমিনকে অনুমোদন দিতে হবে।",
     "admin_access.problem.cannot_approve_own_account": "অনুরোধটি আপনার নিজের অ্যাকাউন্ট নিয়ে, তাই অন্য একজন অ্যাডমিনকে সিদ্ধান্ত দিতে হবে।",
     "admin_access.problem.not_your_request": "যে অ্যাডমিন অনুরোধটি পাঠিয়েছেন শুধু তিনিই এটি বাতিল করতে পারেন।",

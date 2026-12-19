@@ -12,6 +12,7 @@ use App\Core\Time\DhakaTime;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Foundation\Actions\DecideStaffApproval;
+use App\Modules\Foundation\Http\Requests\Admin\ApproveStaffApprovalRequest;
 use App\Modules\Foundation\Models\StaffApproval;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -44,9 +45,10 @@ final class StaffApprovalController
         ]);
     }
 
-    public function approve(Request $request, StaffApproval $staffApproval, DecideStaffApproval $decide): RedirectResponse
+    public function approve(ApproveStaffApprovalRequest $request, StaffApproval $staffApproval, DecideStaffApproval $decide): RedirectResponse
     {
-        $decide->approve(StaffController::actor($request), $staffApproval);
+        $phone = $request->validated('phone');
+        $decide->approve(StaffController::actor($request), $staffApproval, is_string($phone) ? $phone : null);
 
         return self::back('admin_access.toast.approval_approved');
     }

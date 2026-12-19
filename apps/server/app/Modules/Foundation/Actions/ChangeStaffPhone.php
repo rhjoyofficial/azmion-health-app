@@ -106,6 +106,7 @@ final class ChangeStaffPhone
                 }
                 StaffTexts::sendAfterCommit($e164, StaffTexts::PHONE_CHANGED_NEW, $values);
                 SecurityNotices::sendToAdminsAfterCommit('security.staff_phone_changed');
+                SecurityNotices::sendAfterCommit($account, 'security.staff_own_phone_changed');
             }, 2);
         } catch (QueryException $e) {
             if ($e->getCode() === '23505' && str_contains($e->getMessage(), 'users_phone_hash_kind_unique')) {
