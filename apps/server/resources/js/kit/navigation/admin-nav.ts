@@ -6,11 +6,14 @@
 //
 // How to add a page (each work package adds its own, in its own block, under the right group):
 // 1. the item here: `key` (unique in the tree), `labelKey`, `href` (the literal path of a GET route
-//    on the admin surface), `permissions` (the key its route asks for with `can:`);
+//    on the admin surface), `permissions` (the key its route asks for with `can:`; an item with
+//    more than one key only on a route with `can_any:` of exactly those keys);
 // 2. its words in lang/json/admin_nav/bn.json and en.json;
 // 3. its line in ADMIN_NAV_LEAVES of tests/Feature/Admin/AdminNavTest.php.
 // That test reads this file as text, so the tree below must stay plain data: strings in single
-// quotes, numbers, icon names, lists and objects. No calls, no spreads, no conditions.
+// quotes, numbers, icon names, lists and objects. No calls, no spreads, no conditions. The list
+// is the last statement of the file (only white space and line comments after it), and its name
+// appears once, in its own line: nothing in this file changes the list after it is written.
 import {
     ChartColumn,
     FileText,
