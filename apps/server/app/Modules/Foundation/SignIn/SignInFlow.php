@@ -301,6 +301,11 @@ final class SignInFlow
             $userId = (string) $row->getAttribute('user_id');
             $this->lock->lockUser($userId);
             $user = User::query()->findOrFail($userId);
+            // A lock spends the account's open tickets (LockAccount); one stored in the instant after a lock committed
+            // is not spent by it, so the status is read here, under the lock, too (round 5 follow-up).
+            if ($user->status !== 'active') {
+                throw new AuthProblem('account_locked', 423);
+            }
             if (! $this->tickets->numberStillHeld($row, $user)) {
                 throw CodeProblem::ticketInvalid();
             }

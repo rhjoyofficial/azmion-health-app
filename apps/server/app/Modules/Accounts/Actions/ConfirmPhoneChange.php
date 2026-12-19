@@ -52,8 +52,9 @@ use Illuminate\Support\Facades\DB;
  *   4. the `otp_codes` rows, in id order (VerifyCode::handleTogether);
  *   then the account's other `device_sessions` rows (SignOutOtherDevices).
  * Who takes them: decide() here (1, 2, 3, 4, then the device rows) and close() (1, 2, 3); StartPhoneChange::cancel
- * (1, 3); the owner's freeze link, FreezeFromLink with LockAccount::byOwnerLink (1, then 2 by voidAll, then 3, then
- * the device rows); the last step of a sign-in, SignInFlow::nextOrDone (1, its own ticket, then its device row).
+ * (1, 3); the owner's freeze link, FreezeFromLink with LockAccount::byOwnerLink (1, then 2 by voidAll, then the device
+ * rows, then 3; a staff lock takes the same rows but 3); the last step of a sign-in, SignInFlow::nextOrDone (1, its
+ * own ticket, then its device row).
  * Two paths do NOT take 1: StartPhoneChange::handle takes 3 (it rejects the older pending request) and DeliverCode
  * takes 4 (it voids the live code); after that each only INSERTS rows that reference the account (a request, a ticket,
  * an `auth_events` row). A foreign-key check needs only FOR KEY SHARE on the users row, and lockUser takes FOR NO
