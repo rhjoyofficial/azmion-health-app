@@ -21,3 +21,6 @@ CONTACTS*.md
 
 # working candidates for photo picks (not shipped)
 design/assets/photos-v2/_cand*/
+
+# a worktree's own compose override (its own vendor volume), never committed
+infra/local/compose.worktree.yaml

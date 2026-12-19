@@ -22,9 +22,9 @@ pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
     ->in('Feature');
 
-// Core kit unit tests get the app container (config, Clock binding) but no database.
+// Core kit and module unit tests get the app container (config, Clock binding) but no database.
 pest()->extend(TestCase::class)
-    ->in('Unit/Core');
+    ->in('Unit/Core', 'Unit/Foundation');
 
 /*
 |--------------------------------------------------------------------------

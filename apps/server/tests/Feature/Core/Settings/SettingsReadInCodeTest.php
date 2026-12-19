@@ -14,15 +14,16 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
  *
  * The second half cannot pass before the feature work packages: SETTINGS_NOT_READ_YET holds every defined key no code
  * reads yet. It may only shrink: a key that code starts to read must leave it (the test fails until it does), and
- * SETTINGS_NOT_READ_YET_MAX is lowered with it, never raised. WP-26 empties the list.
+ * SETTINGS_NOT_READ_YET_MAX is lowered with it, never raised (a NEW definition added by CR joins the list with it, as
+ * plan-WP-07's auth.ticket_minutes, auth.ticket_max_minutes and retention.auth_events.days did). WP-26 empties the list.
  */
 
-const SETTINGS_NOT_READ_YET_MAX = 196;
+const SETTINGS_NOT_READ_YET_MAX = 180;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
-    'access.emergency_review_days', 'accounts.number_reuse_block_days', 'accounts.own_account_age',
-    'accounts.phone_move_evidence_days', 'accounts.profile_required_fields', 'ai.adapter.llm', 'ai.adapter.ocr',
+    'access.emergency_review_days',
+    'accounts.phone_move_evidence_days', 'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
@@ -44,11 +45,10 @@ const SETTINGS_NOT_READ_YET = [
     'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
     'noshow.doctor_flag_after_count', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp',
     'noshow.patient_grace_minutes', 'notifications.lock_screen_detail', 'notifications.quiet_hours',
-    'otp.max_attempts', 'otp.valid_minutes', 'pass.decision_minutes', 'payments.discount_borne_by',
+    'pass.decision_minutes', 'payments.discount_borne_by',
     'payments.gateway_fee_on_refund', 'payments.money_model', 'payments.platform_fee_bp',
     'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
     'payouts.min_withdrawal_taka', 'payouts.run_weekday', 'payouts.schedule', 'perks.enabled',
-    'pin.daily_lock_attempts', 'pin.lock_minutes', 'pin.max_attempts', 'pin.resets_per_7_days',
     'quality.review_criteria', 'quality.sample_bp', 'queue.instant.accept_seconds', 'queue.instant.max_wait_minutes',
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
@@ -69,12 +69,11 @@ const SETTINGS_NOT_READ_YET = [
     'retention.recordings_video.years', 'retention.reviews.years', 'retention.stats.years',
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
     'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
-    'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours', 'security.pin_reset_cooloff_hours',
-    'sessions.mobile_idle_days', 'sessions.mobile_max_days', 'sessions.patient_web_idle_minutes',
-    'sessions.staff_idle_minutes', 'sessions.step_up_minutes', 'shifts.rate.chat_review_hour_taka',
+    'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
+    'shifts.rate.chat_review_hour_taka',
     'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'slots.generate_ahead_days',
     'slots.keep_past_days', 'support.first_reply_hours', 'text.max_chars', 'tokens.default_earn_per_taka',
-    'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka', 'two_step.roles_may_disable',
+    'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',

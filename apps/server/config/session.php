@@ -47,7 +47,9 @@ return [
     |
     */
 
-    'encrypt' => env('SESSION_ENCRYPT', false),
+    // On by default (plan-WP-07 R20): the session holds sign-in step state; encrypted at rest in the sessions table.
+    // Only a real `false` turns it off: an empty or unreadable value keeps it on (the same rule as `secure` below).
+    'encrypt' => is_bool($encrypt = env('SESSION_ENCRYPT')) ? $encrypt : true,
 
     /*
     |--------------------------------------------------------------------------
@@ -167,9 +169,16 @@ return [
     | to the server if the browser has a HTTPS connection. This will keep
     | the cookie from being sent to you when it can't be done securely.
     |
+    | plan-WP-07 decision 27: Secure unless APP_ENV is local or testing (the same
+    | rule as the trust cookie), so a missing variable never sends the session
+    | over plain HTTP. Only `true` or `false` overrides it (an empty value does
+    | not). The XSRF-TOKEN cookie follows this value too.
+    |
     */
 
-    'secure' => env('SESSION_SECURE_COOKIE'),
+    'secure' => is_bool($secure = env('SESSION_SECURE_COOKIE'))
+        ? $secure
+        : ! in_array(env('APP_ENV', 'production'), ['local', 'testing'], true),
 
     /*
     |--------------------------------------------------------------------------

@@ -53,6 +53,8 @@ jobs:
       AWS_DEFAULT_REGION: garage
       AWS_ENDPOINT: http://127.0.0.1:3900
       AWS_USE_PATH_STYLE_ENDPOINT: 'true'
+      # The app refuses to start without a PIN pepper outside tests (plan-WP-07 decision 11); CI-only value, not a secret.
+      PIN_PEPPER_KEY: ci-only-pin-pepper-key-not-a-secret-0000
 
     steps:
       - name: Checkout code
@@ -60,11 +62,12 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Spec yardsticks match the spec text (spec/02 columns, spec/08 settings)
+      - name: Spec yardsticks match the spec text (spec/02 columns, spec/08 settings, spec/03 permissions)
         working-directory: .
         run: |
           python3 scripts/spec-columns.py --check
           python3 scripts/spec-settings.py --check
+          python3 scripts/spec-permissions.py --check
 
       - name: Setup PHP 8.5
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2

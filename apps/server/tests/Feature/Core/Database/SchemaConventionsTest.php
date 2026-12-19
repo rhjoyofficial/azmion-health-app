@@ -11,8 +11,8 @@ use Illuminate\Support\Facades\DB;
  * Precision 0 broke idempotency (a lock token rounded to the second never matched) and made a setting
  * changed "now" start up to half a second late (verifier, 12 Dec 2026).
  *
- * No table is skipped: the framework tables (users, password_reset_tokens, failed_jobs, passkeys,
- * personal_access_tokens) follow the convention too. Add a table here only with its reason.
+ * No table is skipped: the framework tables (users, failed_jobs, personal_access_tokens) follow the convention too.
+ * Add a table here only with its reason.
  */
 const SCHEMA_TIME_RULE_SKIPPED_TABLES = [];
 
@@ -60,8 +60,8 @@ it('keeps microseconds in every timestamptz column (precision 6)', function (): 
  */
 const SCHEMA_FRAMEWORK_TABLES = [
     // Laravel's own tables: their keys are set by the framework (string session ids, bigint job ids, cache keys).
-    'migrations', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'sessions', 'password_reset_tokens',
-    'personal_access_tokens', 'passkeys',
+    // password_reset_tokens and passkeys left with the starter sign-in (plan-WP-07, migration 2026_12_15_002000).
+    'migrations', 'cache', 'cache_locks', 'jobs', 'job_batches', 'failed_jobs', 'sessions', 'personal_access_tokens',
 ];
 
 /** @return list<string> */

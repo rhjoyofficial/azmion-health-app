@@ -1,6 +1,6 @@
 // Screenshot round 2 (Figma Sidebar 163:3225): the sidebar footer has a sign-out icon button right
-// of the user block when expanded; the rail shows only the person. It posts to the logout route
-// (Wayfinder `logout()`) unless the page passes its own action (the gallery does nothing).
+// of the user block when expanded; the rail shows only the person. It posts to /sign-out (plan-WP-07:
+// the Fortify logout route is gone) unless the page passes its own action (the gallery does nothing).
 import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -46,14 +46,14 @@ describe('sidebar sign out', () => {
         ['en', 'Sign out'],
         ['bn', 'সাইন আউট'],
     ] as const)(
-        'is an icon button named in %s, posting to the logout route',
+        'is an icon button named in %s, posting to /sign-out',
         async (locale, name) => {
             const user = userEvent.setup();
             renderKit(footer(true), { locale });
 
             await user.click(screen.getByRole('button', { name }));
             expect(post).toHaveBeenCalledTimes(1);
-            expect(post).toHaveBeenCalledWith('/logout');
+            expect(post).toHaveBeenCalledWith('/sign-out');
         },
     );
 

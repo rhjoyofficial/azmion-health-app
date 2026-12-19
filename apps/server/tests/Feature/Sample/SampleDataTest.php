@@ -14,6 +14,7 @@ use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Foundation\Support\PinHasher;
 use App\Providers\SampleDataServiceProvider;
 use Carbon\CarbonImmutable;
 use Database\Sample\CatalogueSample;
@@ -23,8 +24,12 @@ use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\RuleDataSample;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\FactorsFixtures;
+use Tests\Support\FlowsFixtures;
 
 /*
  * The sample data set of WP-05 (plan-WP-05 decisions 21 to 27, R7, R8, R15, R16, R23): reference data from db:seed,
@@ -49,6 +54,8 @@ beforeEach(function (): void {
     TestClock::install('2027-01-15 06:00:00');
     Storage::fake('local');
     $this->seed(DatabaseSeeder::class);
+    // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
+    FactorsFixtures::allowSettings();
 });
 
 /** @return array<string, int> row count of every sample-set table */
@@ -130,10 +137,13 @@ describe('sample:seed', function (): void {
                 ->toBe(strtolower($code).'@sample.dorodi.invalid');
         }
 
-        // The secrets are stored only as hashes, from the env values.
+        // The PIN is stored only as the real PIN hash (keyed by the user id and the pepper, plan-WP-07 decision 11).
         $adm = User::query()->where('email', 'adm@sample.dorodi.invalid')->sole();
-        expect(password_verify((string) config('core.sample.login_pin'), (string) $adm->pin_hash))->toBeTrue()
-            ->and(password_verify((string) config('core.sample.login_password'), (string) $adm->password))->toBeTrue();
+        $pins = app(PinHasher::class);
+        expect($pins->check($adm->id, (string) config('core.sample.login_pin'), $adm->pin_hash))->toBeTrue()
+            ->and($pins->check(sampleDataUserOf('PAT')->id, (string) config('core.sample.login_pin'), $adm->pin_hash))->toBeFalse()
+            ->and(str_starts_with((string) $adm->pin_hash, '$argon2id$'))->toBeTrue()
+            ->and(Schema::hasColumn('users', 'password'))->toBeFalse();
     });
 
     it('seeds the dependant without a login in the sample family, next to an active adult, and the caregiver link', function (): void {
@@ -186,18 +196,25 @@ describe('sample:seed', function (): void {
             ->and($lab->kind)->toBe('lab')->and($lab->is_sample)->toBeTrue();
     });
 
-    it('writes the logins file (14 rows, git-ignored storage) and records only its path', function (): void {
+    it('writes the logins file (14 rows, git-ignored storage) without the PIN, and records only its path (plan-WP-07 R27)', function (): void {
         sampleDataSeed();
 
         $run = SampleDataRun::query()->where('action', 'seed')->sole();
-        $path = 'sample/logins.md';
-        $rows = array_values(array_filter(explode("\n", Storage::disk('local')->get($path) ?? ''), fn (string $line): bool => str_starts_with($line, '| ') && ! str_starts_with($line, '| Role')));
+        $file = Storage::disk('local')->get('sample/logins.md') ?? '';
+        $rows = array_values(array_filter(explode("\n", $file), fn (string $line): bool => str_starts_with($line, '| ') && ! str_starts_with($line, '| Role')));
+        $byRole = collect($rows)->keyBy(fn (string $row): string => trim(explode('|', $row)[1]));
 
         expect($run->status)->toBe(SampleRunStatus::Ok)
             ->and($run->logins_file)->toBe('storage/app/private/sample/logins.md')
             ->and($rows)->toHaveCount(14)
-            ->and($rows[0])->toContain('| PAT |')->toContain('+8801300000001')->toContain('pat@sample.dorodi.invalid')
-            ->and(implode("\n", $rows))->toContain((string) config('core.sample.login_pin'));
+            ->and($rows[0])->toBe('| PAT | patient | +8801300000001 | /app/sign-in | PIN |')
+            ->and($byRole['DOC'])->toContain('| doctor |')->toContain('/console/sign-in')
+            ->and($byRole['ADM'])->toContain('| staff (also ML) |')->toContain('/admin/sign-in')
+            ->and($byRole['PU'])->toContain('| partner |')->toContain('/admin/sign-in')
+            ->and($file)->toContain('PIN: SAMPLE_LOGIN_PIN in apps/server/.env')
+            ->and($file)->toContain('code: see /dev/messages')
+            ->and($file)->not->toContain((string) config('core.sample.login_pin'))
+            ->and($file)->not->toContain('@sample.dorodi.invalid');
     });
 
     it('holds the rest of the set: 20 doctors over 8 specialities, 50 more patients, catalogues, partners, 200 medicines, rule data', function (): void {
@@ -257,30 +274,39 @@ describe('sample:seed', function (): void {
 });
 
 describe('sample:reset', function (): void {
-    it('leaves reference data plus what R8 keeps: the published rule sets, their author (locked, no role) and the medicine they pin', function (): void {
+    it('leaves reference data plus what R8 keeps: the published rule sets, their author (locked, no role) and the medicine they pin; and the consent evidence of PAT, FAD and CG with their profiles (locked, no role)', function (): void {
         $reference = sampleDataCounts();
         sampleDataSeed();
         $adm = sampleDataUserOf('ADM');
+        $patients = array_map(fn (string $code): string => sampleDataUserOf($code)->id, ['PAT', 'FAD', 'CG']);
         $pinned = DB::table('medicine_rules')->whereNotNull('medicine_id')->pluck('medicine_id')->all();
+        $consents = DB::table('consent_records')->count();
+        expect($consents)->toBeGreaterThan(0);
 
         sampleDataReset();
 
         $kept = sampleDataCounts();
-        expect(DB::table('users')->where('is_sample', true)->pluck('id')->all())->toBe([$adm->id])
-            ->and(DB::table('users')->where('id', $adm->id)->value('status'))->toBe('locked')
-            ->and(DB::table('user_roles')->where('user_id', $adm->id)->whereNull('revoked_at')->count())->toBe(0)
+        $keptIds = [$adm->id, ...$patients];
+        sort($keptIds);
+        expect(DB::table('users')->where('is_sample', true)->orderBy('id')->pluck('id')->all())->toBe($keptIds)
+            ->and(DB::table('users')->whereIn('id', $keptIds)->where('status', '<>', 'locked')->count())->toBe(0)
+            ->and(DB::table('user_roles')->whereIn('user_id', $keptIds)->whereNull('revoked_at')->count())->toBe(0)
+            // consent_records is append-only evidence: kept, and so are the profiles it names.
+            ->and(DB::table('consent_records')->count())->toBe($consents)
+            ->and(DB::table('persons')->whereIn('user_id', $patients)->count())->toBe(3)
             ->and(DB::table('rule_sets')->where('status', 'active')->count())->toBe(5)
             ->and($pinned)->toHaveCount(1)
             ->and(DB::table('medicines')->pluck('id')->all())->toBe($pinned)
             ->and(DB::table('medicine_import_batches')->count())->toBe(1);
 
         // Every other table is back to its reference count.
-        $r8Tables = ['users', 'user_two_factor', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
+        $r8Tables = ['users', 'user_two_factor', 'persons', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
             'critical_value_rules', 'medicines', 'medicine_import_batches'];
         foreach (array_diff(SAMPLE_DATA_TABLES, $r8Tables) as $table) {
             expect($kept[$table])->toBe($reference[$table], "table {$table}");
         }
-        expect($kept['users'])->toBe($reference['users'] + 1);
+        expect($kept['users'])->toBe($reference['users'] + 4)
+            ->and($kept['persons'])->toBe($reference['persons'] + 3);
     });
 
     it('seeds again after a reset with no new rule set version, and the author signs in again', function (): void {
@@ -292,6 +318,49 @@ describe('sample:reset', function (): void {
 
         expect(sampleDataCounts())->toBe($before)
             ->and(sampleDataUserOf('ADM')->status)->toBe('active');
+    });
+});
+
+/** The web sign-in of a sample login through the real routes on its own surface; true when it ends signed in. */
+function sampleDataSignIn(string $code): bool
+{
+    auth()->guard('web')->logout();
+    app('auth')->forgetGuards();
+    test()->flushSession();
+    Cache::flush();
+    $kind = LoginsSample::LOGINS[$code];
+    $prefix = explode('/', LoginsSample::signInUrl($kind))[1];
+    $user = User::query()->where('email', LoginsSample::email($code))->sole();
+
+    $answer = FlowsFixtures::webSignIn($user, $prefix, (string) config('core.sample.login_pin'));
+    $location = (string) $answer->headers->get('Location');
+
+    return auth()->guard('web')->id() === $user->id && $answer->isRedirect()
+        && ! str_contains($location, 'sign-in') && ! str_contains($location, 'gates');
+}
+
+describe('sign-in of the sample logins (plan-WP-07 decision 41)', function (): void {
+    beforeEach(function (): void {
+        FlowsFixtures::boot();
+        sampleDataSeed();
+    });
+
+    it('signs each of the 14 logins in through the real flow on its surface (code from the log, then the PIN)', function (): void {
+        $failed = array_values(array_filter(SAMPLE_DATA_ROLES, fn (string $code): bool => ! sampleDataSignIn($code)));
+
+        expect($failed)->toBe([]);
+    });
+
+    it('resets after the logins signed in, seeds again, and they sign in again', function (): void {
+        foreach (SAMPLE_DATA_ROLES as $code) {
+            expect(sampleDataSignIn($code))->toBeTrue("first sign-in {$code}");
+        }
+
+        sampleDataReset();
+        sampleDataSeed();
+
+        $failed = array_values(array_filter(SAMPLE_DATA_ROLES, fn (string $code): bool => ! sampleDataSignIn($code)));
+        expect($failed)->toBe([]);
     });
 });
 
@@ -329,8 +398,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
     })->with([
         'PIN missing' => ['login_pin', null],
         'PIN not 6 digits' => ['login_pin', '12345'],
-        'password missing' => ['login_password', ''],
-        'password too short' => ['login_password', 'short'],
+        'PIN too easy to guess' => ['login_pin', '123456'],
+        'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
     it('registers the six parts in tag order in local and testing, and nothing in production', function (): void {

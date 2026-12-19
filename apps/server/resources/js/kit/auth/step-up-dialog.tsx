@@ -1,0 +1,239 @@
+// Step-up (plan-WP-07 decision 25, R6): a sensitive action (turn two-step off, change the phone,
+// new recovery codes, an authenticator, settings marked for it) needs a fresh second step. The
+// page sends the action as usual; when the server answers with the problem `step_up_required`,
+// this dialog asks for the PIN (or the authenticator code for a TOTP user, never the PIN), POSTs it
+// to the step-up URL from the props, and on success sends the ORIGINAL action again. The intent
+// lives only in memory: no URL carries it.
+import type {
+    Errors,
+    Page,
+    RequestPayload,
+    VisitOptions,
+} from '@inertiajs/core';
+import { router } from '@inertiajs/react';
+import { ShieldCheck } from 'lucide-react';
+import { useCallback, useState } from 'react';
+import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { useI18n } from '@/kit/i18n/i18n';
+import type { AuthProblem, SecondStepMethod } from '@/types/auth-pages';
+import {
+    PIN_LENGTH,
+    SecondStepField,
+    firstError,
+    problemOf,
+    problemText,
+} from './code-step';
+
+export type ActionMethod = 'post' | 'put' | 'delete';
+
+/** One request of a security page: where, how and what (never a secret in the URL). */
+export type PendingAction = {
+    method: ActionMethod;
+    url: string;
+    data?: Record<string, unknown>;
+};
+
+export type RunOptions = {
+    /** The server took the action (the next page came back without a step-up request). */
+    onSuccess?: (page: Page) => void;
+    /** Field errors came back. */
+    onError?: (errors: Errors) => void;
+    /** The action waits for the step-up dialog (the caller may close its own dialog). */
+    onDeferred?: () => void;
+    onFinish?: () => void;
+};
+
+/** Sends an action now (or again after a step-up). */
+export type RunAction = (action: PendingAction, options?: RunOptions) => void;
+
+/** Sends one action with Inertia: POST through `router.post`, PUT and DELETE through `visit`. */
+export function sendAction(action: PendingAction, options: VisitOptions = {}) {
+    const visit: VisitOptions = {
+        preserveScroll: true,
+        preserveState: true,
+        ...options,
+    };
+    const data = (action.data ?? {}) as RequestPayload;
+
+    if (action.method === 'post') {
+        router.post(action.url, data, visit);
+
+        return;
+    }
+
+    router.visit(action.url, { ...visit, method: action.method, data });
+}
+
+/** True when the page that came back asks for a fresh second step. */
+export function needsStepUp(page: Page): boolean {
+    return problemOf(page)?.code === 'step_up_required';
+}
+
+/** The step-up dialog: one field (PIN or authenticator code), Cancel and Confirm. */
+export function StepUpDialog({
+    open,
+    onOpenChange,
+    method,
+    stepUpUrl,
+    stepUpMinutes,
+    onConfirmed,
+}: {
+    open: boolean;
+    onOpenChange: (open: boolean) => void;
+    method: SecondStepMethod;
+    stepUpUrl: string;
+    stepUpMinutes: number;
+    /** Called after the server accepted the second step. */
+    onConfirmed: () => void;
+}) {
+    const { t } = useI18n();
+    const [value, setValue] = useState('');
+    const [error, setError] = useState<string>();
+    const [busy, setBusy] = useState(false);
+    const [wasOpen, setWasOpen] = useState(open);
+    const field = method === 'pin' ? 'pin' : 'code';
+
+    // A closed dialog forgets what was typed (adjusting state on a prop change, during render).
+    if (open !== wasOpen) {
+        setWasOpen(open);
+
+        if (!open) {
+            setValue('');
+            setError(undefined);
+        }
+    }
+
+    const confirm = (typed: string = value) => {
+        if (busy) {
+            return;
+        }
+
+        if (typed.length !== PIN_LENGTH) {
+            setError(
+                method === 'pin'
+                    ? t('auth_errors.pin_format')
+                    : t('auth.code_format'),
+            );
+
+            return;
+        }
+
+        setError(undefined);
+        router.post(stepUpUrl, { [field]: typed } as RequestPayload, {
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setBusy(true),
+            onFinish: () => setBusy(false),
+            onSuccess: (page: Page) => {
+                const problem: AuthProblem | null = problemOf(page);
+
+                if (problem) {
+                    setValue('');
+                    setError(problemText(t, problem));
+
+                    return;
+                }
+
+                onConfirmed();
+            },
+            onError: (errors: Errors) => {
+                setValue('');
+                setError(
+                    firstError(errors, [field, 'pin', 'code']) ??
+                        t('auth.problem.generic'),
+                );
+            },
+        });
+    };
+
+    return (
+        <ConfirmDialog
+            open={open}
+            onOpenChange={onOpenChange}
+            icon={ShieldCheck}
+            title={t('auth.confirm_it_is_you')}
+            description={
+                method === 'pin'
+                    ? t('auth.step_up.pin_body')
+                    : t('auth.step_up.totp_body')
+            }
+            confirmLabel={t('auth.confirm')}
+            onConfirm={() => confirm()}
+            busy={busy}
+        >
+            <SecondStepField
+                id="step-up-field"
+                method={method}
+                value={value}
+                onChange={(next) => {
+                    setValue(next);
+                    setError(undefined);
+                }}
+                onComplete={(next) => confirm(next)}
+                error={error}
+                hint={t('auth.step_up.hint', { m: stepUpMinutes })}
+            />
+        </ConfirmDialog>
+    );
+}
+
+/**
+ * `run(action)` sends an action; when the server asks for a step-up, the dialog opens and, once
+ * the second step is accepted, the same action (same data, same callbacks) is sent again.
+ * Render `dialog` once in the page.
+ */
+export function useStepUp({
+    stepUpUrl,
+    method,
+    stepUpMinutes,
+}: {
+    stepUpUrl: string;
+    method: SecondStepMethod;
+    stepUpMinutes: number;
+}) {
+    const [pending, setPending] = useState<{
+        action: PendingAction;
+        options: RunOptions;
+    } | null>(null);
+
+    const run: RunAction = useCallback((action, options = {}) => {
+        sendAction(action, {
+            onSuccess: (page: Page) => {
+                if (needsStepUp(page)) {
+                    setPending({ action, options });
+                    options.onDeferred?.();
+
+                    return;
+                }
+
+                options.onSuccess?.(page);
+            },
+            onError: (errors: Errors) => options.onError?.(errors),
+            onFinish: () => options.onFinish?.(),
+        });
+    }, []);
+
+    const dialog = (
+        <StepUpDialog
+            open={pending !== null}
+            onOpenChange={(open) => {
+                if (!open) {
+                    setPending(null);
+                }
+            }}
+            method={method}
+            stepUpUrl={stepUpUrl}
+            stepUpMinutes={stepUpMinutes}
+            onConfirmed={() => {
+                const waiting = pending;
+                setPending(null);
+
+                if (waiting) {
+                    run(waiting.action, waiting.options);
+                }
+            }}
+        />
+    );
+
+    return { run, dialog, open: pending !== null };
+}

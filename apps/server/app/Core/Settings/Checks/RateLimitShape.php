@@ -13,7 +13,8 @@ use Carbon\CarbonImmutable;
 /**
  * spec/08 2.10 `rate_limits.<limiter>` (spec/03 section 8.3): a value keeps the shape of its default, so the limiter
  * code can read it. A pair is [count, minutes]; an object names one pair (or one count, for ai_helper's hour and
- * day) per caller, with the default's keys exactly. Counts 1 to 10000 come from the definition; minutes are 1 to 1440.
+ * day) per caller, with the default's keys exactly, except `per_ip`, which may be left out (RateLimits then counts 60 per
+ * 60 minutes per IP; plan-WP-07 B-A5). Counts 1 to 10000 come from the definition; minutes are 1 to 1440.
  */
 final class RateLimitShape implements CrossSettingCheck
 {
@@ -23,6 +24,9 @@ final class RateLimitShape implements CrossSettingCheck
     ];
 
     private const int MAX_MINUTES = 1440;
+
+    /** The member a value may leave out (B-A5). */
+    private const string OPTIONAL = 'per_ip';
 
     public function keys(): array
     {
@@ -58,10 +62,14 @@ final class RateLimitShape implements CrossSettingCheck
             }
             $have = array_map(strval(...), array_keys($value));
             sort($have);
-            if ($want !== $have) {
+            $needed = in_array(self::OPTIONAL, $have, true) ? $want : array_values(array_diff($want, [self::OPTIONAL]));
+            if ($needed !== $have) {
                 return "{$at}must have exactly the keys ".implode(', ', $want);
             }
             foreach ($default as $name => $part) {
+                if (! array_key_exists($name, $value)) {
+                    continue; // the optional per_ip, left out
+                }
                 $problem = self::shapeProblem($value[$name], $part, (string) $name);
                 if ($problem !== null) {
                     return $problem;

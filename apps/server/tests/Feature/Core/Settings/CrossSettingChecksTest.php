@@ -33,6 +33,7 @@ use App\Modules\Education\Settings\LowDataBelowStandard;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\FactorsFixtures;
 
 /*
  * The save checks of spec/08 section 4 and the value-format rules of single rows (plan-WP-05 decision 18, R9, R11):
@@ -51,6 +52,8 @@ beforeEach(function (): void {
     $this->clock = TestClock::install('2027-01-15 06:00:00');
     $this->seed(SettingDefinitionSeeder::class);
     $this->actingAs(User::factory()->create());
+    // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
+    FactorsFixtures::allowSettings();
     $this->settings = app(SettingsService::class);
 });
 
@@ -330,6 +333,10 @@ it('keeps each rate limit in the shape of its default', function (string $key, m
     'per caller missing one' => ['rate_limits.otp_send', ['per_phone' => [5, 60]], 'must have exactly the keys per_device, per_ip, per_phone'],
     'per caller bad pair' => ['rate_limits.hw_lookup', ['per_user' => [20, 60], 'per_phone' => [3, 2000]], 'per_phone minutes must be at most 1440'],
     'counts' => ['rate_limits.ai_helper', ['hour' => 20, 'day' => 100], null],
+    'per account and per IP (B-A5)' => ['rate_limits.pin_verify', ['per_account' => [3, 30], 'per_ip' => [100, 60]], null],
+    'per IP may be left out, the code falls back to 60 per hour (B-A5)' => ['rate_limits.otp_verify', ['per_phone' => [5, 30]], null],
+    'per IP bad pair (B-A5)' => ['rate_limits.two_factor', ['per_account' => [5, 5], 'per_ip' => [60]], 'per_ip must be a pair [count, minutes]'],
+    'per IP alone (B-A5)' => ['rate_limits.second_step', ['per_ip' => [60, 60]], 'must have exactly the keys per_account, per_ip'],
     'count as pair' => ['rate_limits.ai_helper', ['hour' => [30, 60], 'day' => 200], 'hour must be a count'],
 ]);
 

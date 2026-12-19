@@ -21,5 +21,9 @@ final class DatabaseSeeder extends Seeder
         // Settings definitions, chart of accounts, notification templates, AI vendors.
         $this->call(CoreSeeder::class);
         $this->call(Admin\AreaSeeder::class);
+        // The permission catalogue and the seed grants of the 15 roles (plan-WP-07 decision 32, R21).
+        $this->call(Foundation\PermissionCatalogueSeeder::class);
+        // The two sign-up consent documents (plan-WP-07 decision 37).
+        $this->call(Accounts\ConsentDocumentSeeder::class);
     }
 }

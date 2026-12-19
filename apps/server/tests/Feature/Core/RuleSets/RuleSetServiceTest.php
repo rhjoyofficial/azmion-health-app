@@ -17,6 +17,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
+use Tests\Support\FactorsFixtures;
 
 beforeEach(function (): void {
     // A serializing store (CLAUDE.md trap), in a folder of its own.
@@ -29,6 +30,8 @@ beforeEach(function (): void {
     $this->author = User::factory()->create();
     $this->reviewer = User::factory()->create();
     $this->actingAs($this->author);
+    // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
+    FactorsFixtures::allowSettings();
     $this->ruleSets = app(RuleSetService::class);
 
     // Draft, submit and (as whoever is signed in) publish one version.

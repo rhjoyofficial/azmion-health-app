@@ -5,8 +5,6 @@ import { initializeTheme } from '@/hooks/use-appearance';
 import { currentBrandName } from '@/kit/theme/brand-theme';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import AppLayout from '@/layouts/app-layout';
-import AuthLayout from '@/layouts/auth-layout';
-import SettingsLayout from '@/layouts/settings/layout';
 import type { Locale } from '@/types/ui-kit';
 import { configureEcho } from '@laravel/echo-react';
 
@@ -16,11 +14,13 @@ configureEcho({
 
 type PageModule = { default: ComponentType };
 
-// R11: the dev gallery pages ship only in a build made with VITE_DEV_UI_KIT=true.
+// R11: the dev gallery pages ship only in a build made with VITE_DEV_UI_KIT=true. The message log
+// (AD-61, plan-WP-07 R22) ships in every build: its route exists only on a developer PC in sample mode.
 const pages = import.meta.glob<PageModule>([
     './pages/**/*.tsx',
     '!./pages/**/*.test.tsx',
-    '!./pages/dev/**',
+    '!./pages/dev/ui-kit.tsx',
+    '!./pages/dev/ui-kit/**',
 ]);
 const devPages =
     import.meta.env.VITE_DEV_UI_KIT === 'true'
@@ -50,14 +50,15 @@ void createInertiaApp({
         title ? `${title} - ${currentBrandName()}` : currentBrandName(),
     layout: (name) => {
         switch (true) {
+            // Sign-in and security pages (plan-WP-07) render their own WP-06 kit layout.
             case name === 'welcome' ||
                 name === 'error' ||
-                name.startsWith('dev/'):
+                name.startsWith('dev/') ||
+                name.startsWith('website/') ||
+                name.startsWith('patient/') ||
+                name.startsWith('console/') ||
+                name.startsWith('admin/'):
                 return KitRoot;
-            case name.startsWith('auth/'):
-                return [KitRoot, AuthLayout];
-            case name.startsWith('settings/'):
-                return [KitRoot, AppLayout, SettingsLayout];
             default:
                 return [KitRoot, AppLayout];
         }

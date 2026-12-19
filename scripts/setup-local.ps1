@@ -11,9 +11,30 @@ function New-Hex([int]$bytes) {
     -join ($b | ForEach-Object { $_.ToString('x2') })
 }
 
-# Six random digits (the sample login PIN, plan-WP-05 decision 24).
+# The PIN rules of apps/server/app/Modules/Foundation/Support/PinPolicy.php, kept in step with it: six digits, not one
+# digit repeated, not a run up or down, not on the common-PIN list.
+$CommonPins = @('123456','654321','111111','000000','123123','666666','121212','112233','789456','159753','888888',
+    '520520','147258','123321','222222','131313','777777','696969','456789','102030')
+function Test-PinAccepted([string]$pin) {
+    if ($pin -notmatch '^[0-9]{6}$') { return $false }
+    if ($pin -match '^(\d)\1{5}$') { return $false }
+    $up = $true; $down = $true
+    for ($i = 1; $i -lt 6; $i++) {
+        $step = [int][string]$pin[$i] - [int][string]$pin[$i - 1]
+        if ($step -ne 1) { $up = $false }
+        if ($step -ne -1) { $down = $false }
+    }
+    if ($up -or $down) { return $false }
+    return -not ($CommonPins -contains $pin)
+}
+
+# Six random digits the PIN rules accept (the sample login PIN, plan-WP-05 decision 24, plan-WP-07 R27): re-drawn
+# until accepted.
 function New-Pin {
-    [Security.Cryptography.RandomNumberGenerator]::GetInt32(0, 1000000).ToString('D6')
+    do {
+        $pin = [Security.Cryptography.RandomNumberGenerator]::GetInt32(0, 1000000).ToString('D6')
+    } until (Test-PinAccepted $pin)
+    $pin
 }
 
 function Read-EnvFile([string]$path) {
@@ -47,7 +68,7 @@ if (-not (Test-Path $serverExample)) {
     # Kept as is, except that a secret added by a later work package is appended when missing (never printed).
     $existing = Read-EnvFile $serverEnv
     $added = @()
-    $late = [ordered]@{ SAMPLE_LOGIN_PIN = (New-Pin); SAMPLE_LOGIN_PASSWORD = (New-Hex 12) }
+    $late = [ordered]@{ SAMPLE_LOGIN_PIN = (New-Pin); PIN_PEPPER_KEY = (New-Hex 32) }
     $lines = [Collections.Generic.List[string]](Get-Content $serverEnv)
     foreach ($name in $late.Keys) {
         if ($existing[$name]) { continue }
@@ -79,7 +100,7 @@ if (-not (Test-Path $serverExample)) {
         AUDIT_HMAC_KEY     = (New-Hex 32)
         BLIND_INDEX_KEY    = (New-Hex 32)
         SAMPLE_LOGIN_PIN   = (New-Pin)
-        SAMPLE_LOGIN_PASSWORD = (New-Hex 12)
+        PIN_PEPPER_KEY     = (New-Hex 32)
     }
     $lines = foreach ($line in Get-Content $serverExample) {
         if ($line -match '^([A-Z0-9_]+)=' -and $values.ContainsKey($Matches[1])) {

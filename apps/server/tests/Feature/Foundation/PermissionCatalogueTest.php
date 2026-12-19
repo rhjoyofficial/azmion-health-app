@@ -1,0 +1,309 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Modules\Foundation\Support\PermissionKeys;
+use Database\Seeders\Foundation\PermissionCatalogueSeeder;
+use Illuminate\Support\Facades\DB;
+
+/*
+ * The permission catalogue against the spec text itself (plan-WP-07 decision 32, R21).
+ *
+ * `tests/Schema/spec03-permissions.json` is written by `python scripts/spec-permissions.py` from spec/03 section 3
+ * (never edit it by hand; `--check` in scripts/check.ps1 and CI fails when it drifts). `database/data/permission-matrix.php`
+ * is the one source of the catalogue: PermissionCatalogueSeeder reads only that file (its header lists the row fields).
+ */
+
+const PERMS_ROLE_ORDER = ['PAT', 'FAD', 'DEP', 'CG', 'DOC', 'DUT', 'SUP', 'HW', 'PU', 'OPS', 'FIN', 'CE', 'ML', 'ADM', 'APR'];
+
+/** @return array{roles: list<string>, modules: array<string, array{title: string, notes: string|null, rows: list<array{action: string, letters: array<string, string>}>}>} */
+function permsYardstick(): array
+{
+    /** @var array{roles: list<string>, modules: array<string, array{title: string, notes: string|null, rows: list<array{action: string, letters: array<string, string>}>}>} */
+    return json_decode((string) file_get_contents(base_path('tests/Schema/spec03-permissions.json')), true, flags: JSON_THROW_ON_ERROR);
+}
+
+/** @return list<array<string, mixed>> */
+function permsMatrix(): array
+{
+    return PermissionCatalogueSeeder::matrix();
+}
+
+/** @return array<string, string> role code => letter of one matrix row */
+function permsLetters(array $row): array
+{
+    return array_combine(PERMS_ROLE_ORDER, explode(' ', (string) $row['letters']));
+}
+
+/** @return list<string> sorted "ROLE key" pairs the matrix grants */
+function permsSeedGrants(): array
+{
+    $pairs = [];
+    foreach (permsMatrix() as $row) {
+        foreach (permsLetters($row) as $role => $letter) {
+            if (in_array($letter[0], ['A', 'O', 'S', 'R'], true)) {
+                $pairs[] = "{$role} {$row['key']}";
+            }
+        }
+    }
+    sort($pairs);
+
+    return $pairs;
+}
+
+/** @return list<string> sorted "ROLE key" pairs in role_permissions */
+function permsDbGrants(): array
+{
+    return DB::table('role_permissions')
+        ->join('roles', 'roles.id', '=', 'role_permissions.role_id')
+        ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+        ->selectRaw("roles.code || ' ' || permissions.key AS pair")
+        ->pluck('pair')
+        ->sort() // PHP byte order, as permsSeedGrants() (the database collation orders '.' and '_' otherwise)
+        ->values()
+        ->all();
+}
+
+/** Every row of both tables, times included, so a second seed that touches anything shows. */
+function permsSnapshot(): array
+{
+    return [
+        DB::table('permissions')->orderBy('key')->get()->map(fn (object $r): array => (array) $r)->all(),
+        DB::table('role_permissions')->orderBy('role_id')->orderBy('permission_id')->get()->map(fn (object $r): array => (array) $r)->all(),
+    ];
+}
+
+describe('the matrix file against spec/03 section 3', function (): void {
+    it('reads all 16 module tables of spec/03 into the yardstick', function (): void {
+        $yardstick = permsYardstick();
+
+        expect($yardstick['roles'])->toBe(PERMS_ROLE_ORDER)
+            ->and(array_keys($yardstick['modules']))->toBe(array_map(fn (int $n): string => sprintf('M%02d', $n), range(1, 16)))
+            ->and(array_sum(array_map(fn (array $m): int => count($m['rows']), $yardstick['modules'])))->toBe(172);
+    });
+
+    it('holds every yardstick row exactly once, in its module, with the same letters', function (): void {
+        $problems = [];
+        $specRows = array_values(array_filter(permsMatrix(), fn (array $r): bool => $r['spec_action'] !== null));
+
+        foreach (permsYardstick()['modules'] as $module => $table) {
+            foreach ($table['rows'] as $row) {
+                $found = array_values(array_filter($specRows, fn (array $r): bool => $r['module'] === $module && $r['spec_action'] === $row['action']));
+                if (count($found) !== 1) {
+                    $problems[] = "{$module} [{$row['action']}]: found ".count($found).' times';
+
+                    continue;
+                }
+                if (permsLetters($found[0]) !== $row['letters']) {
+                    $problems[] = "{$module} [{$row['action']}]: letters differ";
+                }
+            }
+        }
+
+        expect($problems)->toBe([])
+            ->and(count($specRows))->toBe(172);
+    });
+
+    it('gives every row a unique dotted key, a module, 15 known letters, and a scope where O, S, R or * asks for one', function (): void {
+        $problems = [];
+        $keys = array_column(permsMatrix(), 'key');
+
+        foreach (permsMatrix() as $row) {
+            $key = (string) $row['key'];
+            if (preg_match('/^[a-z_]+\.[a-z_]+(\.[a-z_]+)?$/', $key) !== 1) {
+                $problems[] = "{$key}: key is not module.object.verb";
+            }
+            if (preg_match('/^M(0[1-9]|1[0-6])$/', (string) $row['module']) !== 1) {
+                $problems[] = "{$key}: module {$row['module']}";
+            }
+            $letters = explode(' ', (string) $row['letters']);
+            if (count($letters) !== 15 || array_filter($letters, fn (string $l): bool => preg_match('/^[AOSRN-]\*?$/', $l) !== 1) !== []) {
+                $problems[] = "{$key}: letters [{$row['letters']}]";
+
+                continue;
+            }
+            if (permsLetters($row)['DEP'] !== '-') {
+                $problems[] = "{$key}: the dependant has no login";
+            }
+            if (! is_bool($row['touches_health_data'])) {
+                $problems[] = "{$key}: touches_health_data is not a bool";
+            }
+            $asksScope = array_filter($letters, fn (string $l): bool => in_array($l[0], ['O', 'S', 'R'], true) || str_ends_with($l, '*')) !== [];
+            $grants = array_filter($letters, fn (string $l): bool => in_array($l[0], ['A', 'O', 'S', 'R'], true)) !== [];
+            if ($asksScope && $grants && ! (is_string($row['scope']) && $row['scope'] !== '')) {
+                $problems[] = "{$key}: grants with O, S, R or * but states no scope";
+            }
+        }
+
+        expect($problems)->toBe([])
+            ->and($keys)->toBe(array_values(array_unique($keys)));
+    });
+
+    it('lists each extra key (not a spec row) with a description and the decision that adds it', function (): void {
+        $extras = array_values(array_filter(permsMatrix(), fn (array $r): bool => $r['spec_action'] === null));
+
+        expect(array_column($extras, 'key'))->toEqualCanonicalizing([
+            'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
+            'foundation.users.unlock', 'foundation.second_step.reset', 'accounts.security.manage_own',
+        ]);
+        foreach ($extras as $row) {
+            expect($row['description'] ?? '')->not->toBe('')
+                ->and($row['reason'] ?? '')->not->toBe('');
+        }
+    });
+
+    it('grants the four settings edit keys as spec/03 M11 says (plan-WP-05 decision 17)', function (): void {
+        $byKey = array_column(permsMatrix(), null, 'key');
+        $holders = fn (string $key): array => array_keys(array_filter(permsLetters($byKey[$key]), fn (string $l): bool => in_array($l[0], ['A', 'O', 'S', 'R'], true)));
+
+        expect($holders('settings.edit'))->toBe(['ADM'])
+            ->and($holders('settings.edit_clinical'))->toBe(['ML', 'ADM'])
+            ->and($holders('settings.edit_medical_lead'))->toBe(['ML'])
+            ->and($holders('settings.edit_content'))->toBe(['CE', 'ADM']);
+    });
+
+    it('holds every PermissionKeys constant and every settings edit permission', function (): void {
+        $keys = array_column(permsMatrix(), 'key');
+        /** @var list<array{who: string}> $settings */
+        $settings = require database_path('data/settings-catalogue.php');
+
+        expect(array_values(array_diff(PermissionKeys::all(), $keys)))->toBe([])
+            ->and(array_values(array_diff(array_unique(array_column($settings, 'who')), $keys)))->toBe([]);
+    });
+
+    it('never grants a content editor a permission that touches health data (spec/02, RL-10)', function (): void {
+        $problems = array_values(array_filter(
+            permsMatrix(),
+            fn (array $r): bool => $r['touches_health_data'] && in_array(permsLetters($r)['CE'][0], ['A', 'O', 'S', 'R'], true),
+        ));
+
+        expect(array_column($problems, 'key'))->toBe([]);
+    });
+});
+
+describe('every key the code asks for is in the catalogue', function (): void {
+    it('finds no can:, Gate::allows, ->can( or PermissionKeys:: key outside the catalogue', function (): void {
+        $catalogue = array_column(permsMatrix(), 'key');
+        $constants = (new ReflectionClass(PermissionKeys::class))->getConstants();
+        $asked = [];
+
+        $files = [];
+        foreach ([app_path(), base_path('routes')] as $dir) {
+            $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator($dir, FilesystemIterator::SKIP_DOTS));
+            foreach ($iterator as $file) {
+                if ($file instanceof SplFileInfo && $file->getExtension() === 'php') {
+                    $files[] = $file->getPathname();
+                }
+            }
+        }
+
+        foreach ($files as $path) {
+            $source = (string) file_get_contents($path);
+            // 'can:key' and "can:key" in route middleware (a policy ability with a model argument has no dot).
+            preg_match_all('/[\'"]can:([a-z_.]+)/', $source, $m1);
+            // Gate::allows / denies / check / authorize / inspect ('key'), ->can('key'), ->cannot('key'), ->cant('key').
+            preg_match_all('/(?:Gate::(?:allows|denies|check|authorize|inspect|any|none)|->(?:can|cannot|cant|authorize))\(\s*[\'"]([a-z_.]+)[\'"]/', $source, $m2);
+            // PermissionKeys::CONSTANT anywhere in the code.
+            preg_match_all('/PermissionKeys::([A-Z_]+)\b/', $source, $m3);
+
+            foreach ([...$m1[1], ...$m2[1]] as $ability) {
+                if (str_contains($ability, '.')) {
+                    $asked[$ability] = $path;
+                }
+            }
+            foreach ($m3[1] as $constant) {
+                if (isset($constants[$constant]) && is_string($constants[$constant])) {
+                    $asked[$constants[$constant]] = $path;
+                }
+            }
+        }
+
+        $missing = array_diff_key($asked, array_flip($catalogue));
+
+        expect($asked)->not->toBe([])
+            ->and($missing)->toBe([]);
+    });
+});
+
+describe('PermissionCatalogueSeeder', function (): void {
+    beforeEach(function (): void {
+        $this->seed(PermissionCatalogueSeeder::class);
+    });
+
+    it('writes every matrix key with its module, description and health flag', function (): void {
+        $rows = DB::table('permissions')->orderBy('key')->get()->keyBy('key');
+
+        expect($rows->keys()->all())->toEqualCanonicalizing(array_column(permsMatrix(), 'key'));
+        foreach (permsMatrix() as $row) {
+            $db = $rows[$row['key']];
+            expect($db->module)->toBe($row['module'])
+                ->and($db->description)->toBe($row['spec_action'] ?? $row['description'])
+                ->and($db->touches_health_data)->toBe($row['touches_health_data']);
+        }
+    });
+
+    it('grants exactly the A, O, S and R letters to the system roles', function (): void {
+        expect(permsDbGrants())->toBe(permsSeedGrants());
+    });
+
+    it('never gives a content editor a health data permission in the database', function (): void {
+        $count = DB::table('role_permissions')
+            ->join('roles', 'roles.id', '=', 'role_permissions.role_id')
+            ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+            ->where('roles.code', 'CE')
+            ->where('permissions.touches_health_data', true)
+            ->count();
+
+        expect($count)->toBe(0)
+            ->and(DB::table('role_permissions')->join('roles', 'roles.id', '=', 'role_permissions.role_id')->where('roles.code', 'CE')->count())->toBeGreaterThan(0);
+    });
+
+    it('changes nothing when run a second time', function (): void {
+        $before = permsSnapshot();
+
+        $this->seed(PermissionCatalogueSeeder::class);
+
+        expect(permsSnapshot())->toBe($before);
+    });
+
+    it('never undoes an admin change to an existing grant (R21)', function (): void {
+        $adm = DB::table('roles')->where('code', 'ADM')->value('id');
+        $ops = DB::table('roles')->where('code', 'OPS')->value('id');
+        $audit = DB::table('permissions')->where('key', 'foundation.audit.read')->value('id');
+        $areas = DB::table('permissions')->where('key', 'admin.areas.manage')->value('id');
+        $roster = DB::table('permissions')->where('key', 'doctors.roster.manage')->value('id');
+
+        // The admin takes the audit log from ADM and the area screen from OPS ...
+        DB::table('role_permissions')->where(['role_id' => $adm, 'permission_id' => $audit])->delete();
+        DB::table('role_permissions')->where(['role_id' => $ops, 'permission_id' => $areas])->delete();
+        // ... and gives FIN the duty roster, a grant the seed never makes (spec/03 M03: FIN N).
+        $fin = DB::table('roles')->where('code', 'FIN')->value('id');
+        DB::table('role_permissions')->insert(['role_id' => $fin, 'permission_id' => $roster]);
+
+        $this->seed(PermissionCatalogueSeeder::class);
+
+        expect(DB::table('role_permissions')->where(['role_id' => $adm, 'permission_id' => $audit])->exists())->toBeFalse()
+            ->and(DB::table('role_permissions')->where(['role_id' => $ops, 'permission_id' => $areas])->exists())->toBeFalse()
+            ->and(DB::table('role_permissions')->where(['role_id' => $fin, 'permission_id' => $roster])->exists())->toBeTrue();
+    });
+
+    it('gives a permission row it creates its seed grants in the same run (R21)', function (): void {
+        $id = DB::table('permissions')->where('key', 'foundation.audit.read')->value('id');
+        DB::table('role_permissions')->where('permission_id', $id)->delete();
+        DB::table('permissions')->where('id', $id)->delete();
+
+        $this->seed(PermissionCatalogueSeeder::class);
+
+        expect(permsDbGrants())->toBe(permsSeedGrants());
+    });
+
+    it('is part of the reference data that db:seed writes', function (): void {
+        DB::table('role_permissions')->delete();
+        DB::table('permissions')->delete();
+
+        $this->seed();
+
+        expect(DB::table('permissions')->count())->toBe(count(permsMatrix()))
+            ->and(permsDbGrants())->toBe(permsSeedGrants());
+    });
+});

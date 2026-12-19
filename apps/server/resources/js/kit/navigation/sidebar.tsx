@@ -30,7 +30,6 @@ import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
-import { logout } from '@/routes';
 import type { SharedAuth, SidebarState } from '@/types/ui-kit';
 import { BrandLogo, PersonInitials } from './brand-logo';
 import { activePath, visibleNodes } from './nav-tree';
@@ -463,20 +462,20 @@ export function NavSidebar({
 /**
  * The person at the bottom of the sidebar: initials, name, role and the sign-out icon button
  * (Figma Sidebar 163:3225). The rail shows only the initials. Sign out posts to the logout route
- * (Wayfinder `logout()`) unless the page passes `onSignOut` (the gallery passes one that does
+ * (`/sign-out`, plan-WP-07) unless the page passes `onSignOut` (the gallery passes one that does
  * nothing).
  */
 export function SidebarUser({
     name,
     roleName,
     initials,
-    signOutHref = logout.url(),
+    signOutHref = '/sign-out',
     onSignOut,
 }: {
     name: string;
     roleName: string;
     initials?: string;
-    /** POST target of sign out; default the logout route. */
+    /** POST target of sign out; default `/sign-out`. */
     signOutHref?: string;
     /** Replaces the POST (gallery demos). */
     onSignOut?: () => void;

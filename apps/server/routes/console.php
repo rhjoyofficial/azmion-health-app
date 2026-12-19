@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Core\Audit\SealAuditDay;
 use App\Core\Http\Models\IdempotencyKey;
+use App\Modules\Foundation\Jobs\PruneAuthRecords;
+use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -22,3 +24,7 @@ Schedule::command('core:partitions')->monthlyOn(1, '01:00')->timezone('Asia/Dhak
 
 // Idempotency (spec/05 1.6): forget keys past api.idempotency_hours.
 Schedule::command('model:prune', ['--model' => [IdempotencyKey::class]])->hourly()->withoutOverlapping();
+
+// Sign-in (plan-WP-07): prune spent codes, tickets and old auth events; re-apply the two-step role list (R11).
+Schedule::job(new PruneAuthRecords)->dailyAt('03:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new TwoStepRoleGuardJob)->dailyAt('03:15')->timezone('Asia/Dhaka')->withoutOverlapping();

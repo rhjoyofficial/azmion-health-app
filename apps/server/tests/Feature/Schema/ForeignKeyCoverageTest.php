@@ -17,6 +17,7 @@ const FK_COVERAGE_EXCEPTIONS = [
     'audit_logs.acting_for_person_id' => 'partitioned log',
     'audit_logs.subject_id' => 'polymorphic',
     'audit_logs.device_session_id' => 'partitioned log; device sessions are pruned',
+    'auth_events.device_session_id' => 'append-only (a SET NULL is an UPDATE); device sessions are pruned (plan-WP-07)',
     'audit_logs.request_id' => 'a request id, no table',
     'notifications.user_id' => 'partitioned',
     'notifications.person_id' => 'partitioned',

@@ -32,9 +32,13 @@
         <env name="HEALTH_TOKEN" value=""/>
         <env name="AUDIT_HMAC_KEY" value="test-only-audit-hmac-key-not-a-secret"/>
         <env name="BLIND_INDEX_KEY" value="test-only-blind-index-key-not-a-secret"/>
-        <!-- Sample logins (plan-WP-05 decision 24): throwaway test values, not secrets. -->
+        <!-- PIN hashing (plan-WP-07 decision 11): a throwaway pepper and a low argon2id cost, test values only. -->
+        <env name="PIN_PEPPER_KEY" value="test-only-pin-pepper-key-not-a-secret-000"/>
+        <env name="ARGON_MEMORY" value="1024"/>
+        <env name="ARGON_TIME" value="1"/>
+        <env name="ARGON_THREADS" value="1"/>
+        <!-- Sample login PIN (plan-WP-05 decision 24, plan-WP-07 R27): a throwaway test value the PIN rules accept. -->
         <env name="SAMPLE_LOGIN_PIN" value="246810"/>
-        <env name="SAMPLE_LOGIN_PASSWORD" value="test-only-sample-password"/>
         <env name="HEALTH_LIMITER_STORE" value="array"/>
         <!-- FileStore tests write to the test buckets only (scripts/setup-local.ps1 creates them). -->
         <env name="FILES_BUCKET_VAULT" value="dorodi-test-vault"/>

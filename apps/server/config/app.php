@@ -51,6 +51,12 @@ return [
     'dev_ui_kit' => (bool) env('DEV_UI_KIT', false),
 
     /*
+    | The dev-only message log /dev/messages (plan-WP-07 decision 8, R22): served only when APP_ENV is local, sample
+    | mode is on, APP_DEBUG is on AND this flag is on. Independent of DEV_UI_KIT; .env.example turns it on for local.
+    */
+    'dev_messages' => (bool) env('DEV_MESSAGES', false),
+
+    /*
     |--------------------------------------------------------------------------
     | Application URL
     |--------------------------------------------------------------------------
@@ -62,6 +68,25 @@ return [
     */
 
     'url' => env('APP_URL', 'http://localhost'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Trusted hosts (plan-WP-07 B-N2H)
+    |--------------------------------------------------------------------------
+    |
+    | Outside a developer PC and the tests the server answers only for the
+    | host of APP_URL and the hosts listed here (TRUSTED_HOSTS, comma
+    | separated, exact names, for example a second public name or the name a
+    | health probe uses). Any other Host header is refused. See
+    | App\Core\Http\TrustedHosts and bootstrap/app.php. Production values
+    | come with the infra part of WP-25.
+    |
+    */
+
+    'trusted_hosts' => array_values(array_filter(
+        array_map(trim(...), explode(',', (string) env('TRUSTED_HOSTS', ''))),
+        static fn (string $host): bool => $host !== '',
+    )),
 
     /*
     |--------------------------------------------------------------------------

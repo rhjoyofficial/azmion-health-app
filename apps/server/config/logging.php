@@ -1,5 +1,6 @@
 <?php
 
+use App\Core\Logging\AllowlistTap;
 use Monolog\Handler\NullHandler;
 use Monolog\Handler\StreamHandler;
 use Monolog\Handler\SyslogUdpHandler;
@@ -50,15 +51,19 @@ return [
     |
     */
 
+    // Every channel below taps App\Core\Logging\AllowlistTap (plan-WP-07 decision 40, spec/03 8.6): a new channel
+    // must name it too (LogScanTest fails otherwise).
     'channels' => [
 
         'stack' => [
+            'tap' => [AllowlistTap::class],
             'driver' => 'stack',
             'channels' => explode(',', (string) env('LOG_STACK', 'single')),
             'ignore_exceptions' => false,
         ],
 
         'single' => [
+            'tap' => [AllowlistTap::class],
             'driver' => 'single',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
@@ -66,6 +71,7 @@ return [
         ],
 
         'daily' => [
+            'tap' => [AllowlistTap::class],
             'driver' => 'daily',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
@@ -74,6 +80,7 @@ return [
         ],
 
         'monthly' => [
+            'tap' => [AllowlistTap::class],
             'driver' => 'monthly',
             'path' => storage_path('logs/laravel.log'),
             'level' => env('LOG_LEVEL', 'debug'),
@@ -82,6 +89,7 @@ return [
         ],
 
         'slack' => [
+            'tap' => [AllowlistTap::class],
             'driver' => 'slack',
             'url' => env('LOG_SLACK_WEBHOOK_URL'),
             'username' => env('LOG_SLACK_USERNAME', env('APP_NAME', 'Laravel')),
@@ -91,6 +99,7 @@ return [
         ],
 
         'papertrail' => [
+            'tap' => [AllowlistTap::class],
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),
             'handler' => env('LOG_PAPERTRAIL_HANDLER', SyslogUdpHandler::class),
@@ -103,6 +112,7 @@ return [
         ],
 
         'stderr' => [
+            'tap' => [AllowlistTap::class],
             'driver' => 'monolog',
             'level' => env('LOG_LEVEL', 'debug'),
             'handler' => StreamHandler::class,
@@ -114,6 +124,7 @@ return [
         ],
 
         'syslog' => [
+            'tap' => [AllowlistTap::class],
             'driver' => 'syslog',
             'level' => env('LOG_LEVEL', 'debug'),
             'facility' => env('LOG_SYSLOG_FACILITY', LOG_USER),
@@ -121,17 +132,21 @@ return [
         ],
 
         'errorlog' => [
+            'tap' => [AllowlistTap::class],
             'driver' => 'errorlog',
             'level' => env('LOG_LEVEL', 'debug'),
             'replace_placeholders' => true,
         ],
 
         'null' => [
+            'tap' => [AllowlistTap::class],
             'driver' => 'monolog',
             'handler' => NullHandler::class,
         ],
 
+        // Laravel builds the emergency logger without taps (only when a configured channel cannot be built).
         'emergency' => [
+            'tap' => [AllowlistTap::class],
             'path' => storage_path('logs/laravel.log'),
         ],
 

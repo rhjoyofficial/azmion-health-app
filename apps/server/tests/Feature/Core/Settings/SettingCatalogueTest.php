@@ -39,12 +39,22 @@ use Illuminate\Support\Facades\DB;
 /** Catalogue rows that are not spec/08 rows, each with the decision that adds it. */
 const CATALOGUE_DEPARTURES = [
     'lang.number_grouping' => "Joy's decision J1 (plan-WP-03), carried as a spec change",
+    'auth.ticket_minutes' => 'plan-WP-07 R13 owner decision, by CR: life of a sign-up, number change or gate-step ticket',
+    'auth.ticket_max_minutes' => 'plan-WP-07 R13 owner decision, by CR: the cap those renewals reach',
+    'retention.auth_events.days' => 'plan-WP-07 R26 owner decision, by CR: retention of auth_events and auth_tickets',
 ];
 
 /** Defaults that differ from spec/08 on purpose (plan-WP-05 decision 17, R5, R6). */
 const CATALOGUE_DEFAULT_CHANGES = [
     'brand.name_bn' => 'দরদী',     // CR-16 (13 Dec) sets the Bangla name; spec/08 still says empty
     'brand.logo_file' => null,       // null = the bundled mark in public/brand (R6)
+    // plan-WP-07 O2: 60 code sends per IP per hour (mobile carrier NAT); spec/08's example says 10.
+    'rate_limits.otp_send' => ['per_device' => [10, 60], 'per_ip' => [60, 60], 'per_phone' => [5, 60]],
+    // plan-WP-07 B-A5: the sign-in checks also count per IP, with their own number (carrier NAT, as O2).
+    'rate_limits.otp_verify' => ['per_phone' => [5, 30], 'per_ip' => [60, 60]],
+    'rate_limits.pin_verify' => ['per_account' => [5, 30], 'per_ip' => [60, 60]],
+    'rate_limits.second_step' => ['per_account' => [5, 30], 'per_ip' => [60, 60]],
+    'rate_limits.two_factor' => ['per_account' => [5, 5], 'per_ip' => [60, 60]],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */
@@ -74,7 +84,7 @@ const CATALOGUE_ALLOWED_LISTS = [
  *   sets what a role may do, or for how long, in another person's record or on another person's behalf;
  * - brand: the brand settings (spec/03 M11, CR-12; R10); spec: marked "(step-up)" by spec/08 and none of the above.
  * Every catalogue row states its class (step_up_class); the test derives the class again from these lists and the
- * two must agree for all 210 rows. The sweep test keeps the lists honest: a row with class none that sits in a money
+ * two must agree for all 213 rows. The sweep test keeps the lists honest: a row with class none that sits in a money
  * section, is bp or money_taka, has scope R, or whose key or description speaks of money or roles fails the build
  * unless it is named in CATALOGUE_NOT_MONEY_OR_ROLE with its reason.
  */
@@ -231,7 +241,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 210 definitions with unique keys and every field', function (): void {
+it('holds 213 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -250,8 +260,8 @@ it('holds 210 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(210)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(210)
+    expect($rows)->toHaveCount(213)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(213)
         ->and($problems)->toBe([]);
 });
 
@@ -374,9 +384,9 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(210)
+        ->and(count(catalogueRows()))->toBe(213)
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 148, 'role' => 14, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 151, 'role' => 14, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -421,6 +431,45 @@ it('keeps the departure rows as decided (J1)', function (): void {
         ->and($row['who'])->toBe('settings.edit')
         ->and($row['effect'])->toBe('now');
 });
+
+it('keeps the WP-07 departure rows as decided (R13, R26)', function (): void {
+    $rows = catalogueRows();
+    $want = [
+        'auth.ticket_minutes' => [30, 10, 120],
+        'auth.ticket_max_minutes' => [60, 15, 240],
+        'retention.auth_events.days' => [90, 30, 3650],
+    ];
+
+    foreach ($want as $key => [$default, $min, $max]) {
+        expect($rows[$key])->toMatchArray([
+            'spec_row' => null, 'type' => 'int', 'default' => $default, 'min' => $min, 'max' => $max,
+            'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+            'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        ]);
+    }
+});
+
+it('sends codes 60 times per IP per hour by default, a named change from spec/08 (plan-WP-07 O2)', function (): void {
+    $spec = catalogueSpecRows()['rate_limits.<limiter>']['limiters']['otp_send'];
+    $row = catalogueRows()['rate_limits.otp_send'];
+
+    expect($spec['per_ip'])->toBe([10, 60])
+        ->and($row['default']['per_ip'])->toBe([60, 60])
+        ->and($row['default']['per_phone'])->toBe($spec['per_phone'])
+        ->and($row['default']['per_device'])->toBe($spec['per_device']);
+});
+
+it('counts the sign-in checks per IP at 60 per hour by default, the spec pair kept per phone or account (plan-WP-07 B-A5)', function (string $limiter, string $main): void {
+    $spec = catalogueSpecRows()['rate_limits.<limiter>']['limiters'][$limiter];
+    $row = catalogueRows()["rate_limits.{$limiter}"];
+
+    expect($row['default'])->toBe([$main => $spec, 'per_ip' => [60, 60]]);
+})->with([
+    ['otp_verify', 'per_phone'],
+    ['pin_verify', 'per_account'],
+    ['second_step', 'per_account'],
+    ['two_factor', 'per_account'],
+]);
 
 it('has the spec defaults, ranges and allowed lists, apart from the named default changes', function (): void {
     $problems = [];
@@ -518,7 +567,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 210 catalogue rows, step-up included', function (): void {
+it('seeds exactly the 213 catalogue rows, step-up included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -565,7 +614,7 @@ it('seeds exactly the 210 catalogue rows, step-up included', function (): void {
         }
     }
 
-    expect($stored)->toHaveCount(210)
+    expect($stored)->toHaveCount(213)
         ->and($problems)->toBe([]);
 });
 

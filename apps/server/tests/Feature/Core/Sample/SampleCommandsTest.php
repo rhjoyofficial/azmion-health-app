@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\Feature\Core\Sample\Support\ProbeSampleData;
+use Tests\Support\FactorsFixtures;
 
 const SAMPLE_RESET_QUESTION = 'This removes every sample row. Type RESET to continue';
 
@@ -44,6 +45,8 @@ function registerProbes(bool $secondFails = false): void
 function turnSampleModeOffForCommands(): void
 {
     test()->actingAs(User::factory()->create());
+    // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
+    FactorsFixtures::allowSettings();
     app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 }
 
@@ -79,7 +82,7 @@ it('runs in testing with sample mode on and records the run, even when no part i
     $run = SampleDataRun::query()->sole();
     expect($run->action)->toBe(SampleAction::Seed)
         ->and($run->status)->toBe(SampleRunStatus::Ok)
-        ->and($run->seed_version)->toBe('wp05-1')
+        ->and($run->seed_version)->toBe('wp07-1')
         ->and($run->started_at->toIso8601ZuluString())->toBe('2027-01-15T06:00:00Z')
         ->and($run->finished_at?->toIso8601ZuluString())->toBe('2027-01-15T06:00:00Z')
         ->and($run->counts)->toBe([])

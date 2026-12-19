@@ -10,9 +10,12 @@ use App\Core\Sample\SampleTally;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\Accounts\Actions\ConsentStatus;
+use App\Modules\Foundation\Support\PinHasher;
+use App\Modules\Foundation\Support\PinPolicy;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use RuntimeException;
 
@@ -22,15 +25,17 @@ use RuntimeException;
  * (spec/03 section 2).
  *
  * - Every login: is_sample, a phone in the fixed block +88013000000NN (NN = 01 to 14) through the blind index, an
- *   RFC 2606 e-mail <code>@sample.dorodi.invalid, the PIN and the starter-kit password from the environment
- *   (decision 24; stored only as hashes), two-step method `pin` on, one active role row (ADM also holds ML, CR-02).
+ *   RFC 2606 e-mail <code>@sample.dorodi.invalid, the PIN from the environment (decision 24) hashed by the real
+ *   PinHasher (plan-WP-07 decision 41), two-step method `pin` on, one active role row (ADM also holds ML, CR-02).
+ *   No password: nobody signs in with one (plan-WP-07 decision 3).
  *   Nothing is ever sent to these phones (sample mode shows codes on the log screen only, K6; R15 carries the rule
  *   "no SMS, push or e-mail to an is_sample user" to WP-07 and WP-15).
  * - PAT holds the family "Sample family" (FAD adult, DEP a child of 6 with no login); CG is PAT's active caregiver;
  *   DOC, DUT and SUP are approved bookable doctors; DUT and SUP are on an instant GP shift covering the seed day
  *   (Dhaka); PU manages the sample lab.
- * - The logins file storage/app/private/sample/logins.md (git-ignored) lists role, phone, e-mail and the secrets; the
- *   run records its path only.
+ * - The logins file storage/app/private/sample/logins.md (git-ignored) lists role, kind, the full sample phone, the
+ *   page to sign in at and where the PIN and the code are; never the PIN itself (plan-WP-07 R27). The run records
+ *   its path only.
  * - Reset (R8): a login that authored a published rule set (the sample ADM) cannot be deleted; it is kept, locked and
  *   without roles, and the next seed opens it again.
  */
@@ -71,13 +76,13 @@ final class LoginsSample extends SamplePart
 
     protected function write(SampleTally $tally): void
     {
-        [$pin, $password] = $this->secrets();
+        $pin = $this->pin();
         $now = $this->clock->now();
         $today = DhakaTime::date($now);
 
         $users = [];
         foreach (self::LOGINS as $code => $kind) {
-            $users[$code] = $this->login($tally, $code, $kind, $pin, $password);
+            $users[$code] = $this->login($tally, $code, $kind, $pin);
         }
         $this->grant($tally, $users['ADM'], 'ML');
 
@@ -90,6 +95,11 @@ final class LoginsSample extends SamplePart
                 'display_name' => "Sample {$code}", 'birth_date' => $born, 'sex' => $sex, 'upazila_id' => $upazila,
                 'preferred_language' => 'bn', 'blood_group' => $blood, 'completeness_pct' => 80, 'created_by' => $users[$code], 'is_sample' => true,
             ]);
+        }
+        // plan-WP-07 decision 41: the patient logins have signed up, so the consent gate lets them in (both sign-up
+        // ticks on the current documents). consent_records is append-only evidence: a reset keeps it (remove()).
+        foreach (['PAT', 'FAD', 'CG'] as $code) {
+            $this->signUpConsent($tally, $users[$code], $persons[$code], $now);
         }
         $dependant = $this->ensure($tally, 'persons', ['display_name' => self::DEPENDANT, 'user_id' => null, 'is_sample' => true], [
             // Six at the seed date (Dhaka): born six years and one month earlier.
@@ -132,7 +142,7 @@ final class LoginsSample extends SamplePart
         $this->grant($tally, $users['PU'], 'PU', $lab);
         $this->ensure($tally, 'partner_users', ['partner_id' => $lab, 'user_id' => $users['PU'], 'revoked_at' => null], ['role' => 'manager']);
 
-        $this->writeLoginsFile($tally, $pin, $password);
+        $this->writeLoginsFile($tally);
     }
 
     protected function remove(SampleTally $tally): void
@@ -142,17 +152,23 @@ final class LoginsSample extends SamplePart
         $kept = DB::table('rule_sets')->get(['created_by', 'reviewed_by', 'published_by'])
             ->flatMap(fn (object $set): array => [$set->created_by, $set->reviewed_by, $set->published_by])
             ->filter()->unique()->intersect($users)->values()->all();
+        $persons = DB::table('persons')->whereIn('user_id', $users)->pluck('id')
+            ->merge(DB::table('persons')->where('display_name', self::DEPENDANT)->where('is_sample', true)->whereNull('user_id')->pluck('id'))->all();
+        // plan-WP-07 decision 41: consent_records is append-only evidence, so a profile it names is kept with its login
+        // and the login that gave it (locked, no role), like the R8 author; the next seed opens them again.
+        $consented = DB::table('consent_records')->whereIn('person_id', $persons)->distinct()->pluck('person_id')->all();
+        $kept = collect($kept)
+            ->merge(DB::table('persons')->whereIn('id', $consented)->whereNotNull('user_id')->pluck('user_id'))
+            ->merge(DB::table('consent_records')->whereIn('person_id', $persons)->pluck('given_by_user_id'))
+            ->unique()->intersect($users)->values()->all();
         $removed = array_values(array_diff($users, $kept));
 
         $this->removeDoctors($tally, $users);
-
-        $persons = DB::table('persons')->whereIn('user_id', $users)->pluck('id')
-            ->merge(DB::table('persons')->where('display_name', self::DEPENDANT)->where('is_sample', true)->whereNull('user_id')->pluck('id'))->all();
         $groups = DB::table('family_groups')->whereIn('holder_user_id', $users)->pluck('id')->all();
         $this->delete($tally, 'caregiver_links', fn (Builder $q) => $q->whereIn('person_id', $persons)->orWhereIn('caregiver_user_id', $users));
         $this->delete($tally, 'family_members', fn (Builder $q) => $q->whereIn('family_group_id', $groups));
         $this->delete($tally, 'family_groups', fn (Builder $q) => $q->whereIn('id', $groups));
-        $this->delete($tally, 'persons', fn (Builder $q) => $q->whereIn('id', $persons));
+        $this->delete($tally, 'persons', fn (Builder $q) => $q->whereIn('id', array_diff($persons, $consented)));
 
         // A partner user is revoked before it may be deleted (its mirror role is revoked with it, R17).
         DB::table('partner_users')->whereIn('user_id', $users)->whereNull('revoked_at')
@@ -160,39 +176,56 @@ final class LoginsSample extends SamplePart
         $this->delete($tally, 'partner_users', fn (Builder $q) => $q->whereIn('user_id', $users));
         $this->delete($tally, 'user_roles', fn (Builder $q) => $q->whereIn('user_id', $users));
         $this->delete($tally, 'user_two_factor', fn (Builder $q) => $q->whereIn('user_id', $removed));
+        // The sign-in history of a removed login (auth_events refuse an UPDATE, not a DELETE; sample rows only).
+        $this->delete($tally, 'auth_events', fn (Builder $q) => $q->whereIn('user_id', $removed));
         $this->delete($tally, 'users', fn (Builder $q) => $q->whereIn('id', $removed));
         DB::table('users')->whereIn('id', $kept)->update(['status' => 'locked']);
 
         Storage::disk('local')->delete(self::LOGINS_FILE);
     }
 
-    /** @return array{0: string, 1: string} the PIN and the password, refused when missing or malformed */
-    private function secrets(): array
+    /** Sign-up consent of a sample patient on the current documents, once: none when it is already current. */
+    private function signUpConsent(SampleTally $tally, string $userId, string $personId, CarbonImmutable $now): void
     {
-        $pin = config('core.sample.login_pin');
-        $password = config('core.sample.login_password');
-        $where = 'set it in apps/server/.env (pwsh scripts/setup-local.ps1 generates it)';
-
-        if (! is_string($pin) || preg_match('/^\d{6}$/', $pin) !== 1) {
-            throw new RuntimeException("SAMPLE_LOGIN_PIN is missing or not 6 digits: {$where}.");
+        $status = app(ConsentStatus::class);
+        $user = User::query()->findOrFail($userId);
+        if ($status->isCurrent($user)) {
+            return;
         }
-        if (! is_string($password) || strlen($password) < 12) {
-            throw new RuntimeException("SAMPLE_LOGIN_PASSWORD is missing or shorter than 12 characters: {$where}.");
+        foreach ($status->current($user->locale) as $document) {
+            DB::table('consent_records')->insert([
+                'person_id' => $personId, 'given_by_user_id' => $userId, 'method' => 'in_app_tick',
+                'consent_document_id' => $document->getKey(), 'action' => 'given', 'context' => 'signup',
+                'recorded_at' => $now->format('Y-m-d H:i:s.uP'),
+            ]);
+            $tally->add('consent_records', 1);
         }
-
-        return [$pin, $password];
     }
 
-    private function login(SampleTally $tally, string $code, string $kind, string $pin, string $password): string
+    /** The sample PIN, refused when missing or when the PIN rules refuse it (plan-WP-07 decision 10, R27). */
+    private function pin(): string
+    {
+        $pin = config('core.sample.login_pin');
+        $where = 'set it in apps/server/.env (pwsh scripts/setup-local.ps1 generates one the PIN rules accept)';
+
+        if (! is_string($pin) || PinPolicy::problem($pin) === PinPolicy::FORMAT) {
+            throw new RuntimeException("SAMPLE_LOGIN_PIN is missing or not 6 digits: {$where}.");
+        }
+        if (! PinPolicy::accepts($pin)) {
+            throw new RuntimeException("SAMPLE_LOGIN_PIN is too easy to guess: {$where}.");
+        }
+
+        return $pin;
+    }
+
+    private function login(SampleTally $tally, string $code, string $kind, string $pin): string
     {
         $user = User::query()->where('email', self::email($code))->where('account_kind', $kind)->first();
         $isNew = $user === null;
         $user ??= new User;
         $phone = self::phone($code);
-        $role = DB::table('roles')->where('code', $code)->value('name_en');
 
         $user->forceFill([
-            'name' => 'Sample '.(is_string($role) ? $role : $code),
             'email' => self::email($code),
             'account_kind' => $kind,
             'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $phone),
@@ -204,12 +237,14 @@ final class LoginsSample extends SamplePart
         if ($isNew) {
             $user->forceFill(['phone_enc' => $phone]);
         }
-        // Re-hash only when the env value changed, so a second seed leaves the row as it was.
-        if (! is_string($user->password) || ! Hash::check($password, $user->password)) {
-            $user->forceFill(['password' => Hash::make($password)]);
+        // The PIN hash is keyed by the user id (decision 11), so a new login gets its id first. Re-hash only when the
+        // env value changed, so a second seed leaves the row as it was.
+        if ($isNew) {
+            $user->forceFill(['id' => $user->newUniqueId()]);
         }
-        if (! is_string($user->pin_hash) || ! Hash::check($pin, $user->pin_hash)) {
-            $user->forceFill(['pin_hash' => Hash::make($pin)]);
+        $hasher = app(PinHasher::class);
+        if (! $hasher->check((string) $user->getKey(), $pin, $user->pin_hash)) {
+            $user->forceFill(['pin_hash' => $hasher->make((string) $user->getKey(), $pin)]);
         }
         $user->save();
         if ($isNew) {
@@ -233,21 +268,32 @@ final class LoginsSample extends SamplePart
         ], ['granted_by' => SystemActor::ID]);
     }
 
-    private function writeLoginsFile(SampleTally $tally, string $pin, string $password): void
+    /** Where each kind signs in (plan-WP-07 decision 24): HW and PU use the admin panel (lite layout after sign-in). */
+    public static function signInUrl(string $kind): string
+    {
+        return match ($kind) {
+            'patient' => '/app/sign-in',
+            'doctor' => '/console/sign-in',
+            default => '/admin/sign-in',
+        };
+    }
+
+    private function writeLoginsFile(SampleTally $tally): void
     {
         $lines = [
             '# Dorodi sample logins (local and testing only)',
             '',
             'Written by `php artisan sample:seed`. Git-ignored: never copy it into git, a chat or a document.',
-            'Every login uses the same PIN and password from apps/server/.env (SAMPLE_LOGIN_PIN, SAMPLE_LOGIN_PASSWORD).',
-            'The phones are a fixed sample block: nothing is ever sent to them; sign-in codes show on the log screen.',
+            'Sign in with the phone below, then the 6-digit code, then the PIN.',
+            'PIN: SAMPLE_LOGIN_PIN in apps/server/.env (the same for every login).',
+            'code: see /dev/messages (the phones are a fixed sample block: nothing is ever sent to them).',
             '',
-            '| Role | Kind | Phone | Email | PIN | Password |',
-            '|---|---|---|---|---|---|',
+            '| Role | Kind | Phone | Sign in at | Second step |',
+            '|---|---|---|---|---|',
         ];
         foreach (self::LOGINS as $code => $kind) {
             $extra = $code === 'ADM' ? ' (also ML)' : '';
-            $lines[] = sprintf('| %s | %s%s | %s | %s | %s | %s |', $code, $kind, $extra, self::phone($code), self::email($code), $pin, $password);
+            $lines[] = sprintf('| %s | %s%s | %s | %s | PIN |', $code, $kind, $extra, self::phone($code), self::signInUrl($kind));
         }
         $lines[] = '';
         $lines[] = 'DEP (dependant) has no login: the child "'.self::DEPENDANT.'" in "'.self::FAMILY.'", managed by PAT and FAD.';

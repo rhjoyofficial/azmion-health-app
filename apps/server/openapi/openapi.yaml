@@ -6,6 +6,15 @@ info:
         The one REST API the patient and doctor apps use (FR-FND-13). Every path is under /api/v1.
         Errors use one shape (spec/05). This file is the contract: the mobile client is generated
         from it and tests check real responses against it.
+        Every path, and any address under /api/v1 that is no path, can also answer one of these problems
+        (components/responses/Problem), whether or not the path lists the status: bad_request (400),
+        token_expired or token_revoked (401), forbidden (403: the token's app kind or the role may not do this),
+        not_found (404: not there, or not yours to see), method_not_allowed (405, with Allow),
+        payload_too_large (413), validation_failed (422, with errors), too_many_attempts (429, with Retry-After),
+        server_error (500), service_unavailable (503), request_refused (any other 4xx).
+        A signed-in patient who has not yet accepted a newly published required consent text gets
+        consent_required (403) on every signed-in path except /auth/logout, /me/step-up and /me/devices;
+        the app signs in again and accepts the text at the consent gate (/auth/gates/consent).
 servers:
     - url: /api/v1
 paths:
@@ -28,22 +37,787 @@ paths:
                             schema:
                                 $ref: '#/components/schemas/HealthReport'
                 '404':
-                    description: No access (missing or wrong X-Health-Token, or this IP is locked out for a minute after too many wrong tokens).
+                    description: No access (missing or wrong X-Health-Token, or this IP is locked out for a minute after too many wrong tokens). Problem not_found.
+                    content:
+                        application/problem+json:
+                            schema:
+                                $ref: '#/components/schemas/Problem'
                 '429':
-                    description: Too many requests.
+                    description: Too many requests. Problem too_many_attempts.
+                    content:
+                        application/problem+json:
+                            schema:
+                                $ref: '#/components/schemas/Problem'
                 '503':
                     description: At least one check failed.
                     content:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/HealthReport'
+    /auth/otp/request:
+        post:
+            operationId: requestCode
+            summary: Send a 6-digit code to a phone (same answer whatever the phone).
+            description: >
+                Public, limiter otp_send. Purposes sign_in, sign_up (treated alike) and pin_reset (patient app only).
+                Problems: phone_invalid (422), purpose_not_allowed (422), sms_unavailable (503), too_many_attempts (429).
+            tags: [Auth]
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [phone]
+                            properties:
+                                phone: { type: string }
+                                purpose: { type: string }
+                                app: { type: string, enum: [patient, doctor] }
+                                locale: { type: string, enum: [bn, en] }
+            responses:
+                '202':
+                    description: Asked (the same answer for every phone).
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [sent, code_valid_minutes]
+                                properties:
+                                    sent: { type: boolean }
+                                    code_valid_minutes: { type: integer }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+                '503': { $ref: '#/components/responses/Problem' }
+    /auth/otp/verify:
+        post:
+            operationId: verifyCode
+            summary: Patient app, the code (sign-in, sign-up, or purpose pin_reset).
+            description: >
+                Public, limiter otp_verify. Answers the next step; a token only for two-step off on a device known by
+                its trust token. Problems: code_invalid (422, tries_left), ticket_invalid (422), number_had_account
+                (409), number_reuse_blocked (409), too_many_attempts (429).
+            tags: [Auth]
+            security: []
+            requestBody: { $ref: '#/components/requestBodies/CodeVerify' }
+            responses:
+                '200': { $ref: '#/components/responses/SignInStep' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /auth/staff/otp/verify:
+        post:
+            operationId: verifyStaffCode
+            summary: Doctor app, the code (DOC, DUT and SUP accounts only).
+            description: >
+                Public, limiter otp_verify. Problems: code_invalid (422), not_a_doctor_account (403), ask_admin (423),
+                too_many_attempts (429).
+            tags: [Auth]
+            security: []
+            requestBody: { $ref: '#/components/requestBodies/CodeVerify' }
+            responses:
+                '200': { $ref: '#/components/responses/SignInStep' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '423': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /auth/pin/verify:
+        post:
+            operationId: verifyPin
+            summary: Patient app, the PIN on the second-step ticket.
+            description: >
+                Limiter pin_verify. Problems: pin_invalid (422), pin_locked (423, minutes), pin_reset_required (423),
+                ticket_invalid (422), ticket_used (409), account_locked (423), too_many_attempts (429).
+            tags: [Auth]
+            security: []
+            requestBody: { $ref: '#/components/requestBodies/SecondStep' }
+            responses:
+                '200': { $ref: '#/components/responses/SignInStep' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '423': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /auth/two-factor/challenge:
+        post:
+            operationId: twoFactorChallenge
+            summary: Doctor app, the second step (PIN, or authenticator / recovery code for a TOTP user).
+            description: >
+                Limiter second_step. Problems: pin_invalid, totp_invalid, recovery_invalid, use_authenticator, use_pin
+                (422), pin_locked (423), ticket_invalid (422), too_many_attempts (429).
+            tags: [Auth]
+            security: []
+            requestBody: { $ref: '#/components/requestBodies/SecondStep' }
+            responses:
+                '200': { $ref: '#/components/responses/SignInStep' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '423': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /auth/pin/reset:
+        post:
+            operationId: resetPin
+            summary: Patient app, forgot PIN (pin_reset ticket, the new PIN twice).
+            description: >
+                Signs every other device out. Problems: pin_format, pin_too_easy, pin_mismatch, ticket_invalid (422),
+                ticket_used (409), pin_resets_exhausted (429).
+            tags: [Auth]
+            security: []
+            requestBody: { $ref: '#/components/requestBodies/NewPin' }
+            responses:
+                '204': { description: The PIN was reset. }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /auth/gates/set-pin:
+        post:
+            operationId: gateSetPin
+            summary: Doctor app, the first PIN inside the admin-opened window (R7).
+            description: Problems as /auth/pin/reset, plus ask_admin (423).
+            tags: [Auth]
+            security: []
+            requestBody: { $ref: '#/components/requestBodies/NewPin' }
+            responses:
+                '200': { $ref: '#/components/responses/SignInStep' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '423': { $ref: '#/components/responses/Problem' }
+    /auth/gates/consent:
+        post:
+            operationId: gateConsent
+            summary: Patient app, the re-consent gate on the second-step ticket.
+            description: 'Problems: consent_required (422), ticket_invalid (422).'
+            tags: [Auth]
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [ticket, ticks, versions]
+                            properties:
+                                ticket: { type: string }
+                                ticks:
+                                    {
+                                        $ref: '#/components/schemas/ConsentTicks',
+                                    }
+                                versions:
+                                    {
+                                        $ref: '#/components/schemas/ConsentVersions',
+                                    }
+            responses:
+                '200': { $ref: '#/components/responses/SignInStep' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /auth/register:
+        post:
+            operationId: register
+            summary: Patient app sign-up (sign-up ticket, ticks, details, PIN twice).
+            description: >
+                One transaction; answers the token. Problems: ticket_invalid (422), ticket_used (409), number_taken
+                (409), consent_required (422), pin_format / pin_too_easy / pin_mismatch (422), validation (422).
+            tags: [Auth]
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required:
+                                [
+                                    ticket,
+                                    ticks,
+                                    versions,
+                                    name,
+                                    birth_date,
+                                    sex,
+                                    upazila_id,
+                                    language,
+                                    pin,
+                                    pin_confirmation,
+                                ]
+                            properties:
+                                ticket: { type: string }
+                                ticks:
+                                    {
+                                        $ref: '#/components/schemas/ConsentTicks',
+                                    }
+                                versions:
+                                    {
+                                        $ref: '#/components/schemas/ConsentVersions',
+                                    }
+                                name: { type: string, maxLength: 100 }
+                                birth_date: { type: string, format: date }
+                                sex:
+                                    {
+                                        type: string,
+                                        enum: [female, male, other],
+                                    }
+                                upazila_id: { type: string, format: uuid }
+                                language: { type: string, enum: [bn, en] }
+                                pin: { type: string }
+                                pin_confirmation: { type: string }
+            responses:
+                '201': { $ref: '#/components/responses/SignInStep' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /auth/logout:
+        post:
+            operationId: logout
+            summary: Delete this token and end its device session (the device stays trusted).
+            tags: [Auth]
+            security: [{ bearer: [] }]
+            responses:
+                '204': { description: Signed out. }
+                '401': { $ref: '#/components/responses/Problem' }
+    /consent-texts/current:
+        get:
+            operationId: currentConsentTexts
+            summary: The two sign-up documents in their current version.
+            tags: [Accounts]
+            security: []
+            responses:
+                '200':
+                    description: The documents.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/ConsentDocument',
+                                            }
+                '429': { $ref: '#/components/responses/Problem' }
+    /me/permissions:
+        get:
+            operationId: myPermissions
+            summary: The permission keys of the signed-in user's active roles (display only).
+            tags: [Me]
+            security: [{ bearer: [] }]
+            responses:
+                '200':
+                    description: The keys.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                '401': { $ref: '#/components/responses/Problem' }
+                '423': { $ref: '#/components/responses/Problem' }
+    /me/two-factor:
+        get:
+            operationId: myTwoFactor
+            summary: The own two-step state.
+            tags: [Me]
+            security: [{ bearer: [] }]
+            responses:
+                '200':
+                    description: The state.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data]
+                                properties:
+                                    data:
+                                        {
+                                            $ref: '#/components/schemas/TwoStepStatus',
+                                        }
+                '401': { $ref: '#/components/responses/Problem' }
+                '423': { $ref: '#/components/responses/Problem' }
+    /me/two-factor/enable:
+        post:
+            operationId: enableTwoFactor
+            summary: Turn two-step back on (a fresh phone code, and the PIN or the authenticator code).
+            tags: [Me]
+            security: [{ bearer: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [code]
+                            properties:
+                                code: { type: string }
+                                pin: { type: string }
+                                totp_code: { type: string }
+            responses:
+                '204': { description: On. }
+                '401': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '423': { $ref: '#/components/responses/Problem' }
+    /me/two-factor/confirm:
+        post:
+            operationId: confirmTwoFactor
+            summary: Doctor app, step-up. Without code starts an authenticator enrolment; with it confirms.
+            tags: [Me]
+            security: [{ bearer: [] }]
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            properties:
+                                code: { type: string }
+            responses:
+                '200': { $ref: '#/components/responses/RecoveryCodes' }
+                '201':
+                    description: The enrolment, shown once.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: object
+                                        required: [secret, qr]
+                                        properties:
+                                            secret: { type: string }
+                                            qr: { type: string }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /me/two-factor/disable:
+        post:
+            operationId: disableTwoFactor
+            summary: Turn two-step off (CR-05 role list, step-up, the current second step).
+            description: 'Problems: step_up_required (403), two_step_required_by_role (403), pin_invalid (422).'
+            tags: [Me]
+            security: [{ bearer: [] }]
+            requestBody: { $ref: '#/components/requestBodies/SecondStep' }
+            responses:
+                '204': { description: Off. }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '423': { $ref: '#/components/responses/Problem' }
+    /me/two-factor/recovery-codes:
+        post:
+            operationId: regenerateRecoveryCodes
+            summary: Doctor app with an authenticator, step-up. New recovery codes, shown once.
+            tags: [Me]
+            security: [{ bearer: [] }]
+            responses:
+                '200': { $ref: '#/components/responses/RecoveryCodes' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+    /me/pin:
+        put:
+            operationId: changePin
+            summary: Change the PIN (current PIN, the new one twice).
+            tags: [Me]
+            security: [{ bearer: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [current_pin, pin, pin_confirmation]
+                            properties:
+                                current_pin: { type: string }
+                                pin: { type: string }
+                                pin_confirmation: { type: string }
+            responses:
+                '204': { description: Changed. }
+                '401': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '423': { $ref: '#/components/responses/Problem' }
+    /me/step-up:
+        post:
+            operationId: stepUp
+            summary: Confirm it is you (the second step again on this device session).
+            tags: [Me]
+            security: [{ bearer: [] }]
+            requestBody: { $ref: '#/components/requestBodies/SecondStep' }
+            responses:
+                '204': { description: Fresh for sessions.step_up_minutes. }
+                '401': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '423': { $ref: '#/components/responses/Problem' }
+    /me/devices:
+        get:
+            operationId: myDevices
+            summary: The own device sessions (signed in, or signed out but trusted), newest first.
+            tags: [Me]
+            security: [{ bearer: [] }]
+            parameters:
+                - {
+                      name: page,
+                      in: query,
+                      schema: { type: integer, minimum: 1 },
+                  }
+                - {
+                      name: per_page,
+                      in: query,
+                      schema: { type: integer, minimum: 1, maximum: 50 },
+                  }
+            responses:
+                '200':
+                    description: One page.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required: [data, meta]
+                                properties:
+                                    data:
+                                        type: array
+                                        items:
+                                            {
+                                                $ref: '#/components/schemas/DeviceRow',
+                                            }
+                                    meta:
+                                        type: object
+                                        required: [page, per_page, has_more]
+                                        properties:
+                                            page: { type: integer }
+                                            per_page: { type: integer }
+                                            has_more: { type: boolean }
+                '401': { $ref: '#/components/responses/Problem' }
+    /me/devices/{id}:
+        delete:
+            operationId: revokeDevice
+            summary: Sign one own device out (its token dies at once).
+            tags: [Me]
+            security: [{ bearer: [] }]
+            parameters:
+                - {
+                      name: id,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '204': { description: Signed out. }
+                '401': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+    /me/phone-change:
+        post:
+            operationId: startPhoneChange
+            summary: Step-up. Codes to the old and the new number; answers the phone-change ticket.
+            tags: [Me]
+            security: [{ bearer: [] }]
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [phone]
+                            properties:
+                                phone: { type: string }
+            responses:
+                '201':
+                    description: Started.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                additionalProperties: false
+                                required:
+                                    [
+                                        request_id,
+                                        phone_change_ticket,
+                                        old_phone_masked,
+                                        new_phone_masked,
+                                    ]
+                                properties:
+                                    request_id: { type: string, format: uuid }
+                                    phone_change_ticket: { type: string }
+                                    old_phone_masked: { type: string }
+                                    new_phone_masked: { type: string }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+                '503': { $ref: '#/components/responses/Problem' }
+    /me/phone-change/{id}/confirm:
+        post:
+            operationId: confirmPhoneChange
+            summary: Both codes; switches the number and signs every other device out.
+            description: 'The two codes are checked together and spent only when both are right. Problems: code_invalid (422; `errors.old_code` / `errors.new_code` name the wrong one, `tries_left` is the fewest left; the right code stays good), phone_change_expired (422; a code expired or ran out of tries, the move is closed, start again), ticket_invalid (422), number_taken (409, only after both codes are right; the move is closed).'
+            tags: [Me]
+            security: [{ bearer: [] }]
+            parameters:
+                - {
+                      name: id,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [ticket, old_code, new_code]
+                            properties:
+                                ticket: { type: string }
+                                old_code: { type: string }
+                                new_code: { type: string }
+            responses:
+                '204': { description: Switched. }
+                '401': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+    /admin/users/{id}/lock:
+        post:
+            operationId: lockUser
+            summary: Lock an account with a reason (OPS patient side and partners, ADM any but self and the last admin).
+            description: 'Problems: not_found (404), cannot_lock_self (403), last_admin (409).'
+            tags: [Admin]
+            security: [{ bearer: [] }]
+            parameters:
+                - {
+                      name: id,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [reason]
+                            properties:
+                                reason:
+                                    {
+                                        type: string,
+                                        minLength: 3,
+                                        maxLength: 500,
+                                    }
+            responses:
+                '200':
+                    description: Locked.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required: [data]
+                                properties:
+                                    data:
+                                        type: object
+                                        required: [id, status]
+                                        properties:
+                                            id: { type: string }
+                                            status:
+                                                { type: string, enum: [locked] }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
 components:
     securitySchemes:
         healthToken:
             type: apiKey
             in: header
             name: X-Health-Token
+        bearer:
+            type: http
+            scheme: bearer
+    requestBodies:
+        CodeVerify:
+            required: true
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        required: [phone, code]
+                        properties:
+                            phone: { type: string }
+                            code: { type: string, pattern: '^[0-9]{6}$' }
+                            purpose: { type: string }
+                            trust_token: { type: string }
+                            platform: { type: string, enum: [android, ios] }
+        SecondStep:
+            required: true
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        properties:
+                            ticket: { type: string }
+                            pin: { type: string }
+                            code: { type: string }
+                            recovery_code: { type: string }
+        NewPin:
+            required: true
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        required: [ticket, pin, pin_confirmation]
+                        properties:
+                            ticket: { type: string }
+                            pin: { type: string }
+                            pin_confirmation: { type: string }
+    responses:
+        Problem:
+            description: An RFC 9457 problem (spec/05 1.4) with its code from auth_errors.
+            content:
+                application/problem+json:
+                    schema:
+                        $ref: '#/components/schemas/Problem'
+        SignInStep:
+            description: The next step of the sign-in; a token only when signed in.
+            content:
+                application/json:
+                    schema:
+                        $ref: '#/components/schemas/SignInStep'
+        RecoveryCodes:
+            description: Recovery codes, shown once.
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        required: [data]
+                        properties:
+                            data:
+                                type: object
+                                required: [recovery_codes]
+                                properties:
+                                    recovery_codes:
+                                        type: array
+                                        items: { type: string }
     schemas:
+        Problem:
+            description: RFC 9457 problem details (spec/05 1.4), code from lang/json/auth_errors.
+            type: object
+            required: [type, title, status, detail, instance, code]
+            properties:
+                type: { type: string }
+                title: { type: string }
+                status: { type: integer }
+                detail: { type: string }
+                instance: { type: string }
+                code: { type: string }
+                minutes: { type: [integer, 'null'] }
+                tries_left: { type: [integer, 'null'] }
+                retry_after_seconds: { type: integer }
+                errors:
+                    type: object
+                    additionalProperties:
+                        type: array
+                        items: { type: string }
+                debug:
+                    description: Only on a developer PC (APP_DEBUG on) and only on a 5xx. Never in production.
+                    type: object
+                    properties:
+                        exception: { type: string }
+                        message: { type: string }
+                        file: { type: string }
+                        line: { type: integer }
+        SignInStep:
+            type: object
+            additionalProperties: false
+            required: [next_step]
+            properties:
+                next_step:
+                    {
+                        type: string,
+                        enum:
+                            [signed_in, second_step, sign_up, gate, pin_reset],
+                    }
+                ticket: { type: string }
+                sign_up_ticket: { type: string }
+                method: { type: string, enum: [pin, totp] }
+                gate:
+                    {
+                        type: string,
+                        enum: [set_pin, enrol, consent, pin_reset_required],
+                    }
+                token: { type: string }
+                token_expires_at: { type: string, format: date-time }
+                trust_token: { type: string }
+                recovery_codes_left: { type: integer }
+                recovery_codes:
+                    type: array
+                    items: { type: string }
+                user:
+                    type: object
+                    required: [id, account_kind]
+                    properties:
+                        id: { type: string }
+                        account_kind: { type: string }
+        ConsentTicks:
+            type: object
+            properties:
+                signup_required: { type: boolean }
+                signup_optional: { type: boolean }
+        ConsentVersions:
+            type: object
+            properties:
+                signup_required: { type: integer }
+                signup_optional: { type: integer }
+        ConsentDocument:
+            type: object
+            required: [key, version, required, title, body, isDraft]
+            properties:
+                key: { type: string }
+                version: { type: integer }
+                required: { type: boolean }
+                title: { type: string }
+                body:
+                    type: array
+                    items: { type: string }
+                isDraft: { type: boolean }
+        TwoStepStatus:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    enabled,
+                    method,
+                    mayDisable,
+                    totpAvailable,
+                    totpRecommended,
+                    recoveryCodesLeft,
+                ]
+            properties:
+                enabled: { type: boolean }
+                method: { type: string, enum: [pin, totp] }
+                mayDisable: { type: boolean }
+                totpAvailable: { type: boolean }
+                totpRecommended: { type: boolean }
+                recoveryCodesLeft: { type: [integer, 'null'] }
+        DeviceRow:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    name,
+                    app,
+                    platform,
+                    isThisDevice,
+                    state,
+                    lastSeenAt,
+                    signedInAt,
+                    ipMasked,
+                ]
+            properties:
+                id: { type: string }
+                name: { type: string }
+                app: { type: string, enum: [web, patient_app, doctor_app] }
+                platform: { type: string, enum: [web, android, ios] }
+                isThisDevice: { type: boolean }
+                state: { type: string, enum: [signed_in, signed_out] }
+                lastSeenAt: { type: string }
+                signedInAt: { type: string }
+                ipMasked: { type: [string, 'null'] }
         HealthReport:
             type: object
             additionalProperties: false

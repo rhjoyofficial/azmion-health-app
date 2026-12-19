@@ -6,14 +6,23 @@ namespace App\Core;
 
 use App\Core\Audit\AuditContext;
 use App\Core\Audit\VerifyAuditSeals;
+use App\Core\Auth\Contracts\AccountDisplayName;
 use App\Core\Auth\Contracts\ActingForResolver;
 use App\Core\Auth\Contracts\ConsultAccessResolver;
 use App\Core\Auth\Contracts\EmergencyAccessResolver;
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\ShareResolver;
+use App\Core\Auth\Contracts\SignInGates;
+use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Auth\Defaults\ClosedSignInGates;
+use App\Core\Auth\Defaults\MaskedPhoneName;
+use App\Core\Auth\Defaults\NeverFresh;
 use App\Core\Auth\Defaults\NobodyActsFor;
 use App\Core\Auth\Defaults\NoConsultAccess;
 use App\Core\Auth\Defaults\NoEmergencyAccess;
+use App\Core\Auth\Defaults\NoPermissions;
 use App\Core\Auth\Defaults\NoShares;
+use App\Core\Database\NestedConcurrencyErrorDetector;
 use App\Core\Database\PartitionsCommand;
 use App\Core\Files\FileStore;
 use App\Core\Notify\ChannelRegistry;
@@ -21,6 +30,8 @@ use App\Core\Notify\Channels\InAppChannel;
 use App\Core\Notify\Channels\LogChannel;
 use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
+use App\Core\Notify\Sms\SmsSender;
+use App\Core\Notify\Sms\UnavailableSmsSender;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Sample\SampleMode;
 use App\Core\Sample\SampleResetCommand;
@@ -48,6 +59,7 @@ use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
+use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -59,6 +71,10 @@ final class CoreServiceProvider extends ServiceProvider
     {
         // Time
         $this->app->singleton(Clock::class, SystemClock::class);
+
+        // Database: DB::transaction($work, $attempts) also runs again a serialization failure (40001) raised inside a
+        // nested transaction (WP-07 round 4); the framework's own detector loses its SQLSTATE there.
+        $this->app->singleton(ConcurrencyErrorDetector::class, NestedConcurrencyErrorDetector::class);
 
         // Audit + access log: one context per request or job (scoped, so a queue worker never reuses the last job's).
         $this->app->scoped(AuditContext::class);
@@ -99,6 +115,17 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singletonIf(ConsultAccessResolver::class, NoConsultAccess::class);
         $this->app->singletonIf(ShareResolver::class, NoShares::class);
         $this->app->singletonIf(EmergencyAccessResolver::class, NoEmergencyAccess::class);
+
+        // Sign-in contracts (plan-WP-07 decision 25, R9): fail-closed answers until Foundation and Accounts bind the
+        // real ones. Scoped where the real answer depends on the request (step-up freshness, the signed-in user).
+        $this->app->bindIf(StepUpGate::class, NeverFresh::class);
+        $this->app->singletonIf(PermissionLookup::class, NoPermissions::class);
+        $this->app->singletonIf(AccountDisplayName::class, MaskedPhoneName::class);
+        $this->app->singletonIf(SignInGates::class, ClosedSignInGates::class);
+
+        // SMS (plan-WP-07 decision 8, K6): no gateway in this build; the log-only sender is bound by Foundation on a
+        // developer PC with sample mode on, so everywhere else a code request answers 503 and nothing is stored.
+        $this->app->singletonIf(SmsSender::class, UnavailableSmsSender::class);
 
         // Notify: in_app is the row itself; push, SMS and email go to the log (and Mail) until their providers' WPs
         // rebind ChannelRegistry. Notifier is scoped because it reads settings through the scoped SettingsService.

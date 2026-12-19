@@ -1,0 +1,38 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts;
+
+use App\Core\Auth\Contracts\SignInGates;
+use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
+use App\Modules\Accounts\Support\AccountsSignInGates;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\ServiceProvider;
+
+/**
+ * M02 Accounts (plan-WP-07 decision 2): sign-up, the re-consent gate and the phone move. Answers the sign-in flow's
+ * SignInGates (R9, replacing Core's fail-closed default; scoped because it reads the scoped SettingsService) and loads
+ * the module's web and API route files. Accounts uses Foundation only through its Actions and the sign-in flow
+ * (spec/01 section 3).
+ */
+final class AccountsServiceProvider extends ServiceProvider
+{
+    public function register(): void
+    {
+        $this->app->scoped(SignInGates::class, AccountsSignInGates::class);
+    }
+
+    public function boot(): void
+    {
+        $this->app->make(Router::class)->aliasMiddleware('consent-current', EnsureConsentCurrent::class);
+
+        if ($this->app->routesAreCached()) {
+            return;
+        }
+
+        Route::middleware('web')->group(__DIR__.'/routes/web.php');
+        Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
+    }
+}

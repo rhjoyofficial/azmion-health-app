@@ -171,3 +171,72 @@ test('only Core\Crypto and Core\Audit compute HMACs (blind indexes and audit has
         ...SourceScan::callbackCalls($files, ['hash_hmac', 'hash_hmac_file']),
     ])->toBe([]);
 });
+
+/*
+ * Sign-in rules (plan-WP-07 decision 26, R9, R10). Method calls are invisible to Pest arch rules, so these read the
+ * source. Each allowed place is named with its reason; a new place fails the test until it is added here on purpose.
+ */
+
+/**
+ * The hits of $found minus the allowed (file, call) pairs. $found lines look like "app/X.php:12 ->login()".
+ *
+ * @param  list<string>  $found
+ * @param  array<string, list<string>>  $allowed  file => calls allowed there, e.g. '->login()', 'Auth::login()'
+ * @return list<string>
+ */
+function archSignInNotAllowed(array $found, array $allowed): array
+{
+    return array_values(array_filter($found, function (string $hit) use ($allowed): bool {
+        [$where, $call] = explode(' ', $hit, 2);
+        $file = (string) preg_replace('/:\d+$/', '', $where);
+
+        return ! in_array(strtolower($call), array_map('strtolower', $allowed[$file] ?? []), true);
+    }));
+}
+
+test('only SignInFlow signs in and issues tokens; only StepUp regenerates besides it; only SignOut signs out (R10)', function (): void {
+    $files = SourceScan::appFiles();
+    $methods = ['login', 'loginusingid', 'onceusingid', 'once', 'setuser', 'createtoken', 'regenerate', 'migrate', 'invalidate', 'logout'];
+    $allowed = [
+        // The one sign-in state machine (decision 26): the web login on a regenerated session id, and the app token.
+        'app/Modules/Foundation/SignIn/SignInFlow.php' => ['->login()', '->regenerate()', '->createToken()'],
+        // Not a guard call: `app(SignInFlow::class)->logIn(...)`, the web finish handing over to the flow's own logIn().
+        'app/Modules/Foundation/Http/AuthPages.php' => ['->logIn()'],
+        // A step-up regenerates the session id (R10, StepUpTest), it signs nobody in.
+        'app/Modules/Foundation/Actions/StepUp.php' => ['->regenerate()'],
+        // Sign-out ends the web session (decision 22).
+        'app/Modules/Foundation/SignIn/SignOut.php' => ['->logout()', '->invalidate()'],
+    ];
+
+    expect(archSignInNotAllowed([
+        ...SourceScan::methodCalls($files, $methods),
+        ...SourceScan::staticCalls($files, ['Auth'], $methods),
+    ], $allowed))->toBe([]);
+});
+
+test('no Hash::make, password_hash, bcrypt or crypt outside PinHasher and the sample data (PINs are argon2id with a pepper, decision 11)', function (): void {
+    $files = SourceScan::serverFiles(['app', 'database', 'routes', 'config'], ['database/sample', 'database/migrations']);
+    $allowed = [
+        // The one PIN hasher (argon2id over the peppered PIN, B11).
+        'app/Modules/Foundation/Support/PinHasher.php' => ['Hash::driver()'],
+        // Factories: test rows only, never run by the app; their hashed values are never checked against a real code.
+        'database/factories/Accounts/CaregiverLinkFactory.php' => ['Hash::make()'],
+        'database/factories/Foundation/OtpCodeFactory.php' => ['Hash::make()'],
+    ];
+
+    expect(archSignInNotAllowed([
+        ...SourceScan::staticCalls($files, ['Hash'], ['make', 'driver', 'check', 'needsrehash', 'info', 'setrounds']),
+        ...SourceScan::globalCalls($files, ['password_hash', 'password_verify', 'bcrypt', 'crypt']),
+        ...SourceScan::callbackCalls($files, ['password_hash', 'password_verify', 'bcrypt', 'crypt']),
+    ], $allowed))->toBe([]);
+});
+
+// R9: Foundation asks Accounts through the Core contract SignInGates, never by importing it.
+arch('the Foundation module never uses the Accounts module')
+    ->expect('App\\Modules\\Foundation')
+    ->not->toUse('App\\Modules\\Accounts');
+
+// R9 (part): Accounts never reaches into Foundation's jobs, listeners, policies or middleware (models: the rule above).
+arch('the Accounts module never uses Foundation jobs, listeners, policies or middleware')
+    ->expect('App\\Modules\\Accounts')
+    ->not->toUse(['App\\Modules\\Foundation\\Jobs', 'App\\Modules\\Foundation\\Listeners', 'App\\Modules\\Foundation\\Policies', 'App\\Modules\\Foundation\\Http\\Middleware']);

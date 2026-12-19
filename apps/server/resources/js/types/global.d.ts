@@ -1,11 +1,5 @@
-import type { Auth } from '@/types/auth';
+import type { Auth, SessionTimeout, SharedNotices } from '@/types/auth';
 import type { BrandProp, SidebarState, UiPrefs } from '@/types/ui-kit';
-
-declare module 'react' {
-    interface InputHTMLAttributes<T> {
-        passwordrules?: string;
-    }
-}
 
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
@@ -18,7 +12,9 @@ declare module '@inertiajs/core' {
             brand: BrandProp;
             prefs: UiPrefs;
             sampleMode: boolean;
+            sessionTimeout: SessionTimeout;
             sidebar: SidebarState;
+            notices: SharedNotices;
         };
     }
 }
