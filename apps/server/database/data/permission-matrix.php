@@ -1121,6 +1121,29 @@ return [
         'scope' => null,
         'reason' => 'plan-WP-05 decision 17, plan-WP-07 decision 32 (spec/03 M11 Edit website pages: CE A, ADM A)',
     ],
+    // plan-WP-09 decision 34: three read keys the admin screens need, none touching health data. Their ADM cell grants,
+    // so all three are in ADM's fixed set (decision 29).
+    [
+        'key' => 'admin.settings.read_money', 'module' => 'M11', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Read the money settings (values and their schedule), without editing them',
+        'letters' => 'N N - N N N N N N N A N N A N',
+        'scope' => null,
+        'reason' => 'plan-WP-09 decision 34 (spec/05 settings endpoints: "FIN (read money keys)")',
+    ],
+    [
+        'key' => 'admin.settings.read_history', 'module' => 'M11', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Read the change history of settings',
+        'letters' => 'N N - N N N N N N N N N N A A',
+        'scope' => null,
+        'reason' => 'plan-WP-09 decision 34 (spec/08 section 1: history visible only to ADM and the approver)',
+    ],
+    [
+        'key' => 'admin.clinical_rules.read', 'module' => 'M11', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Read the clinical rule data (medicine rules, danger signs, critical values, helplines, hospitals)',
+        'letters' => 'N N - N N N N N N A N A A A N',
+        'scope' => null,
+        'reason' => 'plan-WP-09 decision 34 (spec/08 section 3.2: who reads the rule data)',
+    ],
     [
         'key' => 'foundation.users.unlock', 'module' => 'M02', 'touches_health_data' => false,
         'spec_action' => null, 'description' => 'Unlock an account another user locked (the lock reversed)',

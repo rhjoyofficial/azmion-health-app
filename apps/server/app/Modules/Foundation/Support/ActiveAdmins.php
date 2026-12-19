@@ -37,13 +37,23 @@ final class ActiveAdmins
         return $ids;
     }
 
-    /** Active users other than $exceptUserId that hold an active ADM grant. */
+    /**
+     * Admins other than $exceptUserId who can sign in today (plan-WP-09 decision 36, review R6): the account is active,
+     * holds an active ADM grant AND has an enrolled second step (enabled, no open enrolment window, a factor on file:
+     * the PIN for method pin, the secret for totp). An ADM holder who never enrolled, or whose second step was just
+     * reset, does not count, so the real last admin cannot be revoked or locked on the strength of one.
+     */
     public function othersThan(string $exceptUserId): int
     {
         return DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
             ->join('users', 'users.id', '=', 'user_roles.user_id')
+            ->join('user_two_factor', 'user_two_factor.user_id', '=', 'users.id')
             ->where('roles.code', 'ADM')->whereNull('user_roles.revoked_at')
             ->where('users.status', 'active')->where('users.id', '<>', $exceptUserId)
+            ->where('user_two_factor.enabled', true)->whereNull('user_two_factor.enrol_until')
+            ->where(fn ($factor) => $factor
+                ->where(fn ($pin) => $pin->where('user_two_factor.method', 'pin')->whereNotNull('users.pin_hash'))
+                ->orWhere(fn ($totp) => $totp->where('user_two_factor.method', 'totp')->whereNotNull('user_two_factor.secret_enc')))
             ->distinct()->count('users.id');
     }
 }

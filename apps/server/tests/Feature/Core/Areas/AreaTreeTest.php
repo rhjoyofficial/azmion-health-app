@@ -87,6 +87,9 @@ it('lists every upazila with its coverage flag, covered or not', function (): vo
 });
 
 it('carries id, code, both names, the order and the stored coverage flag of each node', function (): void {
+    // The seeder stores the district and the division covered (plan-WP-09 decision 23); store them off here, so this
+    // case still proves the reader gives the stored flag and works nothing out from the children.
+    DB::table('areas')->whereIn('code', ['10', '1004'])->update(['in_coverage' => false]);
     $division = $this->tree->tree()[0];
     $district = $division->children[0];
     $upazila = $district->children[0];
