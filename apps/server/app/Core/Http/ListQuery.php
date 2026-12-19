@@ -6,7 +6,9 @@ namespace App\Core\Http;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use LogicException;
@@ -26,6 +28,8 @@ use LogicException;
  */
 final class ListQuery
 {
+    private const string BAD_CURSOR = 'This cursor does not belong to this list or sort. Start again without it.';
+
     /** @var array<string, string|Closure(Builder<covariant Model>, string): mixed> */
     private array $filters = [];
 
@@ -110,10 +114,12 @@ final class ListQuery
 
         if ($cursor !== null) {
             // Row comparison (col, id) < (v, id): one index range scan, and ties on col are split by id.
-            $query->whereRowValues([$sortColumn, $idColumn], $descending ? '<' : '>', [$cursor['v'], $cursor['id']]);
+            // The value goes in as text: PostgreSQL reads it as the column's own type, whatever the JSON carried.
+            $query->whereRowValues([$sortColumn, $idColumn], $descending ? '<' : '>', [(string) $cursor['v'], $cursor['id']]);
         }
 
-        $rows = $query->orderBy($sortColumn, $direction)->orderBy($idColumn, $direction)->limit($limit + 1)->get();
+        $page = $query->orderBy($sortColumn, $direction)->orderBy($idColumn, $direction)->limit($limit + 1);
+        $rows = $cursor === null ? $page->get() : $this->readAfterCursor($page);
         $hasMore = $rows->count() > $limit;
         $items = array_values($rows->take($limit)->all());
         $last = $items === [] ? null : $items[count($items) - 1];
@@ -257,10 +263,34 @@ final class ListQuery
             || ($data['s'] ?? null) !== $sortText
             || ! is_string($data['id'] ?? null)
             || ! (is_string($data['v'] ?? null) || is_int($data['v'] ?? null))) {
-            throw InvalidListQuery::field('cursor', 'This cursor does not belong to this list or sort. Start again without it.');
+            throw InvalidListQuery::field('cursor', self::BAD_CURSOR);
         }
 
         return ['v' => $data['v'], 'id' => $data['id']];
+    }
+
+    /**
+     * The cursor is unsigned, so its value and id can be anything text can hold. PostgreSQL is the one judge of
+     * "is this a time, a whole number, a uuid": a value it cannot read (SQLSTATE class 22, data exception) is a bad
+     * cursor, a 422. The read runs in its own transaction, a savepoint when the caller already has one, because a
+     * failed statement ends a PostgreSQL transaction and the caller's must stay usable.
+     *
+     * @template TModel of Model
+     *
+     * @param  Builder<TModel>  $page
+     * @return Collection<int, TModel>
+     */
+    private function readAfterCursor(Builder $page): Collection
+    {
+        try {
+            return $page->getQuery()->getConnection()->transaction(fn (): Collection => $page->get());
+        } catch (QueryException $e) {
+            if (str_starts_with((string) $e->getCode(), '22')) {
+                throw InvalidListQuery::field('cursor', self::BAD_CURSOR);
+            }
+
+            throw $e;
+        }
     }
 
     private function encodeCursor(string $sortText, Model $last, string $column): string
