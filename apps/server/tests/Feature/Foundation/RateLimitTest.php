@@ -19,7 +19,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
-// plan-WP-07 decision 29, R18, spec/03 8.3, spec/05 1.4 and 1.8: the 14 named limiters, read from settings.
+// plan-WP-07 decision 29, R18, spec/03 8.3, spec/05 1.4 and 1.8: the 14 named limiters, read from settings, and the
+// limiter `media` of plan-WP-09 decision 28 (pictures, per IP only).
 
 beforeEach(function (): void {
     $this->seed(SettingDefinitionSeeder::class);
@@ -55,7 +56,7 @@ function codesLimitSetting(string $key, mixed $value): void
     app(SettingsService::class)->forget([$key]);
 }
 
-it('registers all 14 limiters of spec/03 8.3, each read from its rate_limits setting', function (string $name, array $expected): void {
+it('registers all 15 limiters (spec/03 8.3 and media), each read from its rate_limits setting', function (string $name, array $expected): void {
     $limits = codesLimitsFor($name, codesLimitRequest(headers: ['X-Device-Id' => 'install-1'], input: ['phone' => '01712345678']));
 
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
@@ -74,6 +75,7 @@ it('registers all 14 limiters of spec/03 8.3, each read from its rate_limits set
     'hw_lookup (per health worker; the phone part is counted in the lookup Action)' => ['hw_lookup', [[20, 3600]]],
     'webhooks' => ['webhooks', [[300, 60]]],
     'exports' => ['exports', [[5, 86400]]],
+    'media (pictures, per IP; plan-WP-09 decision 28)' => ['media', [[1200, 60]]],
 ]);
 
 it('reads the per-IP count of the sign-in limiters from their own per_ip member, never the per-account one (B-A5)', function (string $name, string $main, array $mainPair): void {
@@ -98,8 +100,8 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 14 limiters of the settings catalogue', function (): void {
-    expect(RateLimits::LIMITERS)->toHaveCount(14)
+it('names exactly the 15 limiters of the settings catalogue', function (): void {
+    expect(RateLimits::LIMITERS)->toHaveCount(15)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 
@@ -110,6 +112,22 @@ it('reads the setting at each request, so an admin change applies at once', func
 
     $limit = codesLimitsFor('api', codesLimitRequest())[0];
     expect([$limit->maxAttempts, $limit->decaySeconds])->toBe([30, 120]);
+});
+
+it('keys media by IP only and never asks for the user, so a picture route wakes no session guard (plan-WP-09 decision 28)', function (): void {
+    $user = User::factory()->create();
+    $asked = 0;
+    $request = codesLimitRequest('203.0.113.7');
+    $request->setUserResolver(function () use (&$asked, $user): User {
+        $asked++;
+
+        return $user;
+    });
+    $key = fn (Request $r): string => codesLimitsFor('media', $r)[0]->key;
+
+    expect($key($request))->toBe($key(codesLimitRequest('203.0.113.7')))
+        ->and($key($request))->not->toBe($key(codesLimitRequest('198.51.100.9')))
+        ->and($asked)->toBe(0);
 });
 
 it('keys by user id when signed in, else by IP', function (): void {

@@ -77,6 +77,20 @@ it("refuses each of the {$settingsEnforcementStepUp} needs_step_up settings with
     }
 });
 
+it('asks a fresh step-up, class role, for each of the 13 sign-in limits (plan-WP-09 decision 52 a)', function (string $key): void {
+    $definition = SettingDefinition::query()->findOrFail($key);
+    FactorsFixtures::device($this->editor, CarbonImmutable::now()->subMinutes(10));
+
+    expect($definition->needs_step_up)->toBeTrue()
+        ->and(DB::table('setting_definitions')->where('key', $key)->value('step_up_class'))->toBe('role')
+        ->and(fn () => app(SettingsService::class)->set($key, $definition->default_value, SettingScope::global(), 'Loosen the limit'))
+        ->toThrow(StepUpRequired::class, "step_up_required: {$key}");
+})->with([
+    'otp.valid_minutes', 'otp.max_attempts', 'pin.max_attempts', 'pin.lock_minutes', 'pin.daily_lock_attempts',
+    'pin.resets_per_7_days', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
+    'rate_limits.second_step', 'rate_limits.two_factor', 'sessions.mobile_max_days', 'sessions.mobile_idle_days',
+]);
+
 it("accepts each of the {$settingsEnforcementOthers} other settings without any step-up", function () use ($settingsEnforcementOthers): void {
     $rows = settingsEnforcementRows(false);
     expect($rows)->toHaveCount($settingsEnforcementOthers);
