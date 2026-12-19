@@ -17,8 +17,8 @@ use Illuminate\Support\Str;
  * builds it the way those guards allow: a draft, its entries, then the move to active.
  *
  * Entries are written with raw `DB::table()` inserts by table name, so a Core test gets an entry without importing
- * a module class. Values are raw column values (a jsonb column takes a JSON string, an array column is left to its
- * default). Rows are written in sample mode by the system actor, as the factories of WP-04 and WP-05 did.
+ * a module class. Values are raw column values (a jsonb column takes a JSON string, an array column a PostgreSQL
+ * array literal). Rows are written in sample mode by the system actor, as the factories of WP-04 and WP-05 did.
  */
 final class RuleSetFixtures
 {
@@ -130,6 +130,8 @@ final class RuleSetFixtures
             RuleSetKind::DangerSigns => [
                 'code' => 'fixture_'.$tag, 'label_bn' => 'শ্বাস নিতে কষ্ট', 'label_en' => 'Hard to breathe',
                 'applies_to' => 'all', 'action' => 'emergency_first', 'sort' => 1,
+                // Decision 18: a sign is published only with a trigger phrase in each language.
+                'ai_trigger_phrases_bn' => '{"শ্বাস নিতে কষ্ট"}', 'ai_trigger_phrases_en' => '{"hard to breathe"}',
             ],
             RuleSetKind::CriticalValues => [
                 'code' => 'K', 'unit' => 'mmol/L', 'low_critical' => '2.5000', 'high_critical' => '6.5000',

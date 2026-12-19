@@ -17,6 +17,7 @@ use App\Core\Settings\ScopeTargetDirectory;
 use App\Core\Settings\ScopeType;
 use App\Models\User;
 use Database\Seeders\Core\SettingDefinitionSeeder;
+use Illuminate\Container\Container;
 use Illuminate\Support\Facades\Route;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -83,6 +84,31 @@ function wp09ContractsHandler(RuleSetKind $kind): RuleEntries
         public function rules(): array
         {
             return ['name' => ['required', 'string']];
+        }
+
+        public function columnTypes(): array
+        {
+            return ['name' => ['type' => 'text', 'allowed' => null]];
+        }
+
+        public function prepare(array $input): array
+        {
+            return $input;
+        }
+
+        public function ordered(): bool
+        {
+            return false;
+        }
+
+        public function rows(RuleSet $set): array
+        {
+            return [];
+        }
+
+        public function replace(RuleSet $draft, array $entries): int
+        {
+            return 0;
         }
 
         public function list(RuleSet $set, ListQuery $query): Paginated
@@ -156,17 +182,23 @@ it('names nobody a medical lead by default (fail closed)', function (): void {
 });
 
 it('answers 404 for a rule-set kind no handler is registered for, and reaches a registered one', function (): void {
-    $service = app(RuleSetService::class);
+    // Since wave 1 the modules register a handler for every kind, so the case runs on a container of its own.
+    $container = new Container;
+    $service = app()->makeWith(RuleSetService::class, ['app' => $container]);
     expect(fn () => $service->entries(RuleSetKind::Helplines))->toThrow(NotFoundHttpException::class);
 
     $handler = wp09ContractsHandler(RuleSetKind::Helplines);
-    app()->instance('wp09.handler.helplines', $handler);
-    app()->instance('wp09.handler.hospitals', wp09ContractsHandler(RuleSetKind::Hospitals));
-    app()->tag(['wp09.handler.helplines', 'wp09.handler.hospitals'], RuleSetService::ENTRY_HANDLERS);
+    $container->instance('wp09.handler.helplines', $handler);
+    $container->instance('wp09.handler.hospitals', wp09ContractsHandler(RuleSetKind::Hospitals));
+    $container->tag(['wp09.handler.helplines', 'wp09.handler.hospitals'], RuleSetService::ENTRY_HANDLERS);
 
     expect($service->entries(RuleSetKind::Helplines))->toBe($handler)
         ->and(fn () => $service->entries(RuleSetKind::DangerSigns))->toThrow(NotFoundHttpException::class);
 });
+
+it('reaches the handler a module registered for each kind (wave 1)', function (RuleSetKind $kind): void {
+    expect(app(RuleSetService::class)->entries($kind)->kind())->toBe($kind);
+})->with(RuleSetKind::cases());
 
 describe('RuleSetService::asSystem() (decision 14)', function (): void {
     beforeEach(function (): void {
