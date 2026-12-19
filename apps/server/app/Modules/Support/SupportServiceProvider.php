@@ -4,16 +4,26 @@ declare(strict_types=1);
 
 namespace App\Modules\Support;
 
+use App\Core\RuleSets\RuleSetService;
+use App\Modules\Support\RuleData\DangerSignEntries;
+use App\Modules\Support\RuleData\HelplineEntries;
+use App\Modules\Support\RuleData\HospitalEntries;
 use Illuminate\Support\ServiceProvider;
 
 /**
  * The Support module's provider, created empty by the WP-09 lead in step 1 so that only one change touches
- * bootstrap/providers.php. Its owner in WP-09 is group C (rules): the danger_signs, helplines and hospitals entry handlers, tagged RuleSetService::ENTRY_HANDLERS (plan-WP-09 decision 19).
+ * bootstrap/providers.php. Its owner in WP-09 is group C (rules): the danger_signs, helplines and hospitals entry
+ * handlers, tagged RuleSetService::ENTRY_HANDLERS (plan-WP-09 decision 19).
  */
 final class SupportServiceProvider extends ServiceProvider
 {
+    private const array HANDLERS = [DangerSignEntries::class, HelplineEntries::class, HospitalEntries::class];
+
     public function register(): void
     {
-        //
+        foreach (self::HANDLERS as $handler) {
+            $this->app->singleton($handler);
+        }
+        $this->app->tag(self::HANDLERS, RuleSetService::ENTRY_HANDLERS);
     }
 }
