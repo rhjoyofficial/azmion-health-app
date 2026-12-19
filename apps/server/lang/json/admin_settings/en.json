@@ -1,3 +1,11 @@
 {
-    "admin_settings.title": "Settings"
+    "admin_settings.title": "Settings",
+    "admin_settings.warning.instant_queue_refund": "Below 100 %: a patient whose instant consult never started gets back only {percent}% of the fee.",
+    "admin_settings.warning.token_value": "The {tokens} outstanding tokens are worth {old}৳ now and {new}৳ at the new rate.",
+    "admin_settings.warning.sign_in_stricter": "Stricter than the default: people may be locked out of sign-in",
+    "admin_settings.toast.saved": "Setting saved.",
+    "admin_settings.toast.scheduled": "Change saved for {when}.",
+    "admin_settings.toast.cleared": "Override removed.",
+    "admin_settings.toast.cancelled": "Scheduled change cancelled.",
+    "admin_settings.system_actor": "System"
 }

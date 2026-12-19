@@ -314,7 +314,8 @@ it('checks document number prefixes are 2 to 6 capital letters', function (): vo
 
 it('checks the AI confidence bands: high above medium', function (): void {
     crossCheckRefused('ai.confidence_bands', ['high' => 5000, 'medium' => 5000], 'high (5000) must be above medium (5000)');
-    crossCheckRefused('ai.confidence_bands', ['high' => '9000', 'medium' => 5000], 'high and medium must be whole basis points');
+    // plan-WP-09 decision 9: the type rule now refuses a text leaf of this int map before the check sees it.
+    crossCheckRefused('ai.confidence_bands', ['high' => '9000', 'medium' => 5000], 'ai.confidence_bands must hold whole numbers only');
     crossCheckSave('ai.confidence_bands', ['high' => 9000, 'medium' => 6000]);
 
     expect($this->settings->json('ai.confidence_bands'))->toEqual(['high' => 9000, 'medium' => 6000]);

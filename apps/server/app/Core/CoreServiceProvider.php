@@ -24,6 +24,7 @@ use App\Core\Auth\Defaults\NoEmergencyAccess;
 use App\Core\Auth\Defaults\NoPermissions;
 use App\Core\Auth\Defaults\NoShares;
 use App\Core\Auth\KindRoutedDisplayName;
+use App\Core\Database\NestedConcurrencyErrorDetector;
 use App\Core\Database\PartitionsCommand;
 use App\Core\Files\FileStore;
 use App\Core\Http\Middleware\CanAny;
@@ -61,9 +62,13 @@ use App\Core\Settings\Checks\TriageOnWhileHelpersOn;
 use App\Core\Settings\Checks\UploadTargetBelowOriginal;
 use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
 use App\Core\Settings\SettingsService;
+use App\Core\Settings\Warnings\InstantQueueRefundWarning;
+use App\Core\Settings\Warnings\SignInLimitStricterWarning;
+use App\Core\Settings\Warnings\TokenValueWarning;
 use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
 use App\Core\Ui\Contracts\AuditActorLabels;
+use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
 use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 
@@ -76,6 +81,9 @@ final class CoreServiceProvider extends ServiceProvider
     {
         // Time
         $this->app->singleton(Clock::class, SystemClock::class);
+
+        // plan-WP-09 decision 4: a serialization failure in a nested transaction lets the outer one run again.
+        $this->app->singleton(ConcurrencyErrorDetector::class, NestedConcurrencyErrorDetector::class);
 
         // Audit + access log: one context per request or job (scoped, so a queue worker never reuses the last job's).
         $this->app->scoped(AuditContext::class);
@@ -114,6 +122,12 @@ final class CoreServiceProvider extends ServiceProvider
             ConfidenceBandsOrdered::class,
             RateLimitShape::class,
         ], SettingsService::CROSS_CHECKS);
+        // The confirm dialog's warnings (plan-WP-09 decision 8): they warn, they never refuse a save.
+        $this->app->tag([
+            InstantQueueRefundWarning::class,          // check 9
+            TokenValueWarning::class,                  // check 13
+            SignInLimitStricterWarning::class,         // decision 52 (b)
+        ], SettingsService::CONFIRM_WARNINGS);
 
         // BasePolicy: deny-all answers until WP-08 / WP-12 / WP-16 bind the real resolvers.
         // singletonIf, so a module's binding wins whichever provider registers first.

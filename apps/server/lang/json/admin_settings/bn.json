@@ -1,3 +1,11 @@
 {
-    "admin_settings.title": "সেটিংস"
+    "admin_settings.title": "সেটিংস",
+    "admin_settings.warning.instant_queue_refund": "১০০ %-এর কম: যে রোগীর তাৎক্ষণিক পরামর্শ শুরুই হয়নি, তিনি ফি-র মাত্র {percent}% ফেরত পাবেন।",
+    "admin_settings.warning.token_value": "বাকি {tokens}টি টোকেনের দাম এখন {old}৳, নতুন হারে {new}৳।",
+    "admin_settings.warning.sign_in_stricter": "ডিফল্টের চেয়ে কড়া: অনেকে সাইন ইন করতে আটকে যেতে পারেন",
+    "admin_settings.toast.saved": "সেটিং সংরক্ষণ হয়েছে।",
+    "admin_settings.toast.scheduled": "পরিবর্তনটি {when} থেকে চালু হবে।",
+    "admin_settings.toast.cleared": "আলাদা মান সরানো হয়েছে।",
+    "admin_settings.toast.cancelled": "নির্ধারিত পরিবর্তন বাতিল হয়েছে।",
+    "admin_settings.system_actor": "সিস্টেম"
 }

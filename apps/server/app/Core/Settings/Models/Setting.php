@@ -19,6 +19,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $scope_id
  * @property mixed $value
  * @property int $version
+ * @property bool $is_cleared the latest write of this level was a clear, or a cancel left it holding nothing (decision 3)
  * @property string $updated_by
  */
 final class Setting extends Model implements DeclaresAuditFields
@@ -41,6 +42,7 @@ final class Setting extends Model implements DeclaresAuditFields
         return [
             'value' => 'json',
             'version' => 'integer',
+            'is_cleared' => 'boolean',
         ];
     }
 }
