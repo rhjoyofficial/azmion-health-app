@@ -110,7 +110,7 @@ describe('cms block editor', () => {
 
     it('uploads a picture to the URL from the props and asks for its alt text', async () => {
         const fetchMock = vi.fn(
-            async () =>
+            async (_input: RequestInfo | URL, _init?: RequestInit) =>
                 new Response(
                     JSON.stringify({ fileId: 'f9', url: '/media/f9' }),
                     { status: 200 },
