@@ -15,11 +15,13 @@ use App\Core\Settings\Models\SettingDefinition;
 use App\Core\Time\Clock;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Closure;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Cache\Factory as CacheFactory;
 use Illuminate\Contracts\Container\Container;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Query\Builder;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -210,7 +212,7 @@ final class SettingsService
             throw InvalidSettingValue::because($key, $problem);
         }
 
-        DB::transaction(function () use ($definition, $key, $value, $scope, $scopeType, $scopeId, $reason, $effectiveFrom, $now, $actorId, $expectedVersion): void {
+        $this->scopeTargetGuarded($key, fn () => DB::transaction(function () use ($definition, $key, $value, $scope, $scopeType, $scopeId, $reason, $effectiveFrom, $now, $actorId, $expectedVersion): void {
             $this->lock();
             $row = $this->lockedLevel($key, $scopeType, $scopeId);
             $this->compareVersion($key, $row, $expectedVersion);
@@ -227,7 +229,7 @@ final class SettingsService
                 $reason,
             );
             $this->changed($definition, $effectiveFrom, $scopeType, $scopeId);
-        }, 2);
+        }, 2));
     }
 
     /**
@@ -259,7 +261,7 @@ final class SettingsService
         }
         $this->refuse($key, $this->writeProblems($definition, $scope, $reason, $effectiveFrom, $now));
 
-        DB::transaction(function () use ($definition, $key, $scopeType, $scopeId, $reason, $effectiveFrom, $now, $actorId, $expectedVersion): void {
+        $this->scopeTargetGuarded($key, fn () => DB::transaction(function () use ($definition, $key, $scopeType, $scopeId, $reason, $effectiveFrom, $now, $actorId, $expectedVersion): void {
             $this->lock();
             $row = $this->lockedLevel($key, $scopeType, $scopeId);
             $this->compareVersion($key, $row, $expectedVersion);
@@ -278,7 +280,7 @@ final class SettingsService
                 $reason,
             );
             $this->changed($definition, $effectiveFrom, $scopeType, $scopeId);
-        }, 2);
+        }, 2));
     }
 
     /**
@@ -319,7 +321,7 @@ final class SettingsService
         $scopeId = $target->scope_id === null ? null : (string) $target->scope_id;
         $targetFrom = CarbonImmutable::parse((string) $target->effective_from)->utc();
 
-        DB::transaction(function () use ($definition, $key, $target, $targetFrom, $scopeType, $scopeId, $reason, $now, $actorId, $expectedVersion): void {
+        $this->scopeTargetGuarded($key, fn () => DB::transaction(function () use ($definition, $key, $target, $targetFrom, $scopeType, $scopeId, $reason, $now, $actorId, $expectedVersion): void {
             $this->lock();
             $row = $this->lockedLevel($key, $scopeType, $scopeId);
             $this->compareVersion($key, $row, $expectedVersion);
@@ -356,7 +358,27 @@ final class SettingsService
                 $reason,
             );
             $this->changed($definition, $now, $scopeType, $scopeId);
-        }, 2);
+        }, 2));
+    }
+
+    /**
+     * Runs a write and turns the database guard's refusal of a missing scope target into InvalidSettingValue with the
+     * problem scope_target_gone (review-B item 2): the target was there at the check and was deleted before the row went in.
+     *
+     * @param  Closure(): mixed  $write
+     *
+     * @throws InvalidSettingValue
+     */
+    private function scopeTargetGuarded(string $key, Closure $write): void
+    {
+        try {
+            $write();
+        } catch (QueryException $e) {
+            if (InvalidSettingValue::isScopeTargetGuard($e)) {
+                throw InvalidSettingValue::scopeTargetGone($key, $e);
+            }
+            throw $e;
+        }
     }
 
     /**
