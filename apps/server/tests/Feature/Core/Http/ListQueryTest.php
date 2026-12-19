@@ -163,6 +163,27 @@ it('refuses a cursor made for another sort', function (): void {
         ->assertJsonStructure(['errors' => ['cursor']]);
 });
 
+it('refuses a well-formed cursor whose value or id does not fit the column, and the request after it still works', function (string $sort, array $forged): void {
+    // The cursor is unsigned: anyone can keep its shape and change what it carries.
+    $real = $this->getJson("/api/v1/_kit/items?limit=3&sort={$sort}")->json('meta.next_cursor');
+    $data = json_decode((string) base64_decode(strtr($real, '-_', '+/'), true), true);
+    $cursor = rtrim(strtr(base64_encode((string) json_encode([...$data, ...$forged])), '+/', '-_'), '=');
+
+    $this->getJson("/api/v1/_kit/items?limit=3&sort={$sort}&cursor={$cursor}")
+        ->assertStatus(422)
+        ->assertJsonStructure(['errors' => ['cursor']]);
+
+    // PostgreSQL ends a transaction on a failed statement: the caller's transaction must not be the one that failed.
+    $this->getJson("/api/v1/_kit/items?limit=3&sort={$sort}&cursor={$real}")->assertOk()->assertJsonCount(3, 'data');
+})->with([
+    'text where a time is stored' => ['created_at', ['v' => 'abc']],
+    'a whole number where a time is stored' => ['created_at', ['v' => 7]],
+    'a day that does not exist' => ['created_at', ['v' => '2027-02-30 06:00:00+00']],
+    'an id that is no uuid' => ['created_at', ['id' => 'x']],
+    'text where a whole number is stored' => ['rank', ['v' => 'abc']],
+    'a number too large for the column' => ['rank', ['v' => '99999999999999999999']],
+]);
+
 it('keeps an orWhere inside a filter from escaping the base query', function (): void {
     DB::table('kit_list_items')->insert([
         'id' => (string) Str::uuid(), 'status' => 'closed', 'rank' => 1, 'title' => 'item 1 copy',
