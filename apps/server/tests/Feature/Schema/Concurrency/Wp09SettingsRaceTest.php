@@ -176,7 +176,11 @@ it('lets exactly one of two saves from the same page through, on a level with a 
             ->where('scope_type', $scopeType->value)->where('scope_id', $scopeId)->pluck('version')->all();
         DB::purge('wp09_settings_check');
 
-        expect(array_map(fn (string $r): string => explode(' ', $r, 2)[1], $results))->toBe(['ok', 'stale_write'])
+        // Either child may win: compare the outcomes without their labels.
+        $outcomes = array_map(fn (string $r): string => explode(' ', $r, 2)[1], $results);
+        sort($outcomes);
+
+        expect($outcomes)->toBe(['ok', 'stale_write'])
             ->and($versions)->toEqualCanonicalizing($level === 'global' ? [1, 2] : [1]);
     } finally {
         CommittedChild::cleanUp($marker, $cacheDir, [WP09_SETTINGS_RACE_KEY]);
