@@ -85,6 +85,22 @@ final class RuleSetFixtures
         return $setId;
     }
 
+    /** The active set of $kind as it is, or a new one with the default entry when the kind has none. */
+    public static function currentActiveSet(RuleSetKind $kind): string
+    {
+        $active = DB::table('rule_sets')->where('kind', $kind->value)->where('status', 'active')->value('id');
+
+        return is_string($active) ? $active : self::activeSet($kind);
+    }
+
+    /** An entry of the active set of $kind (the first by id), the set made first when the kind has none. */
+    public static function activeEntryId(RuleSetKind $kind): string
+    {
+        $setId = self::currentActiveSet($kind);
+
+        return (string) DB::table(self::entryTable($kind))->where('rule_set_id', $setId)->orderBy('id')->value('id');
+    }
+
     /**
      * Takes the draft $setId to active the way the guards allow: the active set of its kind retired first, then the
      * status, the reviewer, the publisher and the time in one UPDATE (the publish guard counts the entries then).

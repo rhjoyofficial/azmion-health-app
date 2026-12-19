@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace Database\Factories\Vault;
 
-use App\Core\Ids\SystemActor;
+use App\Core\RuleSets\RuleSetKind;
 use App\Modules\Vault\Models\CriticalValueRule;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Tests\Support\RuleSetFixtures;
 
 /**
  * Default: the potassium limits (below 2.5 or above 6.5 mmol/L) inside a fresh draft rule set of kind
@@ -36,22 +35,9 @@ final class CriticalValueRuleFactory extends Factory
         ];
     }
 
-    /** A draft rule set of $kind (sample mode), the next free version number of that kind. */
+    /** A draft rule set of $kind (sample mode), the next free version number of that kind (the one test helper). */
     public static function sampleRuleSetId(string $kind = 'critical_values'): string
     {
-        $id = (string) Str::uuid7();
-        $version = (int) DB::table('rule_sets')->where('kind', $kind)->max('version_no') + 1;
-        DB::table('rule_sets')->insert([
-            'id' => $id,
-            'kind' => $kind,
-            'version_no' => $version,
-            'status' => 'draft',
-            'title' => 'Sample '.$kind.' v'.$version,
-            'change_note' => 'Sample data',
-            'created_by' => SystemActor::ID,
-            'sample_mode' => true,
-        ]);
-
-        return $id;
+        return RuleSetFixtures::draft(RuleSetKind::from($kind));
     }
 }

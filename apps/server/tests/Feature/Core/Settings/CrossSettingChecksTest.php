@@ -34,6 +34,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\ScopeTargetFixtures;
 
 /*
  * The save checks of spec/08 section 4 and the value-format rules of single rows (plan-WP-05 decision 18, R9, R11):
@@ -51,6 +52,8 @@ const CROSS_CHECK_AI_VENDOR_SEEDER = 'Database\\Seeders\\Core\\AiVendorSeeder';
 beforeEach(function (): void {
     $this->clock = TestClock::install('2027-01-15 06:00:00');
     $this->seed(SettingDefinitionSeeder::class);
+    // plan-WP-09 decision 6: an override names a real target.
+    ScopeTargetFixtures::make(doctors: [CROSS_CHECK_DOCTOR], specialities: [CROSS_CHECK_SPECIALITY]);
     $this->actingAs(User::factory()->create());
     // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
     FactorsFixtures::allowSettings();

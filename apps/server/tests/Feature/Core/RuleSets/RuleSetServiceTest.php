@@ -18,6 +18,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\RuleSetFixtures;
 
 beforeEach(function (): void {
     // A serializing store (CLAUDE.md trap), in a folder of its own.
@@ -34,10 +35,12 @@ beforeEach(function (): void {
     FactorsFixtures::allowSettings();
     $this->ruleSets = app(RuleSetService::class);
 
-    // Draft, submit and (as whoever is signed in) publish one version.
+    // Draft (with one entry: an empty list is never published, plan-WP-09 decision 17), submit and (as whoever is
+    // signed in) publish one version.
     $this->publishNew = function (RuleSetKind $kind, ?User $publisher = null): RuleSet {
         $this->actingAs($this->author);
         $draft = $this->ruleSets->createDraft($kind, 'Sample list', 'First list for tests');
+        RuleSetFixtures::entry($kind, $draft->id);
         $this->ruleSets->submit($draft);
         $this->actingAs($publisher ?? $this->author);
 
@@ -86,6 +89,7 @@ it('retires the old version on publish, so new records pin the new one and old r
 
     $this->clock->advance('1 day');
     $second = $this->ruleSets->createDraft(RuleSetKind::Helplines, 'Fixed numbers', 'Two numbers corrected', copyOf: $first);
+    RuleSetFixtures::entry(RuleSetKind::Helplines, $second->id);
     $this->ruleSets->submit($second);
     $this->ruleSets->publish($second);
 
@@ -110,6 +114,7 @@ it('serves the active version through a serializing cache and drops it on publis
 it('does not cache a publish that rolls back', function (): void {
     $first = ($this->publishNew)(RuleSetKind::DangerSigns);
     $draft = $this->ruleSets->createDraft(RuleSetKind::DangerSigns, 'v2', 'note');
+    RuleSetFixtures::entry(RuleSetKind::DangerSigns, $draft->id);
     $this->ruleSets->submit($draft);
 
     try {
@@ -130,6 +135,7 @@ it('outside sample mode refuses an author publishing their own version, and reco
     switchSampleModeOff();
 
     $draft = $this->ruleSets->createDraft(RuleSetKind::MedicineRules, 'Real list', 'Reviewed by the medical lead');
+    RuleSetFixtures::entry(RuleSetKind::MedicineRules, $draft->id);
     $this->ruleSets->submit($draft);
 
     expect(fn () => $this->ruleSets->publish($draft))->toThrow(RuleSetRefused::class, 'someone other than its author');
@@ -195,10 +201,21 @@ it('needs a signed-in user', function (): void {
 
 describe('the database', function (): void {
     beforeEach(function (): void {
-        $this->insertSet = fn (array $columns): string => (string) DB::table('rule_sets')->insertGetId([
-            'kind' => 'medicine_rules', 'version_no' => 1, 'status' => 'draft', 'title' => 't', 'change_note' => 'n',
-            'created_by' => $this->author->id, 'sample_mode' => false, ...$columns,
-        ]);
+        // A set goes in only as a draft (plan-WP-09 decision 17): $columns that hold a status other than draft are
+        // written by an UPDATE after the draft got its one entry, the way a publish writes them.
+        $this->insertSet = function (array $columns): string {
+            $published = array_intersect_key($columns, array_flip(['status', 'reviewed_by', 'published_by', 'published_at']));
+            $id = (string) DB::table('rule_sets')->insertGetId([
+                'kind' => 'medicine_rules', 'version_no' => 1, 'status' => 'draft', 'title' => 't', 'change_note' => 'n',
+                'created_by' => $this->author->id, 'sample_mode' => false, ...array_diff_key($columns, $published),
+            ]);
+            if (($published['status'] ?? 'draft') !== 'draft') {
+                RuleSetFixtures::entry(RuleSetKind::from($columns['kind'] ?? 'medicine_rules'), $id);
+                DB::table('rule_sets')->where('id', $id)->update($published);
+            }
+
+            return $id;
+        };
         // Each refused statement runs in its own savepoint, so the test's transaction stays usable.
         $this->refused = fn (Closure $statement) => expect(fn () => DB::transaction($statement))->toThrow(QueryException::class);
     });
@@ -228,6 +245,7 @@ describe('the database', function (): void {
     it('freezes published versions and never deletes them', function (): void {
         $active = ($this->publishNew)(RuleSetKind::MedicineRules);
         $draft = $this->ruleSets->createDraft(RuleSetKind::MedicineRules, 'v2', 'n');
+        RuleSetFixtures::entry(RuleSetKind::MedicineRules, $draft->id);
 
         ($this->refused)(fn () => DB::table('rule_sets')->where('id', $active->id)->update(['title' => 'rewritten']));
         ($this->refused)(fn () => DB::table('rule_sets')->where('id', $active->id)->update(['status' => 'draft']));

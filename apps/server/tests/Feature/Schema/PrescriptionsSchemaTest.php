@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Database\Casts\Bytea;
-use App\Core\Ids\SystemActor;
+use App\Core\RuleSets\RuleSetKind;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Booking\Models\Booking;
@@ -28,6 +28,7 @@ use Database\Factories\Prescriptions\MedicineRuleFactory;
 use Database\Factories\Prescriptions\PrescriptionVersionFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Tests\Support\RuleSetFixtures;
 
 /*
  * M06 Prescriptions (spec/02 section 7, plan-WP-04 decisions 4, 6, 7, 11, review items R3, R4, R8, R9): what the
@@ -625,10 +626,11 @@ describe('medicine_rules', function (): void {
     });
 
     it('refuses rows in a rule set that is not a draft (decision 6, R8)', function (string $status): void {
-        $ruleSetId = MedicineRuleFactory::draftRuleSetId();
-        DB::table('rule_sets')->where('id', $ruleSetId)->update($status === 'active'
-            ? ['status' => 'active', 'published_by' => SystemActor::ID, 'published_at' => CarbonImmutable::now()]
-            : ['status' => $status]);
+        // An active set is made with one entry (an empty list is never published, plan-WP-09 decision 17).
+        $ruleSetId = $status === 'active' ? RuleSetFixtures::activeSet(RuleSetKind::MedicineRules) : MedicineRuleFactory::draftRuleSetId();
+        if ($status !== 'active') {
+            DB::table('rule_sets')->where('id', $ruleSetId)->update(['status' => $status]);
+        }
 
         schemaRefuses(fn () => MedicineRule::factory()->create(['rule_set_id' => $ruleSetId]), "rule set {$ruleSetId} is {$status}, its entries are frozen");
     })->with(['in_review', 'active']);

@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
+use Tests\Support\AdminGrants;
 use Tests\Support\FlowsFixtures;
 
 /*
@@ -219,7 +220,7 @@ describe('the Gate', function (): void {
     it('denies a catalogue key the database does not hold yet (fail closed)', function (): void {
         $admin = permsUser('staff', ['ADM']);
         $id = DB::table('permissions')->where('key', 'foundation.audit.read')->value('id');
-        DB::table('role_permissions')->where('permission_id', $id)->delete();
+        AdminGrants::unguarded(fn () => DB::table('role_permissions')->where('permission_id', $id)->delete());
         DB::table('permissions')->where('id', $id)->delete();
         app(PermissionSet::class)->flush();
 

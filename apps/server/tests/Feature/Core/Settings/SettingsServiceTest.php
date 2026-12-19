@@ -18,6 +18,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\ScopeTargetFixtures;
 
 const SETTINGS_TEST_DOCTOR = '0193b3a0-7c4e-7a1b-9c3d-00000000000d';
 const SETTINGS_TEST_OTHER_DOCTOR = '0193b3a0-7c4e-7a1b-9c3d-0000000000dd';
@@ -32,6 +33,13 @@ beforeEach(function (): void {
 
     $this->clock = TestClock::install('2027-01-15 06:00:00');
     $this->seed(SettingDefinitionSeeder::class);
+    // plan-WP-09 decision 6: an override names a real target.
+    ScopeTargetFixtures::make(
+        doctors: [SETTINGS_TEST_DOCTOR, SETTINGS_TEST_OTHER_DOCTOR],
+        specialities: [SETTINGS_TEST_SPECIALITY],
+        areas: [SETTINGS_TEST_AREA],
+        roles: [SETTINGS_TEST_ROLE],
+    );
 
     // A test-only definition that may live at every scope level.
     DB::table('setting_definitions')->insert([
