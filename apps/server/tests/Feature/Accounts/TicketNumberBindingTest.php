@@ -93,7 +93,8 @@ it('web: a pin_reset ticket won on the forgot-PIN page with a code to the old nu
     $this->post('/app/pin/forgot/verify', ['code' => (string) FlowsFixtures::code($old)])->assertRedirect('/app/pin/forgot');
     $move = r5BindMove($user);
 
-    $this->post('/app/pin/forgot/pin', ['pin' => '739164', 'pin_confirmation' => '739164'])->assertRedirect();
+    // Posted as the page posts it (an Inertia visit): a refusal comes back as a redirect with the problem for the Alert.
+    $this->post('/app/pin/forgot/pin', ['pin' => '739164', 'pin_confirmation' => '739164'], ['X-Inertia' => 'true'])->assertStatus(303);
     $props = $this->get('/app/pin/forgot')->assertOk()->viewData('page')['props'];
 
     expect($props['problem']['code'] ?? null)->toBe('ticket_invalid')
