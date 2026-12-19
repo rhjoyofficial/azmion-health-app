@@ -9,7 +9,10 @@ use App\Modules\Foundation\Actions\DisableTwoStep;
 use App\Modules\Foundation\Actions\EnableTwoStep;
 use App\Modules\Foundation\Actions\ResetSecondStep;
 use App\Modules\Foundation\Models\DeviceSession;
+use App\Modules\Foundation\Models\StaffApproval;
 use App\Modules\Foundation\Models\UserTwoFactor;
+use App\Modules\Foundation\Support\SecondAdminApproval;
+use App\Modules\Foundation\Support\StaffApprovals;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -169,10 +172,17 @@ it('needs a second admin to approve the reset of an admin', function (): void {
     $target = FactorsFixtures::user(['ADM']);
     $ops = FactorsFixtures::user(['OPS']);
 
-    expect(fn () => app(ResetSecondStep::class)->handle($first, $target, 'Lost phone'))->toThrow(AuthorizationException::class)
-        ->and(fn () => app(ResetSecondStep::class)->handle($first, $target, 'Lost phone', $first))->toThrow(AuthorizationException::class)
-        ->and(fn () => app(ResetSecondStep::class)->handle($first, $target, 'Lost phone', $ops))->toThrow(AuthorizationException::class);
+    // FIX-1: the consent of a second admin to a pending request of the first (a made-up approver id is no consent).
+    $approval = new StaffApproval;
+    $approval->forceFill(['action' => StaffApproval::SECOND_STEP_RESET, 'target_user_id' => $target->id, 'requested_by' => $first->id,
+        'payload_hash' => StaffApprovals::resetPayload($target->id), 'reason' => 'Lost phone', 'status' => 'pending',
+        'expires_at' => CarbonImmutable::now()->addHour(), 'created_at' => CarbonImmutable::now(), 'updated_at' => CarbonImmutable::now()])->save();
+    $consent = fn ($approver) => new SecondAdminApproval($approval->id, $approver, StaffApproval::SECOND_STEP_RESET);
 
-    app(ResetSecondStep::class)->handle($first, $target, 'Lost phone', $second);
+    expect(fn () => app(ResetSecondStep::class)->handle($first, $target, 'Lost phone'))->toThrow(AuthorizationException::class)
+        ->and(fn () => app(ResetSecondStep::class)->handle($first, $target, 'Lost phone', $consent($first)))->toThrow(AuthorizationException::class)
+        ->and(fn () => app(ResetSecondStep::class)->handle($first, $target, 'Lost phone', $consent($ops)))->toThrow(AuthorizationException::class);
+
+    app(ResetSecondStep::class)->handle($first, $target, 'Lost phone', $consent($second));
     expect($target->refresh()->pin_hash)->toBeNull();
 });
