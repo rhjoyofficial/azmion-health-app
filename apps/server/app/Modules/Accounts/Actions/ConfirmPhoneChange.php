@@ -26,6 +26,7 @@ use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\CodeProblem;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\TicketKind;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -89,7 +90,18 @@ final class ConfirmPhoneChange
 
         // Run again once when PostgreSQL ends it for a concurrent change (a waiter at REPEATABLE READ): decide()
         // reads everything it uses inside the transaction, so a second run starts clean.
-        $done = DB::transaction(fn (): CodeProblem|AuthProblem|array|null => $this->decide($user->id, $surface, $ticket, $requestId, $oldCode, $newCode, $keepDeviceSessionId), 2);
+        $decide = fn (): CodeProblem|AuthProblem|array|null => $this->decide($user->id, $surface, $ticket, $requestId, $oldCode, $newCode, $keepDeviceSessionId);
+        try {
+            $done = DB::transaction($decide, 2);
+        } catch (UniqueConstraintViolationException $taken) {
+            // A sign-up wrote the new number after decide() checked it and before the switch (verifier round 4, R4-L4).
+            // Everything rolled back, nothing is spent; decided once more, it sees that account and closes the move
+            // with 409 number_taken, the answer it gets when the account was there before.
+            if (! str_contains($taken->getMessage(), 'users_phone_hash_kind_unique')) {
+                throw $taken;
+            }
+            $done = DB::transaction($decide, 2);
+        }
 
         if ($done instanceof CodeProblem || $done instanceof AuthProblem) {
             // Committed first, refused now: the counted wrong try or the closed move stays (R5, B-N10).
