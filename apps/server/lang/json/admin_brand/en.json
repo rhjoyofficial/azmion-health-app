@@ -60,5 +60,13 @@
     "admin_brand.history.old_logo": "Old logo picture",
     "admin_brand.history.new_logo": "New logo picture",
     "admin_brand.history.none_title": "No changes yet",
-    "admin_brand.history.none": "The brand has not been changed yet."
+    "admin_brand.history.none": "The brand has not been changed yet.",
+    "admin_brand.logo.too_small": "The logo is too small: each side must be at least 128 px.",
+    "admin_brand.logo.too_large": "The logo is too large: each side can be at most 2048 px. Save it smaller and upload it again.",
+    "admin_brand.logo.not_saved": "Choose a logo uploaded on this page, or the bundled mark.",
+    "admin_brand.toast.saved": "Brand saved. Apps, the website and new PDFs take it on their next load.",
+    "admin_brand.toast.unchanged": "Nothing changed: the brand stays as it was.",
+    "admin_brand.error.contrast": "A colour pair is hard to read (below 4.5:1): {pairs}.",
+    "admin_brand.error.phone": "Type the phone as digits in groups, for example 09611-123456.",
+    "admin_brand.error.refused": "This value cannot be saved: {problem}"
 }

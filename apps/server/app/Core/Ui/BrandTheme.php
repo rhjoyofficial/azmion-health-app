@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Core\Ui;
 
+use App\Core\Http\PublicUrl;
+use App\Core\Settings\Checks\BrandLogoFile;
+use App\Core\Settings\SettingsService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Log;
 
@@ -31,6 +34,7 @@ final class BrandTheme
         public readonly string $nameBn,
         public readonly string $logoUrl,
         public readonly array $cssVars,
+        private readonly string $version,
     ) {}
 
     /** The brand in force for this request (gallery override first), read once per request. */
@@ -47,8 +51,9 @@ final class BrandTheme
         $nameEn = $settings->get('brand.name_en', self::DEFAULT_NAME_EN, $isName);
         // An empty Bangla name is a real admin choice (spec/08: Bangla screens then show the English name).
         $nameBn = $settings->get('brand.name_bn', self::DEFAULT_NAME_BN, fn (mixed $v): bool => $v === '' || $isName($v));
-        // A null logo is the bundled mark; an uploaded file id becomes a link only in WP-09 (with its route).
-        $settings->get('brand.logo_file', null, fn (mixed $v): bool => $v === null || is_string($v));
+        // A null logo is the bundled mark; an uploaded logo is a link to GET /brand/logo/{id} (plan-WP-09 decision
+        // 28) while its file is a live brand PNG; anything else keeps the bundled mark.
+        $logoFile = $settings->get('brand.logo_file', null, fn (mixed $v): bool => $v === null || is_string($v));
 
         $override = UiOverrides::of($request)?->brandTokens;
         $stored = $override ?? $settings->get('brand.colour_tokens', BrandTokens::DESIGN, fn (mixed $v): bool => is_array($v));
@@ -57,11 +62,19 @@ final class BrandTheme
             Log::warning('ui: brand colour tokens partly refused: '.implode('; ', $tokens->problems()));
         }
 
+        // plan-WP-09 decision 26: the stored brand version (the number of brand changes in force); a gallery
+        // override of the colours adds its own mark so a client never keeps the real brand for the preview.
+        $version = (string) app(SettingsService::class)->brandVersion();
+        if ($override !== null) {
+            $version .= '-'.substr(hash('sha256', json_encode($tokens->values(), JSON_THROW_ON_ERROR)), 0, 8);
+        }
+
         $brand = new self(
             is_string($nameEn) ? $nameEn : self::DEFAULT_NAME_EN,
             is_string($nameBn) ? $nameBn : self::DEFAULT_NAME_BN,
-            self::DEFAULT_LOGO,
+            self::logoUrl($logoFile) ?? self::DEFAULT_LOGO,
             $tokens->cssVariables(),
+            $version,
         );
         $request->attributes->set(self::class, $brand);
 
@@ -103,9 +116,19 @@ final class BrandTheme
         return implode("\n", $lines);
     }
 
-    /** Changes whenever anything shown changes; WP-09 replaces it with the stored brand_version. */
+    /** The stored brand_version (plan-WP-09 decision 26), as text. */
     public function version(): string
     {
-        return substr(hash('sha256', json_encode([$this->nameEn, $this->nameBn, $this->logoUrl, $this->cssVars], JSON_THROW_ON_ERROR)), 0, 12);
+        return $this->version;
+    }
+
+    /** The public link of an uploaded logo, or null when $fileId is not a live brand PNG (the bundled mark then). */
+    public static function logoUrl(mixed $fileId): ?string
+    {
+        if (! is_string($fileId) || ! BrandLogoFile::isLive($fileId)) {
+            return null;
+        }
+
+        return PublicUrl::to('/brand/logo/'.strtolower($fileId));
     }
 }

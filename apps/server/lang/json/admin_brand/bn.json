@@ -60,5 +60,13 @@
     "admin_brand.history.old_logo": "আগের লোগোর ছবি",
     "admin_brand.history.new_logo": "নতুন লোগোর ছবি",
     "admin_brand.history.none_title": "এখনো কোনো পরিবর্তন নেই",
-    "admin_brand.history.none": "ব্র্যান্ড এখনো বদলানো হয়নি।"
+    "admin_brand.history.none": "ব্র্যান্ড এখনো বদলানো হয়নি।",
+    "admin_brand.logo.too_small": "লোগোটি খুব ছোট: প্রতিটি দিক অন্তত 128 px হতে হবে।",
+    "admin_brand.logo.too_large": "লোগোটি খুব বড়: প্রতিটি দিক সর্বোচ্চ 2048 px হতে পারে। ছোট করে সংরক্ষণ করে আবার আপলোড করুন।",
+    "admin_brand.logo.not_saved": "এই পেজে আপলোড করা একটি লোগো বা নিজস্ব চিহ্ন বেছে নিন।",
+    "admin_brand.toast.saved": "ব্র্যান্ড সংরক্ষণ হয়েছে। অ্যাপ, ওয়েবসাইট ও নতুন PDF পরের বার খোলার সময় এটি নেবে।",
+    "admin_brand.toast.unchanged": "কিছু বদলায়নি: ব্র্যান্ড আগের মতোই আছে।",
+    "admin_brand.error.contrast": "একটি রঙের জোড়া পড়া কঠিন (4.5:1-এর কম): {pairs}।",
+    "admin_brand.error.phone": "ফোন নম্বর সংখ্যার দলে লিখুন, যেমন 09611-123456।",
+    "admin_brand.error.refused": "এই মানটি সংরক্ষণ করা যাবে না: {problem}"
 }

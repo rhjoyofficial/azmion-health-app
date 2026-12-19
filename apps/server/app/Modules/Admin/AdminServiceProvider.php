@@ -4,10 +4,14 @@ declare(strict_types=1);
 
 namespace App\Modules\Admin;
 
+use App\Core\Areas\AreaTree;
+use App\Core\Settings\Checks\BrandLogoFile;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Core\Settings\Models\SettingDefinition;
+use App\Core\Settings\SettingsService;
 use App\Modules\Admin\Policies\SettingDefinitionPolicy;
 use App\Modules\Admin\Support\AreaScopeTargets;
+use App\Modules\Admin\Support\CachedAreaTree;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -23,7 +27,11 @@ final class AdminServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        // Group D: CachedAreaTree bound to Core's AreaTree (decision 24).
+        // Group D: CachedAreaTree bound to Core's AreaTree (decision 24): one instance, so the writers and the readers
+        // of a process share its pending count. The single-key check of brand.logo_file (decision 25).
+        $this->app->singleton(CachedAreaTree::class);
+        $this->app->singleton(AreaTree::class, fn ($app): CachedAreaTree => $app->make(CachedAreaTree::class));
+        $this->app->tag([BrandLogoFile::class], SettingsService::CROSS_CHECKS);
 
         // Group A: the area targets of a setting override (decision 6).
         $this->app->singleton(AreaScopeTargets::class);
