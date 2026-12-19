@@ -81,7 +81,7 @@ it('web: a late copy of an older finished confirm keeps the move that is open in
     $this->post("/app/settings/phone/{$move1}/confirm", $codes1, ['X-Inertia' => 'true'])->assertStatus(303);
     $props = $page();
     expect($props['problem'] ?? null)->toBeNull()
-        ->and($props['phoneChange']['id'] ?? null)->toBe($move2)
+        ->and((string) ($props['phoneChange']['actions']['confirm'] ?? 'no open move'))->toEndWith("/settings/phone/{$move2}/confirm")
         ->and(DB::table('phone_change_requests')->where('id', $move2)->value('status'))->toBe('pending');
 
     // And move 2 still finishes with its own codes.
