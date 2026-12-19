@@ -2,7 +2,6 @@
 // admin menu, the h1 in the top bar, the page line and buttons, a Back link, both languages,
 // Light and Night, axe clean; and useAdminRun, which repeats a write after a step-up.
 import { router } from '@inertiajs/react';
-import type { Page } from '@inertiajs/core';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
@@ -100,7 +99,7 @@ describe('useAdminRun', () => {
         post.mockImplementationOnce((_url, _data, options) => {
             options?.onSuccess?.({
                 props: { problem: { code: 'step_up_required' } },
-            } as unknown as Page);
+            } as never);
         });
         const user = userEvent.setup();
         renderKit(<Runner />);
@@ -108,7 +107,9 @@ describe('useAdminRun', () => {
         await user.click(screen.getByRole('button', { name: 'Go' }));
 
         expect(
-            await screen.findByRole('alertdialog', { name: 'Confirm it is you' }),
+            await screen.findByRole('alertdialog', {
+                name: 'Confirm it is you',
+            }),
         ).toBeInTheDocument();
     });
 });
