@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation;
 
+use App\Core\Auth\Contracts\AdminSurfacePrompts;
 use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\SessionTimeouts;
@@ -23,6 +24,7 @@ use App\Modules\Foundation\Models\Permission;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Foundation\Support\AccessToken;
+use App\Modules\Foundation\Support\AdminPrompts;
 use App\Modules\Foundation\Support\IdleLimits;
 use App\Modules\Foundation\Support\NamedMedicalLeads;
 use App\Modules\Foundation\Support\PartnerDisplayNames;
@@ -59,6 +61,8 @@ final class FoundationServiceProvider extends ServiceProvider
         SmsBinding::register($this->app);
         // Decision 27: the idle limits behind the shared `sessionTimeout` prop and the IdleTimeout middleware.
         $this->app->scoped(SessionTimeouts::class, IdleLimits::class);
+        // plan-WP-09 step 4, lead change L-1: the shared step-up prompt and auth problem of the admin pages.
+        $this->app->scoped(AdminSurfacePrompts::class, AdminPrompts::class);
         // WP-09 group A: the role targets of a setting override (plan-WP-09 decision 6).
         $this->app->singleton(RoleScopeTargets::class);
         $this->app->tag([RoleScopeTargets::class], ScopeTargets::TAG);

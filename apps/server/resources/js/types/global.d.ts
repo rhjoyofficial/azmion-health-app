@@ -1,4 +1,10 @@
-import type { Auth, SessionTimeout, SharedNotices } from '@/types/auth';
+import type {
+    Auth,
+    SessionTimeout,
+    SharedAuthProblem,
+    SharedNotices,
+    SharedStepUp,
+} from '@/types/auth';
 import type { BrandProp, SidebarState, UiPrefs } from '@/types/ui-kit';
 
 declare module '@inertiajs/core' {
@@ -13,6 +19,8 @@ declare module '@inertiajs/core' {
             sessionTimeout: SessionTimeout;
             sidebar: SidebarState;
             notices: SharedNotices;
+            stepUp: SharedStepUp;
+            problem: SharedAuthProblem;
         };
     }
 }

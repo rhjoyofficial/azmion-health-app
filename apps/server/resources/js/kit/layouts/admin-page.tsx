@@ -21,8 +21,8 @@ import { cn } from '@/lib/utils';
 import type { SessionTimeoutProps } from '@/types/auth-pages';
 
 /**
- * The step-up data of an admin page. Not shared by the server yet (group F hand-back, lead change
- * L-1): until it is, a write that needs a step-up comes back with its error and no dialog opens.
+ * The step-up data of an admin page: the shared `stepUp` prop (lead change L-1, SharedStepUp in
+ * types/auth.ts), null off the signed-in admin surface, and then no dialog opens.
  */
 export type AdminStepUp = {
     url: string;
