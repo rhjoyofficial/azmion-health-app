@@ -91,5 +91,7 @@
     "admin_staff.approval.confirm_cancel": "Cancel your request?",
     "admin_staff.approval.phone_label": "Full new number",
     "admin_staff.approval.phone_hint": "Call the staff member on a number you already know and type the new number they give you.",
-    "admin_staff.approval.phone_required": "Type the full new number."
+    "admin_staff.approval.phone_required": "Type the full new number.",
+    "admin_staff.column.last_sign_in": "Last sign-in",
+    "admin_staff.last_sign_in.never": "Not yet"
 }

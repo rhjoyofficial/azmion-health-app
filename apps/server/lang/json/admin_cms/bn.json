@@ -148,5 +148,11 @@
     "admin_cms.toast.legal_set": "আইনি খসড়া চিহ্নিত হয়েছে।",
     "admin_cms.toast.legal_cleared": "চূড়ান্ত লেখা চিহ্নিত হয়েছে।",
     "admin_cms.toast.order_saved": "ক্রম সংরক্ষিত হয়েছে।",
-    "admin_cms.toast.image_deleted": "ছবি সরিয়ে নেওয়া হয়েছে।"
+    "admin_cms.toast.image_deleted": "ছবি সরিয়ে নেওয়া হয়েছে।",
+    "admin_cms.image.delete": "ছবি মুছুন",
+    "admin_cms.image.delete_body": "ছবিটি ও এর ছোট কপিগুলো চিরতরে মুছে যাবে। কোনো চালু বা সময় ঠিক করা সংস্করণে ছবিটি থাকলে মোছা যাবে না।",
+    "admin_cms.image.delete_failed": "ছবিটি মোছা যায়নি। আবার চেষ্টা করুন।",
+    "admin_cms.image.gone": "এই ছবিটি সরিয়ে নেওয়া হয়েছে, তাই দেখানো হচ্ছে না।",
+    "admin_cms.image.gone_edit": "এই ছবিটি সরিয়ে নেওয়া হয়েছে। ব্লকটি সরিয়ে দিন, তারপর খসড়া সংরক্ষণ করুন।",
+    "admin_cms.block.items_plain": "আপনি যে লাইনগুলো বদলেছেন, সেগুলোর মোটা অক্ষর, বাঁকা অক্ষর ও লিংক সরানো হয়েছে।"
 }

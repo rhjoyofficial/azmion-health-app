@@ -421,6 +421,13 @@ export type RolePermissionRow = {
     protected: boolean;
     /** Outside the role's ceiling (decision 55): never addable. */
     outsideCeiling: boolean;
+    /**
+     * The permission matrix letter of the role for this key (database/data/permission-matrix.php, step 4 F-A3):
+     * A allow, S scoped, R with a written reason, O own record only (patient-side roles), N never (`-` reads N; a
+     * trailing note mark is dropped). A custom role shows the letter of the system role it goes back to (the ceiling
+     * rule, decision 55); null when the role has no matrix column.
+     */
+    letter: 'A' | 'S' | 'R' | 'O' | 'N' | null;
 };
 
 /** component `admin/roles/show` */
@@ -459,6 +466,8 @@ export type StaffRow = {
     isSample: boolean;
     /** The detail page is ADM only; null for OPS. */
     showUrl: string | null;
+    /** users.last_login_at in Dhaka time (written by WP-07 at sign-in); null before the first sign-in (step 4 F-A5). */
+    lastSignInAt: IsoTime | null;
 };
 
 export type StaffRoleOption = {
@@ -618,7 +627,11 @@ export type CmsBlock =
     | {
           type: 'image';
           fileId: string;
-          url: string;
+          /**
+           * Display link of the picture, added by the server and stripped again on save. Null when the picture
+           * was taken back (no live CMS original any more): show a placeholder, never a broken picture (step 4).
+           */
+          url: string | null;
           alt: string;
           caption: string | null;
       }
@@ -666,6 +679,13 @@ export type CmsEditPageProps = {
     /** ADM with settings.edit: "Publish as final" on a legal entry, with a fresh step-up (decision 43). */
     canPublishAsFinal: boolean;
     canClearLegalDraft: boolean;
+    /**
+     * DELETE { reason } link of each live picture the draft names, keyed by file id (decision 44, step 4 F-C2).
+     * A picture taken back has none. Kept outside the blocks because a save strips only `url` from an image
+     * block. A picture uploaded on the page gets its link from the upload answer (CmsImageUploadAnswer).
+     * Refused with 409 image_in_use (words on `file`) while a published or scheduled version names it.
+     */
+    imageDeleteUrls: Record<string, string>;
     actions: {
         /** POST { title, summary, blocks, seo, basedOnVersion }. */
         saveVersion: string;
@@ -676,11 +696,18 @@ export type CmsEditPageProps = {
         legalDraft: string | null;
         /** PATCH { sort, version } (no reason, decision 42a). */
         order: string;
-        /** POST multipart { file } (PNG or JPEG): { fileId, url } (decision 44). */
+        /** POST multipart { file } (PNG or JPEG): CmsImageUploadAnswer (decision 44). */
         uploadImage: string;
         history: string;
         back: string;
     };
+};
+
+/** The JSON answer (201) of `actions.uploadImage`: the new picture, its display link and its DELETE { reason } link. */
+export type CmsImageUploadAnswer = {
+    fileId: string;
+    url: string;
+    deleteUrl: string;
 };
 
 // ---------------------------------------------------------------- Record history (decision 48; lead, step 4)
@@ -711,6 +738,7 @@ export type AdminPageComponents = {
     'admin/roles/show': RoleShowPageProps;
     'admin/staff/index': StaffIndexPageProps;
     'admin/staff/show': StaffShowPageProps;
+    'admin/staff/approvals': StaffApprovalsPageProps;
     'admin/cms/index': CmsIndexPageProps;
     'admin/cms/edit': CmsEditPageProps;
     'admin/history': RecordHistoryPageProps;

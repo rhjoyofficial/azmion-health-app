@@ -3,8 +3,12 @@
 // server checks and rebuilds them (SafeHref). A picture is uploaded to the URL from the page
 // props, re-encoded by the server, and comes back as an image block that needs its alt text.
 // Controlled: the page keeps the blocks and gets every change through `onChange`.
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+// WP-09 step 4: a list edit keeps the spans of every line whose text did not change (F-C4); a
+// picture taken back (`url` null) shows words, never a broken picture; the page gets the delete
+// link of an upload and may draw its own controls (Delete image) under a picture block (F-C2).
+import { ArrowDown, ArrowUp, ImageOff, Plus, Trash2 } from 'lucide-react';
 import { useId, useState } from 'react';
+import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
 import { Checkbox } from '@/kit/forms/checkbox';
@@ -14,10 +18,19 @@ import { Select } from '@/kit/forms/select';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
+import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
-import type { CmsBlock, CmsSpan } from '@/types/admin-pages';
+import type {
+    CmsBlock,
+    CmsImageUploadAnswer,
+    CmsSpan,
+} from '@/types/admin-pages';
 
 type AddableType = Exclude<CmsBlock['type'], 'image'>;
+
+export type CmsImageBlock = Extract<CmsBlock, { type: 'image' }>;
+
+type CmsListBlock = Extract<CmsBlock, { type: 'list' }>;
 
 const ADDABLE: AddableType[] = [
     'heading',
@@ -58,6 +71,102 @@ function withMark(
     const { marks: _old, ...rest } = span;
 
     return next.length > 0 ? { ...rest, marks: next } : rest;
+}
+
+/** The text of one list item, its spans joined (one line of the list field). */
+function itemText(item: CmsSpan[]): string {
+    return item.map((span) => span.text).join('');
+}
+
+function isFormatted(item: CmsSpan[]): boolean {
+    return item.some(
+        (span) => (span.marks?.length ?? 0) > 0 || Boolean(span.href),
+    );
+}
+
+/**
+ * The lines of the list field back to items (F-C4). A line whose text an old item still has keeps
+ * that item's spans (bold, italic, link), also when lines were added or moved around it; a changed
+ * line is plain. `removed` is true when a formatted item did not survive.
+ */
+function editListItems(
+    old: CmsSpan[][],
+    value: string,
+): { items: CmsSpan[][]; removed: boolean } {
+    const used = new Set<number>();
+    const unused = (at: number, line: string) =>
+        !used.has(at) && old[at] !== undefined && itemText(old[at]) === line;
+    const items = value.split('\n').map((line, index): CmsSpan[] => {
+        const at = unused(index, line)
+            ? index
+            : old.findIndex((_item, other) => unused(other, line));
+        const kept = at >= 0 ? old[at] : undefined;
+
+        if (kept) {
+            used.add(at);
+
+            return kept;
+        }
+
+        return [{ text: line }];
+    });
+
+    return {
+        items,
+        removed: old.some((item, at) => !used.has(at) && isFormatted(item)),
+    };
+}
+
+function ListItemsField({
+    block,
+    onChange,
+}: {
+    block: CmsListBlock;
+    onChange: (block: CmsBlock) => void;
+}) {
+    const { t } = useI18n();
+    const [removed, setRemoved] = useState(false);
+
+    return (
+        <div className="flex flex-col gap-3">
+            <Checkbox
+                label={t('admin_cms.block.numbered')}
+                checked={block.ordered}
+                onCheckedChange={(on) =>
+                    onChange({ ...block, ordered: on === true })
+                }
+            />
+            <FormField
+                label={t('admin_cms.block.items')}
+                hint={t('admin_cms.block.items_hint')}
+            >
+                {(control) => (
+                    <Textarea
+                        {...control}
+                        rows={4}
+                        value={block.items.map(itemText).join('\n')}
+                        onChange={(event) => {
+                            const next = editListItems(
+                                block.items,
+                                event.target.value,
+                            );
+
+                            if (next.removed) {
+                                setRemoved(true);
+                            }
+
+                            onChange({ ...block, items: next.items });
+                        }}
+                    />
+                )}
+            </FormField>
+            {removed ? (
+                <p role="status" className="text-small text-text-warning">
+                    {t('admin_cms.block.items_plain')}
+                </p>
+            ) : null}
+        </div>
+    );
 }
 
 function SpansField({
@@ -161,9 +270,11 @@ function SpansField({
 function BlockFields({
     block,
     onChange,
+    imageActions,
 }: {
     block: CmsBlock;
     onChange: (block: CmsBlock) => void;
+    imageActions?: (block: CmsImageBlock) => ReactNode;
 }) {
     const { t } = useI18n();
 
@@ -259,41 +370,7 @@ function BlockFields({
                 </div>
             );
         case 'list':
-            return (
-                <div className="flex flex-col gap-3">
-                    <Checkbox
-                        label={t('admin_cms.block.numbered')}
-                        checked={block.ordered}
-                        onCheckedChange={(on) =>
-                            onChange({ ...block, ordered: on === true })
-                        }
-                    />
-                    <FormField
-                        label={t('admin_cms.block.items')}
-                        hint={t('admin_cms.block.items_hint')}
-                    >
-                        {(control) => (
-                            <Textarea
-                                {...control}
-                                rows={4}
-                                value={block.items
-                                    .map((item) =>
-                                        item.map((span) => span.text).join(''),
-                                    )
-                                    .join('\n')}
-                                onChange={(event) =>
-                                    onChange({
-                                        ...block,
-                                        items: event.target.value
-                                            .split('\n')
-                                            .map((line) => [{ text: line }]),
-                                    })
-                                }
-                            />
-                        )}
-                    </FormField>
-                </div>
-            );
+            return <ListItemsField block={block} onChange={onChange} />;
         case 'faq':
             return (
                 <div className="flex flex-col gap-3">
@@ -324,11 +401,18 @@ function BlockFields({
         case 'image':
             return (
                 <div className="flex flex-col gap-3">
-                    <img
-                        src={block.url}
-                        alt={block.alt}
-                        className="h-auto max-h-60 max-w-full self-start rounded-md object-contain"
-                    />
+                    {block.url === null ? (
+                        <p className="flex items-center gap-3 rounded-md border border-dashed border-border-strong bg-surface-sunken p-4 text-body text-text-secondary">
+                            <Icon icon={ImageOff} className="shrink-0" />
+                            {t('admin_cms.image.gone_edit')}
+                        </p>
+                    ) : (
+                        <img
+                            src={block.url}
+                            alt={block.alt}
+                            className="h-auto max-h-60 max-w-full self-start rounded-md object-contain"
+                        />
+                    )}
                     <FormField
                         label={t('admin_cms.block.alt')}
                         hint={
@@ -372,6 +456,7 @@ function BlockFields({
                             />
                         )}
                     </FormField>
+                    {imageActions ? imageActions(block) : null}
                 </div>
             );
         case 'button':
@@ -425,12 +510,18 @@ export function CmsBlockEditor({
     onChange,
     uploadUrl,
     disabled = false,
+    onImageUploaded,
+    imageActions,
 }: {
     blocks: CmsBlock[];
     onChange: (blocks: CmsBlock[]) => void;
-    /** POST multipart { file }: { fileId, url } (decision 44). */
+    /** POST multipart { file }: CmsImageUploadAnswer (decision 44). */
     uploadUrl: string;
     disabled?: boolean;
+    /** Gets the delete link the server sent with a new picture (the page keeps it, F-C2). */
+    onImageUploaded?: (fileId: string, deleteUrl: string) => void;
+    /** The page's own controls under a picture block (Delete image, F-C2). */
+    imageActions?: (block: CmsImageBlock) => ReactNode;
 }) {
     const { t } = useI18n();
     const pictureId = useId();
@@ -457,10 +548,9 @@ export function CmsBlockEditor({
         setUploading(true);
         const form = new FormData();
         form.append('file', file);
-        const result = await requestJson<{ fileId: string; url: string }>(
-            uploadUrl,
-            { body: form },
-        );
+        const result = await requestJson<CmsImageUploadAnswer>(uploadUrl, {
+            body: form,
+        });
         setUploading(false);
 
         if (!result.ok) {
@@ -473,15 +563,15 @@ export function CmsBlockEditor({
             return;
         }
 
+        const { fileId, url, deleteUrl } = result.data;
+
+        if (onImageUploaded && typeof deleteUrl === 'string') {
+            onImageUploaded(fileId, deleteUrl);
+        }
+
         onChange([
             ...blocks,
-            {
-                type: 'image',
-                fileId: result.data.fileId,
-                url: result.data.url,
-                alt: '',
-                caption: null,
-            },
+            { type: 'image', fileId, url, alt: '', caption: null },
         ]);
     };
 
@@ -502,6 +592,7 @@ export function CmsBlockEditor({
                     <BlockFields
                         block={block}
                         onChange={(next) => replace(index, next)}
+                        imageActions={imageActions}
                     />
                     <div className="flex flex-wrap gap-2">
                         <Button

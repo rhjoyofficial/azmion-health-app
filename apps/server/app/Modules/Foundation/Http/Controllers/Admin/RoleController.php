@@ -33,6 +33,9 @@ use Inertia\Response;
  */
 final class RoleController
 {
+    /** Role order of the matrix letters (database/data/permission-matrix.php; RoleCeiling reads the same order). */
+    private const array MATRIX_ROLES = ['PAT', 'FAD', 'DEP', 'CG', 'DOC', 'DUT', 'SUP', 'HW', 'PU', 'OPS', 'FIN', 'CE', 'ML', 'ADM', 'APR'];
+
     public function index(Request $request): Response
     {
         $page = ListQuery::from($request)
@@ -57,9 +60,10 @@ final class RoleController
         $basedOnId = $role->getAttribute('based_on_role_id');
         $basedOn = is_string($basedOnId) ? Role::query()->whereKey($basedOnId)->first() : null;
         $translator = app('translator');
+        $letters = self::matrixLetters($role);
 
         $permissions = DB::table('permissions')->orderBy('module')->orderBy('key')->get(['key', 'module', 'touches_health_data'])
-            ->map(function (object $permission) use ($role, $held, $protected, $ceiling, $translator): array {
+            ->map(function (object $permission) use ($role, $held, $protected, $ceiling, $translator, $letters): array {
                 $key = (string) $permission->key;
                 $granted = in_array($key, $held, true);
 
@@ -71,6 +75,7 @@ final class RoleController
                     'touchesHealthData' => (bool) $permission->touches_health_data,
                     'protected' => $protected->refused($role, $granted ? [] : [$key], $granted ? [$key] : [], $held) !== null,
                     'outsideCeiling' => ! $ceiling->allows($role, $key),
+                    'letter' => $letters[$key] ?? null,
                 ];
             })->all();
 
@@ -134,6 +139,32 @@ final class RoleController
             'holderCount' => (int) $role->getAttribute('holder_count'),
             'showUrl' => PublicUrl::to('/admin/roles/'.$role->id),
         ];
+    }
+
+    /**
+     * The permission matrix letter of the role for every key (RolePermissionRow.letter, step 4 F-A3): A, S, R or O as
+     * written (a trailing note mark dropped), N for N and `-`. A custom role reads the column of the system role it
+     * goes back to (roles.based_on_role_id, the ceiling rule of decision 55); a role with no column gets no letters.
+     *
+     * @return array<string, string> key => letter
+     */
+    private static function matrixLetters(Role $role): array
+    {
+        $code = $role->is_system ? (string) $role->code
+            : (string) DB::table('roles')->where('id', $role->getAttribute('based_on_role_id'))->value('code');
+        $column = array_search($code, self::MATRIX_ROLES, true);
+        if ($column === false) {
+            return [];
+        }
+        /** @var list<array{key: string, letters: string}> $rows */
+        $rows = require database_path('data/permission-matrix.php');
+        $letters = [];
+        foreach ($rows as $row) {
+            $cell = explode(' ', $row['letters'])[$column] ?? '-';
+            $letters[$row['key']] = in_array($cell[0], ['A', 'S', 'R', 'O'], true) ? $cell[0] : 'N';
+        }
+
+        return $letters;
     }
 
     /** How many accounts hold the role now (active grants, each account once). */

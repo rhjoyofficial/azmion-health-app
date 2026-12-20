@@ -53,5 +53,11 @@
     "admin_roles.save.summary": "{added}টি যোগ, {removed}টি বাদ। এই পরিবর্তনের খবর প্রত্যেক অ্যাডমিনকে জানানো হবে।",
     "admin_roles.delete": "দায়িত্ব মুছুন",
     "admin_roles.delete.title": "{name} মুছবেন?",
-    "admin_roles.delete.body": "শুধু এমন নিজস্ব দায়িত্ব মোছা যায় যা কাউকে কখনো দেওয়া হয়নি।"
+    "admin_roles.delete.body": "শুধু এমন নিজস্ব দায়িত্ব মোছা যায় যা কাউকে কখনো দেওয়া হয়নি।",
+    "admin_roles.letter.A": "অনুমতি আছে",
+    "admin_roles.letter.S": "সীমিত: শুধু তাদের দায়িত্বের রেকর্ড",
+    "admin_roles.letter.R": "লিখিত কারণসহ",
+    "admin_roles.letter.O": "শুধু নিজের রেকর্ড",
+    "admin_roles.letter.N": "কখনো নয়",
+    "admin_roles.letter.legend": "অনুমতির ছকের অক্ষর: A অনুমতি আছে, S সীমিত (শুধু তাদের দায়িত্বের রেকর্ড), R লিখিত কারণসহ, O শুধু নিজের রেকর্ড, N কখনো নয়।"
 }

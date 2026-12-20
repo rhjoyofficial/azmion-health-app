@@ -9,6 +9,7 @@ use App\Core\Http\ETag;
 use App\Core\Http\ListQuery;
 use App\Core\Http\PublicUrl;
 use App\Core\Phone\BdPhone;
+use App\Core\Time\DhakaTime;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Foundation\Actions\ChangeStaffPhone;
@@ -102,6 +103,8 @@ final class StaffController
                 'enrolled' => in_array($user->id, $enrolled, true),
                 'isSample' => (bool) $user->is_sample,
                 'showUrl' => $manages ? PublicUrl::to("/admin/staff/{$user->id}") : null,
+                // users.last_login_at (WP-07 SignInFlow writes it), read from the same row: no extra query (F-A5).
+                'lastSignInAt' => $user->last_login_at === null ? null : DhakaTime::toDhaka($user->last_login_at)->toIso8601String(),
             ])->toArray(),
             'filters' => ['role' => $echo('role'), 'status' => $echo('status'), 'q' => $echo('q')],
             'roleOptions' => $this->roleOptions(),

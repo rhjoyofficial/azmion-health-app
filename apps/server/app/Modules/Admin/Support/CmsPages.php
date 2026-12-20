@@ -5,10 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Admin\Support;
 
 use App\Core\Content\CmsBlocks;
+use App\Core\Files\Bucket;
+use App\Core\Files\Models\StoredFile;
+use App\Core\Files\ObjectPath;
 use App\Core\Http\ETag;
 use App\Core\Http\InvalidListQuery;
 use App\Core\Http\ListQuery;
 use App\Core\Http\PublicUrl;
+use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Core\Ui\Contracts\AuditActorLabels;
 use App\Core\Ui\ShortAuditActorLabels;
@@ -22,6 +26,7 @@ use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Str;
 
 /**
  * The props of the AD-39 and AD-40 pages (types/admin-pages.d.ts CmsIndexPageProps and CmsEditPageProps; plan-WP-09
@@ -139,6 +144,8 @@ final class CmsPages
         $mayFinal = $isLegal && Gate::forUser($user)->allows('settings.edit');
         $base = '/admin/cms/entries/'.$entry->id;
         $seo = is_array($newest?->seo) ? $newest->seo : [];
+        $blocks = is_array($newest?->blocks) ? $newest->blocks : [];
+        $live = self::liveImageIds($blocks);
 
         return [
             'entry' => [
@@ -159,7 +166,7 @@ final class CmsPages
                 'versionNo' => (int) $newest?->version,
                 'title' => (string) $newest?->title,
                 'summary' => $newest?->summary,
-                'blocks' => self::withDisplayLinks(is_array($newest?->blocks) ? $newest->blocks : []),
+                'blocks' => self::withDisplayLinks($blocks, $live),
                 'seo' => [
                     'title' => is_string($seo['title'] ?? null) ? $seo['title'] : null,
                     'description' => is_string($seo['description'] ?? null) ? $seo['description'] : null,
@@ -176,6 +183,7 @@ final class CmsPages
             ])->values()->all(),
             'canPublishAsFinal' => $mayFinal,
             'canClearLegalDraft' => $mayFinal,
+            'imageDeleteUrls' => self::deleteLinks($blocks, $live),
             'actions' => [
                 'saveVersion' => PublicUrl::to($base.'/versions'),
                 'publish' => PublicUrl::to($base.'/publish'),
@@ -190,19 +198,76 @@ final class CmsPages
     }
 
     /**
-     * Stored blocks with the display link of each picture next to its id (CmsBlock image in admin-pages.d.ts).
+     * Stored blocks with the display link of each picture next to its id (CmsBlock image in admin-pages.d.ts); `url`
+     * is null for a picture taken back, so the page shows a placeholder and never a broken picture (step 4).
      *
      * @param  array<int, mixed>  $blocks
+     * @param  list<string>|null  $liveIds  the live pictures among them (liveImageIds); looked up when null
      * @return list<mixed>
      */
-    public static function withDisplayLinks(array $blocks): array
+    public static function withDisplayLinks(array $blocks, ?array $liveIds = null): array
     {
+        $liveIds ??= self::liveImageIds($blocks);
+
         return array_values(array_map(
             fn (mixed $block): mixed => is_array($block) && ($block['type'] ?? null) === 'image' && is_string($block['fileId'] ?? null)
-                ? [...$block, 'url' => PublicUrl::to('/media/'.$block['fileId'])]
+                ? [...$block, 'url' => in_array(strtolower($block['fileId']), $liveIds, true) ? PublicUrl::to('/media/'.$block['fileId']) : null]
                 : $block,
             $blocks,
         ));
+    }
+
+    /**
+     * The DELETE { reason } link of each live picture the blocks name, keyed by the file id as the block writes it
+     * (CmsEditPageProps.imageDeleteUrls, step 4 F-C2). A picture taken back has none.
+     *
+     * @param  array<int, mixed>  $blocks
+     * @param  list<string>  $liveIds
+     * @return array<string, string>
+     */
+    private static function deleteLinks(array $blocks, array $liveIds): array
+    {
+        $links = [];
+        foreach ($blocks as $block) {
+            $fileId = is_array($block) && ($block['type'] ?? null) === 'image' ? ($block['fileId'] ?? null) : null;
+            if (is_string($fileId) && in_array(strtolower($fileId), $liveIds, true)) {
+                $links[$fileId] = PublicUrl::to('/admin/cms/images/'.$fileId);
+            }
+        }
+
+        return $links;
+    }
+
+    /**
+     * The pictures among the blocks that are still live CMS originals, lower-case ids: LiveCmsImage's rule (a files
+     * row not deleted, in public-media, whose key is exactly cms/images/{its own id}) for every picture in one query.
+     *
+     * @param  array<int, mixed>  $blocks
+     * @return list<string>
+     */
+    private static function liveImageIds(array $blocks): array
+    {
+        $ids = [];
+        foreach ($blocks as $block) {
+            $fileId = is_array($block) && ($block['type'] ?? null) === 'image' ? ($block['fileId'] ?? null) : null;
+            if (is_string($fileId) && Str::isUuid($fileId)) {
+                $ids[strtolower($fileId)] = true;
+            }
+        }
+        if ($ids === []) {
+            return [];
+        }
+        // The date does not take part in this key; any moment builds the same one (the Clock, the one time source).
+        $now = app(Clock::class)->now();
+
+        return array_values(StoredFile::query()
+            ->whereIn('id', array_keys($ids))
+            ->where('bucket', Bucket::PublicMedia->value)
+            ->whereNull('deleted_at')
+            ->get(['id', 'object_key'])
+            ->filter(fn (StoredFile $file): bool => $file->object_key === ObjectPath::cmsImage()->key($file->id, $now))
+            ->map(fn (StoredFile $file): string => strtolower($file->id))
+            ->all());
     }
 
     private static function dhaka(?CarbonInterface $moment): ?string

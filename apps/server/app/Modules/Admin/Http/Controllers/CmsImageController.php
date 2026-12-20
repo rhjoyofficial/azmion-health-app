@@ -16,7 +16,8 @@ use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
 
 /**
- * CMS pictures (plan-WP-09 decision 44): the upload (JSON 201 { fileId, url }, the limiter `upload`) and the take-back
+ * CMS pictures (plan-WP-09 decision 44): the upload (JSON 201 { fileId, url, deleteUrl }, CmsImageUploadAnswer of
+ * admin-pages.d.ts, so the page never builds the delete link; the limiter `upload`) and the take-back
  * with a reason (303 back with a toast; 409 image_in_use while a live or scheduled version shows it). Who:
  * `admin.web_pages.edit` (CE, ADM), no step-up.
  */
@@ -28,7 +29,11 @@ final class CmsImageController
         abort_unless($user instanceof User, 403);
         $file = $upload->handle($request->bytes(), $user->id);
 
-        return new JsonResponse(['fileId' => $file->id, 'url' => PublicUrl::to('/media/'.$file->id)], 201);
+        return new JsonResponse([
+            'fileId' => $file->id,
+            'url' => PublicUrl::to('/media/'.$file->id),
+            'deleteUrl' => PublicUrl::to('/admin/cms/images/'.$file->id),
+        ], 201);
     }
 
     public function destroy(DeleteCmsImageRequest $request, DeleteCmsImage $delete, string $file): RedirectResponse

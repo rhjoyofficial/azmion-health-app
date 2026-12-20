@@ -148,5 +148,11 @@
     "admin_cms.toast.legal_set": "Marked as legal draft.",
     "admin_cms.toast.legal_cleared": "Marked as final text.",
     "admin_cms.toast.order_saved": "Order saved.",
-    "admin_cms.toast.image_deleted": "Picture taken back."
+    "admin_cms.toast.image_deleted": "Picture taken back.",
+    "admin_cms.image.delete": "Delete image",
+    "admin_cms.image.delete_body": "The picture and its smaller copies are removed for good. It cannot be deleted while a live or scheduled version shows it.",
+    "admin_cms.image.delete_failed": "The picture could not be deleted. Try again.",
+    "admin_cms.image.gone": "This picture was taken back, so it is not shown.",
+    "admin_cms.image.gone_edit": "This picture was taken back. Remove this block, then save the draft.",
+    "admin_cms.block.items_plain": "Bold, italic and links were removed from the lines you changed."
 }

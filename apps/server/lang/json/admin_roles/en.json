@@ -53,5 +53,11 @@
     "admin_roles.save.summary": "{added} to add, {removed} to remove. Every admin is told about this change.",
     "admin_roles.delete": "Delete role",
     "admin_roles.delete.title": "Delete {name}?",
-    "admin_roles.delete.body": "Only a custom role that was never given to anyone can be deleted."
+    "admin_roles.delete.body": "Only a custom role that was never given to anyone can be deleted.",
+    "admin_roles.letter.A": "Allow",
+    "admin_roles.letter.S": "Scoped: only records assigned to them",
+    "admin_roles.letter.R": "With a written reason",
+    "admin_roles.letter.O": "Own record only",
+    "admin_roles.letter.N": "Never",
+    "admin_roles.letter.legend": "Permission matrix letters: A allow, S scoped (only records assigned to them), R with a written reason, O own record only, N never."
 }

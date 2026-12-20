@@ -91,5 +91,7 @@
     "admin_staff.approval.confirm_cancel": "আপনার অনুরোধ বাতিল করবেন?",
     "admin_staff.approval.phone_label": "পুরো নতুন নম্বর",
     "admin_staff.approval.phone_hint": "আগে থেকে জানা নম্বরে কর্মীকে ফোন করুন এবং তিনি যে নতুন নম্বর দেন তা লিখুন।",
-    "admin_staff.approval.phone_required": "পুরো নতুন নম্বর লিখুন।"
+    "admin_staff.approval.phone_required": "পুরো নতুন নম্বর লিখুন।",
+    "admin_staff.column.last_sign_in": "শেষ সাইন ইন",
+    "admin_staff.last_sign_in.never": "এখনো নয়"
 }

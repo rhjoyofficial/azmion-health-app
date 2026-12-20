@@ -4,12 +4,15 @@
 // Unpublish ("mark draft"), the legal-draft flag and "Publish as final" for the admin with a
 // fresh step-up (decision 43), and the order on the website for service, faq and legal entries
 // (decision 42a: no reason, the row version only). The preview uses the same renderer as the
-// apps: text nodes only.
+// apps: text nodes only. Delete image (decision 44, WP-09 step 4 F-C2): only for a picture the
+// server sent a link for (`imageDeleteUrls`, or the `deleteUrl` of an upload on this page), with a
+// reason; a refusal (image_in_use) stays in the dialog, a picture taken back shows words.
 import { Link, router, usePage } from '@inertiajs/react';
-import { History, Save } from 'lucide-react';
+import { History, ImageOff, Save } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { CmsBlockEditor } from '@/kit/content/cms-block-editor';
+import type { CmsImageBlock } from '@/kit/content/cms-block-editor';
 import { CmsBlocks } from '@/kit/content/cms-blocks';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
@@ -35,6 +38,7 @@ export default function CmsEdit({
     versions,
     canPublishAsFinal,
     canClearLegalDraft,
+    imageDeleteUrls,
     actions,
 }: CmsEditPageProps) {
     const { t } = useI18n();
@@ -56,6 +60,16 @@ export default function CmsEdit({
     const [sort, setSort] = useState(String(entry.sort));
     const [busy, setBusy] = useState(false);
     const [legalDialog, setLegalDialog] = useState(false);
+    // Delete links of pictures uploaded on this page, and the pictures taken back since it loaded.
+    const [uploadedDeletes, setUploadedDeletes] = useState<
+        Record<string, string>
+    >({});
+    const [takenBack, setTakenBack] = useState<ReadonlySet<string>>(
+        () => new Set(),
+    );
+    const [toDelete, setToDelete] = useState<string | null>(null);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState<string>();
 
     const newest =
         versions.find((version) => version.versionNo === draft.versionNo) ??
@@ -107,6 +121,63 @@ export default function CmsEdit({
     const errorList = Object.entries(pageErrors).filter(
         ([field]) => field !== 'stale_write',
     );
+
+    const deleteUrlOf = (fileId: string): string | null =>
+        takenBack.has(fileId)
+            ? null
+            : (imageDeleteUrls[fileId] ?? uploadedDeletes[fileId] ?? null);
+
+    const imageActions = (block: CmsImageBlock) =>
+        block.url !== null && deleteUrlOf(block.fileId) !== null ? (
+            <Button
+                size="sm"
+                variant="secondary"
+                icon={ImageOff}
+                className="self-start"
+                onClick={() => {
+                    setDeleteError(undefined);
+                    setToDelete(block.fileId);
+                }}
+            >
+                {t('admin_cms.image.delete')}
+            </Button>
+        ) : null;
+
+    const deleteImage = (reason?: string) => {
+        const fileId = toDelete;
+        const url = fileId === null ? null : deleteUrlOf(fileId);
+
+        if (fileId === null || url === null) {
+            return;
+        }
+
+        setDeleting(true);
+        setDeleteError(undefined);
+        run(
+            { method: 'delete', url, data: { reason } },
+            {
+                onSuccess: () => {
+                    setTakenBack((current) => new Set(current).add(fileId));
+                    setBlocks((current) =>
+                        current.map((block) =>
+                            block.type === 'image' && block.fileId === fileId
+                                ? { ...block, url: null }
+                                : block,
+                        ),
+                    );
+                    setToDelete(null);
+                },
+                onError: (errors) =>
+                    setDeleteError(
+                        errors.file ??
+                            errors.reason ??
+                            t('admin_cms.image.delete_failed'),
+                    ),
+                onDeferred: () => setToDelete(null),
+                onFinish: () => setDeleting(false),
+            },
+        );
+    };
 
     return (
         <AdminPage
@@ -206,6 +277,13 @@ export default function CmsEdit({
                             blocks={blocks}
                             onChange={setBlocks}
                             uploadUrl={actions.uploadImage}
+                            onImageUploaded={(fileId, deleteUrl) =>
+                                setUploadedDeletes((current) => ({
+                                    ...current,
+                                    [fileId]: deleteUrl,
+                                }))
+                            }
+                            imageActions={imageActions}
                         />
                         <FormField
                             label={t('admin_cms.edit.seo_title')}
@@ -502,6 +580,29 @@ export default function CmsEdit({
                     </AdminCard>
                 </div>
             </div>
+
+            <ConfirmDialog
+                open={toDelete !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setToDelete(null);
+                    }
+                }}
+                tone="danger"
+                title={t('admin_cms.image.delete')}
+                description={t('admin_cms.image.delete_body')}
+                confirmLabel={t('admin_cms.image.delete')}
+                busy={deleting}
+                reasonRequired={{
+                    ...REASON,
+                    label: t('admin_common.reason.label'),
+                }}
+                onConfirm={deleteImage}
+            >
+                {deleteError ? (
+                    <Alert tone="danger" title={deleteError} />
+                ) : null}
+            </ConfirmDialog>
 
             <ConfirmDialog
                 open={legalDialog}

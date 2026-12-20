@@ -2,7 +2,9 @@
 // phones, roles, the two-step column (always "Required (role)" for staff: it can never be off),
 // status and the first sign-in still waiting. The list opens for ADM and OPS (one key, decision
 // 46); the server sends the detail link and the invite only to ADM, and the lock and unlock
-// links per row that the person may use. Filters go through the URL (ListQuery).
+// links per row that the person may use. Filters go through the URL (ListQuery). Last sign-in
+// comes from users.last_login_at (WP-09 step 4 F-A5); AD-08's Export and bulk tick column wait
+// for the export jobs of WP-24.
 import { Link } from '@inertiajs/react';
 import { Lock, LockOpen, UserPlus } from 'lucide-react';
 import { useState } from 'react';
@@ -12,6 +14,7 @@ import type { Column, FilterDef } from '@/kit/data/data-table';
 import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { StaffInviteForm } from '@/kit/admin/staff-invite-form';
 import { AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
@@ -29,6 +32,7 @@ export default function StaffIndex({
     actions,
 }: StaffIndexPageProps) {
     const { t, locale } = useI18n();
+    const format = useFormat();
     const { run, dialog } = useAdminRun();
     const [inviting, setInviting] = useState(false);
     const [pending, setPending] = useState<{
@@ -135,6 +139,18 @@ export default function StaffIndex({
                     {t(`admin_staff.status.${row.status}`)}
                 </Badge>
             ),
+        },
+        {
+            key: 'last_sign_in',
+            header: t('admin_staff.column.last_sign_in'),
+            cell: (row) =>
+                row.lastSignInAt === null ? (
+                    <span className="text-text-secondary">
+                        {t('admin_staff.last_sign_in.never')}
+                    </span>
+                ) : (
+                    format.dateTime(row.lastSignInAt)
+                ),
         },
         {
             key: 'actions',

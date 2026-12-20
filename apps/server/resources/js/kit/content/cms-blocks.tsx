@@ -1,9 +1,11 @@
 // The CMS renderer (plan-WP-09 decision 39): the closed block set printed as React text nodes.
 // Nothing here turns a string into markup, so text that looks like HTML stays text. The server
 // has already checked every href (SafeHref) and every picture (LiveCmsImage); this file only
-// prints what it is given. The admin preview and, later, the apps use it.
-import { Info, TriangleAlert } from 'lucide-react';
+// prints what it is given. The admin preview and, later, the apps use it. A picture taken back
+// comes with `url` null and prints as words, never as a broken picture (WP-09 step 4).
+import { ImageOff, Info, TriangleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
 import type { CmsBlock, CmsSpan } from '@/types/admin-pages';
@@ -35,6 +37,18 @@ function Span({ span }: { span: CmsSpan }) {
 
 function Spans({ spans }: { spans: CmsSpan[] }) {
     return spans.map((span, index) => <Span key={index} span={span} />);
+}
+
+/** The place of a picture that was taken back (the server sends `url` null). */
+function PictureGone() {
+    const { t } = useI18n();
+
+    return (
+        <p className="flex items-center gap-3 rounded-md border border-dashed border-border-strong bg-surface-sunken p-4 text-body text-text-secondary">
+            <Icon icon={ImageOff} className="shrink-0" />
+            {t('admin_cms.image.gone')}
+        </p>
+    );
 }
 
 function Block({ block }: { block: CmsBlock }) {
@@ -104,7 +118,9 @@ function Block({ block }: { block: CmsBlock }) {
                 </div>
             );
         case 'image':
-            return (
+            return block.url === null ? (
+                <PictureGone />
+            ) : (
                 <figure className="flex flex-col gap-2">
                     <img
                         src={block.url}

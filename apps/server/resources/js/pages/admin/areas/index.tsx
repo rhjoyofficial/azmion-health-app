@@ -20,11 +20,10 @@ import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import { cn } from '@/lib/utils';
+import { index } from '@/routes/admin/areas';
 import type { AreaNodeProp, AreasPageProps } from '@/types/admin-pages';
 
 const MAX_CHANGES = 500;
-/** The AD-34 list route (the menu item of decision 46); the top of the tree. */
-const TOP_HREF = '/admin/areas';
 
 function EditAreaSheet({
     node,
@@ -238,7 +237,7 @@ export default function AreasIndex({ nodes, parent, actions }: AreasPageProps) {
                     className="flex flex-wrap items-center gap-2 text-body"
                 >
                     <Link
-                        href={TOP_HREF}
+                        href={index.url()}
                         className="text-text-link underline-offset-4 hover:underline"
                     >
                         {t('admin_areas.all_divisions')}
