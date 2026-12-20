@@ -62,7 +62,7 @@ export type SettingListRow = {
     label: Bilingual;
     type: SettingType;
     /** Null when the user may open the history but not see the value (the approver). */
-    value: SettingValue | undefined;
+    value: SettingValue;
     canSeeValue: boolean;
     canEdit: boolean;
     canSeeHistory: boolean;
