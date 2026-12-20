@@ -198,6 +198,70 @@
     --border-primary-subtle: var(--dorodi-night-500);
 }
 
+/*
+ * The AD-38 brand preview (plan-WP-09 decision 27). The preview container carries the answered
+ * brand scales inline (--dorodi-primary-600 and the rest), but a theme token is resolved where it is
+ * declared (:root above), so it would keep the old colour. Declared again here, every Light theme
+ * token that reads a brand scale resolves against the scales on the container. The Night
+ * tokens follow in the next block. The Light block is kept complete by
+ * resources/js/kit/theme/brand-scope-tokens.test.ts.
+ */
+[data-brand-scope] {
+    --surface-primary: var(--dorodi-primary-600);
+    --surface-primary-subtle: var(--dorodi-primary-50);
+    --surface-danger: var(--dorodi-danger-600);
+    --surface-danger-subtle: var(--dorodi-danger-50);
+    --surface-ai-subtle: var(--dorodi-ai-50);
+    --text-link: var(--dorodi-primary-700);
+    --text-danger: var(--dorodi-danger-600);
+    --icon-primary: var(--dorodi-primary-600);
+    --border-focus: var(--dorodi-primary-600);
+    --border-danger: var(--dorodi-danger-600);
+    --chart-1: var(--dorodi-primary-600);
+    --chart-2: var(--dorodi-ai-600);
+    --chart-3: var(--dorodi-perk-700);
+    --surface-primary-hover: var(--dorodi-primary-700);
+    --surface-primary-pressed: var(--dorodi-primary-800);
+    --surface-primary-subtle-hover: var(--dorodi-primary-100);
+    --surface-primary-subtle-pressed: var(--dorodi-primary-200);
+    --surface-danger-hover: var(--dorodi-danger-700);
+    --surface-danger-pressed: var(--dorodi-danger-900);
+    --surface-danger-subtle-hover: var(--dorodi-danger-100);
+    --surface-ai: var(--dorodi-ai-600);
+    --surface-ai-hover: var(--dorodi-ai-700);
+    --surface-perk-subtle: var(--dorodi-perk-50);
+    --surface-control-on-disabled: var(--dorodi-primary-200);
+    --text-ai: var(--dorodi-ai-700);
+    --text-perk: var(--dorodi-perk-700);
+    --text-link-on-inverse: var(--dorodi-primary-300);
+    --icon-danger-on-inverse: var(--dorodi-danger-100);
+    --border-primary-subtle: var(--dorodi-primary-300);
+}
+
+/* Night: the Night value of every token above, so the Light block never leaks into Night. */
+.dark [data-brand-scope] {
+    --surface-primary: var(--dorodi-primary-400);
+    --surface-primary-subtle: var(--dorodi-night-700);
+    --surface-danger: var(--dorodi-danger-600);
+    --surface-danger-subtle: var(--dorodi-danger-900);
+    --surface-ai-subtle: var(--dorodi-night-700);
+    --text-link: var(--dorodi-primary-300);
+    --text-danger: var(--dorodi-danger-100);
+    --icon-primary: var(--dorodi-primary-400);
+    --border-focus: var(--dorodi-primary-400);
+    --border-danger: var(--dorodi-danger-400);
+    --surface-primary-hover: var(--dorodi-primary-300);
+    --surface-primary-pressed: var(--dorodi-primary-200);
+    --surface-primary-subtle-hover: var(--dorodi-night-600);
+    --surface-primary-subtle-pressed: var(--dorodi-night-600);
+    --surface-danger-subtle-hover: var(--dorodi-night-600);
+    --surface-perk-subtle: var(--dorodi-night-700);
+    --surface-control-on-disabled: var(--dorodi-night-500);
+    --text-ai: var(--dorodi-ai-100);
+    --text-perk: var(--dorodi-perk-100);
+    --border-primary-subtle: var(--dorodi-night-500);
+}
+
 /* FR-WEB-07: large text. Every kit size is in rem, so 130% scales the whole page (NFR-08). */
 html.large-text {
     font-size: 130%;

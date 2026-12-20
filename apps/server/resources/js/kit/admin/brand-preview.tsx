@@ -51,6 +51,8 @@ export function BrandPreview({
     return (
         <div
             data-testid="brand-preview-scope"
+            // app.css [data-brand-scope]: the theme tokens resolve against the scales set here.
+            data-brand-scope=""
             style={scopedStyle(cssVars)}
             className={cn('grid gap-4 md:grid-cols-2', className)}
         >
@@ -101,7 +103,10 @@ export function BrandPreview({
             <Place label={t('admin_brand.preview.website')}>
                 <div className="flex items-center justify-between gap-3 rounded-lg bg-surface-primary p-4">
                     <div className="flex items-center gap-2">
-                        {logo}
+                        {/* A light tile: a teal mark would vanish on the teal bar. */}
+                        <span className="flex rounded-md bg-surface-card p-1">
+                            {logo}
+                        </span>
                         <span className="text-body-strong text-text-on-primary">
                             {name}
                         </span>

@@ -188,6 +188,9 @@ export default function CmsEdit({
                 language,
             })}
             back={{ href: actions.back, label: t('admin_common.back') }}
+            // The editor's address (/admin/cms/entries/{id}) sits under no menu item: a post belongs
+            // to Blog, every other kind to Website pages (else the menu falls back to Home).
+            activeKey={entry.kind === 'post' ? 'blog' : 'pages'}
             actions={
                 <Button asChild variant="secondary" icon={History}>
                     <Link href={actions.history}>
@@ -333,7 +336,7 @@ export default function CmsEdit({
                     >
                         <h2
                             id={previewId}
-                            className="text-title text-text-primary"
+                            className="text-h2 text-text-primary"
                         >
                             {t('admin_cms.preview')}
                         </h2>
