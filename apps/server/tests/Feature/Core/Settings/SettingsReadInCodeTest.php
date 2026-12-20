@@ -20,7 +20,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 
 // plan-WP-09 decision 28: rate_limits.media (read at run time by name, like its 14 siblings) joins with its definition.
 // WP-09: brand.support_phone (BrandController, group D) and lang.staff_default (UiPreferences) are read now: 181 to 179.
-const SETTINGS_NOT_READ_YET_MAX = 179;
+const SETTINGS_NOT_READ_YET_MAX = 178;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -41,7 +41,7 @@ const SETTINGS_NOT_READ_YET = [
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'intake.voice_note.max_seconds', 'invite.reward_tokens', 'invite.reward_tokens_new_user',
-    'lang.number_grouping', 'lang.patient_default',
+    'lang.number_grouping',
     'low_data.image_max_kb', 'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
     'noshow.doctor_flag_after_count', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp',
