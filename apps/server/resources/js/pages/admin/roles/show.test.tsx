@@ -42,6 +42,7 @@ const props: RoleShowPageProps = {
             touchesHealthData: false,
             protected: true,
             outsideCeiling: false,
+            letter: 'A',
         },
         {
             key: 'admin.areas.manage',
@@ -51,6 +52,7 @@ const props: RoleShowPageProps = {
             touchesHealthData: false,
             protected: false,
             outsideCeiling: false,
+            letter: 'A',
         },
         {
             key: 'settings.edit',
@@ -63,6 +65,7 @@ const props: RoleShowPageProps = {
             touchesHealthData: false,
             protected: false,
             outsideCeiling: false,
+            letter: 'N',
         },
         {
             key: 'vault.records.read',
@@ -72,6 +75,7 @@ const props: RoleShowPageProps = {
             touchesHealthData: true,
             protected: false,
             outsideCeiling: true,
+            letter: 'N',
         },
     ],
     write: { stepUp: true },

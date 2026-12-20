@@ -219,7 +219,7 @@ it('shows a role: ADM read-only, health keys outside the ceiling marked, sign-in
 
     expect(array_keys(array_diff_key($ce, array_flip(ROLE_PERMS_SHARED_PROPS))))->toEqualCanonicalizing(['role', 'version', 'permissions', 'write', 'actions'])
         ->and(array_keys($ce['role']))->toEqualCanonicalizing(['id', 'code', 'nameBn', 'nameEn', 'accountKind', 'isSystem', 'holderCount', 'showUrl', 'basedOn', 'noHealthData', 'isFixed'])
-        ->and(array_keys($rows['foundation.audit.read']))->toEqualCanonicalizing(['key', 'label', 'module', 'granted', 'touchesHealthData', 'protected', 'outsideCeiling'])
+        ->and(array_keys($rows['foundation.audit.read']))->toEqualCanonicalizing(['key', 'label', 'module', 'granted', 'touchesHealthData', 'protected', 'outsideCeiling', 'letter'])
         ->and($ce['version'])->toBe(AccessFixtures::version('CE'))
         ->and($ce['role']['noHealthData'])->toBeTrue()
         ->and($ce['role']['isFixed'])->toBeFalse()

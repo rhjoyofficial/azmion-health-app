@@ -144,6 +144,9 @@ const CATALOGUE_STEP_UP_ROLE = [
     'otp.valid_minutes', 'otp.max_attempts', 'pin.max_attempts', 'pin.lock_minutes', 'pin.daily_lock_attempts',
     'pin.resets_per_7_days', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
     'rate_limits.second_step', 'rate_limits.two_factor', 'sessions.mobile_max_days', 'sessions.mobile_idle_days',
+    // WP-09 step 4 (brief-S4 item 7): how long a second admin may approve a phone change or a second step reset of
+    // another admin; a hijacked session could otherwise stretch the window it waits in (security value, class role).
+    'auth.staff_approval_minutes',
 ];
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
@@ -363,9 +366,10 @@ function catalogueStepUpClass(string $key): string
     $spec = catalogueSpecFor($key);
 
     return match (true) {
+        // A departure row (no spec row) is role when the list names it (WP-09 step 4: auth.staff_approval_minutes).
+        in_array($key, CATALOGUE_STEP_UP_ROLE, true) => 'role',
         $spec === null => 'none',
         str_starts_with($key, 'brand.') => 'brand',
-        in_array($key, CATALOGUE_STEP_UP_ROLE, true) => 'role',
         $spec['type'] === 'money_taka' || in_array($key, CATALOGUE_STEP_UP_MONEY, true) => 'money',
         $spec['step_up'] => 'spec',
         default => 'none',
@@ -415,8 +419,9 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     expect($problems)->toBe([])
         ->and(count(catalogueRows()))->toBe(215)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
+        // WP-09 step 4: auth.staff_approval_minutes moves from none to role.
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 140, 'role' => 27, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 139, 'role' => 28, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -448,7 +453,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(75);
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(76);
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -649,6 +654,30 @@ it('seeds exactly the 215 catalogue rows, step-up and its class included', funct
 
     expect($stored)->toHaveCount(215)
         ->and($problems)->toBe([]);
+});
+
+it('asks a fresh step-up, class role, for auth.staff_approval_minutes (WP-09 step 4, brief-S4 item 7)', function (): void {
+    expect(catalogueRows()['auth.staff_approval_minutes'])->toMatchArray([
+        'spec_row' => null, 'type' => 'int', 'default' => 60, 'min' => 10, 'max' => 1440,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+    ]);
+});
+
+it('says the logo is PNG only, in the catalogue and in the words of both languages (plan-WP-09 decision 25)', function (): void {
+    $texts = ['catalogue' => (string) catalogueRows()['brand.logo_file']['description']];
+    foreach (['en', 'bn'] as $locale) {
+        /** @var array<string, string> $words */
+        $words = json_decode((string) file_get_contents(lang_path("json/settings_catalogue/{$locale}.json")), true, flags: JSON_THROW_ON_ERROR);
+        $texts["{$locale} label"] = $words['settings_catalogue.brand.logo_file.label'];
+        $texts["{$locale} description"] = $words['settings_catalogue.brand.logo_file.description'];
+    }
+
+    expect(array_filter($texts, fn (string $text): bool => stripos($text, 'svg') !== false))->toBe([])
+        ->and($texts['catalogue'])->toContain('PNG only')
+        ->and($texts['en description'])->toContain('PNG only')
+        ->and($texts['bn description'])->toContain('শুধু PNG')
+        ->and($texts['bn description'])->not->toMatch('/[০-৯]/u');
 });
 
 it('keeps the new limiter rate_limits.media as plan-WP-09 decision 28 says', function (): void {

@@ -17,7 +17,7 @@ use Tests\Support\SettingsFixtures;
 
 const ADMIN_STAFF_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices'];
 
-const ADMIN_STAFF_ROW = ['userId', 'displayName', 'title', 'phoneMasked', 'roles', 'status', 'enrolled', 'isSample', 'showUrl'];
+const ADMIN_STAFF_ROW = ['userId', 'displayName', 'title', 'phoneMasked', 'roles', 'status', 'enrolled', 'isSample', 'showUrl', 'lastSignInAt'];
 
 beforeEach(function (): void {
     $this->clock = AccessFixtures::boot();

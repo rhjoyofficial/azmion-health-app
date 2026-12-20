@@ -32,6 +32,7 @@ const staff: StaffRow[] = [
         enrolled: true,
         isSample: true,
         showUrl: '/admin/staff/u1',
+        lastSignInAt: '2026-12-05T09:02:00+06:00',
     },
     {
         userId: 'u2',
@@ -43,6 +44,7 @@ const staff: StaffRow[] = [
         enrolled: false,
         isSample: false,
         showUrl: '/admin/staff/u2',
+        lastSignInAt: null,
     },
 ];
 

@@ -68,6 +68,7 @@ const props: CmsEditPageProps = {
     ],
     canPublishAsFinal: true,
     canClearLegalDraft: true,
+    imageDeleteUrls: {},
     actions: {
         saveVersion: '/admin/cms/entries/e5/versions',
         publish: '/admin/cms/entries/e5/publish',

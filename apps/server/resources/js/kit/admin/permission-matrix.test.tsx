@@ -22,6 +22,7 @@ const rows: RolePermissionRow[] = [
         touchesHealthData: false,
         protected: true,
         outsideCeiling: false,
+        letter: 'A',
     },
     {
         key: 'admin.areas.manage',
@@ -31,6 +32,7 @@ const rows: RolePermissionRow[] = [
         touchesHealthData: false,
         protected: false,
         outsideCeiling: false,
+        letter: 'A',
     },
     {
         key: 'vault.records.read',
@@ -40,6 +42,7 @@ const rows: RolePermissionRow[] = [
         touchesHealthData: true,
         protected: false,
         outsideCeiling: true,
+        letter: 'N',
     },
 ];
 
