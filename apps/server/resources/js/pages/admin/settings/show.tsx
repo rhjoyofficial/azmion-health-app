@@ -237,10 +237,28 @@ export default function SettingShow({
     const targetName = (level: { scope: string; scopeLabel: string | null }) =>
         level.scopeLabel ?? t(`admin_settings.scope.${level.scope}`);
 
+    // Step 5, D5d (R1-17): a key edited as percent gets the page's own help line in percent
+    // words. The catalogue line (read by the spec yardstick) says basis points and stays as it
+    // is; a percent key without a line of its own gets the general percent line.
+    const helpLine = (): string => {
+        if (definition.type !== 'bp') {
+            return definition.description[locale];
+        }
+
+        const own = `admin_settings.percent_help.${definition.key}`;
+        const words = t(own);
+
+        return words === own
+            ? t('admin_settings.percent_help.any', {
+                  name: definition.label[locale],
+              })
+            : words;
+    };
+
     return (
         <AdminPage
             title={definition.label[locale]}
-            description={definition.description[locale]}
+            description={helpLine()}
             back={{ href: actions.back, label: t('admin_common.back') }}
             actions={
                 actions.history ? (
