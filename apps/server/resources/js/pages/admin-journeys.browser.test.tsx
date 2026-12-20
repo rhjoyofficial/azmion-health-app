@@ -223,6 +223,11 @@ async function next(
 }
 
 /** Types a reason into the open confirm and presses its button. */
+/** A closing dialog hides the page from the accessibility tree until its exit animation ends. */
+async function dialogGone() {
+    await expect.poll(() => screen.queryByRole('alertdialog')).toBeNull();
+}
+
 async function confirmWithReason(
     button: string,
     reason = 'Agreed with the owner today.',
@@ -441,6 +446,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
         );
 
         // Cancel the change already scheduled for January (c1).
+        await dialogGone();
         await userEvent.click(
             screen.getByRole('button', {
                 name: like('en', 'admin_settings.cancel_scheduled'),
@@ -459,6 +465,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
         });
 
         // Another change, now (no schedule).
+        await dialogGone();
         await userEvent.click(
             screen.getByRole('checkbox', {
                 name: w('en', 'admin_settings.schedule'),
