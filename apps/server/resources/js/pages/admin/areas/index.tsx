@@ -9,6 +9,7 @@ import { History, MapPinned, Pencil, Trash2, Upload } from 'lucide-react';
 import { useId, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { AreaTree } from '@/kit/admin/area-tree';
+import { keepUnlessStale } from '@/kit/data/stale-write';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Sheet } from '@/kit/feedback/sheet';
@@ -77,6 +78,7 @@ function EditAreaSheet({
                                 reason: reason.trim(),
                             },
                             preserveScroll: true,
+                            preserveState: keepUnlessStale,
                             onStart: () => setBusy(true),
                             onFinish: () => setBusy(false),
                             onError: (sent) =>

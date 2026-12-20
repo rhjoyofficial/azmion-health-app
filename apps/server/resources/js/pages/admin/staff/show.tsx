@@ -14,6 +14,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { router } from '@inertiajs/react';
 import { Button } from '@/kit/actions/button';
+import { keepUnlessStale } from '@/kit/data/stale-write';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
@@ -101,7 +102,7 @@ export default function StaffShow({
                         reason,
                     },
                     preserveScroll: true,
-                    preserveState: true,
+                    preserveState: keepUnlessStale,
                     ...callbacks,
                 });
 
