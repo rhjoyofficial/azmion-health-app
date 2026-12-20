@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Ids\SystemActor;
@@ -424,6 +425,8 @@ describe('sign-in of the sample logins (plan-WP-07 decision 41)', function (): v
     });
 
     it('shows each of the 14 logins exactly its admin menu, and the patient and doctor logins none (plan-WP-09 step 4)', function (): void {
+        // The real permission lookup: the file's beforeEach fakes it with every Foundation key (FactorsFixtures::allowSettings).
+        app()->forgetInstance(PermissionLookup::class);
         $menus = [];
         foreach (SAMPLE_DATA_ROLES as $code) {
             expect(sampleDataSignIn($code))->toBeTrue("sign-in {$code}");
