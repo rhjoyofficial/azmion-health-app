@@ -57,7 +57,7 @@ it('stores a phone photo upright, without its EXIF and location, as a JPEG under
         ->and($answer['url'])->toEndWith("/media/{$file->id}")
         ->and(LiveCmsImage::find($file->id)?->id)->toBe($file->id)
         ->and(DB::table('audit_logs')->where('action', 'cms.image_uploaded')->where('subject_id', $file->id)->count())->toBe(1)
-        ->and(DB::table('files')->where('id', $file->id)->value('created_by'))->toBe($user->id);
+        ->and(DB::table('files')->where('id', $file->id)->value('uploaded_by'))->toBe($user->id);
 
     $this->get("/media/{$file->id}")->assertOk();
 });
