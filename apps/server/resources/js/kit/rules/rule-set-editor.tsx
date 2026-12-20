@@ -152,7 +152,7 @@ function EntryForm({
             <form
                 id={formId}
                 noValidate
-                className="flex flex-col gap-4"
+                className="flex flex-col gap-4 px-4"
                 onSubmit={(event: FormEvent) => {
                     event.preventDefault();
                     onSave(cellValues(columns, values));

@@ -135,7 +135,10 @@ export default function StaffIndex({
             header: t('admin_staff.column.status'),
             priority: 3,
             cell: (row) => (
-                <Badge tone={STATUS_TONE[row.status]}>
+                <Badge
+                    tone={STATUS_TONE[row.status]}
+                    className="whitespace-nowrap"
+                >
                     {t(`admin_staff.status.${row.status}`)}
                 </Badge>
             ),
@@ -149,7 +152,10 @@ export default function StaffIndex({
                         {t('admin_staff.last_sign_in.never')}
                     </span>
                 ) : (
-                    format.dateTime(row.lastSignInAt)
+                    // One line: the time never breaks before "am" or "pm".
+                    <span className="whitespace-nowrap">
+                        {format.dateTime(row.lastSignInAt)}
+                    </span>
                 ),
         },
         {

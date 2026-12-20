@@ -13,7 +13,7 @@ type Cells = Record<string, string | number | boolean | null>;
 function Part({ title, children }: { title: string; children: ReactNode }) {
     return (
         <section className="flex min-w-0 flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4">
-            <h2 className="text-title text-text-primary">{title}</h2>
+            <h2 className="text-h2 text-text-primary">{title}</h2>
             {children}
         </section>
     );

@@ -68,7 +68,8 @@ export function EntryTable({
             const position = rows.findIndex((item) => item.id === row.id);
 
             return (
-                <span className="flex flex-wrap items-center justify-end gap-1">
+                // Two by two: four buttons in one narrow column made every row four buttons tall.
+                <span className="ml-auto grid w-max grid-cols-2 gap-1">
                     {reorderable ? (
                         <>
                             <IconButton

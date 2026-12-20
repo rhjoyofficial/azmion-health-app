@@ -167,7 +167,7 @@ function YourMenu() {
             aria-labelledby={headingId}
             className="flex flex-col gap-3 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4"
         >
-            <h2 id={headingId} className="text-title text-text-primary">
+            <h2 id={headingId} className="text-h2 text-text-primary">
                 {t('admin_common.home.your_menu')}
             </h2>
             {pages.length === 0 ? (

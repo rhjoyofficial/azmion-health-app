@@ -14,7 +14,6 @@ import { FormField } from '@/kit/forms/form-field';
 import { Select } from '@/kit/forms/select';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
-import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type { RoleRow, RolesIndexPageProps } from '@/types/admin-pages';
@@ -39,7 +38,6 @@ const blank: DuplicateForm = {
 
 export default function RolesIndex({ roles, actions }: RolesIndexPageProps) {
     const { t, locale } = useI18n();
-    const format = useFormat();
     const { run, dialog } = useAdminRun();
     const [open, setOpen] = useState(false);
     const [form, setForm] = useState<DuplicateForm>(blank);
@@ -86,9 +84,8 @@ export default function RolesIndex({ roles, actions }: RolesIndexPageProps) {
             align: 'end',
             priority: 3,
             cell: (role) =>
-                t('admin_roles.holders', {
-                    count: format.number(role.holderCount),
-                }),
+                // Patients, doctors and partners hold roles too: "people", never "staff".
+                t('admin_roles.holders', { count: role.holderCount }),
         },
         {
             key: 'type',
@@ -165,7 +162,7 @@ export default function RolesIndex({ roles, actions }: RolesIndexPageProps) {
             >
                 <form
                     noValidate
-                    className="flex flex-col gap-4"
+                    className="flex flex-col gap-4 px-4"
                     onSubmit={(event) => {
                         event.preventDefault();
                         submit();

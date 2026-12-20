@@ -551,7 +551,7 @@ export default function StaffShow({
                         </Button>
                     }
                 >
-                    <div className="flex flex-col gap-4">
+                    <div className="flex flex-col gap-4 px-4">
                         <FormField
                             label={t('admin_staff.phone.new')}
                             error={

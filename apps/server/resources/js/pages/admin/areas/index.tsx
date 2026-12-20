@@ -59,7 +59,7 @@ function EditAreaSheet({
             {node ? (
                 <form
                     noValidate
-                    className="flex flex-col gap-4"
+                    className="flex flex-col gap-4 px-4"
                     onSubmit={(event) => {
                         event.preventDefault();
 

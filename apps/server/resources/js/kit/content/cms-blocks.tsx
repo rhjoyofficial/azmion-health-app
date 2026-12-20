@@ -57,7 +57,9 @@ function Block({ block }: { block: CmsBlock }) {
             return block.level === 2 ? (
                 <h2 className="text-h2 text-text-primary">{block.text}</h2>
             ) : (
-                <h3 className="text-title text-text-primary">{block.text}</h3>
+                <h3 className="text-body-l-strong text-text-primary">
+                    {block.text}
+                </h3>
             );
         case 'paragraph':
             return (

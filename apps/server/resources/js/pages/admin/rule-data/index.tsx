@@ -84,7 +84,7 @@ export default function RuleDataIndex({
                     <form
                         id={FORM_ID}
                         noValidate
-                        className="flex flex-col gap-4"
+                        className="flex flex-col gap-4 px-4"
                         onSubmit={(event) => {
                             event.preventDefault();
                             router.post(

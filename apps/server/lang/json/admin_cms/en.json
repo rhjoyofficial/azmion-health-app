@@ -17,7 +17,7 @@
     "admin_cms.column.slug": "Web address",
     "admin_cms.column.kind": "Kind",
     "admin_cms.order.label": "Order on the website",
-    "admin_cms.order.help": "Lower numbers come first. Same number: by slug.",
+    "admin_cms.order.help": "Lower numbers come first. Same number: by web address.",
     "admin_cms.order.error": "Type a whole number from 0 to 9999.",
     "admin_cms.order.save": "Save order",
     "admin_cms.filter.search": "Search by title or web address",
