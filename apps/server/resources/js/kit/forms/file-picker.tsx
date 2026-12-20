@@ -61,7 +61,7 @@ export function FilePicker({
             </span>
             <span
                 className={cn(
-                    'min-w-0 truncate text-body',
+                    'min-w-0 text-body break-words',
                     chosen === null || disabled
                         ? 'text-text-secondary'
                         : 'text-text-primary',
