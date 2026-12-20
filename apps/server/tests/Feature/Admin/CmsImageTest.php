@@ -111,9 +111,9 @@ it('refuses what is not a picture it can keep, with the words of the reason, and
 
 it('refuses a file above uploads.max_original_mb', function (): void {
     SettingsFixtures::adminLogin(['CE']);
-    app(SettingsService::class)->asSystem()->set('uploads.max_original_mb', 1, SettingScope::global(), 'Small cap for the test');
+    app(SettingsService::class)->asSystem()->set('uploads.max_original_mb', 2, SettingScope::global(), 'Small cap for the test');
 
-    $response = cmsImageUpload($this, ContentFixtures::handPng(200, 200, beforePixels: ContentFixtures::chunk('zTXt', random_bytes(1_100_000))), 'big.png');
+    $response = cmsImageUpload($this, ContentFixtures::handPng(200, 200, beforePixels: ContentFixtures::chunk('zTXt', random_bytes(2_200_000))), 'big.png');
 
     $response->assertStatus(422)->assertJsonValidationErrors(['file']);
     expect($response->json('errors.file.0'))->toBe(Words::get('admin_cms.image.refused'))
