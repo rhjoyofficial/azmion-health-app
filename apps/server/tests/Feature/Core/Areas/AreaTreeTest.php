@@ -6,6 +6,7 @@ use App\Core\Areas\AreaNode;
 use App\Core\Areas\AreaTree;
 use App\Core\Areas\PlainAreaTree;
 use App\Core\Areas\UpazilaPlace;
+use App\Modules\Admin\Support\CachedAreaTree;
 use Database\Seeders\Admin\AreaSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -51,7 +52,7 @@ it('is a contract that only reads', function (): void {
 
 it('is bound to the plain reader until a module binds another', function (): void {
     // WP-09 binds its cached reader in front (plan-WP-09 decision 24) and changes this one line to that class.
-    expect(app(AreaTree::class))->toBeInstanceOf(\App\Modules\Admin\Support\CachedAreaTree::class)
+    expect(app(AreaTree::class))->toBeInstanceOf(CachedAreaTree::class)
         ->and(app(AreaTree::class))->toBe(app(AreaTree::class));
 });
 
