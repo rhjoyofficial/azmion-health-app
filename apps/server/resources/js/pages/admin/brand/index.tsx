@@ -190,7 +190,7 @@ export default function BrandIndex({
             dialog={dialog}
         >
             {errors.stale_write ? (
-                <Alert tone="warning" title={errors.stale_write} />
+                <Alert tone="danger" title={errors.stale_write} announce />
             ) : null}
             <div className="grid gap-6 xl:grid-cols-2">
                 <AdminCard
