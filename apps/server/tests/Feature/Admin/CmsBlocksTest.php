@@ -46,6 +46,22 @@ function cmsBlocksProblem(mixed $blocks, ?Closure $live = null): string
     }
 }
 
+/**
+ * jsonb hands object keys back in its own order, so a stored value is compared with its keys sorted at every level.
+ * Lists keep their order, and the comparison stays strict (toBe).
+ *
+ * @param  array<array-key, mixed>  $value
+ * @return array<array-key, mixed>
+ */
+function cmsBlocksKeysSorted(array $value): array
+{
+    if (! array_is_list($value)) {
+        ksort($value);
+    }
+
+    return array_map(fn (mixed $item): mixed => is_array($item) ? cmsBlocksKeysSorted($item) : $item, $value);
+}
+
 it('accepts every block of the closed set and answers the normal form', function (): void {
     $image = CmsFixtures::liveImage();
     $blocks = [
@@ -215,10 +231,11 @@ it('stores the rebuilt link and the normal form through the route, and drops the
     $this->postJson("/admin/cms/entries/{$entry->id}/versions", CmsFixtures::saveBody($entry, $blocks))->assertStatus(303);
 
     $stored = json_decode((string) DB::table('cms_entry_versions')->where('entry_id', $entry->id)->where('version', 2)->value('blocks'), true);
-    expect($stored)->toBe([
-        ['type' => 'paragraph', 'spans' => [['text' => 'See '], ['text' => 'this', 'href' => 'https://example.com/a']]],
-        ['type' => 'image', 'fileId' => $image->id, 'alt' => 'A doctor', 'caption' => 'At the clinic'],
-    ]);
+    expect($stored)->toBeArray()
+        ->and(cmsBlocksKeysSorted($stored))->toBe(cmsBlocksKeysSorted([
+            ['type' => 'paragraph', 'spans' => [['text' => 'See '], ['text' => 'this', 'href' => 'https://example.com/a']]],
+            ['type' => 'image', 'fileId' => $image->id, 'alt' => 'A doctor', 'caption' => 'At the clinic'],
+        ]));
 });
 
 it('refuses a title, summary or SEO text outside its limits or with a control character', function (array $change, string $field): void {
