@@ -1,8 +1,9 @@
-// A setting value shown by its type (plan-WP-09 decision 9): bp as a percent with two decimals,
-// money in whole taka, a number with the unit its key names, bool On / Off, lists as chips, and
-// the json shapes the catalogue uses (bilingual text, a rate limit, named values). Text is text:
-// nothing is printed as markup.
+// A setting value shown by its type (plan-WP-09 decision 9): bp as a percent with two decimals
+// in the digits money uses (step 5, D4), money in whole taka, a number with the unit its key
+// names, bool On / Off, lists as chips, and the json shapes the catalogue uses (bilingual text, a
+// rate limit, named values). Text is text: nothing is printed as markup.
 import { Badge } from '@/kit/display/badge';
+import { formatPercent } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { Translate } from '@/kit/i18n/i18n';
 import { useFormat } from '@/kit/i18n/hooks';
@@ -18,9 +19,9 @@ export function unitOf(settingKey: string): Unit | null {
     return match ? (match[1] as Unit) : null;
 }
 
-/** Basis points as the percent a person reads: 1850 -> "18.50". */
+/** Basis points as the percent a person types, Latin digits: 1850 -> "18.50" (the editor's box). */
 export function bpToPercent(bp: number): string {
-    return (bp / 100).toFixed(2);
+    return formatPercent(bp);
 }
 
 export function isRatePair(value: SettingValue | undefined): value is number[] {
@@ -91,7 +92,7 @@ export function valueLines(
                 lines: [
                     typeof value === 'number'
                         ? t('admin_settings.value.percent', {
-                              n: bpToPercent(value),
+                              n: format.percent(value),
                           })
                         : plain(value),
                 ],
