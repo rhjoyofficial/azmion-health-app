@@ -15,7 +15,7 @@ use Tests\Support\SettingsFixtures;
  * resources/js/types/admin-pages.d.ts (the pages are group F's).
  */
 
-const ADMIN_STAFF_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices'];
+const ADMIN_STAFF_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem'];
 
 const ADMIN_STAFF_ROW = ['userId', 'displayName', 'title', 'phoneMasked', 'roles', 'status', 'enrolled', 'isSample', 'showUrl', 'lastSignInAt'];
 

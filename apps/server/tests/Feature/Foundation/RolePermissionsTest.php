@@ -22,7 +22,7 @@ use Tests\Support\SettingsFixtures;
  * ProtectedPermissionsTest.
  */
 
-const ROLE_PERMS_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices'];
+const ROLE_PERMS_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem'];
 
 beforeEach(function (): void {
     $this->clock = AccessFixtures::boot();
