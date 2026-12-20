@@ -206,8 +206,9 @@ return new class extends Migration
 
     public function down(): void
     {
+        // setting_changes is append-only and no sample part writes it, so nothing but a rebuild removes such a row.
         if (DB::table('setting_changes')->where('action', '<>', 'set')->exists()) {
-            throw new RuntimeException('setting_changes holds clear or cancel rows, which WP-02 would read as a set of JSON null: run `php artisan sample:reset` or `migrate:fresh` on a local database first.');
+            throw new RuntimeException('setting_changes holds clear or cancel rows, which WP-02 would read as a set of JSON null, and the table is append-only: rebuild a local database with `php artisan migrate:fresh --seed` instead.');
         }
 
         DB::unprepared(<<<'SQL'
