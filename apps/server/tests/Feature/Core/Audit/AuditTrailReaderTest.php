@@ -195,3 +195,10 @@ it('refuses a filter or a sort the trail does not offer, and a subject id that i
         ->and(fn () => auditTrailRead('sort=action'))->toThrow(InvalidListQuery::class)
         ->and(fn () => auditTrailRead(id: 'not-a-uuid'))->toThrow(InvalidArgumentException::class);
 });
+
+it('refuses a trail of several tables when it is given no table at all (forSubjects, plan-WP-09 step 4)', function (): void {
+    $list = ListQuery::from(Request::create('/records/history'));
+
+    expect(fn () => app(AuditTrailReader::class)->forSubjects([], AUDIT_TRAIL_SUBJECT, $list))
+        ->toThrow(InvalidArgumentException::class, 'An audit trail needs at least one subject type.');
+});
