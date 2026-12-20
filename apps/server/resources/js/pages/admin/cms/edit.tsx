@@ -221,7 +221,7 @@ export default function CmsEdit({
             </nav>
 
             {pageErrors.stale_write ? (
-                <Alert tone="warning" title={pageErrors.stale_write} />
+                <Alert tone="danger" title={pageErrors.stale_write} announce />
             ) : null}
             {errorList.length > 0 ? (
                 <Alert tone="danger" title={t('admin_cms.edit.errors')}>
