@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Http\Controllers\CmsController;
 use App\Modules\Admin\Http\Controllers\CmsImageController;
+use App\Modules\Admin\Http\Controllers\RecordHistoryController;
 use Illuminate\Support\Facades\Route;
 
 // Group E (cms): /admin/cms, AD-39 pages and AD-40 posts (plan-WP-09 decisions 39 to 45 with 42a, the route table).
@@ -11,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 // key admin.web_pages.edit with `can:` (decision 46: one literal route, one key; checked before any entry is read)
 // and a limiter. Clearing a legal draft and "Publish as final" also need settings.edit and a fresh step-up, checked
 // by their Actions (a set of the flag and a plain publish need neither). The entry history page
-// (/admin/cms/entries/{entry}/history, decision 48) is the lead's, added in plan step 4.
+// (/admin/cms/entries/{entry}/history, decision 48, plan step 4) asks the same key.
 
 Route::prefix('admin/cms')
     ->middleware(['auth', 'device-session', 'surface:admin', 'idle'])
@@ -26,6 +27,7 @@ Route::prefix('admin/cms')
         Route::post('posts', [CmsController::class, 'store'])->middleware([$can, 'throttle:api'])->defaults('surface', 'admin')->defaults('cmsType', 'posts')->name('posts.store');
 
         Route::get('entries/{entry}', [CmsController::class, 'show'])->middleware([$can, 'throttle:api'])->defaults('surface', 'admin')->name('entries.show');
+        Route::get('entries/{entry}/history', [RecordHistoryController::class, 'cmsEntry'])->middleware([$can, 'throttle:api'])->defaults('surface', 'admin')->name('entries.history');
         Route::post('entries/{entry}/versions', [CmsController::class, 'saveVersion'])->middleware([$can, 'throttle:api'])->defaults('surface', 'admin')->name('entries.versions');
         Route::post('entries/{entry}/restore/{version}', [CmsController::class, 'restore'])->middleware([$can, 'throttle:api'])->defaults('surface', 'admin')->name('entries.restore');
         Route::post('entries/{entry}/publish', [CmsController::class, 'publish'])->middleware([$can, 'throttle:api'])->defaults('surface', 'admin')->name('entries.publish');

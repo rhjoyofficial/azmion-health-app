@@ -40,5 +40,7 @@
     "admin_nav.danger_signs": "Danger signs",
     "admin_nav.critical_values": "Critical values",
     "admin_nav.helplines": "Helplines",
-    "admin_nav.hospitals": "Hospitals"
+    "admin_nav.hospitals": "Hospitals",
+    "admin_nav.settings_all": "All settings",
+    "admin_nav.staff_approvals": "Waiting approvals"
 }

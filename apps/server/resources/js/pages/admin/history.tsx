@@ -9,7 +9,7 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage } from '@/kit/layouts/admin-page';
 import type { RecordHistoryPageProps } from '@/types/admin-pages';
 
-/** "role.permissions_changed" -> "role permissions changed" until the lead names the actions. */
+/** "booking.created" -> "booking created": the words of an action the list has no words for. */
 function plainAction(action: string): string {
     return action.replace(/[._]+/g, ' ').trim();
 }
@@ -21,6 +21,14 @@ export default function RecordHistory({
 }: RecordHistoryPageProps) {
     const { t } = useI18n();
     const title = t('admin_common.history_of', { name: subject.label });
+    // F-4 (plan-WP-09 step 4): every action written on these five records has words in both
+    // languages (RecordHistoryTest checks the server's list); anything else shows its plain code.
+    const actionLabel = (action: string): string => {
+        const key = `admin_common.action.${action}`;
+        const words = t(key);
+
+        return words === key ? plainAction(action) : words;
+    };
 
     return (
         <AdminPage
@@ -40,7 +48,7 @@ export default function RecordHistory({
                     prop="history"
                     data={history}
                     title={t('admin_common.history')}
-                    actionLabel={plainAction}
+                    actionLabel={actionLabel}
                 />
             </AdminCard>
         </AdminPage>

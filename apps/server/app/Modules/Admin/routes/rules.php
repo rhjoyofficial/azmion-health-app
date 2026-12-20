@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\RuleSets\RuleSetService;
+use App\Modules\Admin\Http\Controllers\RecordHistoryController;
 use App\Modules\Admin\Http\Controllers\RuleDataController;
 use App\Modules\Admin\Http\Controllers\RuleEntryController;
 use App\Modules\Admin\Support\RuleDataPages;
@@ -14,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 // in the `ruleKind` default; a version is found under its own kind only (404 otherwise). Reading needs
 // admin.clinical_rules.read, every change admin.clinical_rules.manage (checked again inside RuleSetService, decision
 // 14); publish asks a fresh step-up after the permission; the CSV import counts against the upload limiter. The
-// history page of a version (.../{set}/history, decision 48) is the lead's, added in plan step 4.
+// history page of a version (.../{set}/history, decision 48, plan step 4) asks the read key, like the version page.
 
 $read = 'can:'.RuleSetService::READ;
 $manage = 'can:'.RuleSetService::MANAGE;
@@ -31,6 +32,7 @@ foreach (RuleDataPages::WORDS as $kind => $word) {
             $serves(Route::post('/', [RuleDataController::class, 'store'])->middleware([$manage, 'throttle:api'])->name('store'));
             $serves(Route::get('{set}', [RuleDataController::class, 'show'])->middleware([$read, 'throttle:api'])->name('show'));
             $serves(Route::get('{set}/diff', [RuleDataController::class, 'diff'])->middleware([$read, 'throttle:api'])->name('diff'));
+            $serves(Route::get('{set}/history', [RecordHistoryController::class, 'ruleSet'])->middleware([$read, 'throttle:api'])->name('history'));
             $serves(Route::post('{set}/submit', [RuleDataController::class, 'submit'])->middleware([$manage, 'throttle:api'])->name('submit'));
             $serves(Route::post('{set}/send-back', [RuleDataController::class, 'sendBack'])->middleware([$manage, 'throttle:api'])->name('send-back'));
             $serves(Route::post('{set}/publish', [RuleDataController::class, 'publish'])->middleware([$manage, 'step_up', 'throttle:api'])->name('publish'));

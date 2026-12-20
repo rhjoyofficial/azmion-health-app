@@ -17,7 +17,10 @@ use Illuminate\Support\ServiceProvider;
  */
 final class SampleDataServiceProvider extends ServiceProvider
 {
-    /** Tag order (R16: the logins need the specialities, the sample lab and the fee rows; rule data needs the ADM). */
+    /**
+     * Tag order (R16: the logins need the specialities, the sample lab and the fee rows; rule data needs the ADM; the
+     * WP-09 admin part needs the staff and partner logins, plan-WP-09 decision 51).
+     */
     private const array PARTS = [
         'Database\Sample\CatalogueSample',
         'Database\Sample\PartnerSample',
@@ -25,6 +28,7 @@ final class SampleDataServiceProvider extends ServiceProvider
         'Database\Sample\PeopleSample',
         'Database\Sample\MedicineSample',
         'Database\Sample\RuleDataSample',
+        'Database\Sample\AdminSample',
     ];
 
     private const array ENVIRONMENTS = ['local', 'testing'];

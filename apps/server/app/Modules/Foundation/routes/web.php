@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Modules\Foundation\Http\Controllers\Admin\RecordHistoryController;
 use App\Modules\Foundation\Http\Controllers\Admin\RoleController;
 use App\Modules\Foundation\Http\Controllers\Admin\StaffApprovalController;
 use App\Modules\Foundation\Http\Controllers\Admin\StaffController;
@@ -108,7 +109,7 @@ foreach (['app', 'console', 'admin'] as $s) {
 // carries `step_up`, every route `throttle:api`; the Actions check the permission, the reason and the step-up again.
 // {adminRole} binds any role by id (the Role model's own binding is deny by default); {staffUser} binds staff and
 // partner accounts only (never the system actor), so a patient or doctor id is 404 on every staff route (decision 38). The record history
-// routes (/admin/roles/{role}/history, /admin/staff/{user}/history) are the lead's (step 4).
+// pages (decision 48, step 4) ask the key of the record's own page: foundation.roles.manage for a role and for a staff account.
 Route::bind('adminRole', fn (string $value): Role => Role::query()->whereKey(strtolower($value))->firstOrFail());
 Route::bind('staffUser', fn (string $value): User => AccessGuard::staffAccounts()->whereKey(strtolower($value))->firstOrFail());
 // A request that waits for a second admin (WP-09 security review 19 Dec, FIX-1); the Actions decide who may act on it.
@@ -126,10 +127,12 @@ Route::prefix('admin')
         Route::get('roles/{adminRole}', [RoleController::class, 'show'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('roles.show');
         Route::put('roles/{adminRole}/permissions', [RoleController::class, 'updatePermissions'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('roles.permissions');
         Route::delete('roles/{adminRole}', [RoleController::class, 'destroy'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('roles.destroy');
+        Route::get('roles/{adminRole}/history', [RecordHistoryController::class, 'role'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('roles.history');
 
         Route::get('staff', [StaffController::class, 'index'])->middleware(['can:'.PermissionKeys::USERS_LOCK, 'throttle:api'])->defaults('surface', 'admin')->name('staff.index');
         Route::post('staff', [StaffController::class, 'store'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.store');
         Route::get('staff/{staffUser}', [StaffController::class, 'show'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff.show');
+        Route::get('staff/{staffUser}/history', [RecordHistoryController::class, 'staff'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff.history');
         Route::patch('staff/{staffUser}', [StaffController::class, 'update'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff.update');
         Route::put('staff/{staffUser}/bmdc', [StaffController::class, 'bmdc'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.bmdc');
         Route::post('staff/{staffUser}/phone', [StaffController::class, 'phone'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.phone');

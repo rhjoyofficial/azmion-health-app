@@ -4,12 +4,13 @@ declare(strict_types=1);
 
 use App\Modules\Admin\Http\Controllers\AreaController;
 use App\Modules\Admin\Http\Controllers\BrandController;
+use App\Modules\Admin\Http\Controllers\RecordHistoryController;
 use Illuminate\Support\Facades\Route;
 
 // Group D (content): /admin/areas, /admin/brand and /admin/cms with their history pages (plan-WP-09 decisions 22 to 28,
 // 39 to 45, 56, the route table). Every route names the admin surface (`surface` default) so the request speaks the
 // staff language, carries its permission key with `can:` (decision 46: one literal route, one key) and a limiter.
-// The area history page (/admin/areas/{area}/history, decision 48) is the lead's, added in plan step 4.
+// The area history page (/admin/areas/{area}/history, decision 48, plan step 4) asks the key of the areas page.
 
 Route::prefix('admin/areas')
     ->middleware(['auth', 'device-session', 'surface:admin', 'idle'])
@@ -22,6 +23,7 @@ Route::prefix('admin/areas')
         Route::put('coverage', [AreaController::class, 'coverage'])->middleware([$can, 'throttle:api'])->defaults('surface', 'admin')->name('coverage');
         Route::post('import', [AreaController::class, 'import'])->middleware([$can, 'throttle:upload'])->defaults('surface', 'admin')->name('import');
         Route::get('{area}/children', [AreaController::class, 'children'])->middleware([$can, 'throttle:api'])->defaults('surface', 'admin')->name('children');
+        Route::get('{area}/history', [RecordHistoryController::class, 'area'])->middleware([$can, 'throttle:api'])->defaults('surface', 'admin')->name('history');
         Route::patch('{area}', [AreaController::class, 'update'])->middleware([$can, 'throttle:api'])->defaults('surface', 'admin')->name('update');
         Route::delete('{area}', [AreaController::class, 'destroy'])->middleware([$can, 'throttle:api'])->defaults('surface', 'admin')->name('destroy');
     });
