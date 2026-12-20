@@ -1294,17 +1294,20 @@ describe('Content', function (): void {
     it('lets a coverage save wait for, or retry after, a partner write naming that upazila; both commit', function (string $isolation): void {
         $marker = CommittedChild::marker();
         $cacheDir = storage_path('framework/cache/test-wp09-content-race-'.bin2hex(random_bytes(4)));
+        $turn = RaceTurn::path();
 
         try {
             $ids = wp09ContentFixtures($cacheDir);
 
+            // The partner write goes first and holds its locks; the coverage save starts once it has written (RaceTurn).
             $results = wp09ContentParallel($isolation, $ids['user'], [
-                'partner' => fn () => DB::transaction(function () use ($ids): void {
+                'partner' => fn () => DB::transaction(function () use ($ids, $turn): void {
                     Partner::factory()->create(['areas_served' => [$ids['upazila']]]);
+                    RaceTurn::signal($turn);
                     usleep(400_000);
                 }),
-                'coverage' => function () use ($ids): void {
-                    usleep(150_000);
+                'coverage' => function () use ($ids, $turn): void {
+                    RaceTurn::await($turn);
                     app(SetCoverage::class)->handle([['area_id' => $ids['upazila'], 'in_coverage' => false, 'version' => (string) ETag::of('areas', $ids['upazila'])]], 'Race');
                 },
             ]);
@@ -1320,6 +1323,7 @@ describe('Content', function (): void {
             expect($results)->toBe(['coverage ok', 'partner ok'])
                 ->and($state)->toBe([false, false, 1]);
         } finally {
+            RaceTurn::cleanUp($turn);
             CommittedChild::cleanUp($marker, $cacheDir, [WP09_CONTENT_RACE_KEY]);
         }
     })->with(['READ COMMITTED', 'REPEATABLE READ']);
