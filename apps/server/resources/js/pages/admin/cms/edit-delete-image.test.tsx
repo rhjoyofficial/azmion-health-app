@@ -4,7 +4,6 @@
 // refusal (image_in_use) stays in the dialog; a picture taken back shows words, never a broken
 // picture. Both languages, Light and Night, axe clean.
 import { router } from '@inertiajs/react';
-import type { Page } from '@inertiajs/core';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -182,7 +181,7 @@ describe('cms editor, delete image', () => {
 
     it('shows the picture as taken back once the server took it', async () => {
         visit.mockImplementation((_url, options) => {
-            options?.onSuccess?.({ props: { errors: {} } } as unknown as Page);
+            options?.onSuccess?.({ props: { errors: {} } } as never);
             options?.onFinish?.({} as never);
         });
         const user = userEvent.setup();
