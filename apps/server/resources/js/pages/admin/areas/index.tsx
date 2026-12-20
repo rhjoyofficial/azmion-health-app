@@ -257,12 +257,14 @@ export default function AreasIndex({ nodes, parent, actions }: AreasPageProps) {
             ) : null}
 
             {nodes.length === 0 ? (
-                <StateBlock
-                    kind="empty"
-                    icon={MapPinned}
-                    title={t('admin_areas.empty.title')}
-                    message={t('admin_areas.empty.message')}
-                />
+                <AdminCard>
+                    <StateBlock
+                        kind="empty"
+                        icon={MapPinned}
+                        title={t('admin_areas.empty.title')}
+                        message={t('admin_areas.empty.message')}
+                    />
+                </AdminCard>
             ) : (
                 <AreaTree
                     nodes={nodes}
