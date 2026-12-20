@@ -537,6 +537,26 @@ Each was logged as it was made in `H:/WORK/AZMION/wp09-scratch/PROGRESS-S4.md` (
 - S4-UI-1 (F-A5). Last sign-in is read from `users.last_login_at` (no new column, no extra query). Export and the bulk tick of AD-08 stay out (export jobs are WP-24).
 - S4-UI-2 (F-A3). The matrix letter O (own record) gets its own chip, "O, own record only". A custom role shows the letters of the system role it goes back to (the ceiling rule of decision 55); a role with no matrix column shows no chip.
 
+## Departures during the build, step 5
+
+- S5-1: server refusal words stay English on bn pages (Core SettingType problems, CSV import, Laravel attribute names); shared by every WP, proposed to the lead, carried as D2.
+- S5-2: `app.css` gained a `[data-brand-scope]` block (29 Light and 20 Night declarations) so the AD-38 preview repaints from the answered scale (R1-13).
+- S5-3: native file inputs and the date field showed browser words; the kit file picker was built in the owner's round (D3), the date field stays native.
+- S5-4: older words outside WP-09 still say ভূমিকা / কর্মী (permissions, nav demo, settings catalogue with the spec yardstick); not touched, carried as D6.
+- S5-5: the CMS editor draft and order keep the typing after a stale save (the kit README allows a form with a lot of typing to keep its own copy, never the old version); every other write path takes the fresh values (S5-D1).
+- S5-6: the journey 18 server proof is a new Pest test (d52f635) beside the existing tests; journeys 1 to 17 in Chromium answer writes as the server does (router stub), and their server half is the Pest tests listed in `evidence/wp-09/screens.md`.
+- S5F-1: the kit layouts (AdminPage, NavSidebar, work-area layouts) take `activeKey={null}` for "mark nothing", used by the record history page for a subject with no menu item (D5c).
+- S5F-2: `formatPercent` lives in `kit/i18n/format.ts`, whose other helpers mirror the server; the percent is web only, so it has no server mirror (said in its comment).
+- S5F-3: the percent help lines are page words (`admin_settings.percent_help.<key>`, with a general `{name}, as a percent.` fallback), so the settings catalogue text and its yardstick stay unchanged (D5d).
+- S5F-4: the HISTORY shots stay a role subject, so they look the same after D5c; the CMS entry case is proven in jsdom only (adding a shot would edit the existing screenshot test).
+- S5F-5: the owner's round re-shoot caught up AD-07-1440-bn-refused with the R2-1 word and left six noise-only shots (under 30 pixels) as they were.
+
+Carried items (owner's round, 21 Dec):
+
+- D1: the sidebar shows the role name instead of "Staff"; after merge, on main (after WP-08 and WP-09 both merge).
+- D2: Core server words into Bangla (settings problems, CSV import, field names); after merge, on main, one pass before launch.
+- D6: older words ভূমিকা / কর্মী outside WP-09 to দায়িত্ব / স্টাফ; after merge, on main, with the D2 pass.
+
 ## Gate
 
 - [x] Accepted in advance by delegation, Joy's words of 13 Dec 2026 (chat): "complete all the works as a owner and take decision with all roles necessary and always verify yourself okay proceed" (as read for WP-04 to WP-07: plans accepted in advance, owner role taken by the lead, a fresh-context reviewer attacks the plan before the build). Joy can overrule any decision at any time; nothing reaches `main` without his merge. The changes after the independent check of the shared base were written in on 18 Dec 2026 under the same delegation (section above).

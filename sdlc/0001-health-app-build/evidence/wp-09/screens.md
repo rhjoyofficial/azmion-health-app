@@ -6,7 +6,7 @@ Made by `apps/server/resources/js/pages/admin.browser.test.tsx` (`KIT_RECORD_EVI
 - Extra states (empty, error, refused, stale, step-up, editor, history, read-only, compare, contrast): bn and en, Light, 1440.
 - AD-03 also at 360 (CR-15): the home and the open menu drawer, bn and en.
 - Figma PNGs: `figma/` (index and the Figma-vs-spec list: `figma/frames.md`). Name: `<FRAME>-<width>-<locale>[-state].png`; `HISTORY-*` (record history page of step 4) has no frame.
-- 242 shots each round. Round 1 (24b9185) = the first green run of the test (09975dd). Round 2 (940499d) = after the fixes below; 201 of 242 PNGs changed (the heading size alone touches every page with a card).
+- 242 shots each round. Round 1 (24b9185) = the first green run of the test (09975dd). Round 2 (940499d) = after the fixes below; 201 of 242 PNGs changed (the heading size alone touches every page with a card). Owner's round re-shoot (f07a10a) = after D3 to D5 below; 74 of 242 PNGs changed.
 - Where Figma and the plan differ, the plan wins (`figma/frames.md`, "Figma vs spec", items 1 to 13). Figma has no 360 frame, no Night frame and no bn frame: those shots were read for fit, reading order and words only.
 
 ## Round 1 findings (R1-n)
@@ -14,26 +14,26 @@ Made by `apps/server/resources/js/pages/admin.browser.test.tsx` (`KIT_RECORD_EVI
 | # | Where | Found | Outcome |
 |---|---|---|---|
 | R1-1 | every admin card (AD-03 "Your menu", AD-07 permission set, compare parts, settings cards) | card headings used the 36 px page title style; Figma card titles are small | Fixed (8acce56): h2 size; CMS block headings at the strong body size |
-| R1-2 | sidebar user card, every page | under the name it says "Staff" / "স্টাফ"; Figma shows the role name ("Admin", "Operations staff") | Kept: the shared props carry only the active role code (SharedUiProps); a role name needs a server prop. For Joy's eye |
-| R1-3 | rule import, area import, brand logo, CMS picture | native file inputs show the browser's own "Choose File / No file chosen" (English on bn pages); the schedule field shows the browser's "mm/dd/yyyy" | Kept: the kit has no plain file picker (FileUpload is the photo flow). Proposed as a kit piece (S5-3) |
+| R1-2 | sidebar user card, every page | under the name it says "Staff" / "স্টাফ"; Figma shows the role name ("Admin", "Operations staff") | Kept: the shared props carry only the active role code (SharedUiProps); a role name needs a server prop. Owner's round D1: after merge, on main |
+| R1-3 | rule import, area import, brand logo, CMS picture | native file inputs show the browser's own "Choose File / No file chosen" (English on bn pages); the schedule field shows the browser's "mm/dd/yyyy" | Done (owner's round D3): kit FilePicker with Bangla words on the four file fields (red 6f1c99a, a6b7c25, look 2e7aa73); the date field stays native (his word) |
 | R1-4 | AD-07 roles list | holders said "40 staff" for Patient and "12 staff" for Doctor | Fixed (8acce56): "1 person / 3 people" (bn "{count} জন"), plural words `admin_roles.holders.one/.other` |
 | R1-5 | AD-08 staff list | last sign-in wrapped "am" to a second line | Fixed (8acce56): one line |
 | R1-6 | 7 sheet forms (invite, rule entry, area edit, CMS new entry, duplicate role, rule data draft, staff detail) | the form touched the left and right edges of the sheet | Fixed (8acce56): 16 px inside the sheet |
 | R1-7 | AD-08 bn | the status chip "লক করা" wrapped inside the badge | Fixed (8acce56): one line |
-| R1-8 | AD-25 import, AD-26 entry, AD-33 refused | server refusal words are English only on bn pages, some with a raw key ("payments.platform_fee_bp must be ...", "The label bn field is required.") and basis points while the field shows percent | Kept: Core words (SettingType problems, CSV import, Laravel attribute names) shared by every WP; proposed to the lead (S5-1) |
+| R1-8 | AD-25 import, AD-26 entry, AD-33 refused | server refusal words are English only on bn pages, some with a raw key ("payments.platform_fee_bp must be ...", "The label bn field is required.") and basis points while the field shows percent | Kept: Core words (SettingType problems, CSV import, Laravel attribute names) shared by every WP; proposed to the lead (S5-1). Owner's round D2: one pass on main before launch |
 | R1-9 | AD-26, AD-27, AD-35 entry rows | the four action buttons stacked in one column, rows very tall | Fixed (8acce56): two by two |
 | R1-10 | AD-39 order field | help text said "slug" | Fixed (8acce56): "web address" |
 | R1-11 | all 11 reason dialogs (minimum 1 character) | "Write at least 1 characters." and "1 more character needed." | Fixed (red 547158f, fix c0b7655): Figma AD-33 words "Type a reason. Changes without a reason are not saved." and "Type a reason first." (`feedback.confirm.reason_hint_any`, `reason_missing`, bn and en); a minimum above 1 keeps the count |
 | R1-12 | CMS editor (AD-40 editor, AD-39 editor) | the menu marked Home, not Blog or Website pages | Fixed (red 547158f, fix c0b7655) |
 | R1-13 | AD-38 preview | the preview kept the old colours after a change (tokens set on a child do not re-resolve the derived scale), and the logo petals vanished on the primary bar | Fixed (red 547158f, fix c0b7655): `[data-brand-scope]` block in `app.css` repaints the preview from the answered scale, Light and Night; the logo sits on a small light tile there |
-| R1-14 | AD-32 FIN, bn with Bangla digits | percent stays Latin ("20.00 %") while taka turns to Bangla digits | Kept: the kit digit mode (same as WP-07 screens.md, "Seen in passing"). For Joy's eye |
-| R1-15 | AD-25 and AD-32 at 130 % | the entries table scrolls inside its own box; the Actions column needs a sideways scroll inside the table | Kept: the page itself fits; accepted by the fit rule. For Joy's eye |
-| R1-16 | AD-38 stale | warning tone Alert; the settings stale Alert is danger tone (same words) | Kept: small. For Joy's eye |
-| R1-17 | AD-32 FIN editor | the catalogue line still says "in basis points (2000 = 20%)" while the value shows 20.00 % | Kept: catalogue words (settings_catalogue, spec yardstick). For Joy's eye |
-| R1-18 | AD-34 empty | the empty state sits on the page with no card (other pages put it in a card) | Kept: small. For Joy's eye |
-| R1-19 | record history page (HISTORY) | the menu marks Home | Kept: the history page serves every subject and has no menu key of its own. For Joy's eye |
+| R1-14 | AD-32 FIN, bn with Bangla digits | percent stays Latin ("20.00 %") while taka turns to Bangla digits | Done (owner's round D4): a percent follows the digit mode taka uses (red b568baa, 04b7756) |
+| R1-15 | AD-25 and AD-32 at 130 % | the entries table scrolls inside its own box; the Actions column needs a sideways scroll inside the table | Kept: the page itself fits; accepted by the fit rule. Owner's round D5e: no change |
+| R1-16 | AD-38 stale | warning tone Alert; the settings stale Alert is danger tone (same words) | Done (owner's round D5a): danger tone, announced (red 42231a3, 71bee84) |
+| R1-17 | AD-32 FIN editor | the catalogue line still says "in basis points (2000 = 20%)" while the value shows 20.00 % | Done (owner's round D5d): the page shows percent words for each percent key (`admin_settings.percent_help.<key>`); the catalogue text is unchanged (red 42231a3, c078f97) |
+| R1-18 | AD-34 empty | the empty state sits on the page with no card (other pages put it in a card) | Done (owner's round D5b): inside a card (red 42231a3, db56db0) |
+| R1-19 | record history page (HISTORY) | the menu marks Home | Done (owner's round D5c): the page marks the subject's own menu item, or none; never Home (red 42231a3, 939a12f) |
 
-Round 1: 19 findings, 10 fixed (R1-1, 4, 5, 6, 7, 9, 10, 11, 12, 13), 9 kept with the reason above. Also seen and not findings: AD-38 token and pair names show as codes on bn too (Figma shows codes); record history action names as words of the code (F-4, known).
+Round 1: 19 findings, 10 fixed (R1-1, 4, 5, 6, 7, 9, 10, 11, 12, 13), 9 kept with the reason above; the owner's round then did 6 of the 9 (R1-3, 14, 16, 17, 18, 19), and R1-2, R1-8 and R1-15 stay as he decided. Also seen and not findings: AD-38 token and pair names show as codes on bn too (Figma shows codes); record history action names as words of the code (F-4, known).
 
 ## Fixed in round 2
 
@@ -45,24 +45,26 @@ Round 1: 19 findings, 10 fixed (R1-1, 4, 5, 6, 7, 9, 10, 11, 12, 13), 9 kept wit
 
 Bangla words: the main words of each page for Joy to read (all words of the page are in its shots).
 
-| Page | Shots | Figma | Round 1 found | Round 2 fixed | For Joy's eye |
+| Page | Shots | Figma | Round 1 found | Fixed (round 2, owner's round) | For Joy's eye |
 |---|---|---|---|---|---|
 | admin/home | AD-03-1440-{bn,en}-{adm,ops,ce,ml}, night, text130; AD-03-360-{bn,en}-{adm,drawer} | AD-03 (4 frames) | R1-1, R1-2 | R1-1 | no stat tiles (F-3: no data or prop yet); menu = the role's permissions; sidebar says "Staff" (R1-2). Bangla: স্বাগতম, {name}; আপনার মেনু |
 | admin/roles (index, show) | AD-07-1440-*, role, fixed, no-health, refused, stale, step-up | AD-07 | R1-1, R1-4 | R1-1, R1-4, S5-D1 | Figma two-pane list drawn as table + role page (F-A6); no letter chips, health badge instead (F-A3, S4-UI-2 "O, own record only"). Bangla: দায়িত্ব ও অনুমতি; অনুমতির সেট; দায়িত্বের কপি তৈরি করুন; অনুমতির ছক অনুযায়ী নির্দিষ্ট; কখনো স্বাস্থ্য তথ্য নয়; {count} জন |
 | admin/staff (index, show, approvals, invite sheet) | AD-08-1440-*, detail, approvals, approvals-empty, empty, error, invite, ops | AD-08 | R1-5, R1-6, R1-7 | R1-5, R1-6, R1-7, R2-1 | no Export, no bulk tick (F-A5, S4-UI-1); invite is a sheet (F-A1); roles one at a time (F-A4); approver picker (F-A2); "Waiting approvals" menu item (S4-2); phone masked. Bangla: স্টাফ ব্যবহারকারী; স্টাফকে আমন্ত্রণ জানান; বাধ্যতামূলক (দায়িত্ব); অ্যাকাউন্ট লক করুন; দ্বিতীয় অ্যাডমিনের অপেক্ষায় থাকা পরিবর্তন |
-| admin/rules medicine (AD-25 list, editor, compare) | AD-25-1440-*, editor, compare, empty, error, refused, review, step-up | AD-25 | R1-1, R1-3, R1-8, R1-15 | R1-1 | publisher column added (plan decision 12, Figma item 2); flag name `system.sample_mode` (Figma item 1); CSV line words from the server stay English (R1-8). Bangla: নিয়মের তথ্য; নমুনা নিয়ম: আসল রোগীর জন্য নয়; ফাইল থেকে আনুন; চালু সংস্করণের সাথে তুলনা করুন; প্রকাশ করুন |
+| admin/rules medicine (AD-25 list, editor, compare) | AD-25-1440-*, editor, compare, empty, error, refused, review, step-up | AD-25 | R1-1, R1-3, R1-8, R1-15 | R1-1 | publisher column added (plan decision 12, Figma item 2); flag name `system.sample_mode` (Figma item 1); CSV line words from the server stay English (R1-8); kit file picker (D3). Bangla: নিয়মের তথ্য; নমুনা নিয়ম: আসল রোগীর জন্য নয়; ফাইল থেকে আনুন; চালু সংস্করণের সাথে তুলনা করুন; প্রকাশ করুন |
 | admin/rules danger signs (AD-26) | AD-26-1440-*, editor, refused | AD-26 | R1-8, R1-9 | R1-9 | same version list and editor as AD-25 (F-R3, Figma item 3); refused field uses the raw column name (R1-8). Bangla: বিপদের লক্ষণ; এন্ট্রি সংরক্ষণ করুন |
 | admin/rules critical values (AD-27) | AD-27-1440-*, editor | AD-27 | R1-9 | R1-9 | same editor as AD-25 (F-R3). Bangla: বিপজ্জনক মাত্রা |
 | admin/rules helplines and hospitals (AD-35) | AD-35-1440-*-{helplines,hospitals}, editor, empty | AD-35 | R1-9 | R1-9 | two pages, one per kind (F-R3); under Settings in the menu (S4-3); the table fits 1440 (Figma clips it, item 4). Bangla: হেল্পলাইন; হাসপাতাল |
-| admin/settings (AD-32 list, editor, history) | AD-32-1440-*, editor, history, ce, fin, fin-editor | AD-32 | R1-1, R1-14, R1-15, R1-17 | R1-1 | search, scope filter and overrides added (Figma item 5); fee edited as percent (item 7); brand rows read-only with a link (item 6); FIN line says basis points (R1-17). Bangla: সেটিংস; মান বদলান; আলাদা মান; নির্ধারিত পরিবর্তন; এই মানটি আবার ব্যবহার করুন; পরে কার্যকর করার সময় ঠিক করুন |
+| admin/settings (AD-32 list, editor, history) | AD-32-1440-*, editor, history, ce, fin, fin-editor | AD-32 | R1-1, R1-14, R1-15, R1-17 | R1-1, D4, D5d | search, scope filter and overrides added (Figma item 5); fee edited as percent (item 7); brand rows read-only with a link (item 6); percent in the digit mode (D4) and percent help words (D5d). Bangla: সেটিংস; মান বদলান; আলাদা মান; নির্ধারিত পরিবর্তন; এই মানটি আবার ব্যবহার করুন; পরে কার্যকর করার সময় ঠিক করুন |
 | setting change confirm (AD-33) | AD-33-1440-*, refused, no-reason, stale, step-up | AD-33 | R1-8, R1-11 | R1-11, S5-D1 | schedule field and PIN step added (Figma item 8); server problem words English (R1-8). Bangla: {name} বদলাবেন?; পরিবর্তনের কারণ; কারণ লিখুন। কারণ ছাড়া কোনো পরিবর্তন সংরক্ষণ হয় না।; আগে কারণ লিখুন।; অন্য কেউ এটি পরিবর্তন করেছেন। আবার লোড করে চেষ্টা করুন |
-| admin/areas (AD-34) | AD-34-1440-*, districts, empty | AD-34 | R1-1, R1-3, R1-18 | R1-1, R1-6, S5-D1 | tree of division, district, upazila over the flat Figma table (Figma vs spec 14 of frames.md); "All divisions" link (F-C3); empty with no card (R1-18). Bangla: সেবার এলাকা; সেবা আছে / আংশিক সেবা / সেবা নেই; সেবার এলাকা সংরক্ষণ করুন |
-| admin/brand (AD-38, history) | AD-38-1440-*, history, contrast, stale | AD-38 | R1-3, R1-13, R1-16 | R1-13, S5-D1 | logo PNG only (Figma item 9); link token pairs (item 10); stale tone (R1-16); token codes on bn. Bangla: ব্র্যান্ড; পণ্যের নাম / বাংলা নাম; লোগো / রং; প্রিভিউ; রঙের পার্থক্য কম: পড়া কঠিন |
-| admin/cms pages (AD-39 list, editor, legal) | AD-39-1440-*, editor, empty, refused | AD-39 | R1-3, R1-10, R1-12 | R1-10, R1-12 | order read-only on the list, set in the editor (F-C1); no approval step (Figma item 12); no image delete (F-C2); list items plain lines (F-C4). Bangla: কনটেন্ট; পেজ / প্রশ্নোত্তর / আইনি / ব্লগ; খসড়া সংরক্ষণ; এখনই প্রকাশ; নির্দিষ্ট সময়ে প্রকাশ; আইনি খসড়া; ওয়েবসাইটে ক্রম |
-| admin/cms blog (AD-40 list, editor) | AD-40-1440-*, editor, empty | AD-40 | R1-3, R1-12 | R1-12 | no "Checked by" column or medical check step (Figma item 12); newest 20 versions in the editor (E-9). Bangla: ব্লগ; সংস্করণ; প্রকাশ বন্ধ |
-| record history (step 4) | HISTORY-1440-*, empty | none | R1-19 | none | action names as words of the code (F-4); menu marks Home (R1-19). Bangla: {name}-এর ইতিহাস |
+| admin/areas (AD-34) | AD-34-1440-*, districts, empty | AD-34 | R1-1, R1-3, R1-18 | R1-1, R1-6, S5-D1, D3, D5b | tree of division, district, upazila over the flat Figma table (Figma vs spec 14 of frames.md); "All divisions" link (F-C3); empty in a card (D5b); kit file picker (D3). Bangla: সেবার এলাকা; সেবা আছে / আংশিক সেবা / সেবা নেই; সেবার এলাকা সংরক্ষণ করুন |
+| admin/brand (AD-38, history) | AD-38-1440-*, history, contrast, stale | AD-38 | R1-3, R1-13, R1-16 | R1-13, S5-D1, D3, D5a | logo PNG only (Figma item 9); link token pairs (item 10); stale danger (D5a); kit file picker (D3); token codes on bn. Bangla: ব্র্যান্ড; পণ্যের নাম / বাংলা নাম; লোগো / রং; প্রিভিউ; রঙের পার্থক্য কম: পড়া কঠিন |
+| admin/cms pages (AD-39 list, editor, legal) | AD-39-1440-*, editor, empty, refused | AD-39 | R1-3, R1-10, R1-12 | R1-10, R1-12, D3 | order read-only on the list, set in the editor (F-C1); no approval step (Figma item 12); no image delete (F-C2); list items plain lines (F-C4). Bangla: কনটেন্ট; পেজ / প্রশ্নোত্তর / আইনি / ব্লগ; খসড়া সংরক্ষণ; এখনই প্রকাশ; নির্দিষ্ট সময়ে প্রকাশ; আইনি খসড়া; ওয়েবসাইটে ক্রম |
+| admin/cms blog (AD-40 list, editor) | AD-40-1440-*, editor, empty | AD-40 | R1-3, R1-12 | R1-12, D3 | no "Checked by" column or medical check step (Figma item 12); newest 20 versions in the editor (E-9). Bangla: ব্লগ; সংস্করণ; প্রকাশ বন্ধ |
+| record history (step 4) | HISTORY-1440-*, empty | none | R1-19 | D5c | action names as words of the code (F-4); the menu marks the subject's own item, never Home (D5c). Bangla: {name}-এর ইতিহাস |
 
 ## For Joy's eye (decisions that are his, in short)
+
+He decided all of these on 21 Dec: see "Owner's round (21 Dec)" below.
 
 1. Sidebar shows "Staff" instead of the role name (R1-2): give the shell a role name prop?
 2. Server words on bn pages are English (R1-8, S5-1): translate the Core problem words (settings, CSV import, field names) in one pass.
@@ -71,6 +73,27 @@ Bangla words: the main words of each page for Joy to read (all words of the page
 5. Small looks: AD-38 stale tone (R1-16), AD-34 empty with no card (R1-18), history page marks Home (R1-19), tables at 130 % scroll inside (R1-15), FIN line says basis points (R1-17).
 6. The word "role": pages and now server words say দায়িত্ব (plan glossary), but older words outside WP-09 still say ভূমিকা (`permissions.foundation.roles.manage`, `nav.demo.finance`, settings catalogue role lines) and কর্মী for staff (S5-4).
 7. Known departures, not re-opened: F-1 to F-4, F-A1 to F-A6, F-C1 to F-C4, F-R1 to F-R6, F-S1, F-S2, E-1 to E-9, S4-1 to S4-10, S4-UI-1, S4-UI-2, and `figma/frames.md` Figma vs spec items 1 to 13.
+
+## Owner's round (21 Dec)
+
+His word on the list above: "follow recommendations". Each change was test first (red commit alone, then the code); the shots were then re-recorded (f07a10a, 74 PNGs) and read again, bn and en.
+
+| # | Item | His decision | Commits |
+|---|---|---|---|
+| D1 | sidebar role name (R1-2) | not now: a small change on main after WP-08 and WP-09 both merge | none (carried) |
+| D2 | Core server words into Bangla (R1-8, S5-1) | not now: one pass on main before launch | none (carried) |
+| D3 | native file inputs (R1-3, S5-3) | a kit file picker with Bangla words for the four WP-09 file fields; the date field stays native | red 6f1c99a (8 failed), a6b7c25, look 2e7aa73 |
+| D4 | percent digits (R1-14) | a percent follows the digit mode taka uses | red b568baa (1 failed), 04b7756 |
+| D5a | AD-38 stale tone (R1-16) | danger tone, like the settings one | red 42231a3 (D5 file set, 11 failed), 71bee84 |
+| D5b | AD-34 empty (R1-18) | inside a card | red 42231a3, db56db0 |
+| D5c | history page marks Home (R1-19) | never Home: the subject's own menu item, or none | red 42231a3, 939a12f |
+| D5d | FIN help line in basis points (R1-17) | percent words for a percent key; the settings catalogue text unchanged | red 42231a3, c078f97 |
+| D5e | tables at 130 % scroll inside (R1-15) | no change | none |
+| D6 | old words ভূমিকা / কর্মী outside WP-09 (S5-4) | not now: done with the D2 pass | none (carried) |
+
+- The file picker keeps each field's accept list and size rule as before (the input is the real file input, see-through over the kit button; keyboard and screen readers reach the input itself).
+- The HISTORY shots did not change: their subject is a role, and Roles was marked before and after. The CMS entry case (no item marked) is proven in jsdom (`pages/admin/history-menu.test.tsx`).
+- The re-shoot also caught up AD-07-1440-bn-refused with the R2-1 word (দায়িত্ব); six shots that differed by under 30 pixels of rendering noise were left as they were.
 
 ## Journeys (plan-WP-09 Proof "Screens")
 
