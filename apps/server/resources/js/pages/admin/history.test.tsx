@@ -1,7 +1,7 @@
 // The record history page of plan-WP-09 decision 48 (roles, staff, rule data, areas, CMS entries):
 // the subject named, the trail newest first from the reader (cursor mode), a Back link, both
 // languages, Light and Night, axe clean; the empty trail says so.
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { AuditEntry } from '@/kit/data/audit-trail';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
@@ -72,7 +72,10 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
             expect(
                 screen.getByRole('heading', { level: 1, name: w.title }),
             ).toBeInTheDocument();
-            expect(screen.getByText(w.subject)).toBeInTheDocument();
+            // In the page: the menu's Roles item has the same glossary word in Bangla (plan-WP-09 step 4).
+            expect(
+                within(screen.getByRole('main')).getByText(w.subject),
+            ).toBeInTheDocument();
             expect(screen.getByRole('link', { name: w.back })).toHaveAttribute(
                 'href',
                 '/admin/roles/r-ops',

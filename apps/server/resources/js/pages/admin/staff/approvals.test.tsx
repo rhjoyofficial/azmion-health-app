@@ -119,7 +119,10 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
 describe('staff approvals', () => {
     it('gives another admin approve and refuse, and the requester only cancel', () => {
         renderKit(<StaffApprovals {...page([theirs, mine])} />);
-        const [first, second] = screen.getAllByRole('listitem');
+        // The page's rows, not the menu's items (the admin menu has items since plan-WP-09 step 4).
+        const [first, second] = within(screen.getByRole('main')).getAllByRole(
+            'listitem',
+        );
 
         expect(
             within(first).getByRole('button', { name: 'Approve' }),
