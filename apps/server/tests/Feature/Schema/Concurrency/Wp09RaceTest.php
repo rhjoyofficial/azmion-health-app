@@ -49,6 +49,7 @@ use Tests\Support\AccessFixtures;
 use Tests\Support\CmsFixtures;
 use Tests\Support\CommittedChild;
 use Tests\Support\ContentFixtures;
+use Tests\Support\RaceTurn;
 use Tests\Support\SettingsFixtures;
 
 /*
@@ -957,6 +958,7 @@ describe('Settings', function (): void {
     it('refuses the override of a target deleted first, and the delete of a target an override took first', function (string $isolation, string $target, string $first): void {
         $marker = CommittedChild::marker();
         $cacheDir = storage_path('framework/cache/test-wp09-settings-race-'.bin2hex(random_bytes(4)));
+        $turn = RaceTurn::path();
 
         try {
             $ids = wp09SettingsFixtures($cacheDir);
@@ -964,13 +966,15 @@ describe('Settings', function (): void {
             $scope = $target === 'area' ? SettingScope::area($id) : SettingScope::role($id);
             $table = $target === 'area' ? 'areas' : 'roles';
 
-            // Whoever goes first holds its locks for a while inside its transaction; the other starts 150 ms later.
-            $hold = fn (Closure $step): mixed => DB::transaction(function () use ($step): void {
+            // Whoever goes first holds its locks for a while inside its transaction; the other starts once the first
+            // has written (RaceTurn), not after a fixed head start.
+            $hold = fn (Closure $step): mixed => DB::transaction(function () use ($step, $turn): void {
                 $step();
+                RaceTurn::signal($turn);
                 usleep(400_000);
             }, 2);
-            $late = function (Closure $step): void {
-                usleep(150_000);
+            $late = function (Closure $step) use ($turn): void {
+                RaceTurn::await($turn);
                 DB::transaction($step, 2);
             };
             $delete = fn () => DB::table($table)->where('id', $id)->delete();
@@ -989,6 +993,7 @@ describe('Settings', function (): void {
             expect($results)->toBe($first === 'delete' ? ['delete ok', 'save refused'] : ['delete refused', 'save ok'])
                 ->and([$exists, $overrides])->toBe($first === 'delete' ? [false, 0] : [true, 1]);
         } finally {
+            RaceTurn::cleanUp($turn);
             CommittedChild::cleanUp($marker, $cacheDir, [WP09_SETTINGS_RACE_KEY]);
         }
     })->with(['READ COMMITTED', 'REPEATABLE READ'])->with(['area', 'role'])->with(['delete', 'save']);
@@ -1322,26 +1327,30 @@ describe('Content', function (): void {
     it('refuses the override of an area DeleteArea removed first, and the delete of an area an override took first', function (string $isolation, string $first): void {
         $marker = CommittedChild::marker();
         $cacheDir = storage_path('framework/cache/test-wp09-content-race-'.bin2hex(random_bytes(4)));
+        $turn = RaceTurn::path();
 
         try {
             $ids = wp09ContentFixtures($cacheDir);
             $id = $ids['upazila'];
 
-            // Whoever goes first holds its locks inside its transaction for a while; the other starts 150 ms later.
-            $delete = fn (bool $hold) => DB::transaction(function () use ($id, $hold): void {
+            // Whoever goes first holds its locks inside its transaction for a while; the other starts once the first
+            // has written (RaceTurn), not after a fixed head start.
+            $delete = fn (bool $hold) => DB::transaction(function () use ($id, $hold, $turn): void {
                 app(DeleteArea::class)->handle($id, 'Race delete');
                 if ($hold) {
+                    RaceTurn::signal($turn);
                     usleep(400_000);
                 }
             }, 2);
-            $save = fn (bool $hold) => DB::transaction(function () use ($id, $hold): void {
+            $save = fn (bool $hold) => DB::transaction(function () use ($id, $hold, $turn): void {
                 app(SettingsService::class)->asSystem()->set(WP09_CONTENT_RACE_KEY, 44, SettingScope::area($id), 'Race save');
                 if ($hold) {
+                    RaceTurn::signal($turn);
                     usleep(400_000);
                 }
             }, 2);
-            $late = function (Closure $step): void {
-                usleep(150_000);
+            $late = function (Closure $step) use ($turn): void {
+                RaceTurn::await($turn);
                 $step(false);
             };
 
@@ -1360,6 +1369,7 @@ describe('Content', function (): void {
             expect($results)->toBe($first === 'delete' ? ['delete ok', 'save refused'] : ['delete refused', 'save ok'])
                 ->and($state)->toBe($first === 'delete' ? [false, 0, 1] : [true, 1, 0]);
         } finally {
+            RaceTurn::cleanUp($turn);
             CommittedChild::cleanUp($marker, $cacheDir, [WP09_CONTENT_RACE_KEY]);
         }
     })->with(['READ COMMITTED', 'REPEATABLE READ'])->with(['delete', 'save']);
@@ -1396,34 +1406,38 @@ describe('Cms', function (): void {
     it('never lets a publish naming a picture and the delete of that picture both pass', function (string $isolation, string $first): void {
         $marker = CommittedChild::marker();
         $cacheDir = storage_path('framework/cache/test-wp09-cms-race-'.bin2hex(random_bytes(4)));
+        $turn = RaceTurn::path();
 
         try {
             $ids = wp09CmsRaceFixtures($cacheDir);
 
-            // Whoever goes first holds its locks inside its transaction for a while; the other starts 150 ms later.
-            $publish = fn (bool $hold) => DB::transaction(function () use ($ids, $hold): void {
+            // Whoever goes first holds its locks inside its transaction for a while; the other starts once the first
+            // has written (RaceTurn), not after a fixed head start.
+            $publish = fn (bool $hold) => DB::transaction(function () use ($ids, $hold, $turn): void {
                 app(PublishCmsVersion::class)->handle($ids['en'], $ids['imageVersion']);
                 if ($hold) {
+                    RaceTurn::signal($turn);
                     usleep(400_000);
                 }
             }, 2);
-            $delete = fn (bool $hold) => DB::transaction(function () use ($ids, $hold): void {
+            $delete = fn (bool $hold) => DB::transaction(function () use ($ids, $hold, $turn): void {
                 app(DeleteCmsImage::class)->handle($ids['file'], 'Race delete');
                 if ($hold) {
+                    RaceTurn::signal($turn);
                     usleep(400_000);
                 }
             }, 2);
 
             $results = wp09CmsRaceParallel($isolation, $ids['user'], [
-                'publish' => function () use ($publish, $first): void {
+                'publish' => function () use ($publish, $first, $turn): void {
                     if ($first !== 'publish') {
-                        usleep(150_000);
+                        RaceTurn::await($turn);
                     }
                     $publish($first === 'publish');
                 },
-                'delete' => function () use ($delete, $first): void {
+                'delete' => function () use ($delete, $first, $turn): void {
                     if ($first !== 'delete') {
-                        usleep(150_000);
+                        RaceTurn::await($turn);
                     }
                     $delete($first === 'delete');
                 },
@@ -1438,6 +1452,7 @@ describe('Cms', function (): void {
             expect($results)->toBe($expected)
                 ->and($published !== null && $deleted !== null)->toBeFalse();
         } finally {
+            RaceTurn::cleanUp($turn);
             CommittedChild::cleanUp($marker, $cacheDir);
         }
     })->with(['READ COMMITTED', 'REPEATABLE READ'])->with(['publish', 'delete']);
