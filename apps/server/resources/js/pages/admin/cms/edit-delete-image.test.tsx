@@ -153,7 +153,10 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
             expect(
                 screen.getByText(words[look.locale].gonePreview),
             ).toBeInTheDocument();
-            for (const image of container.querySelectorAll('img')) {
+            // The page's pictures: the menu beside <main> draws the brand mark as an img.
+            for (const image of screen
+                .getByRole('main')
+                .querySelectorAll('img')) {
                 expect(image.getAttribute('src')).toBe('/media/f1');
             }
 
@@ -185,7 +188,7 @@ describe('cms editor, delete image', () => {
             options?.onFinish?.({} as never);
         });
         const user = userEvent.setup();
-        const { container } = renderKit(<CmsEdit {...props} />);
+        renderKit(<CmsEdit {...props} />);
 
         await user.click(screen.getByRole('button', { name: 'Delete image' }));
         await confirmDelete('Wrong picture');
@@ -201,7 +204,7 @@ describe('cms editor, delete image', () => {
         expect(
             screen.queryByRole('button', { name: 'Delete image' }),
         ).toBeNull();
-        expect(container.querySelector('img')).toBeNull();
+        expect(screen.getByRole('main').querySelector('img')).toBeNull();
     });
 
     it('keeps the dialog open with the words of a refusal (image_in_use)', async () => {
