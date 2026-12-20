@@ -128,8 +128,11 @@ final class PagesContract
                 $depth--;
             }
             if ($char === ';' && $depth === 0) {
-                if (preg_match('/^\s*(\w+)(\?)?\s*:(.*)$/s', $current, $m) === 1) {
-                    $members[$m[1]] = [$m[2] === '?', trim($m[3])];
+                // A plain name, or a quoted one (a map of page component names such as 'admin/history').
+                // `x: T | undefined` may be absent too: JSON has no undefined, so the server leaves the key out.
+                if (preg_match("/^\s*(?:'([^']+)'|(\w+))(\?)?\s*:(.*)$/s", $current, $m) === 1) {
+                    $type = trim($m[4]);
+                    $members[$m[1] !== '' ? $m[1] : $m[2]] = [$m[3] === '?' || in_array('undefined', $this->topLevelSplit($type, '|'), true), $type];
                 }
                 $current = '';
 
@@ -258,7 +261,7 @@ final class PagesContract
 
     private function withoutNull(string $type): string
     {
-        $parts = array_values(array_filter($this->topLevelSplit($type, '|'), fn (string $part): bool => $part !== 'null' && $part !== ''));
+        $parts = array_values(array_filter($this->topLevelSplit($type, '|'), fn (string $part): bool => ! in_array($part, ['null', 'undefined', ''], true)));
 
         return count($parts) === 1 ? $parts[0] : implode(' | ', $parts);
     }

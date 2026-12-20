@@ -185,3 +185,54 @@ it('keeps the starter kit sign-in routes out (RT-18)', function (): void {
 
     expect(array_values(array_filter($uris, fn (string $u): bool => preg_match('#^(login|logout|register|dashboard|settings|user|api/v1/user|two-factor|forgot-password|reset-password|email|confirm-password|passkeys?)(/|$)#', $u) === 1)))->toBe([]);
 });
+
+/**
+ * The admin session chain of plan-WP-09 (route table, decisions 46 and 54): every signed-in admin route, page or
+ * write, is behind sign-in, a live device session, the admin surface, the idle limit and a named limiter.
+ *
+ * @return list<string> the problems (empty = every admin route carries the chain)
+ */
+function permsRouteAdminChainProblems(iterable $routes): array
+{
+    $chain = ['auth', 'device-session', 'surface:admin', 'idle'];
+    $problems = [];
+    foreach ($routes as $route) {
+        $uri = ltrim($route->uri(), '/');
+        if (preg_match('#^admin(/|$)#', $uri) !== 1 || preg_match('#^admin/sign-in(/|$)#', $uri) === 1) {
+            continue;
+        }
+        $middleware = array_map('strval', $route->gatherMiddleware());
+        foreach ($chain as $needed) {
+            if (! in_array($needed, $middleware, true)) {
+                $problems[] = implode('|', $route->methods())." {$uri}: no {$needed}";
+            }
+        }
+        if (array_filter($middleware, fn (string $m): bool => str_starts_with($m, 'throttle:')) === []) {
+            $problems[] = implode('|', $route->methods())." {$uri}: no named limiter";
+        }
+    }
+
+    return $problems;
+}
+
+it('puts every signed-in admin route behind the admin session chain and a named limiter (plan-WP-09 step 4)', function (): void {
+    $routes = Route::getRoutes()->getRoutes();
+    $admin = array_filter($routes, fn (RoutingRoute $r): bool => str_starts_with($r->uri(), 'admin/') && ! str_starts_with($r->uri(), 'admin/sign-in'));
+
+    expect(count($admin))->toBeGreaterThan(80)
+        ->and(permsRouteAdminChainProblems($routes))->toBe([]);
+});
+
+it('fails a planted admin route without the idle limit or a limiter', function (): void {
+    Route::middleware(['web', 'auth', 'device-session', 'surface:admin', 'can:foundation.roles.manage', 'throttle:api'])
+        ->get('/admin/chain-planted-idle', fn () => 'x');
+    Route::middleware(['web', 'auth', 'device-session', 'surface:admin', 'idle', 'can:foundation.roles.manage'])
+        ->post('/admin/chain-planted-limit', fn () => 'x');
+
+    $planted = array_filter(Route::getRoutes()->getRoutes(), fn (RoutingRoute $r): bool => str_starts_with($r->uri(), 'admin/chain-planted'));
+
+    expect(permsRouteAdminChainProblems($planted))->toEqualCanonicalizing([
+        'GET|HEAD admin/chain-planted-idle: no idle',
+        'POST admin/chain-planted-limit: no named limiter',
+    ]);
+});
