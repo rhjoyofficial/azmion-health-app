@@ -84,8 +84,8 @@ export type AdminPageProps = {
     actions?: ReactNode;
     /** A "Back" link above the line (detail pages). */
     back?: { href: string; label: string };
-    /** Forces the active menu item (otherwise found from the URL). */
-    activeKey?: string;
+    /** Forces the active menu item (otherwise found from the URL); `null` marks none. */
+    activeKey?: string | null;
     /** The step-up dialog of `useAdminRun()`. */
     dialog?: ReactNode;
     className?: string;

@@ -86,14 +86,19 @@ function leaves(nodes: readonly NavNode[]): NavNode[] {
 }
 
 /**
- * Keys from the group down to the active item. `activeKey` wins; otherwise the item whose link
- * equals the page path, else the longest link the path starts with (a detail page under a list).
+ * Keys from the group down to the active item. `activeKey` wins (`null`: no item is active);
+ * otherwise the item whose link equals the page path, else the longest link the path starts with
+ * (a detail page under a list).
  */
 export function activePath(
     nodes: readonly NavNode[],
     url: string,
-    activeKey?: string,
+    activeKey?: string | null,
 ): string[] {
+    if (activeKey === null) {
+        return [];
+    }
+
     if (activeKey) {
         return findPath(nodes, (node) => node.key === activeKey);
     }

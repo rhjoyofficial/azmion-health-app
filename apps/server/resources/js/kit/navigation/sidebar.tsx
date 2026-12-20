@@ -298,8 +298,8 @@ export type NavSidebarProps = {
     nodes: readonly NavNode[];
     /** The surface name over the menu ("ADMIN PANEL"), already translated. */
     areaLabel: string;
-    /** Forces the active item (otherwise found from the page URL). */
-    activeKey?: string;
+    /** Forces the active item (otherwise found from the page URL); `null` marks none. */
+    activeKey?: string | null;
     /** The person block at the bottom (`SidebarUser`). */
     footer?: ReactNode;
     /** Inside a gallery box instead of fixed to the window (dev gallery only). */
