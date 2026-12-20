@@ -51,7 +51,7 @@ final class AuditTrailReader
      * its `users` row and its `staff_profiles` row, both keyed by the user id). Each subject type is read through
      * audit_logs_subject_index; the pages are merged by the same keyset, newest first.
      *
-     * @param  non-empty-list<string>  $subjectTypes
+     * @param  list<string>  $subjectTypes  at least one; an empty list is refused at run time (PHP cannot hold the type)
      * @return Paginated<AuditTrailEntry>
      */
     public function forSubjects(array $subjectTypes, string $subjectId, ListQuery $list): Paginated
