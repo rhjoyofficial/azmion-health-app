@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Audit\SealAuditDay;
 use App\Core\Http\Models\IdempotencyKey;
+use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Foundation\Inspiring;
@@ -28,3 +29,6 @@ Schedule::command('model:prune', ['--model' => [IdempotencyKey::class]])->hourly
 // Sign-in (plan-WP-07): prune spent codes, tickets and old auth events; re-apply the two-step role list (R11).
 Schedule::job(new PruneAuthRecords)->dailyAt('03:30')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new TwoStepRoleGuardJob)->dailyAt('03:15')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// CMS (plan-WP-09 decision 41): fold due schedules into the published pointer; the reader already serves them.
+Schedule::job(new PromoteScheduledCms)->everyMinute()->withoutOverlapping();

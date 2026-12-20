@@ -1,0 +1,251 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Admin\Support;
+
+use App\Core\Content\CmsBlocks;
+use App\Core\Http\ETag;
+use App\Core\Http\InvalidListQuery;
+use App\Core\Http\ListQuery;
+use App\Core\Http\PublicUrl;
+use App\Core\Time\DhakaTime;
+use App\Core\Ui\Contracts\AuditActorLabels;
+use App\Core\Ui\ShortAuditActorLabels;
+use App\Core\Ui\Words;
+use App\Models\User;
+use App\Modules\Admin\Models\CmsEntry;
+use App\Modules\Admin\Models\CmsEntryVersion;
+use Carbon\CarbonInterface;
+use Closure;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
+
+/**
+ * The props of the AD-39 and AD-40 pages (types/admin-pages.d.ts CmsIndexPageProps and CmsEditPageProps; plan-WP-09
+ * decisions 40 to 44): the list of slugs with both languages, and the editor of one entry. Times are Dhaka ISO 8601.
+ */
+final class CmsPages
+{
+    /** The kinds of each list page (AD-39 pages, AD-40 posts). */
+    public const array KINDS = ['pages' => ['page', 'faq', 'legal', 'service'], 'posts' => ['post']];
+
+    /** The newest versions the editor lists; the history page has every change. */
+    public const int VERSIONS_SHOWN = 20;
+
+    public function __construct(private readonly AuditActorLabels $actors) {}
+
+    /** @return list<string> */
+    public static function kinds(string $type): array
+    {
+        return self::KINDS[$type] ?? self::KINDS['pages'];
+    }
+
+    /** A form rule: plain text on one line, no control character (a title, a summary, an SEO text). */
+    public static function plainText(string $attribute, mixed $value, Closure $fail): void
+    {
+        if (is_string($value) && CmsBlocks::hasControlCharacter($value)) {
+            $fail(Words::get('admin_cms.error.block.control_character'));
+        }
+    }
+
+    public static function editUrl(string $entryId): string
+    {
+        return PublicUrl::to('/admin/cms/entries/'.$entryId);
+    }
+
+    /**
+     * CmsIndexPageProps: one row per slug (the bn row stands for it), both languages in it.
+     *
+     * @return array<string, mixed>
+     */
+    public function index(Request $request, string $type): array
+    {
+        $kinds = self::kinds($type);
+        $query = CmsEntry::query()->visibleTo($request->user())->whereIn('kind', $kinds)->where('locale', 'bn')
+            ->orderBy('sort')->orderBy('slug');
+
+        $page = ListQuery::from($request)
+            ->filters([
+                'kind' => function (Builder $q, string $kind) use ($kinds): void {
+                    if (! in_array($kind, $kinds, true)) {
+                        throw InvalidListQuery::filter('kind', 'This list has no kind "'.$kind.'".');
+                    }
+                    $q->where('kind', $kind);
+                },
+                'status' => fn (Builder $q, string $status) => $q->whereExists(fn ($s) => $s->from('cms_entries as s')
+                    ->whereColumn('s.kind', 'cms_entries.kind')->whereColumn('s.slug', 'cms_entries.slug')->where('s.status', $status)),
+                'q' => function (Builder $q, string $words): void {
+                    $like = '%'.addcslashes($words, '%_\\').'%';
+                    $q->where(fn (Builder $w) => $w->where('slug', 'ilike', $like)->orWhereExists(fn ($s) => $s->from('cms_entries as s')
+                        ->join('cms_entry_versions as v', 'v.entry_id', '=', 's.id')
+                        ->whereColumn('s.kind', 'cms_entries.kind')->whereColumn('s.slug', 'cms_entries.slug')
+                        ->whereRaw('v.version = (SELECT max(n.version) FROM cms_entry_versions n WHERE n.entry_id = s.id)')
+                        ->where('v.title', 'ilike', $like)));
+                },
+            ])
+            ->defaultSort('sort')
+            ->pages($query);
+
+        /** @var list<CmsEntry> $rows */
+        $rows = $page->data;
+        $siblings = CmsEntry::query()->where('locale', 'en')->whereIn('kind', $kinds)
+            ->whereIn('slug', array_map(fn (CmsEntry $e): string => $e->slug, $rows))
+            ->get()->keyBy(fn (CmsEntry $e): string => $e->kind.'/'.$e->slug);
+        $titles = $this->newestTitles([...array_map(fn (CmsEntry $e): string => $e->id, $rows), ...$siblings->pluck('id')->map(fn (mixed $id): string => (string) $id)->values()->all()]);
+        $cell = fn (CmsEntry $e): array => [
+            'entryId' => $e->id,
+            'status' => $e->status,
+            'title' => $titles[$e->id] ?? '',
+            'isLegalDraft' => $e->is_legal_draft,
+            'scheduledFor' => self::dhaka($e->scheduled_for),
+            'editUrl' => self::editUrl($e->id),
+        ];
+
+        $filters = $request->query('filter');
+        $filter = fn (string $name): ?string => is_array($filters) && is_string($filters[$name] ?? null) ? $filters[$name] : null;
+
+        return [
+            'type' => $type,
+            'entries' => $page->through(fn (CmsEntry $e): array => [
+                'slug' => $e->slug,
+                'kind' => $e->kind,
+                'sort' => $e->sort,
+                'bn' => $cell($e),
+                'en' => ($en = $siblings->get($e->kind.'/'.$e->slug)) === null ? null : $cell($en),
+            ])->toArray(),
+            'kinds' => $kinds,
+            'filters' => ['kind' => $filter('kind'), 'status' => $filter('status'), 'q' => $filter('q')],
+            'actions' => ['create' => PublicUrl::to('/admin/cms/'.$type)],
+        ];
+    }
+
+    /**
+     * CmsEditPageProps of one entry.
+     *
+     * @return array<string, mixed>
+     */
+    public function edit(CmsEntry $entry, User $user): array
+    {
+        $versions = CmsEntryVersion::query()->where('entry_id', $entry->id)->orderByDesc('version')->limit(self::VERSIONS_SHOWN)->get();
+        $newest = $versions->first();
+        $number = fn (?string $id): ?int => $id === null ? null
+            : ($versions->firstWhere('id', $id)->version ?? CmsEntryVersion::query()->whereKey($id)->value('version'));
+        $sibling = CmsEntry::query()->where('kind', $entry->kind)->where('slug', $entry->slug)->where('id', '<>', $entry->id)->first();
+        $editors = $this->editors($versions->pluck('edited_by')->map(fn (mixed $id): string => (string) $id)->values()->all());
+        $isLegal = $entry->kind === 'legal';
+        $mayFinal = $isLegal && Gate::forUser($user)->allows('settings.edit');
+        $base = '/admin/cms/entries/'.$entry->id;
+        $seo = is_array($newest?->seo) ? $newest->seo : [];
+
+        return [
+            'entry' => [
+                'id' => $entry->id,
+                'kind' => $entry->kind,
+                'slug' => $entry->slug,
+                'locale' => $entry->locale,
+                'status' => $entry->status,
+                'isLegalDraft' => $entry->is_legal_draft,
+                'sort' => $entry->sort,
+                'version' => (string) ETag::of('cms_entries', $entry->id),
+                'publishedVersionNo' => $entry->status === 'published' ? $number($entry->published_version_id) : null,
+                'scheduledVersionNo' => $number($entry->scheduled_version_id),
+                'scheduledFor' => self::dhaka($entry->scheduled_for),
+            ],
+            'sibling' => $sibling === null ? null : ['locale' => $sibling->locale, 'entryId' => $sibling->id, 'editUrl' => self::editUrl($sibling->id)],
+            'draft' => [
+                'versionNo' => (int) $newest?->version,
+                'title' => (string) $newest?->title,
+                'summary' => $newest?->summary,
+                'blocks' => self::withDisplayLinks(is_array($newest?->blocks) ? $newest->blocks : []),
+                'seo' => [
+                    'title' => is_string($seo['title'] ?? null) ? $seo['title'] : null,
+                    'description' => is_string($seo['description'] ?? null) ? $seo['description'] : null,
+                ],
+            ],
+            'versions' => $versions->map(fn (CmsEntryVersion $v): array => [
+                'id' => $v->id,
+                'versionNo' => $v->version,
+                'editedBy' => $editors[strtolower((string) $v->edited_by)] ?? ShortAuditActorLabels::short((string) $v->edited_by),
+                'createdAt' => self::dhaka($v->created_at),
+                'isPublished' => $entry->status === 'published' && $v->id === $entry->published_version_id,
+                'isScheduled' => $v->id === $entry->scheduled_version_id,
+                'restoreUrl' => PublicUrl::to($base.'/restore/'.$v->id),
+            ])->values()->all(),
+            'canPublishAsFinal' => $mayFinal,
+            'canClearLegalDraft' => $mayFinal,
+            'actions' => [
+                'saveVersion' => PublicUrl::to($base.'/versions'),
+                'publish' => PublicUrl::to($base.'/publish'),
+                'unpublish' => PublicUrl::to($base.'/unpublish'),
+                'legalDraft' => $isLegal ? PublicUrl::to($base.'/legal-draft') : null,
+                'order' => PublicUrl::to($base.'/order'),
+                'uploadImage' => PublicUrl::to('/admin/cms/images'),
+                'history' => PublicUrl::to($base.'/history'),
+                'back' => PublicUrl::to('/admin/cms/'.($entry->kind === 'post' ? 'posts' : 'pages')),
+            ],
+        ];
+    }
+
+    /**
+     * Stored blocks with the display link of each picture next to its id (CmsBlock image in admin-pages.d.ts).
+     *
+     * @param  array<int, mixed>  $blocks
+     * @return list<mixed>
+     */
+    public static function withDisplayLinks(array $blocks): array
+    {
+        return array_values(array_map(
+            fn (mixed $block): mixed => is_array($block) && ($block['type'] ?? null) === 'image' && is_string($block['fileId'] ?? null)
+                ? [...$block, 'url' => PublicUrl::to('/media/'.$block['fileId'])]
+                : $block,
+            $blocks,
+        ));
+    }
+
+    private static function dhaka(?CarbonInterface $moment): ?string
+    {
+        return $moment === null ? null : DhakaTime::toDhaka($moment)->toIso8601String();
+    }
+
+    /**
+     * The title of the newest version of each entry, in one query.
+     *
+     * @param  list<string>  $entryIds
+     * @return array<string, string>
+     */
+    private function newestTitles(array $entryIds): array
+    {
+        if ($entryIds === []) {
+            return [];
+        }
+
+        return DB::table('cms_entry_versions as v')
+            ->whereIn('v.entry_id', $entryIds)
+            ->whereRaw('v.version = (SELECT max(n.version) FROM cms_entry_versions n WHERE n.entry_id = v.entry_id)')
+            ->pluck('v.title', 'v.entry_id')
+            ->map(fn (mixed $title): string => (string) $title)
+            ->all();
+    }
+
+    /**
+     * @param  array<array-key, string>  $userIds
+     * @return array<string, string> lower-case user id => the label the history pages use
+     */
+    private function editors(array $userIds): array
+    {
+        $ids = array_values(array_unique(array_map(strtolower(...), $userIds)));
+        if ($ids === []) {
+            return [];
+        }
+        $labels = $this->actors->labels(array_map(fn (string $id): array => ['user_id' => $id, 'role' => null], $ids));
+        $named = [];
+        foreach ($ids as $i => $id) {
+            $named[$id] = $labels[$i] ?? ShortAuditActorLabels::short($id);
+        }
+
+        return $named;
+    }
+}
