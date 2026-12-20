@@ -91,6 +91,7 @@ His word on the list above: "follow recommendations". Each change was test first
 | D5e | tables at 130 % scroll inside (R1-15) | no change | none |
 | D6 | old words ভূমিকা / কর্মী outside WP-09 (S5-4) | not now: done with the D2 pass | none (carried) |
 
+- D5a carried by the lead to the CMS editor (AD-40): its stale Alert had the same warning tone and now takes the danger tone, announced, like settings and brand (red 0baa262, 2 failed, en and bn; d036a74). No shot shows it (the screenshot test has no AD-40 stale state); the jsdom test is the proof (`pages/admin/cms/stale-tone.test.tsx`).
 - The file picker keeps each field's accept list and size rule as before (the input is the real file input, see-through over the kit button; keyboard and screen readers reach the input itself).
 - The HISTORY shots did not change: their subject is a role, and Roles was marked before and after. The CMS entry case (no item marked) is proven in jsdom (`pages/admin/history-menu.test.tsx`).
 - The re-shoot also caught up AD-07-1440-bn-refused with the R2-1 word (দায়িত্ব); six shots that differed by under 30 pixels of rendering noise were left as they were.
