@@ -37,7 +37,8 @@ use RuntimeException;
  *   page to sign in at and where the PIN and the code are; never the PIN itself (plan-WP-07 R27). The run records
  *   its path only.
  * - Reset (R8): a login that authored a published rule set (the sample ADM) cannot be deleted; it is kept, locked and
- *   without roles, and the next seed opens it again.
+ *   without roles, and the next seed opens it again. The same holds for a login that wrote, through a WP-09 screen,
+ *   a CMS version, a setting change or a rule set contribution (rows a reset never removes).
  */
 final class LoginsSample extends SamplePart
 {
@@ -157,9 +158,18 @@ final class LoginsSample extends SamplePart
         // plan-WP-07 decision 41: consent_records is append-only evidence, so a profile it names is kept with its login
         // and the login that gave it (locked, no role), like the R8 author; the next seed opens them again.
         $consented = DB::table('consent_records')->whereIn('person_id', $persons)->distinct()->pluck('person_id')->all();
+        // R8 carried to the WP-09 screens (step 6 round trip): a login that wrote a row a reset never removes is kept
+        // the same way. A CMS version (the sample's own entries are written by the system actor and AdminSample has
+        // removed them by now), a setting change (append-only) and the level it wrote, a rule set contribution (the
+        // list only grows while its version exists; RuleDataSample has removed the sample's own drafts by now).
+        $authors = DB::table('cms_entry_versions')->whereIn('edited_by', $users)->distinct()->pluck('edited_by')
+            ->merge(DB::table('setting_changes')->whereIn('changed_by', $users)->distinct()->pluck('changed_by'))
+            ->merge(DB::table('settings')->whereIn('updated_by', $users)->distinct()->pluck('updated_by'))
+            ->merge(DB::table('rule_set_contributors')->whereIn('user_id', $users)->distinct()->pluck('user_id'));
         $kept = collect($kept)
             ->merge(DB::table('persons')->whereIn('id', $consented)->whereNotNull('user_id')->pluck('user_id'))
             ->merge(DB::table('consent_records')->whereIn('person_id', $persons)->pluck('given_by_user_id'))
+            ->merge($authors)
             ->unique()->intersect($users)->values()->all();
         $removed = array_values(array_diff($users, $kept));
 
