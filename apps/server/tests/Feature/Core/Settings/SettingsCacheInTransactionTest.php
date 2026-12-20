@@ -16,7 +16,7 @@ use Tests\Support\SettingsFixtures;
  * the old rows after the writer's token change and keep them under the NEW token for core.settings.cache_seconds.
  * Every Feature test runs inside the RefreshDatabase transaction, so here the cache must never be used; the cache
  * itself is proven with real commits in tests/Feature/Schema/Concurrency/SettingsCacheCommittedTest.php, and the
- * two-connection reader in Wp09SettingsRaceTest.php.
+ * two-connection reader in Wp09RaceTest.php (Settings).
  */
 
 beforeEach(function (): void {

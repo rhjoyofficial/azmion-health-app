@@ -24,7 +24,7 @@ use Tests\Support\SettingsFixtures;
  * flag of a district or a division is kept equal to "an upazila below is covered". Every row the Action writes moves
  * its row version; an old version is the one stale_write answer. Names and order are edited with a reason; level,
  * parent and code never change. An area in use is never deleted (409 area_in_use). OPS and ADM only. The import is
- * AreasImportTest; the cache with real commits is AreasCacheCommittedTest; the races are Wp09ContentRaceTest.
+ * AreasImportTest; the cache with real commits is AreasCacheCommittedTest; the races are Wp09RaceTest (Content).
  */
 
 const AREAS_NODE_KEYS = ['id', 'code', 'level', 'nameBn', 'nameEn', 'sort', 'inCoverage', 'childCount', 'coveredChildCount',

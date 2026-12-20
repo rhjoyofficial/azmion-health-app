@@ -17,7 +17,7 @@ use Tests\Support\SettingsFixtures;
  * plan-WP-09 decision 4: two admins never overwrite each other silently. set(), clear() and cancel() take the
  * settings.version of the level the page showed (0 when the level holds nothing yet); it is compared after the write
  * lock and the row lock, and a mismatch throws SettingChangedMeanwhile, which answers the one `stale_write` of
- * decision 53. The two-connection race is in tests/Feature/Schema/Concurrency/Wp09SettingsRaceTest.php.
+ * decision 53. The two-connection race is in tests/Feature/Schema/Concurrency/Wp09RaceTest.php (Settings).
  */
 
 beforeEach(function (): void {

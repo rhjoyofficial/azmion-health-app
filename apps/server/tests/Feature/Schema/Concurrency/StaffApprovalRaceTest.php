@@ -21,7 +21,7 @@ use Tests\Support\AccessFixtures;
 /*
  * The races of the real second admin approval (WP-09 security review 19 Dec, departure FIX-1), at READ COMMITTED and
  * REPEATABLE READ, with real commits: the real Actions in forked children, each on its own connection, released together
- * at a barrier (the harness of Wp09AccessRaceTest, copied with its own prefix because Pest helpers are global
+ * at a barrier (the harness of Wp09RaceTest (Access), copied with its own prefix because Pest helpers are global
  * functions). Who may act is not under test here (every key and a fresh step-up are faked in each child); the database
  * and the request row decide. Every row made is removed at the end by its UUIDv7 key.
  */

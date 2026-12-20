@@ -17,7 +17,7 @@ use Tests\Support\AccessFixtures;
  * last-admin guard holds). Never one's own roles (403 cannot_change_own_roles); PAT, FAD and CG are WP-08's (403
  * role_managed_by_accounts); any other non-staff code 422 role_not_staff; ADM or a role holding foundation.roles.manage
  * only to a user whose second step is enrolled (422 second_step_not_enrolled); an ADM grant tells every admin. The races
- * are in Wp09AccessRaceTest.
+ * are in Wp09RaceTest (Access).
  */
 
 beforeEach(function (): void {
