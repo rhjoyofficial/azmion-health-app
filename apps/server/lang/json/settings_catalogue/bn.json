@@ -68,7 +68,7 @@
     "settings_catalogue.brand.name_bn.label": "পণ্যের নাম (বাংলা)",
     "settings_catalogue.brand.name_bn.description": "বাংলায় পণ্যের নাম। খালি থাকলে বাংলা স্ক্রিনে ইংরেজি নাম দেখায়।",
     "settings_catalogue.brand.logo_file.label": "লোগো",
-    "settings_catalogue.brand.logo_file.description": "লোগো ফাইল (SVG বা PNG, সর্বোচ্চ ১ MB)। খালি থাকলে public/brand-এর সাথে আসা দরদী চিহ্ন দেখায়।",
+    "settings_catalogue.brand.logo_file.description": "লোগো ফাইল (শুধু PNG, সর্বোচ্চ 1 MB, প্রতিটি দিক 128 থেকে 2048 px)। খালি থাকলে public/brand-এর সাথে আসা দরদী চিহ্ন দেখায়।",
     "settings_catalogue.brand.colour_tokens.label": "ব্র্যান্ডের রং",
     "settings_catalogue.brand.colour_tokens.description": "ব্র্যান্ডের রং: প্রতিটি নির্দিষ্ট ডিজাইন টোকেনের জন্য একটি #RRGGBB মান। যে টোকেন নেই তা ডিজাইনের মান নেয়; লেখার রঙের জোড়াকে WCAG AA কনট্রাস্ট পার হতে হবে।",
     "settings_catalogue.brand.support_phone.label": "সহায়তার ফোন নম্বর",

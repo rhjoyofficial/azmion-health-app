@@ -31,8 +31,9 @@ declare(strict_types=1);
  *   the per-IP count never borrows the small per-account number (carrier NAT). A value without per_ip falls back to
  *   [60, 60] in RateLimits.
  *
- * Named departure of the WP-09 security review (19 Dec, FIX-1; spec_row null, class none, not sensitive, like the
- * WP-07 rows): NEW auth.staff_approval_minutes (60, 10 to 1440), the life of a request that waits for a second admin.
+ * Named departure of the WP-09 security review (19 Dec, FIX-1; spec_row null, not sensitive, like the WP-07 rows):
+ * NEW auth.staff_approval_minutes (60, 10 to 1440), the life of a request that waits for a second admin. WP-09 step 4
+ * gives it step-up, class role: it sets how long a second admin may approve a security change of another admin.
  *
  * Named departures of plan-WP-09 (decision 52, review R12, R13, R23; decision 28):
  * - The 13 sign-in limits need step-up, class role: otp.valid_minutes, otp.max_attempts, pin.max_attempts,
@@ -71,7 +72,7 @@ return [
         'min' => null, 'max' => null, 'allowed' => ['nullable' => true],
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'brand',
-        'description' => 'Logo file (SVG or PNG, at most 1 MB). Empty means the bundled Dorodi mark in public/brand.',
+        'description' => 'Logo file (PNG only, at most 1 MB, 128 to 2048 px on each side). Empty means the bundled Dorodi mark in public/brand.',
     ],
     [
         'key' => 'brand.colour_tokens', 'spec_row' => 'brand.colour_tokens', 'type' => 'json',
@@ -696,7 +697,7 @@ return [
         'default' => 60,
         'min' => 10, 'max' => 1440, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Minutes a phone change or second step reset of an admin account waits for a second admin before it expires (WP-09 security review).',
     ],
     [

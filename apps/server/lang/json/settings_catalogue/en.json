@@ -68,7 +68,7 @@
     "settings_catalogue.brand.name_bn.label": "Product name (Bangla)",
     "settings_catalogue.brand.name_bn.description": "Product name in Bangla. Empty means Bangla screens show the English name.",
     "settings_catalogue.brand.logo_file.label": "Logo",
-    "settings_catalogue.brand.logo_file.description": "Logo file (SVG or PNG, at most 1 MB). Empty means the bundled Dorodi mark in public/brand.",
+    "settings_catalogue.brand.logo_file.description": "Logo file (PNG only, at most 1 MB, 128 to 2048 px on each side). Empty means the bundled Dorodi mark in public/brand.",
     "settings_catalogue.brand.colour_tokens.label": "Brand colours",
     "settings_catalogue.brand.colour_tokens.description": "Brand colours: a #RRGGBB value per fixed design token. A missing token uses the design value; text pairs must pass WCAG AA contrast.",
     "settings_catalogue.brand.support_phone.label": "Support phone",
