@@ -14,13 +14,12 @@ import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Sheet } from '@/kit/feedback/sheet';
 import { StateBlock } from '@/kit/feedback/state-block';
-import { fieldBox } from '@/kit/forms/field-styles';
+import { FilePicker } from '@/kit/forms/file-picker';
 import { FormField } from '@/kit/forms/form-field';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
-import { cn } from '@/lib/utils';
 import { index } from '@/routes/admin/areas';
 import type { AreaNodeProp, AreasPageProps } from '@/types/admin-pages';
 
@@ -324,12 +323,10 @@ export default function AreasIndex({ nodes, parent, actions }: AreasPageProps) {
                     >
                         {t('admin_areas.import.hint')}
                     </p>
-                    <input
+                    <FilePicker
                         id={fileId}
-                        type="file"
                         accept=".csv,text/csv"
                         aria-describedby={`${fileId}-hint`}
-                        className={cn(fieldBox, 'min-h-touch py-2')}
                         onChange={(event) =>
                             setFile(event.target.files?.[0] ?? null)
                         }

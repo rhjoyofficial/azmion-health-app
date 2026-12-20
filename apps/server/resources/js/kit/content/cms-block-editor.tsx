@@ -13,13 +13,12 @@ import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { FieldError, FormField } from '@/kit/forms/form-field';
-import { fieldBox } from '@/kit/forms/field-styles';
+import { FilePicker } from '@/kit/forms/file-picker';
 import { Select } from '@/kit/forms/select';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
-import { cn } from '@/lib/utils';
 import type {
     CmsBlock,
     CmsImageUploadAnswer,
@@ -668,13 +667,11 @@ export function CmsBlockEditor({
                 >
                     {t('admin_cms.image.help')}
                 </p>
-                <input
+                <FilePicker
                     id={pictureId}
-                    type="file"
                     accept="image/png,image/jpeg"
                     disabled={disabled || uploading}
                     aria-describedby={`${pictureId}-hint`}
-                    className={cn(fieldBox, 'min-h-touch py-2')}
                     onChange={(event) => {
                         const file = event.target.files?.[0];
                         event.target.value = '';

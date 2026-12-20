@@ -14,13 +14,12 @@ import { requestJson } from '@/kit/admin/request-json';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
-import { fieldBox } from '@/kit/forms/field-styles';
+import { FilePicker } from '@/kit/forms/file-picker';
 import { FieldError, FormField } from '@/kit/forms/form-field';
 import { TextInput } from '@/kit/forms/text-input';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
-import { cn } from '@/lib/utils';
 import type { BrandPageProps, ContrastPair } from '@/types/admin-pages';
 
 const HEX = /^#[0-9A-Fa-f]{6}$/;
@@ -266,13 +265,11 @@ export default function BrandIndex({
                         >
                             {t('admin_brand.logo.hint')}
                         </p>
-                        <input
+                        <FilePicker
                             id={logoInputId}
-                            type="file"
                             accept="image/png"
                             disabled={uploading}
                             aria-describedby={`${logoInputId}-hint`}
-                            className={cn(fieldBox, 'min-h-touch py-2')}
                             onChange={(event) => {
                                 const file = event.target.files?.[0];
                                 event.target.value = '';

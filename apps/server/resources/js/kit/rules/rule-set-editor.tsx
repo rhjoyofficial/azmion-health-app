@@ -19,6 +19,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Sheet } from '@/kit/feedback/sheet';
 import { Checkbox } from '@/kit/forms/checkbox';
+import { FilePicker } from '@/kit/forms/file-picker';
 import { FormField } from '@/kit/forms/form-field';
 import { Select } from '@/kit/forms/select';
 import { TextInput } from '@/kit/forms/text-input';
@@ -87,9 +88,6 @@ function cellValues(
         }),
     );
 }
-
-const fileInputClass =
-    'block w-full rounded-md border border-border-strong bg-surface-card p-2 text-body text-text-primary file:mr-3 file:rounded-md file:border-0 file:bg-surface-sunken file:px-3 file:py-2 file:text-label file:text-text-primary';
 
 function EntryForm({
     open,
@@ -458,12 +456,10 @@ export function RuleSetEditor(props: RuleSetPageProps) {
                             className="min-w-0 flex-1"
                         >
                             {(control) => (
-                                <input
+                                <FilePicker
                                     key={fileKey}
                                     {...control}
-                                    type="file"
                                     accept=".csv,text/csv"
-                                    className={fileInputClass}
                                     onChange={(event) =>
                                         setFile(event.target.files?.[0] ?? null)
                                     }
