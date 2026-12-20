@@ -105,7 +105,7 @@ export const kitCommands = commands as unknown as {
         name: string,
         content: string,
         encoding: 'base64' | 'utf8',
-        folder?: 'wp-06' | 'wp-07',
+        folder?: 'wp-06' | 'wp-07' | 'wp-09',
     ) => Promise<string>;
     pageWeight: (
         page: string,
