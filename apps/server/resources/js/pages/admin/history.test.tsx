@@ -2,7 +2,7 @@
 // the subject named, the trail newest first from the reader (cursor mode), a Back link, both
 // languages, Light and Night, axe clean; the empty trail says so.
 import { screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vite-plus/test';
+import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import type { AuditEntry } from '@/kit/data/audit-trail';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
@@ -111,5 +111,46 @@ describe('record history', () => {
         );
 
         expect(screen.getByText(label)).toBeInTheDocument();
+    });
+});
+
+// F-4 (plan-WP-09 step 4): the actions of the five records have words in both languages
+// (admin_common.action.<action>; RecordHistoryTest checks every action the server writes there).
+describe('record history action words', () => {
+    it.each([
+        ['en', 'Permissions changed'],
+        ['bn', 'অনুমতি বদলানো হয়েছে'],
+    ] as const)('names the action in words, %s', (locale, words) => {
+        renderKit(<RecordHistory {...props()} />, { locale });
+
+        expect(screen.getByText(words)).toBeInTheDocument();
+        expect(
+            screen.queryByText('role permissions changed'),
+        ).not.toBeInTheDocument();
+    });
+
+    it.each([
+        ['staff.roles_changed', 'Roles changed'],
+        ['rule_set.sent_back', 'Sent back for changes'],
+        ['area.coverage_changed', 'Coverage changed'],
+        ['cms.version_restored', 'Older version brought back'],
+    ] as const)('names %s', (action, words) => {
+        renderKit(<RecordHistory {...props([{ ...entry, action }])} />);
+
+        expect(screen.getByText(words)).toBeInTheDocument();
+    });
+
+    it('falls back to the plain code words for an action with no words', () => {
+        const error = vi
+            .spyOn(console, 'error')
+            .mockImplementation(() => undefined);
+        renderKit(
+            <RecordHistory
+                {...props([{ ...entry, action: 'booking.created' }])}
+            />,
+        );
+
+        expect(screen.getByText('booking created')).toBeInTheDocument();
+        error.mockRestore();
     });
 });

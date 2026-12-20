@@ -6,6 +6,7 @@ use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Routing\Route as RoutingRoute;
 use Illuminate\Support\Facades\Route;
 use Tests\Support\AdminNavRules;
+use Tests\Support\AdminNavTree;
 
 /*
  * The admin menu registry against the routes and the permissions (shared base of WP-08 and WP-09, piece 4;
@@ -20,7 +21,7 @@ use Tests\Support\AdminNavRules;
  * Nothing else here changes.
  */
 
-const ADMIN_NAV_FILE = 'resources/js/kit/navigation/admin-nav.ts';
+const ADMIN_NAV_FILE = AdminNavTree::FILE;
 
 /**
  * Every item that opens a page, in menu order: key => [path from the top, href, permission keys].
@@ -28,146 +29,43 @@ const ADMIN_NAV_FILE = 'resources/js/kit/navigation/admin-nav.ts';
  */
 const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
+    // WP-09 (decision 46): rule data under clinical, the website under content, the rest under settings (AD-35 shows
+    // Settings, so helplines and hospitals sit there).
+    'medicine-rules' => ['clinical > medicine-rules', '/admin/rule-data/medicine-rules', ['admin.clinical_rules.read']],
+    'danger-signs' => ['clinical > danger-signs', '/admin/rule-data/danger-signs', ['admin.clinical_rules.read']],
+    'critical-values' => ['clinical > critical-values', '/admin/rule-data/critical-values', ['admin.clinical_rules.read']],
+    'pages' => ['content > pages', '/admin/cms/pages', ['admin.web_pages.edit']],
+    'blog' => ['content > blog', '/admin/cms/posts', ['admin.web_pages.edit']],
+    'settings-all' => ['settings > settings-all', '/admin/settings', [
+        'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
+        'admin.settings.read_money', 'admin.settings.read_history',
+    ]],
+    'roles' => ['settings > roles', '/admin/roles', ['foundation.roles.manage']],
+    'staff' => ['settings > staff', '/admin/staff', ['foundation.users.lock']],
+    'staff-approvals' => ['settings > staff-approvals', '/admin/staff-approvals', ['foundation.roles.manage']],
+    'areas' => ['settings > areas', '/admin/areas', ['admin.areas.manage']],
+    'helplines' => ['settings > helplines', '/admin/rule-data/helplines', ['admin.clinical_rules.read']],
+    'hospitals' => ['settings > hospitals', '/admin/rule-data/hospitals', ['admin.clinical_rules.read']],
+    'brand' => ['settings > brand', '/admin/brand', ['admin.brand.set']],
     'security' => ['security', '/admin/settings/security', ['accounts.security.manage_own']],
 ];
 
 /** The groups of the first level, in menu order (CR-15, Figma 163:3225). Items hang under them; an empty group is not shown. */
 const ADMIN_NAV_GROUPS = ['operations', 'clinical', 'finance', 'services', 'content', 'settings', 'reports'];
 
-/**
- * Reads a TypeScript array or object literal that is plain data: strings in single quotes, numbers, names
- * (an icon), arrays and objects with plain keys. Anything else (a call, a spread, a template string, a
- * condition) throws: the registry must stay data this test can read.
+/*
+ * The tree is read by Tests\Support\AdminNavTree (moved there unchanged in plan-WP-09 step 4, so the sample data test
+ * reads the same tree); these three names keep the test below as it was.
  */
 function adminNavParse(string $source): mixed
 {
-    $at = 0;
-    $length = strlen($source);
-    $fail = fn (string $why): never => throw new RuntimeException("admin-nav.ts must stay plain data: {$why} at byte {$at}: ".substr($source, $at, 40));
-
-    $skip = function () use (&$at, $source, $length, $fail): void {
-        while ($at < $length) {
-            if (ctype_space($source[$at])) {
-                $at++;
-            } elseif (substr($source, $at, 2) === '//') {
-                $end = strpos($source, "\n", $at);
-                $at = $end === false ? $length : $end + 1;
-            } elseif (substr($source, $at, 2) === '/*') {
-                $end = strpos($source, '*/', $at + 2);
-                $at = $end === false ? $fail('a comment that does not end') : $end + 2;
-            } else {
-                return;
-            }
-        }
-    };
-
-    $value = function () use (&$value, &$at, $source, $length, $skip, $fail): mixed {
-        $skip();
-        if ($at >= $length) {
-            $fail('the end of the file inside the tree');
-        }
-        $char = $source[$at];
-
-        if ($char === "'") {
-            $end = strpos($source, "'", $at + 1);
-            $text = $end === false ? $fail('a string that does not end') : substr($source, $at + 1, $end - $at - 1);
-            if (str_contains($text, '\\') || str_contains($text, "\n")) {
-                $fail('an escape or a line break in a string');
-            }
-            $at = $end + 1;
-
-            return $text;
-        }
-
-        if ($char === '[') {
-            $at++;
-            $items = [];
-            while (true) {
-                $skip();
-                if (($source[$at] ?? '') === ']') {
-                    $at++;
-
-                    return $items;
-                }
-                $items[] = $value();
-                $skip();
-                if (($source[$at] ?? '') === ',') {
-                    $at++;
-                } elseif (($source[$at] ?? '') !== ']') {
-                    $fail('something other than "," or "]" in a list');
-                }
-            }
-        }
-
-        if ($char === '{') {
-            $at++;
-            $fields = [];
-            while (true) {
-                $skip();
-                if (($source[$at] ?? '') === '}') {
-                    $at++;
-
-                    return $fields;
-                }
-                if (preg_match('/\G[A-Za-z_][A-Za-z0-9_]*/', $source, $name, 0, $at) !== 1) {
-                    $fail('something other than a plain field name');
-                }
-                $at += strlen($name[0]);
-                $skip();
-                if (($source[$at] ?? '') !== ':') {
-                    $fail("a field \"{$name[0]}\" with no value (shorthand is not plain data)");
-                }
-                $at++;
-                if (array_key_exists($name[0], $fields)) {
-                    $fail("the field \"{$name[0]}\" twice");
-                }
-                $fields[$name[0]] = $value();
-                $skip();
-                if (($source[$at] ?? '') === ',') {
-                    $at++;
-                } elseif (($source[$at] ?? '') !== '}') {
-                    $fail('something other than "," or "}" in an object');
-                }
-            }
-        }
-
-        if (preg_match('/\G\d+/', $source, $number, 0, $at) === 1) {
-            $at += strlen($number[0]);
-
-            return (int) $number[0];
-        }
-
-        if (preg_match('/\G[A-Za-z_][A-Za-z0-9_]*/', $source, $name, 0, $at) === 1) {
-            $at += strlen($name[0]);
-            $skip();
-            if (in_array($source[$at] ?? '', ['(', '.', '`', '?', '['], true)) {
-                $fail("\"{$name[0]}\" is used as code, not as a name");
-            }
-
-            return ['@name' => $name[0]];
-        }
-
-        $fail('something that is not a string, a number, a name, a list or an object');
-    };
-
-    $tree = $value();
-    $skip();
-    if ($at !== $length) {
-        $fail('more after the end of the tree');
-    }
-
-    return $tree;
+    return AdminNavTree::parse($source);
 }
 
 /** @return list<array<string, mixed>> the tree of `export const adminNav` */
 function adminNavTree(): array
 {
-    $source = (string) file_get_contents(base_path(ADMIN_NAV_FILE));
-    if (preg_match('/^export const adminNav: NavNode\[\] = (\[.*?^\]);$/ms', $source, $match) !== 1) {
-        throw new RuntimeException(ADMIN_NAV_FILE.' must hold `export const adminNav: NavNode[] = [ ... ];` with the closing `];` at the start of a line.');
-    }
-
-    return adminNavParse($match[1]);
+    return AdminNavTree::tree();
 }
 
 /**
@@ -176,14 +74,7 @@ function adminNavTree(): array
  */
 function adminNavWalk(array $nodes, array $path = []): array
 {
-    $all = [];
-    foreach ($nodes as $node) {
-        $here = [...$path, (string) ($node['key'] ?? '?')];
-        $all[] = ['node' => $node, 'path' => $here];
-        array_push($all, ...adminNavWalk($node['children'] ?? [], $here));
-    }
-
-    return $all;
+    return AdminNavTree::walk($nodes, $path);
 }
 
 /** @return array<string, string> the admin_nav words of one language */
@@ -406,4 +297,18 @@ it('has the words of the two ported items in both languages, loaded like every o
     app()->setLocale('bn');
     expect(__('admin_nav.home'))->toBe('হোম')
         ->and(__('admin_nav.security'))->toBe('নিরাপত্তা');
+});
+
+it('has the words of the WP-09 items in both languages, with the glossary words (plan-WP-09 glossary)', function (): void {
+    $words = [
+        'admin_nav.roles' => ['Roles', 'দায়িত্ব'],
+        'admin_nav.settings_all' => ['All settings', 'সব সেটিংস'],
+        'admin_nav.staff_approvals' => ['Waiting approvals', 'অনুমোদনের অপেক্ষায়'],
+    ];
+    foreach ($words as $key => [$english, $bangla]) {
+        app()->setLocale('en');
+        expect(__($key))->toBe($english);
+        app()->setLocale('bn');
+        expect(__($key))->toBe($bangla);
+    }
 });

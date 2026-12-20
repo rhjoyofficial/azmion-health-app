@@ -17,6 +17,7 @@ use App\Models\User;
 use App\Modules\Foundation\Support\PinHasher;
 use App\Providers\SampleDataServiceProvider;
 use Carbon\CarbonImmutable;
+use Database\Sample\AdminSample;
 use Database\Sample\CatalogueSample;
 use Database\Sample\LoginsSample;
 use Database\Sample\MedicineSample;
@@ -28,12 +29,15 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\AdminNavTree;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\SettingsFixtures;
 
 /*
  * The sample data set of WP-05 (plan-WP-05 decisions 21 to 27, R7, R8, R15, R16, R23): reference data from db:seed,
- * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Medicine > RuleData.
+ * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Medicine > RuleData > Admin
+ * (plan-WP-09 decision 51: the staff profiles and the website entries).
  * The login secrets come from phpunit.xml (throwaway test values), never from git.
  */
 
@@ -48,6 +52,27 @@ const SAMPLE_DATA_TABLES = [
     'partners', 'partner_services', 'partner_users', 'bionic_customers', 'medicine_import_batches', 'medicines',
     'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
     'critical_value_rules', 'areas', 'setting_definitions', 'ai_vendors', 'ledger_accounts',
+    'staff_profiles', 'cms_entries', 'cms_entry_versions',
+];
+
+/**
+ * What each sample login sees in the admin menu (plan-WP-09 step 4, decisions 46 and 51): the items of
+ * resources/js/kit/navigation/admin-nav.ts whose keys its permissions hold, in menu order. A patient or doctor login
+ * never reaches the admin panel (wrong_surface), so it sees no menu at all.
+ */
+const SAMPLE_DATA_MENUS = [
+    'PAT' => null, 'FAD' => null, 'CG' => null, 'DOC' => null, 'DUT' => null, 'SUP' => null,
+    'HW' => ['home', 'security'],
+    'PU' => ['home', 'security'],
+    'OPS' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'staff', 'areas', 'helplines', 'hospitals', 'security'],
+    'FIN' => ['home', 'settings-all', 'security'],
+    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'ML' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'ADM' => [
+        'home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'roles', 'staff',
+        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
+    ],
+    'APR' => ['home', 'settings-all', 'security'],
 ];
 
 beforeEach(function (): void {
@@ -262,6 +287,53 @@ describe('sample:seed', function (): void {
             ->and(DB::table('danger_signs')->count())->toBe(11);
     });
 
+    it('adds the WP-09 part: a staff profile for each staff and partner login, and the sample website (decision 51)', function (): void {
+        $settings = DB::table('settings')->count();
+        sampleDataSeed();
+
+        $profiles = DB::table('staff_profiles')->join('users', 'users.id', '=', 'staff_profiles.user_id')
+            ->orderBy('users.email')->pluck('staff_profiles.display_name', 'users.email')->all();
+        expect($profiles)->toBe([
+            'adm@sample.dorodi.invalid' => 'Sample Admin',
+            'apr@sample.dorodi.invalid' => 'Sample Approver',
+            'ce@sample.dorodi.invalid' => 'Sample Content Editor',
+            'fin@sample.dorodi.invalid' => 'Sample Finance',
+            'hw@sample.dorodi.invalid' => 'Sample Health Worker',
+            'ml@sample.dorodi.invalid' => 'Sample Medical Lead',
+            'ops@sample.dorodi.invalid' => 'Sample Operations',
+            'pu@sample.dorodi.invalid' => 'Sample Partner Desk',
+        ])
+            ->and(DB::table('staff_profiles')->whereNotNull('bmdc_number')->pluck('bmdc_number', 'user_id')->all())
+            ->toBe([sampleDataUserOf('ML')->id => 'SAMPLE-ML-0001']);
+
+        // Both languages of each slug (the editor makes both on "new", decision 42); every title says Sample.
+        $entries = DB::table('cms_entries')->orderBy('kind')->orderBy('slug')->orderBy('locale')->get();
+        $week = CarbonImmutable::parse('2027-01-15 06:00:00')->addWeek();
+        expect($entries->map(fn (object $e): string => "{$e->kind}/{$e->slug}/{$e->locale}/{$e->status}")->all())->toBe([
+            'faq/sample-questions/bn/published', 'faq/sample-questions/en/published',
+            'legal/terms/bn/published', 'legal/terms/en/published',
+            'page/about/bn/published', 'page/about/en/published',
+            'post/sample-health-tips/bn/published', 'post/sample-health-tips/en/published',
+            'post/sample-winter-care/bn/draft', 'post/sample-winter-care/en/draft',
+        ])
+            ->and($entries->where('kind', 'legal')->every(fn (object $e): bool => (bool) $e->is_legal_draft))->toBeTrue()
+            ->and($entries->where('kind', '<>', 'legal')->every(fn (object $e): bool => ! $e->is_legal_draft))->toBeTrue()
+            ->and($entries->where('slug', 'sample-winter-care')->every(fn (object $e): bool => $e->scheduled_version_id !== null
+                && CarbonImmutable::parse($e->scheduled_for)->equalTo($week)))->toBeTrue()
+            ->and($entries->where('slug', '<>', 'sample-winter-care')->every(fn (object $e): bool => $e->scheduled_for === null))->toBeTrue()
+            ->and(DB::table('cms_entry_versions')->count())->toBe(10)
+            ->and(DB::table('cms_entry_versions')->where('title', 'not like', '%Sample%')->count())->toBe(0)
+            // No custom role and no setting override (a clean catalogue for testing).
+            ->and(DB::table('roles')->where('is_system', false)->count())->toBe(0)
+            ->and(DB::table('settings')->count())->toBe($settings);
+    });
+
+    it('writes the WP-09 seed version on the run', function (): void {
+        sampleDataSeed();
+
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp09-1');
+    });
+
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {
         sampleDataSeed();
         $before = sampleDataCounts();
@@ -351,6 +423,20 @@ describe('sign-in of the sample logins (plan-WP-07 decision 41)', function (): v
         expect($failed)->toBe([]);
     });
 
+    it('shows each of the 14 logins exactly its admin menu, and the patient and doctor logins none (plan-WP-09 step 4)', function (): void {
+        $menus = [];
+        foreach (SAMPLE_DATA_ROLES as $code) {
+            expect(sampleDataSignIn($code))->toBeTrue("sign-in {$code}");
+            $response = $this->withHeaders(SettingsFixtures::inertia())->get('/admin');
+            $this->flushHeaders();
+            $menus[$code] = $response->getStatusCode() === 200
+                ? AdminNavTree::visibleItems($response->json('props.auth.permissions'))
+                : ($response->getStatusCode() === 403 ? null : "status {$response->getStatusCode()}");
+        }
+
+        expect($menus)->toBe(SAMPLE_DATA_MENUS);
+    });
+
     it('resets after the logins signed in, seeds again, and they sign in again', function (): void {
         foreach (SAMPLE_DATA_ROLES as $code) {
             expect(sampleDataSignIn($code))->toBeTrue("first sign-in {$code}");
@@ -386,7 +472,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -402,8 +488,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the six parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class];
+    it('registers the seven parts in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

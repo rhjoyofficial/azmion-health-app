@@ -3,13 +3,19 @@
 declare(strict_types=1);
 
 use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Settings\SettingsService;
 use App\Core\Ui\SharedUiProps;
 use App\Models\User;
 use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Foundation\Models\UserTwoFactor;
+use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\AuthProblem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
+use Tests\Support\FlowsFixtures;
+use Tests\Support\SettingsFixtures;
 
 // Until WP-05 seeds the setting definitions, the brand and the preferences use built-in defaults.
 // A test that needs a stored value inserts the definition with that value as its default.
@@ -39,7 +45,10 @@ it('shares exactly the allow-listed keys and nothing else', function (): void {
     $props = uiPropsOf($this->get('/')->assertOk());
 
     // `name` and `sidebarOpen` left with the starter shell (plan-WP-09 decision 47).
-    expect(array_keys($props))->toEqualCanonicalizing(['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices'])
+    // `stepUp` and `problem` (lead change L-1, plan-WP-09 step 4) are null off the signed-in admin surface.
+    expect(array_keys($props))->toEqualCanonicalizing(['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem'])
+        ->and($props['stepUp'])->toBeNull()
+        ->and($props['problem'])->toBeNull()
         ->and(array_keys($props['prefs']))->toEqualCanonicalizing(['locale', 'locales', 'digits', 'number_grouping', 'large_text', 'low_data', 'theme'])
         ->and(array_keys($props['brand']))->toEqualCanonicalizing(['name_en', 'name_bn', 'name', 'logo_url', 'css_vars', 'version']);
 });
@@ -236,4 +245,37 @@ it('keeps flash on the page object, not in the shared props (Inertia 3, R2)', fu
 
     expect($page['props'])->not->toHaveKey('flash')
         ->and($page['flash'])->toBe(['toast' => ['type' => 'success', 'message' => 'Saved']]);
+});
+
+it('shares the step-up prompt and the auth problem to a signed-in user on the admin surface (lead change L-1)', function (): void {
+    SettingsFixtures::bootRoutes();
+    $minutes = app(SettingsService::class)->int('sessions.step_up_minutes');
+    SettingsFixtures::adminLogin(['OPS']);
+
+    $props = uiPropsOf($this->withSession([AuthProblem::FLASH => ['code' => 'pin_invalid', 'triesLeft' => 2]])->get('/_ui-test/admin')->assertOk());
+
+    expect($props['stepUp'])->toBe(['url' => '/step-up', 'method' => 'pin', 'minutes' => $minutes])
+        ->and($props['problem'])->toBe(['code' => 'pin_invalid', 'minutes' => null, 'triesLeft' => 2])
+        ->and(uiPropsOf($this->get('/_ui-test/admin'))['problem'])->toBeNull();
+});
+
+it('asks for the authenticator code in the shared step-up prompt when the user signs in with one (L-1)', function (): void {
+    SettingsFixtures::bootRoutes();
+    $staff = SettingsFixtures::adminLogin(['ADM']);
+    UserTwoFactor::factory()->totp()->create(['user_id' => $staff->id]);
+
+    expect(uiPropsOf($this->get('/_ui-test/admin')->assertOk())['stepUp']['method'])->toBe('totp');
+});
+
+it('shares no step-up prompt and no problem to a guest or off the admin surface (L-1)', function (): void {
+    SettingsFixtures::bootRoutes();
+    $flash = [AuthProblem::FLASH => ['code' => 'pin_invalid', 'triesLeft' => 2]];
+
+    $guest = uiPropsOf($this->withSession($flash)->get('/_ui-test/admin')->assertOk());
+
+    $doctor = User::factory()->kind('doctor')->create();
+    $console = uiPropsOf($this->actingAs($doctor)->withSession([...$flash, ...FlowsFixtures::webSession($doctor, Surface::Console)])->get('/')->assertOk());
+
+    expect($guest['stepUp'])->toBeNull()->and($guest['problem'])->toBeNull()
+        ->and($console['stepUp'])->toBeNull()->and($console['problem'])->toBeNull();
 });
