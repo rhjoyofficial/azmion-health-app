@@ -1855,4 +1855,29 @@ From the plan's carried lists (departures steps 4 to 6) and the lead's brief for
 
 ## Verifier rounds
 
-(lead fills)
+### Round 1 (21 Dec, head 11eedb6, code head 9822a13): NOT VERIFIED
+
+Fresh-context verifier; full report `H:/WORK/AZMION/wp09-scratch/verify-r1/REPORT.md` (scripts in `verify-r1/scripts/`, outputs in `verify-r1/out/`). Its scratch database `dorodi_wp09_verify_r1` was dropped and the worktree was clean after it.
+
+- **R1-H1 (HIGH):** one admin took over another admin's account alone by locking it first. "Is the target an admin" was asked as "holds ADM AND the account is active", so a locked admin counted as no admin: lock B, change B's number (no `staff_approvals` row), unlock B, and the new number's holder reached B's set-PIN gate. Run by real HTTP on the scratch database (part F of `verify-r1/out/stepup.txt`); the control run with B active made a pending approval. Breaks decision 54, the Risks line on account takeover and FIX-1. Fixed test-first: red c9e108b (`LockedAdminApprovalTest`, 10 cases: 8 failed, 2 pins passed), fix 8c79df0 (`StaffApprovals::needsSecondAdmin()` for every target check, ADM held whatever the status; `StaffApprovals::isActiveAdmin()` for the actor, the approver and the last-admin rule; the private copies removed). Departure in plan-WP-09 "Departures during the build, verifier round 1".
+- **R1-L1 (LOW):** the invite sent nothing to the email given (decision 36). Built: red 99e1043 (`InviteStaffEmailTest`, 7 cases), fix 27879cc (`StaffTexts::mailAfterCommit()` through the Notifier's email channel, the SMS words exactly; `NotificationTemplateSeeder::STAFF_MAIL` adds `staff.invite`; deploy runs the seeder). One red assertion was wrong (V1F-1: `\d{4,6}` matched the port of the sign-in link, not a code); an independent reviewer CONFIRMED the change to `\d{6}` (every phone code and PIN is exactly 6 digits: `PinPolicy::LENGTH`, `OtpHasher`, the `^\d{6}$` requests; no setting changes it; a port has at most 5 digits) and it was applied alone as e141119.
+- **R1-L2 (LOW):** `users.is_sample` can change under an existing staff profile, after which the `SAMPLE-` rule of the BMDC number is not held (raw SQL only; no app path writes `is_sample`). Lead's decision: carried to WP-07b (the users table).
+- **Second takeover path, waiting for Joy:** decision 37 gives ADM with no second approver, so one admin can remove ADM from C, change C's number at once (C is no admin then), and give ADM back after the new holder enrols (part G of `verify-r1/out/extra.txt`). Every step leaves audit rows, an SMS to the old number and a notice to every admin. A plan-level choice, asked of Joy on 21 Dec with three options; the fix of R1-H1 keeps the target question in one method so a change is one place.
+- Checked and held (the verifier's own runs): Proof bullets 2 to 10 with the same counts as above; the neighbour suites (Accounts, Sample, routes, UI 286; Schema 2198; Unit and Core 1495); the three spec yardsticks; ADM 83 grants equal the matrix; 10 logins over 32 admin pages by real HTTP; step-up refused on 15 STEP writes with none, a stale one and one from another device; raw SQL against every new guard; rollback `--step=9` and migrate again with the two replaced functions back to their WP-02 bodies (md5). The 6 more assertions of the serial run: judged not to matter (same 5932 tests; assertion totals move with branchy asserts).
+
+Gate after round 1 (gate-wave12, code head e141119, `H:/WORK/AZMION/wp09-scratch/gate-wave12.log`):
+
+```
+161 tables, 1384 columns: apps\server\tests\Schema\spec02-columns.json matches spec/02
+196 spec rows, 209 keys: apps\server\tests\Schema\spec08-settings.json matches spec/08
+16 modules, 172 spec rows: apps\server\tests\Schema\spec03-permissions.json matches spec/03
+ Test Files  128 passed (128)      Tests  1131 passed (1131)
+ Test Files  11 passed (11)        Tests  487 passed (487)
+    PASS   ........................................................ 1283 files
+ [OK] No errors
+  Parallel: 12 processes
+  Tests:    5949 passed (83039 assertions)
+  Duration: 491.10s
+ALL CHECKS PASSED
+GATE_EXIT=0
+```
