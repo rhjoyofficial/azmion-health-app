@@ -11,6 +11,7 @@ use App\Core\Time\DhakaTime;
 use Faker\Factory as FakerFactory;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * More people (plan-WP-05 decision 27, fourth in tag order): 17 approved doctors (20 with the three logins) over the 8
@@ -81,11 +82,14 @@ final class PeopleSample extends SamplePart
         $child = 0;
         foreach (self::FAMILIES as $index => [$adults, $dependants]) {
             $holder = $persons[$next];
+            // plan-WP-08 decision 12: the group points at its holder member row, written next in this transaction.
+            $holderRow = (string) Str::uuid7();
             $family = $this->ensure($tally, 'family_groups', ['name' => sprintf('Sample family %02d', $index + 1), 'holder_user_id' => $holder['user']], [
-                'max_members_snapshot' => $maxMembers,
+                'max_members_snapshot' => $maxMembers, 'holder_member_id' => $holderRow,
             ]);
             for ($a = 0; $a < $adults; $a++) {
                 $this->ensure($tally, 'family_members', ['family_group_id' => $family, 'person_id' => $persons[$next + $a]['person'], 'left_at' => null], [
+                    ...($a === 0 ? ['id' => $holderRow] : []),
                     'member_role' => $a === 0 ? 'holder' : 'adult', 'relationship' => $a === 0 ? null : 'relative', 'can_manage_dependants' => true, 'joined_at' => $now,
                 ]);
             }

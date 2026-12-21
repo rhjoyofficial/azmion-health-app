@@ -9,6 +9,7 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Default: an adult member who may manage dependants. Add an adult or holder before a dependant: the database
@@ -32,9 +33,13 @@ final class FamilyMemberFactory extends Factory
         ];
     }
 
+    /** The group's holder: the group is pointed at this row (holder_member_id), and takes its login as holder_user_id. */
     public function holder(): static
     {
-        return $this->state(fn (array $attributes) => ['member_role' => 'holder', 'can_manage_dependants' => true]);
+        return $this->state(fn (array $attributes) => ['member_role' => 'holder', 'can_manage_dependants' => true])
+            ->afterCreating(function (FamilyMember $member): void {
+                DB::table('family_groups')->where('id', $member->family_group_id)->update(['holder_member_id' => $member->id]);
+            });
     }
 
     public function adult(): static

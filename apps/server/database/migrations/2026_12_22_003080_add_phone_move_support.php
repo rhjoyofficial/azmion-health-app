@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Database\Migrations\Migration;
+use Illuminate\Support\Facades\DB;
+
+/*
+ * plan-WP-08 decision 37: the support-checked number move after a lost SIM, and the guest's own code and ticket.
+ *
+ * - phone_change_requests: the new number (encrypted, cleared at completion or refusal), the approver, the two match
+ *   results of the typed name and birth date (never the typed values), the owner's objection. Two different people
+ *   decide, as a CHECK that cannot pass on NULL; a support move reaches `completed` only from `verified`; one open
+ *   support request per user and per new number; the queue index over pending and verified. The status and method
+ *   CHECKs are not rebuilt (on main: pending, verified, rejected, completed; old_and_new_codes, support_check).
+ * - phone_change_evidence: the re-encoded ID photo of a guest request, written on both branches (request_id NULL at
+ *   first, so the answer never depends on a match).
+ * - auth_tickets: kinds move_objection (the owner's link in the SMS to the old number) and phone_move (the guest's
+ *   ticket, the second kind without a user); the five kinds on main at a04e5b0 stay (freeze is WP-07's freeze link).
+ * - otp_codes: the server-only purpose phone_move_new; the ten purposes on main at a04e5b0 stay.
+ */
+return new class extends Migration
+{
+    public function up(): void
+    {
+        DB::unprepared(<<<'SQL'
+            ALTER TABLE phone_change_requests
+                ADD COLUMN new_phone_enc text NULL,
+                ADD COLUMN approved_by uuid NULL REFERENCES users (id) ON DELETE RESTRICT,
+                ADD COLUMN approved_at timestamptz(6) NULL,
+                ADD COLUMN name_matched boolean NULL,
+                ADD COLUMN birth_date_matched boolean NULL,
+                ADD COLUMN objected_at timestamptz(6) NULL,
+                ADD CONSTRAINT phone_change_requests_support_match_check CHECK (method <> 'support_check'
+                    OR (name_matched IS NOT NULL AND birth_date_matched IS NOT NULL)),
+                ADD CONSTRAINT phone_change_requests_two_person_check CHECK (status <> 'completed' OR method <> 'support_check'
+                    OR (checked_by IS NOT NULL AND approved_by IS NOT NULL AND approved_by <> checked_by));
+            CREATE INDEX phone_change_requests_approved_by_index ON phone_change_requests (approved_by);
+            CREATE UNIQUE INDEX phone_change_requests_support_user_unique ON phone_change_requests (user_id)
+                WHERE method = 'support_check' AND status IN ('pending','verified');
+            CREATE UNIQUE INDEX phone_change_requests_support_new_phone_unique ON phone_change_requests (new_phone_hash)
+                WHERE method = 'support_check' AND status IN ('pending','verified');
+            -- Q: the support queue lists pending and verified moves, oldest first.
+            CREATE INDEX phone_change_requests_support_queue_index ON phone_change_requests (status, created_at)
+                WHERE method = 'support_check' AND status IN ('pending','verified');
+
+            CREATE OR REPLACE FUNCTION phone_change_requests_support_transition() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                IF NEW.method = 'support_check' AND NEW.status = 'completed' AND OLD.status <> 'completed' AND OLD.status <> 'verified' THEN
+                    RAISE EXCEPTION 'support number move % can complete only from verified, not from % (phone_change_requests_support_transition)', OLD.id, OLD.status
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NEW;
+            END;
+            $$;
+            CREATE TRIGGER phone_change_requests_support_transition BEFORE UPDATE OF status ON phone_change_requests
+                FOR EACH ROW EXECUTE FUNCTION phone_change_requests_support_transition();
+
+            CREATE TABLE phone_change_evidence (
+                id uuid PRIMARY KEY DEFAULT uuidv7(),
+                request_id uuid NULL REFERENCES phone_change_requests (id) ON DELETE RESTRICT,
+                file_id uuid NOT NULL REFERENCES files (id) ON DELETE RESTRICT,
+                kind text NOT NULL,
+                created_at timestamptz(6) NOT NULL DEFAULT now(),
+                updated_at timestamptz(6) NOT NULL DEFAULT now(),
+                CONSTRAINT phone_change_evidence_kind_check CHECK (kind IN ('nid_photo','birth_certificate')),
+                CONSTRAINT phone_change_evidence_file_id_unique UNIQUE (file_id)
+            );
+            CREATE INDEX phone_change_evidence_request_id_index ON phone_change_evidence (request_id);
+            -- Q: PurgePhoneMoveEvidenceJob (orphan evidence by age).
+            CREATE INDEX phone_change_evidence_orphan_index ON phone_change_evidence (created_at) WHERE request_id IS NULL;
+
+            ALTER TABLE auth_tickets
+                DROP CONSTRAINT auth_tickets_kind_check,
+                ADD CONSTRAINT auth_tickets_kind_check CHECK (kind IN ('sign_up','second_step','pin_reset','phone_change','freeze',
+                    'move_objection','phone_move')),
+                DROP CONSTRAINT auth_tickets_user_check,
+                ADD CONSTRAINT auth_tickets_user_check CHECK ((kind IN ('sign_up','phone_move')) = (user_id IS NULL));
+
+            ALTER TABLE otp_codes
+                DROP CONSTRAINT otp_codes_purpose_check,
+                ADD CONSTRAINT otp_codes_purpose_check CHECK (purpose IN ('sign_up','sign_in','staff_sign_in','new_device',
+                    'pin_reset','phone_change_old','phone_change_new','caregiver_invite','consent_proof','assist_session',
+                    'phone_move_new'));
+            SQL);
+    }
+
+    public function down(): void
+    {
+        // Tickets and codes of the values this migration added cannot meet the main a04e5b0 lists: they go first.
+        DB::unprepared(<<<'SQL'
+            DELETE FROM otp_codes WHERE purpose = 'phone_move_new';
+            ALTER TABLE otp_codes
+                DROP CONSTRAINT otp_codes_purpose_check,
+                ADD CONSTRAINT otp_codes_purpose_check CHECK (purpose IN ('sign_up','sign_in','staff_sign_in','new_device',
+                    'pin_reset','phone_change_old','phone_change_new','caregiver_invite','consent_proof','assist_session'));
+            DELETE FROM auth_tickets WHERE kind IN ('move_objection','phone_move');
+            ALTER TABLE auth_tickets
+                DROP CONSTRAINT auth_tickets_user_check,
+                ADD CONSTRAINT auth_tickets_user_check CHECK ((kind = 'sign_up') = (user_id IS NULL)),
+                DROP CONSTRAINT auth_tickets_kind_check,
+                ADD CONSTRAINT auth_tickets_kind_check CHECK (kind IN ('sign_up','second_step','pin_reset','phone_change','freeze'));
+
+            DROP TABLE IF EXISTS phone_change_evidence;
+            DROP TRIGGER IF EXISTS phone_change_requests_support_transition ON phone_change_requests;
+            DROP FUNCTION IF EXISTS phone_change_requests_support_transition();
+            DROP INDEX IF EXISTS phone_change_requests_support_queue_index;
+            DROP INDEX IF EXISTS phone_change_requests_support_new_phone_unique;
+            DROP INDEX IF EXISTS phone_change_requests_support_user_unique;
+            DROP INDEX IF EXISTS phone_change_requests_approved_by_index;
+            ALTER TABLE phone_change_requests
+                DROP CONSTRAINT IF EXISTS phone_change_requests_two_person_check,
+                DROP CONSTRAINT IF EXISTS phone_change_requests_support_match_check,
+                DROP COLUMN IF EXISTS objected_at,
+                DROP COLUMN IF EXISTS birth_date_matched,
+                DROP COLUMN IF EXISTS name_matched,
+                DROP COLUMN IF EXISTS approved_at,
+                DROP COLUMN IF EXISTS approved_by,
+                DROP COLUMN IF EXISTS new_phone_enc;
+            SQL);
+    }
+};
