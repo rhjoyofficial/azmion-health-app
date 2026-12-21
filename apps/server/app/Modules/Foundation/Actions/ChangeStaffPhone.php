@@ -38,13 +38,14 @@ use Illuminate\Support\Facades\DB;
  * (DecideStaffApproval), with that admin's consent, which spends the pending row under the locks below; without a
  * consent an admin's number is refused (approver_required, 403).
  *
- * One transaction under the target's row lock (and every admin row first when the target holds ADM now): the actor is
- * an active admin (StaffApprovals::isActiveAdmin; on an approval the requester, who may have been locked since asking:
- * 403 in words of a phone change, nothing written; verifier round 3, R3-L1); the last enrolled admin is never left out
- * (last_admin, 409); the new number; every open ticket of the account spent, as a staff lock spends them (PR #17,
- * ConsumeTicket::voidAll); then ResetSecondStep on the same path a reset takes, which signs out every device and opens
- * a new 24 hour enrolment window. Audit `staff.phone_changed` with both numbers masked to their last three digits.
- * After commit: a text to the OLD number and one to the NEW, a notice to every admin.
+ * One transaction under the target's row lock (and every admin row first when the target holds ADM now): the last
+ * enrolled admin is never left out (last_admin, 409); the number still free; the actor is an active admin
+ * (StaffApprovals::isActiveAdmin; on an approval the requester, who may have been locked since asking: 403 in words of
+ * a phone change, all of it rolled back; verifier round 3, R3-L1); the new number; every open ticket of the account
+ * spent, as a staff lock spends them (PR #17, ConsumeTicket::voidAll); then ResetSecondStep on the same path a reset
+ * takes, which signs out every device and opens a new 24 hour enrolment window. Audit `staff.phone_changed` with both
+ * numbers masked to their last three digits. After commit: a text to the OLD number and one to the NEW, a notice to
+ * every admin.
  */
 final class ChangeStaffPhone
 {
@@ -86,12 +87,6 @@ final class ChangeStaffPhone
                 $account = User::query()->findOrFail($target->id);
                 // Re-checked under the locks: the roles may have changed since the first look.
                 $this->checkApprover($actor, $account, $approval);
-                // The actor is an active admin; on an approval that is the requester, who may have been locked since
-                // asking (verifier round 3, R3-L1). Asked here, before any write, so the refusal names a phone change;
-                // ResetSecondStep below asks the same.
-                if (! $this->approvals->isActiveAdmin($actor->id)) {
-                    throw new AuthorizationException(Words::get('admin_access.forbidden.phone_change_needs_active_admin'));
-                }
                 if ($approval !== null) {
                     // The second admin's consent, spent under the locks: the same request, change and account.
                     $this->approvals->spend($approval, StaffApproval::PHONE_CHANGE, $actor, $account, $hash);
@@ -102,6 +97,13 @@ final class ChangeStaffPhone
                 }
                 if ($this->phoneInUse($account, $hash)) {
                     throw new AccessProblem('phone_in_use', 409, 'phone');
+                }
+                // The actor is an active admin; on an approval that is the requester, who may have been locked since
+                // asking (verifier round 3, R3-L1). Asked at the point where ResetSecondStep below asked it before, so
+                // every earlier answer (last_admin, phone_in_use) keeps its order, now in words of a phone change.
+                // Before the account's first write; the spend above rolls back with the refusal.
+                if (! $this->approvals->isActiveAdmin($actor->id)) {
+                    throw new AuthorizationException(Words::get('admin_access.forbidden.phone_change_needs_active_admin'));
                 }
 
                 $old = is_string($account->phone_enc) ? $account->phone_enc : null;
