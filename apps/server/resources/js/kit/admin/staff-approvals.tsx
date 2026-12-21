@@ -1,5 +1,6 @@
 // The requests that wait for a second admin (WP-09 security review 19 Dec, departure FIX-1): a
-// phone change or a second step reset of an admin account. Each row says what is asked, by whom,
+// phone change or a second step reset of an admin account, and new roles with admin power (the
+// owner's decision B, with the role codes asked for). Each row says what is asked, by whom,
 // for which account and until when; the admin sees only the buttons they may use (approve and
 // refuse for another admin, cancel for the one who asked). Approve and refuse ask for a fresh
 // step-up through `run`; the server checks every rule again. Used on the list page and on the
@@ -95,6 +96,7 @@ export function StaffApprovalList({
                 {rows.map((row) => (
                     <li
                         key={row.approvalId}
+                        id={`approval-${row.approvalId}`}
                         className="flex flex-wrap items-start justify-between gap-3 rounded-md border border-border-default p-4"
                     >
                         <div className="flex min-w-0 flex-col gap-1">
@@ -110,6 +112,13 @@ export function StaffApprovalList({
                                     </Badge>
                                 ) : null}
                             </div>
+                            {row.roleCodes ? (
+                                <p className="text-body text-text-primary">
+                                    {t('admin_staff.approval.roles_asked', {
+                                        roles: row.roleCodes.join(', '),
+                                    })}
+                                </p>
+                            ) : null}
                             {showAccount ? (
                                 <Link
                                     href={row.targetUrl}

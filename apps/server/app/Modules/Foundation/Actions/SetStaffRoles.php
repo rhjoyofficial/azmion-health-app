@@ -10,13 +10,16 @@ use App\Core\Http\StaleWrite;
 use App\Models\User;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\StaffAccount;
+use App\Modules\Foundation\Models\StaffApproval;
 use App\Modules\Foundation\Support\AccessGuard;
 use App\Modules\Foundation\Support\AccessProblem;
 use App\Modules\Foundation\Support\ActiveAdmins;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\PermissionKeys;
+use App\Modules\Foundation\Support\SecondAdminApproval;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\SecurityNotices;
+use App\Modules\Foundation\Support\StaffApprovals;
 use App\Modules\Foundation\Support\StaffEnrolment;
 use Illuminate\Support\Facades\DB;
 
@@ -31,9 +34,20 @@ use Illuminate\Support\Facades\DB;
  * roles (cannot_change_own_roles, 403); PAT, FAD and CG, which the accounts module gives
  * (role_managed_by_accounts, 403); any other non-staff role (role_not_staff); an unknown code (unknown_role); ADM or a
  * role holding foundation.roles.manage for a user whose second step is not enrolled (second_step_not_enrolled); taking
- * ADM from the last admin who can sign in (last_admin, 409, from RevokeRole). When ADM is in play every admin row is
- * locked first, in the order RevokeRole uses, so two such saves wait for each other instead of deadlocking.
- * One audit row naming the codes added and removed; an ADM grant tells every admin.
+ * ADM from the last admin who can sign in (last_admin, 409, from RevokeRole). When ADM, or a role holding
+ * foundation.roles.manage, is in play every admin row is locked first, in the order RevokeRole uses, so two such saves
+ * wait for each other instead of deadlocking. One audit row naming the codes added and removed; an ADM grant tells
+ * every admin.
+ *
+ * The owner's decision B (21 Dec 2026; verifier round 2, P2): a save that ADDS ADM or a role holding
+ * foundation.roles.manage does not run at once while another usable admin exists besides the actor and the target
+ * (ActiveAdmins::othersThan: active, ADM, enrolled; the target never approves its own grant). Decided under the locks;
+ * nothing changes, and once the locks are let go a pending staff_approvals request (staff_roles_admin_grant) is opened
+ * for the whole requested set: the codes, and in the payload hash the roles version just checked. handle() returns that
+ * request. Another admin approves it (DecideStaffApproval), which calls handle() again as the requester with that
+ * admin's consent: the same checks and locks, then the roles version is checked against the request (a role set changed
+ * since then answers approval_stale, 409, and changes nothing) and the request is spent before the grants. A company
+ * with one usable admin grants alone, as before.
  */
 final class SetStaffRoles
 {
@@ -47,14 +61,16 @@ final class SetStaffRoles
         private readonly GrantRole $grant,
         private readonly RevokeRole $revoke,
         private readonly AuditLogger $audit,
+        private readonly StaffApprovals $approvals,
     ) {}
 
     /**
      * @param  array<array-key, string>  $codes
+     * @return StaffApproval|null the pending request when the save waits for a second admin (decision B), else null
      *
      * @throws AccessProblem|AuthProblem|StaleWrite
      */
-    public function handle(User $actor, User $target, array $codes, ?string $rolesVersion, string $reason): void
+    public function handle(User $actor, User $target, array $codes, ?string $rolesVersion, string $reason, ?SecondAdminApproval $approval = null): ?StaffApproval
     {
         $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason);
         $this->guard->staffTarget($target);
@@ -66,17 +82,26 @@ final class SetStaffRoles
             throw new AccessProblem('cannot_change_own_roles', 403, 'roles');
         }
         $codes = array_values(array_unique($codes));
+        sort($codes, SORT_STRING);
         $roles = $this->roles($codes);
+        $power = self::adminPower($roles);
+        $this->checkApprover($actor, $target, $approval);
 
-        DB::transaction(function () use ($actor, $target, $codes, $roles, $rolesVersion, $reason): void {
-            if (in_array('ADM', $codes, true) || DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
+        $waitsAt = DB::transaction(function () use ($actor, $target, $codes, $roles, $power, $rolesVersion, $reason, $approval): ?string {
+            if ($power !== [] || DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
                 ->where('user_roles.user_id', $target->id)->where('roles.code', 'ADM')->whereNull('user_roles.revoked_at')->exists()) {
                 $this->admins->lockAll();
             }
             $this->lock->lockUser($target->id);
 
             $held = self::heldRoles($target->id);
-            if (! ETag::matches($rolesVersion, ETag::ofSet(self::SET, array_keys($held)))) {
+            $version = ETag::ofSet(self::SET, array_keys($held));
+            if ($approval !== null) {
+                // The second admin approves the set as it was asked: a role set changed since then no longer matches.
+                if (! $this->approvals->bindsPayload($approval, StaffApprovals::rolesGrantPayload($target->id, $version, $codes))) {
+                    throw new AccessProblem('approval_stale', 409);
+                }
+            } elseif (! ETag::matches($rolesVersion, $version)) {
                 throw new StaleWrite;
             }
             $heldCodes = array_values($held);
@@ -85,12 +110,19 @@ final class SetStaffRoles
             sort($added, SORT_STRING);
             sort($removed, SORT_STRING);
             if ($added === [] && $removed === []) {
-                return;
+                return null;
             }
             foreach ($added as $code) {
                 if ($this->enrolment->roleNeedsEnrolment($roles[$code]->id, $code) && ! $this->enrolment->isEnrolled($target->id)) {
                     throw new AccessProblem('second_step_not_enrolled', 422, 'roles');
                 }
+            }
+            if ($approval === null && array_intersect($added, $power) !== [] && $this->admins->othersThan($actor->id, $target->id) > 0) {
+                // Decision B: admin power waits for another admin. Nothing changes here; the request is opened after commit.
+                return $version;
+            }
+            if ($approval !== null) {
+                $this->approvals->spend($approval, StaffApproval::ROLES_ADMIN_GRANT, $actor, $target, StaffApprovals::rolesGrantPayload($target->id, $version, $codes));
             }
 
             $account = User::query()->findOrFail($target->id);
@@ -101,11 +133,20 @@ final class SetStaffRoles
                 $this->grant->handle($account, $code, $actor);
             }
             $this->audit->audit('staff.roles_changed', StaffAccount::subject($target->id), ['roles' => $heldCodes],
-                ['added' => $added, 'removed' => $removed], $reason);
+                ['added' => $added, 'removed' => $removed] + ($approval === null ? [] : ['approved_by_id' => $approval->approver->id]), $reason);
             if (in_array('ADM', $added, true)) {
                 SecurityNotices::sendToAdminsAfterCommit('security.admin_role_granted');
             }
+
+            return null;
         }, 2);
+
+        if ($waitsAt === null) {
+            return null;
+        }
+
+        return $this->approvals->open($actor, $target, StaffApproval::ROLES_ADMIN_GRANT,
+            StaffApprovals::rolesGrantPayload($target->id, $waitsAt, $codes), null, $reason, $codes);
     }
 
     /**
@@ -121,6 +162,40 @@ final class SetStaffRoles
             ->pluck('roles.code', 'user_roles.role_id')->mapWithKeys(fn (mixed $code, mixed $id): array => [(string) $id => (string) $code])->all();
 
         return $held;
+    }
+
+    /**
+     * The codes among $roles that carry admin power (decision 36): ADM, and any role holding foundation.roles.manage.
+     * One query, whatever the number of roles.
+     *
+     * @param  array<string, Role>  $roles  code => role
+     * @return list<string>
+     */
+    public static function adminPower(array $roles): array
+    {
+        $ids = array_map(fn (Role $role): string => (string) $role->id, $roles);
+        $managing = $ids === [] ? [] : DB::table('role_permissions')->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+            ->whereIn('role_permissions.role_id', array_values($ids))->where('permissions.key', PermissionKeys::ROLES_MANAGE)
+            ->pluck('role_permissions.role_id')->map(fn (mixed $id): string => (string) $id)->all();
+
+        return array_values(array_filter(array_map('strval', array_keys($roles)),
+            fn (string $code): bool => $code === 'ADM' || in_array($ids[$code], $managing, true)));
+    }
+
+    /**
+     * A consent is for a role grant, from another active admin: never the requester, never the target.
+     *
+     * @throws AccessProblem
+     */
+    private function checkApprover(User $actor, User $target, ?SecondAdminApproval $approval): void
+    {
+        if ($approval === null) {
+            return;
+        }
+        if ($approval->action !== StaffApproval::ROLES_ADMIN_GRANT || in_array($approval->approver->id, [$actor->id, $target->id], true)
+            || ! $this->approvals->isActiveAdmin($approval->approver->id)) {
+            throw new AccessProblem('approver_required', 403);
+        }
     }
 
     /**

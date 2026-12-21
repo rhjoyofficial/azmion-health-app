@@ -476,6 +476,11 @@ export type StaffRoleOption = {
     nameEn: string;
     /** ADM and roles holding foundation.roles.manage: never at invite, only once enrolled (decisions 36, 37). */
     needsEnrolment: boolean;
+    /**
+     * The staff page only: giving this role waits for a second admin, because it gives admin power and
+     * another usable admin exists besides this admin and the account (the owner's decision B).
+     */
+    waitsForSecondAdmin?: boolean;
 };
 
 /** component `admin/staff/index` */
@@ -549,10 +554,16 @@ export type StaffShowPageProps = {
     };
 };
 
-/** A change to an admin account that waits for a second admin (WP-09 security review, FIX-1). */
+/**
+ * A change that waits for a second admin (WP-09 security review, FIX-1): a change to an admin account,
+ * or new roles with admin power (the owner's decision B).
+ */
 export type StaffApprovalRow = {
     approvalId: string;
-    action: 'staff_phone_change' | 'second_step_reset';
+    action:
+        | 'staff_phone_change'
+        | 'second_step_reset'
+        | 'staff_roles_admin_grant';
     targetUserId: string;
     targetName: string;
     targetUrl: string;
@@ -560,6 +571,8 @@ export type StaffApprovalRow = {
     reason: string;
     /** The new number, last three digits only (a phone change). */
     newPhoneMasked: string | null;
+    /** The whole role set asked for (new roles with admin power), sorted. */
+    roleCodes?: string[] | null;
     /** This admin asked for it. */
     isMine: boolean;
     createdAt: IsoTime;

@@ -112,6 +112,8 @@ final class StaffApprovalController
                 'requestedByName' => $name($approval->requested_by),
                 'reason' => $approval->reason,
                 'newPhoneMasked' => is_string($approval->new_phone_enc) ? BdPhone::mask($approval->new_phone_enc) : null,
+                // A role grant (the owner's decision B): the whole set asked for, so the approver sees what they approve.
+                'roleCodes' => $approval->role_codes,
                 'isMine' => $mine,
                 'createdAt' => DhakaTime::toDhaka($approval->created_at)->toIso8601String(),
                 'expiresAt' => DhakaTime::toDhaka($approval->expires_at)->toIso8601String(),

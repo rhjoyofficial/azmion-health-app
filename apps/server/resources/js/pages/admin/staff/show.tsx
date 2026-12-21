@@ -84,6 +84,12 @@ export default function StaffShow({
         needsApprover &&
         pending !== null &&
         (pending.kind === 'reset' || pending.kind === 'phone');
+    // The owner's decision B: giving a role with admin power waits for another admin when one exists.
+    const grantWaits =
+        pending?.kind === 'give' && pending.role.waitsForSecondAdmin === true;
+    const openGrant = approvals.find(
+        (row) => row.action === 'staff_roles_admin_grant',
+    );
 
     const confirm = (reason?: string) => {
         if (!pending) {
@@ -433,6 +439,23 @@ export default function StaffShow({
                 </AdminCard>
                 {actions.setRoles ? (
                     <AdminCard title={t('admin_staff.roles.title')}>
+                        {openGrant ? (
+                            <p className="flex flex-wrap items-center gap-x-2 text-body text-text-secondary">
+                                <span>
+                                    {t('admin_staff.roles.waiting', {
+                                        roles: (openGrant.roleCodes ?? []).join(
+                                            ', ',
+                                        ),
+                                    })}
+                                </span>
+                                <Link
+                                    href={`${actions.approvals}#approval-${openGrant.approvalId}`}
+                                    className="text-text-link underline-offset-4 hover:underline"
+                                >
+                                    {t('admin_staff.roles.see_request')}
+                                </Link>
+                            </p>
+                        ) : null}
                         <ul className="flex flex-col divide-y divide-border-default">
                             {roleOptions.map((role) => {
                                 const held = roles.codes.includes(role.code);
@@ -629,6 +652,12 @@ export default function StaffShow({
                     <Alert
                         tone="info"
                         title={t('admin_staff.approval.needs_second_admin')}
+                    />
+                ) : null}
+                {grantWaits ? (
+                    <Alert
+                        tone="info"
+                        title={t('admin_staff.roles.waits_second_admin')}
                     />
                 ) : null}
             </ConfirmDialog>

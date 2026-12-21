@@ -26,10 +26,12 @@ use Illuminate\Support\Facades\DB;
  * (403 cannot_approve_own_account) decide it.
  *
  * Approve: one transaction (run again once on a serialization failure), the request row locked first; then the real
- * Action (ChangeStaffPhone or ResetSecondStep) runs as the requester with this admin's consent, under its own locks,
- * and spends the request only when it still matches (pending, not expired, the same change, the account still ADM,
- * the number still free). Any refusal rolls the whole of it back, the request included. An expired request is closed
- * as expired (that commits) and answers 409 approval_expired.
+ * Action (ChangeStaffPhone, ResetSecondStep, or SetStaffRoles for a role grant of the owner's decision B) runs as the
+ * requester with this admin's consent, under its own locks, and spends the request only when it still matches
+ * (pending, not expired, the same change, the account still ADM, the number still free; for a role grant the same
+ * role set as at the request, else 409 approval_stale). Any refusal rolls the whole of it back, the request included.
+ * An expired request is closed as expired (that commits) and answers 409 approval_expired. A role grant is decided
+ * with foundation.roles.manage, as a phone change; a second step reset with foundation.second_step.reset.
  *
  * A phone change also needs the full new number typed by the approver, who asked the staff member for it on a number
  * already known (security review finding on FIX-1: the pages show only the masked number, so a requester could put in
@@ -43,6 +45,7 @@ final class DecideStaffApproval
         private readonly StaffApprovals $approvals,
         private readonly ChangeStaffPhone $changePhone,
         private readonly ResetSecondStep $reset,
+        private readonly SetStaffRoles $setRoles,
     ) {}
 
     /** @throws AccessProblem|AuthProblem|AuthorizationException */
@@ -70,6 +73,9 @@ final class DecideStaffApproval
 
             if ($locked->action === StaffApproval::PHONE_CHANGE) {
                 $this->changePhone->handle($requester, $target, (string) $locked->new_phone_enc, $locked->reason, $consent);
+            } elseif ($locked->action === StaffApproval::ROLES_ADMIN_GRANT) {
+                // The whole set as it was asked; SetStaffRoles checks the roles version bound in the request.
+                $this->setRoles->handle($requester, $target, $locked->role_codes ?? [], null, $locked->reason, $consent);
             } else {
                 $this->reset->handle($requester, $target, $locked->reason, $consent);
             }
@@ -116,7 +122,7 @@ final class DecideStaffApproval
     /** Who may decide: the change's permission, a fresh step-up, an active admin, neither the requester nor the account. */
     private function mayDecide(User $approver, StaffApproval $approval): void
     {
-        $permission = $approval->action === StaffApproval::PHONE_CHANGE ? PermissionKeys::ROLES_MANAGE : PermissionKeys::SECOND_STEP_RESET;
+        $permission = $approval->action === StaffApproval::SECOND_STEP_RESET ? PermissionKeys::SECOND_STEP_RESET : PermissionKeys::ROLES_MANAGE;
         if (! in_array($permission, app(PermissionLookup::class)->permissionsFor($approver), true) || ! $this->approvals->isActiveAdmin($approver->id)) {
             throw new AuthorizationException("Approving this needs an active admin with {$permission}.");
         }

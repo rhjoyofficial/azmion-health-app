@@ -24,8 +24,11 @@ use Illuminate\Support\Facades\DB;
  *   notice to every other active admin. Nothing on the account changes.
  * - spend(): inside the guarded Action's transaction, under the account lock, the pending row becomes `approved` by the
  *   second admin, only when it is still pending, not expired, for this action, account, requester and exact change,
- *   and the account still needs a second admin (holds or ever held ADM). The Action then makes the change in the same
- *   transaction.
+ *   and, for a change to an admin account, the account still needs a second admin (holds or ever held ADM). The Action
+ *   then makes the change in the same transaction.
+ * - A role grant (the owner's decision B, 21 Dec 2026): SetStaffRoles opens the request itself when a roles save adds
+ *   ADM or a role holding foundation.roles.manage while another usable admin exists, with the requested codes, and on
+ *   approval checks the roles version bound in the payload (rolesGrantPayload) under its locks before it spends.
  * - refuse(), cancel(), expire(): the other ends, each with its audit row. An expired request is never approved.
  *
  * The life of a request is the setting auth.staff_approval_minutes (default 60).
@@ -43,6 +46,18 @@ final class StaffApprovals
     public static function resetPayload(string $targetUserId): string
     {
         return hash('sha256', StaffApproval::SECOND_STEP_RESET."\x1f".strtolower($targetUserId), true);
+    }
+
+    /**
+     * What a role grant binds (the owner's decision B): the action, the account, the roles version the requester saw
+     * (ETag::ofSet 'staff_roles' of the active grants, so a role set changed since then no longer matches) and the
+     * requested codes, sorted (32 bytes).
+     *
+     * @param  list<string>  $codes
+     */
+    public static function rolesGrantPayload(string $targetUserId, string $rolesVersion, array $codes): string
+    {
+        return hash('sha256', StaffApproval::ROLES_ADMIN_GRANT."\x1f".strtolower($targetUserId)."\x1f".$rolesVersion."\x1f".implode(',', $codes), true);
     }
 
     /**
@@ -84,14 +99,16 @@ final class StaffApprovals
 
     /**
      * Writes the pending request (the caller checked who may ask). One open request per account and action: an
-     * expired one is closed first; a live one answers 409 approval_pending.
+     * expired one is closed first; a live one answers 409 approval_pending. A role grant carries the requested codes.
+     *
+     * @param  list<string>|null  $roleCodes
      *
      * @throws AccessProblem
      */
-    public function open(User $requester, User $target, string $action, string $payloadHash, ?string $newPhone, string $reason): StaffApproval
+    public function open(User $requester, User $target, string $action, string $payloadHash, ?string $newPhone, string $reason, ?array $roleCodes = null): StaffApproval
     {
         try {
-            return DB::transaction(function () use ($requester, $target, $action, $payloadHash, $newPhone, $reason): StaffApproval {
+            return DB::transaction(function () use ($requester, $target, $action, $payloadHash, $newPhone, $reason, $roleCodes): StaffApproval {
                 $now = $this->clock->now();
                 $stale = StaffApproval::query()->where('target_user_id', $target->id)->where('action', $action)
                     ->where('status', 'pending')->where('expires_at', '<=', self::time($now))->lockForUpdate()->get();
@@ -102,7 +119,7 @@ final class StaffApprovals
                 $approval = new StaffApproval;
                 $approval->forceFill([
                     'action' => $action, 'target_user_id' => $target->id, 'requested_by' => $requester->id,
-                    'payload_hash' => $payloadHash, 'new_phone_enc' => $newPhone, 'reason' => $reason, 'status' => 'pending',
+                    'payload_hash' => $payloadHash, 'new_phone_enc' => $newPhone, 'role_codes' => $roleCodes, 'reason' => $reason, 'status' => 'pending',
                     'expires_at' => $now->addMinutes($this->settings->int('auth.staff_approval_minutes')),
                     'created_at' => $now, 'updated_at' => $now,
                 ])->save();
@@ -111,10 +128,12 @@ final class StaffApprovals
                     'action' => $action, 'status' => 'pending', 'target_user_id' => $target->id, 'requested_by' => $requester->id,
                     'expires_at' => $approval->expires_at->toIso8601ZuluString('microsecond'),
                     'new_phone_masked' => $newPhone === null ? null : BdPhone::mask($newPhone),
-                ], $reason);
+                ] + ($roleCodes === null ? [] : ['role_codes' => $roleCodes]), $reason);
+                // A role grant has its own words: it is no change to an admin account (decision B).
+                $notice = $action === StaffApproval::ROLES_ADMIN_GRANT ? 'security.admin_grant_requested' : 'security.staff_approval_requested';
                 foreach (SecurityNotices::activeAdmins() as $admin) {
                     if ($admin->id !== $requester->id) {
-                        SecurityNotices::sendAfterCommit($admin, 'security.staff_approval_requested');
+                        SecurityNotices::sendAfterCommit($admin, $notice);
                     }
                 }
                 if ($action === StaffApproval::PHONE_CHANGE) {
@@ -144,10 +163,11 @@ final class StaffApprovals
         if ($consent->action !== $action || in_array($approver->id, [$requester->id, $target->id], true) || ! $this->isActiveAdmin($approver->id)) {
             throw new AccessProblem('approver_required', 403);
         }
-        if (! $this->needsSecondAdmin($target->id)) {
-            // A request is only opened for an account that holds or held ADM, and a grant row is never deleted, so this
-            // should not happen; kept as a guard. An account whose ADM was revoked after the request still needs a
-            // second admin (decision A), so its approval stays valid.
+        if ($action !== StaffApproval::ROLES_ADMIN_GRANT && ! $this->needsSecondAdmin($target->id)) {
+            // A change to an admin account is only asked for an account that holds or held ADM, and the app never deletes
+            // a grant row, so this should not happen; kept as a guard. An account whose ADM was revoked after the
+            // request still needs a second admin (decision A), so its approval stays valid. A role grant is about an
+            // account that may never have held ADM: its guard is the roles version in its payload (SetStaffRoles).
             throw new AccessProblem('approval_stale', 409);
         }
 
@@ -166,6 +186,16 @@ final class StaffApprovals
             'status' => 'approved', 'action' => $action, 'target_user_id' => $target->id, 'requested_by' => $requester->id,
             'decided_by' => $approver->id,
         ]);
+    }
+
+    /**
+     * Does the request of $consent bind exactly this change (its payload hash)? SetStaffRoles asks it under its locks,
+     * so a role set changed since the request answers approval_stale before anything is spent.
+     */
+    public function bindsPayload(SecondAdminApproval $consent, string $payloadHash): bool
+    {
+        return DB::table('staff_approvals')->where('id', $consent->approvalId)
+            ->where('payload_hash', Bytea::literal($payloadHash))->exists();
     }
 
     /**

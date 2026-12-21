@@ -42,6 +42,7 @@ final class StaffAccount extends Model implements DeclaresAuditFields
             'old_phone_masked' => AuditField::Clear,
             'new_phone_masked' => AuditField::Clear,
             'enrol_until' => AuditField::Clear,
+            'approved_by_id' => AuditField::Clear,
         ];
     }
 

@@ -26,6 +26,7 @@ use App\Modules\Foundation\Http\Requests\Admin\SetStaffBmdcRequest;
 use App\Modules\Foundation\Http\Requests\Admin\SetStaffRolesRequest;
 use App\Modules\Foundation\Http\Requests\Admin\UpdateStaffProfileRequest;
 use App\Modules\Foundation\Support\AccessGuard;
+use App\Modules\Foundation\Support\ActiveAdmins;
 use App\Modules\Foundation\Support\PermissionKeys;
 use App\Modules\Foundation\Support\StaffApprovals;
 use App\Modules\Foundation\Support\StaffEnrolment;
@@ -148,7 +149,9 @@ final class StaffController
             // closedReason only on a partner account, so a staff account's props stay as they were.
             'roles' => ['codes' => $codes, 'rolesVersion' => ETag::ofSet(SetStaffRoles::SET, array_keys($heldRoles))]
                 + ($isPartner ? ['closedReason' => 'partner_account'] : []),
-            'roleOptions' => $isPartner ? [] : $this->roleOptions(),
+            // Giving a role with admin power waits for a second admin when another usable admin exists besides this admin
+            // and the account (the owner's decision B; the same question SetStaffRoles asks under its locks).
+            'roleOptions' => $isPartner ? [] : $this->roleOptions(app(ActiveAdmins::class)->othersThan($viewer->id, $id) > 0),
             'secondStep' => [
                 'method' => $twoFactor === null ? null : (string) $twoFactor->method,
                 'enrolled' => $enrolled,
@@ -222,13 +225,17 @@ final class StaffController
         return self::done("/admin/staff/{$staffUser->id}", 'admin_access.toast.phone_changed');
     }
 
+    /**
+     * A save that gives admin power while another usable admin exists only sends a request (the owner's decision B):
+     * the toast says it waits, and the page shows the request.
+     */
     public function roles(SetStaffRolesRequest $request, User $staffUser, SetStaffRoles $set): RedirectResponse
     {
         /** @var list<string> $codes */
         $codes = array_values((array) $request->validated('roles'));
-        $set->handle(self::actor($request), $staffUser, $codes, self::optional($request, 'rolesVersion'), (string) $request->validated('reason'));
+        $waiting = $set->handle(self::actor($request), $staffUser, $codes, self::optional($request, 'rolesVersion'), (string) $request->validated('reason'));
 
-        return self::done("/admin/staff/{$staffUser->id}", 'admin_access.toast.roles_saved');
+        return self::done("/admin/staff/{$staffUser->id}", $waiting === null ? 'admin_access.toast.roles_saved' : 'admin_access.toast.approval_requested');
     }
 
     public function reopenInvite(AdminReasonRequest $request, User $staffUser, ReopenInvite $reopen): RedirectResponse
@@ -266,20 +273,29 @@ final class StaffController
         return is_string($phone) && $phone !== '' ? BdPhone::mask($phone) : '';
     }
 
-    /** @return list<array{code: string, nameBn: string, nameEn: string, needsEnrolment: bool}> the staff roles an admin may give */
-    private function roleOptions(): array
+    /**
+     * The staff roles an admin may give. With $grantsWait (the staff page, decision B) each option also says whether
+     * giving it waits for a second admin: a role with admin power while another usable admin exists.
+     *
+     * @return list<array{code: string, nameBn: string, nameEn: string, needsEnrolment: bool, waitsForSecondAdmin?: bool}>
+     */
+    private function roleOptions(?bool $grantsWait = null): array
     {
         $roles = DB::table('roles')->where('account_kind', 'staff')->where('has_login', true)->orderBy('is_system', 'desc')->orderBy('code')
             ->get(['id', 'code', 'name_bn', 'name_en']);
         $managing = DB::table('role_permissions')->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
             ->where('permissions.key', PermissionKeys::ROLES_MANAGE)->pluck('role_permissions.role_id')->map(fn (mixed $id): string => (string) $id)->all();
 
-        return array_values($roles->map(fn (object $role): array => [
-            'code' => (string) $role->code,
-            'nameBn' => (string) $role->name_bn,
-            'nameEn' => (string) $role->name_en,
-            'needsEnrolment' => $role->code === 'ADM' || in_array((string) $role->id, $managing, true),
-        ])->all());
+        return array_values($roles->map(function (object $role) use ($managing, $grantsWait): array {
+            $power = $role->code === 'ADM' || in_array((string) $role->id, $managing, true);
+
+            return [
+                'code' => (string) $role->code,
+                'nameBn' => (string) $role->name_bn,
+                'nameEn' => (string) $role->name_en,
+                'needsEnrolment' => $power,
+            ] + ($grantsWait === null ? [] : ['waitsForSecondAdmin' => $power && $grantsWait]);
+        })->all());
     }
 
     /**
