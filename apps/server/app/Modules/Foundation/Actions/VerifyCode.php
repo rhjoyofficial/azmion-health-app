@@ -44,10 +44,11 @@ final class VerifyCode
      *
      * @throws CodeProblem for a bad number or purpose (nothing is written then)
      */
-    public function handle(string $phone, string $purpose, Surface $surface, string $code): CodeCheck
+    /** @param  CodePurpose|null  $serverPurpose  a server-only purpose (plan-WP-08 decision 14), never read from a request */
+    public function handle(string $phone, string $purpose, Surface $surface, string $code, ?CodePurpose $serverPurpose = null): CodeCheck
     {
         $e164 = BdPhone::tryParse($phone) ?? throw CodeProblem::phoneInvalid();
-        $asked = CodePurpose::forRequest($purpose, $surface) ?? throw CodeProblem::purposeNotAllowed();
+        $asked = $serverPurpose ?? CodePurpose::forRequest($purpose, $surface) ?? throw CodeProblem::purposeNotAllowed();
         // DeliverCode never sends a PIN reset code to a staff surface (R1); its check is refused there too (B-A2).
         if ($asked === CodePurpose::PinReset && ! $surface->isPatientSide()) {
             throw CodeProblem::purposeNotAllowed();

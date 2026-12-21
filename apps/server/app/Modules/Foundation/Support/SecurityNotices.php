@@ -38,6 +38,11 @@ final class SecurityNotices
     public static function sendAfterCommit(User $user, string $key, array $values = []): void
     {
         DB::afterCommit(static function () use ($user, $key, $values): void {
+            // plan-WP-08 decision 33: an account erased in the same transaction is told nothing (re-read after commit).
+            $user = User::query()->find($user->id);
+            if ($user === null || $user->status === 'erased') {
+                return;
+            }
             $bySms = in_array($key, self::BY_SMS, true);
             try {
                 // An SMS notice keeps its in-app row; its text goes by text() below, not by the Notifier's channels.

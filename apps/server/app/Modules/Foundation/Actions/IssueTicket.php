@@ -94,11 +94,11 @@ final class IssueTicket
     {
         return match ($kind) {
             TicketKind::SecondStep, TicketKind::PinReset => $now->addMinutes($this->settings->int('otp.valid_minutes')),
-            TicketKind::SignUp, TicketKind::PhoneChange => $now->addMinutes(min(
+            TicketKind::SignUp, TicketKind::PhoneChange, TicketKind::PhoneMove => $now->addMinutes(min(
                 $this->settings->int('auth.ticket_minutes'),
                 $this->settings->int('auth.ticket_max_minutes'),
             )),
-            TicketKind::Freeze => $now->addHours(TicketKind::FREEZE_HOURS),
+            TicketKind::Freeze, TicketKind::MoveObjection => $now->addHours(TicketKind::FREEZE_HOURS),
         };
     }
 }

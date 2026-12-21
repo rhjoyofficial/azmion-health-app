@@ -139,6 +139,9 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
             CodePurpose::PinReset => [$this->surface->isPatientSide() ? CodePurpose::PinReset : null, $active?->id, $active === null],
             CodePurpose::PhoneChangeOld => [...$this->phoneMoveOld($phoneHash), false],
             CodePurpose::PhoneChangeNew => [$this->signedInActive() === null ? null : CodePurpose::PhoneChangeNew, $this->userId, false],
+            // plan-WP-08 decision 37: the guest number move. Always written, for any number, naming no account, so the
+            // answer and its timing never depend on the number.
+            CodePurpose::PhoneMoveNew => [CodePurpose::PhoneMoveNew, null, false],
             default => [null, null, false],
         };
     }
