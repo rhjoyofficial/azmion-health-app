@@ -457,7 +457,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(76);
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(77);
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
