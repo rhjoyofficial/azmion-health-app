@@ -133,3 +133,50 @@ Departures of this part (also in the lead's progress file):
 - W8S1-4: `AccountsRaceTest` copies the body of `raceCleanupSince` as `accountsRaceCleanup` (that helper lives in `ConcurrencyTest.php`, which a parallel process may not have loaded) and uses one process: B takes its snapshot, A writes and commits, then B writes.
 
 Left of step 1 (the next session): `PersonAccess` and the other access pieces with `PersonAccessMatrixTest` and `PatientRoleSyncTest` red first; `tests/Support/ActingFor.php`; `GrantAccess` / `RevokeAccess`; the Core `DataRights` contracts, registry, `person-data-map.php` and `PersonDataMapTest`; `InviteCodeMac`; the ten settings, four limiters and two permission keys; the consent document seeds; the Foundation edits; `RequireIfMatch`; the `AreaTree` move of the two sign-up reads; the empty Action, controller and page files, `types/accounts-pages.d.ts`, the lang skeletons; model casts for the new columns.
+
+## Step 1, the rest (lead, session W8S2)
+
+Each pair: the failing tests committed and pushed alone, then the code with those test files unchanged. Red outputs in `H:/WORK/AZMION/wp08-scratch/out/W8S2-red-*.txt`, green in `W8S2-green-*.txt`.
+
+| Item | Red (tests only) | Code | Green |
+|---|---|---|---|
+| Ten settings, four limiters, two permission keys | 9d46b69, f3078c7 (SettingCatalogueTest 23 to 24) | fed5c86 | their tests green |
+| PersonAccess, Scope, PersonBasis, LegalHolds, SensitiveAction, SyncPatientSideRoles, the two resolver bindings (`scoped()`) | 2dc342b (55 failed, 3 passed) | 4abe288 | 58 passed |
+| tests/Support/ActingFor.php, GrantAccess, RevokeAccess | 4596317 (9 failed, 3 passed) | e207dfd, dd61431 (Larastan) | 10 passed, 2 failed: the red test bug below |
+| Core DataRights contracts, registry, person-data-map.php (109 rows, all implemented false) | 5ed1774 (fatal at load) | 46f8c8e | 28 passed |
+| Core\Crypto\InviteCodeMac | 999395e | 157d467, Pest.php cda2443 | 13 passed |
+| Foundation edits: CodePurpose phone_move_new, TicketKind MoveObjection and PhoneMove, the serverPurpose argument, DeliverCode arm, SecurityNotices erased rule, TombstoneLogin | 38267d0 | b55974c | 126 passed; Foundation 1044 passed; Schema 2356 passed |
+| RequireIfMatch and its alias; ConsentPages and SignUpDetailsRequest through AreaTree; the two ARCH_AREAS_READ_EXCEPTIONS lines deleted | 862b682 (6 failed) | b8dc3c2 | 75 passed (RegisterPatientTest unchanged) |
+| Consent document seeds, AccountInvitation and PhoneChangeEvidence with factories, casts of the new columns | 1b74210 (11 failed) | 7142bfd | 11 passed |
+| Factory states for the new columns; accounts_errors complete; accounts skeleton | 6c262ef (4 failed) | 9808030 | 15 passed |
+| Empty Action, controller and page files (55, 18, 26), one owner each | none (no behaviour) | 0e171f0 | Pint, Larastan, fmt, lint, types clean |
+
+Red test with a bug, not edited (the build rule): `tests/Feature/Accounts/SharingTest.php` calls `TestClock::advance()` with an int, and it takes `DateInterval|string`. The change it needs: line 61 `advance(2 * 86400)` to `advance('2 days')`; lines 103 and 107 `advance(60)` to `advance('60 seconds')`. With that change in a scratch copy: 8 passed.
+
+Existing test that the resolver bindings change, not edited: `tests/Unit/Core/Auth/BasePolicyTest.php` "binds a deny-all answer for every resolver until a module plugs in" expects `NobodyActsFor` and `NoShares` (lines 40 and 42) and now gets `PersonAccess`, because WP-08 plugs in the real resolvers. The change it needs: expect `PersonAccess` for both, or reword the case to "a module's binding replaces the deny-all default".
+
+Gate on dd61431 (every step of scripts/check.ps1, run one by one; outputs `out/W8S2-gate-*.txt`):
+
+```
+spec-columns --check: 161 tables, 1384 columns match spec/02 (exit 0)
+spec-settings --check: 196 spec rows, 209 keys match spec/08 (exit 0)
+spec-permissions --check: 16 modules, 172 spec rows match spec/03 (exit 0)
+check:fmt: All matched files use the correct format, 446 files (exit 0)
+check:lint: exit 0
+types:check: exit 0
+vitest unit: Test Files 130 passed, Tests 1144 passed (exit 0)
+test:browser: Test Files 11 passed, Tests 487 passed (exit 0)
+build: exit 0
+Pint --test: PASS 1429 files
+Larastan level 7: no errors (one error found and fixed in dd61431)
+no-dev-autoload: OK (exit 0)
+<run dorodi_test_wp08> php artisan test --parallel --processes=4 (on 9808030 plus the empty files; dd61431 is a type-only change)
+Tests:    3 failed, 6327 passed (84830 assertions)
+Duration: 1007.98s
+```
+
+The 3 failures are the two SharingTest cases of the red test bug and the BasePolicyTest case, both described above; neither is edited.
+
+Left of step 1: `types/accounts-pages.d.ts` (the props contract of the 17 patient and website pages). The plan names the pages and their routes but no props, so the contract is a design piece read from spec/06 (PA-84 to PA-98, WB-17, WB-27) before group E starts.
+
+Departures W8S2-1 to W8S2-15 are in `H:/WORK/AZMION/wp08-scratch/PROGRESS-W8S2.md`; the ones that change a plan line: W8S2-1 (FamilyGroupFactory kept: 13 calls in 7 files add their holder through `FamilyMemberFactory::holder()`), W8S2-11 (the exception lines went in the red commit, just before the move), W8S2-14 (the cooloff_active title over the API falls back to the code until auth_errors has the key), W8S2-15 (no empty Api controllers: the plan does not name them).
