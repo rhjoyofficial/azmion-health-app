@@ -1881,3 +1881,36 @@ Gate after round 1 (gate-wave12, code head e141119, `H:/WORK/AZMION/wp09-scratch
 ALL CHECKS PASSED
 GATE_EXIT=0
 ```
+
+### Round 2 (21 Dec, head 1fee4d3, code head e141119): VERIFIED, two LOWs
+
+Fresh-context verifier; full report `H:/WORK/AZMION/wp09-scratch/verify-r2/REPORT.md` (scripts in `verify-r2/scripts/`, outputs in `verify-r2/out/`). Its scratch database `dorodi_wp09_verify_r2` was dropped and the worktree was clean after it. The round 1 HIGH (R1-H1) is fixed and holds by real HTTP.
+
+- **R2-L1 (LOW):** AD-08 offered the staff roles on a partner account, and saving one answered 500 (the `user_roles_kind_guard` trigger caught it; nothing was written). Fixed test-first: red 8366985 (`PartnerAccountRolesTest`, `show-partner-roles.test.tsx`), fix 01b4bda (`SetStaffRoles` refuses a non-staff target, 403 `role_managed_by_partners`; the page closes roles on a partner account with the reason `partner_account` and a note).
+- **R2-L2 (LOW):** a settings save or preview with `scope` sent as an array answered 500 (`SettingValueRequest` cast it to a string after the `string` rule failed). Fixed test-first: red d37b345 (`SettingFieldShapeTest`), fix 805083a (scope is read only when it is a string).
+- **P2, sent to Joy:** a second admin made by one admin alone (decision 37 gave ADM with no second approver) could approve that admin's own requests. Joy chose **decision B** (below).
+- **The round 1 second takeover path (remove ADM, change the number, give ADM back):** Joy chose **decision A** (below).
+
+### Owner decisions A and B, and the cooling rule (21 Dec)
+
+- **Decision A (Joy, 21 Dec):** a phone change or second-step reset of an account that EVER held ADM (a grant row active or revoked) needs a second admin. Red 520ddda (`FormerAdminApprovalTest`, 8), fix ec656e4 (`needsSecondAdmin` = any ADM grant; `holdsAdm()` public; the admin rows are locked only when the target holds ADM now; `spend()` answers `approval_stale` only for a target that never held ADM). One existing test (StaffApprovalTest, revoke then approve) pinned the old behaviour; an independent reviewer CONFIRMED WITH CHANGE and the replacement was applied alone as b792324.
+- **Decision B (Joy, 21 Dec):** a roles save that adds ADM or a role holding `foundation.roles.manage` waits for a second usable admin whenever one exists besides the actor and the target; a company with one usable admin grants alone. Red 9b65b36 (`AdminGrantApprovalTest` 13, `ApprovalStaleTest` 2, `AdminGrantSideDoorsTest` 4, `AdminGrantApprovalRaceTest` 2 x 2 isolation levels, `StaffApprovalsRoleGrantMigrationTest` 3, `roles-grant-approval.test.tsx` 6), fix eb5af2c, docs 7b810f1. New reversible migration 009110 (`role_codes`, the third action `staff_roles_admin_grant`); Rollback now `--step=9` (own batch) or `--step=10` (built in one go). Side doors: the role editor (ProtectedPermissions freezes `foundation.roles.manage`) and the invite (`role_needs_enrolment`) were already shut, pinned; the puppet path of P2 is proven shut end to end.
+- **Cooling rule (lead's decision under B, after an automated security review):** the sole-admin exception rested on a count one admin can lower alone (lock the other admin, or take their ADM away, then grant alone and undo). A sole admin who did either within `auth.admin_grant_cooldown_hours` (new setting, int, default 72, 24 to 720, step-up) answers 409 `admin_grant_cooling`. Facts come only from the append-only audit trail through the new `Core\Audit\AuditActorReader`. Red 745350c (`AdminGrantCoolingTest`), fix 188601e, docs a9eefd4. Other paths that could knock out an admin were checked and found shut (an admin's second-step reset needs a second admin; ReopenInvite refuses ADM holders; DisableTwoStep is self-only; no app path closes or erases an account).
+- Held test edits after B, independently reviewed (RV2B, `H:/WORK/AZMION/wp09-scratch/review-V2B/REPORT.md`): the catalogue count 76 to 77 CONFIRMED and applied as eb48996; the race-file cleanup leak (audit ids from the frozen clock sorted below the real-clock marker; also in five older race files) fixed with the reviewer's confirmed change as e828b89 (plan-WP-09 "V2B-7 outcome").
+
+Gate after decisions A and B (gate-wave13, code head e828b89, `H:/WORK/AZMION/wp09-scratch/gate-wave13.log`):
+
+```
+161 tables, 1384 columns: apps\server\tests\Schema\spec02-columns.json matches spec/02
+196 spec rows, 209 keys: apps\server\tests\Schema\spec08-settings.json matches spec/08
+16 modules, 172 spec rows: apps\server\tests\Schema\spec03-permissions.json matches spec/03
+ Test Files  130 passed (130)      Tests  1140 passed (1140)
+ Test Files  11 passed (11)        Tests  487 passed (487)
+    PASS   ........................................................ 1295 files
+ [OK] No errors
+  Parallel: 12 processes
+  Tests:    6012 passed (83599 assertions)
+  Duration: 409.05s
+ALL CHECKS PASSED
+GATE_EXIT=0
+```
