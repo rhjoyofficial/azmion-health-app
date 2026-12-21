@@ -27,4 +27,23 @@ final class PhoneChangeRequestFactory extends Factory
             'status' => 'pending',
         ];
     }
+
+    /**
+     * plan-WP-08 decision 37: a guest's support number move, pending, with both matches recorded (the CHECK needs
+     * them) and the new number, its hash and its encrypted copy from one number.
+     */
+    public function support(bool $nameMatched = true, bool $birthDateMatched = true): static
+    {
+        return $this->state(function (array $attributes) use ($nameMatched, $birthDateMatched): array {
+            $phone = '+8801'.fake()->unique()->numerify('#########');
+
+            return [
+                'method' => 'support_check',
+                'new_phone_hash' => BlindIndex::of(BlindIndex::PHONE, $phone),
+                'new_phone_enc' => $phone,
+                'name_matched' => $nameMatched,
+                'birth_date_matched' => $birthDateMatched,
+            ];
+        });
+    }
 }
