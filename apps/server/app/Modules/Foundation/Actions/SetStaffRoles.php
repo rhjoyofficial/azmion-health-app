@@ -80,7 +80,11 @@ final class SetStaffRoles
      */
     public function handle(User $actor, User $target, array $codes, ?string $rolesVersion, string $reason, ?SecondAdminApproval $approval = null): ?StaffApproval
     {
-        $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason);
+        // On an approval the actor is the requester: one whose ADM was revoked since asking no longer holds the
+        // permission, and is answered in the words of a role grant, as a locked one is under the locks (follow-up 1,
+        // R3C-L1). The normal path keeps its permission sentence.
+        $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason,
+            refusal: $approval === null ? null : 'admin_access.forbidden.admin_grant_needs_active_admin');
         $this->guard->staffTarget($target);
         if ($target->account_kind !== 'staff') {
             // A partner account: its users and their roles come with the partner (WP-22), never a staff role here.

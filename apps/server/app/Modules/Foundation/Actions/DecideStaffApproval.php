@@ -30,7 +30,8 @@ use Illuminate\Support\Facades\DB;
  * requester with this admin's consent, under its own locks, and spends the request only when it still matches
  * (pending, not expired, the same change, the account still ADM, the number still free; for a role grant the same
  * role set as at the request, else 409 approval_stale). The requester must still be an active admin: one locked, or no
- * longer ADM, since asking answers 403 in the words of the change, whatever the change (verifier round 3, R3-L1).
+ * longer ADM, since asking answers 403 in the words of the change, whatever the change (verifier round 3, R3-L1; a
+ * revoked requester at the Action's permission check, follow-up 1, R3C-L1).
  * Any refusal rolls the whole of it back, the request included.
  * An expired request is closed as expired (that commits) and answers 409 approval_expired. A role grant is decided
  * with foundation.roles.manage, as a phone change; a second step reset with foundation.second_step.reset.
