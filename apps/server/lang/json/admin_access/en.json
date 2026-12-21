@@ -41,6 +41,7 @@
     "admin_access.problem.approval_pending": "A request for this change already waits for a second admin.",
     "admin_access.problem.approval_not_open": "This request was already decided, cancelled or has expired.",
     "admin_access.problem.approval_expired": "This request has expired. Ask the first admin to send it again.",
+    "admin_access.problem.admin_grant_cooling": "You locked an admin or took admin power away recently, so you cannot give admin power alone yet. Try again after the wait set in Settings, or when another admin can approve.",
     "admin_access.problem.approval_stale": "This request no longer matches the account: its roles changed after it was sent. Nothing was changed. Cancel it and ask again.",
     "admin_access.problem.approval_not_needed": "This account is not an admin, so no second admin is needed. Make the change directly.",
     "admin_access.problem.approval_phone_required": "Type the full new number, as the staff member gave it to you.",

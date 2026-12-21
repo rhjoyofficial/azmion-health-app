@@ -34,6 +34,9 @@ declare(strict_types=1);
  * Named departure of the WP-09 security review (19 Dec, FIX-1; spec_row null, not sensitive, like the WP-07 rows):
  * NEW auth.staff_approval_minutes (60, 10 to 1440), the life of a request that waits for a second admin. WP-09 step 4
  * gives it step-up, class role: it sets how long a second admin may approve a security change of another admin.
+ * NEW auth.admin_grant_cooldown_hours (72, 24 to 720; item 8 of the owner's decision B, 21 Dec 2026), the hours a sole
+ * admin who locked an admin or took ADM away waits before giving admin power alone. Step-up, class role, like the row
+ * above: a hijacked session could otherwise shorten the wait that guards the two-person rule.
  *
  * Named departures of plan-WP-09 (decision 52, review R12, R13, R23; decision 28):
  * - The 13 sign-in limits need step-up, class role: otp.valid_minutes, otp.max_attempts, pin.max_attempts,
@@ -699,6 +702,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Minutes a phone change or second step reset of an admin account waits for a second admin before it expires (WP-09 security review).',
+    ],
+    [
+        'key' => 'auth.admin_grant_cooldown_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 72,
+        'min' => 24, 'max' => 720, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Hours after an admin locks an admin account or takes admin power away during which that admin cannot give admin power alone, when no other admin can approve (owner decision B).',
     ],
     [
         'key' => 'sessions.staff_idle_minutes', 'spec_row' => 'sessions.staff_idle_minutes', 'type' => 'int',

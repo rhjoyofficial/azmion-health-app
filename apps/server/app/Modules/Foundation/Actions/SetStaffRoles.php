@@ -14,6 +14,7 @@ use App\Modules\Foundation\Models\StaffApproval;
 use App\Modules\Foundation\Support\AccessGuard;
 use App\Modules\Foundation\Support\AccessProblem;
 use App\Modules\Foundation\Support\ActiveAdmins;
+use App\Modules\Foundation\Support\AdminGrantCooling;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\PermissionKeys;
 use App\Modules\Foundation\Support\SecondAdminApproval;
@@ -47,7 +48,9 @@ use Illuminate\Support\Facades\DB;
  * request. Another admin approves it (DecideStaffApproval), which calls handle() again as the requester with that
  * admin's consent: the same checks and locks, then the roles version is checked against the request (a role set changed
  * since then answers approval_stale, 409, and changes nothing) and the request is spent before the grants. A company
- * with one usable admin grants alone, as before.
+ * with one usable admin grants alone, as before, unless that admin lowered the count lately (item 8 of decision B: they
+ * locked an admin, or took ADM away, within auth.admin_grant_cooldown_hours; 409 admin_grant_cooling, nothing changes;
+ * AdminGrantCooling reads it from the append-only audit trail).
  */
 final class SetStaffRoles
 {
@@ -62,6 +65,7 @@ final class SetStaffRoles
         private readonly RevokeRole $revoke,
         private readonly AuditLogger $audit,
         private readonly StaffApprovals $approvals,
+        private readonly AdminGrantCooling $cooling,
     ) {}
 
     /**
@@ -117,9 +121,15 @@ final class SetStaffRoles
                     throw new AccessProblem('second_step_not_enrolled', 422, 'roles');
                 }
             }
-            if ($approval === null && array_intersect($added, $power) !== [] && $this->admins->othersThan($actor->id, $target->id) > 0) {
-                // Decision B: admin power waits for another admin. Nothing changes here; the request is opened after commit.
-                return $version;
+            if ($approval === null && array_intersect($added, $power) !== []) {
+                if ($this->admins->othersThan($actor->id, $target->id) > 0) {
+                    // Decision B: admin power waits for another admin. Nothing changes here; the request is opened after commit.
+                    return $version;
+                }
+                // The sole usable admin grants alone, unless they made themselves the only one lately (item 8).
+                if ($this->cooling->loweredLately($actor->id)) {
+                    throw new AccessProblem('admin_grant_cooling', 409, 'roles');
+                }
             }
             if ($approval !== null) {
                 $this->approvals->spend($approval, StaffApproval::ROLES_ADMIN_GRANT, $actor, $target, StaffApprovals::rolesGrantPayload($target->id, $version, $codes));
