@@ -22,7 +22,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // WP-09: brand.support_phone (BrandController, group D) and lang.staff_default (UiPreferences) are read now: 181 to 179.
 // plan-WP-08 decision 47: the ten new definitions join with their definitions (the four limiters are read at run time
 // by name; the six others leave as the WP-08 code that reads them lands, step 1 and waves 1 and 2): 178 to 188.
-const SETTINGS_NOT_READ_YET_MAX = 188;
+// plan-WP-08 decision 49: PersonAccess reads accounts.dependant_restore_days (the restore window): 188 to 187.
+const SETTINGS_NOT_READ_YET_MAX = 187;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -83,7 +84,7 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
     'accounts.invite_valid_days', 'caregiver.link_end_presets_days', 'data_rights.export_link_hours',
-    'data_rights.export_max_downloads', 'accounts.patient_lookup_daily_alert', 'accounts.dependant_restore_days',
+    'data_rights.export_max_downloads', 'accounts.patient_lookup_daily_alert',
 ];
 
 /**
