@@ -225,7 +225,8 @@ describe('cms_entries and cms_entry_versions', function (): void {
         $newer = CmsEntryVersion::factory()->create(['entry_id' => $entry->id, 'version' => $older->version + 1]);
         $entry->update(['published_version_id' => $newer->id]);
 
-        schemaRefuses(fn () => $newer->delete(), 'cms_entries_published_version_foreign');
+        // plan-WP-09 decision 40: the delete guard speaks before the foreign key (both refuse).
+        schemaRefuses(fn () => $newer->delete(), 'cms_entry_versions_delete_guard');
         schemaRefuses(fn () => User::query()->whereKey($newer->edited_by)->delete(), 'cms_entry_versions_edited_by_foreign');
         schemaAccepts(fn () => $older->delete());
     });

@@ -31,6 +31,28 @@ export type SessionTimeout = {
 } | null;
 
 /**
+ * The shared `stepUp` prop of a signed-in admin page (plan-WP-09 step 4, lead change L-1): where the
+ * step-up dialog posts, which second step it asks for, and how long a step-up stays fresh
+ * (`sessions.step_up_minutes`); null off the signed-in admin surface.
+ */
+export type SharedStepUp = {
+    url: string;
+    method: 'pin' | 'totp';
+    minutes: number;
+} | null;
+
+/**
+ * The shared `problem` prop of a signed-in admin page (L-1): the auth problem a failed step-up
+ * flashed (`auth_errors.<code>`), shown once; null otherwise. Same shape as AuthProblem in
+ * auth-pages.d.ts, every field present.
+ */
+export type SharedAuthProblem = {
+    code: string;
+    minutes: number | null;
+    triesLeft: number | null;
+} | null;
+
+/**
  * The shared `notices` prop (plan-WP-07 decision 14): one-time notices of the first signed-in page
  * (Inertia's own page `flash` is a different thing, R2).
  * `recoveryCodeUsed` is the number of recovery codes left after a sign-in with one, else null.

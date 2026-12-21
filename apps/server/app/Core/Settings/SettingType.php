@@ -34,6 +34,8 @@ enum SettingType: string
 
     private const int BP_MAX = 10000;
 
+    private const string CONTROL_CHARACTERS = 'must not hold control characters (line breaks, tabs)';
+
     /** Why the value does not fit this type and the definition's limits, or null when it fits. */
     public function problem(mixed $value, mixed $min, mixed $max, mixed $allowed): ?string
     {
@@ -80,6 +82,9 @@ enum SettingType: string
         if (! is_string($value)) {
             return 'must be text';
         }
+        if (self::hasControlCharacters($value)) {
+            return self::CONTROL_CHARACTERS;
+        }
         if (is_array($allowed) && ! in_array($value, $allowed, true)) {
             return 'must be one of: '.implode(', ', $this->listOfStrings($allowed));
         }
@@ -95,6 +100,9 @@ enum SettingType: string
         foreach ($value as $item) {
             if (! is_string($item)) {
                 return 'must hold text items only';
+            }
+            if (self::hasControlCharacters($item)) {
+                return self::CONTROL_CHARACTERS;
             }
             if (is_array($allowed) && ! in_array($item, $allowed, true)) {
                 return "may not hold {$item}; allowed: ".implode(', ', $this->listOfStrings($allowed));
@@ -130,18 +138,30 @@ enum SettingType: string
             return 'must be an object or a list';
         }
         $required = is_array($allowed) ? ($allowed['required_keys'] ?? []) : [];
-        foreach (is_array($required) ? $required : [] as $key) {
+        $required = is_array($required) ? $required : [];
+        foreach ($required as $key) {
             if (! array_key_exists($key, $value)) {
                 return "must have the key {$key}";
             }
         }
 
+        // plan-WP-09 decision 9 (review R23): a json value with a min or max is a map or list of whole numbers. Every
+        // leaf is then a whole number (no text, true or null), and where its keys are named, it has no other key.
+        $numbers = is_int($min) || is_int($max);
+        if ($numbers && $required !== []) {
+            foreach (array_keys($value) as $key) {
+                if (! in_array($key, $required, true)) {
+                    return "may not have the key {$key}";
+                }
+            }
+        }
+
         $problem = null;
-        array_walk_recursive($value, function (mixed $leaf) use ($min, $max, &$problem): void {
+        array_walk_recursive($value, function (mixed $leaf) use ($min, $max, $numbers, &$problem): void {
             if ($problem !== null) {
                 return;
             }
-            if (is_float($leaf)) {
+            if (is_float($leaf) || ($numbers && ! is_int($leaf))) {
                 $problem = 'must hold whole numbers only';
             } elseif (is_int($leaf)) {
                 $outside = self::rangeProblem($leaf, $min, $max, '');
@@ -150,6 +170,12 @@ enum SettingType: string
         });
 
         return $problem;
+    }
+
+    /** plan-WP-09 decision 9: a text value never holds a control character (Unicode Cc: line breaks, tabs, DEL, C1). */
+    private static function hasControlCharacters(string $text): bool
+    {
+        return preg_match('/\p{Cc}/u', $text) === 1;
     }
 
     private static function rangeProblem(int $n, mixed $min, mixed $max, string $unit): ?string

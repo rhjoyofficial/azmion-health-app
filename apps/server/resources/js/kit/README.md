@@ -20,13 +20,14 @@ Shared base of WP-08 and WP-09 (plan-WP-09 decision 46, CR-15). The ONE menu tre
 2. Its words in `lang/json/admin_nav/bn.json` and `en.json` (same keys in both, key = `admin_nav.<name>`).
 3. Its line in `ADMIN_NAV_LEAVES` of `tests/Feature/Admin/AdminNavTest.php`: `key => [path from the top, href, permission keys]`, in menu order.
 
-`AdminNavTest` reads `admin-nav.ts` as text, so the tree must stay plain data: strings in single quotes, numbers, icon names, lists and objects with plain field names. No calls (`route(...)`), no spreads, no conditions, no template strings; the closing `];` stays at the start of its line. The test fails with "admin-nav.ts must stay plain data" otherwise.
+`AdminNavTest` reads `admin-nav.ts` as text, so the tree must stay plain data: strings in single quotes, numbers, icon names, lists and objects with plain field names. No calls (`route(...)`), no spreads, no conditions, no template strings; the closing `];` stays at the start of its line, and the list is the last statement of the file. The test fails with "admin-nav.ts must stay plain data" otherwise.
 
 ### What the tests hold
 
 - `tests/Feature/Admin/AdminNavTest.php` (server): unique keys; at most three levels; a word in both languages for every node; an item has a route and keys, a group has children; every `href` is a GET route behind `auth` and `surface:admin`; every key is in the permission catalogue and is exactly what the route's `can:` asks; the list of pages equals `ADMIN_NAV_LEAVES`; the first-level order; the old `nav.admin.*` words are gone from the `nav` namespace.
 - `navigation/admin-nav.test.tsx` (client): the shape again, the any-of filter, and that the admin work area shows the registry in both languages.
-- If a page is guarded another way than `can:<key>` on the route (a policy in the controller, an "any of" middleware), teach `adminNavRouteKeys()` in `AdminNavTest.php` that way; until then the test fails for that page instead of passing unseen.
+- Two route guards are read (`Tests\Support\AdminNavRules::routeGuard()`, plan-WP-09 decision 46): `can:<key>` and `can_any:<k1>,<k2>,...` (the Core route middleware `CanAny`: one of the keys is enough). An item with ONE key needs a route with `can:` and exactly that key; an item with more than one key needs a route with `can_any:` and exactly the same set. Either mixed shape fails. If a page is guarded another way (a policy in the controller), teach `routeGuard()` that way; until then the test fails for that page instead of passing unseen.
+- Nothing after the list (finding E-1 of the base's independent check): only white space and line comments may follow the closing `];`, and the name `adminNav` appears once in the file, in its `export const` line. A module that imports the list and changes it elsewhere is not read by the test (display only: the server still answers 403).
 
 ### Words
 
@@ -40,4 +41,5 @@ Shared base of WP-08 and WP-09 (plan-WP-09 decision 53, plan-WP-08 decision 8). 
 - When someone else saved in between, the server answers 409 with `X-Inertia-Redirect` to the page the form is on. The Inertia client follows it by itself: the page is visited again with the fresh values and the fresh version. No code in the form is needed for that.
 - After that visit the page has `errors.stale_write` (the words, in the person's language) and one error toast. A form that wants the words next to its buttons reads `errors.stale_write`; the toast shows either way.
 - What the person typed is not saved and is not kept: the form shows the fresh values. A form with a lot of typing may keep its own copy, but must never send the old `version` again.
-- The base adds no kit component for this. Nothing was run in a real browser against a real save (see `verify-shared-base.md`, "Not checked"); the first form that uses it (WP-08 profile, WP-09 roles) proves it end to end.
+- Inertia sends the redirect visit with the options of the refused write, so a write that sends a version sets `preserveState: keepUnlessStale` (`kit/data/stale-write.ts`), never a plain `true`: the page keeps its state after a save or a refused field, and starts again from the fresh props after a stale save. `sendAction` (every `useAdminRun` write) does it.
+- The base adds no kit component for this. WP-09 step 5 ran it in a real browser with the real Inertia client (`pages/admin-stale-save.browser.test.tsx`, the role page; the server is played by a fake HTTP client, its side is proven by `RolePermissionsTest` and `StaleWriteTest`).

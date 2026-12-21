@@ -18,7 +18,12 @@ use Illuminate\Support\Facades\DB;
  *   during the transaction cached it under the old token, which nobody reads any more;
  * - a rollback replaces nothing (nothing changed);
  * - while this process holds an uncommitted change of the group, its own reads skip the cache entirely,
- *   so the uncommitted value it can see is never stored for others.
+ *   so the uncommitted value it can see is never stored for others;
+ * - a read inside ANY open transaction reads through and stores nothing (plan-WP-09 decision 5b): a REPEATABLE
+ *   READ reader whose snapshot began before a writer committed would otherwise load the old rows after the
+ *   writer's token change and keep them under the NEW token for the entry's lifetime. The cache therefore
+ *   serves only reads outside a transaction (most page reads), and is proven by tests that commit
+ *   (tests/Feature/Schema/Concurrency/*CacheCommittedTest.php), never by a test inside RefreshDatabase.
  * The token is random, not a counter: if the store evicts it, a new one cannot meet old entries.
  * Only plain arrays and scalars may be stored (the store serializes; objects do not survive, CLAUDE.md trap).
  */
@@ -43,7 +48,7 @@ final class VersionedCache
      */
     public function remember(string $group, string $item, Closure $load): mixed
     {
-        if (($this->pending[$group] ?? 0) > 0) {
+        if (($this->pending[$group] ?? 0) > 0 || DB::transactionLevel() > 0) {
             return $load();
         }
 
@@ -55,11 +60,27 @@ final class VersionedCache
     /** Call inside the transaction that changes the group's data (or outside one: then it takes effect at once). */
     public function changing(string $group): void
     {
+        $this->afterChange($group, fn () => $this->store()->put($this->tokenKey($group), self::newToken(), self::TOKEN_SECONDS));
+    }
+
+    /**
+     * changing() for many groups at once, such as a catalogue reseed: the token is dropped after the commit instead
+     * of replaced, so nothing is written for a group no reader ever cached; the next reader adds a new random token,
+     * which no old entry carries (the same as an evicted token).
+     */
+    public function dropping(string $group): void
+    {
+        $this->afterChange($group, fn () => $this->store()->forget($this->tokenKey($group)));
+    }
+
+    /** @param  Closure(): mixed  $newToken  what happens to the token once the change is committed */
+    private function afterChange(string $group, Closure $newToken): void
+    {
         $this->pending[$group] = ($this->pending[$group] ?? 0) + 1;
 
         DB::afterRollBack(fn () => $this->settle($group));
-        DB::afterCommit(function () use ($group): void {
-            $this->store()->put($this->tokenKey($group), self::newToken(), self::TOKEN_SECONDS);
+        DB::afterCommit(function () use ($group, $newToken): void {
+            $newToken();
             $this->settle($group);
         });
     }

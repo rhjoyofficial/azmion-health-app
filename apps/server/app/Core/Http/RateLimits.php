@@ -84,6 +84,9 @@ final class RateLimits
                 self::count($value['day'] ?? null, 1440, 'day:'.self::callerKey($request)),
             ],
             'hw_lookup' => [self::pair($value['per_user'] ?? null, self::callerKey($request))],
+            // By IP only (plan-WP-09 decision 28): the key never asks for the user, which would wake the session guard
+            // and its remember-me cookie on a picture route that has no session.
+            'media' => [self::pair($value, 'ip:'.self::ip($request))],
             default => [self::pair($value, self::callerKey($request))],
         };
 
@@ -108,10 +111,11 @@ final class RateLimits
         return null;
     }
 
-    /** @param  array<string, string>  $headers  Laravel's Retry-After and X-RateLimit-* headers */
+    /** @param  array<array-key, mixed>  $headers  Laravel's Retry-After and X-RateLimit-* headers (text or whole numbers) */
     public static function tooMany(Request $request, array $headers): Response
     {
-        $seconds = max(1, (int) ($headers['Retry-After'] ?? 60));
+        $retry = $headers['Retry-After'] ?? null;
+        $seconds = max(1, is_numeric($retry) ? (int) $retry : 60);
         $text = __('auth_errors.too_many_attempts');
         $title = str_replace('{m}', (string) max(1, intdiv($seconds + 59, 60)), is_string($text) ? $text : 'too_many_attempts');
 

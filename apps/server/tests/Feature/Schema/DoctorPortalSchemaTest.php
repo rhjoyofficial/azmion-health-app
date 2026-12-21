@@ -444,6 +444,21 @@ describe('booking_interventions: shape (decision 11)', function (): void {
         schemaAccepts(fn () => portalIntervention('cancel', ['notification_id' => portalMissingId()]));
     });
 
+    it('places a reschedule slot after every slot the doctor already has', function (): void {
+        // The doctor is busy for the whole window a default factory slot can land in (1 to 14 days ahead), so a
+        // random time always meets it. On CI a random time met the booking's own slot once (PR #9, 13 Dec).
+        $doctor = Doctor::factory()->create();
+        $booked = Slot::factory()->at(CarbonImmutable::now()->addDays(60)->setTime(9, 0))->create(['doctor_id' => $doctor->id]);
+        Slot::factory()->at(CarbonImmutable::now(), 16 * 24 * 60)->create(['doctor_id' => $doctor->id, 'status' => 'blocked']);
+        $booking = Booking::factory()->create(['slot_id' => $booked->id]);
+
+        $intervention = BookingIntervention::factory()->reschedule()->create(['booking_id' => $booking->id]);
+
+        $newSlot = Slot::query()->findOrFail($intervention->new_slot_id);
+        expect($newSlot->doctor_id)->toBe($doctor->id)
+            ->and(CarbonImmutable::parse($newSlot->starts_at)->greaterThan(CarbonImmutable::parse($booked->refresh()->ends_at)))->toBeTrue();
+    });
+
     it('needs the decision time once decided, and the link of each settlement', function (string $settlement, string $constraint): void {
         $intervention = portalIntervention('dearer');
 

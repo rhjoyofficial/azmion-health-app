@@ -4,7 +4,6 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import { currentBrandName } from '@/kit/theme/brand-theme';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
-import AppLayout from '@/layouts/app-layout';
 import type { Locale } from '@/types/ui-kit';
 import { configureEcho } from '@laravel/echo-react';
 
@@ -48,21 +47,8 @@ void createInertiaApp({
     },
     title: (title) =>
         title ? `${title} - ${currentBrandName()}` : currentBrandName(),
-    layout: (name) => {
-        switch (true) {
-            // Sign-in and security pages (plan-WP-07) render their own WP-06 kit layout.
-            case name === 'welcome' ||
-                name === 'error' ||
-                name.startsWith('dev/') ||
-                name.startsWith('website/') ||
-                name.startsWith('patient/') ||
-                name.startsWith('console/') ||
-                name.startsWith('admin/'):
-                return KitRoot;
-            default:
-                return [KitRoot, AppLayout];
-        }
-    },
+    // Every page renders its own kit layout inside KitRoot; the starter shell is gone (plan-WP-09 decision 47).
+    layout: () => KitRoot,
     strictMode: true,
     withApp(app) {
         return <TooltipProvider delayDuration={0}>{app}</TooltipProvider>;

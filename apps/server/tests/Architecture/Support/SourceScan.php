@@ -308,6 +308,34 @@ final class SourceScan
     }
 
     /**
+     * Reads of one table in string literals, stricter than tableMentions (a permission key such as
+     * `admin.areas.manage` is no read): the bare name (`DB::table('areas')`, `Rule::exists('areas', ...)`), a column
+     * of it (`'areas.id'`), or SQL that names it after FROM, JOIN, INTO or UPDATE.
+     *
+     * @param  list<string>  $files
+     * @return list<string> "path:line 'literal'" for each read found
+     */
+    public static function tableReads(array $files, string $table): array
+    {
+        $name = preg_quote($table, '/');
+        $found = [];
+        foreach ($files as $path) {
+            foreach (self::tokens($path) as $token) {
+                if (! is_array($token) || ! in_array($token[0], [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true)) {
+                    continue;
+                }
+                $text = $token[0] === T_CONSTANT_ENCAPSED_STRING ? substr($token[1], 1, -1) : $token[1];
+                if ($text === $table || preg_match("/^{$name}\\.\\w+$/", $text) === 1
+                    || preg_match("/\\b(from|join|into|update)\\s+\"?{$name}\\b/i", $text) === 1) {
+                    $found[] = self::where($path, $token[2])." '{$text}'";
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Parsing by format where PHP fills every field the format leaves out from the current time:
      * `Carbon::createFromFormat('Y-m-d', $s)`, `date_create_from_format($format, $s)`. Allowed only when the
      * format is a literal holding `!` or `|` (which reset the missing fields to zero instead).

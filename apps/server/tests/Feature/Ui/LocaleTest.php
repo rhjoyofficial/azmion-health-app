@@ -26,9 +26,9 @@ function uiLocaleOf(TestResponse $response): string
 }
 
 beforeEach(function (): void {
-    Route::middleware('web')->get('/_ui-test/admin', fn () => Inertia::render('welcome'))->defaults('surface', 'admin');
-    Route::middleware('web')->get('/_ui-test/console', fn () => Inertia::render('welcome'))->defaults('surface', 'console');
-    Route::middleware('web')->get('/_ui-test/lite', fn () => Inertia::render('welcome'))->defaults('surface', 'lite');
+    Route::middleware('web')->get('/_ui-test/admin', fn () => Inertia::render('website/holding'))->defaults('surface', 'admin');
+    Route::middleware('web')->get('/_ui-test/console', fn () => Inertia::render('website/holding'))->defaults('surface', 'console');
+    Route::middleware('web')->get('/_ui-test/lite', fn () => Inertia::render('website/holding'))->defaults('surface', 'lite');
 });
 
 it('defaults patient pages to Bangla and staff pages to English', function (): void {

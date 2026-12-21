@@ -6,6 +6,7 @@ use App\Core\Areas\AreaNode;
 use App\Core\Areas\AreaTree;
 use App\Core\Areas\PlainAreaTree;
 use App\Core\Areas\UpazilaPlace;
+use App\Modules\Admin\Support\CachedAreaTree;
 use Database\Seeders\Admin\AreaSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -51,7 +52,7 @@ it('is a contract that only reads', function (): void {
 
 it('is bound to the plain reader until a module binds another', function (): void {
     // WP-09 binds its cached reader in front (plan-WP-09 decision 24) and changes this one line to that class.
-    expect(app(AreaTree::class))->toBeInstanceOf(PlainAreaTree::class)
+    expect(app(AreaTree::class))->toBeInstanceOf(CachedAreaTree::class)
         ->and(app(AreaTree::class))->toBe(app(AreaTree::class));
 });
 
@@ -87,6 +88,9 @@ it('lists every upazila with its coverage flag, covered or not', function (): vo
 });
 
 it('carries id, code, both names, the order and the stored coverage flag of each node', function (): void {
+    // The seeder stores the district and the division covered (plan-WP-09 decision 23); store them off here, so this
+    // case still proves the reader gives the stored flag and works nothing out from the children.
+    DB::table('areas')->whereIn('code', ['10', '1004'])->update(['in_coverage' => false]);
     $division = $this->tree->tree()[0];
     $district = $division->children[0];
     $upazila = $district->children[0];

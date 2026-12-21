@@ -6,6 +6,13 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { messagesFor } from '@/kit/test/render';
 import { setPageProps } from '@/kit/test/setup';
 import type { Locale } from '@/types/ui-kit';
+// Loaded here, while the file is collected (no per-test timeout there), so that no test pays for
+// it: the first import of kit-root in a worker loads lucide-react (about 1.0 to 1.2 s, through the
+// toast) and @inertiajs/react (about 0.4 s). vi.resetModules() does not unload npm packages, so
+// freshKitRoot() below only runs our own small modules again (about 2 ms). Before this line the
+// first test took 1.4 to 1.9 s alone, 3.4 s inside `pnpm test` and over the 5 s limit on a busy
+// PC (WP-07 verifier round 2, N13); with it, about 15 ms.
+import './kit-root';
 
 vi.mock('@/kit/i18n/messages', () => ({ loadMessages: vi.fn() }));
 

@@ -2,9 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\ETag;
+use App\Modules\Foundation\Support\PermissionAliases;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\AdminGrants;
 
 /*
  * The permission catalogue against the spec text itself (plan-WP-07 decision 32, R21).
@@ -145,6 +148,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
         expect(array_column($extras, 'key'))->toEqualCanonicalizing([
             'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
             'foundation.users.unlock', 'foundation.second_step.reset', 'accounts.security.manage_own',
+            // plan-WP-09 decision 34: named departures, each with its source in the matrix.
+            'admin.settings.read_money', 'admin.settings.read_history', 'admin.clinical_rules.read',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')
@@ -160,6 +165,19 @@ describe('the matrix file against spec/03 section 3', function (): void {
             ->and($holders('settings.edit_clinical'))->toBe(['ML', 'ADM'])
             ->and($holders('settings.edit_medical_lead'))->toBe(['ML'])
             ->and($holders('settings.edit_content'))->toBe(['CE', 'ADM']);
+    });
+
+    it('grants the three WP-09 read keys as plan-WP-09 decision 34 says, none touching health data', function (): void {
+        $byKey = array_column(permsMatrix(), null, 'key');
+        $holders = fn (string $key): array => array_keys(array_filter(permsLetters($byKey[$key]), fn (string $l): bool => in_array($l[0], ['A', 'O', 'S', 'R'], true)));
+
+        expect($holders('admin.settings.read_money'))->toBe(['FIN', 'ADM'])
+            ->and($holders('admin.settings.read_history'))->toBe(['ADM', 'APR'])
+            ->and($holders('admin.clinical_rules.read'))->toBe(['OPS', 'CE', 'ML', 'ADM'])
+            ->and(array_filter(
+                ['admin.settings.read_money', 'admin.settings.read_history', 'admin.clinical_rules.read'],
+                fn (string $key): bool => $byKey[$key]['touches_health_data'] !== false,
+            ))->toBe([]);
     });
 
     it('holds every PermissionKeys constant and every settings edit permission', function (): void {
@@ -266,15 +284,12 @@ describe('PermissionCatalogueSeeder', function (): void {
         expect(permsSnapshot())->toBe($before);
     });
 
-    it('never undoes an admin change to an existing grant (R21)', function (): void {
-        $adm = DB::table('roles')->where('code', 'ADM')->value('id');
+    it('never undoes an admin change to an existing grant of a role other than ADM (R21)', function (): void {
         $ops = DB::table('roles')->where('code', 'OPS')->value('id');
-        $audit = DB::table('permissions')->where('key', 'foundation.audit.read')->value('id');
         $areas = DB::table('permissions')->where('key', 'admin.areas.manage')->value('id');
         $roster = DB::table('permissions')->where('key', 'doctors.roster.manage')->value('id');
 
-        // The admin takes the audit log from ADM and the area screen from OPS ...
-        DB::table('role_permissions')->where(['role_id' => $adm, 'permission_id' => $audit])->delete();
+        // The admin takes the area screen from OPS ...
         DB::table('role_permissions')->where(['role_id' => $ops, 'permission_id' => $areas])->delete();
         // ... and gives FIN the duty roster, a grant the seed never makes (spec/03 M03: FIN N).
         $fin = DB::table('roles')->where('code', 'FIN')->value('id');
@@ -282,28 +297,102 @@ describe('PermissionCatalogueSeeder', function (): void {
 
         $this->seed(PermissionCatalogueSeeder::class);
 
-        expect(DB::table('role_permissions')->where(['role_id' => $adm, 'permission_id' => $audit])->exists())->toBeFalse()
-            ->and(DB::table('role_permissions')->where(['role_id' => $ops, 'permission_id' => $areas])->exists())->toBeFalse()
+        expect(DB::table('role_permissions')->where(['role_id' => $ops, 'permission_id' => $areas])->exists())->toBeFalse()
             ->and(DB::table('role_permissions')->where(['role_id' => $fin, 'permission_id' => $roster])->exists())->toBeTrue();
     });
 
-    it('gives a permission row it creates its seed grants in the same run (R21)', function (): void {
-        $id = DB::table('permissions')->where('key', 'foundation.audit.read')->value('id');
-        DB::table('role_permissions')->where('permission_id', $id)->delete();
-        DB::table('permissions')->where('id', $id)->delete();
+    it('puts back a missing ADM grant on every run and moves the version of ADM only (plan-WP-09 decisions 29, 33)', function (): void {
+        $roles = DB::table('roles')->whereIn('code', ['ADM', 'OPS', 'APR'])->pluck('id', 'code');
+        $audit = DB::table('permissions')->where('key', 'foundation.audit.read')->value('id');
+        $areas = DB::table('permissions')->where('key', 'admin.areas.manage')->value('id');
+        // A state the guard never allows, planted with the guard off: ADM lost the audit log, OPS the area screen.
+        AdminGrants::unguarded(function () use ($roles, $audit, $areas): void {
+            DB::table('role_permissions')->where(['role_id' => $roles['ADM'], 'permission_id' => $audit])->delete();
+            DB::table('role_permissions')->where(['role_id' => $roles['OPS'], 'permission_id' => $areas])->delete();
+        });
+        $before = $roles->map(fn (string $id): ?string => ETag::of('roles', $id))->all();
 
         $this->seed(PermissionCatalogueSeeder::class);
 
-        expect(permsDbGrants())->toBe(permsSeedGrants());
+        expect(DB::table('role_permissions')->where(['role_id' => $roles['ADM'], 'permission_id' => $audit])->exists())->toBeTrue()
+            ->and(DB::table('role_permissions')->where(['role_id' => $roles['OPS'], 'permission_id' => $areas])->exists())->toBeFalse()
+            ->and(ETag::of('roles', $roles['ADM']))->not->toBe($before['ADM'])
+            ->and(ETag::of('roles', $roles['OPS']))->toBe($before['OPS'])
+            ->and(ETag::of('roles', $roles['APR']))->toBe($before['APR']);
+    });
+
+    it('moves no role version on a run that changes no grant, and leaves the seed flag off', function (): void {
+        $before = DB::table('roles')->orderBy('code')->pluck('id', 'code')->map(fn (string $id): ?string => ETag::of('roles', $id))->all();
+
+        $this->seed(PermissionCatalogueSeeder::class);
+
+        expect(DB::table('roles')->orderBy('code')->pluck('id', 'code')->map(fn (string $id): ?string => ETag::of('roles', $id))->all())->toBe($before)
+            ->and((string) DB::scalar("SELECT coalesce(current_setting('dorodi.permission_seed', true), '')"))->toBeIn(['', 'off']);
+    });
+
+    it('gives a permission row it creates its seed grants in the same run, and moves the version of those roles only (R21)', function (): void {
+        $id = DB::table('permissions')->where('key', 'foundation.audit.read')->value('id');
+        $holders = DB::table('role_permissions')->where('permission_id', $id)->pluck('role_id')->all();
+        AdminGrants::unguarded(fn () => DB::table('role_permissions')->where('permission_id', $id)->delete());
+        DB::table('permissions')->where('id', $id)->delete();
+        $before = DB::table('roles')->pluck('id')->mapWithKeys(fn (string $role): array => [$role => ETag::of('roles', $role)])->all();
+
+        $this->seed(PermissionCatalogueSeeder::class);
+
+        expect(permsDbGrants())->toBe(permsSeedGrants())->and($holders)->not->toBe([]);
+        foreach ($before as $role => $version) {
+            expect(ETag::of('roles', $role) !== $version)->toBe(in_array($role, $holders, true));
+        }
     });
 
     it('is part of the reference data that db:seed writes', function (): void {
-        DB::table('role_permissions')->delete();
+        AdminGrants::unguarded(fn () => DB::table('role_permissions')->delete());
         DB::table('permissions')->delete();
 
         $this->seed();
 
         expect(DB::table('permissions')->count())->toBe(count(permsMatrix()))
             ->and(permsDbGrants())->toBe(permsSeedGrants());
+    });
+});
+
+describe('words and alias pairs of the role editor (plan-WP-09 decisions 33 and 50, group B)', function (): void {
+    beforeEach(function (): void {
+        $this->seed(PermissionCatalogueSeeder::class);
+    });
+
+    it('names every key of the catalogue in Bangla and in English, and no key that is not in it', function (): void {
+        $keys = array_map(fn (array $row): string => 'permissions.'.$row['key'], permsMatrix());
+        sort($keys);
+
+        foreach (['bn', 'en'] as $locale) {
+            /** @var array<string, string> $words */
+            $words = json_decode((string) file_get_contents(lang_path("json/permissions/{$locale}.json")), true, flags: JSON_THROW_ON_ERROR);
+            $named = array_keys($words);
+            sort($named);
+
+            expect($named)->toBe($keys, $locale);
+            foreach ($words as $key => $text) {
+                expect(trim($text))->not->toBe('', "{$locale} {$key}")->and($text)->not->toBe($key);
+            }
+        }
+
+        $bn = json_decode((string) file_get_contents(lang_path('json/permissions/bn.json')), true, flags: JSON_THROW_ON_ERROR);
+        $en = json_decode((string) file_get_contents(lang_path('json/permissions/en.json')), true, flags: JSON_THROW_ON_ERROR);
+        // Bangla is written per key, not the English copied over.
+        expect(count(array_filter($keys, fn (string $key): bool => $bn[$key] === $en[$key])))->toBe(0);
+    });
+
+    it('gives the two keys of each alias pair the same letters, and seeds no role one key of a pair without the other', function (): void {
+        $pairs = [['admin.web_pages.edit', 'web.pages.edit'], ['admin.clinical_rules.manage', 'prescriptions.medicine_rules.edit']];
+        $letters = array_column(permsMatrix(), 'letters', 'key');
+
+        expect(PermissionAliases::PAIRS)->toEqualCanonicalizing($pairs);
+        foreach ($pairs as [$first, $second]) {
+            expect($letters[$first])->toBe($letters[$second], "{$first} {$second}");
+            $holders = fn (string $key): array => DB::table('role_permissions')->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+                ->where('permissions.key', $key)->orderBy('role_permissions.role_id')->pluck('role_permissions.role_id')->all();
+            expect($holders($first))->toBe($holders($second))->and($holders($first))->not->toBe([]);
+        }
     });
 });

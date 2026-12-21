@@ -21,6 +21,7 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
+use Tests\Support\AdminGrants;
 use Tests\Support\FlowsFixtures;
 
 /*
@@ -219,7 +220,7 @@ describe('the Gate', function (): void {
     it('denies a catalogue key the database does not hold yet (fail closed)', function (): void {
         $admin = permsUser('staff', ['ADM']);
         $id = DB::table('permissions')->where('key', 'foundation.audit.read')->value('id');
-        DB::table('role_permissions')->where('permission_id', $id)->delete();
+        AdminGrants::unguarded(fn () => DB::table('role_permissions')->where('permission_id', $id)->delete());
         DB::table('permissions')->where('id', $id)->delete();
         app(PermissionSet::class)->flush();
 
@@ -264,7 +265,7 @@ describe('GET /api/v1/me/permissions', function (): void {
 
 describe('the shared Inertia prop auth.permissions', function (): void {
     it('carries the keys of the signed-in user', function (): void {
-        Route::middleware('web')->get('/_perms-test/page', fn () => Inertia::render('welcome'));
+        Route::middleware('web')->get('/_perms-test/page', fn () => Inertia::render('website/holding'));
         $user = permsUser('doctor', ['DOC']);
 
         $props = permsPropsOf($this->actingAs($user)->get('/_perms-test/page')->assertOk());

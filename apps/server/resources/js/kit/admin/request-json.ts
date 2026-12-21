@@ -1,0 +1,124 @@
+// The few admin calls that answer JSON instead of an Inertia page (plan-WP-09 admin-pages.d.ts):
+// the setting preview, the scope-target search, the brand preview, the logo and CMS image uploads.
+// Same session and CSRF rules as every web route: the XSRF-TOKEN cookie Laravel sets goes back
+// as the X-XSRF-TOKEN header. Nothing is cached, nothing is retried, no URL is built here (each
+// URL arrives as a page prop).
+
+export type JsonFailure = {
+    ok: false;
+    status: number;
+    /** The first message per field of a 422 (Laravel's `errors`), else empty. */
+    errors: Record<string, string>;
+    /** The problem code of a problem+json answer (`step_up_required`, `stale_write` ...). */
+    code: string | null;
+    message: string | null;
+};
+
+export type JsonResult<T> = { ok: true; status: number; data: T } | JsonFailure;
+
+type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
+
+function xsrfToken(): string | null {
+    const match = document.cookie
+        .split(';')
+        .map((part) => part.trim())
+        .find((part) => part.startsWith('XSRF-TOKEN='));
+
+    return match ? decodeURIComponent(match.slice('XSRF-TOKEN='.length)) : null;
+}
+
+function firstMessages(errors: unknown): Record<string, string> {
+    if (typeof errors !== 'object' || errors === null) {
+        return {};
+    }
+
+    return Object.fromEntries(
+        Object.entries(errors as Record<string, unknown>).flatMap(
+            ([field, value]) => {
+                const first = Array.isArray(value) ? value[0] : value;
+
+                return typeof first === 'string' ? [[field, first]] : [];
+            },
+        ),
+    );
+}
+
+/** One JSON call. A body that is FormData goes as multipart (uploads), anything else as JSON. */
+export async function requestJson<T>(
+    url: string,
+    {
+        method = 'POST',
+        body,
+        signal,
+    }: {
+        method?: Method;
+        body?: Record<string, unknown> | FormData;
+        signal?: AbortSignal;
+    } = {},
+): Promise<JsonResult<T>> {
+    const headers: Record<string, string> = {
+        Accept: 'application/json',
+        'X-Requested-With': 'XMLHttpRequest',
+    };
+    const token = xsrfToken();
+
+    if (token) {
+        headers['X-XSRF-TOKEN'] = token;
+    }
+
+    let payload: BodyInit | undefined;
+
+    if (body instanceof FormData) {
+        payload = body;
+    } else if (body !== undefined) {
+        headers['Content-Type'] = 'application/json';
+        payload = JSON.stringify(body);
+    }
+
+    let response: Response;
+
+    try {
+        response = await fetch(url, {
+            method,
+            headers,
+            body: payload,
+            credentials: 'same-origin',
+            cache: 'no-store',
+            signal,
+        });
+    } catch {
+        return { ok: false, status: 0, errors: {}, code: null, message: null };
+    }
+
+    let json: unknown = null;
+
+    try {
+        json = await response.json();
+    } catch {
+        json = null;
+    }
+
+    if (response.ok) {
+        return { ok: true, status: response.status, data: json as T };
+    }
+
+    const problem = (json ?? {}) as {
+        errors?: unknown;
+        code?: unknown;
+        type?: unknown;
+        message?: unknown;
+        title?: unknown;
+        detail?: unknown;
+    };
+    const message = [problem.detail, problem.message, problem.title].find(
+        (value): value is string => typeof value === 'string',
+    );
+
+    return {
+        ok: false,
+        status: response.status,
+        errors: firstMessages(problem.errors),
+        code: typeof problem.code === 'string' ? problem.code : null,
+        message: message ?? null,
+    };
+}

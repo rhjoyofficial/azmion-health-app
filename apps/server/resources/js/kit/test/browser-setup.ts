@@ -27,6 +27,18 @@ expect.extend(matchers);
     document.head.append(still);
 }
 
+// Resource timing. The dev server sends every module as its own file, so a test page fills
+// Chromium's default buffer of 250 entries before it renders anything, and every later request (the
+// sign-in photo, the fonts) is then silently not recorded. Tests that count requests read this
+// buffer (auth photo panel, page weight), so it is made large, and a full buffer fails the run
+// loudly instead of hiding requests.
+performance.setResourceTimingBufferSize(10_000);
+performance.addEventListener('resourcetimingbufferfull', () => {
+    throw new Error(
+        'Resource timing buffer full (10,000 entries): raise it in kit/test/browser-setup.ts',
+    );
+});
+
 type TestPage = Page<PageProps>;
 
 function blankPage(): TestPage {
@@ -93,7 +105,7 @@ export const kitCommands = commands as unknown as {
         name: string,
         content: string,
         encoding: 'base64' | 'utf8',
-        folder?: 'wp-06' | 'wp-07',
+        folder?: 'wp-06' | 'wp-07' | 'wp-09',
     ) => Promise<string>;
     pageWeight: (
         page: string,

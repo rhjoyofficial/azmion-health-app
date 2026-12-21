@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Route;
  * so the sign-in routes of the plan's route table are named before they exist.
  */
 const PERMS_ROUTE_PUBLIC = [
-    '#^GET /$#' => 'the welcome page (website)',
+    '#^GET /$#' => 'the holding page of the website until WP-10 (plan-WP-09 decision 47)',
     '#^GET up$#' => 'liveness for the load balancer (bootstrap/app.php health)',
     '#^GET api/v1/health$#' => 'health checks; EnsureHealthAccess asks for the health token',
     '#^POST locale$#' => 'the language toggle (plan-WP-06 decision 17), CSRF and throttle',
@@ -31,6 +31,12 @@ const PERMS_ROUTE_PUBLIC = [
     '#^(GET|POST) freeze/\{[a-z_]+\}$#' => 'the "this was not me" link: signed, single use, confirm page then POST (R12)',
     '#^POST api/v1/auth/(otp/request|otp/verify|register|pin/verify|pin/reset|staff/otp/verify|two-factor/challenge|gates/set-pin|gates/consent)$#' => 'app sign-in steps (spec/05 PUBLIC rows, each limited; the two gates carry the second-step ticket, plan-WP-07 departure)',
     '#^GET api/v1/consent-texts/current$#' => 'the published sign-up texts the apps show before register (R14)',
+    // plan-WP-09 route table, the six public routes (decisions 28, 44, 45): pictures outside the web group (throttle
+    // media, per IP), the app configuration and the CMS reads (throttle public).
+    '#^GET brand/logo/\{file\}$#' => 'a logo a brand save named (public-media, no session, no cookie; decision 28)',
+    '#^GET media/\{file\}$#' => 'a live CMS original (public-media, no session, no cookie; decisions 28 and 44)',
+    '#^GET api/v1/meta/app-config$#' => 'what every app reads before sign-in: brand, minimum versions, app lock (decision 28)',
+    '#^GET api/v1/cms/(pages/\{slug\}|posts|posts/\{slug\})$#' => 'published website pages and posts (spec/05 M15, decision 45)',
 ];
 
 /** Routes a signed-in user may always call on the own session, whatever roles they hold (a user without roles must still sign out). */
@@ -105,7 +111,9 @@ function permsRouteProblems(iterable $routes): array
 
         $hasAuth = array_filter($middleware, fn (string $m): bool => $m === 'auth' || str_starts_with($m, 'auth:')
             || str_starts_with($m, 'Illuminate\Auth\Middleware\Authenticate')) !== [];
+        // `can_any:<keys>` (plan-WP-09 decision 46, App\Core\Http\Middleware\CanAny) is a permission check too.
         $hasPermission = array_filter($middleware, fn (string $m): bool => str_starts_with($m, 'can:')
+            || str_starts_with($m, 'can_any:')
             || str_starts_with($m, 'Illuminate\Auth\Middleware\Authorize:')) !== [];
 
         foreach (permsRouteSubjects($route) as $subject) {
@@ -176,4 +184,55 @@ it('keeps the starter kit sign-in routes out (RT-18)', function (): void {
     $uris = array_map(fn (RoutingRoute $r): string => $r->uri(), Route::getRoutes()->getRoutes());
 
     expect(array_values(array_filter($uris, fn (string $u): bool => preg_match('#^(login|logout|register|dashboard|settings|user|api/v1/user|two-factor|forgot-password|reset-password|email|confirm-password|passkeys?)(/|$)#', $u) === 1)))->toBe([]);
+});
+
+/**
+ * The admin session chain of plan-WP-09 (route table, decisions 46 and 54): every signed-in admin route, page or
+ * write, is behind sign-in, a live device session, the admin surface, the idle limit and a named limiter.
+ *
+ * @return list<string> the problems (empty = every admin route carries the chain)
+ */
+function permsRouteAdminChainProblems(iterable $routes): array
+{
+    $chain = ['auth', 'device-session', 'surface:admin', 'idle'];
+    $problems = [];
+    foreach ($routes as $route) {
+        $uri = ltrim($route->uri(), '/');
+        if (preg_match('#^admin(/|$)#', $uri) !== 1 || preg_match('#^admin/sign-in(/|$)#', $uri) === 1) {
+            continue;
+        }
+        $middleware = array_map('strval', $route->gatherMiddleware());
+        foreach ($chain as $needed) {
+            if (! in_array($needed, $middleware, true)) {
+                $problems[] = implode('|', $route->methods())." {$uri}: no {$needed}";
+            }
+        }
+        if (array_filter($middleware, fn (string $m): bool => str_starts_with($m, 'throttle:')) === []) {
+            $problems[] = implode('|', $route->methods())." {$uri}: no named limiter";
+        }
+    }
+
+    return $problems;
+}
+
+it('puts every signed-in admin route behind the admin session chain and a named limiter (plan-WP-09 step 4)', function (): void {
+    $routes = Route::getRoutes()->getRoutes();
+    $admin = array_filter($routes, fn (RoutingRoute $r): bool => str_starts_with($r->uri(), 'admin/') && ! str_starts_with($r->uri(), 'admin/sign-in'));
+
+    expect(count($admin))->toBeGreaterThan(80)
+        ->and(permsRouteAdminChainProblems($routes))->toBe([]);
+});
+
+it('fails a planted admin route without the idle limit or a limiter', function (): void {
+    Route::middleware(['web', 'auth', 'device-session', 'surface:admin', 'can:foundation.roles.manage', 'throttle:api'])
+        ->get('/admin/chain-planted-idle', fn () => 'x');
+    Route::middleware(['web', 'auth', 'device-session', 'surface:admin', 'idle', 'can:foundation.roles.manage'])
+        ->post('/admin/chain-planted-limit', fn () => 'x');
+
+    $planted = array_filter(Route::getRoutes()->getRoutes(), fn (RoutingRoute $r): bool => str_starts_with($r->uri(), 'admin/chain-planted'));
+
+    expect(permsRouteAdminChainProblems($planted))->toEqualCanonicalizing([
+        'GET|HEAD admin/chain-planted-idle: no idle',
+        'POST admin/chain-planted-limit: no named limiter',
+    ]);
 });

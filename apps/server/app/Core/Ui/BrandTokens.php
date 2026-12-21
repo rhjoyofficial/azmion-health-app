@@ -131,6 +131,26 @@ final class BrandTokens
     }
 
     /**
+     * Every pair of decision 12 with its ratio (two decimals) and whether it reaches 4.5:1, in the fixed pair order
+     * (plan-WP-09 decision 25: the AD-38 contrast list and its preview).
+     *
+     * @return list<array{name: string, ratio: float, passes: bool}>
+     */
+    public function contrast(): array
+    {
+        $pairs = [];
+        foreach (self::pairs($this->values) as $name => [$foreground, $background]) {
+            $pairs[] = [
+                'name' => $name,
+                'ratio' => round(Contrast::ratio($foreground, $background), 2),
+                'passes' => Contrast::passes($foreground, $background),
+            ];
+        }
+
+        return $pairs;
+    }
+
+    /**
      * Light CSS variables: the derived scales and the theme tokens the brand drives.
      *
      * @return array<string, string>

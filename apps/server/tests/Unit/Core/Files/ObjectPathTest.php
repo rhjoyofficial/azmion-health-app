@@ -27,6 +27,8 @@ it('builds the object keys of spec/01 section 9.1 from ids and the UTC date only
     'staging' => [fn () => ObjectPath::staging(PATH_PERSON, PATH_OTHER), Bucket::Staging, 'uploads/'.PATH_PERSON.'/'.PATH_OTHER.'/'.PATH_FILE],
     'cms' => [fn () => ObjectPath::cms(PATH_OTHER), Bucket::PublicMedia, 'cms/'.PATH_OTHER.'/'.PATH_FILE],
     'brand' => [fn () => ObjectPath::brand(), Bucket::PublicMedia, 'brand/'.PATH_FILE],
+    // plan-WP-09 decision 44: a CMS picture has no entry id when it is uploaded.
+    'cms image' => [fn () => ObjectPath::cmsImage(), Bucket::PublicMedia, 'cms/images/'.PATH_FILE],
     'recording track' => [
         fn () => ObjectPath::recordingTrack(PATH_PERSON, PATH_OTHER, PATH_THIRD, 'audio', 'EG_abc-123', 'ogg'),
         Bucket::Recordings,

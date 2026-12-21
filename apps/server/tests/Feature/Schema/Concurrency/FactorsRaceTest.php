@@ -310,9 +310,12 @@ function factorsRaceFresh(string $userId): User
 }
 
 beforeEach(function (): void {
-    TestClock::install(CarbonImmutable::now('UTC')->startOfSecond()->format('Y-m-d H:i:s'));
-    $this->pdo = factorsRacePdo();
+    // The marker first, from the real clock, then the clock frozen at the next whole second: every id the frozen clock
+    // makes (the audit rows) then sorts after the marker and the cleanup removes it. Frozen at the start of the current
+    // second, with the marker taken after it, those ids sorted before the marker and stayed behind.
     $this->marker = (string) Str::uuid7();
+    TestClock::install(CarbonImmutable::now('UTC')->addSecond()->startOfSecond()->format('Y-m-d H:i:s'));
+    $this->pdo = factorsRacePdo();
     if (factorsRaceCommitCatalogue($this->pdo)) {
         // Registered after RefreshDatabase's rollback, so it runs once the test transaction has let go of the rows.
         $pdo = $this->pdo;

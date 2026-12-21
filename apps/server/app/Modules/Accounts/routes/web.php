@@ -29,13 +29,14 @@ Route::get('freeze/{token}', [FreezeController::class, 'show'])->middleware(['au
 Route::post('freeze/{token}', [FreezeController::class, 'freeze'])->middleware(['auth-page', 'throttle:public'])->name('freeze.submit');
 
 // Group C (flows): signed-in re-consent (decision 33) and the phone move on every web surface (decision 38).
+// The renew page itself is open (it is where the new text is accepted); the patient's phone move is behind the gate (B-N3).
 Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN, 'throttle:api'])
     ->name('app.')->group(function (): void {
         Route::get('consent/renew', [ConsentController::class, 'showRenew'])->name('consent.renew');
         Route::post('consent/renew', [ConsentController::class, 'submitRenew'])->name('consent.renew.submit');
     });
 foreach (['app', 'console', 'admin'] as $s) {
-    Route::prefix($s)->middleware(['auth', 'device-session', 'surface:'.$s, 'idle', 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])
+    Route::prefix($s)->middleware(['auth', 'device-session', 'surface:'.$s, 'idle', ...($s === 'app' ? ['consent-current'] : []), 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])
         ->name($s.'.')->group(function () use ($s): void {
             Route::post('settings/phone', [PhoneMoveController::class, 'start'])->middleware(['step_up', 'throttle:otp_send'])->defaults('surface', $s)->name('settings.phone');
             Route::post('settings/phone/cancel', [PhoneMoveController::class, 'cancel'])->middleware('throttle:api')->defaults('surface', $s)->name('settings.phone.cancel');

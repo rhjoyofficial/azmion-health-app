@@ -103,6 +103,15 @@ export function formatMoney(
     );
 }
 
+/**
+ * Basis points as the percent a person reads, two decimals, in the digit style of money:
+ * 1850 -> "18.50", or "১৮.৫০" with Bangla digits (WP-09 step 5, the owner's decision D4). Web only:
+ * the server sends basis points and never shows a setting's percent, so this one has no mirror.
+ */
+export function formatPercent(bp: number, options: FormatOptions = {}): string {
+    return applyDigits((bp / 100).toFixed(2), options.digits ?? 'latin');
+}
+
 const dhakaParts = new Intl.DateTimeFormat('en-GB', {
     timeZone: 'Asia/Dhaka',
     year: 'numeric',

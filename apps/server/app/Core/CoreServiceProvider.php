@@ -24,8 +24,10 @@ use App\Core\Auth\Defaults\NoEmergencyAccess;
 use App\Core\Auth\Defaults\NoPermissions;
 use App\Core\Auth\Defaults\NoShares;
 use App\Core\Auth\KindRoutedDisplayName;
+use App\Core\Database\NestedConcurrencyErrorDetector;
 use App\Core\Database\PartitionsCommand;
 use App\Core\Files\FileStore;
+use App\Core\Http\Middleware\CanAny;
 use App\Core\Notify\ChannelRegistry;
 use App\Core\Notify\Channels\InAppChannel;
 use App\Core\Notify\Channels\LogChannel;
@@ -33,6 +35,8 @@ use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\Sms\SmsSender;
 use App\Core\Notify\Sms\UnavailableSmsSender;
+use App\Core\RuleSets\Contracts\NamedClinicians;
+use App\Core\RuleSets\Defaults\NoNamedClinicians;
 use App\Core\RuleSets\RuleSetService;
 use App\Core\Sample\SampleMode;
 use App\Core\Sample\SampleResetCommand;
@@ -58,9 +62,14 @@ use App\Core\Settings\Checks\TriageOnWhileHelpersOn;
 use App\Core\Settings\Checks\UploadTargetBelowOriginal;
 use App\Core\Settings\Checks\VideoRetentionWithinRecordings;
 use App\Core\Settings\SettingsService;
+use App\Core\Settings\Warnings\InstantQueueRefundWarning;
+use App\Core\Settings\Warnings\SignInLimitStricterWarning;
+use App\Core\Settings\Warnings\TokenValueWarning;
 use App\Core\Time\Clock;
 use App\Core\Time\SystemClock;
 use App\Core\Ui\Contracts\AuditActorLabels;
+use Illuminate\Contracts\Database\ConcurrencyErrorDetector;
+use Illuminate\Routing\Router;
 use Illuminate\Support\ServiceProvider;
 
 /**
@@ -73,6 +82,11 @@ final class CoreServiceProvider extends ServiceProvider
         // Time
         $this->app->singleton(Clock::class, SystemClock::class);
 
+        // Database: DB::transaction($work, $attempts) also runs again a serialization failure (40001) raised inside a
+        // nested transaction (WP-07 round 4; plan-WP-09 decision 4 needs the same); the framework's own detector loses
+        // its SQLSTATE there.
+        $this->app->singleton(ConcurrencyErrorDetector::class, NestedConcurrencyErrorDetector::class);
+
         // Audit + access log: one context per request or job (scoped, so a queue worker never reuses the last job's).
         $this->app->scoped(AuditContext::class);
 
@@ -80,6 +94,11 @@ final class CoreServiceProvider extends ServiceProvider
         // Modules add their spec/08 section 4 checks with $this->app->tag([...], SettingsService::CROSS_CHECKS).
         $this->app->scoped(SettingsService::class);
         $this->app->scoped(RuleSetService::class);
+        // plan-WP-09: modules add scope-picker readers with $this->app->tag([...], Settings\Contracts\ScopeTargets::TAG)
+        // (read through Settings\ScopeTargetDirectory; none = no targets) and entry handlers with
+        // $this->app->tag([...], RuleSetService::ENTRY_HANDLERS) (none for a kind = 404). Nobody is a named medical lead
+        // until Foundation binds its reader (decision 15, fail closed).
+        $this->app->singletonIf(NamedClinicians::class, NoNamedClinicians::class);
         // spec/08 section 4 checks (by number) and the value-format rules of single rows (plan-WP-05 decision 18).
         // Run in this order on save; the first problem refuses it. A format check comes before a check that reads
         // the same value (BrandColourTokenFormat before BrandColoursPassContrast).
@@ -105,6 +124,12 @@ final class CoreServiceProvider extends ServiceProvider
             ConfidenceBandsOrdered::class,
             RateLimitShape::class,
         ], SettingsService::CROSS_CHECKS);
+        // The confirm dialog's warnings (plan-WP-09 decision 8): they warn, they never refuse a save.
+        $this->app->tag([
+            InstantQueueRefundWarning::class,          // check 9
+            TokenValueWarning::class,                  // check 13
+            SignInLimitStricterWarning::class,         // decision 52 (b)
+        ], SettingsService::CONFIRM_WARNINGS);
 
         // BasePolicy: deny-all answers until WP-08 / WP-12 / WP-16 bind the real resolvers.
         // singletonIf, so a module's binding wins whichever provider registers first.
@@ -151,6 +176,9 @@ final class CoreServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        // Route middleware of the kit (plan-WP-09 decision 46): `can_any:<k1>,<k2>` opens for any one of the keys.
+        $this->app->make(Router::class)->aliasMiddleware('can_any', CanAny::class);
+
         // Audit + Partitions commands
         if ($this->app->runningInConsole()) {
             $this->commands([VerifyAuditSeals::class, PartitionsCommand::class]);

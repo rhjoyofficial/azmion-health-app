@@ -1,0 +1,4 @@
+{
+    "admin_errors.image_unreadable": "This picture could not be read. Save it again in your picture app, then upload it again.",
+    "admin_errors.image_too_large": "This picture is too large to work with. Save it as a JPEG or make it smaller, then upload it again."
+}

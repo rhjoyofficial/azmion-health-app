@@ -29,8 +29,18 @@
     "admin_nav.settings": "সেটিংস",
     "admin_nav.brand": "ব্র্যান্ড",
     "admin_nav.rules": "নিয়ম",
-    "admin_nav.roles": "ভূমিকা",
+    "admin_nav.roles": "দায়িত্ব",
     "admin_nav.reports": "রিপোর্ট",
     "admin_nav.audit": "অডিট লগ",
-    "admin_nav.security": "নিরাপত্তা"
+    "admin_nav.security": "নিরাপত্তা",
+    "admin_nav.staff": "স্টাফ ব্যবহারকারী",
+    "admin_nav.areas": "সেবার এলাকা",
+    "admin_nav.blog": "ব্লগ",
+    "admin_nav.medicine_rules": "ওষুধের নিয়ম",
+    "admin_nav.danger_signs": "বিপদের লক্ষণ",
+    "admin_nav.critical_values": "বিপজ্জনক মাত্রা",
+    "admin_nav.helplines": "হেল্পলাইন",
+    "admin_nav.hospitals": "হাসপাতাল",
+    "admin_nav.settings_all": "সব সেটিংস",
+    "admin_nav.staff_approvals": "অনুমোদনের অপেক্ষায়"
 }

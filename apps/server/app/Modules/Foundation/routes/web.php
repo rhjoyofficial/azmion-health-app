@@ -2,6 +2,12 @@
 
 declare(strict_types=1);
 
+use App\Models\User;
+use App\Modules\Foundation\Http\Controllers\Admin\RecordHistoryController;
+use App\Modules\Foundation\Http\Controllers\Admin\RoleController;
+use App\Modules\Foundation\Http\Controllers\Admin\StaffApprovalController;
+use App\Modules\Foundation\Http\Controllers\Admin\StaffController;
+use App\Modules\Foundation\Http\Controllers\Admin\StaffSecurityController;
 use App\Modules\Foundation\Http\Controllers\Web\ActiveRoleController;
 use App\Modules\Foundation\Http\Controllers\Web\ForgotPinController;
 use App\Modules\Foundation\Http\Controllers\Web\GateController;
@@ -10,6 +16,9 @@ use App\Modules\Foundation\Http\Controllers\Web\SecondStepController;
 use App\Modules\Foundation\Http\Controllers\Web\SecurityController;
 use App\Modules\Foundation\Http\Controllers\Web\SessionController;
 use App\Modules\Foundation\Http\Controllers\Web\SignInController;
+use App\Modules\Foundation\Models\Role;
+use App\Modules\Foundation\Models\StaffApproval;
+use App\Modules\Foundation\Support\AccessGuard;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
 
@@ -52,21 +61,27 @@ Route::prefix('app/pin/forgot')->middleware(['guest-surface:app', 'auth-page'])-
 });
 
 // Self-service (decision 27, R20): a person without any role can still sign out and keep the session alive.
+// These three stay open while a new consent text waits (B-N3; the list is in tests/Feature/Accounts/ConsentGateRoutesTest.php).
 Route::post('sign-out', [SessionController::class, 'signOut'])->middleware('auth')->name('sign-out');
 Route::post('session/keepalive', [SessionController::class, 'keepalive'])->middleware(['auth', 'device-session', 'idle', 'throttle:api'])->name('session.keepalive');
 Route::post('step-up', [SessionController::class, 'stepUp'])
     ->middleware(['auth', 'device-session', 'idle', 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN, 'throttle:second_step'])->name('step-up');
 
 // Signed in on each surface: home and the own security page (decisions 13 to 18, 22, 25; WB-27, DC-30, staff page).
+// Decision 33, B-N3: the re-consent gate is deny by default on the patient surface. Every signed-in /app route carries
+// `consent-current` (after the sign-in checks, before the permission check) except the device list below, which must
+// stay reachable to shut a stolen device out. ConsentGateRoutesTest walks the real route list and fails on a route
+// without the gate that is not on its list.
 foreach (['app', 'console', 'admin'] as $s) {
-    $signedIn = ['auth', 'device-session', 'surface:'.$s, 'idle', ...($s === 'app' ? ['consent-current'] : [])];
-    Route::prefix($s)->middleware($signedIn)->name($s.'.')->group(function () use ($s): void {
+    $signedIn = ['auth', 'device-session', 'surface:'.$s, 'idle'];
+    $consent = $s === 'app' ? ['consent-current'] : [];
+    Route::prefix($s)->middleware($signedIn)->name($s.'.')->group(function () use ($s, $consent): void {
         Route::get('/', [HomeController::class, match ($s) {
             'app' => 'patient', 'console' => 'console', default => 'admin'
         }])
-            ->middleware(['can:'.PermissionKeys::MENUS_READ_OWN, 'throttle:api'])->name('home');
+            ->middleware([...$consent, 'can:'.PermissionKeys::MENUS_READ_OWN, 'throttle:api'])->name('home');
 
-        Route::middleware(['auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])->group(function () use ($s): void {
+        Route::middleware([...$consent, 'auth-page', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN])->group(function () use ($s): void {
             Route::get('settings/security', [SecurityController::class, 'show'])->middleware('throttle:api')->defaults('surface', $s)->name('settings.security');
             Route::post('settings/two-step/disable', [SecurityController::class, 'disableTwoStep'])->middleware(['step_up', 'throttle:second_step'])->defaults('surface', $s)->name('settings.two-step.disable');
             Route::post('settings/two-step/enable', [SecurityController::class, 'enableTwoStep'])->middleware('throttle:second_step')->defaults('surface', $s)->name('settings.two-step.enable');
@@ -80,6 +95,7 @@ foreach (['app', 'console', 'admin'] as $s) {
             }
         });
 
+        // No consent gate here, on purpose (B-N3): seeing and signing out devices is always allowed.
         Route::middleware(['auth-page', 'can:'.PermissionKeys::DEVICES_MANAGE_OWN, 'throttle:api'])->group(function () use ($s): void {
             Route::get('settings/devices', [SecurityController::class, 'show'])->defaults('surface', $s)->name('settings.devices');
             Route::delete('settings/devices/{device}', [SecurityController::class, 'revokeDevice'])->whereUuid('device')->defaults('surface', $s)->name('settings.devices.revoke');
@@ -87,3 +103,48 @@ foreach (['app', 'console', 'admin'] as $s) {
         });
     });
 }
+
+// WP-09 group B (access): AD-07 the role editor and AD-08 the staff pages (plan-WP-09 routes table, decisions 29 to 38,
+// 54, 55). Signed in on the admin surface; every route names its permission (`can:`), every write the plan marks STEP
+// carries `step_up`, every route `throttle:api`; the Actions check the permission, the reason and the step-up again.
+// {adminRole} binds any role by id (the Role model's own binding is deny by default); {staffUser} binds staff and
+// partner accounts only (never the system actor), so a patient or doctor id is 404 on every staff route (decision 38). The record history
+// pages (decision 48, step 4) ask the key of the record's own page: foundation.roles.manage for a role and for a staff account.
+Route::bind('adminRole', fn (string $value): Role => Role::query()->whereKey(strtolower($value))->firstOrFail());
+Route::bind('staffUser', fn (string $value): User => AccessGuard::staffAccounts()->whereKey(strtolower($value))->firstOrFail());
+// A request that waits for a second admin (WP-09 security review 19 Dec, FIX-1); the Actions decide who may act on it.
+Route::bind('staffApproval', fn (string $value): StaffApproval => StaffApproval::query()->whereKey(strtolower($value))->firstOrFail());
+
+Route::prefix('admin')
+    ->middleware(['auth', 'device-session', 'surface:admin', 'idle'])
+    ->name('admin.')
+    ->whereUuid(['adminRole', 'staffUser', 'staffApproval'])
+    ->group(function (): void {
+        $manage = 'can:'.PermissionKeys::ROLES_MANAGE;
+
+        Route::get('roles', [RoleController::class, 'index'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('roles.index');
+        Route::post('roles', [RoleController::class, 'store'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('roles.store');
+        Route::get('roles/{adminRole}', [RoleController::class, 'show'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('roles.show');
+        Route::put('roles/{adminRole}/permissions', [RoleController::class, 'updatePermissions'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('roles.permissions');
+        Route::delete('roles/{adminRole}', [RoleController::class, 'destroy'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('roles.destroy');
+        Route::get('roles/{adminRole}/history', [RecordHistoryController::class, 'role'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('roles.history');
+
+        Route::get('staff', [StaffController::class, 'index'])->middleware(['can:'.PermissionKeys::USERS_LOCK, 'throttle:api'])->defaults('surface', 'admin')->name('staff.index');
+        Route::post('staff', [StaffController::class, 'store'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.store');
+        Route::get('staff/{staffUser}', [StaffController::class, 'show'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff.show');
+        Route::get('staff/{staffUser}/history', [RecordHistoryController::class, 'staff'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff.history');
+        Route::patch('staff/{staffUser}', [StaffController::class, 'update'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff.update');
+        Route::put('staff/{staffUser}/bmdc', [StaffController::class, 'bmdc'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.bmdc');
+        Route::post('staff/{staffUser}/phone', [StaffController::class, 'phone'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.phone');
+        Route::put('staff/{staffUser}/roles', [StaffController::class, 'roles'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.roles');
+        Route::post('staff/{staffUser}/reopen-invite', [StaffController::class, 'reopenInvite'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.reopen-invite');
+        Route::post('staff/{staffUser}/lock', [StaffSecurityController::class, 'lock'])->middleware(['can:'.PermissionKeys::USERS_LOCK, 'throttle:api'])->defaults('surface', 'admin')->name('staff.lock');
+        Route::post('staff/{staffUser}/unlock', [StaffSecurityController::class, 'unlock'])->middleware(['can:'.PermissionKeys::USERS_UNLOCK, 'throttle:api'])->defaults('surface', 'admin')->name('staff.unlock');
+        Route::post('staff/{staffUser}/reset-second-step', [StaffSecurityController::class, 'resetSecondStep'])
+            ->middleware(['can:'.PermissionKeys::SECOND_STEP_RESET, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff.reset-second-step');
+
+        Route::get('staff-approvals', [StaffApprovalController::class, 'index'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.index');
+        Route::post('staff-approvals/{staffApproval}/approve', [StaffApprovalController::class, 'approve'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.approve');
+        Route::post('staff-approvals/{staffApproval}/refuse', [StaffApprovalController::class, 'refuse'])->middleware([$manage, 'step_up', 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.refuse');
+        Route::post('staff-approvals/{staffApproval}/cancel', [StaffApprovalController::class, 'cancel'])->middleware([$manage, 'throttle:api'])->defaults('surface', 'admin')->name('staff-approvals.cancel');
+    });

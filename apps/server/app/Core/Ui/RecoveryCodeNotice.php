@@ -1,0 +1,128 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Ui;
+
+use App\Models\User;
+use Illuminate\Contracts\View\View;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Http\Response as ViewResponse;
+use Inertia\Inertia;
+use Inertia\ProvidesInertiaProperties;
+use Inertia\RenderContext;
+use Inertia\Support\Header;
+use Symfony\Component\HttpFoundation\Response;
+
+/**
+ * The "set up your authenticator again" notice of a recovery-code sign-in (plan-WP-07 decision 14, B-V4, verifier
+ * round 2 N8). The second step leaves the codes left in the session. They wait there until a page that DRAWS the
+ * banner has been served, and are gone after it: shown once, never spent unseen.
+ *
+ * Two halves:
+ * - the shared prop `notices.recoveryCodeUsed` carries the number only on the pages of PAGES, and only reads it;
+ * - the Inertia middleware hands spendWhenShown() the answer that really goes out, and only a 2xx Inertia page of
+ *   PAGES that carries the number removes it. A redirect, an error page, a JSON answer, a page of another surface, a
+ *   partial reload that does not ask for `notices` (a poll) and a page thrown away for a reload (409, stale assets)
+ *   leave it waiting.
+ */
+final class RecoveryCodeNotice implements ProvidesInertiaProperties
+{
+    /**
+     * The pages that draw the banner: the ones framed by AuthWorkArea (kit/auth/session-timeout-dialog.tsx), which
+     * mounts <RecoveryCodeBanner>. RecoveryCodeNoticeKeptTest reads the JS source and fails when this list and the
+     * pages that mount the banner differ.
+     *
+     * @var list<string>
+     */
+    public const array PAGES = [
+        // The pages framed by the AdminPage frame of WP-09 (kit/layouts/admin-page.tsx), which mounts the banner too.
+        'admin/areas/index',
+        'admin/brand/history',
+        'admin/brand/index',
+        'admin/cms/edit',
+        'admin/cms/index',
+        'admin/history',
+        'admin/home',
+        'admin/roles/index',
+        'admin/roles/show',
+        'admin/rule-data/diff',
+        'admin/rule-data/index',
+        'admin/rule-data/show',
+        'admin/settings/history',
+        'admin/settings/index',
+        'admin/settings/security',
+        'admin/settings/show',
+        'admin/staff/approvals',
+        'admin/staff/index',
+        'admin/staff/show',
+        'console/home',
+        'console/settings/security',
+        'patient/home',
+        'patient/settings/security',
+    ];
+
+    /**
+     * Shares `notices` with the pages of this application. A provider and not a closure, because Inertia tells a
+     * provider which page is being built. Once per response factory: one application can serve many requests (the
+     * tests, a worker-mode server), and Inertia keeps every provider it is given.
+     */
+    public static function share(): void
+    {
+        foreach (Inertia::getShared() as $shared) {
+            if ($shared instanceof self) {
+                return;
+            }
+        }
+
+        Inertia::share(new self);
+    }
+
+    /** @return array{notices: array{recoveryCodeUsed: int|null}} */
+    public function toInertiaProperties(RenderContext $context): array
+    {
+        return ['notices' => ['recoveryCodeUsed' => self::waiting($context)]];
+    }
+
+    /** Removes the notice when $response is a page that showed it. Called with the final answer of the request. */
+    public static function spendWhenShown(Request $request, Response $response): void
+    {
+        if (! $response->isSuccessful() || ! $request->hasSession()) {
+            return;
+        }
+
+        $page = self::pageOf($response);
+        if (in_array(data_get($page, 'component'), self::PAGES, true) && is_int(data_get($page, 'props.notices.recoveryCodeUsed'))) {
+            $request->session()->forget(SharedUiProps::RECOVERY_CODE_USED_SESSION_KEY);
+        }
+    }
+
+    /** The codes left for the page being built: only on a page that draws the banner, for a signed-in user. Reads only. */
+    private static function waiting(RenderContext $context): ?int
+    {
+        $request = $context->request;
+        if (! in_array($context->component, self::PAGES, true) || ! $request->user() instanceof User || ! $request->hasSession()) {
+            return null;
+        }
+        $left = $request->session()->get(SharedUiProps::RECOVERY_CODE_USED_SESSION_KEY);
+
+        return is_int($left) ? $left : null;
+    }
+
+    /**
+     * The Inertia page an answer carries: the JSON of an Inertia visit (marked by the X-Inertia header), or the `page`
+     * the root view of a first visit was given. Null for any other answer.
+     */
+    private static function pageOf(Response $response): mixed
+    {
+        if ($response instanceof JsonResponse) {
+            return $response->headers->has(Header::INERTIA) ? $response->getOriginalContent() : null;
+        }
+        if ($response instanceof ViewResponse && $response->getOriginalContent() instanceof View) {
+            return $response->getOriginalContent()->getData()['page'] ?? null;
+        }
+
+        return null;
+    }
+}

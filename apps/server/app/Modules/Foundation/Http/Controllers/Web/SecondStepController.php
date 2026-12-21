@@ -70,7 +70,8 @@ final class SecondStepController
 
         $result = $this->flow->secondStep($at, $ticket, $request->pin(), $request->code(), $request->recoveryCode(), DeviceInfo::fromRequest($request, $at));
         if ($result->recoveryCodesLeft !== null) {
-            // Shown once by the first signed-in page (SharedUiProps `notices.recoveryCodeUsed`, decision 14).
+            // Waits in the session until a page that draws the banner has been served, then it is gone
+            // (RecoveryCodeNotice, `notices.recoveryCodeUsed`, decision 14).
             $request->session()->put(SharedUiProps::RECOVERY_CODE_USED_SESSION_KEY, $result->recoveryCodesLeft);
         }
 

@@ -13,6 +13,8 @@ use Illuminate\Database\Eloquent\Model;
  *
  * @property string $id
  * @property string $key
+ * @property string $action set, clear or cancel (plan-WP-09 decisions 3 and 5a)
+ * @property string|null $cancels_change_id the change a cancel row cancels
  * @property string $scope_type
  * @property string|null $scope_id
  * @property mixed $old_value

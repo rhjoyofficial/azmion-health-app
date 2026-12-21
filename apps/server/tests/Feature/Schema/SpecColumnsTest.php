@@ -33,7 +33,11 @@ const SPEC_COLUMN_DEPARTURES = [
     ],
     // plan-WP-07 departure B-A2: a code is checked only on a surface of the audience it was sent for.
     'otp_codes' => ['audience' => 'WP-07 B-A2'],
-    'roles' => ['code' => 'D3', 'account_kind' => 'D3'],
+    // plan-WP-09: no health data for a content editor, enforced by the database (decision 30); the system role a custom
+    // role goes back to, for its permission ceiling (decision 55).
+    'roles' => ['code' => 'D3', 'account_kind' => 'D3', 'no_health_data' => 'WP-09 30', 'based_on_role_id' => 'WP-09 55'],
+    // plan-WP-09: publish at a time (decision 41) and the order on the website (decision 42a, handed over by plan-WP-10).
+    'cms_entries' => ['scheduled_version_id' => 'WP-09 41', 'scheduled_for' => 'WP-09 41', 'sort' => 'WP-09 42a'],
     // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.
     'refunds' => ['cause_ref' => 'WP-04 R7'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.

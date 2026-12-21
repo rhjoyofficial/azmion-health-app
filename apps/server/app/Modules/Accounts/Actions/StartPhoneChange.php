@@ -13,6 +13,7 @@ use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\Actions\RequestCode;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\CodeProblem;
+use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\TicketKind;
 use Illuminate\Support\Facades\DB;
 
@@ -29,6 +30,7 @@ final class StartPhoneChange
         private readonly RequestCode $requestCode,
         private readonly IssueTicket $issue,
         private readonly AuditLogger $audit,
+        private readonly SecondStepLock $lock,
     ) {}
 
     /**
@@ -67,16 +69,23 @@ final class StartPhoneChange
         });
     }
 
-    /** "Cancel" on the open move: the pending request is rejected; its ticket dies with the session that held it. */
+    /**
+     * "Cancel" on the open move: the pending request is rejected; its ticket dies with the session that held it.
+     * Rows in the lock order ConfirmPhoneChange owns (the account, then the request), and the request is read under
+     * its lock: a cancel that arrives while the confirm is finishing waits, then finds the move completed and leaves
+     * it alone (before round 3 it could write "rejected" over a move that had just finished).
+     */
     public function cancel(User $user, string $requestId): void
     {
         DB::transaction(function () use ($user, $requestId): void {
-            $request = PhoneChangeRequest::query()->where('id', $requestId)->where('user_id', $user->id)->where('status', 'pending')->first();
+            $this->lock->lockUser($user->id);
+            $request = PhoneChangeRequest::query()->where('id', $requestId)->where('user_id', $user->id)->where('status', 'pending')
+                ->lockForUpdate()->first();
             if ($request === null) {
                 return;
             }
             $request->forceFill(['status' => 'rejected', 'check_note' => 'cancelled by the account owner'])->save();
             $this->audit->audit('phone_change.cancelled', $request, after: ['status' => 'rejected']);
-        });
+        }, 2);
     }
 }

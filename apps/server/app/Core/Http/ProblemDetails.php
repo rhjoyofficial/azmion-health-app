@@ -36,4 +36,24 @@ final class ProblemDetails
 
         return new JsonResponse($body, $status, ['Content-Type' => 'application/problem+json']);
     }
+
+    /**
+     * A refused input: `validation_failed` with the field messages in `errors` (spec/05 1.4). The one shape for a
+     * Form Request (ProblemValidation) and for a rule checked anywhere else (ApiProblems).
+     *
+     * @param  array<array-key, mixed>  $errors  field => messages, as a validator gives them
+     */
+    public static function validationFailed(Request $request, array $errors, int $status = 422): JsonResponse
+    {
+        return self::response($request, $status, 'validation_failed', self::title('validation_failed'), extensions: ['errors' => $errors]);
+    }
+
+    /** The words of a code in the language of the request (lang/json/auth_errors); the code itself when it has none. */
+    public static function title(string $code): string
+    {
+        $key = "auth_errors.{$code}";
+        $text = __($key);
+
+        return is_string($text) && $text !== $key ? $text : $code;
+    }
 }

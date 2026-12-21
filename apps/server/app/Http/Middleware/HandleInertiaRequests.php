@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Core\Ui\RecoveryCodeNotice;
 use App\Core\Ui\SharedUiProps;
+use Closure;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
+use Symfony\Component\HttpFoundation\Response;
 
 class HandleInertiaRequests extends Middleware
 {
@@ -30,8 +33,23 @@ class HandleInertiaRequests extends Middleware
     }
 
     /**
-     * The shared props, as an allow-list (plan-WP-06 decision 33, R2): `errors` from Inertia, the rest
-     * from SharedUiProps. A PHP test pins the exact key set.
+     * `notices` (plan-WP-07 decision 14, B-V4, N8) is shared here as a provider, and spent only here: on the final
+     * answer, after the parent has had its say, so a page it throws away for a reload (409, stale assets) spends
+     * nothing. RecoveryCodeNotice holds the rule.
+     */
+    public function handle(Request $request, Closure $next): Response
+    {
+        RecoveryCodeNotice::share();
+
+        $response = parent::handle($request, $next);
+        RecoveryCodeNotice::spendWhenShown($request, $response);
+
+        return $response;
+    }
+
+    /**
+     * The shared props, as an allow-list (plan-WP-06 decision 33, R2): `errors` from Inertia, `notices` from
+     * RecoveryCodeNotice (see handle), the rest from SharedUiProps. A PHP test pins the exact key set.
      *
      * @see https://inertiajs.com/shared-data
      *

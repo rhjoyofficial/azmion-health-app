@@ -71,6 +71,25 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Trusted hosts (plan-WP-07 B-N2H)
+    |--------------------------------------------------------------------------
+    |
+    | Outside a developer PC and the tests the server answers only for the
+    | host of APP_URL and the hosts listed here (TRUSTED_HOSTS, comma
+    | separated, exact names, for example a second public name or the name a
+    | health probe uses). Any other Host header is refused. See
+    | App\Core\Http\TrustedHosts and bootstrap/app.php. Production values
+    | come with the infra part of WP-25.
+    |
+    */
+
+    'trusted_hosts' => array_values(array_filter(
+        array_map(trim(...), explode(',', (string) env('TRUSTED_HOSTS', ''))),
+        static fn (string $host): bool => $host !== '',
+    )),
+
+    /*
+    |--------------------------------------------------------------------------
     | Application Timezone
     |--------------------------------------------------------------------------
     |

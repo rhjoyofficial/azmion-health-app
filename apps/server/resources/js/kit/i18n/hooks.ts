@@ -7,6 +7,7 @@ import {
     formatDateTime,
     formatMoney,
     formatNumber,
+    formatPercent,
     formatTime,
 } from './format';
 
@@ -45,6 +46,8 @@ export function useFormat() {
                 formatNumber(value, options),
             money: (taka: number | bigint | string) =>
                 formatMoney(taka, options),
+            /** Basis points as a percent, two decimals, in the same digits as money. */
+            percent: (bp: number) => formatPercent(bp, options),
             date: (moment: string | Date) => formatDate(moment, options),
             time: (moment: string | Date) => formatTime(moment, options),
             dateTime: (moment: string | Date) =>

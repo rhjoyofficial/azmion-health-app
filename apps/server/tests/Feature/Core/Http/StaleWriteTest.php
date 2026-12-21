@@ -47,16 +47,18 @@ it('has one code and one set of words, in both languages', function (): void {
 });
 
 it('answers an API save that sent If-Match with 412 stale_write', function (): void {
-    // The API has no language of its own yet: it speaks the language of the app.
-    app()->setLocale('en');
-
-    $this->patchJson('/api/v1/_stale/save', [], ['If-Match' => 'W/"0123"'])
+    // An /api/v1 answer speaks the language of Accept-Language (plan-WP-07 decision 42, SetApiLocale; Bangla without it).
+    $this->patchJson('/api/v1/_stale/save', [], ['If-Match' => 'W/"0123"', 'Accept-Language' => 'en'])
         ->assertStatus(412)
         ->assertHeader('Content-Type', 'application/problem+json')
         ->assertJsonPath('code', 'stale_write')
         ->assertJsonPath('status', 412)
         ->assertJsonPath('title', STALE_WRITE_EN)
         ->assertJsonPath('instance', '/api/v1/_stale/save');
+
+    $this->patchJson('/api/v1/_stale/save', [], ['If-Match' => 'W/"0123"'])
+        ->assertStatus(412)
+        ->assertJsonPath('title', STALE_WRITE_BN);
 });
 
 it('answers a save that sent the version as a field with 409 stale_write', function (): void {

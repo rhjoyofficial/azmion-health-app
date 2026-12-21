@@ -3,14 +3,17 @@
 declare(strict_types=1);
 
 use App\Core\Settings\CrossSettingCheck;
+use App\Core\Settings\InvalidSettingValue;
 use App\Core\Settings\Models\SettingDefinition;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Settings\SettingType;
 use App\Core\Time\Clock;
+use App\Models\User;
 use Database\Seeders\Core\AiVendorSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\FactorsFixtures;
 
 /*
  * The settings catalogue against the spec text itself (plan-WP-05 decisions 17 and 19, review R5, R6, R10, R12).
@@ -20,8 +23,8 @@ use Illuminate\Support\Facades\DB;
  * is the one source of the definitions: SettingDefinitionSeeder reads only that file. It returns a list of rows:
  *
  *   key          the setting key
- *   spec_row     the spec/08 key it comes from ('rate_limits.<limiter>' for the 14 limiters; null only for a row in
- *                CATALOGUE_DEPARTURES)
+ *   spec_row     the spec/08 key it comes from ('rate_limits.<limiter>' for the 14 limiters and the new limiters of
+ *                CATALOGUE_NEW_LIMITERS; null only for a row in CATALOGUE_DEPARTURES)
  *   type         setting_definitions.type
  *   default      the default value (PHP value, stored as JSON)
  *   min, max     setting_definitions.min_value / max_value (null when none)
@@ -42,6 +45,25 @@ const CATALOGUE_DEPARTURES = [
     'auth.ticket_minutes' => 'plan-WP-07 R13 owner decision, by CR: life of a sign-up, number change or gate-step ticket',
     'auth.ticket_max_minutes' => 'plan-WP-07 R13 owner decision, by CR: the cap those renewals reach',
     'retention.auth_events.days' => 'plan-WP-07 R26 owner decision, by CR: retention of auth_events and auth_tickets',
+    'auth.staff_approval_minutes' => 'WP-09 security review 19 Dec (FIX-1): life of a request that waits for a second admin',
+    'auth.admin_grant_cooldown_hours' => 'owner decision B, item 8 (21 Dec): hours a sole admin who locked an admin or removed ADM waits before granting admin power alone',
+];
+
+/** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
+const CATALOGUE_NEW_LIMITERS = [
+    'media' => 'plan-WP-09 decision 28 (plan-WP-10 R5): picture requests per IP, so pictures never spend the public bucket',
+];
+
+/** Rows spec/08's section would make sensitive that every app must read before sign-in (plan-WP-09 decision 52 c). */
+const CATALOGUE_NOT_SENSITIVE = [
+    'app.min_version' => 'published by /meta/app-config to every app before sign-in',
+    'app_lock.background_seconds' => 'published by /meta/app-config to every app before sign-in (keeps its step-up)',
+];
+
+/** Ranges that differ from spec/08 on purpose: [min, max]. */
+const CATALOGUE_RANGE_CHANGES = [
+    // plan-WP-09 decision 52 d (lead decision of 18 Dec 2026): every refusal stays inside the re-encoder's 256 MiB.
+    'uploads.max_original_mb' => [1, 100],
 ];
 
 /** Defaults that differ from spec/08 on purpose (plan-WP-05 decision 17, R5, R6). */
@@ -55,6 +77,9 @@ const CATALOGUE_DEFAULT_CHANGES = [
     'rate_limits.pin_verify' => ['per_account' => [5, 30], 'per_ip' => [60, 60]],
     'rate_limits.second_step' => ['per_account' => [5, 30], 'per_ip' => [60, 60]],
     'rate_limits.two_factor' => ['per_account' => [5, 5], 'per_ip' => [60, 60]],
+    // plan-WP-09 decision 28: a new limiter, so its default is this plan's (about a hundred first-time page views a
+    // minute from one carrier address).
+    'rate_limits.media' => [1200, 1],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */
@@ -115,6 +140,17 @@ const CATALOGUE_STEP_UP_ROLE = [
     // Verifier round 3 (owner decision): the same rule, applied to every row it fits.
     'rx.sign_session_max_hours', 'recordings.patient_replay_days', 'accounts.own_account_age',
     'access.emergency_notify_patient', 'access.emergency_review_days',
+    // plan-WP-09 decision 52 a: the 13 sign-in limits guard the step-up itself (a hijacked session that does not know
+    // the PIN could otherwise loosen the limits that protect it, or stop every staff sign-in; T44).
+    'otp.valid_minutes', 'otp.max_attempts', 'pin.max_attempts', 'pin.lock_minutes', 'pin.daily_lock_attempts',
+    'pin.resets_per_7_days', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
+    'rate_limits.second_step', 'rate_limits.two_factor', 'sessions.mobile_max_days', 'sessions.mobile_idle_days',
+    // WP-09 step 4 (brief-S4 item 7): how long a second admin may approve a phone change or a second step reset of
+    // another admin; a hijacked session could otherwise stretch the window it waits in (security value, class role).
+    'auth.staff_approval_minutes',
+    // Owner decision B, item 8: how long a sole admin who lowered the admin count waits before granting admin power
+    // alone; a hijacked session could otherwise shorten it (security value, class role).
+    'auth.admin_grant_cooldown_hours',
 ];
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
@@ -138,8 +174,6 @@ const CATALOGUE_NOT_MONEY_OR_ROLE = [
     'calls.invite_code.expiry_minutes' => 'life of an unused call invite code; the caregiver\'s place in the call ends with the call',
     'family.max_members' => 'size of a family group',
     'sessions.patient_web_idle_minutes' => 'a patient\'s own sign-in, not another person\'s record',
-    'sessions.mobile_max_days' => 'a user\'s own sign-in per app, not another person\'s record',
-    'sessions.mobile_idle_days' => 'a user\'s own sign-in per app, not another person\'s record',
     'fraud.max_accounts_per_device' => 'a fraud signal threshold; it raises a signal, it gives or takes no money',
 ];
 
@@ -241,7 +275,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 213 definitions with unique keys and every field', function (): void {
+it('holds 216 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -260,8 +294,8 @@ it('holds 213 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(213)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(213)
+    expect($rows)->toHaveCount(216)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(216)
         ->and($problems)->toBe([]);
 });
 
@@ -284,7 +318,8 @@ it('has every spec row exactly once (the limiter row as its 14 keys) and nothing
     }
     foreach ($rows as $key => $row) {
         $known = catalogueSpecFor($key) !== null
-            && (! str_starts_with($key, 'rate_limits.') || isset($spec['rate_limits.<limiter>']['limiters'][substr($key, 12)]));
+            && (! str_starts_with($key, 'rate_limits.') || isset($spec['rate_limits.<limiter>']['limiters'][substr($key, 12)])
+                || array_key_exists(substr($key, 12), CATALOGUE_NEW_LIMITERS));
         if (! $known && ! array_key_exists($key, CATALOGUE_DEPARTURES)) {
             $problems[] = "{$key}: not a spec/08 row and not a named departure";
         }
@@ -335,9 +370,10 @@ function catalogueStepUpClass(string $key): string
     $spec = catalogueSpecFor($key);
 
     return match (true) {
+        // A departure row (no spec row) is role when the list names it (WP-09 step 4: auth.staff_approval_minutes).
+        in_array($key, CATALOGUE_STEP_UP_ROLE, true) => 'role',
         $spec === null => 'none',
         str_starts_with($key, 'brand.') => 'brand',
-        in_array($key, CATALOGUE_STEP_UP_ROLE, true) => 'role',
         $spec['type'] === 'money_taka' || in_array($key, CATALOGUE_STEP_UP_MONEY, true) => 'money',
         $spec['step_up'] => 'spec',
         default => 'none',
@@ -358,7 +394,8 @@ it('marks step-up and sensitive settings as decision 17 and R10 say', function (
             $problems[] = "{$key}: spec/08 marks it step-up or it is money_taka";
         }
         $sensitive = $spec !== null
-            && (in_array($spec['section'], CATALOGUE_SENSITIVE_SECTIONS, true) || catalogueMatches($key, CATALOGUE_SENSITIVE_PATTERNS));
+            && (in_array($spec['section'], CATALOGUE_SENSITIVE_SECTIONS, true) || catalogueMatches($key, CATALOGUE_SENSITIVE_PATTERNS))
+            && ! array_key_exists($key, CATALOGUE_NOT_SENSITIVE);
 
         if ($row['step_up'] !== $stepUp) {
             $problems[] = "{$key}: step_up ".var_export($row['step_up'], true).', want '.var_export($stepUp, true);
@@ -384,9 +421,11 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(213)
+        ->and(count(catalogueRows()))->toBe(216)
+        // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
+        // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 151, 'role' => 14, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 139, 'role' => 29, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -418,7 +457,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(62);
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(77);
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -481,7 +520,7 @@ it('has the spec defaults, ranges and allowed lists, apart from the named defaul
             continue;
         }
         $type = $entry['type'];
-        $want = str_starts_with($key, 'rate_limits.') ? $spec['rate_limits.<limiter>']['limiters'][substr($key, 12)] : $entry['default'];
+        $want = str_starts_with($key, 'rate_limits.') ? ($spec['rate_limits.<limiter>']['limiters'][substr($key, 12)] ?? null) : $entry['default'];
 
         if (array_key_exists($key, CATALOGUE_DEFAULT_CHANGES)) {
             $want = CATALOGUE_DEFAULT_CHANGES[$key];
@@ -503,8 +542,9 @@ it('has the spec defaults, ranges and allowed lists, apart from the named defaul
         if (catalogueNormal($row['default']) !== catalogueNormal($want)) {
             $problems[] = "{$key}: default ".json_encode($row['default'], JSON_UNESCAPED_UNICODE).', spec '.json_encode($want, JSON_UNESCAPED_UNICODE);
         }
-        if (in_array($type, ['int', 'bp', 'money_taka', 'duration'], true) && ($row['min'] !== $entry['min'] || $row['max'] !== $entry['max'])) {
-            $problems[] = "{$key}: range {$row['min']} to {$row['max']}, spec {$entry['min']} to {$entry['max']}";
+        [$min, $max] = CATALOGUE_RANGE_CHANGES[$key] ?? [$entry['min'], $entry['max']];
+        if (in_array($type, ['int', 'bp', 'money_taka', 'duration'], true) && ($row['min'] !== $min || $row['max'] !== $max)) {
+            $problems[] = "{$key}: range {$row['min']} to {$row['max']}, want {$min} to {$max}";
         }
         if ($type === 'enum') {
             $allowed = str_starts_with($key, 'ai.adapter.') ? CATALOGUE_AI_VENDOR_KEYS : $entry['allowed'];
@@ -567,7 +607,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 213 catalogue rows, step-up included', function (): void {
+it('seeds exactly the 216 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -592,6 +632,7 @@ it('seeds exactly the 213 catalogue rows, step-up included', function (): void {
             'takes_effect' => $row['effect'],
             'is_sensitive' => $row['sensitive'],
             'needs_step_up' => $row['step_up'],
+            'step_up_class' => $row['step_up_class'],
             'description_en' => $row['description'],
         ];
         $have = [
@@ -605,6 +646,7 @@ it('seeds exactly the 213 catalogue rows, step-up included', function (): void {
             'takes_effect' => $db->takes_effect,
             'is_sensitive' => $db->is_sensitive,
             'needs_step_up' => $db->needs_step_up ?? null,
+            'step_up_class' => $db->step_up_class ?? null,
             'description_en' => $db->description_en,
         ];
         foreach ($want as $column => $value) {
@@ -614,8 +656,51 @@ it('seeds exactly the 213 catalogue rows, step-up included', function (): void {
         }
     }
 
-    expect($stored)->toHaveCount(213)
+    expect($stored)->toHaveCount(216)
         ->and($problems)->toBe([]);
+});
+
+it('asks a fresh step-up, class role, for auth.staff_approval_minutes (WP-09 step 4, brief-S4 item 7)', function (): void {
+    expect(catalogueRows()['auth.staff_approval_minutes'])->toMatchArray([
+        'spec_row' => null, 'type' => 'int', 'default' => 60, 'min' => 10, 'max' => 1440,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+    ]);
+});
+
+it('says the logo is PNG only, in the catalogue and in the words of both languages (plan-WP-09 decision 25)', function (): void {
+    $texts = ['catalogue' => (string) catalogueRows()['brand.logo_file']['description']];
+    foreach (['en', 'bn'] as $locale) {
+        /** @var array<string, string> $words */
+        $words = json_decode((string) file_get_contents(lang_path("json/settings_catalogue/{$locale}.json")), true, flags: JSON_THROW_ON_ERROR);
+        $texts["{$locale} label"] = $words['settings_catalogue.brand.logo_file.label'];
+        $texts["{$locale} description"] = $words['settings_catalogue.brand.logo_file.description'];
+    }
+
+    expect(array_filter($texts, fn (string $text): bool => stripos($text, 'svg') !== false))->toBe([])
+        ->and($texts['catalogue'])->toContain('PNG only')
+        ->and($texts['en description'])->toContain('PNG only')
+        ->and($texts['bn description'])->toContain('শুধু PNG')
+        ->and($texts['bn description'])->not->toMatch('/[০-৯]/u');
+});
+
+it('keeps the new limiter rate_limits.media as plan-WP-09 decision 28 says', function (): void {
+    expect(catalogueRows()['rate_limits.media'])->toMatchArray([
+        'spec_row' => 'rate_limits.<limiter>', 'type' => 'json', 'default' => [1200, 1], 'min' => 1, 'max' => 10000,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+    ]);
+});
+
+it('takes uploads.max_original_mb up to 100, not 200 (plan-WP-09 decision 52 d)', function (): void {
+    $this->seed(SettingDefinitionSeeder::class);
+    $this->actingAs(User::factory()->create());
+    FactorsFixtures::allowSettings();
+    $settings = app(SettingsService::class);
+
+    expect(fn () => $settings->set('uploads.max_original_mb', 101, SettingScope::global(), 'Too large'))->toThrow(InvalidSettingValue::class);
+    $settings->set('uploads.max_original_mb', 100, SettingScope::global(), 'The largest allowed');
+    expect($settings->int('uploads.max_original_mb'))->toBe(100);
 });
 
 it('passes every registered save check (cross-setting and format) on the full set of defaults', function (): void {
@@ -643,6 +728,7 @@ it('passes every registered save check (cross-setting and format) on the full se
         }
     }
 
-    expect($checks)->toBe(22)
+    // 23: BrandLogoFile joins (AdminServiceProvider, plan-WP-09 decision 25); its default null passes.
+    expect($checks)->toBe(23)
         ->and($problems)->toBe([]);
 });

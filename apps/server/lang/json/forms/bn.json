@@ -69,6 +69,8 @@
     "forms.file.choose_another": "অন্য ফাইল বেছে নিন",
     "forms.file.type_not_allowed": "এই ধরনের ফাইল যোগ করা যায় না। PDF, JPG বা PNG দিন।",
     "forms.file.too_large": "ফাইলটি {max} এর চেয়ে বড়। ছোট ফাইল বেছে নিন।",
+    "forms.file_picker.choose": "ফাইল বেছে নিন",
+    "forms.file_picker.none": "কোনো ফাইল বেছে নেওয়া হয়নি",
     "forms.stepper.step": "ধাপ {current}, মোট {total}",
     "forms.stepper.done": "শেষ",
     "forms.attribute.name": "পুরো নাম",

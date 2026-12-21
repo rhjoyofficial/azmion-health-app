@@ -72,12 +72,21 @@ final class BookingInterventionFactory extends Factory
         ]);
     }
 
-    /** A reschedule to another slot of the same doctor. */
+    /**
+     * A reschedule to another slot of the same doctor. The new slot starts a day after the last slot the doctor
+     * already has: the database refuses overlapping live slots of one doctor, and a random time met the booking's
+     * own slot about once in 300 runs.
+     */
     public function reschedule(): static
     {
         return $this->state(fn (array $attributes) => [
             'action' => 'reschedule',
-            'new_slot_id' => fn (array $attributes) => Slot::factory()->create(['doctor_id' => $attributes['doctor_id']])->id,
+            'new_slot_id' => function (array $attributes): string {
+                $lastEnd = Slot::query()->where('doctor_id', $attributes['doctor_id'])->max('ends_at');
+                $start = CarbonImmutable::parse($lastEnd ?? CarbonImmutable::now())->addDay();
+
+                return Slot::factory()->at($start)->create(['doctor_id' => $attributes['doctor_id']])->id;
+            },
         ]);
     }
 }

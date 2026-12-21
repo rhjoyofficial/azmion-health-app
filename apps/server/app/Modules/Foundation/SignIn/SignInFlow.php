@@ -95,7 +95,29 @@ final class SignInFlow
     /** Step 1: ask for a code; the same answer whatever the phone (RequestCode, decision 7). @throws CodeProblem */
     public function requestCode(Surface $surface, string $phone, string $locale, string $purpose = ''): CodeRequested
     {
-        return $this->requestCode->handle($phone, $purpose === CodePurpose::PinReset->value ? $purpose : self::signInPurpose($surface), $surface, $locale);
+        return $this->requestCode->handle($phone, self::requestPurpose($surface, $purpose), $surface, $locale);
+    }
+
+    /**
+     * The purpose a guest's code request stands for (decision 6, RT-50). No purpose is a sign-in. A sign-in under any of
+     * its names (`sign_in`, `sign_up`, `new_device`, and `staff_sign_in` where the surface takes it) is a sign-in code of
+     * the surface; `pin_reset` only on the patient side (R1). Everything else is refused with 422 before anything is
+     * written: the server-only purposes, an unknown word, and the phone move codes (asked only by the signed-in phone
+     * move, which calls RequestCode with its user).
+     *
+     * @throws CodeProblem purpose_not_allowed
+     */
+    private static function requestPurpose(Surface $surface, string $purpose): string
+    {
+        if ($purpose === '') {
+            return self::signInPurpose($surface);
+        }
+
+        return match (CodePurpose::forRequest($purpose, $surface)) {
+            CodePurpose::SignIn, CodePurpose::StaffSignIn, CodePurpose::NewDevice => self::signInPurpose($surface),
+            CodePurpose::PinReset => $surface->isPatientSide() ? CodePurpose::PinReset->value : throw CodeProblem::purposeNotAllowed(),
+            default => throw CodeProblem::purposeNotAllowed(),
+        };
     }
 
     /**
@@ -152,6 +174,12 @@ final class SignInFlow
         if ($user->status !== 'active') {
             throw new AuthProblem('account_locked', 423);
         }
+        // A sign-in begun with a code to a number the account no longer holds (a phone move finished since) acts on the
+        // account no more, not even as a counted try (verifier round 5, R5-L2). A plain read: a move that commits after
+        // it orders this step before the move, which leaves PINs and counts alone; the finish asks again under the lock.
+        if (! $this->tickets->numberStillHeld($row, $user)) {
+            throw CodeProblem::ticketInvalid();
+        }
 
         $passed = $this->secondStep->handle($user, $pin, $code, $recoveryCode);
         $this->setStage($row, 'gates', true);
@@ -166,6 +194,11 @@ final class SignInFlow
         $row = $this->tickets->find($ticket, TicketKind::SecondStep, $surface);
         $user = User::query()->find((string) $row->getAttribute('user_id'));
         if (self::stage($row) !== 'gates' || ! $user instanceof User) {
+            throw CodeProblem::ticketInvalid();
+        }
+        // As at the PIN step (R5-L2): a gate writes to the account (a PIN, an authenticator, consent), so a sign-in begun
+        // with a code to a number the account no longer holds answers no gate. The finish asks again under the lock.
+        if (! $this->tickets->numberStillHeld($row, $user)) {
             throw CodeProblem::ticketInvalid();
         }
         // An authenticator enrolment started at the enrol gate creates the two-factor row, which closes the gate by the
@@ -255,12 +288,28 @@ final class SignInFlow
         return new SignInResult(SignInStep::Code, $user, $issued->ticket);
     }
 
-    /** Forgot PIN, the new PIN: the ticket is spent in the same transaction as the reset (ResetPin's refusals roll it back). */
+    /**
+     * Forgot PIN, the new PIN: the ticket is spent in the same transaction as the reset (ResetPin's refusals roll it back).
+     * The account is locked first, then its ticket is spent (the order of every path that signs devices out). Under that
+     * lock a ticket won with a code to a number the account no longer holds is refused before anything is written, so it
+     * is not spent (verifier round 5, R5-L2: after a phone move the old number's ticket still reset the PIN).
+     */
     public function resetPin(Surface $surface, string $ticket, string $pin, string $pinAgain): void
     {
         DB::transaction(function () use ($surface, $ticket, $pin, $pinAgain): void {
-            $row = $this->tickets->consume($ticket, TicketKind::PinReset, $surface);
-            $user = User::query()->findOrFail((string) $row->getAttribute('user_id'));
+            $row = $this->tickets->find($ticket, TicketKind::PinReset, $surface);
+            $userId = (string) $row->getAttribute('user_id');
+            $this->lock->lockUser($userId);
+            $user = User::query()->findOrFail($userId);
+            // A lock spends the account's open tickets (LockAccount); one stored in the instant after a lock committed
+            // is not spent by it, so the status is read here, under the lock, too (round 5 follow-up).
+            if ($user->status !== 'active') {
+                throw new AuthProblem('account_locked', 423);
+            }
+            if (! $this->tickets->numberStillHeld($row, $user)) {
+                throw CodeProblem::ticketInvalid();
+            }
+            $this->tickets->consume($ticket, TicketKind::PinReset, $surface, null, $userId);
             $this->resetPin->handle($user, $pin, $pinAgain);
         });
     }
@@ -370,7 +419,8 @@ final class SignInFlow
 
         $issued = $this->issue->handle(TicketKind::SecondStep, $surface, $phoneHash, $user->account_kind, $user->id, state: ['stage' => 'second_step']);
         if ($this->maySkipSecondStep($surface, $user, $device)) {
-            $this->setStage($issued->model, 'gates', false);
+            // Skipped only because this device is known: the finish asks again under the account's lock (nextOrDone).
+            $issued->model->forceFill(['state_enc' => ['stage' => 'gates', 'second_step' => false, 'known_device' => true]])->save();
 
             return $this->nextOrDone($surface, $user, $issued->ticket, $issued->model, $device, $from);
         }
@@ -411,12 +461,29 @@ final class SignInFlow
         $from->to(SignInStep::SignedIn);
         $state = $row->getAttribute('state_enc');
         $secondStepPassed = is_array($state) && ($state['second_step'] ?? false) === true;
+        $viaKnownDevice = is_array($state) && ($state['known_device'] ?? false) === true;
 
-        $result = DB::transaction(function () use ($surface, $user, $ticket, $device, $secondStepPassed): SignInResult {
+        // The finish takes the user row FIRST, then its ticket and its device row: the order of every path that signs
+        // devices out (the phone move, the PIN reset, the staff lock, the freeze link). Before round 4 it took the
+        // device row first and the user row last, and closed a deadlock with them (verifier round 4, R4-L5).
+        // Under that lock the account is read again, because one of those paths may have finished while this sign-in
+        // waited: a locked account is refused; so is a sign-in that began with a number the account no longer holds
+        // (a phone move signs every other device out, and this one must not come in behind it), and one that skipped
+        // the second step for a device that is no longer known. Each is refused before anything is written, so the
+        // ticket is not spent. Run again once when PostgreSQL ends it at REPEATABLE READ (everything is read inside).
+        $result = DB::transaction(function () use ($surface, $user, $ticket, $row, $device, $secondStepPassed, $viaKnownDevice): SignInResult {
+            $this->lock->lockUser($user->id);
+            $now = User::query()->findOrFail($user->id);
+            if ($now->status !== 'active') {
+                throw new AuthProblem('account_locked', 423);
+            }
+            if (! $this->tickets->numberStillHeld($row, $now) || ($viaKnownDevice && $this->devices->knownRow($now, $device) === null)) {
+                throw CodeProblem::ticketInvalid();
+            }
             $this->tickets->consume($ticket, TicketKind::SecondStep, $surface, null, $user->id);
 
             return $this->establish($surface, $user, $device, $secondStepPassed);
-        });
+        }, 2);
 
         return new SignInResult(SignInStep::SignedIn, $user, deviceSessionId: $result->deviceSessionId, trustToken: $result->trustToken,
             apiToken: $result->apiToken, apiTokenExpiresAt: $result->apiTokenExpiresAt, newDevice: $result->newDevice,

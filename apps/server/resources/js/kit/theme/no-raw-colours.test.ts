@@ -119,13 +119,16 @@ function scannedFiles(): string[] {
         ...walk(join(js, 'kit')).filter(
             (path) => isSource(path) && !path.includes(join('kit', 'test')),
         ),
-        ...['pages', 'layouts'].flatMap((dir) =>
-            walk(join(js, dir)).filter(
-                (path) =>
-                    isSource(path) &&
-                    readFileSync(path, 'utf8').includes('@/kit/'),
+        // resources/js/layouts left with the starter shell (plan-WP-09 decision 47); read it again if it comes back.
+        ...['pages', 'layouts']
+            .filter((dir) => existsSync(join(js, dir)))
+            .flatMap((dir) =>
+                walk(join(js, dir)).filter(
+                    (path) =>
+                        isSource(path) &&
+                        readFileSync(path, 'utf8').includes('@/kit/'),
+                ),
             ),
-        ),
     ];
     const seen = new Set<string>();
     const queue = [...roots];
@@ -201,7 +204,7 @@ describe('raw colours', () => {
         expect(files).toContain('pages/error.tsx');
         // Imported by the kit, not inside it.
         expect(files).toContain('components/ui/sheet.tsx');
-        expect(files).toContain('components/user-info.tsx');
+        // components/user-info.tsx left with the starter shell (plan-WP-09 decision 47).
         expect(files.some((file) => file.includes('kit/test/'))).toBe(false);
     });
 
