@@ -35,9 +35,19 @@ function kitNoteOf(User $owner): KitNote
 
 beforeEach(function (): void {
     Gate::policy(KitNote::class, KitNotePolicy::class);
+    // tests/Unit has no database, and the app binds acting for and shares to PersonAccess, which reads persons. The
+    // helper cases therefore start from the Core deny-all answers; PersonAccess has its own tests in Feature/Accounts.
+    app()->instance(ActingForResolver::class, new NobodyActsFor);
+    app()->instance(ConsultAccessResolver::class, new NoConsultAccess);
+    app()->instance(ShareResolver::class, new NoShares);
+    app()->instance(EmergencyAccessResolver::class, new NoEmergencyAccess);
 });
 
 it('binds acting for and shares to the PersonAccess of the request (plan-WP-08 decision 3), and deny-all for the resolvers no module plugs in yet', function (): void {
+    // The app's own bindings, not the deny-all instances of beforeEach. Resolving PersonAccess reads nothing.
+    foreach ([ActingForResolver::class, ConsultAccessResolver::class, ShareResolver::class, EmergencyAccessResolver::class] as $contract) {
+        app()->forgetInstance($contract);
+    }
     // Scoped, never a singleton: both contracts answer through the request's one PersonAccess, and a new request gets
     // a new one, so no answer outlives its request.
     $access = app(PersonAccess::class);
