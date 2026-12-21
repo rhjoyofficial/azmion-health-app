@@ -751,6 +751,7 @@ it('passes every registered save check (cross-setting and format) on the full se
     }
 
     // 23: BrandLogoFile joins (AdminServiceProvider, plan-WP-09 decision 25); its default null passes.
-    expect($checks)->toBe(23)
+    // 24: ExportLinkWithinRetention joins (AccountsServiceProvider, plan-WP-08 decision 47); 24 hours within 7 days.
+    expect($checks)->toBe(24)
         ->and($problems)->toBe([]);
 });
