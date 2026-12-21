@@ -19,8 +19,25 @@ use Illuminate\Support\Facades\DB;
  */
 const SPEC_COLUMN_DEPARTURES = [
     // plan-WP-07: the durable PIN lock (decision 12). The starter-kit sign-in columns (WP-03 D6) are gone.
+    // plan-WP-08: which display choices the person saved (decision 10).
     'users' => [
         'pin_locked_until' => 'WP-07 12', 'pin_reset_required' => 'WP-07 12', 'pin_changed_at' => 'WP-07 12', 'pin_reset_at' => 'WP-07 12',
+        'ui_chosen' => 'WP-08 10',
+    ],
+    // plan-WP-08: the holder member row as the single truth of a group (decision 12).
+    'family_groups' => ['holder_member_id' => 'WP-08 12'],
+    // plan-WP-08: a caregiver link's end date and who ended it (decisions 21, 22).
+    'caregiver_links' => ['valid_until' => 'WP-08 21', 'ended_by' => 'WP-08 22'],
+    // plan-WP-08: where a grant came from and the caregiver link it belongs to (decisions 17, 21).
+    'access_grants' => ['source' => 'WP-08 17', 'caregiver_link_id' => 'WP-08 21'],
+    // plan-WP-08: a request the staff opened for the person, not the person (decision 29).
+    'data_rights_requests' => ['origin' => 'WP-08 29'],
+    // plan-WP-08: the download limit of an export (decision 30).
+    'export_jobs' => ['download_count' => 'WP-08 30'],
+    // plan-WP-08: the support-checked number move with two people (decision 37).
+    'phone_change_requests' => [
+        'new_phone_enc' => 'WP-08 37', 'approved_by' => 'WP-08 37', 'approved_at' => 'WP-08 37', 'name_matched' => 'WP-08 37',
+        'birth_date_matched' => 'WP-08 37', 'objected_at' => 'WP-08 37',
     ],
     // plan-WP-07: TOTP enrolment and replay protection (decision 13), the admin-opened enrolment window (R7).
     'user_two_factor' => [

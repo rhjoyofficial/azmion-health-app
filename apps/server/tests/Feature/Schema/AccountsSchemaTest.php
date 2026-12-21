@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
+use App\Core\Database\RowVersion;
+use App\Core\Http\ETag;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\CaregiverLink;
@@ -17,10 +19,12 @@ use App\Modules\Accounts\Models\PersonCondition;
 use App\Modules\Accounts\Models\PersonIdentity;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Models\PrivacyRule;
+use App\Modules\Calls\Models\Consult;
 use App\Modules\Foundation\Models\EmergencyAccess;
 use App\Modules\Foundation\Models\ExportJob;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 /*
  * M02 Accounts, family and consent (spec/02 section 3, plan-WP-03 step 5), plus the two M01 tables that point at
@@ -529,5 +533,656 @@ describe('consent and emergency gaps (verifier round 1)', function (): void {
 describe('consent text inserted as retired (verifier round 2)', function (): void {
     it('refuses storing a text as retired without publishing it first', function (): void {
         schemaRefuses(fn () => ConsentDocument::factory()->create(['status' => 'retired', 'published_at' => now()]), 'cannot be stored as retired');
+    });
+});
+
+/*
+ * plan-WP-08 step 1: the nine migrations 2026_12_22_003000 to 003080, each guard refused and allowed in raw SQL, the
+ * deferred ones fired with SET CONSTRAINTS ALL IMMEDIATE, every status of a status-keyed partial UNIQUE tried, each
+ * test value breaking exactly one CHECK. Helpers carry the prefix wp08Schema (Pest helpers are global).
+ */
+
+/**
+ * A family group with its live holder row, which the group points at (holder_member_id).
+ *
+ * @return array{group: FamilyGroup, holder: FamilyMember}
+ */
+function wp08SchemaFamily(int $max = 6): array
+{
+    $group = FamilyGroup::factory()->create(['max_members_snapshot' => $max]);
+    $holder = FamilyMember::factory()->holder()->create(['family_group_id' => $group->id]);
+
+    return ['group' => $group->refresh(), 'holder' => $holder];
+}
+
+/** 32 random bytes as hex: a hash or a blind index as a raw insert writes it (decode(?, 'hex')). */
+function wp08SchemaHex(): string
+{
+    return bin2hex(random_bytes(32));
+}
+
+/**
+ * Inserts one account_invitations row by raw SQL (a family_adult invitation unless overridden) and returns its id.
+ * Hashes are given as hex; `scopes` as a PostgreSQL array literal.
+ *
+ * @param  array<string, mixed>  $row
+ */
+function wp08SchemaInvite(array $row): string
+{
+    $row += [
+        'kind' => 'family_adult', 'phone_hash' => wp08SchemaHex(), 'phone_last3' => '123', 'family_group_id' => null,
+        'person_id' => null, 'relationship' => null, 'scopes' => null, 'invite_code_hash' => wp08SchemaHex(),
+        'code_attempts' => 0, 'invited_by' => null, 'status' => 'pending', 'expires_at' => '7 days',
+        'responded_at' => null, 'accepted_user_id' => null,
+    ];
+    $row['invited_by'] ??= User::factory()->create()->id;
+
+    return (string) DB::selectOne(
+        "INSERT INTO account_invitations (kind, phone_hash, phone_last3, family_group_id, person_id, relationship, scopes,
+            invite_code_hash, code_attempts, invited_by, status, expires_at, responded_at, accepted_user_id)
+         VALUES (?, decode(?, 'hex'), ?, ?, ?, ?, ?::text[], decode(?, 'hex'), ?, ?, ?, now() + ?::interval, ?, ?) RETURNING id",
+        [$row['kind'], $row['phone_hash'], $row['phone_last3'], $row['family_group_id'], $row['person_id'], $row['relationship'],
+            $row['scopes'], $row['invite_code_hash'], $row['code_attempts'], $row['invited_by'], $row['status'], $row['expires_at'],
+            $row['responded_at'], $row['accepted_user_id']],
+    )->id;
+}
+
+/**
+ * The quoted values of a CHECK as PostgreSQL prints it (CHECK ((x = ANY (ARRAY['a'::text, ...])))), in order.
+ *
+ * @return list<string>
+ */
+function wp08SchemaCheckValues(string $constraint): array
+{
+    $definition = (string) DB::selectOne('SELECT pg_get_constraintdef(oid) AS def FROM pg_constraint WHERE conname = ?', [$constraint])->def;
+    preg_match_all("/'([a-z_0-9]+)'::text/", $definition, $matches);
+
+    return $matches[1];
+}
+
+/** Runs a WP-08 migration's down() inside the test transaction (DDL is transactional, so the rollback undoes it). */
+function wp08SchemaDown(string $file): void
+{
+    $migration = require database_path("migrations/{$file}.php");
+    $migration->down();
+}
+
+describe('WP-08 account_invitations (decision 14)', function (): void {
+    it('refuses invitation values outside the lists and the per-kind rules, one CHECK each', function (array $row, string $constraint): void {
+        $family = wp08SchemaFamily();
+        $child = FamilyMember::factory()->dependant()->create(['family_group_id' => $family['group']->id]);
+        $user = User::factory()->create()->id;
+        $row = array_map(fn (mixed $value): mixed => match ($value) {
+            ':group' => $family['group']->id, ':person' => $child->person_id, ':user' => $user, ':now' => now(), default => $value,
+        }, $row);
+
+        schemaRefuses(fn () => wp08SchemaInvite($row), $constraint);
+    })->with([
+        'kind' => [['kind' => 'friend', 'family_group_id' => ':group'], 'account_invitations_kind_check'],
+        'status' => [['family_group_id' => ':group', 'status' => 'waiting'], 'account_invitations_status_check'],
+        'phone hash length' => [['family_group_id' => ':group', 'phone_hash' => 'abcd'], 'account_invitations_phone_hash_check'],
+        'last three digits' => [['family_group_id' => ':group', 'phone_last3' => '12a'], 'account_invitations_phone_last3_check'],
+        'code hash length' => [['family_group_id' => ':group', 'invite_code_hash' => 'abcd'], 'account_invitations_invite_code_hash_check'],
+        'code attempts' => [['family_group_id' => ':group', 'code_attempts' => -1], 'account_invitations_code_attempts_check'],
+        'relationship' => [['family_group_id' => ':group', 'relationship' => 'cousin'], 'account_invitations_relationship_check'],
+        'caregiver scope' => [['kind' => 'caregiver', 'person_id' => ':person', 'scopes' => '{everything}'], 'account_invitations_scopes_check'],
+        'family adult without a code' => [['family_group_id' => ':group', 'invite_code_hash' => null], 'account_invitations_family_adult_check'],
+        'family adult naming a person' => [['family_group_id' => ':group', 'person_id' => ':person'], 'account_invitations_family_adult_check'],
+        'caregiver without scopes' => [['kind' => 'caregiver', 'person_id' => ':person'], 'account_invitations_caregiver_check'],
+        'caregiver naming a group' => [['kind' => 'caregiver', 'person_id' => ':person', 'family_group_id' => ':group', 'scopes' => '{bookings}'], 'account_invitations_caregiver_check'],
+        'own account with a code' => [['kind' => 'own_account', 'family_group_id' => ':group', 'person_id' => ':person'], 'account_invitations_own_account_check'],
+        'own account without its dependant' => [['kind' => 'own_account', 'family_group_id' => ':group', 'invite_code_hash' => null], 'account_invitations_own_account_check'],
+        'accepted with no answer time' => [['family_group_id' => ':group', 'status' => 'accepted', 'accepted_user_id' => ':user'], 'account_invitations_responded_check'],
+        'accepted with no accepter' => [['family_group_id' => ':group', 'status' => 'accepted', 'responded_at' => ':now'], 'account_invitations_accepted_user_check'],
+        'an accepter on a pending row' => [['family_group_id' => ':group', 'accepted_user_id' => ':user'], 'account_invitations_accepted_user_check'],
+    ]);
+
+    it('accepts each kind with exactly its columns', function (): void {
+        $family = wp08SchemaFamily();
+        $child = FamilyMember::factory()->dependant()->create(['family_group_id' => $family['group']->id]);
+
+        schemaAccepts(fn () => wp08SchemaInvite(['family_group_id' => $family['group']->id, 'relationship' => 'spouse']));
+        schemaAccepts(fn () => wp08SchemaInvite(['kind' => 'caregiver', 'person_id' => $child->person_id, 'scopes' => '{}']));
+        schemaAccepts(fn () => wp08SchemaInvite(['kind' => 'caregiver', 'person_id' => $child->person_id, 'scopes' => '{bookings,act_for,recordings}']));
+        schemaAccepts(fn () => wp08SchemaInvite(['kind' => 'own_account', 'family_group_id' => $family['group']->id,
+            'person_id' => $child->person_id, 'invite_code_hash' => null]));
+    });
+
+    it('keeps one pending family invitation per phone and group, and every closed status lets a new one in', function (): void {
+        $family = wp08SchemaFamily();
+        $phone = wp08SchemaHex();
+        $open = wp08SchemaInvite(['family_group_id' => $family['group']->id, 'phone_hash' => $phone]);
+
+        schemaRefuses(fn () => wp08SchemaInvite(['family_group_id' => $family['group']->id, 'phone_hash' => $phone]), 'account_invitations_open_unique');
+        schemaAccepts(fn () => wp08SchemaInvite(['family_group_id' => wp08SchemaFamily()['group']->id, 'phone_hash' => $phone]));
+
+        $accepter = User::factory()->create()->id;
+        foreach (['accepted', 'declined', 'cancelled', 'expired', 'void'] as $status) {
+            DB::update('UPDATE account_invitations SET status = ?, responded_at = now(), accepted_user_id = ? WHERE id = ?',
+                [$status, $status === 'accepted' ? $accepter : null, $open]);
+            $open = wp08SchemaInvite(['family_group_id' => $family['group']->id, 'phone_hash' => $phone]);
+        }
+        expect(DB::table('account_invitations')->where('family_group_id', $family['group']->id)->where('status', 'pending')->count())->toBe(1);
+    });
+
+    it('keeps one pending caregiver invitation per phone and person', function (): void {
+        $person = Person::factory()->create();
+        $phone = wp08SchemaHex();
+        wp08SchemaInvite(['kind' => 'caregiver', 'person_id' => $person->id, 'scopes' => '{bookings}', 'phone_hash' => $phone]);
+
+        schemaRefuses(fn () => wp08SchemaInvite(['kind' => 'caregiver', 'person_id' => $person->id, 'scopes' => '{consults}', 'phone_hash' => $phone]), 'account_invitations_open_unique');
+        schemaAccepts(fn () => wp08SchemaInvite(['kind' => 'caregiver', 'person_id' => Person::factory()->create()->id, 'scopes' => '{bookings}', 'phone_hash' => $phone]));
+    });
+
+    it('refuses an own-account invitation for a dependant that has one pending, whatever the phone', function (): void {
+        $family = wp08SchemaFamily();
+        $child = FamilyMember::factory()->dependant()->create(['family_group_id' => $family['group']->id]);
+        $move = ['kind' => 'own_account', 'family_group_id' => $family['group']->id, 'person_id' => $child->person_id, 'invite_code_hash' => null];
+        $first = wp08SchemaInvite($move);
+
+        schemaRefuses(fn () => wp08SchemaInvite($move), 'account_invitations_own_account_unique');
+
+        DB::update("UPDATE account_invitations SET status = 'cancelled' WHERE id = ?", [$first]);
+        schemaAccepts(fn () => wp08SchemaInvite($move));
+    });
+});
+
+describe('WP-08 family guards (decision 12)', function (): void {
+    it('refuses deleting a group that has member rows (the FK is RESTRICT now)', function (): void {
+        $family = wp08SchemaFamily();
+
+        schemaRefuses(fn () => DB::table('family_groups')->where('id', $family['group']->id)->delete(), 'family_members_family_group_id_foreign');
+    });
+
+    it('freezes member roles except the holder and adult swap', function (): void {
+        $family = wp08SchemaFamily();
+        $adult = FamilyMember::factory()->adult()->create(['family_group_id' => $family['group']->id]);
+        $child = FamilyMember::factory()->dependant()->create(['family_group_id' => $family['group']->id]);
+
+        schemaRefuses(fn () => $child->update(['member_role' => 'adult', 'can_manage_dependants' => true]), 'family_members_role_guard');
+        schemaRefuses(fn () => DB::table('family_members')->where('id', $adult->id)->update(['member_role' => 'dependant', 'can_manage_dependants' => false]), 'family_members_role_guard');
+        schemaAccepts(function () use ($family, $adult): void {
+            DB::table('family_members')->where('id', $family['holder']->id)->update(['member_role' => 'adult']);
+            DB::table('family_members')->where('id', $adult->id)->update(['member_role' => 'holder']);
+            DB::table('family_groups')->where('id', $family['group']->id)->update(['holder_member_id' => $adult->id]);
+            DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        });
+    });
+
+    it('never moves a member row to another group or another person', function (): void {
+        $family = wp08SchemaFamily();
+        $adult = FamilyMember::factory()->adult()->create(['family_group_id' => $family['group']->id]);
+        $elsewhere = wp08SchemaFamily()['group'];
+
+        schemaRefuses(fn () => DB::table('family_members')->where('id', $adult->id)->update(['family_group_id' => $elsewhere->id]), 'family_members_no_move');
+        schemaRefuses(fn () => DB::table('family_members')->where('id', $adult->id)->update(['person_id' => Person::factory()->create()->id]), 'family_members_no_move');
+    });
+
+    it('gives a holder or adult a login and a dependant none', function (): void {
+        $family = wp08SchemaFamily();
+
+        schemaRefuses(fn () => FamilyMember::factory()->adult()->create([
+            'family_group_id' => $family['group']->id, 'person_id' => Person::factory()->dependant()->create()->id,
+        ]), 'family_members_login_rule');
+        schemaRefuses(fn () => FamilyMember::factory()->dependant()->create([
+            'family_group_id' => $family['group']->id, 'person_id' => Person::factory()->create()->id,
+        ]), 'family_members_login_rule');
+    });
+
+    it('keeps one live holder per group and one held group per person', function (): void {
+        $family = wp08SchemaFamily();
+        $second = wp08SchemaFamily();
+
+        schemaRefuses(fn () => FamilyMember::factory()->holder()->create(['family_group_id' => $family['group']->id]), 'family_members_one_holder');
+        schemaRefuses(fn () => FamilyMember::factory()->holder()->create([
+            'family_group_id' => FamilyGroup::factory()->create()->id, 'person_id' => $second['holder']->person_id,
+        ]), 'family_members_one_held_group');
+    });
+
+    it('needs a holder member row for every group', function (): void {
+        $user = User::factory()->create()->id;
+
+        schemaRefuses(fn () => DB::insert("INSERT INTO family_groups (name, holder_user_id, max_members_snapshot) VALUES ('No holder', ?, 6)", [$user]), 'holder_member_id');
+    });
+
+    it('derives holder_user_id from the holder row and refuses setting it by hand', function (): void {
+        $family = wp08SchemaFamily();
+        $login = Person::query()->whereKey($family['holder']->person_id)->value('user_id');
+
+        expect(DB::table('family_groups')->where('id', $family['group']->id)->value('holder_user_id'))->toBe($login);
+        schemaRefuses(fn () => DB::table('family_groups')->where('id', $family['group']->id)
+            ->update(['holder_user_id' => User::factory()->create()->id]), 'family_groups_holder_user_guard');
+    });
+
+    it('moves holder_user_id with a hand-over', function (): void {
+        $family = wp08SchemaFamily();
+        $adult = FamilyMember::factory()->adult()->create(['family_group_id' => $family['group']->id]);
+
+        DB::table('family_members')->where('id', $family['holder']->id)->update(['member_role' => 'adult']);
+        DB::table('family_members')->where('id', $adult->id)->update(['member_role' => 'holder']);
+        DB::table('family_groups')->where('id', $family['group']->id)->update(['holder_member_id' => $adult->id]);
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+
+        expect(DB::table('family_groups')->where('id', $family['group']->id)->value('holder_user_id'))
+            ->toBe(Person::query()->whereKey($adult->person_id)->value('user_id'));
+    });
+
+    it('refuses at commit a group that points at a member row that is no longer its holder', function (): void {
+        $family = wp08SchemaFamily();
+        $adult = FamilyMember::factory()->adult()->create(['family_group_id' => $family['group']->id]);
+
+        schemaRefuses(function () use ($family): void {
+            DB::table('family_members')->where('id', $family['holder']->id)->update(['member_role' => 'adult']);
+            DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        }, 'family_groups_holder_check');
+        schemaRefuses(function () use ($family, $adult): void {
+            DB::table('family_groups')->where('id', $family['group']->id)->update(['holder_member_id' => $adult->id]);
+            DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        }, 'family_groups_holder_check');
+    });
+
+    it('refuses at commit a holder pointer into another group', function (): void {
+        $family = wp08SchemaFamily();
+        $other = wp08SchemaFamily();
+
+        schemaRefuses(function () use ($family, $other): void {
+            DB::statement('UPDATE family_groups SET holder_member_id = ? WHERE id = ?', [$other['holder']->id, $family['group']->id]);
+            DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        }, 'family_groups_holder_member_foreign');
+    });
+
+    it('refuses changing the login of a live holder or adult', function (): void {
+        $family = wp08SchemaFamily();
+        $adult = FamilyMember::factory()->adult()->create(['family_group_id' => $family['group']->id]);
+
+        schemaRefuses(fn () => DB::table('persons')->where('id', $family['holder']->person_id)->update(['user_id' => User::factory()->create()->id]), 'persons_family_login_guard');
+        schemaRefuses(fn () => DB::table('persons')->where('id', $adult->person_id)->update(['user_id' => User::factory()->create()->id]), 'persons_family_login_guard');
+    });
+
+    it('lets an active dependant get a login only when the same transaction ends the dependant row', function (): void {
+        $family = wp08SchemaFamily();
+        $child = FamilyMember::factory()->dependant()->create(['family_group_id' => $family['group']->id]);
+        $login = User::factory()->create()->id;
+
+        schemaRefuses(function () use ($child, $login): void {
+            DB::table('persons')->where('id', $child->person_id)->update(['user_id' => $login]);
+            DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        }, 'persons_dependant_login_check');
+        schemaAccepts(function () use ($child, $login): void {
+            DB::table('family_members')->where('id', $child->id)->update(['left_at' => now()]);
+            DB::table('persons')->where('id', $child->person_id)->update(['user_id' => $login]);
+            DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        });
+    });
+});
+
+describe('WP-08 member limit (decision 12)', function (): void {
+    it('refuses a member past max_members_snapshot', function (): void {
+        $family = wp08SchemaFamily(3);
+        FamilyMember::factory()->adult()->create(['family_group_id' => $family['group']->id]);
+        FamilyMember::factory()->dependant()->create(['family_group_id' => $family['group']->id]);
+
+        schemaRefuses(fn () => FamilyMember::factory()->dependant()->create(['family_group_id' => $family['group']->id]), 'family member limit');
+    });
+
+    it('counts live pending family_adult invitations, not expired, own_account or caregiver ones', function (): void {
+        $family = wp08SchemaFamily(3);
+        $child = FamilyMember::factory()->dependant()->create(['family_group_id' => $family['group']->id]);
+        wp08SchemaInvite(['family_group_id' => $family['group']->id, 'expires_at' => '-1 hour']);
+        wp08SchemaInvite(['kind' => 'own_account', 'family_group_id' => $family['group']->id, 'person_id' => $child->person_id, 'invite_code_hash' => null]);
+        wp08SchemaInvite(['kind' => 'caregiver', 'person_id' => $child->person_id, 'scopes' => '{bookings}']);
+        wp08SchemaInvite(['family_group_id' => $family['group']->id]);
+
+        schemaRefuses(fn () => FamilyMember::factory()->adult()->create(['family_group_id' => $family['group']->id]), 'family member limit');
+        schemaRefuses(fn () => wp08SchemaInvite(['family_group_id' => $family['group']->id]), 'family member limit');
+    });
+
+    it('lets an accept in at exactly full: the invitation is marked accepted before the member row', function (): void {
+        $family = wp08SchemaFamily(3);
+        FamilyMember::factory()->dependant()->create(['family_group_id' => $family['group']->id]);
+        $invitation = wp08SchemaInvite(['family_group_id' => $family['group']->id]);
+        $invitee = Person::factory()->create();
+
+        schemaAccepts(function () use ($family, $invitation, $invitee): void {
+            DB::update("UPDATE account_invitations SET status = 'accepted', responded_at = now(), accepted_user_id = ? WHERE id = ?", [$invitee->user_id, $invitation]);
+            FamilyMember::factory()->adult()->create(['family_group_id' => $family['group']->id, 'person_id' => $invitee->id]);
+        });
+    });
+
+    it('never refuses a leave, even in an over-full group, and refuses a restore into a full one', function (): void {
+        $family = wp08SchemaFamily();
+        $adult = FamilyMember::factory()->adult()->create(['family_group_id' => $family['group']->id]);
+        $child = FamilyMember::factory()->dependant()->create(['family_group_id' => $family['group']->id]);
+        DB::table('family_groups')->where('id', $family['group']->id)->update(['max_members_snapshot' => 1]);
+
+        schemaAccepts(fn () => DB::table('family_members')->where('id', $adult->id)->update(['left_at' => now()]));
+        schemaAccepts(fn () => DB::table('family_members')->where('id', $child->id)->update(['left_at' => now()]));
+        schemaRefuses(fn () => DB::table('family_members')->where('id', $child->id)->update(['left_at' => null]), 'family member limit');
+    });
+});
+
+describe('WP-08 the row version of persons (decision 8)', function (): void {
+    it('guards persons with zz_row_version, and no BEFORE UPDATE trigger of persons sorts after it', function (): void {
+        $after = DB::table(DB::raw('pg_trigger'))->whereRaw("tgrelid = 'persons'::regclass AND NOT tgisinternal
+            AND (tgtype & 2) = 2 AND (tgtype & 16) = 16 AND tgname > ?", [RowVersion::TRIGGER])->orderBy('tgname')->pluck('tgname')->all();
+
+        expect(RowVersion::guards('persons'))->toBeTrue()
+            ->and($after)->toBe([]);
+    });
+
+    it('moves the version on a write that never calls touch(), and not on the no-op lock', function (): void {
+        $person = Person::factory()->create();
+        $first = ETag::of('persons', $person->id);
+
+        DB::statement('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$person->id]);
+        expect(ETag::of('persons', $person->id))->toBe($first);
+
+        DB::table('persons')->where('id', $person->id)->update(['display_name' => 'Another Name']);
+        expect(ETag::of('persons', $person->id))->not->toBe($first);
+    });
+
+    it('lets the no-op lock of a person row pass every new guard, a live holder and a dependant included', function (): void {
+        $family = wp08SchemaFamily();
+        $child = FamilyMember::factory()->dependant()->create(['family_group_id' => $family['group']->id]);
+        $before = [ETag::of('persons', $family['holder']->person_id), ETag::of('persons', $child->person_id)];
+
+        schemaAccepts(function () use ($family, $child): void {
+            DB::statement('UPDATE persons SET updated_at = updated_at WHERE id IN (?, ?)', [$family['holder']->person_id, $child->person_id]);
+            DB::statement('UPDATE family_groups SET updated_at = updated_at WHERE id = ?', [$family['group']->id]);
+            DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        });
+        expect([ETag::of('persons', $family['holder']->person_id), ETag::of('persons', $child->person_id)])->toBe($before);
+    });
+});
+
+describe('WP-08 caregiver link window (decisions 21, 22)', function (): void {
+    it('refuses a link outside its window rules, one CHECK each', function (array $row, string $constraint): void {
+        schemaRefuses(fn () => CaregiverLink::factory()->create($row), $constraint);
+    })->with([
+        'active not accepted' => [['status' => 'active', 'invite_code_hash' => null, 'accepted_at' => null], 'caregiver_links_active_accepted_check'],
+        'revoked without the time' => [['status' => 'revoked', 'accepted_at' => '2026-12-01 10:00:00+00'], 'caregiver_links_revoked_check'],
+        'ends before it starts' => [['status' => 'active', 'accepted_at' => '2026-12-01 10:00:00+00', 'valid_until' => '2026-12-01 09:00:00+00'], 'caregiver_links_window_check'],
+    ]);
+
+    it('accepts an active link with an end date after its acceptance and who ended it', function (): void {
+        schemaAccepts(fn () => CaregiverLink::factory()->create(['status' => 'revoked', 'accepted_at' => '2026-12-01 10:00:00+00',
+            'valid_until' => '2026-12-31 10:00:00+00', 'revoked_at' => '2026-12-02 10:00:00+00', 'ended_by' => User::factory()->create()->id]));
+    });
+});
+
+describe('WP-08 access grant sources (decisions 17, 21)', function (): void {
+    it('refuses grants against the source rules, one CHECK each', function (array $row, string $constraint): void {
+        $link = CaregiverLink::factory()->create(['status' => 'active', 'accepted_at' => now()]);
+        $row = array_map(fn (mixed $value): mixed => match ($value) {
+            ':link' => $link->id, ':later' => now()->addDays(7), default => $value
+        }, $row);
+
+        schemaRefuses(fn () => AccessGrant::factory()->create($row), $constraint);
+    })->with([
+        'source' => [['source' => 'gift'], 'access_grants_source_check'],
+        'caregiver grant without its link' => [['source' => 'caregiver_link'], 'access_grants_caregiver_link_check'],
+        'family share naming a link' => [['source' => 'family_share', 'caregiver_link_id' => ':link'], 'access_grants_caregiver_link_check'],
+        'doctor share to a user' => [['source' => 'doctor_share', 'valid_until' => ':later'], 'access_grants_doctor_share_check'],
+        'doctor grantee as a family share' => [['grantee_type' => 'doctor', 'grantee_id' => '019b1000-0000-7000-8000-0000000000bb', 'source' => 'family_share', 'valid_until' => ':later'], 'access_grants_doctor_share_check'],
+    ]);
+
+    it('accepts the recordings scope and a caregiver grant that names its link', function (): void {
+        $link = CaregiverLink::factory()->create(['status' => 'active', 'accepted_at' => now()]);
+
+        schemaAccepts(fn () => AccessGrant::factory()->create(['source' => 'caregiver_link', 'caregiver_link_id' => $link->id, 'scope' => 'recordings']));
+    });
+
+    it('keeps one live row per person, grantee, source, scope and item', function (): void {
+        $link = CaregiverLink::factory()->create(['status' => 'active', 'accepted_at' => now()]);
+        $grant = AccessGrant::factory()->create(['source' => 'family_share', 'scope' => 'bookings']);
+        $same = ['person_id' => $grant->person_id, 'grantee_id' => $grant->grantee_id, 'scope' => 'bookings'];
+
+        schemaRefuses(fn () => AccessGrant::factory()->create($same + ['source' => 'family_share']), 'access_grants_live_scope_unique');
+        schemaAccepts(fn () => AccessGrant::factory()->create($same + ['source' => 'caregiver_link', 'caregiver_link_id' => $link->id]));
+
+        $grant->update(['revoked_at' => now()]);
+        schemaAccepts(fn () => AccessGrant::factory()->create($same + ['source' => 'family_share']));
+    });
+});
+
+describe('WP-08 users.ui_chosen (decision 10)', function (): void {
+    it('starts empty and holds only the four field names', function (): void {
+        $user = User::factory()->create();
+
+        expect(DB::selectOne('SELECT cardinality(ui_chosen) AS n FROM users WHERE id = ?', [$user->id])->n)->toBe(0);
+        schemaRefuses(fn () => DB::statement("UPDATE users SET ui_chosen = '{locale,colour}' WHERE id = ?", [$user->id]), 'users_ui_chosen_check');
+        schemaAccepts(fn () => DB::statement("UPDATE users SET ui_chosen = '{locale,digits,low_data_mode,large_text}' WHERE id = ?", [$user->id]));
+    });
+});
+
+describe('WP-08 consent guards (decisions 25, 27)', function (): void {
+    it('keeps one published version per key and language, and drafts and retired texts beside it', function (): void {
+        ConsentDocument::factory()->create(['key' => 'wp08_key', 'version' => 1, 'signup_tick' => null, 'status' => 'published', 'published_at' => now()]);
+
+        schemaRefuses(fn () => ConsentDocument::factory()->create(['key' => 'wp08_key', 'version' => 2, 'signup_tick' => null,
+            'status' => 'published', 'published_at' => now()]), 'consent_documents_published_key_unique');
+        schemaAccepts(fn () => ConsentDocument::factory()->create(['key' => 'wp08_key', 'version' => 2, 'signup_tick' => null, 'locale' => 'en',
+            'status' => 'published', 'published_at' => now()]));
+        schemaAccepts(fn () => ConsentDocument::factory()->create(['key' => 'wp08_key', 'version' => 3, 'signup_tick' => null, 'status' => 'draft']));
+    });
+
+    it('keeps one published key under each sign-up tick and language', function (): void {
+        ConsentDocument::factory()->create(['key' => 'wp08_tick_one', 'version' => 1, 'signup_tick' => 1, 'status' => 'published', 'published_at' => now()]);
+
+        schemaRefuses(fn () => ConsentDocument::factory()->create(['key' => 'wp08_tick_other', 'version' => 1, 'signup_tick' => 1,
+            'status' => 'published', 'published_at' => now()]), 'consent_documents_published_tick_unique');
+        schemaAccepts(fn () => ConsentDocument::factory()->create(['key' => 'wp08_tick_two', 'version' => 1, 'signup_tick' => 2,
+            'is_required' => false, 'status' => 'published', 'published_at' => now()]));
+    });
+
+    it('refuses a new version that changes the audience, the tick or the required flag, or drops a purpose', function (array $row): void {
+        ConsentDocument::factory()->create(['key' => 'wp08_versioned', 'version' => 1, 'signup_tick' => 1, 'status' => 'published',
+            'published_at' => now(), 'purposes' => ['terms', 'privacy', 'ai_listening']]);
+
+        schemaRefuses(fn () => ConsentDocument::factory()->create($row + ['key' => 'wp08_versioned', 'version' => 2, 'signup_tick' => 1,
+            'purposes' => ['terms', 'privacy', 'ai_listening']]), 'consent_documents_version_guard');
+    })->with([
+        'audience' => [['audience' => 'doctor']],
+        'tick' => [['signup_tick' => 2]],
+        'required flag' => [['is_required' => false]],
+        'ai_listening dropped' => [['purposes' => ['terms', 'privacy']]],
+    ]);
+
+    it('lets a new version gain a purpose, and refuses a draft edit that drops one', function (): void {
+        ConsentDocument::factory()->create(['key' => 'wp08_growing', 'version' => 1, 'signup_tick' => null, 'status' => 'published',
+            'published_at' => now(), 'purposes' => ['terms', 'ai_listening']]);
+        $draft = ConsentDocument::factory()->create(['key' => 'wp08_growing', 'version' => 2, 'signup_tick' => null, 'purposes' => ['terms', 'ai_listening', 'offers']]);
+
+        schemaRefuses(fn () => $draft->update(['purposes' => ['terms']]), 'consent_documents_version_guard');
+    });
+
+    it('accepts the consent contexts family and dependant', function (string $context): void {
+        $document = ConsentDocument::factory()->create(['status' => 'published', 'published_at' => now(), 'key' => 'wp08_ctx_'.$context, 'signup_tick' => null]);
+
+        schemaAccepts(fn () => ConsentRecord::factory()->create(['consent_document_id' => $document->id, 'context' => $context]));
+    })->with(['family', 'dependant']);
+});
+
+describe('WP-08 data rights guards (decisions 29, 30)', function (): void {
+    it('allows only the request life of decision 29', function (string $from, string $to, bool $allowed): void {
+        $request = DataRightsRequest::factory()->create(['type' => 'correction', 'status' => $from]);
+        $write = fn () => DB::table('data_rights_requests')->where('id', $request->id)->update(['status' => $to]);
+
+        $allowed ? schemaAccepts($write) : schemaRefuses($write, 'data_rights_requests_transition_guard');
+    })->with([
+        ['received', 'in_progress', true], ['received', 'cancelled', true], ['received', 'done', false], ['received', 'waiting_patient', false],
+        ['in_progress', 'waiting_patient', true], ['in_progress', 'done', true], ['in_progress', 'refused', true], ['in_progress', 'cancelled', true],
+        ['in_progress', 'received', false], ['waiting_patient', 'in_progress', true], ['waiting_patient', 'cancelled', true],
+        ['waiting_patient', 'done', false], ['done', 'in_progress', false], ['refused', 'cancelled', false], ['cancelled', 'received', false],
+    ]);
+
+    it('sets closed_at on entering a closed status and freezes a closed request, except clearing its details', function (): void {
+        $request = DataRightsRequest::factory()->create(['type' => 'correction', 'status' => 'received', 'details_enc' => 'secret text']);
+        DB::table('data_rights_requests')->where('id', $request->id)->update(['status' => 'cancelled']);
+
+        expect(DB::table('data_rights_requests')->where('id', $request->id)->value('closed_at'))->not->toBeNull();
+        schemaRefuses(fn () => DB::table('data_rights_requests')->where('id', $request->id)->update(['outcome_enc' => 'later']), 'data_rights_requests_transition_guard');
+        schemaRefuses(fn () => DB::table('data_rights_requests')->where('id', $request->id)->update(['details_enc' => 'other text']), 'data_rights_requests_transition_guard');
+        schemaAccepts(fn () => DB::table('data_rights_requests')->where('id', $request->id)->update(['details_enc' => null]));
+    });
+
+    it('refuses an unknown origin and defaults to request', function (): void {
+        $request = DataRightsRequest::factory()->create();
+
+        expect(DB::table('data_rights_requests')->where('id', $request->id)->value('origin'))->toBe('request');
+        schemaRefuses(fn () => DataRightsRequest::factory()->create(['origin' => 'robot']), 'data_rights_requests_origin_check');
+    });
+
+    it('keeps one open export and one open deletion per person, in every open status, and never limits corrections', function (string $type, string $status): void {
+        $person = Person::factory()->create();
+        DataRightsRequest::factory()->create(['person_id' => $person->id, 'type' => $type, 'status' => $status]);
+
+        schemaRefuses(fn () => DataRightsRequest::factory()->create(['person_id' => $person->id, 'type' => $type]), 'data_rights_requests_open_unique');
+        schemaAccepts(fn () => DataRightsRequest::factory()->create(['person_id' => $person->id, 'type' => 'correction']));
+        schemaAccepts(fn () => DataRightsRequest::factory()->create(['person_id' => $person->id, 'type' => 'correction']));
+    })->with(['export', 'deletion'])->with(['received', 'in_progress', 'waiting_patient']);
+
+    it('lets a new request in once the open one is closed', function (string $closed): void {
+        $person = Person::factory()->create();
+        DataRightsRequest::factory()->create(['person_id' => $person->id, 'type' => 'deletion', 'status' => $closed]);
+
+        schemaAccepts(fn () => DataRightsRequest::factory()->create(['person_id' => $person->id, 'type' => 'deletion']));
+    })->with(['done', 'refused', 'cancelled']);
+
+    it('counts export downloads from zero and never below it', function (): void {
+        $job = ExportJob::factory()->create();
+
+        expect(DB::table('export_jobs')->where('id', $job->id)->value('download_count'))->toBe(0);
+        schemaRefuses(fn () => DB::table('export_jobs')->where('id', $job->id)->update(['download_count' => -1]), 'export_jobs_download_count_check');
+    });
+});
+
+describe('WP-08 legal holds (decision 34)', function (): void {
+    it('refuses holds against their rules, one CHECK each', function (string $sql, array $bind, string $constraint): void {
+        $ids = ['person' => Person::factory()->create()->id, 'user' => User::factory()->create()->id, 'consult' => Consult::factory()->create()->id];
+
+        schemaRefuses(fn () => DB::insert($sql, array_map(fn (string $key): string => $ids[$key], $bind)), $constraint);
+    })->with([
+        'both subjects' => ["INSERT INTO legal_holds (person_id, consult_id, reason, placed_by) VALUES (?, ?, 'Court order 2026 number 12345', ?)", ['person', 'consult', 'user'], 'legal_holds_subject_check'],
+        'no subject' => ["INSERT INTO legal_holds (reason, placed_by) VALUES ('Court order 2026 number 12345', ?)", ['user'], 'legal_holds_subject_check'],
+        'short reason' => ["INSERT INTO legal_holds (person_id, reason, placed_by) VALUES (?, 'Too short a reason', ?)", ['person', 'user'], 'legal_holds_reason_check'],
+        'released by nobody' => ["INSERT INTO legal_holds (person_id, reason, placed_by, released_at, release_reason) VALUES (?, 'Court order 2026 number 12345', ?, now(), 'Order lifted')", ['person', 'user'], 'legal_holds_released_by_check'],
+        'released for no reason' => ["INSERT INTO legal_holds (person_id, reason, placed_by, released_at, released_by) VALUES (?, 'Court order 2026 number 12345', ?, now(), ?)", ['person', 'user', 'user'], 'legal_holds_release_reason_check'],
+    ]);
+
+    it('is released once and otherwise never changed or deleted', function (): void {
+        $person = Person::factory()->create()->id;
+        $user = User::factory()->create()->id;
+        $hold = (string) DB::selectOne("INSERT INTO legal_holds (person_id, reason, placed_by) VALUES (?, 'Court order 2026 number 12345', ?) RETURNING id", [$person, $user])->id;
+
+        schemaRefuses(fn () => DB::update("UPDATE legal_holds SET reason = 'A different reason of some length' WHERE id = ?", [$hold]), 'legal_holds_release_once');
+        schemaRefuses(fn () => DB::delete('DELETE FROM legal_holds WHERE id = ?', [$hold]), 'legal_holds_release_once');
+        schemaAccepts(fn () => DB::update("UPDATE legal_holds SET released_at = now(), released_by = ?, release_reason = 'Order lifted' WHERE id = ?", [$user, $hold]));
+        schemaRefuses(fn () => DB::update("UPDATE legal_holds SET release_reason = 'Changed my mind' WHERE id = ?", [$hold]), 'legal_holds_release_once');
+    });
+
+    it('accepts a consult hold, and a hold leaves the person row version as it was', function (): void {
+        $consult = Consult::factory()->create();
+        $before = ETag::of('persons', $consult->person_id);
+
+        schemaAccepts(fn () => DB::insert("INSERT INTO legal_holds (consult_id, reason, placed_by) VALUES (?, 'Court order 2026 number 12345', ?)",
+            [$consult->id, User::factory()->create()->id]));
+        expect(ETag::of('persons', $consult->person_id))->toBe($before);
+    });
+});
+
+describe('WP-08 phone move support (decision 37)', function (): void {
+    it('needs both match results on a support move', function (): void {
+        schemaRefuses(fn () => PhoneChangeRequest::factory()->create(['method' => 'support_check', 'name_matched' => true]), 'phone_change_requests_support_match_check');
+    });
+
+    it('refuses a completed support move without two different people, and one straight from pending', function (): void {
+        $checker = User::factory()->create()->id;
+        $approver = User::factory()->create()->id;
+        $move = fn (string $status, ?string $checkedBy = null): PhoneChangeRequest => PhoneChangeRequest::factory()->create([
+            'method' => 'support_check', 'status' => $status, 'name_matched' => true, 'birth_date_matched' => true, 'checked_by' => $checkedBy,
+        ]);
+
+        $noChecker = $move('verified');
+        schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET status = 'completed', approved_by = ? WHERE id = ?", [$approver, $noChecker->id]), 'phone_change_requests_two_person_check');
+        $twice = $move('verified', $checker);
+        schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET status = 'completed', approved_by = ? WHERE id = ?", [$checker, $twice->id]), 'phone_change_requests_two_person_check');
+        $pending = $move('pending', $checker);
+        schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET status = 'completed', approved_by = ? WHERE id = ?", [$approver, $pending->id]), 'phone_change_requests_support_transition');
+        schemaAccepts(fn () => DB::update("UPDATE phone_change_requests SET status = 'completed', approved_by = ?, approved_at = now() WHERE id = ?", [$approver, $twice->id]));
+    });
+
+    it('keeps one open support move per user and per new number, pending and verified alike', function (string $status): void {
+        $first = PhoneChangeRequest::factory()->create(['method' => 'support_check', 'status' => $status, 'name_matched' => true, 'birth_date_matched' => false]);
+        $row = ['method' => 'support_check', 'name_matched' => false, 'birth_date_matched' => false];
+
+        schemaRefuses(fn () => PhoneChangeRequest::factory()->create($row + ['user_id' => $first->user_id]), 'phone_change_requests_support_user_unique');
+        schemaRefuses(fn () => PhoneChangeRequest::factory()->create($row + ['new_phone_hash' => $first->new_phone_hash]), 'phone_change_requests_support_new_phone_unique');
+
+        DB::update("UPDATE phone_change_requests SET status = 'rejected' WHERE id = ?", [$first->id]);
+        schemaAccepts(fn () => PhoneChangeRequest::factory()->create($row + ['user_id' => $first->user_id, 'new_phone_hash' => $first->new_phone_hash]));
+    })->with(['pending', 'verified']);
+
+    it('keeps evidence of a known kind, one row per file, with or without a request', function (): void {
+        $file = (string) DB::selectOne("INSERT INTO files (bucket, object_key, mime, size_bytes, sha256, encryption)
+            SELECT 'vault', 'identity-evidence/x/' || gen_random_uuid(), 'image/jpeg', 10, decode(repeat('ab', 32), 'hex'), 'bucket'
+            RETURNING id")->id;
+
+        schemaRefuses(fn () => DB::insert("INSERT INTO phone_change_evidence (file_id, kind) VALUES (?, 'selfie')", [$file]), 'phone_change_evidence_kind_check');
+        schemaAccepts(fn () => DB::insert("INSERT INTO phone_change_evidence (file_id, kind) VALUES (?, 'nid_photo')", [$file]));
+        schemaRefuses(fn () => DB::insert("INSERT INTO phone_change_evidence (file_id, kind) VALUES (?, 'birth_certificate')", [$file]), 'phone_change_evidence_file_id_unique');
+    });
+
+    it('ties ticket kinds to a user: phone_move never has one, phone_change always has one', function (): void {
+        $user = User::factory()->create()->id;
+        $ticket = "INSERT INTO auth_tickets (ticket_hash, kind, phone_hash, user_id, account_kind, surface, expires_at)
+            VALUES (decode(?, 'hex'), ?, decode(?, 'hex'), ?, 'patient', 'patient_web', now() + interval '5 minutes')";
+
+        schemaRefuses(fn () => DB::insert($ticket, [wp08SchemaHex(), 'phone_move', wp08SchemaHex(), $user]), 'auth_tickets_user_check');
+        schemaRefuses(fn () => DB::insert($ticket, [wp08SchemaHex(), 'phone_change', wp08SchemaHex(), null]), 'auth_tickets_user_check');
+        schemaAccepts(fn () => DB::insert($ticket, [wp08SchemaHex(), 'phone_move', wp08SchemaHex(), null]));
+        schemaAccepts(fn () => DB::insert($ticket, [wp08SchemaHex(), 'move_objection', wp08SchemaHex(), $user]));
+        schemaAccepts(fn () => DB::insert($ticket, [wp08SchemaHex(), 'freeze', wp08SchemaHex(), $user]));
+    });
+
+    it('keeps the ten code purposes of main and adds phone_move_new', function (string $purpose): void {
+        schemaAccepts(fn () => DB::insert("INSERT INTO otp_codes (phone_hash, purpose, code_hash, expires_at, audience)
+            VALUES (decode(?, 'hex'), ?, 'x', now() + interval '5 minutes', 'patient')", [wp08SchemaHex(), $purpose]));
+    })->with(['sign_up', 'sign_in', 'staff_sign_in', 'new_device', 'pin_reset', 'phone_change_old', 'phone_change_new',
+        'caregiver_invite', 'consent_proof', 'assist_session', 'phone_move_new']);
+});
+
+describe('WP-08 down() restores the main a04e5b0 lists exactly', function (): void {
+    it('rebuilds the auth_tickets and otp_codes CHECKs with the main lists', function (): void {
+        expect(wp08SchemaCheckValues('auth_tickets_kind_check'))->toBe(['sign_up', 'second_step', 'pin_reset', 'phone_change', 'freeze', 'move_objection', 'phone_move'])
+            ->and(wp08SchemaCheckValues('auth_tickets_user_check'))->toBe(['sign_up', 'phone_move']);
+
+        wp08SchemaDown('2026_12_22_003080_add_phone_move_support');
+
+        expect(wp08SchemaCheckValues('auth_tickets_kind_check'))->toBe(['sign_up', 'second_step', 'pin_reset', 'phone_change', 'freeze'])
+            ->and(wp08SchemaCheckValues('auth_tickets_user_check'))->toBe(['sign_up'])
+            ->and(wp08SchemaCheckValues('otp_codes_purpose_check'))->toBe(['sign_up', 'sign_in', 'staff_sign_in', 'new_device',
+                'pin_reset', 'phone_change_old', 'phone_change_new', 'caregiver_invite', 'consent_proof', 'assist_session'])
+            ->and(Schema::hasTable('phone_change_evidence'))->toBeFalse();
+    });
+
+    it('rebuilds the consent context, request status and grant scope CHECKs with the main lists', function (): void {
+        wp08SchemaDown('2026_12_22_003060_add_data_rights_guards');
+        wp08SchemaDown('2026_12_22_003050_add_consent_guards');
+        wp08SchemaDown('2026_12_22_003030_add_access_grant_guards');
+
+        expect(wp08SchemaCheckValues('data_rights_requests_status_check'))->toBe(['received', 'in_progress', 'waiting_patient', 'done', 'refused'])
+            ->and(wp08SchemaCheckValues('consent_records_context_check'))->toBe(['signup', 'reconsent', 'consult', 'pharmacy_send',
+                'referral', 'bionic_link', 'caregiver_link', 'settings', 'doctor_onboarding', 'call_invite'])
+            ->and(wp08SchemaCheckValues('access_grants_scope_check'))->toBe(['profile', 'bookings', 'consults', 'prescriptions',
+                'vault_all', 'vault_item', 'payments', 'act_for', 'consult_on_behalf']);
+    });
+
+    it('takes the family guards and the row version of persons away, and puts CASCADE back', function (): void {
+        wp08SchemaDown('2026_12_22_003010_add_family_guards');
+
+        expect(RowVersion::guards('persons'))->toBeFalse()
+            ->and(Schema::hasColumn('family_groups', 'holder_member_id'))->toBeFalse()
+            ->and(DB::selectOne("SELECT confdeltype FROM pg_constraint WHERE conname = 'family_members_family_group_id_foreign'")->confdeltype)->toBe('c');
     });
 });
