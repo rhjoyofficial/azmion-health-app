@@ -17,7 +17,8 @@ concurrency:
 jobs:
   server:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # About 20 to 25 minutes with 6024 PHP tests (PHP 11 to 15 minutes on the shared runners); room above that.
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: apps/server
