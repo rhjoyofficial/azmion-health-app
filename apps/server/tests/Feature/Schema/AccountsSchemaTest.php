@@ -230,10 +230,10 @@ describe('last-adult rule (G12)', function (): void {
         schemaAccepts(fn () => $holder2->update(['left_at' => now()]));
     });
 
-    it('lets a whole group go at once (members cascade with it)', function (): void {
+    it('never lets a whole group go with its members (plan-WP-08 decision 12: RESTRICT, no cascade)', function (): void {
         [$group] = accountsMakeFamily();
-        schemaAccepts(fn () => DB::table('family_groups')->where('id', $group->id)->delete());
-        expect(DB::table('family_members')->where('family_group_id', $group->id)->exists())->toBeFalse();
+        schemaRefuses(fn () => DB::table('family_groups')->where('id', $group->id)->delete(), 'family_members_family_group_id_foreign');
+        expect(DB::table('family_members')->where('family_group_id', $group->id)->count())->toBe(2);
     });
 });
 
@@ -382,6 +382,8 @@ describe('consent_current view', function (): void {
         $ana = Person::factory()->create();
         $bob = Person::factory()->create();
         $termsV1 = ConsentDocument::factory()->published()->create(['key' => 'terms', 'version' => 1]);
+        // One published version per key and language (plan-WP-08 decision 25): v1 is retired before v2 is published.
+        $termsV1->update(['status' => 'retired']);
         $termsV2 = ConsentDocument::factory()->published()->create(['key' => 'terms', 'version' => 2]);
         $offers = ConsentDocument::factory()->published()->create(['key' => 'offers', 'version' => 1, 'purposes' => ['offers'], 'signup_tick' => 2]);
 
