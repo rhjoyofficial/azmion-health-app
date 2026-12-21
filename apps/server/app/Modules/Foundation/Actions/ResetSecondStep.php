@@ -6,6 +6,7 @@ namespace App\Modules\Foundation\Actions;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
+use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Foundation\Models\StaffApproval;
 use App\Modules\Foundation\Models\UserTwoFactor;
@@ -95,7 +96,8 @@ final class ResetSecondStep
             throw ValidationException::withMessages(['reason' => 'A reason is required.']);
         }
         if (! $this->approvals->isActiveAdmin($actor->id)) {
-            throw new AuthorizationException('Only an admin resets a second step.');
+            // On an approval the actor is the requester, who may have been locked since asking (verifier round 3, R3-L1).
+            throw new AuthorizationException(Words::get('admin_access.forbidden.reset_needs_active_admin'));
         }
         if ($actor->id === $target->id) {
             throw new AuthorizationException('An admin never resets its own second step.');

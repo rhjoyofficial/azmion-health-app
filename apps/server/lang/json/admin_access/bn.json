@@ -52,5 +52,8 @@
     "admin_access.toast.approval_requested": "অনুরোধ পাঠানো হয়েছে। এটি দ্বিতীয় অ্যাডমিনের অপেক্ষায় আছে।",
     "admin_access.toast.approval_approved": "অনুমোদিত। পরিবর্তন করা হয়েছে।",
     "admin_access.toast.approval_refused": "অনুরোধ প্রত্যাখ্যান করা হয়েছে।",
-    "admin_access.toast.approval_cancelled": "অনুরোধ বাতিল করা হয়েছে।"
+    "admin_access.toast.approval_cancelled": "অনুরোধ বাতিল করা হয়েছে।",
+    "admin_access.forbidden.phone_change_needs_active_admin": "স্টাফের ফোন নম্বর শুধু একজন সক্রিয় অ্যাডমিন বদলাতে পারেন। যিনি এটি চেয়েছেন তার অ্যাকাউন্ট লক করা, বা তিনি অ্যাডমিন নন। কিছুই বদলানো হয়নি।",
+    "admin_access.forbidden.reset_needs_active_admin": "দ্বিতীয় ধাপ শুধু একজন সক্রিয় অ্যাডমিন রিসেট করতে পারেন। যিনি এটি চেয়েছেন তার অ্যাকাউন্ট লক করা, বা তিনি অ্যাডমিন নন। কিছুই বদলানো হয়নি।",
+    "admin_access.forbidden.admin_grant_needs_active_admin": "অ্যাডমিন ক্ষমতা শুধু একজন সক্রিয় অ্যাডমিন দিতে পারেন। যে অ্যাডমিন এটি চেয়েছেন তার অ্যাকাউন্ট লক করা, বা তিনি এখন আর অ্যাডমিন নন। কিছুই বদলানো হয়নি।"
 }

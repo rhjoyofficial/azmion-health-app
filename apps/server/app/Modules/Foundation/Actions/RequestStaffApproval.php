@@ -7,6 +7,7 @@ namespace App\Modules\Foundation\Actions;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Phone\BdPhone;
+use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Foundation\Models\StaffApproval;
 use App\Modules\Foundation\Support\AccessGuard;
@@ -58,7 +59,7 @@ final class RequestStaffApproval
         $reason = $this->guard->check($actor, PermissionKeys::SECOND_STEP_RESET, $reason);
         $this->guard->staffTarget($target);
         if (! $this->approvals->isActiveAdmin($actor->id)) {
-            throw new AuthorizationException('Only an admin resets a second step.');
+            throw new AuthorizationException(Words::get('admin_access.forbidden.reset_needs_active_admin'));
         }
         if ($actor->id === $target->id) {
             throw new AuthorizationException('An admin never resets its own second step.');

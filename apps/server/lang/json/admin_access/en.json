@@ -52,5 +52,8 @@
     "admin_access.toast.approval_requested": "Request sent. It waits for a second admin.",
     "admin_access.toast.approval_approved": "Approved. The change is made.",
     "admin_access.toast.approval_refused": "Request refused.",
-    "admin_access.toast.approval_cancelled": "Request cancelled."
+    "admin_access.toast.approval_cancelled": "Request cancelled.",
+    "admin_access.forbidden.phone_change_needs_active_admin": "Only an active admin can change a staff phone number. The person who asked for this is locked or is not an admin. Nothing was changed.",
+    "admin_access.forbidden.reset_needs_active_admin": "Only an active admin can reset a second step. The person who asked for this is locked or is not an admin. Nothing was changed.",
+    "admin_access.forbidden.admin_grant_needs_active_admin": "Only an active admin can give admin power. The admin who asked for this is locked or is no longer an admin. Nothing was changed."
 }

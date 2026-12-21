@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Phone\BdPhone;
+use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Foundation\Models\StaffAccount;
 use App\Modules\Foundation\Models\StaffApproval;
@@ -22,6 +23,7 @@ use App\Modules\Foundation\Support\SecurityNotices;
 use App\Modules\Foundation\Support\StaffApprovals;
 use App\Modules\Foundation\Support\StaffEnrolment;
 use App\Modules\Foundation\Support\StaffTexts;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -36,11 +38,13 @@ use Illuminate\Support\Facades\DB;
  * (DecideStaffApproval), with that admin's consent, which spends the pending row under the locks below; without a
  * consent an admin's number is refused (approver_required, 403).
  *
- * One transaction under the target's row lock (and every admin row first when the target holds ADM now): the last
- * enrolled admin is never left out (last_admin, 409); the new number; every open ticket of the account spent, as a
- * staff lock spends them (PR #17, ConsumeTicket::voidAll); then ResetSecondStep on the same path a reset takes, which
- * signs out every device and opens a new 24 hour enrolment window. Audit `staff.phone_changed` with both numbers
- * masked to their last three digits. After commit: a text to the OLD number and one to the NEW, a notice to every admin.
+ * One transaction under the target's row lock (and every admin row first when the target holds ADM now): the actor is
+ * an active admin (StaffApprovals::isActiveAdmin; on an approval the requester, who may have been locked since asking:
+ * 403 in words of a phone change, nothing written; verifier round 3, R3-L1); the last enrolled admin is never left out
+ * (last_admin, 409); the new number; every open ticket of the account spent, as a staff lock spends them (PR #17,
+ * ConsumeTicket::voidAll); then ResetSecondStep on the same path a reset takes, which signs out every device and opens
+ * a new 24 hour enrolment window. Audit `staff.phone_changed` with both numbers masked to their last three digits.
+ * After commit: a text to the OLD number and one to the NEW, a notice to every admin.
  */
 final class ChangeStaffPhone
 {
@@ -55,7 +59,7 @@ final class ChangeStaffPhone
         private readonly StaffApprovals $approvals,
     ) {}
 
-    /** @throws AccessProblem|AuthProblem */
+    /** @throws AccessProblem|AuthProblem|AuthorizationException */
     public function handle(User $actor, User $target, string $phone, string $reason, ?SecondAdminApproval $approval = null): void
     {
         $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason);
@@ -82,6 +86,12 @@ final class ChangeStaffPhone
                 $account = User::query()->findOrFail($target->id);
                 // Re-checked under the locks: the roles may have changed since the first look.
                 $this->checkApprover($actor, $account, $approval);
+                // The actor is an active admin; on an approval that is the requester, who may have been locked since
+                // asking (verifier round 3, R3-L1). Asked here, before any write, so the refusal names a phone change;
+                // ResetSecondStep below asks the same.
+                if (! $this->approvals->isActiveAdmin($actor->id)) {
+                    throw new AuthorizationException(Words::get('admin_access.forbidden.phone_change_needs_active_admin'));
+                }
                 if ($approval !== null) {
                     // The second admin's consent, spent under the locks: the same request, change and account.
                     $this->approvals->spend($approval, StaffApproval::PHONE_CHANGE, $actor, $account, $hash);

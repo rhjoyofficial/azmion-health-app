@@ -7,6 +7,7 @@ namespace App\Modules\Foundation\Actions;
 use App\Core\Audit\AuditLogger;
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
+use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Foundation\Models\Role;
 use App\Modules\Foundation\Models\StaffAccount;
@@ -22,6 +23,7 @@ use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\SecurityNotices;
 use App\Modules\Foundation\Support\StaffApprovals;
 use App\Modules\Foundation\Support\StaffEnrolment;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -46,11 +48,13 @@ use Illuminate\Support\Facades\DB;
  * nothing changes, and once the locks are let go a pending staff_approvals request (staff_roles_admin_grant) is opened
  * for the whole requested set: the codes, and in the payload hash the roles version just checked. handle() returns that
  * request. Another admin approves it (DecideStaffApproval), which calls handle() again as the requester with that
- * admin's consent: the same checks and locks, then the roles version is checked against the request (a role set changed
- * since then answers approval_stale, 409, and changes nothing) and the request is spent before the grants. A company
- * with one usable admin grants alone, as before, unless that admin lowered the count lately (item 8 of decision B: they
- * locked an admin, or took ADM away, within auth.admin_grant_cooldown_hours; 409 admin_grant_cooling, nothing changes;
- * AdminGrantCooling reads it from the append-only audit trail).
+ * admin's consent: the same checks and locks, then the requester must still be an active admin (StaffApprovals::
+ * isActiveAdmin; a requester locked, or no longer ADM, since asking answers 403 and the request stays pending, as their
+ * phone change or reset does; verifier round 3, R3-L1), then the roles version is checked against the request (a role
+ * set changed since then answers approval_stale, 409, and changes nothing) and the request is spent before the grants.
+ * A company with one usable admin grants alone, as before, unless that admin lowered the count lately (item 8 of
+ * decision B: they locked an admin, or took ADM away, within auth.admin_grant_cooldown_hours; 409 admin_grant_cooling,
+ * nothing changes; AdminGrantCooling reads it from the append-only audit trail).
  */
 final class SetStaffRoles
 {
@@ -72,7 +76,7 @@ final class SetStaffRoles
      * @param  array<array-key, string>  $codes
      * @return StaffApproval|null the pending request when the save waits for a second admin (decision B), else null
      *
-     * @throws AccessProblem|AuthProblem|StaleWrite
+     * @throws AccessProblem|AuthProblem|AuthorizationException|StaleWrite
      */
     public function handle(User $actor, User $target, array $codes, ?string $rolesVersion, string $reason, ?SecondAdminApproval $approval = null): ?StaffApproval
     {
@@ -97,6 +101,12 @@ final class SetStaffRoles
                 $this->admins->lockAll();
             }
             $this->lock->lockUser($target->id);
+            if ($approval !== null && ! $this->approvals->isActiveAdmin($actor->id)) {
+                // On an approval the requester is the actor: a requester locked, or no longer ADM, since asking gets no
+                // grant on their word, as their phone change or reset is refused (verifier round 3, R3-L1). Before any
+                // write, so the request stays pending as it was.
+                throw new AuthorizationException(Words::get('admin_access.forbidden.admin_grant_needs_active_admin'));
+            }
 
             $held = self::heldRoles($target->id);
             $version = ETag::ofSet(self::SET, array_keys($held));
