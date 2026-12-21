@@ -68,7 +68,7 @@ final class RequestStaffApproval
         return $this->approvals->open($actor, $target, StaffApproval::SECOND_STEP_RESET, StaffApprovals::resetPayload($target->id), null, $reason);
     }
 
-    /** Only an admin account's change (it holds ADM, whatever its status) waits for a second admin. */
+    /** Only an admin account's change (it holds or ever held ADM, whatever its status) waits for a second admin. */
     private function needsApproval(User $target): void
     {
         if (! $this->approvals->needsSecondAdmin($target->id)) {

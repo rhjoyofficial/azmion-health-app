@@ -200,9 +200,9 @@ final class StaffController
     }
 
     /**
-     * An admin account's number (it holds ADM, whatever its status) waits for a second admin (a pending request, nothing
-     * changes yet; WP-09 security review 19 Dec, FIX-1; verifier round 1, R1-H1); any other account's number changes
-     * at once.
+     * An admin account's number (it holds or ever held ADM, whatever its status) waits for a second admin (a pending
+     * request, nothing changes yet; WP-09 security review 19 Dec, FIX-1; verifier round 1, R1-H1; owner's decision A);
+     * any other account's number changes at once.
      */
     public function phone(ChangeStaffPhoneRequest $request, User $staffUser, ChangeStaffPhone $change, RequestStaffApproval $ask, StaffApprovals $approvals): RedirectResponse
     {

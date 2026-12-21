@@ -518,7 +518,7 @@ export type StaffShowPageProps = {
     };
     /** The admin's own account: roles, BMDC and phone are not changeable here (403 on the server too). */
     isSelf: boolean;
-    /** The target holds ADM: a reset or a phone change waits for a second admin (decisions 38, 54; FIX-1). */
+    /** The target holds or ever held ADM: a reset or a phone change waits for a second admin (decisions 38, 54; FIX-1; decision A). */
     needsApprover: boolean;
     /** The requests on this account that wait for a second admin (WP-09 security review, FIX-1). */
     approvals: StaffApprovalRow[];

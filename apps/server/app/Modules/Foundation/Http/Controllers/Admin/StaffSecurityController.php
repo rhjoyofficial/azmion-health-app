@@ -37,8 +37,8 @@ final class StaffSecurityController
     }
 
     /**
-     * An admin account's reset (it holds ADM, whatever its status) waits for a second admin (WP-09 security review 19 Dec,
-     * FIX-1; verifier round 1, R1-H1); any other runs at once.
+     * An admin account's reset (it holds or ever held ADM, whatever its status) waits for a second admin (WP-09 security
+     * review 19 Dec, FIX-1; verifier round 1, R1-H1; owner's decision A); any other runs at once.
      */
     public function resetSecondStep(ResetSecondStepRequest $request, User $staffUser, ResetSecondStep $reset, RequestStaffApproval $ask, StaffApprovals $approvals): RedirectResponse
     {

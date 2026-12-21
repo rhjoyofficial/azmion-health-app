@@ -4,7 +4,7 @@
 // change at a time, with the roles set version; ADM and role-managing roles only once the
 // second step is set), the phone number (typed twice, shown in full, a lost-SIM change resets the
 // second step), and the account (lock, unlock, reset the second step, a new sign-in window).
-// When the target holds ADM the reset and the phone change only send a request: another admin
+// When the target holds or ever held ADM the reset and the phone change only send a request: another admin
 // approves it from their own session (the card "Waiting for a second admin", WP-09 security
 // review FIX-1). Every write asks for a reason; the server checks every rule again and refuses
 // one's own account.

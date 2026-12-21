@@ -24,7 +24,8 @@ use Illuminate\Support\Facades\DB;
  *   notice to every other active admin. Nothing on the account changes.
  * - spend(): inside the guarded Action's transaction, under the account lock, the pending row becomes `approved` by the
  *   second admin, only when it is still pending, not expired, for this action, account, requester and exact change,
- *   and the account still holds ADM. The Action then makes the change in the same transaction.
+ *   and the account still needs a second admin (holds or ever held ADM). The Action then makes the change in the same
+ *   transaction.
  * - refuse(), cancel(), expire(): the other ends, each with its audit row. An expired request is never approved.
  *
  * The life of a request is the setting auth.staff_approval_minutes (default 60).
@@ -57,16 +58,26 @@ final class StaffApprovals
 
     /**
      * Does a change to this account wait for a second admin (plan-WP-09 decision 54: "a second ADM approves when the
-     * target holds ADM")? It holds an active (not revoked) ADM grant, WHATEVER the account status: a locked or closed
-     * admin is still an admin, else one admin locks another, changes the number alone and unlocks (verifier round 1,
-     * R1-H1). The one place this question is asked: every target check calls it.
+     * target holds ADM", and the owner's decision A, 21 Dec 2026: also when it EVER held ADM)? The account has an ADM
+     * grant, active or revoked, WHATEVER the account status. A locked or closed admin is still an admin, else one
+     * admin locks another, changes the number alone and unlocks (verifier round 1, R1-H1). A former admin counts too,
+     * else one admin removes ADM (decision 37 needs no second approver for roles), changes the number alone and gives
+     * ADM back once the new holder enrolled (verifier round 1 part G, round 2 P1). The one place this question is
+     * asked: every target check calls it. One query: roles by roles_code_unique, then user_roles by
+     * user_roles_role_id_index (ADM grants are few); revoked rows count, so no partial index of active grants serves it.
      */
     public function needsSecondAdmin(string $targetUserId): bool
     {
-        return $this->holdsAdm($targetUserId);
+        return DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')
+            ->where('roles.code', 'ADM')->where('user_roles.user_id', $targetUserId)->exists();
     }
 
-    private function holdsAdm(string $userId): bool
+    /**
+     * Holds an active ADM grant now (any account status). Not a target check (that is needsSecondAdmin):
+     * ChangeStaffPhone asks it to decide whether every admin row is locked first, which only the last-admin rule
+     * needs, and that rule counts only accounts holding ADM now (decision 36).
+     */
+    public function holdsAdm(string $userId): bool
     {
         return in_array('ADM', $this->roles->activeCodes($userId), true);
     }
@@ -134,7 +145,9 @@ final class StaffApprovals
             throw new AccessProblem('approver_required', 403);
         }
         if (! $this->needsSecondAdmin($target->id)) {
-            // Asked for an admin; the account is no admin any more, so what was approved is not what would run.
+            // A request is only opened for an account that holds or held ADM, and a grant row is never deleted, so this
+            // should not happen; kept as a guard. An account whose ADM was revoked after the request still needs a
+            // second admin (decision A), so its approval stays valid.
             throw new AccessProblem('approval_stale', 409);
         }
 

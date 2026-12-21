@@ -29,14 +29,14 @@ use Illuminate\Support\Facades\DB;
  * A staff member's phone number after a lost SIM (plan-WP-09 decision 54, POST /admin/staff/{user}/phone): ADM
  * (foundation.roles.manage), a fresh step-up, a reason; staff and partner accounts only, never one's own
  * (cannot_change_own_phone, 403). The new number through BdPhone (phone_invalid); refused when it holds an account of
- * that kind (phone_in_use, 409). When the target holds ADM, whatever its account status (StaffApprovals::
- * needsSecondAdmin, verifier round 1 R1-H1), a second active admin (not the actor, not the target) approves for real
- * (WP-09 security review 19 Dec, departure FIX-1): the first admin's request is only a pending
- * staff_approvals row (RequestStaffApproval), and this Action runs when the second admin approves it
+ * that kind (phone_in_use, 409). When the target holds or ever held ADM, whatever its account status (StaffApprovals::
+ * needsSecondAdmin; verifier round 1 R1-H1, owner's decision A), a second active admin (not the actor, not the
+ * target) approves for real (WP-09 security review 19 Dec, departure FIX-1): the first admin's request is only a
+ * pending staff_approvals row (RequestStaffApproval), and this Action runs when the second admin approves it
  * (DecideStaffApproval), with that admin's consent, which spends the pending row under the locks below; without a
  * consent an admin's number is refused (approver_required, 403).
  *
- * One transaction under the target's row lock (and every admin row first when the target holds ADM): the last
+ * One transaction under the target's row lock (and every admin row first when the target holds ADM now): the last
  * enrolled admin is never left out (last_admin, 409); the new number; every open ticket of the account spent, as a
  * staff lock spends them (PR #17, ConsumeTicket::voidAll); then ResetSecondStep on the same path a reset takes, which
  * signs out every device and opens a new 24 hour enrolment window. Audit `staff.phone_changed` with both numbers
@@ -72,8 +72,10 @@ final class ChangeStaffPhone
 
         try {
             DB::transaction(function () use ($actor, $target, $e164, $hash, $reason, $approval): void {
-                // Every admin row first when the target holds ADM, whatever its status (the one lock order).
-                if ($this->approvals->needsSecondAdmin($target->id)) {
+                // Every admin row first when the target holds ADM now, whatever its status (the one lock order). Only the
+                // last-admin rule below needs those locks, and it counts only accounts holding ADM now (decision 36): a
+                // former admin's change still waits for a second admin (needsSecondAdmin) but takes no admin lock.
+                if ($this->approvals->holdsAdm($target->id)) {
                     $this->admins->lockAll();
                 }
                 $this->lock->lockUser($target->id);
@@ -118,8 +120,8 @@ final class ChangeStaffPhone
     }
 
     /**
-     * An admin's number (the account holds ADM, whatever its status) changes only with a second active admin's consent,
-     * as a second step reset does.
+     * An admin's number (the account holds or ever held ADM, whatever its status) changes only with a second active
+     * admin's consent, as a second step reset does.
      */
     private function checkApprover(User $actor, User $target, ?SecondAdminApproval $approval): void
     {

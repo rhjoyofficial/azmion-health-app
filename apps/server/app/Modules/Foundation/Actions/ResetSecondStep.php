@@ -21,8 +21,8 @@ use Illuminate\Validation\ValidationException;
 /**
  * An admin resets a lost second step of a staff, doctor or partner account (plan-WP-07 decision 16, R1, R7, R2):
  * - only an active ADM, never on its own account, always with a reason;
- * - when the target holds ADM (whatever its account status, verifier round 1 R1-H1), a second active ADM (not the
- *   actor, not the target) approves for real (WP-09 security review 19 Dec, departure FIX-1): the request is a
+ * - when the target holds or ever held ADM (whatever its account status; verifier round 1 R1-H1, owner's decision A),
+ *   a second active ADM (not the actor, not the target) approves for real (WP-09 security review 19 Dec, departure FIX-1): the request is a
  *   pending staff_approvals row, and this runs with the second admin's
  *   consent (SecondAdminApproval, made by DecideStaffApproval for the signed-in approver), which spends that row under
  *   the account lock; a phone change hands over the consent it has just spent for the same account;
@@ -103,7 +103,7 @@ final class ResetSecondStep
         if ($target->account_kind === 'patient') {
             throw new AuthorizationException('A patient resets the PIN by phone code.');
         }
-        // The target holds ADM, whatever its account status (verifier round 1, R1-H1): a second active admin approves.
+        // The target holds or ever held ADM, any account status (R1-H1, decision A): a second active admin approves.
         if ($this->approvals->needsSecondAdmin($target->id)) {
             $approver = $approval?->approver;
             if ($approver === null || in_array($approver->id, [$actor->id, $target->id], true) || ! $this->approvals->isActiveAdmin($approver->id)) {
