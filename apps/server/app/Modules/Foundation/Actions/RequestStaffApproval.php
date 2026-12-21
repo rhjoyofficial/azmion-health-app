@@ -57,7 +57,7 @@ final class RequestStaffApproval
     {
         $reason = $this->guard->check($actor, PermissionKeys::SECOND_STEP_RESET, $reason);
         $this->guard->staffTarget($target);
-        if (! $this->approvals->isAdmin($actor->id)) {
+        if (! $this->approvals->isActiveAdmin($actor->id)) {
             throw new AuthorizationException('Only an admin resets a second step.');
         }
         if ($actor->id === $target->id) {
@@ -68,10 +68,10 @@ final class RequestStaffApproval
         return $this->approvals->open($actor, $target, StaffApproval::SECOND_STEP_RESET, StaffApprovals::resetPayload($target->id), null, $reason);
     }
 
-    /** Only an admin account's change waits for a second admin. */
+    /** Only an admin account's change (it holds ADM, whatever its status) waits for a second admin. */
     private function needsApproval(User $target): void
     {
-        if (! $this->approvals->isAdmin($target->id)) {
+        if (! $this->approvals->needsSecondAdmin($target->id)) {
             throw new AccessProblem('approval_not_needed', 409);
         }
     }

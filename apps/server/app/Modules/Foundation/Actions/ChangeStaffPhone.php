@@ -22,7 +22,6 @@ use App\Modules\Foundation\Support\SecurityNotices;
 use App\Modules\Foundation\Support\StaffApprovals;
 use App\Modules\Foundation\Support\StaffEnrolment;
 use App\Modules\Foundation\Support\StaffTexts;
-use App\Modules\Foundation\Support\TwoStepRoles;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 
@@ -30,8 +29,9 @@ use Illuminate\Support\Facades\DB;
  * A staff member's phone number after a lost SIM (plan-WP-09 decision 54, POST /admin/staff/{user}/phone): ADM
  * (foundation.roles.manage), a fresh step-up, a reason; staff and partner accounts only, never one's own
  * (cannot_change_own_phone, 403). The new number through BdPhone (phone_invalid); refused when it holds an account of
- * that kind (phone_in_use, 409). When the target holds ADM, a second active admin (not the actor, not the target)
- * approves for real (WP-09 security review 19 Dec, departure FIX-1): the first admin's request is only a pending
+ * that kind (phone_in_use, 409). When the target holds ADM, whatever its account status (StaffApprovals::
+ * needsSecondAdmin, verifier round 1 R1-H1), a second active admin (not the actor, not the target) approves for real
+ * (WP-09 security review 19 Dec, departure FIX-1): the first admin's request is only a pending
  * staff_approvals row (RequestStaffApproval), and this Action runs when the second admin approves it
  * (DecideStaffApproval), with that admin's consent, which spends the pending row under the locks below; without a
  * consent an admin's number is refused (approver_required, 403).
@@ -46,7 +46,6 @@ final class ChangeStaffPhone
 {
     public function __construct(
         private readonly AccessGuard $guard,
-        private readonly TwoStepRoles $roles,
         private readonly ActiveAdmins $admins,
         private readonly StaffEnrolment $enrolment,
         private readonly SecondStepLock $lock,
@@ -73,8 +72,8 @@ final class ChangeStaffPhone
 
         try {
             DB::transaction(function () use ($actor, $target, $e164, $hash, $reason, $approval): void {
-                $targetIsAdmin = $this->isAdmin($target->id);
-                if ($targetIsAdmin) {
+                // Every admin row first when the target holds ADM, whatever its status (the one lock order).
+                if ($this->approvals->needsSecondAdmin($target->id)) {
                     $this->admins->lockAll();
                 }
                 $this->lock->lockUser($target->id);
@@ -85,7 +84,8 @@ final class ChangeStaffPhone
                     // The second admin's consent, spent under the locks: the same request, change and account.
                     $this->approvals->spend($approval, StaffApproval::PHONE_CHANGE, $actor, $account, $hash);
                 }
-                if ($this->isAdmin($account->id) && $this->enrolment->isEnrolled($account->id) && $this->admins->othersThan($account->id) === 0) {
+                // The last-admin rule (decision 36): only a usable admin (active, ADM, enrolled) can be the last one.
+                if ($this->approvals->isActiveAdmin($account->id) && $this->enrolment->isEnrolled($account->id) && $this->admins->othersThan($account->id) === 0) {
                     throw new AuthProblem('last_admin', 409);
                 }
                 if ($this->phoneInUse($account, $hash)) {
@@ -117,23 +117,20 @@ final class ChangeStaffPhone
         $target->refresh();
     }
 
-    /** An admin's number changes only with a second active admin's consent, as a second step reset does. */
+    /**
+     * An admin's number (the account holds ADM, whatever its status) changes only with a second active admin's consent,
+     * as a second step reset does.
+     */
     private function checkApprover(User $actor, User $target, ?SecondAdminApproval $approval): void
     {
-        if (! $this->isAdmin($target->id)) {
+        if (! $this->approvals->needsSecondAdmin($target->id)) {
             return;
         }
         $approver = $approval?->approver;
         if ($approver === null || $approval->action !== StaffApproval::PHONE_CHANGE
-            || in_array($approver->id, [$actor->id, $target->id], true) || ! $this->isAdmin($approver->id)) {
+            || in_array($approver->id, [$actor->id, $target->id], true) || ! $this->approvals->isActiveAdmin($approver->id)) {
             throw new AccessProblem('approver_required', 403);
         }
-    }
-
-    private function isAdmin(string $userId): bool
-    {
-        return in_array('ADM', $this->roles->activeCodes($userId), true)
-            && DB::table('users')->where('id', $userId)->where('status', 'active')->exists();
     }
 
     private function phoneInUse(User $target, string $hash): bool

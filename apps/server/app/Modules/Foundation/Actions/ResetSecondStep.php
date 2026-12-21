@@ -14,7 +14,6 @@ use App\Modules\Foundation\Support\SecondAdminApproval;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\SecurityNotices;
 use App\Modules\Foundation\Support\StaffApprovals;
-use App\Modules\Foundation\Support\TwoStepRoles;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -22,8 +21,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * An admin resets a lost second step of a staff, doctor or partner account (plan-WP-07 decision 16, R1, R7, R2):
  * - only an active ADM, never on its own account, always with a reason;
- * - when the target holds ADM, a second active ADM (not the actor, not the target) approves for real (WP-09 security
- *   review 19 Dec, departure FIX-1): the request is a pending staff_approvals row, and this runs with the second admin's
+ * - when the target holds ADM (whatever its account status, verifier round 1 R1-H1), a second active ADM (not the
+ *   actor, not the target) approves for real (WP-09 security review 19 Dec, departure FIX-1): the request is a
+ *   pending staff_approvals row, and this runs with the second admin's
  *   consent (SecondAdminApproval, made by DecideStaffApproval for the signed-in approver), which spends that row under
  *   the account lock; a phone change hands over the consent it has just spent for the same account;
  * - the PIN, the authenticator secret and the recovery codes are cleared, the method is back to `pin` with two-step
@@ -39,7 +39,6 @@ final class ResetSecondStep
 
     public function __construct(
         private readonly Clock $clock,
-        private readonly TwoStepRoles $roles,
         private readonly SecondStepLock $lock,
         private readonly DeviceSessionRevoker $revoker,
         private readonly AuditLogger $audit,
@@ -95,7 +94,7 @@ final class ResetSecondStep
         if (trim($reason) === '') {
             throw ValidationException::withMessages(['reason' => 'A reason is required.']);
         }
-        if (! $this->isAdmin($actor->id)) {
+        if (! $this->approvals->isActiveAdmin($actor->id)) {
             throw new AuthorizationException('Only an admin resets a second step.');
         }
         if ($actor->id === $target->id) {
@@ -104,17 +103,12 @@ final class ResetSecondStep
         if ($target->account_kind === 'patient') {
             throw new AuthorizationException('A patient resets the PIN by phone code.');
         }
-        if ($this->isAdmin($target->id)) {
+        // The target holds ADM, whatever its account status (verifier round 1, R1-H1): a second active admin approves.
+        if ($this->approvals->needsSecondAdmin($target->id)) {
             $approver = $approval?->approver;
-            if ($approver === null || in_array($approver->id, [$actor->id, $target->id], true) || ! $this->isAdmin($approver->id)) {
+            if ($approver === null || in_array($approver->id, [$actor->id, $target->id], true) || ! $this->approvals->isActiveAdmin($approver->id)) {
                 throw new AuthorizationException('Resetting an admin needs a second admin to approve.');
             }
         }
-    }
-
-    private function isAdmin(string $userId): bool
-    {
-        return in_array('ADM', $this->roles->activeCodes($userId), true)
-            && DB::table('users')->where('id', $userId)->where('status', 'active')->exists();
     }
 }

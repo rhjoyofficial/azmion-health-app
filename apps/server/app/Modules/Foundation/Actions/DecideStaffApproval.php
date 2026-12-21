@@ -117,7 +117,7 @@ final class DecideStaffApproval
     private function mayDecide(User $approver, StaffApproval $approval): void
     {
         $permission = $approval->action === StaffApproval::PHONE_CHANGE ? PermissionKeys::ROLES_MANAGE : PermissionKeys::SECOND_STEP_RESET;
-        if (! in_array($permission, app(PermissionLookup::class)->permissionsFor($approver), true) || ! $this->approvals->isAdmin($approver->id)) {
+        if (! in_array($permission, app(PermissionLookup::class)->permissionsFor($approver), true) || ! $this->approvals->isActiveAdmin($approver->id)) {
             throw new AuthorizationException("Approving this needs an active admin with {$permission}.");
         }
         if ($approver->id === $approval->requested_by) {

@@ -116,7 +116,7 @@ final class StaffController
         ]);
     }
 
-    public function show(Request $request, User $staffUser): Response
+    public function show(Request $request, User $staffUser, StaffApprovals $approvals): Response
     {
         $viewer = self::actor($request);
         $held = app(PermissionLookup::class)->permissionsFor($viewer);
@@ -151,7 +151,8 @@ final class StaffController
                 'enrolUntil' => $twoFactor?->enrol_until === null ? null : (string) $twoFactor->enrol_until,
             ],
             'isSelf' => $isSelf,
-            'needsApprover' => $isAdmin,
+            // The same question the writes ask (StaffApprovals::needsSecondAdmin), so the page and the Actions agree.
+            'needsApprover' => $approvals->needsSecondAdmin($id),
             // The requests on this account that wait for a second admin (WP-09 security review 19 Dec, FIX-1).
             'approvals' => array_values(StaffApprovalController::rows($viewer,
                 array_values(StaffApprovalController::open()->where('target_user_id', $id)->orderBy('created_at')->get()->all()))),
@@ -199,14 +200,15 @@ final class StaffController
     }
 
     /**
-     * An admin account's number waits for a second admin (a pending request, nothing changes yet; WP-09 security review
-     * 19 Dec, FIX-1); any other account's number changes at once.
+     * An admin account's number (it holds ADM, whatever its status) waits for a second admin (a pending request, nothing
+     * changes yet; WP-09 security review 19 Dec, FIX-1; verifier round 1, R1-H1); any other account's number changes
+     * at once.
      */
     public function phone(ChangeStaffPhoneRequest $request, User $staffUser, ChangeStaffPhone $change, RequestStaffApproval $ask, StaffApprovals $approvals): RedirectResponse
     {
         $phone = (string) $request->validated('phone');
         $reason = (string) $request->validated('reason');
-        if ($approvals->isAdmin($staffUser->id)) {
+        if ($approvals->needsSecondAdmin($staffUser->id)) {
             $ask->phoneChange(self::actor($request), $staffUser, $phone, $reason);
 
             return self::done("/admin/staff/{$staffUser->id}", 'admin_access.toast.approval_requested');

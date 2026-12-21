@@ -44,11 +44,31 @@ final class StaffApprovals
         return hash('sha256', StaffApproval::SECOND_STEP_RESET."\x1f".strtolower($targetUserId), true);
     }
 
-    /** An active account that holds ADM. */
-    public function isAdmin(string $userId): bool
+    /**
+     * May this account act as an admin: request a guarded change, approve one, reset a second step? An ACTIVE account
+     * that holds an active ADM grant (a locked admin never asks and never approves). Also the "usable admin" of the
+     * last-admin rule (ActiveAdmins::othersThan counts active accounts only).
+     */
+    public function isActiveAdmin(string $userId): bool
     {
-        return in_array('ADM', $this->roles->activeCodes($userId), true)
+        return $this->holdsAdm($userId)
             && DB::table('users')->where('id', $userId)->where('status', 'active')->exists();
+    }
+
+    /**
+     * Does a change to this account wait for a second admin (plan-WP-09 decision 54: "a second ADM approves when the
+     * target holds ADM")? It holds an active (not revoked) ADM grant, WHATEVER the account status: a locked or closed
+     * admin is still an admin, else one admin locks another, changes the number alone and unlocks (verifier round 1,
+     * R1-H1). The one place this question is asked: every target check calls it.
+     */
+    public function needsSecondAdmin(string $targetUserId): bool
+    {
+        return $this->holdsAdm($targetUserId);
+    }
+
+    private function holdsAdm(string $userId): bool
+    {
+        return in_array('ADM', $this->roles->activeCodes($userId), true);
     }
 
     /**
@@ -110,10 +130,10 @@ final class StaffApprovals
     public function spend(SecondAdminApproval $consent, string $action, User $requester, User $target, string $payloadHash): void
     {
         $approver = $consent->approver;
-        if ($consent->action !== $action || in_array($approver->id, [$requester->id, $target->id], true) || ! $this->isAdmin($approver->id)) {
+        if ($consent->action !== $action || in_array($approver->id, [$requester->id, $target->id], true) || ! $this->isActiveAdmin($approver->id)) {
             throw new AccessProblem('approver_required', 403);
         }
-        if (! $this->isAdmin($target->id)) {
+        if (! $this->needsSecondAdmin($target->id)) {
             // Asked for an admin; the account is no admin any more, so what was approved is not what would run.
             throw new AccessProblem('approval_stale', 409);
         }

@@ -36,11 +36,14 @@ final class StaffSecurityController
         return StaffController::done("/admin/staff/{$staffUser->id}", 'admin_access.toast.unlocked');
     }
 
-    /** An admin account's reset waits for a second admin (WP-09 security review 19 Dec, FIX-1); any other runs at once. */
+    /**
+     * An admin account's reset (it holds ADM, whatever its status) waits for a second admin (WP-09 security review 19 Dec,
+     * FIX-1; verifier round 1, R1-H1); any other runs at once.
+     */
     public function resetSecondStep(ResetSecondStepRequest $request, User $staffUser, ResetSecondStep $reset, RequestStaffApproval $ask, StaffApprovals $approvals): RedirectResponse
     {
         $reason = (string) $request->validated('reason');
-        if ($approvals->isAdmin($staffUser->id)) {
+        if ($approvals->needsSecondAdmin($staffUser->id)) {
             $ask->secondStepReset(StaffController::actor($request), $staffUser, $reason);
 
             return StaffController::done("/admin/staff/{$staffUser->id}", 'admin_access.toast.approval_requested');
