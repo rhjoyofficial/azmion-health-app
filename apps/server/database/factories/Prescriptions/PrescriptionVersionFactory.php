@@ -4,15 +4,14 @@ declare(strict_types=1);
 
 namespace Database\Factories\Prescriptions;
 
-use App\Core\Ids\SystemActor;
+use App\Core\RuleSets\RuleSetKind;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Models\DeviceSession;
 use App\Modules\Prescriptions\Models\Prescription;
 use App\Modules\Prescriptions\Models\PrescriptionVersion;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use Tests\Support\RuleSetFixtures;
 
 /**
  * Default: version 1 of a new prescription, a draft with a diagnosis, checked against the active medicine rule set
@@ -72,29 +71,13 @@ final class PrescriptionVersionFactory extends Factory
         ];
     }
 
-    /** The active medicine_rules rule set; one is written in sample mode when none is active. */
+    /**
+     * The active medicine_rules rule set; one (with one entry) is made in sample mode when none is active, through the
+     * one test helper, since a rule set is inserted only as a draft and published only with entries (plan-WP-09
+     * decision 17).
+     */
     public static function activeRuleSetId(): string
     {
-        $active = DB::table('rule_sets')->where('kind', 'medicine_rules')->where('status', 'active')->value('id');
-        if (is_string($active)) {
-            return $active;
-        }
-
-        $id = (string) Str::uuid7();
-        $version = (int) DB::table('rule_sets')->where('kind', 'medicine_rules')->max('version_no') + 1;
-        DB::table('rule_sets')->insert([
-            'id' => $id,
-            'kind' => 'medicine_rules',
-            'version_no' => $version,
-            'status' => 'active',
-            'title' => 'Sample medicine rules v'.$version,
-            'change_note' => 'Sample data',
-            'created_by' => SystemActor::ID,
-            'published_by' => SystemActor::ID,
-            'published_at' => CarbonImmutable::now(),
-            'sample_mode' => true,
-        ]);
-
-        return $id;
+        return RuleSetFixtures::currentActiveSet(RuleSetKind::MedicineRules);
     }
 }

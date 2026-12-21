@@ -1,0 +1,180 @@
+// The ONE menu tree of the admin panel (shared base of WP-08 and WP-09; plan-WP-09 decision 46,
+// CR-15: group > item > sub-item). Every item names its words (`admin_nav.*`), its page and the
+// permission key(s) that show it: the sidebar shows an item when `auth.permissions` holds ANY ONE
+// of its keys, and a group when one of its items shows. Hiding is display only; the server
+// authorises every route.
+//
+// How to add a page (each work package adds its own, in its own block, under the right group):
+// 1. the item here: `key` (unique in the tree), `labelKey`, `href` (the literal path of a GET route
+//    on the admin surface), `permissions` (the key its route asks for with `can:`; an item with
+//    more than one key only on a route with `can_any:` of exactly those keys);
+// 2. its words in lang/json/admin_nav/bn.json and en.json;
+// 3. its line in ADMIN_NAV_LEAVES of tests/Feature/Admin/AdminNavTest.php.
+// That test reads this file as text, so the tree below must stay plain data: strings in single
+// quotes, numbers, icon names, lists and objects. No calls, no spreads, no conditions. The list
+// is the last statement of the file (only white space and line comments after it), and its name
+// appears once, in its own line: nothing in this file changes the list after it is written.
+import {
+    ChartColumn,
+    FileText,
+    Gift,
+    House,
+    Settings,
+    ShieldCheck,
+    Stethoscope,
+    Users,
+    Wallet,
+} from 'lucide-react';
+import type { NavNode } from './nav-tree';
+
+export const adminNav: NavNode[] = [
+    {
+        key: 'home',
+        labelKey: 'admin_nav.home',
+        icon: House,
+        href: '/admin',
+        permissions: ['foundation.menus.read_own'],
+    },
+    {
+        key: 'operations',
+        labelKey: 'admin_nav.operations',
+        icon: Users,
+        children: [],
+    },
+    {
+        key: 'clinical',
+        labelKey: 'admin_nav.clinical',
+        icon: Stethoscope,
+        children: [
+            // WP-09 (plan-WP-09 decision 46): the clinical rule data, read by OPS, CE, ML and ADM.
+            {
+                key: 'medicine-rules',
+                labelKey: 'admin_nav.medicine_rules',
+                href: '/admin/rule-data/medicine-rules',
+                permissions: ['admin.clinical_rules.read'],
+            },
+            {
+                key: 'danger-signs',
+                labelKey: 'admin_nav.danger_signs',
+                href: '/admin/rule-data/danger-signs',
+                permissions: ['admin.clinical_rules.read'],
+            },
+            {
+                key: 'critical-values',
+                labelKey: 'admin_nav.critical_values',
+                href: '/admin/rule-data/critical-values',
+                permissions: ['admin.clinical_rules.read'],
+            },
+        ],
+    },
+    {
+        key: 'finance',
+        labelKey: 'admin_nav.finance',
+        icon: Wallet,
+        children: [],
+    },
+    {
+        key: 'services',
+        labelKey: 'admin_nav.services',
+        icon: Gift,
+        children: [],
+    },
+    {
+        key: 'content',
+        labelKey: 'admin_nav.content',
+        icon: FileText,
+        children: [
+            // WP-09: the website pages and the blog (AD-39, AD-40).
+            {
+                key: 'pages',
+                labelKey: 'admin_nav.pages',
+                href: '/admin/cms/pages',
+                permissions: ['admin.web_pages.edit'],
+            },
+            {
+                key: 'blog',
+                labelKey: 'admin_nav.blog',
+                href: '/admin/cms/posts',
+                permissions: ['admin.web_pages.edit'],
+            },
+        ],
+    },
+    {
+        key: 'settings',
+        labelKey: 'admin_nav.settings',
+        icon: Settings,
+        children: [
+            // WP-09: every setting (any one of six keys, the route's can_any), roles, staff and the
+            // changes that wait for a second admin, coverage areas, helplines and hospitals (AD-35
+            // shows Settings), and the brand.
+            {
+                key: 'settings-all',
+                labelKey: 'admin_nav.settings_all',
+                href: '/admin/settings',
+                permissions: [
+                    'settings.edit',
+                    'settings.edit_clinical',
+                    'settings.edit_medical_lead',
+                    'settings.edit_content',
+                    'admin.settings.read_money',
+                    'admin.settings.read_history',
+                ],
+            },
+            {
+                key: 'roles',
+                labelKey: 'admin_nav.roles',
+                href: '/admin/roles',
+                permissions: ['foundation.roles.manage'],
+            },
+            {
+                key: 'staff',
+                labelKey: 'admin_nav.staff',
+                href: '/admin/staff',
+                permissions: ['foundation.users.lock'],
+            },
+            {
+                key: 'staff-approvals',
+                labelKey: 'admin_nav.staff_approvals',
+                href: '/admin/staff-approvals',
+                permissions: ['foundation.roles.manage'],
+            },
+            {
+                key: 'areas',
+                labelKey: 'admin_nav.areas',
+                href: '/admin/areas',
+                permissions: ['admin.areas.manage'],
+            },
+            {
+                key: 'helplines',
+                labelKey: 'admin_nav.helplines',
+                href: '/admin/rule-data/helplines',
+                permissions: ['admin.clinical_rules.read'],
+            },
+            {
+                key: 'hospitals',
+                labelKey: 'admin_nav.hospitals',
+                href: '/admin/rule-data/hospitals',
+                permissions: ['admin.clinical_rules.read'],
+            },
+            {
+                key: 'brand',
+                labelKey: 'admin_nav.brand',
+                href: '/admin/brand',
+                permissions: ['admin.brand.set'],
+            },
+        ],
+    },
+    {
+        key: 'reports',
+        labelKey: 'admin_nav.reports',
+        icon: ChartColumn,
+        children: [],
+    },
+    {
+        key: 'security',
+        labelKey: 'admin_nav.security',
+        icon: ShieldCheck,
+        href: '/admin/settings/security',
+        permissions: ['accounts.security.manage_own'],
+    },
+];

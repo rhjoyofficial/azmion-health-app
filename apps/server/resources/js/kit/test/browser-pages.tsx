@@ -40,9 +40,7 @@ export async function renderKitPage(
 
     setPageProps(
         {
-            name: 'Dorodi',
             auth: { user: null, permissions: [] },
-            sidebarOpen: true,
             sidebar: 'expanded',
             sampleMode: false,
             brand: {

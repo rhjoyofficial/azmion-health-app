@@ -39,7 +39,17 @@ final class RuleSet extends Model implements DeclaresAuditFields
 
     public function auditFields(): array
     {
-        return ['version_no' => AuditField::Clear, 'sample_mode' => AuditField::Clear];
+        // Rule data is reference data, never personal (plan-WP-09 decisions 12 to 21): the entry key names a generic,
+        // a sign code, a value code, a public helpline or a hospital; the file hash and the counts describe an import.
+        return [
+            'version_no' => AuditField::Clear,
+            'sample_mode' => AuditField::Clear,
+            'change_note' => AuditField::Clear,
+            'entry_key' => AuditField::Clear,
+            'entries_replaced' => AuditField::Clear,
+            'entries_written' => AuditField::Clear,
+            'file_sha256' => AuditField::Clear,
+        ];
     }
 
     /** @return array<string, string> */

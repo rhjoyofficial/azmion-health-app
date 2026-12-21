@@ -28,8 +28,8 @@ type Common = {
     title: string;
     /** The menu tree; nodes the user may not open are hidden by `auth.permissions`. */
     nav: readonly NavNode[];
-    /** Forces the active menu item (otherwise found from the URL). */
-    activeKey?: string;
+    /** Forces the active menu item (otherwise found from the URL); `null` marks none. */
+    activeKey?: string | null;
     /** Overrides `auth.permissions` for the menu filter (gallery role views only). */
     permissions?: readonly string[];
     user: LayoutUser;

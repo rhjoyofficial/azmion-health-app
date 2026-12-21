@@ -26,8 +26,11 @@ const evidenceRoot = resolve(
 /** The WP-06 proof folder (the default of `writeEvidence`). */
 export const evidenceDir = join(evidenceRoot, 'wp-06');
 
-/** The work packages whose browser tests write evidence (WP-07: the sign-in screenshot rounds). */
-const EVIDENCE_FOLDERS = ['wp-06', 'wp-07'] as const;
+/**
+ * The work packages whose browser tests write evidence (WP-07: the sign-in screenshot rounds;
+ * WP-09: the admin screenshot rounds).
+ */
+const EVIDENCE_FOLDERS = ['wp-06', 'wp-07', 'wp-09'] as const;
 
 type EvidenceFolder = (typeof EVIDENCE_FOLDERS)[number];
 
@@ -43,7 +46,7 @@ export const scratchEvidenceDir = join(
 
 const recording = process.env.KIT_RECORD_EVIDENCE === '1';
 
-// Upper case for the Figma frame codes of WP-07 (WB-14-1440-bn.png).
+// Upper case for the Figma frame codes of WP-07 and WP-09 (WB-14-1440-bn.png, AD-32-1440-en.png).
 const EVIDENCE_NAME = /^[A-Za-z0-9][A-Za-z0-9-]*\.(png|json)$/;
 const FONT_NAME = /^[a-z0-9-]+\.woff2$/;
 

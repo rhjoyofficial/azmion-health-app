@@ -8,6 +8,7 @@ export * from './text-input';
 export * from './textarea';
 export * from './calendar';
 export * from './date-input';
+export * from './file-picker';
 export * from './file-upload';
 export * from './money-input';
 export * from './otp-input';

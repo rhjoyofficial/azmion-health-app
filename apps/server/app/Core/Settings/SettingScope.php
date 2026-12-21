@@ -56,6 +56,22 @@ final readonly class SettingScope
         return new self(roleId: $roleId);
     }
 
+    /** The scope of one stored level, as settings.scope_type and scope_id name it (null id for global). */
+    public static function at(ScopeType $type, ?string $id): self
+    {
+        if ($type !== ScopeType::Global && $id === null) {
+            throw new InvalidArgumentException("A {$type->value} scope needs its id");
+        }
+
+        return match ($type) {
+            ScopeType::Global => self::global(),
+            ScopeType::Doctor => self::doctor((string) $id),
+            ScopeType::Speciality => self::speciality((string) $id),
+            ScopeType::Area => self::area((string) $id),
+            ScopeType::Role => self::role((string) $id),
+        };
+    }
+
     /** A reading context: every level the caller knows; the most specific stored value wins. */
     public static function lookup(?string $doctor = null, ?string $speciality = null, ?string $area = null, ?string $role = null): self
     {

@@ -21,6 +21,7 @@ final class RateLimitShape implements CrossSettingCheck
     public const array LIMITERS = [
         'otp_send', 'otp_verify', 'pin_verify', 'second_step', 'two_factor', 'api', 'public', 'qr_verify',
         'booking_write', 'upload', 'ai_helper', 'hw_lookup', 'webhooks', 'exports',
+        'media', // plan-WP-09 decision 28: pictures, per IP only
     ];
 
     private const int MAX_MINUTES = 1440;

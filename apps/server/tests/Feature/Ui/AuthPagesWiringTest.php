@@ -27,7 +27,9 @@ use Tests\Support\FlowsFixtures;
  * props (SharedPropsTest pins that set) are left out.
  */
 
-const WIRING_SHARED_PROPS = ['errors', 'name', 'sidebarOpen', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices'];
+// `stepUp` and `problem` are shared since plan-WP-09 step 4 (lead change L-1); a page type that names `problem` itself
+// keeps it as its own prop (Inertia lets the page prop win).
+const WIRING_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem'];
 
 beforeEach(function (): void {
     $this->clock = FlowsFixtures::boot();
@@ -48,7 +50,8 @@ function wiringPage(TestResponse $response, string $component, string $type): ar
     });
 
     expect(is_file(resource_path("js/pages/{$component}.tsx")))->toBeTrue("no page file for {$component}");
-    $own = array_diff_key($props, array_flip(WIRING_SHARED_PROPS));
+    $shared = array_filter(WIRING_SHARED_PROPS, fn (string $key): bool => ! AuthPagesContract::declares($type, $key));
+    $own = array_diff_key($props, array_flip($shared));
     expect(AuthPagesContract::mismatches($type, $own))->toBe([]);
 
     return $own;

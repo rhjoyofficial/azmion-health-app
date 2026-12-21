@@ -4,9 +4,8 @@ declare(strict_types=1);
 
 namespace Database\Factories\Support;
 
-use App\Core\Ids\SystemActor;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
+use App\Core\RuleSets\RuleSetKind;
+use Tests\Support\RuleSetFixtures;
 
 /**
  * Rule set rows for the Support rule-data factories (helplines, hospitals, danger signs). Written straight to
@@ -14,22 +13,9 @@ use Illuminate\Support\Str;
  */
 final class SupportRuleSets
 {
-    /** A draft rule set of $kind (sample mode), the next free version number. */
+    /** A draft rule set of $kind (sample mode), the next free version number (the one test helper). */
     public static function draft(string $kind): string
     {
-        $id = (string) Str::uuid7();
-        $version = (int) DB::table('rule_sets')->where('kind', $kind)->max('version_no') + 1;
-        DB::table('rule_sets')->insert([
-            'id' => $id,
-            'kind' => $kind,
-            'version_no' => $version,
-            'status' => 'draft',
-            'title' => 'Sample '.$kind.' v'.$version,
-            'change_note' => 'Sample data',
-            'created_by' => SystemActor::ID,
-            'sample_mode' => true,
-        ]);
-
-        return $id;
+        return RuleSetFixtures::draft(RuleSetKind::from($kind));
     }
 }

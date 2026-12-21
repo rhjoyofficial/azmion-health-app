@@ -37,8 +37,26 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
      * @var list<string>
      */
     public const array PAGES = [
+        // The pages framed by the AdminPage frame of WP-09 (kit/layouts/admin-page.tsx), which mounts the banner too.
+        'admin/areas/index',
+        'admin/brand/history',
+        'admin/brand/index',
+        'admin/cms/edit',
+        'admin/cms/index',
+        'admin/history',
         'admin/home',
+        'admin/roles/index',
+        'admin/roles/show',
+        'admin/rule-data/diff',
+        'admin/rule-data/index',
+        'admin/rule-data/show',
+        'admin/settings/history',
+        'admin/settings/index',
         'admin/settings/security',
+        'admin/settings/show',
+        'admin/staff/approvals',
+        'admin/staff/index',
+        'admin/staff/show',
         'console/home',
         'console/settings/security',
         'patient/home',

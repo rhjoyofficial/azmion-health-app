@@ -255,6 +255,41 @@ final class FileStore
     }
 
     /**
+     * Sends a public-media file with no signature (plan-WP-09 decision 28): the brand logo, CMS pictures, doctor
+     * photos. Only while $isPublicNow($file) answers exactly true, and only for a live file in public-media; anything
+     * else is a 404, so a file that is not public looks like one that does not exist. Starts no session and sets no
+     * cookie, so it works on a route outside the `web` group. `immutable` only when the caller asks (the logo, whose
+     * file id changes with every save); a picture taken back then leaves every cache within $maxAgeSeconds.
+     *
+     * @param  Closure(StoredFile): mixed  $isPublicNow  the caller's own rule
+     *
+     * @throws NotFoundHttpException 404
+     */
+    public function servePublic(Request $request, StoredFile $file, Closure $isPublicNow, int $maxAgeSeconds, bool $immutable = false): StreamedResponse
+    {
+        if ($maxAgeSeconds < 0) {
+            throw new InvalidArgumentException('servePublic: the cache time is never negative');
+        }
+        if ($file->bucket !== Bucket::PublicMedia || $file->isDeleted() || $isPublicNow($file) !== true) {
+            throw new NotFoundHttpException;
+        }
+
+        $chunks = $this->chunks($file);
+
+        return new StreamedResponse(function () use ($chunks): void {
+            foreach ($chunks as $chunk) {
+                echo $chunk;
+            }
+        }, 200, [
+            'Content-Type' => $file->mime,
+            'Content-Length' => (string) $file->size_bytes,
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'",
+            'Cache-Control' => 'public, max-age='.$maxAgeSeconds.($immutable ? ', immutable' : ''),
+        ]);
+    }
+
+    /**
      * Removes the object and marks the row deleted (the row stays: records point at it). Doing it twice is a no-op.
      * The object is removed inside the transaction, so a storage failure leaves the row live and readable.
      */

@@ -4,14 +4,17 @@ declare(strict_types=1);
 
 namespace Database\Factories\Vault;
 
+use App\Core\RuleSets\RuleSetKind;
 use App\Modules\Vault\Models\CriticalAlert;
-use App\Modules\Vault\Models\CriticalValueRule;
 use App\Modules\Vault\Models\Observation;
 use Illuminate\Database\Eloquent\Factories\Factory;
+use Tests\Support\RuleSetFixtures;
 
 /**
  * Default: a critical potassium value just raised, not yet assigned or acknowledged. No duty shift, doctor, chat or
- * follow-up booking yet (doctor_chat_id points at WP-05 and stays NULL).
+ * follow-up booking yet (doctor_chat_id points at WP-05 and stays NULL). The rule is one of the ACTIVE critical_values
+ * set (made with the potassium entry when there is none): the database raises an alert only from the active list
+ * (plan-WP-09 decision 16).
  *
  * @extends Factory<CriticalAlert>
  */
@@ -24,7 +27,7 @@ final class CriticalAlertFactory extends Factory
     {
         return [
             'observation_id' => Observation::factory()->critical(),
-            'rule_id' => CriticalValueRule::factory(),
+            'rule_id' => fn (): string => RuleSetFixtures::activeEntryId(RuleSetKind::CriticalValues),
             'raised_at' => now(),
             'duty_shift_id' => null,
             'assigned_doctor_id' => null,

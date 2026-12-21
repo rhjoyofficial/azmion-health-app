@@ -308,6 +308,34 @@ final class SourceScan
     }
 
     /**
+     * Reads of one table in string literals, stricter than tableMentions (a permission key such as
+     * `admin.areas.manage` is no read): the bare name (`DB::table('areas')`, `Rule::exists('areas', ...)`), a column
+     * of it (`'areas.id'`), or SQL that names it after FROM, JOIN, INTO or UPDATE.
+     *
+     * @param  list<string>  $files
+     * @return list<string> "path:line 'literal'" for each read found
+     */
+    public static function tableReads(array $files, string $table): array
+    {
+        $name = preg_quote($table, '/');
+        $found = [];
+        foreach ($files as $path) {
+            foreach (self::tokens($path) as $token) {
+                if (! is_array($token) || ! in_array($token[0], [T_CONSTANT_ENCAPSED_STRING, T_ENCAPSED_AND_WHITESPACE], true)) {
+                    continue;
+                }
+                $text = $token[0] === T_CONSTANT_ENCAPSED_STRING ? substr($token[1], 1, -1) : $token[1];
+                if ($text === $table || preg_match("/^{$name}\\.\\w+$/", $text) === 1
+                    || preg_match("/\\b(from|join|into|update)\\s+\"?{$name}\\b/i", $text) === 1) {
+                    $found[] = self::where($path, $token[2])." '{$text}'";
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
      * Parsing by format where PHP fills every field the format leaves out from the current time:
      * `Carbon::createFromFormat('Y-m-d', $s)`, `date_create_from_format($format, $s)`. Allowed only when the
      * format is a literal holding `!` or `|` (which reset the missing fields to zero instead).
@@ -442,6 +470,183 @@ final class SourceScan
         }
 
         return $found;
+    }
+
+    /**
+     * Calls of the "acting for" question that do not say for what (shared base of WP-08 and WP-09, review R2):
+     * `->actingFor($user, $person)` or `->actsFor($user, $person)` with no third argument; a scope written as a
+     * literal that is empty, a wildcard or anything but a plain lower-case word (`''`, `'*'`, `'vault_*'`, null);
+     * a call that spreads its arguments or is taken as a callable (`->actingFor(...)`), because then the scope is
+     * not in the source. A scope given as a variable, a constant or an enum value is accepted here: BasePolicy
+     * refuses a bad one when it runs. Declarations (`function actsFor(`) are not calls.
+     *
+     * @param  list<string>  $files
+     * @return list<string> "path:line ->name() why" for each call found
+     */
+    public static function actingForWithoutScope(array $files): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token) || $token[0] !== T_STRING || ! in_array(strtolower($token[1]), ['actingfor', 'actsfor'], true)
+                    || ! in_array(self::previous($tokens, $i), [T_OBJECT_OPERATOR, T_NULLSAFE_OBJECT_OPERATOR, T_DOUBLE_COLON], true)) {
+                    continue;
+                }
+                $open = self::nextIndex($tokens, $i);
+                if ($open === null || $tokens[$open] !== '(') {
+                    continue;
+                }
+                $why = self::scopeProblem(self::callArguments($tokens, $open));
+                if ($why !== null) {
+                    $found[] = self::where($path, $token[2])." ->{$token[1]}() {$why}";
+                }
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The arguments of the call whose `(` is at $open, split at the top-level commas; whitespace and comments left out.
+     *
+     * @param  list<array{0:int,1:string,2:int}|string>  $tokens
+     * @return list<list<array{0:int,1:string,2:int}|string>>
+     */
+    private static function callArguments(array $tokens, int $open): array
+    {
+        $arguments = [];
+        $current = [];
+        $depth = 0;
+        for ($j = $open + 1, $n = count($tokens); $j < $n; $j++) {
+            $token = $tokens[$j];
+            if (is_array($token)) {
+                if (in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
+                    continue;
+                }
+                if (in_array($token[0], [T_CURLY_OPEN, T_DOLLAR_OPEN_CURLY_BRACES], true)) {
+                    $depth++;
+                }
+            } elseif (in_array($token, ['(', '[', '{'], true)) {
+                $depth++;
+            } elseif (in_array($token, [')', ']', '}'], true)) {
+                if ($depth === 0) {
+                    break;
+                }
+                $depth--;
+            } elseif ($token === ',' && $depth === 0) {
+                $arguments[] = $current;
+                $current = [];
+
+                continue;
+            }
+            $current[] = $token;
+        }
+        if ($current !== []) {
+            $arguments[] = $current;
+        }
+
+        return $arguments;
+    }
+
+    /**
+     * Why the scope of an "acting for" call is not usable, or null when it is (see actingForWithoutScope()).
+     *
+     * @param  list<list<array{0:int,1:string,2:int}|string>>  $arguments
+     */
+    private static function scopeProblem(array $arguments): ?string
+    {
+        $positional = [];
+        $named = [];
+        foreach ($arguments as $argument) {
+            $first = $argument[0];
+            if (is_array($first) && $first[0] === T_ELLIPSIS) {
+                return count($argument) === 1 ? 'is taken as a callable, so its scope is not in the source' : 'spreads its arguments, so its scope is not in the source';
+            }
+            if (is_array($first) && $first[0] === T_STRING && ($argument[1] ?? null) === ':') {
+                $named[strtolower($first[1])] = array_slice($argument, 2);
+
+                continue;
+            }
+            $positional[] = $argument;
+        }
+
+        $scope = $named['scope'] ?? $positional[2] ?? null;
+        if ($scope === null || $scope === []) {
+            return 'has no scope argument';
+        }
+        $only = count($scope) === 1 ? $scope[0] : null;
+        if (is_array($only) && $only[0] === T_STRING && in_array(strtolower($only[1]), ['null', 'true', 'false'], true)) {
+            return "has no scope ({$only[1]})";
+        }
+        if (is_array($only) && $only[0] === T_CONSTANT_ENCAPSED_STRING && preg_match('/^[a-z][a-z0-9_]*$/', substr($only[1], 1, -1)) !== 1) {
+            return "has an empty or wildcard scope ({$only[1]})";
+        }
+
+        return null;
+    }
+
+    /**
+     * Every use of a row's version (shared base, independent verification finding C-1): `ETag::check(`,
+     * `ETag::touch(` and `ETag::of(`, each with the table it names. The table must stand in the source as a plain
+     * string literal (first, or as `table:`). Anything else comes back with a null table: a variable, a constant,
+     * an expression, spread arguments, the method taken as a callable. Then no test can say which table it is.
+     * `self::of()` inside ETag itself is not a use (it passes on the table it was given).
+     *
+     * @param  list<string>  $files
+     * @return list<array{call: string, table: string|null}> "path:line ETag::check()" and the table
+     */
+    public static function rowVersionCalls(array $files): array
+    {
+        $found = [];
+        foreach ($files as $path) {
+            $tokens = self::tokens($path);
+            $imported = self::imports($tokens)['class'];
+            foreach ($tokens as $i => $token) {
+                if (! is_array($token) || $token[0] !== T_DOUBLE_COLON) {
+                    continue;
+                }
+                $class = self::previousToken($tokens, $i);
+                $at = self::nextIndex($tokens, $i);
+                $method = $at === null ? null : $tokens[$at];
+                if ($at === null || $class === null || ! is_array($method) || ! in_array(strtolower($method[1]), ['check', 'touch', 'of'], true)
+                    || self::shortName(self::resolveClass($class[1], $imported)) !== 'ETag') {
+                    continue;
+                }
+                $open = self::nextIndex($tokens, $at);
+                if ($open === null || $tokens[$open] !== '(') {
+                    continue;
+                }
+                $found[] = [
+                    'call' => self::where($path, $method[2])." {$class[1]}::{$method[1]}()",
+                    'table' => self::tableArgument(self::callArguments($tokens, $open)),
+                ];
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The table a row version call names, when it is a plain string literal: the first argument, or `table:`.
+     *
+     * @param  list<list<array{0:int,1:string,2:int}|string>>  $arguments
+     */
+    private static function tableArgument(array $arguments): ?string
+    {
+        foreach ($arguments as $index => $argument) {
+            $first = $argument[0];
+            $named = is_array($first) && $first[0] === T_STRING && ($argument[1] ?? null) === ':';
+            if ($named ? strtolower($first[1]) !== 'table' : $index !== 0) {
+                continue;
+            }
+            $value = $named ? array_slice($argument, 2) : $argument;
+            $only = count($value) === 1 ? $value[0] : null;
+
+            return is_array($only) && $only[0] === T_CONSTANT_ENCAPSED_STRING ? substr($only[1], 1, -1) : null;
+        }
+
+        return null;
     }
 
     /**

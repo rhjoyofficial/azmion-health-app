@@ -8,7 +8,7 @@ use App\Core\Auth\Contracts\AccountDisplayName;
 use App\Models\User;
 
 /**
- * Default display name: the phone with only its last 3 digits shown (`*******678`, spec/03 8.6), or an empty
+ * The fallback display name (KindRoutedDisplayName uses it when no resolver names the account): the phone with only its last 3 digits shown (`*******678`, spec/03 8.6), or an empty
  * string when the account has no phone (the page shows its placeholder). Never the full number, never the email.
  */
 final class MaskedPhoneName implements AccountDisplayName

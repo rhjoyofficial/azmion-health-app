@@ -85,6 +85,9 @@ export function ConfirmDialog({
         ? Math.max(0, reasonRequired.minLength - trimmed.length)
         : 0;
     const blocked = remaining > 0;
+    // A minimum of one character means "any reason": counting words ("at least 1 characters")
+    // would read wrong, so the dialog asks for a reason in plain words (Figma AD-33).
+    const anyReason = (reasonRequired?.minLength ?? 0) <= 1;
 
     const changeOpen = (next: boolean) => {
         if (busy && !next) {
@@ -147,9 +150,18 @@ export function ConfirmDialog({
                                         reasonRequired.label ??
                                         t('feedback.confirm.reason_label')
                                     }
-                                    hint={t('feedback.confirm.reason_hint', {
-                                        min: reasonRequired.minLength,
-                                    })}
+                                    hint={
+                                        anyReason
+                                            ? t(
+                                                  'feedback.confirm.reason_hint_any',
+                                              )
+                                            : t(
+                                                  'feedback.confirm.reason_hint',
+                                                  {
+                                                      min: reasonRequired.minLength,
+                                                  },
+                                              )
+                                    }
                                     required
                                     disabled={busy}
                                 >
@@ -173,9 +185,11 @@ export function ConfirmDialog({
                             id={remainingId}
                             className="text-caption-regular text-text-secondary"
                         >
-                            {t('feedback.confirm.reason_remaining', {
-                                count: remaining,
-                            })}
+                            {anyReason
+                                ? t('feedback.confirm.reason_missing')
+                                : t('feedback.confirm.reason_remaining', {
+                                      count: remaining,
+                                  })}
                         </p>
                     ) : null}
                     <div className="flex flex-col-reverse gap-3 sm:flex-row">

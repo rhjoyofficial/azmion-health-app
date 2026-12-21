@@ -3,13 +3,19 @@
 declare(strict_types=1);
 
 use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Settings\SettingsService;
 use App\Core\Ui\SharedUiProps;
 use App\Models\User;
 use App\Modules\Foundation\Models\UserRole;
+use App\Modules\Foundation\Models\UserTwoFactor;
+use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\AuthProblem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
+use Tests\Support\FlowsFixtures;
+use Tests\Support\SettingsFixtures;
 
 // Until WP-05 seeds the setting definitions, the brand and the preferences use built-in defaults.
 // A test that needs a stored value inserts the definition with that value as its default.
@@ -32,13 +38,17 @@ function uiPropsOf(TestResponse $response): array
 }
 
 beforeEach(function (): void {
-    Route::middleware('web')->get('/_ui-test/admin', fn () => Inertia::render('welcome'))->defaults('surface', 'admin');
+    Route::middleware('web')->get('/_ui-test/admin', fn () => Inertia::render('website/holding'))->defaults('surface', 'admin');
 });
 
 it('shares exactly the allow-listed keys and nothing else', function (): void {
     $props = uiPropsOf($this->get('/')->assertOk());
 
-    expect(array_keys($props))->toEqualCanonicalizing(['errors', 'name', 'sidebarOpen', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices'])
+    // `name` and `sidebarOpen` left with the starter shell (plan-WP-09 decision 47).
+    // `stepUp` and `problem` (lead change L-1, plan-WP-09 step 4) are null off the signed-in admin surface.
+    expect(array_keys($props))->toEqualCanonicalizing(['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem'])
+        ->and($props['stepUp'])->toBeNull()
+        ->and($props['problem'])->toBeNull()
         ->and(array_keys($props['prefs']))->toEqualCanonicalizing(['locale', 'locales', 'digits', 'number_grouping', 'large_text', 'low_data', 'theme'])
         ->and(array_keys($props['brand']))->toEqualCanonicalizing(['name_en', 'name_bn', 'name', 'logo_url', 'css_vars', 'version']);
 });
@@ -105,9 +115,14 @@ it('uses the brand defaults while no setting definition exists (before WP-05)', 
 });
 
 it('names the brand in the language of the page', function (): void {
-    expect(uiPropsOf($this->get('/'))['name'])->toBe('দরদী')
-        ->and(uiPropsOf($this->withUnencryptedCookie('locale', 'en')->get('/'))['brand']['name'])->toBe('Dorodi')
-        ->and(uiPropsOf($this->withUnencryptedCookie('locale', 'en')->get('/'))['name'])->toBe('Dorodi');
+    expect(uiPropsOf($this->get('/'))['brand']['name'])->toBe('দরদী')
+        ->and(uiPropsOf($this->withUnencryptedCookie('locale', 'en')->get('/'))['brand']['name'])->toBe('Dorodi');
+});
+
+it('shows the holding page at / until WP-10 builds the website home (plan-WP-09 decision 47)', function (): void {
+    $this->get('/')->assertOk()->assertInertia(fn ($page) => $page->component('website/holding'));
+
+    expect(route('home', absolute: false))->toBe('/');
 });
 
 it('shows the English name on Bangla pages when the admin cleared the Bangla name', function (): void {
@@ -206,9 +221,9 @@ it('lets the large text, low data and theme cookies win over the defaults, allow
 });
 
 it('shares the sidebar state from the dorodi_sidebar cookie, allow-listed', function (): void {
-    expect(uiPropsOf($this->get('/')))->toMatchArray(['sidebar' => 'expanded', 'sidebarOpen' => true])
-        ->and(uiPropsOf($this->withUnencryptedCookie('dorodi_sidebar', 'rail')->get('/')))->toMatchArray(['sidebar' => 'rail', 'sidebarOpen' => false])
-        ->and(uiPropsOf($this->withUnencryptedCookie('dorodi_sidebar', '<b>')->get('/')))->toMatchArray(['sidebar' => 'expanded', 'sidebarOpen' => true]);
+    expect(uiPropsOf($this->get('/'))['sidebar'])->toBe('expanded')
+        ->and(uiPropsOf($this->withUnencryptedCookie('dorodi_sidebar', 'rail')->get('/'))['sidebar'])->toBe('rail')
+        ->and(uiPropsOf($this->withUnencryptedCookie('dorodi_sidebar', '<b>')->get('/'))['sidebar'])->toBe('expanded');
 });
 
 it('shares sample mode: on by default, off when the setting says so', function (): void {
@@ -223,11 +238,44 @@ it('keeps flash on the page object, not in the shared props (Inertia 3, R2)', fu
     Route::middleware('web')->get('/_ui-test/flash', function () {
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved']);
 
-        return Inertia::render('welcome');
+        return Inertia::render('website/holding');
     });
 
     $page = $this->get('/_ui-test/flash')->viewData('page');
 
     expect($page['props'])->not->toHaveKey('flash')
         ->and($page['flash'])->toBe(['toast' => ['type' => 'success', 'message' => 'Saved']]);
+});
+
+it('shares the step-up prompt and the auth problem to a signed-in user on the admin surface (lead change L-1)', function (): void {
+    SettingsFixtures::bootRoutes();
+    $minutes = app(SettingsService::class)->int('sessions.step_up_minutes');
+    SettingsFixtures::adminLogin(['OPS']);
+
+    $props = uiPropsOf($this->withSession([AuthProblem::FLASH => ['code' => 'pin_invalid', 'triesLeft' => 2]])->get('/_ui-test/admin')->assertOk());
+
+    expect($props['stepUp'])->toBe(['url' => '/step-up', 'method' => 'pin', 'minutes' => $minutes])
+        ->and($props['problem'])->toBe(['code' => 'pin_invalid', 'minutes' => null, 'triesLeft' => 2])
+        ->and(uiPropsOf($this->get('/_ui-test/admin'))['problem'])->toBeNull();
+});
+
+it('asks for the authenticator code in the shared step-up prompt when the user signs in with one (L-1)', function (): void {
+    SettingsFixtures::bootRoutes();
+    $staff = SettingsFixtures::adminLogin(['ADM']);
+    UserTwoFactor::factory()->totp()->create(['user_id' => $staff->id]);
+
+    expect(uiPropsOf($this->get('/_ui-test/admin')->assertOk())['stepUp']['method'])->toBe('totp');
+});
+
+it('shares no step-up prompt and no problem to a guest or off the admin surface (L-1)', function (): void {
+    SettingsFixtures::bootRoutes();
+    $flash = [AuthProblem::FLASH => ['code' => 'pin_invalid', 'triesLeft' => 2]];
+
+    $guest = uiPropsOf($this->withSession($flash)->get('/_ui-test/admin')->assertOk());
+
+    $doctor = User::factory()->kind('doctor')->create();
+    $console = uiPropsOf($this->actingAs($doctor)->withSession([...$flash, ...FlowsFixtures::webSession($doctor, Surface::Console)])->get('/')->assertOk());
+
+    expect($guest['stepUp'])->toBeNull()->and($guest['problem'])->toBeNull()
+        ->and($console['stepUp'])->toBeNull()->and($console['problem'])->toBeNull();
 });

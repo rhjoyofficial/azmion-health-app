@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Settings\Checks\BilingualTextFilled;
 use App\Core\Settings\Checks\BrandColoursPassContrast;
 use App\Core\Settings\Checks\BrandColourTokenFormat;
+use App\Core\Settings\Checks\BrandLogoFile;
 use App\Core\Settings\Checks\BrandNameBnLength;
 use App\Core\Settings\Checks\ClockTimes;
 use App\Core\Settings\Checks\ConfidenceBandsOrdered;
@@ -34,6 +35,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\ScopeTargetFixtures;
 
 /*
  * The save checks of spec/08 section 4 and the value-format rules of single rows (plan-WP-05 decision 18, R9, R11):
@@ -51,6 +53,8 @@ const CROSS_CHECK_AI_VENDOR_SEEDER = 'Database\\Seeders\\Core\\AiVendorSeeder';
 beforeEach(function (): void {
     $this->clock = TestClock::install('2027-01-15 06:00:00');
     $this->seed(SettingDefinitionSeeder::class);
+    // plan-WP-09 decision 6: an override names a real target.
+    ScopeTargetFixtures::make(doctors: [CROSS_CHECK_DOCTOR], specialities: [CROSS_CHECK_SPECIALITY]);
     $this->actingAs(User::factory()->create());
     // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
     FactorsFixtures::allowSettings();
@@ -80,6 +84,8 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         DocumentNumberPrefixes::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
         // AIServiceProvider and EducationServiceProvider, after the Core provider (bootstrap/providers.php).
         AdapterIsActiveVendor::class, LowDataBelowStandard::class,
+        // AdminServiceProvider: brand.logo_file names a live uploaded logo (plan-WP-09 decision 25).
+        BrandLogoFile::class,
     ]);
 });
 
@@ -311,7 +317,8 @@ it('checks document number prefixes are 2 to 6 capital letters', function (): vo
 
 it('checks the AI confidence bands: high above medium', function (): void {
     crossCheckRefused('ai.confidence_bands', ['high' => 5000, 'medium' => 5000], 'high (5000) must be above medium (5000)');
-    crossCheckRefused('ai.confidence_bands', ['high' => '9000', 'medium' => 5000], 'high and medium must be whole basis points');
+    // plan-WP-09 decision 9: the type rule now refuses a text leaf of this int map before the check sees it.
+    crossCheckRefused('ai.confidence_bands', ['high' => '9000', 'medium' => 5000], 'ai.confidence_bands must hold whole numbers only');
     crossCheckSave('ai.confidence_bands', ['high' => 9000, 'medium' => 6000]);
 
     expect($this->settings->json('ai.confidence_bands'))->toEqual(['high' => 9000, 'medium' => 6000]);

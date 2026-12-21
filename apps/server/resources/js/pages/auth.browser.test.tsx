@@ -353,7 +353,14 @@ function signedIn(
                       : ['ADM', 'ML'],
                 active_role: surface === 'admin' ? 'ADM' : null,
             },
-            permissions: [],
+            // The admin menu is the registry: an item shows only with its permission key.
+            permissions:
+                surface === 'admin'
+                    ? [
+                          'foundation.menus.read_own',
+                          'accounts.security.manage_own',
+                      ]
+                    : [],
         },
         sampleMode: surface === 'admin',
         sessionTimeout: timeout ?? null,

@@ -1,6 +1,7 @@
 // Sample menu trees of the gallery and the layout demo pages, after Figma 163:3225 (admin),
 // DC-04 (console), WB-17 (patient web) and AD-64 (health worker). Each module WP brings its real
-// menu with real routes; the words already live in `nav.*`.
+// menu with real routes; the words already live in `nav.*` (admin: `admin_nav.*`; the real admin
+// menu is the registry `kit/navigation/admin-nav.ts`).
 import {
     ChartColumn,
     CalendarDays,
@@ -24,79 +25,79 @@ import {
 import type { NavNode } from '@/kit/navigation/nav-tree';
 
 export const adminMenu: NavNode[] = [
-    { key: 'home', labelKey: 'nav.admin.home', icon: House, href: '/admin' },
+    { key: 'home', labelKey: 'admin_nav.home', icon: House, href: '/admin' },
     {
         key: 'operations',
-        labelKey: 'nav.admin.operations',
+        labelKey: 'admin_nav.operations',
         icon: Users,
         children: [
             {
                 key: 'patients',
-                labelKey: 'nav.admin.patients',
+                labelKey: 'admin_nav.patients',
                 permission: 'operations.view',
                 children: [
                     {
                         key: 'patients-all',
-                        labelKey: 'nav.admin.patients_all',
+                        labelKey: 'admin_nav.patients_all',
                         href: '/admin/patients',
                     },
                     {
                         key: 'patients-duplicates',
-                        labelKey: 'nav.admin.patients_duplicates',
+                        labelKey: 'admin_nav.patients_duplicates',
                         href: '/admin/patients/duplicates',
                     },
                 ],
             },
             {
                 key: 'doctors',
-                labelKey: 'nav.admin.doctors',
+                labelKey: 'admin_nav.doctors',
                 permission: 'operations.view',
                 children: [
                     {
                         key: 'applications',
-                        labelKey: 'nav.admin.applications',
+                        labelKey: 'admin_nav.applications',
                         href: '/admin/doctors/applications',
                         count: 3,
                     },
                     {
                         key: 'doctors-list',
-                        labelKey: 'nav.admin.doctors_list',
+                        labelKey: 'admin_nav.doctors_list',
                         href: '/admin/doctors',
                     },
                     {
                         key: 'specialities',
-                        labelKey: 'nav.admin.specialities',
+                        labelKey: 'admin_nav.specialities',
                         href: '/admin/doctors/specialities',
                     },
                     {
                         key: 'roster',
-                        labelKey: 'nav.admin.roster',
+                        labelKey: 'admin_nav.roster',
                         href: '/admin/roster',
                     },
                 ],
             },
             {
                 key: 'consults',
-                labelKey: 'nav.admin.consults',
+                labelKey: 'admin_nav.consults',
                 href: '/admin/consults',
                 permission: 'operations.view',
             },
             {
                 key: 'support',
-                labelKey: 'nav.admin.support',
+                labelKey: 'admin_nav.support',
                 href: '/admin/support',
                 permission: 'operations.view',
                 count: 5,
             },
             {
                 key: 'recordings',
-                labelKey: 'nav.admin.recordings',
+                labelKey: 'admin_nav.recordings',
                 href: '/admin/recordings',
                 permission: 'operations.view',
             },
             {
                 key: 'fraud',
-                labelKey: 'nav.admin.fraud',
+                labelKey: 'admin_nav.fraud',
                 href: '/admin/fraud',
                 permission: 'operations.view',
             },
@@ -104,18 +105,18 @@ export const adminMenu: NavNode[] = [
     },
     {
         key: 'clinical',
-        labelKey: 'nav.admin.clinical',
+        labelKey: 'admin_nav.clinical',
         icon: Stethoscope,
         children: [
             {
                 key: 'incidents',
-                labelKey: 'nav.admin.incidents',
+                labelKey: 'admin_nav.incidents',
                 href: '/admin/incidents',
                 permission: 'clinical.view',
             },
             {
                 key: 'emergency-access',
-                labelKey: 'nav.admin.emergency_access',
+                labelKey: 'admin_nav.emergency_access',
                 href: '/admin/emergency-access',
                 permission: 'clinical.view',
             },
@@ -123,24 +124,24 @@ export const adminMenu: NavNode[] = [
     },
     {
         key: 'finance',
-        labelKey: 'nav.admin.finance',
+        labelKey: 'admin_nav.finance',
         icon: Wallet,
         children: [
             {
                 key: 'payouts',
-                labelKey: 'nav.admin.payouts',
+                labelKey: 'admin_nav.payouts',
                 href: '/admin/finance/payouts',
                 permission: 'finance.view',
             },
             {
                 key: 'refunds',
-                labelKey: 'nav.admin.refunds',
+                labelKey: 'admin_nav.refunds',
                 href: '/admin/finance/refunds',
                 permission: 'finance.view',
             },
             {
                 key: 'ledger',
-                labelKey: 'nav.admin.ledger',
+                labelKey: 'admin_nav.ledger',
                 href: '/admin/finance/ledger',
                 permission: 'finance.view',
             },
@@ -148,18 +149,18 @@ export const adminMenu: NavNode[] = [
     },
     {
         key: 'services',
-        labelKey: 'nav.admin.services',
+        labelKey: 'admin_nav.services',
         icon: Gift,
         children: [
             {
                 key: 'partners',
-                labelKey: 'nav.admin.partners',
+                labelKey: 'admin_nav.partners',
                 href: '/admin/partners',
                 permission: 'services.view',
             },
             {
                 key: 'perks',
-                labelKey: 'nav.admin.perks',
+                labelKey: 'admin_nav.perks',
                 href: '/admin/perks',
                 permission: 'services.view',
             },
@@ -167,18 +168,18 @@ export const adminMenu: NavNode[] = [
     },
     {
         key: 'content',
-        labelKey: 'nav.admin.content',
+        labelKey: 'admin_nav.content',
         icon: FileText,
         children: [
             {
                 key: 'pages',
-                labelKey: 'nav.admin.pages',
+                labelKey: 'admin_nav.pages',
                 href: '/admin/pages',
                 permission: 'content.view',
             },
             {
                 key: 'videos',
-                labelKey: 'nav.admin.videos',
+                labelKey: 'admin_nav.videos',
                 href: '/admin/videos',
                 permission: 'content.view',
             },
@@ -186,24 +187,24 @@ export const adminMenu: NavNode[] = [
     },
     {
         key: 'settings',
-        labelKey: 'nav.admin.settings',
+        labelKey: 'admin_nav.settings',
         icon: Settings,
         children: [
             {
                 key: 'brand',
-                labelKey: 'nav.admin.brand',
+                labelKey: 'admin_nav.brand',
                 href: '/admin/settings/brand',
                 permission: 'settings.view',
             },
             {
                 key: 'rules',
-                labelKey: 'nav.admin.rules',
+                labelKey: 'admin_nav.rules',
                 href: '/admin/settings/rules',
                 permission: 'settings.view',
             },
             {
                 key: 'roles',
-                labelKey: 'nav.admin.roles',
+                labelKey: 'admin_nav.roles',
                 href: '/admin/roles',
                 permission: 'settings.view',
             },
@@ -211,18 +212,18 @@ export const adminMenu: NavNode[] = [
     },
     {
         key: 'reports',
-        labelKey: 'nav.admin.reports',
+        labelKey: 'admin_nav.reports',
         icon: ChartColumn,
         children: [
             {
                 key: 'reports-all',
-                labelKey: 'nav.admin.reports',
+                labelKey: 'admin_nav.reports',
                 href: '/admin/reports',
                 permission: 'reports.view',
             },
             {
                 key: 'audit',
-                labelKey: 'nav.admin.audit',
+                labelKey: 'admin_nav.audit',
                 href: '/admin/audit',
                 permission: 'reports.view',
             },

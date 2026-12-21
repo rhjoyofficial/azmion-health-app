@@ -36,6 +36,54 @@ final class NotificationTemplateSeeder extends Seeder
         'security.recovery_code_used' => ['রিকভারি কোড ব্যবহার হয়েছে', 'একটি রিকভারি কোড দিয়ে সাইন ইন হয়েছে। আপনার অথেনটিকেটর আবার সেট করুন।', 'Recovery code used', 'A recovery code was used to sign in. Set up your authenticator again.'],
         'security.second_step_reset' => ['দ্বিতীয় ধাপ রিসেট', 'একজন অ্যাডমিন একটি অ্যাকাউন্টের দ্বিতীয় ধাপ রিসেট করেছেন।', 'Second step reset', 'An admin reset the second step of an account.'],
         'security.enrol_window_used' => ['প্রথম দ্বিতীয় ধাপ সেট হয়েছে', 'অ্যাডমিনের খোলা সময়ের মধ্যে একটি কর্মী বা ডাক্তার অ্যাকাউন্ট তার প্রথম দ্বিতীয় ধাপ সেট করেছে।', 'First second step set', 'A staff or doctor account set its first second step inside the window an admin opened.'],
+        // plan-WP-09 group B: to every admin after a change of the role editor or the staff pages (decisions 33 to 37, 54).
+        'security.staff_invited' => ['নতুন কর্মী আমন্ত্রিত', 'একজন অ্যাডমিন একজন নতুন কর্মীকে আমন্ত্রণ জানিয়েছেন। কর্মী তালিকায় দেখুন।', 'New staff invited', 'An admin invited a new staff member. See the staff list.'],
+        'security.role_permissions_changed' => ['ভূমিকার অনুমতি বদলানো হয়েছে', 'একজন অ্যাডমিন একটি ভূমিকার অনুমতি বদলেছেন। রেকর্ড ইতিহাসে দেখুন।', 'Role permissions changed', 'An admin changed the permissions of a role. See the record history.'],
+        'security.staff_bmdc_changed' => ['কর্মীর বিএমডিসি নম্বর বদলানো হয়েছে', 'একজন অ্যাডমিন একজন কর্মীর বিএমডিসি নম্বর বদলেছেন। রেকর্ড ইতিহাসে দেখুন।', 'Staff BMDC number changed', 'An admin changed the BMDC number of a staff member. See the record history.'],
+        'security.staff_phone_changed' => ['কর্মীর ফোন নম্বর বদলানো হয়েছে', 'একজন অ্যাডমিন একজন কর্মীর ফোন নম্বর বদলেছেন। তার সব ডিভাইস সাইন আউট হয়েছে এবং দ্বিতীয় ধাপ রিসেট হয়েছে।', 'Staff phone number changed', 'An admin changed the phone number of a staff member. Every device was signed out and the second step was reset.'],
+        // WP-09 security review 19 Dec (FIX-1): a change to an admin account waits for a second admin.
+        'security.staff_approval_requested' => ['দ্বিতীয় অ্যাডমিনের অনুমোদন দরকার', 'একজন অ্যাডমিন একটি অ্যাডমিন অ্যাকাউন্টের ফোন বদল বা দ্বিতীয় ধাপ রিসেট চেয়েছেন। কর্মী পাতায় অপেক্ষমাণ অনুরোধ দেখে অনুমোদন দিন বা প্রত্যাখ্যান করুন।', 'Second admin approval needed', 'An admin asked to change the phone number or reset the second step of an admin account. See the waiting requests on the staff pages and approve or refuse.'],
+        // The owner's decision B (21 Dec 2026): a role with admin power waits for a second admin when another one exists.
+        'security.admin_grant_requested' => ['দ্বিতীয় অ্যাডমিনের অনুমোদন দরকার', 'একজন অ্যাডমিন একটি অ্যাকাউন্টকে অ্যাডমিন ক্ষমতাসহ দায়িত্ব দিতে চেয়েছেন। কর্মী পাতায় অপেক্ষমাণ অনুরোধ দেখে অনুমোদন দিন বা প্রত্যাখ্যান করুন।', 'Second admin approval needed', 'An admin asked to give a role with admin power to an account. See the waiting requests on the staff pages and approve or refuse.'],
+        // Security review finding on FIX-1: the account itself hears of a change of its own number, asked and made.
+        'security.staff_phone_change_requested' => ['আপনার ফোন নম্বর বদলের অনুরোধ', 'একজন অ্যাডমিন আপনার অ্যাকাউন্টের ফোন নম্বর বদলের অনুরোধ পাঠিয়েছেন। আপনি না জানলে এখনই অন্য একজন অ্যাডমিনকে জানান।', 'Change of your phone number asked', 'An admin asked to change the phone number of your account. If you did not expect this, tell another admin now.'],
+        'security.staff_own_phone_changed' => ['আপনার ফোন নম্বর বদলানো হয়েছে', 'আপনার অ্যাকাউন্টের ফোন নম্বর বদলানো হয়েছে। আপনি না জানলে এখনই অন্য একজন অ্যাডমিনকে জানান।', 'Your phone number was changed', 'The phone number of your account was changed. If you did not expect this, tell another admin now.'],
+        'security.staff_approval_refused' => ['অনুরোধ প্রত্যাখ্যাত', 'আপনার পাঠানো একটি অ্যাডমিন অ্যাকাউন্ট পরিবর্তনের অনুরোধ অন্য একজন অ্যাডমিন প্রত্যাখ্যান করেছেন।', 'Request refused', 'Another admin refused your request to change an admin account.'],
+        'security.admin_role_granted' => ['অ্যাডমিন ভূমিকা দেওয়া হয়েছে', 'একজন অ্যাডমিন আরেকটি অ্যাকাউন্টকে অ্যাডমিন ভূমিকা দিয়েছেন। কর্মী তালিকায় দেখুন।', 'Admin role given', 'An admin gave the admin role to another account. See the staff list.'],
+    ];
+
+    /**
+     * The text messages of the staff pages (plan-WP-09 decisions 36 and 54), key => [bn body, en body]. Sent by
+     * StaffTexts through the SmsSender to a staff number: the invite, and after a phone change one to the old number and
+     * one to the new. Brand first; no code, PIN or phone number; {{hours}} is the 24 hour sign-in window, {{link}} the
+     * admin sign-in address.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    public const array STAFF_SMS = [
+        'staff.invite' => [
+            'দরদী: আপনাকে কর্মী হিসেবে আমন্ত্রণ জানানো হয়েছে। {{hours}} ঘণ্টার মধ্যে এই নম্বর দিয়ে {{link}} এ সাইন ইন করে নিজের পিন সেট করুন।',
+            'Dorodi: you are invited as staff. Sign in within {{hours}} hours at {{link}} with this number and set your own PIN.',
+        ],
+        'staff.phone_changed_old' => [
+            'দরদী: আপনার কর্মী অ্যাকাউন্ট আর এই নম্বর ব্যবহার করছে না। আপনি না চাইলে এখনই একজন অ্যাডমিনকে জানান।',
+            'Dorodi: your staff account no longer uses this number. If you did not ask for this, tell an admin now.',
+        ],
+        'staff.phone_changed_new' => [
+            'দরদী: আপনার কর্মী অ্যাকাউন্ট এখন এই নম্বর ব্যবহার করছে। {{hours}} ঘণ্টার মধ্যে {{link}} এ সাইন ইন করে নতুন পিন সেট করুন।',
+            'Dorodi: your staff account now uses this number. Sign in within {{hours}} hours at {{link}} and set a new PIN.',
+        ],
+    ];
+
+    /**
+     * The staff texts that also go by email (plan-WP-09 decision 36: "if an email was given, the same through the
+     * Notifier's mail log"; verifier round 1, R1-L1), key => [bn title, en title]. The body is the SMS body of
+     * STAFF_SMS word for word; the Notifier sends an email row and keeps an in_app row (every Notifier key has one).
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    public const array STAFF_MAIL = [
+        'staff.invite' => ['দরদী স্টাফ আমন্ত্রণ', 'Dorodi staff invitation'],
     ];
 
     /**
@@ -94,9 +142,18 @@ final class NotificationTemplateSeeder extends Seeder
                 }
             }
         }
-        foreach (self::SECURITY_SMS as $key => [$bnBody, $enBody]) {
+        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS] as $key => [$bnBody, $enBody]) {
             foreach (['bn' => $bnBody, 'en' => $enBody] as $locale => $body) {
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
+            }
+        }
+        // STAFF_MAIL: the same words by email (and the in_app row the Notifier needs), R1-L1.
+        foreach (self::STAFF_MAIL as $key => [$bnTitle, $enTitle]) {
+            [$bnBody, $enBody] = self::STAFF_SMS[$key];
+            foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
+                foreach (['in_app', 'email'] as $channel) {
+                    $security[] = ['key' => $key, 'channel' => $channel, 'locale' => $locale, 'title' => $title, 'body' => $body];
+                }
             }
         }
         DB::table('notification_templates')->insertOrIgnore(array_map(fn (array $row): array => $row + [

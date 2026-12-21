@@ -10,7 +10,8 @@ use App\Modules\Admin\Models\CmsEntryVersion;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * Default: the next version of a new draft entry, one paragraph block, edited by a staff login.
+ * Default: the next version of a new draft entry, one paragraph block (the block shape of plan-WP-09 decision 39),
+ * edited by a staff login.
  *
  * @extends Factory<CmsEntryVersion>
  */
@@ -26,8 +27,8 @@ final class CmsEntryVersionFactory extends Factory
             'version' => fn (array $attributes): int => (int) CmsEntryVersion::query()->where('entry_id', $attributes['entry_id'])->max('version') + 1,
             'title' => 'Sample title',
             'summary' => 'Sample summary',
-            'blocks' => [['type' => 'paragraph', 'text' => 'Sample text']],
-            'seo' => null,
+            'blocks' => [['type' => 'paragraph', 'spans' => [['text' => 'Sample text']]]],
+            'seo' => ['title' => null, 'description' => null],
             'edited_by' => User::factory()->kind('staff'),
         ];
     }

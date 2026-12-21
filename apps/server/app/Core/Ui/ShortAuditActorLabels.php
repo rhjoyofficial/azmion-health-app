@@ -6,7 +6,7 @@ namespace App\Core\Ui;
 
 use App\Core\Ui\Contracts\AuditActorLabels;
 
-/** The default actor labels: the last 8 hex digits of the user id, no query (WP-09 binds real names). */
+/** The short actor label: the last 8 hex digits of the user id, no query. KindRoutedDisplayName falls back to it. */
 final class ShortAuditActorLabels implements AuditActorLabels
 {
     public function labels(array $actors): array

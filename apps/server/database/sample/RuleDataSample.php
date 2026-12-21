@@ -71,7 +71,8 @@ final class RuleDataSample extends SamplePart
             return; // R8: the same sample content is already active
         }
 
-        $service = app(RuleSetService::class);
+        // Console work: the system path (plan-WP-09 decision 14); the sample ADM on the guard stays the recorded actor.
+        $service = app(RuleSetService::class)->asSystem();
         $set = $service->createDraft($kind, 'Sample '.str_replace('_', ' ', $kind->value), $fingerprint);
         $tally->add('rule_sets', 1);
         foreach ($entries['rows'] as $row) {
@@ -180,12 +181,12 @@ final class RuleDataSample extends SamplePart
             // The national emergency number is required (spec/08 3.6).
             ['name_en' => 'National emergency', 'name_bn' => 'জাতীয় জরুরি সেবা', 'number' => '999', 'scope' => 'national', 'area_id' => null, 'available' => '24/7'],
             ['name_en' => 'Sample: national health helpline', 'name_bn' => 'নমুনা: জাতীয় স্বাস্থ্য বাতায়ন', 'number' => '16263', 'scope' => 'national', 'area_id' => null, 'available' => '24/7'],
-            ['name_en' => 'Sample: Barguna district control room', 'name_bn' => 'নমুনা: বরগুনা জেলা নিয়ন্ত্রণ কক্ষ', 'number' => 'Sample 0448-000000', 'scope' => 'district', 'area_id' => $district, 'available' => '24/7'],
+            ['name_en' => 'Sample: Barguna district control room', 'name_bn' => 'নমুনা: বরগুনা জেলা নিয়ন্ত্রণ কক্ষ', 'number' => '0448000000', 'scope' => 'district', 'area_id' => $district, 'available' => '24/7'],
         ];
         $n = 0;
         foreach (self::upazilas() as $name => $id) {
             $n++;
-            $rows[] = ['name_en' => "Sample: {$name} health desk", 'name_bn' => 'নমুনা: উপজেলা স্বাস্থ্য ডেস্ক', 'number' => sprintf('Sample 01300-0004%02d', $n), 'scope' => 'upazila', 'area_id' => $id, 'available' => '08:00-20:00'];
+            $rows[] = ['name_en' => "Sample: {$name} health desk", 'name_bn' => 'নমুনা: উপজেলা স্বাস্থ্য ডেস্ক', 'number' => sprintf('013000004%02d', $n), 'scope' => 'upazila', 'area_id' => $id, 'available' => '08:00-20:00'];
         }
         foreach ($rows as $index => $row) {
             $rows[$index]['sort'] = $index + 1;

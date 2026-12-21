@@ -17,7 +17,8 @@ concurrency:
 jobs:
   server:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # About 20 to 25 minutes with 6024 PHP tests (PHP 11 to 15 minutes on the shared runners); room above that.
+    timeout-minutes: 35
     defaults:
       run:
         working-directory: apps/server
@@ -73,7 +74,10 @@ jobs:
         uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
         with:
           php-version: '8.5'
-          extensions: pdo_pgsql, pgsql, redis, intl, gd, zip, bcmath, pcntl, posix
+          extensions: pdo_pgsql, pgsql, redis, intl, gd, exif, zip, bcmath, pcntl, posix
+          # The same memory_limit as the local gate (infra/local/php/php.ini). setup-php's default is -1 (no limit),
+          # under which the ImageReencoder memory tests cannot hold: they need a real limit of at least 512M.
+          ini-values: memory_limit=1G
           tools: composer:v2
           coverage: none
 

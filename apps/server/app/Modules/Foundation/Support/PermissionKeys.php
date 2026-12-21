@@ -26,6 +26,9 @@ final class PermissionKeys
 
     public const string SECOND_STEP_RESET = 'foundation.second_step.reset';
 
+    /** spec/03 M01 "Manage roles, permission sets, role assignment": the role editor and the staff pages (plan-WP-09). */
+    public const string ROLES_MANAGE = 'foundation.roles.manage';
+
     public const string DEVICES_MANAGE_OWN = 'accounts.devices.manage_own';
 
     public const string SECURITY_MANAGE_OWN = 'accounts.security.manage_own';
@@ -44,6 +47,7 @@ final class PermissionKeys
             self::USERS_LOCK,
             self::USERS_UNLOCK,
             self::SECOND_STEP_RESET,
+            self::ROLES_MANAGE,
             self::DEVICES_MANAGE_OWN,
             self::SECURITY_MANAGE_OWN,
             self::MENUS_READ_OWN,

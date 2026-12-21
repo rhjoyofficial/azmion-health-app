@@ -240,3 +240,111 @@ arch('the Foundation module never uses the Accounts module')
 arch('the Accounts module never uses Foundation jobs, listeners, policies or middleware')
     ->expect('App\\Modules\\Accounts')
     ->not->toUse(['App\\Modules\\Foundation\\Jobs', 'App\\Modules\\Foundation\\Listeners', 'App\\Modules\\Foundation\\Policies', 'App\\Modules\\Foundation\\Http\\Middleware']);
+
+/*
+ * Shared base of WP-08 and WP-09 (plan-WP-08 decision 3 and review R2, plan-WP-09 "Shared base" piece 1): the Core
+ * question "may this user act for this person" always says for what. A caregiver who was given only "pay" must not
+ * pass a booking Policy, so no code may ask without a scope, or with an empty or wildcard one. PHP itself refuses a
+ * call with two arguments only when it runs; this reads the source, so the test run refuses it first.
+ */
+
+test('the scope rule finds every planted scope-less "acting for" call, and only those', function (): void {
+    $fixture = dirname(__DIR__).'/Fixtures/Architecture/ScopelessActingFor.php';
+    $planted = [];
+    foreach (file($fixture) ?: [] as $index => $line) {
+        if (str_contains($line, '// BAD')) {
+            $planted[] = $index + 1;
+        }
+    }
+
+    $reported = array_map(
+        fn (string $hit): int => (int) (preg_match('/:(\d+) ->/', $hit, $match) === 1 ? $match[1] : 0),
+        SourceScan::actingForWithoutScope([$fixture]),
+    );
+
+    expect($planted)->toHaveCount(13)
+        ->and($reported)->toBe($planted);
+});
+
+test('nobody asks "acting for" without a scope: actingFor() and actsFor() always name one, never empty or a wildcard (R2)', function (): void {
+    $files = SourceScan::appFiles();
+
+    expect([
+        ...SourceScan::actingForWithoutScope($files),
+        // call_user_func([$policy, 'actingFor'], ...): the same question handed over by name.
+        ...SourceScan::literals($files, ['actingFor', 'actsFor']),
+    ])->toBe([]);
+});
+
+/*
+ * plan-WP-09 step 4 (Files, Architecture/RulesTest.php; decisions 24, 29, 55). Each rule below was first shown failing
+ * on a planted violation (wp09-scratch/out/S4-arch-*.txt) and the plant removed.
+ */
+
+/**
+ * Files outside Admin and the base's reader that still read `areas` directly, each with its owner. The list can only
+ * shrink: WP-08 moves both to AreaTree, and whichever of WP-08 and WP-09 merges second deletes these lines
+ * (decision 24; D-0a: SignUpController reads through ConsentPages, so it needs no line).
+ */
+const ARCH_AREAS_READ_EXCEPTIONS = [
+    'app/Modules/Accounts/Support/ConsentPages.php' => 'WP-08 step 1 moves the district and upazila lists to AreaTree',
+    'app/Modules/Accounts/Http/Requests/SignUpDetailsRequest.php' => 'WP-08 step 1 checks the upazila through AreaTree::findUpazila',
+];
+
+/** @return list<string> the files of $hits ("path:line ..."), each once */
+function archHitFiles(array $hits): array
+{
+    return array_values(array_unique(array_map(fn (string $hit): string => (string) preg_replace('/:\d+ .*$/', '', $hit), $hits)));
+}
+
+test('no module reads the areas table except Admin and the base reader PlainAreaTree: the rest go through AreaTree (decision 24)', function (): void {
+    $reads = SourceScan::tableReads(SourceScan::appFiles(skipDirs: ['Core/Areas', 'Modules/Admin']), 'areas');
+
+    expect(array_values(array_diff(archHitFiles($reads), array_keys(ARCH_AREAS_READ_EXCEPTIONS))))->toBe([]);
+});
+
+test('every named areas exception still reads the table, so a moved file leaves the list (the list only shrinks)', function (): void {
+    foreach (array_keys(ARCH_AREAS_READ_EXCEPTIONS) as $file) {
+        $path = dirname(__DIR__, 2).'/'.$file;
+        expect(is_file($path))->toBeTrue("{$file} is gone: delete its line")
+            ->and(SourceScan::tableReads([$path], 'areas'))->not->toBe([], "{$file} reads areas no more: delete its line");
+    }
+});
+
+// Factories make test rows (a partner or a hospital needs an upazila); they are no reader of the running app.
+arch('only the Admin module uses the Area model; other code reads areas through AreaTree (decision 24)')
+    ->expect('App\\Modules\\Admin\\Models\\Area')
+    ->toOnlyBeUsedIn(['App\\Modules\\Admin', 'Database\\Factories']);
+
+// Decision 39 and the RuleEntries contract: the Admin screens reach the rule entries only through the handlers the
+// entry modules register for the Core contract (and their Actions), never by importing those modules.
+arch('the Admin module never uses the entry modules Prescriptions, Support or Vault (RuleEntries handlers only)')
+    ->expect('App\\Modules\\Admin')
+    ->not->toUse(['App\\Modules\\Prescriptions', 'App\\Modules\\Support', 'App\\Modules\\Vault']);
+
+test('the seed flag dorodi.permission_seed appears only in the permission seeder and its migration (decision 29)', function (): void {
+    $allowed = ['database/migrations/2026_12_16_009020_add_role_guards.php', 'database/seeders/Foundation/PermissionCatalogueSeeder.php'];
+    $root = dirname(__DIR__, 2);
+    $named = [];
+    foreach (SourceScan::serverFiles(['app', 'database', 'routes', 'config']) as $path) {
+        if (str_contains((string) file_get_contents($path), 'dorodi.permission_seed')) {
+            $named[] = str_replace('\\', '/', substr($path, strlen($root) + 1));
+        }
+    }
+
+    expect($named)->toEqualCanonicalizing($allowed);
+});
+
+test('every module Policy extends BasePolicy, so an ability it does not define is denied (decision 55)', function (): void {
+    $root = dirname(__DIR__, 2).'/app/Modules';
+    $wrong = [];
+    foreach (glob($root.'/*/Policies/*.php') ?: [] as $path) {
+        $class = 'App\\Modules\\'.str_replace(['/', '.php'], ['\\', ''], substr(str_replace('\\', '/', $path), strlen(str_replace('\\', '/', $root)) + 1));
+        if (! is_subclass_of($class, BasePolicy::class)) {
+            $wrong[] = $class;
+        }
+    }
+
+    expect(glob($root.'/*/Policies/*.php'))->not->toBe([])
+        ->and($wrong)->toBe([]);
+});

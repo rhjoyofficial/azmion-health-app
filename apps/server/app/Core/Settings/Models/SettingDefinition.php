@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Model;
  * @property string $takes_effect
  * @property bool $is_sensitive
  * @property bool $needs_step_up
+ * @property string $step_up_class none, money, role, brand or spec (plan-WP-09 decision 7; brand and spec are never scheduled)
  * @property string $description_en
  */
 final class SettingDefinition extends Model

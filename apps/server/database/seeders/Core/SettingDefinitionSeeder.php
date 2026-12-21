@@ -31,6 +31,7 @@ final class SettingDefinitionSeeder extends Seeder
             'takes_effect' => $row['effect'],
             'is_sensitive' => $row['sensitive'],
             'needs_step_up' => $row['step_up'],
+            'step_up_class' => $row['step_up_class'],
             'description_en' => $row['description'],
             'updated_at' => DB::raw('now()'),
         ], self::catalogue());
@@ -39,7 +40,7 @@ final class SettingDefinitionSeeder extends Seeder
             $rows,
             ['key'],
             ['group', 'type', 'default_value', 'min_value', 'max_value', 'allowed', 'scope_types', 'edit_permission',
-                'takes_effect', 'is_sensitive', 'needs_step_up', 'description_en', 'updated_at'],
+                'takes_effect', 'is_sensitive', 'needs_step_up', 'step_up_class', 'description_en', 'updated_at'],
         );
 
         app(SettingsService::class)->forget(array_column($rows, 'key'));

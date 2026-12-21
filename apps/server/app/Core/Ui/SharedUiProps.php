@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Ui;
 
 use App\Core\Auth\Contracts\AccountDisplayName;
+use App\Core\Auth\Contracts\AdminSurfacePrompts;
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\SessionTimeouts;
 use App\Core\Sample\SampleMode;
@@ -27,9 +28,7 @@ final class SharedUiProps
     public static function share(Request $request): array
     {
         return [
-            // The starter shell (app.tsx's fallback layout, welcome) reads `name` and `sidebarOpen` until WP-09 retires it (R2).
-            'name' => fn (): string => BrandTheme::for($request)->name(UiPreferences::for($request)->locale()),
-            'sidebarOpen' => fn (): bool => UiPreferences::for($request)->sidebar() === 'expanded',
+            // `name` and `sidebarOpen` left with the starter shell (plan-WP-09 decision 47): the brand prop names the brand.
             'brand' => fn (): array => BrandTheme::for($request)->toProp(UiPreferences::for($request)->locale()),
             'prefs' => fn (): array => UiPreferences::for($request)->toArray(),
             'auth' => fn (): array => [
@@ -42,6 +41,10 @@ final class SharedUiProps
             // guest. Bound by Foundation (IdleLimits); Core names only the contract (R9).
             'sessionTimeout' => fn (): ?array => app()->bound(SessionTimeouts::class) ? app(SessionTimeouts::class)->for($request) : null,
             'sidebar' => fn (): string => UiPreferences::for($request)->sidebar(),
+            // plan-WP-09 step 4, lead change L-1: the step-up prompt and the flashed auth problem of a signed-in admin
+            // page; null everywhere else. Bound by Foundation (AdminPrompts); Core names only the contract (R9).
+            'stepUp' => fn (): ?array => app()->bound(AdminSurfacePrompts::class) ? app(AdminSurfacePrompts::class)->stepUp($request) : null,
+            'problem' => fn (): ?array => app()->bound(AdminSurfacePrompts::class) ? app(AdminSurfacePrompts::class)->problem($request) : null,
             // `notices` (plan-WP-07 decision 14, B-V4, N8) is the one shared prop that is not in this list: its value
             // depends on the page being built, so RecoveryCodeNotice provides it (HandleInertiaRequests::handle).
         ];

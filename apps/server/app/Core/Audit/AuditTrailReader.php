@@ -43,15 +43,31 @@ final class AuditTrailReader
     /** @return Paginated<AuditTrailEntry> */
     public function forSubject(string $subjectType, string $subjectId, ListQuery $list): Paginated
     {
+        return $this->forSubjects([$subjectType], $subjectId, $list);
+    }
+
+    /**
+     * One record kept in more than one table under the same key, as one trail (plan-WP-09 step 4: a staff account is
+     * its `users` row and its `staff_profiles` row, both keyed by the user id). Each subject type is read through
+     * audit_logs_subject_index; the pages are merged by the same keyset, newest first.
+     *
+     * @param  list<string>  $subjectTypes  at least one; an empty list is refused at run time (PHP cannot hold the type)
+     * @return Paginated<AuditTrailEntry>
+     */
+    public function forSubjects(array $subjectTypes, string $subjectId, ListQuery $list): Paginated
+    {
         if (! Str::isUuid($subjectId)) {
             throw new InvalidArgumentException('An audit trail subject id must be a uuid.');
+        }
+        if ($subjectTypes === []) {
+            throw new InvalidArgumentException('An audit trail needs at least one subject type.');
         }
 
         // No client filters or sort choices: a trail is always newest first (any ?filter or ?sort is a 422).
         $page = $list->filters([])->sorts()->defaultSort('-occurred_at')->cursor(
             AuditLog::query()
                 ->select(self::COLUMNS)
-                ->where('subject_type', $subjectType)
+                ->whereIn('subject_type', array_values(array_unique($subjectTypes)))
                 ->where('subject_id', strtolower($subjectId)),
         );
 

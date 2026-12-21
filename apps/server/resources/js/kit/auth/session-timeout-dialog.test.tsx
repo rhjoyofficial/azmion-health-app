@@ -141,7 +141,12 @@ describe('AuthWorkArea', () => {
             {
                 auth: {
                     user: { id: 'u1', name: 'Sadia Islam' },
-                    permissions: [],
+                    // The admin menu is the registry (kit/navigation/admin-nav.ts): an item shows
+                    // only to a person who holds its permission key.
+                    permissions: [
+                        'foundation.menus.read_own',
+                        'accounts.security.manage_own',
+                    ],
                 },
                 sidebar: 'expanded',
                 sampleMode: false,

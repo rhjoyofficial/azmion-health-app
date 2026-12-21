@@ -349,7 +349,8 @@ describe('critical_alerts', function (): void {
 
         schemaRefuses(fn () => Observation::query()->whereKey($alert->observation_id)->delete(), 'critical_alerts_observation_id_foreign');
         // The rule set is still a draft, so the entry guard lets the delete through to the FK.
-        schemaRefuses(fn () => CriticalValueRule::query()->whereKey($alert->rule_id)->delete(), 'critical_alerts_rule_id_foreign');
+        // The alert's rule is in the active set (plan-WP-09 decision 16), so the entry guard speaks before the key.
+        schemaRefuses(fn () => CriticalValueRule::query()->whereKey($alert->rule_id)->delete(), 'its entries are frozen');
         schemaRefuses(fn () => DutyShift::query()->whereKey($alert->duty_shift_id)->delete(), 'critical_alerts_duty_shift_id_foreign');
         schemaRefuses(fn () => Doctor::query()->whereKey($alert->assigned_doctor_id)->delete(), 'critical_alerts_assigned_doctor_id_foreign');
     });

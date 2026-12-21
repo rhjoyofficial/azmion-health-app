@@ -13,6 +13,7 @@ import type {
 import { router } from '@inertiajs/react';
 import { ShieldCheck } from 'lucide-react';
 import { useCallback, useState } from 'react';
+import { keepUnlessStale } from '@/kit/data/stale-write';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { AuthProblem, SecondStepMethod } from '@/types/auth-pages';
@@ -50,7 +51,8 @@ export type RunAction = (action: PendingAction, options?: RunOptions) => void;
 export function sendAction(action: PendingAction, options: VisitOptions = {}) {
     const visit: VisitOptions = {
         preserveScroll: true,
-        preserveState: true,
+        // A stale save comes back as the fresh page: start again from its props (kit/data/stale-write.ts).
+        preserveState: keepUnlessStale,
         ...options,
     };
     const data = (action.data ?? {}) as RequestPayload;
