@@ -64,7 +64,10 @@ class SettingValueRequest extends FormRequest
                 }
             }
 
-            $type = ScopeType::tryFrom((string) $this->input('scope'));
+            // Read only as a string: this closure also runs when the field rules failed (an array answers 422 from the
+            // `string` rule, never a 500 here; verifier round 2, R2-L2).
+            $scope = $this->input('scope');
+            $type = is_string($scope) ? ScopeType::tryFrom($scope) : null;
             $id = $this->input('scopeId');
             if ($type !== null && $type !== ScopeType::Global && is_string($id) && ! $errors->has('scope') && ! $errors->has('scopeId')
                 && app(ScopeTargetDirectory::class)->labels($type, [strtolower($id)]) === []) {
