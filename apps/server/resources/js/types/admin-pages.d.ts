@@ -509,7 +509,13 @@ export type StaffShowPageProps = {
         codes: string[];
         /** The set version (ETag::ofSet), sent back as `rolesVersion` (decision 37). */
         rolesVersion: string;
+        /**
+         * Only on a partner account: its roles come with its partner (decision 37; WP-22), so `actions.setRoles` is
+         * null, `roleOptions` is empty and the page says why (verifier round 2, R2-L1).
+         */
+        closedReason?: 'partner_account';
     };
+    /** Empty on a partner account. */
     roleOptions: StaffRoleOption[];
     secondStep: {
         method: 'pin' | 'totp' | null;
@@ -530,7 +536,7 @@ export type StaffShowPageProps = {
         setBmdc: string | null;
         /** POST { phone, phoneAgain, reason }; null on one's own account. An admin's number waits for a second admin. */
         changePhone: string | null;
-        /** PUT { roles, rolesVersion, reason }; null on one's own account. */
+        /** PUT { roles, rolesVersion, reason }; null on one's own account and on a partner account. */
         setRoles: string | null;
         lock: string | null;
         unlock: string | null;

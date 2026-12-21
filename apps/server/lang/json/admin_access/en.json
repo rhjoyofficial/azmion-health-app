@@ -16,6 +16,7 @@
     "admin_access.problem.role_not_staff": "Only staff roles can be given here.",
     "admin_access.problem.role_needs_enrolment": "The admin role and roles that edit roles are not given at invite: give them after the person has set the second step.",
     "admin_access.problem.role_managed_by_accounts": "Patient, family adult and caregiver roles come from the accounts themselves, not from here.",
+    "admin_access.problem.role_managed_by_partners": "A partner account gets its roles from its partner, not from here.",
     "admin_access.problem.cannot_change_own_roles": "You cannot change your own roles. Ask another admin.",
     "admin_access.problem.cannot_change_own_bmdc": "You cannot change your own BMDC number. Ask another admin.",
     "admin_access.problem.cannot_change_own_phone": "You cannot change your own phone number here. Ask another admin.",

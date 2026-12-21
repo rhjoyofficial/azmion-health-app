@@ -26,7 +26,9 @@ use Illuminate\Support\Facades\DB;
  * 'staff_roles'), compared AFTER the locks. The requested set is diffed with that set; RevokeRole and GrantRole do the
  * work inside this one transaction, so the last-admin guard of RevokeRole holds and a failure undoes every step.
  *
- * Refused: the own roles (cannot_change_own_roles, 403); PAT, FAD and CG, which the accounts module gives
+ * Refused, before any lock or write: a partner account (role_managed_by_partners, 403; decision 37 "only unscoped
+ * staff-kind roles here", partner users and their roles come in WP-22; verifier round 2, R2-L1). Refused: the own
+ * roles (cannot_change_own_roles, 403); PAT, FAD and CG, which the accounts module gives
  * (role_managed_by_accounts, 403); any other non-staff role (role_not_staff); an unknown code (unknown_role); ADM or a
  * role holding foundation.roles.manage for a user whose second step is not enrolled (second_step_not_enrolled); taking
  * ADM from the last admin who can sign in (last_admin, 409, from RevokeRole). When ADM is in play every admin row is
@@ -56,6 +58,10 @@ final class SetStaffRoles
     {
         $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason);
         $this->guard->staffTarget($target);
+        if ($target->account_kind !== 'staff') {
+            // A partner account: its users and their roles come with the partner (WP-22), never a staff role here.
+            throw new AccessProblem('role_managed_by_partners', 403, 'roles');
+        }
         if ($actor->id === $target->id) {
             throw new AccessProblem('cannot_change_own_roles', 403, 'roles');
         }

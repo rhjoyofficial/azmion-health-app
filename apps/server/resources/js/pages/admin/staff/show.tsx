@@ -2,7 +2,8 @@
 // patterns of AD-07 and AD-08). ADM only. Cards: name and title (row version), the BMDC number
 // (its own step-up write, never on one's own profile), roles (Give role / Remove role, one
 // change at a time, with the roles set version; ADM and role-managing roles only once the
-// second step is set), the phone number (typed twice, shown in full, a lost-SIM change resets the
+// second step is set; a partner account gets a line why its roles are not given here, R2-L1),
+// the phone number (typed twice, shown in full, a lost-SIM change resets the
 // second step), and the account (lock, unlock, reset the second step, a new sign-in window).
 // When the target holds or ever held ADM the reset and the phone change only send a request: another admin
 // approves it from their own session (the card "Waiting for a second admin", WP-09 security
@@ -487,6 +488,13 @@ export default function StaffShow({
                                 );
                             })}
                         </ul>
+                    </AdminCard>
+                ) : null}
+                {roles.closedReason === 'partner_account' ? (
+                    <AdminCard title={t('admin_staff.roles.title')}>
+                        <p className="text-body text-text-secondary">
+                            {t('admin_staff.roles.partner_note')}
+                        </p>
                     </AdminCard>
                 ) : null}
                 {actions.setBmdc ? (

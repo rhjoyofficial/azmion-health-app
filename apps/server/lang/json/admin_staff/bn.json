@@ -60,6 +60,7 @@
     "admin_staff.roles.remove": "দায়িত্ব সরান",
     "admin_staff.roles.held": "আছে",
     "admin_staff.roles.needs_enrolment": "শুধু দ্বিতীয় ধাপ ঠিক করার পরে।",
+    "admin_staff.roles.partner_note": "এটি একটি পার্টনার অ্যাকাউন্ট। এর দায়িত্ব পার্টনার থেকে আসে, এই পাতা থেকে নয়।",
     "admin_staff.roles.give.title": "{role} দেবেন?",
     "admin_staff.roles.remove.title": "{role} সরাবেন?",
     "admin_staff.account.title": "অ্যাকাউন্ট ও দ্বিতীয় ধাপ",

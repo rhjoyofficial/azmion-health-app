@@ -16,6 +16,7 @@
     "admin_access.problem.role_not_staff": "এখানে শুধু স্টাফ দায়িত্ব দেওয়া যায়।",
     "admin_access.problem.role_needs_enrolment": "অ্যাডমিন আর দায়িত্ব সম্পাদনার দায়িত্ব আমন্ত্রণের সময় দেওয়া যায় না: ব্যক্তি দ্বিতীয় ধাপ সেট করার পর দিন।",
     "admin_access.problem.role_managed_by_accounts": "রোগী, পরিবারের প্রাপ্তবয়স্ক আর যত্নকারীর দায়িত্ব অ্যাকাউন্ট থেকেই আসে, এখানে নয়।",
+    "admin_access.problem.role_managed_by_partners": "পার্টনার অ্যাকাউন্টের দায়িত্ব তার পার্টনার থেকে আসে, এখান থেকে নয়।",
     "admin_access.problem.cannot_change_own_roles": "নিজের দায়িত্ব নিজে বদলানো যায় না। অন্য একজন অ্যাডমিনকে বলুন।",
     "admin_access.problem.cannot_change_own_bmdc": "নিজের বিএমডিসি নম্বর নিজে বদলানো যায় না। অন্য একজন অ্যাডমিনকে বলুন।",
     "admin_access.problem.cannot_change_own_phone": "নিজের ফোন নম্বর এখানে বদলানো যায় না। অন্য একজন অ্যাডমিনকে বলুন।",

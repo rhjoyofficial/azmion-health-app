@@ -129,6 +129,8 @@ final class StaffController
         sort($codes, SORT_STRING);
         $enrolled = $this->enrolment->isEnrolled($id);
         $isAdmin = in_array('ADM', $codes, true);
+        // A partner account gets no staff role here (decision 37; partner users and their roles come in WP-22, R2-L1).
+        $isPartner = $staffUser->account_kind !== 'staff';
         $base = "/admin/staff/{$id}";
         $url = fn (string $path, bool $open): ?string => $open ? PublicUrl::to($base.$path) : null;
 
@@ -143,8 +145,10 @@ final class StaffController
                 'isSample' => (bool) $staffUser->is_sample,
                 'version' => $profile === null ? null : ETag::of('staff_profiles', $id, key: 'user_id'),
             ],
-            'roles' => ['codes' => $codes, 'rolesVersion' => ETag::ofSet(SetStaffRoles::SET, array_keys($heldRoles))],
-            'roleOptions' => $this->roleOptions(),
+            // closedReason only on a partner account, so a staff account's props stay as they were.
+            'roles' => ['codes' => $codes, 'rolesVersion' => ETag::ofSet(SetStaffRoles::SET, array_keys($heldRoles))]
+                + ($isPartner ? ['closedReason' => 'partner_account'] : []),
+            'roleOptions' => $isPartner ? [] : $this->roleOptions(),
             'secondStep' => [
                 'method' => $twoFactor === null ? null : (string) $twoFactor->method,
                 'enrolled' => $enrolled,
@@ -161,7 +165,7 @@ final class StaffController
                 'updateProfile' => PublicUrl::to($base),
                 'setBmdc' => $url('/bmdc', ! $isSelf && $profile !== null),
                 'changePhone' => $url('/phone', ! $isSelf),
-                'setRoles' => $url('/roles', ! $isSelf),
+                'setRoles' => $url('/roles', ! $isSelf && ! $isPartner),
                 'lock' => $url('/lock', ! $isSelf && $staffUser->status === 'active' && in_array(PermissionKeys::USERS_LOCK, $held, true)),
                 'unlock' => $url('/unlock', ! $isSelf && $staffUser->status !== 'active' && in_array(PermissionKeys::USERS_UNLOCK, $held, true)),
                 'resetSecondStep' => $url('/reset-second-step', ! $isSelf && in_array(PermissionKeys::SECOND_STEP_RESET, $held, true)),

@@ -60,6 +60,7 @@
     "admin_staff.roles.remove": "Remove role",
     "admin_staff.roles.held": "Held",
     "admin_staff.roles.needs_enrolment": "Only after the second step is set.",
+    "admin_staff.roles.partner_note": "This is a partner account. Its roles come from its partner, not from this page.",
     "admin_staff.roles.give.title": "Give {role}?",
     "admin_staff.roles.remove.title": "Remove {role}?",
     "admin_staff.account.title": "Account and second step",
