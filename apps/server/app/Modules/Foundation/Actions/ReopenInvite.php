@@ -12,23 +12,26 @@ use App\Modules\Foundation\Support\AccessGuard;
 use App\Modules\Foundation\Support\AccessProblem;
 use App\Modules\Foundation\Support\PermissionKeys;
 use App\Modules\Foundation\Support\SecondStepLock;
+use App\Modules\Foundation\Support\StaffApprovals;
 use App\Modules\Foundation\Support\StaffEnrolment;
 use App\Modules\Foundation\Support\StaffTexts;
-use App\Modules\Foundation\Support\TwoStepRoles;
 use Illuminate\Support\Facades\DB;
 
 /**
  * Opens an invite again (plan-WP-09 decision 36, POST /admin/staff/{user}/reopen-invite): an account that never set
  * its second step gets a new 24 hour window, opened by the admin, and the invite text again. ADM, a fresh step-up, a
- * reason. Refused (not_an_open_invite, 409) for an account that is enrolled, and for one that holds ADM: an admin's
- * window is opened only by a second step reset, which asks a second admin to approve.
+ * reason. Refused (not_an_open_invite, 409) for an account that is not active, one that is enrolled, and one that
+ * holds or EVER held ADM (StaffApprovals::needsSecondAdmin, the one place for target checks; plan-WP-09 decision 54
+ * with the owner's decision A): such an account's window opens only through a second step reset, which asks a second
+ * admin to approve. Taking ADM away first is no way around it: before, only an account holding ADM now was refused,
+ * so one admin removed ADM alone and then reopened a lapsed window alone (verifier round 3, R3-L2).
  */
 final class ReopenInvite
 {
     public function __construct(
         private readonly AccessGuard $guard,
         private readonly StaffEnrolment $enrolment,
-        private readonly TwoStepRoles $roles,
+        private readonly StaffApprovals $approvals,
         private readonly SecondStepLock $lock,
         private readonly Clock $clock,
         private readonly AuditLogger $audit,
@@ -44,7 +47,7 @@ final class ReopenInvite
             $this->lock->lockUser($target->id);
             $account = User::query()->findOrFail($target->id);
             if ($account->status !== 'active' || $this->enrolment->isEnrolled($account->id)
-                || in_array('ADM', $this->roles->activeCodes($account->id), true)) {
+                || $this->approvals->needsSecondAdmin($account->id)) {
                 throw new AccessProblem('not_an_open_invite', 409, 'form');
             }
             $until = $this->clock->now()->addHours(ResetSecondStep::ENROL_WINDOW_HOURS);

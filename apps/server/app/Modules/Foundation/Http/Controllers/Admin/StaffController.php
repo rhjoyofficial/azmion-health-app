@@ -129,7 +129,9 @@ final class StaffController
         $codes = array_values($heldRoles);
         sort($codes, SORT_STRING);
         $enrolled = $this->enrolment->isEnrolled($id);
-        $isAdmin = in_array('ADM', $codes, true);
+        // Holds or ever held ADM: the same question the writes ask (StaffApprovals::needsSecondAdmin), so the page and
+        // the Actions agree (decision A; verifier round 3, R3-L2 for the reopen button).
+        $needsApprover = $approvals->needsSecondAdmin($id);
         // A partner account gets no staff role here (decision 37; partner users and their roles come in WP-22, R2-L1).
         $isPartner = $staffUser->account_kind !== 'staff';
         $base = "/admin/staff/{$id}";
@@ -158,8 +160,7 @@ final class StaffController
                 'enrolUntil' => $twoFactor?->enrol_until === null ? null : (string) $twoFactor->enrol_until,
             ],
             'isSelf' => $isSelf,
-            // The same question the writes ask (StaffApprovals::needsSecondAdmin), so the page and the Actions agree.
-            'needsApprover' => $approvals->needsSecondAdmin($id),
+            'needsApprover' => $needsApprover,
             // The requests on this account that wait for a second admin (WP-09 security review 19 Dec, FIX-1).
             'approvals' => array_values(StaffApprovalController::rows($viewer,
                 array_values(StaffApprovalController::open()->where('target_user_id', $id)->orderBy('created_at')->get()->all()))),
@@ -172,7 +173,8 @@ final class StaffController
                 'lock' => $url('/lock', ! $isSelf && $staffUser->status === 'active' && in_array(PermissionKeys::USERS_LOCK, $held, true)),
                 'unlock' => $url('/unlock', ! $isSelf && $staffUser->status !== 'active' && in_array(PermissionKeys::USERS_UNLOCK, $held, true)),
                 'resetSecondStep' => $url('/reset-second-step', ! $isSelf && in_array(PermissionKeys::SECOND_STEP_RESET, $held, true)),
-                'reopenInvite' => $url('/reopen-invite', ! $isSelf && ! $enrolled && ! $isAdmin && $staffUser->status === 'active'),
+                // An admin account (holds or ever held ADM) reopens only through a second step reset (ReopenInvite).
+                'reopenInvite' => $url('/reopen-invite', ! $isSelf && ! $enrolled && ! $needsApprover && $staffUser->status === 'active'),
                 'history' => PublicUrl::to($base.'/history'),
                 'back' => PublicUrl::to('/admin/staff'),
                 'approvals' => PublicUrl::to('/admin/staff-approvals'),
