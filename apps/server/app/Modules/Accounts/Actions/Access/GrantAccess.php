@@ -52,7 +52,8 @@ final class GrantAccess
                 ->whereNull('revoked_at')->lockForUpdate()->get();
 
             foreach ($sameKey as $row) {
-                if ($row->valid_until !== null && $row->valid_until->lessThanOrEqualTo($now)) {
+                // parse() takes the cast's CarbonImmutable and the string the static analysis reads from the schema alike.
+                if ($row->valid_until !== null && CarbonImmutable::parse($row->valid_until)->lessThanOrEqualTo($now)) {
                     $row->forceFill(['revoked_at' => $now, 'updated_at' => $now])->save();
                     $this->audit->audit('access_grant.revoked', $row, after: ['revoked_at' => $now->toIso8601ZuluString('microsecond')], reason: 'expired');
 
