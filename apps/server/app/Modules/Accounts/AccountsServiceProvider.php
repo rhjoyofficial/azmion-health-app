@@ -4,11 +4,15 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts;
 
+use App\Core\Auth\Contracts\ActingForResolver;
+use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
+use App\Modules\Accounts\Support\PersonAccess;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -24,6 +28,12 @@ final class AccountsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(SignInGates::class, AccountsSignInGates::class);
+        // plan-WP-08 decision 3: one class decides who may touch whose data, memoised for the request only. scoped(),
+        // never singleton(), for PersonAccess and the two Core resolvers it answers, so no answer outlives its request
+        // or job (BasePolicy takes the resolver from the container on every call).
+        $this->app->scoped(PersonAccess::class);
+        $this->app->scoped(ActingForResolver::class, fn (Application $app): PersonAccess => $app->make(PersonAccess::class));
+        $this->app->scoped(ShareResolver::class, fn (Application $app): PersonAccess => $app->make(PersonAccess::class));
         // plan-WP-08 decision 47: an export link never outlives its file.
         $this->app->tag([ExportLinkWithinRetention::class], SettingsService::CROSS_CHECKS);
     }
