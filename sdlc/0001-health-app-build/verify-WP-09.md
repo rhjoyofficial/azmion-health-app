@@ -1914,3 +1914,30 @@ Gate after decisions A and B (gate-wave13, code head e828b89, `H:/WORK/AZMION/wp
 ALL CHECKS PASSED
 GATE_EXIT=0
 ```
+
+### Round 3 (21 Dec, head d5dd47c, code head e828b89): VERIFIED, two LOWs
+
+Fresh-context verifier; full report `H:/WORK/AZMION/wp09-scratch/verify-r3/REPORT.md` (scripts in `verify-r3/scripts/`, outputs in `verify-r3/out/`). Its scratch database `dorodi_wp09_verify_r3` was dropped and the worktree was clean after it. Decisions A and B and the cooling rule held by real HTTP, raw SQL and the tests: revoke-first, lock-first and former-and-locked targets only open a request; the requester, a non-admin, no step-up, a stale step-up and a step-up from another device cannot approve a grant; the role editor, copy and invite side doors stay shut; two saves racing and two approvals racing give one grant; the cooling rule refuses after a lock or a removal of ADM and its window follows the setting at 24, 72 and 720 hours; migration 009110 holds against raw SQL and both rollback counts work.
+
+- **R3-L1 (LOW):** a role grant request still ran after its requester was locked (the phone change and reset requests of a locked requester were refused). Fixed test-first: red eecc0ca (`LockedRequesterApprovalTest`, 7), fix 9744e31 (the approval path of a grant asks `isActiveAdmin` of the requester under its locks, before any write: 403, the request stays pending and unchanged, as the phone path), order fix 3548cda (ChangeStaffPhone asks its actor check where ResetSecondStep asked it, after `last_admin` and `phone_in_use`; departure V3F-3). Each refusal now names its action in bn and en (three `admin_access.forbidden.*_needs_active_admin` keys).
+- **R3-L2 (LOW):** ReopenInvite refused only a current ADM holder, so one admin could remove ADM and then reopen a former admin's enrolment window alone. Fixed test-first: red c827316 (`ReopenInviteFormerAdminTest`, 5), fix 1483a70 (ReopenInvite asks `needsSecondAdmin()`, 409 `not_an_open_invite`, nothing written; the staff page closes the action on the same question).
+- Docs 2acba18 and 28bdfe7 (plan-WP-09 "Departures during the build, verifier round 3"). Known and carried: R1-L2 and raw SQL deleting `user_roles` rows or truncating `staff_approvals` (WP-07b).
+
+Narrow fresh-context check of the two fixes (head 28bdfe7, report `H:/WORK/AZMION/wp09-scratch/verify-r3c/REPORT.md`, scratch database `dorodi_wp09_verify_r3c` dropped): **R3-L1 CLOSED, R3-L2 CLOSED**, nothing near them broken (the five approval test files 46 passed, the race file's Access part 12, Foundation 1014, Admin 479, staff page jsdom 44; the V3F-3 race case 5 of 5). The new order reveals less than before, not more. One new LOW, words only, carried to the follow-up branch after the merge: **R3C-L1**, when the requester lost ADM (not a lock) before the approval, the refusal is still correct (403, nothing written) but shows the English-only sentence of `AccessGuard::check` instead of the new words (the phone approval showed the same sentence before; not a regression).
+
+Gate after round 3 fixes (gate-wave14, code head 28bdfe7, `H:/WORK/AZMION/wp09-scratch/gate-wave14.log`):
+
+```
+161 tables, 1384 columns: apps\server\tests\Schema\spec02-columns.json matches spec/02
+196 spec rows, 209 keys: apps\server\tests\Schema\spec08-settings.json matches spec/08
+16 modules, 172 spec rows: apps\server\tests\Schema\spec03-permissions.json matches spec/03
+ Test Files  130 passed (130)      Tests  1140 passed (1140)
+ Test Files  11 passed (11)        Tests  487 passed (487)
+    PASS   ........................................................ 1297 files
+ [OK] No errors
+  Parallel: 12 processes
+  Tests:    6024 passed (83792 assertions)
+  Duration: 410.44s
+ALL CHECKS PASSED
+GATE_EXIT=0
+```
