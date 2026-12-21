@@ -222,3 +222,45 @@ it('runs the prune job on the maintenance queue, once per try', function (): voi
 
     expect($job->queue)->toBe('maintenance')->and($job->tries)->toBe(1);
 });
+
+// plan-WP-08 decision 37: the guest number move gets its own ticket kind (phone_move, no user, not renewable,
+// auth.ticket_minutes) and the old owner's objection link its own (move_objection, a user, 72 hours).
+
+it('issues the two WP-08 kinds with their own lives and owners (plan-WP-08 decision 37)', function (): void {
+    $move = $this->issue->handle(TicketKind::PhoneMove, Surface::PatientWeb, $this->hash, 'patient', null);
+    $objection = $this->issue->handle(TicketKind::MoveObjection, Surface::PatientWeb, $this->hash, 'patient', $this->user->id);
+
+    expect($move->model->user_id)->toBeNull()
+        ->and($move->model->expires_at->equalTo($this->clock->now()->addMinutes(30)))->toBeTrue()
+        ->and($objection->model->user_id)->toBe($this->user->id)
+        ->and($objection->model->expires_at->equalTo($this->clock->now()->addHours(72)))->toBeTrue();
+});
+
+it('refuses a phone_move ticket for a login and a move_objection ticket without one', function (): void {
+    expect(fn () => $this->issue->handle(TicketKind::PhoneMove, Surface::PatientWeb, $this->hash, 'patient', $this->user->id))->toThrow(LogicException::class)
+        ->and(fn () => $this->issue->handle(TicketKind::MoveObjection, Surface::PatientWeb, $this->hash, 'patient', null))->toThrow(LogicException::class)
+        ->and([TicketKind::PhoneMove->needsUser(), TicketKind::PhoneMove->renewable()])->toBe([false, false])
+        ->and([TicketKind::MoveObjection->needsUser(), TicketKind::MoveObjection->renewable()])->toBe([true, false]);
+});
+
+it('refuses a phone_move ticket where a user ticket is asked, and a sign-up or phone_change ticket where phone_move is asked', function (TicketKind $issued, TicketKind $asked): void {
+    $ticket = $this->issue->handle($issued, Surface::PatientWeb, $this->hash, 'patient', $issued->needsUser() ? $this->user->id : null);
+
+    $problem = codesTicketRefusal(fn () => $this->consume->consume($ticket->ticket, $asked, Surface::PatientWeb));
+
+    expect($problem->problemCode)->toBe('ticket_invalid')
+        ->and($ticket->model->fresh()->consumed_at)->toBeNull();
+})->with([
+    'phone_move at the number-change confirm' => [TicketKind::PhoneMove, TicketKind::PhoneChange],
+    'phone_move at the PIN reset' => [TicketKind::PhoneMove, TicketKind::PinReset],
+    'phone_move at the second step' => [TicketKind::PhoneMove, TicketKind::SecondStep],
+    'sign_up at the guest submit' => [TicketKind::SignUp, TicketKind::PhoneMove],
+    'phone_change at the guest submit' => [TicketKind::PhoneChange, TicketKind::PhoneMove],
+]);
+
+it('consumes a phone_move ticket once', function (): void {
+    $ticket = $this->issue->handle(TicketKind::PhoneMove, Surface::PatientWeb, $this->hash, 'patient', null);
+    $this->consume->consume($ticket->ticket, TicketKind::PhoneMove, Surface::PatientWeb, $this->hash);
+
+    expect(codesTicketRefusal(fn () => $this->consume->consume($ticket->ticket, TicketKind::PhoneMove, Surface::PatientWeb, $this->hash))->problemCode)->toBe('ticket_used');
+});
