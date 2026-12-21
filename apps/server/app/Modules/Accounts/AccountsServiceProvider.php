@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace App\Modules\Accounts;
 
 use App\Core\Auth\Contracts\SignInGates;
+use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
+use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
@@ -22,6 +24,8 @@ final class AccountsServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(SignInGates::class, AccountsSignInGates::class);
+        // plan-WP-08 decision 47: an export link never outlives its file.
+        $this->app->tag([ExportLinkWithinRetention::class], SettingsService::CROSS_CHECKS);
     }
 
     public function boot(): void

@@ -49,6 +49,20 @@ declare(strict_types=1);
  *   picture stays inside the re-encoder's 256 MiB working budget.
  * - NEW rate_limits.media [1200, 1] per IP: the limiter of the picture routes (decision 28, plan-WP-10 R5), so
  *   pictures never spend the `public` bucket; spec_row rate_limits.<limiter>, sensitive like its siblings, class none.
+ *
+ * Named departures of plan-WP-08 (decisions 6 and 47, by CR; 216 definitions become 226):
+ * - accounts.profile_required_fields loses `photo` from its allowed list (decision 6): no persons column and no screen
+ *   hold a photo, so an admin could otherwise keep every profile below 100%. The default is unchanged.
+ * - NEW, spec_row null, not sensitive: accounts.invite_valid_days (7, 1 to 30, class none), caregiver.link_end_presets_days
+ *   ([30, 90, 365], items 1 to 3650, class role), data_rights.export_link_hours (24, 1 to 168, class none),
+ *   data_rights.export_max_downloads (3, 1 to 10, class none), accounts.patient_lookup_daily_alert (100, 10 to 1000,
+ *   class role), accounts.dependant_restore_days (30, 1 to 365, class role). Lead decision O2 (21 Dec 2026): the end
+ *   dates of a caregiver link and the restore window set how long someone may act in another person's record, and the
+ *   look-up alarm guards an insider; so those four are class role.
+ * - NEW limiters, spec_row rate_limits.<limiter>, sensitive like their siblings: rate_limits.invites ([10, 1440] per
+ *   inviter), rate_limits.invite_sms ({per_phone: [1, 1440]}, counted only by the Action through hitPhone, never by a
+ *   route), rate_limits.nid_save ([3, 1440] per account), all class none; rate_limits.patient_lookup ([30, 60] per staff
+ *   user, class role, O2).
  */
 
 return [
@@ -501,6 +515,14 @@ return [
         'description' => 'Caregivers may share recordings.',
     ],
     [
+        'key' => 'caregiver.link_end_presets_days', 'spec_row' => null, 'type' => 'int_list',
+        'default' => [30, 90, 365],
+        'min' => 1, 'max' => 5, 'allowed' => ['item_min' => 1, 'item_max' => 3650],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'End dates, in days, a patient may pick for a caregiver link, besides no end date (plan-WP-08).',
+    ],
+    [
         'key' => 'calls.sms_fallback_seconds', 'spec_row' => 'calls.sms_fallback_seconds', 'type' => 'int',
         'default' => 30,
         'min' => 10, 'max' => 120, 'allowed' => null,
@@ -585,7 +607,7 @@ return [
     [
         'key' => 'accounts.profile_required_fields', 'spec_row' => 'accounts.profile_required_fields', 'type' => 'text_list',
         'default' => ['name', 'birth_date', 'sex', 'area'],
-        'min' => null, 'max' => null, 'allowed' => ['name', 'birth_date', 'sex', 'area', 'blood_group', 'photo', 'preferred_language'],
+        'min' => null, 'max' => null, 'allowed' => ['name', 'birth_date', 'sex', 'area', 'blood_group', 'preferred_language'], // plan-WP-08 decision 6
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Profile fields counted for the profile completeness percentage.',
@@ -597,6 +619,30 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days of evidence asked before a phone number moves to a new account.',
+    ],
+    [
+        'key' => 'accounts.invite_valid_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 7,
+        'min' => 1, 'max' => 30, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days an invitation to join a family group, to help as a caregiver or to move to an own login stays open (plan-WP-08).',
+    ],
+    [
+        'key' => 'accounts.patient_lookup_daily_alert', 'spec_row' => null, 'type' => 'int',
+        'default' => 100,
+        'min' => 10, 'max' => 1000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Patient account look-ups by one staff user in one day above which every admin is told (plan-WP-08).',
+    ],
+    [
+        'key' => 'accounts.dependant_restore_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 1, 'max' => 365, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Days after a dependant is removed from a family during which the family can bring the record back or download it (plan-WP-08).',
     ],
     [
         'key' => 'accounts.number_reuse_block_days', 'spec_row' => 'accounts.number_reuse_block_days', 'type' => 'int',
@@ -910,6 +956,38 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on website pictures (logo, page pictures, doctor photos), per IP only: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.invites', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [10, 1440], // plan-WP-08 decision 47,
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on invitations sent by one patient: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.invite_sms', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => ['per_phone' => [1, 1440]], // plan-WP-08 decision 47,
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on invitation text messages to one phone number, whoever sends them: {per_phone: [count, minutes]}.',
+    ],
+    [
+        'key' => 'rate_limits.nid_save', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [3, 1440], // plan-WP-08 decision 47,
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on tries to save a national ID number, per account: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.patient_lookup', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [30, 60], // plan-WP-08 decision 47,
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Rate limit on patient account look-ups by one staff user: [count, minutes].',
     ],
     [
         'key' => 'api.idempotency_hours', 'spec_row' => 'api.idempotency_hours', 'type' => 'int',
@@ -1338,6 +1416,22 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days to answer a data rights request.',
+    ],
+    [
+        'key' => 'data_rights.export_link_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 1, 'max' => 168, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Hours the download link of a data export works (plan-WP-08).',
+    ],
+    [
+        'key' => 'data_rights.export_max_downloads', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 10, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Downloads one data export allows (plan-WP-08).',
     ],
     // 2.15 Perks, tokens, loyalty, invites, packages
     [

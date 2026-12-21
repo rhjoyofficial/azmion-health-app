@@ -1165,4 +1165,18 @@ return [
         'scope' => 'O: the user\'s own account',
         'reason' => 'plan-WP-07 decisions 13 to 15, 25 and the security pages (WB-27, DC-30, staff security page)',
     ],
+    [
+        'key' => 'accounts.patient_lookup', 'module' => 'M02', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Look up a patient account by its exact phone number (AD-09), with a written reason',
+        'letters' => 'N N - N N N N N N R N N N R N',
+        'scope' => 'R: exact phone only, a written reason before the result shows; patient accounts only, no clinical data',
+        'reason' => 'plan-WP-08 decisions 36 and 40 (review R15): its own key, not foundation.users.lock',
+    ],
+    [
+        'key' => 'foundation.legal_holds.manage', 'module' => 'M01', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Place or release a legal hold on a person or a consult',
+        'letters' => 'N N - N N N N N N N N N N R N',
+        'scope' => 'R: written reason and a fresh step-up; every release is told to every active admin',
+        'reason' => 'plan-WP-08 decisions 34 and 40 (spec/03 9.1, spec/05 /admin/legal-holds)',
+    ],
 ];
