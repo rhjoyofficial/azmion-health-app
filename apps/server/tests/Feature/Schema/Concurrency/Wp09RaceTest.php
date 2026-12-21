@@ -1047,9 +1047,12 @@ describe('Settings', function (): void {
 
 describe('Access', function (): void {
     beforeEach(function (): void {
-        TestClock::install(CarbonImmutable::now('UTC')->startOfSecond()->format('Y-m-d H:i:s'));
-        $this->pdo = wp09AccessPdo();
+        // The marker first, from the real clock, then the clock frozen at the next whole second: every id the frozen clock
+        // makes (the audit rows) then sorts after the marker and the cleanup removes it. Frozen at the start of the current
+        // second, with the marker taken after it, those ids sorted before the marker and stayed behind.
         $this->marker = (string) Str::uuid7();
+        TestClock::install(CarbonImmutable::now('UTC')->addSecond()->startOfSecond()->format('Y-m-d H:i:s'));
+        $this->pdo = wp09AccessPdo();
         // The Actions read settings and the catalogue on their own connections: commit both for the test, delete them after
         // the test transaction has rolled back.
         if ((int) wp09AccessValue($this->pdo, 'SELECT count(*) FROM setting_definitions') === 0) {
