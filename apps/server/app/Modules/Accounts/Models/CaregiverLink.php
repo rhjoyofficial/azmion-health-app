@@ -35,6 +35,8 @@ final class CaregiverLink extends Model
         return [
             'accepted_at' => 'immutable_datetime',
             'revoked_at' => 'immutable_datetime',
+            // plan-WP-08 decision 21: the optional end date of the link.
+            'valid_until' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

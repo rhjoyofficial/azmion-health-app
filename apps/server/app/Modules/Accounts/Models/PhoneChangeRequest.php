@@ -37,6 +37,12 @@ final class PhoneChangeRequest extends Model
             'old_phone_hash' => Bytea::class,
             'new_phone_hash' => Bytea::class,
             'completed_at' => 'immutable_datetime',
+            // plan-WP-08 decision 37: the support number move.
+            'new_phone_enc' => 'encrypted',
+            'approved_at' => 'immutable_datetime',
+            'objected_at' => 'immutable_datetime',
+            'name_matched' => 'boolean',
+            'birth_date_matched' => 'boolean',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
