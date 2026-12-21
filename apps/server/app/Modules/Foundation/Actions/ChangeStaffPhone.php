@@ -63,7 +63,10 @@ final class ChangeStaffPhone
     /** @throws AccessProblem|AuthProblem|AuthorizationException */
     public function handle(User $actor, User $target, string $phone, string $reason, ?SecondAdminApproval $approval = null): void
     {
-        $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason);
+        // On an approval the actor is the requester: one whose ADM was revoked since asking no longer holds the
+        // permission, and is answered in the words of a phone change, as a locked one is below (follow-up 1, R3C-L1).
+        $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason,
+            refusal: $approval === null ? null : 'admin_access.forbidden.phone_change_needs_active_admin');
         $this->guard->staffTarget($target);
         if ($actor->id === $target->id) {
             throw new AccessProblem('cannot_change_own_phone', 403, 'phone');

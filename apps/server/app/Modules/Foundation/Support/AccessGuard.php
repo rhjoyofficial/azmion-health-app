@@ -7,6 +7,7 @@ namespace App\Modules\Foundation\Support;
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Ids\SystemActor;
+use App\Core\Ui\Words;
 use App\Models\User;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\Eloquent\Builder;
@@ -27,12 +28,17 @@ final class AccessGuard
     /**
      * Returns the reason, trimmed.
      *
+     * $refusal: the words key of the 403 when the actor lacks $permission, for an Action that runs again as the
+     * requester when a second admin approves (DecideStaffApproval). Such a requester lost ADM since asking (only ADM
+     * holds foundation.roles.manage), so the answer names the change, in bn and en, instead of the sentence below
+     * (WP-09 follow-up 1, R3C-L1). The same AuthorizationException and 403 either way; null on the normal path.
+     *
      * @throws AuthorizationException|ValidationException|AuthProblem
      */
-    public function check(User $actor, string $permission, string $reason, bool $stepUp = true): string
+    public function check(User $actor, string $permission, string $reason, bool $stepUp = true, ?string $refusal = null): string
     {
         if (! in_array($permission, app(PermissionLookup::class)->permissionsFor($actor), true)) {
-            throw new AuthorizationException("This needs {$permission}.");
+            throw new AuthorizationException($refusal === null ? "This needs {$permission}." : Words::get($refusal));
         }
         $reason = trim($reason);
         if ($reason === '' || mb_strlen($reason) > self::REASON_MAX) {
