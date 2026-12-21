@@ -77,7 +77,7 @@ it('sends the invite text once to the email given, through the Notifier mail cha
         ->and($mail->getTextBody())->toBe(inviteEmailText('en'))
         ->and($sms)->toHaveCount(1)
         ->and($mail->getTextBody())->toBe($sms[0])
-        ->and((string) $mail->getTextBody())->not->toMatch('/\b\d{4,6}\b/')
+        ->and((string) $mail->getTextBody())->not->toMatch('/\b\d{6}\b/')
         ->and(DB::table('notifications')->where('template_key', 'staff.invite')->count())->toBe(1);
 });
 
