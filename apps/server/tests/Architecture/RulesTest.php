@@ -283,13 +283,10 @@ test('nobody asks "acting for" without a scope: actingFor() and actsFor() always
 
 /**
  * Files outside Admin and the base's reader that still read `areas` directly, each with its owner. The list can only
- * shrink: WP-08 moves both to AreaTree, and whichever of WP-08 and WP-09 merges second deletes these lines
+ * shrink: WP-08 step 1 moved both of its files (ConsentPages, SignUpDetailsRequest) to AreaTree and deleted their lines
  * (decision 24; D-0a: SignUpController reads through ConsentPages, so it needs no line).
  */
-const ARCH_AREAS_READ_EXCEPTIONS = [
-    'app/Modules/Accounts/Support/ConsentPages.php' => 'WP-08 step 1 moves the district and upazila lists to AreaTree',
-    'app/Modules/Accounts/Http/Requests/SignUpDetailsRequest.php' => 'WP-08 step 1 checks the upazila through AreaTree::findUpazila',
-];
+const ARCH_AREAS_READ_EXCEPTIONS = [];
 
 /** @return list<string> the files of $hits ("path:line ..."), each once */
 function archHitFiles(array $hits): array
@@ -304,6 +301,8 @@ test('no module reads the areas table except Admin and the base reader PlainArea
 });
 
 test('every named areas exception still reads the table, so a moved file leaves the list (the list only shrinks)', function (): void {
+    // The list is empty since WP-08 step 1; this keeps the test asserting something while it is.
+    expect(ARCH_AREAS_READ_EXCEPTIONS)->toBeArray();
     foreach (array_keys(ARCH_AREAS_READ_EXCEPTIONS) as $file) {
         $path = dirname(__DIR__, 2).'/'.$file;
         expect(is_file($path))->toBeTrue("{$file} is gone: delete its line")

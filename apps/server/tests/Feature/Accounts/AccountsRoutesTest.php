@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+use Illuminate\Routing\Route as RoutingRoute;
+use Illuminate\Support\Facades\Route;
+
+/*
+ * plan-WP-08: the Accounts routes as data. Step 1 builds the `if-match` middleware (decision 8: a missing or empty
+ * If-Match on the three versioned API writes answers 428 precondition_required before the controller runs); the route
+ * table (who may call each route, its limiter, its middleware) is added here as the groups build the routes.
+ */
+
+/** The routes that carry `if-match` (decision 8): the two profile PATCHes and the sharing PUT, added with them. */
+const ACCOUNTS_IF_MATCH_ROUTES = [];
+
+beforeEach(function (): void {
+    Route::put('/api/v1/_test/if-match', fn () => response()->json(['ran' => true]))->middleware('if-match');
+});
+
+it('answers 428 precondition_required, before the controller runs, when If-Match is missing or empty (decision 8)', function (?string $header): void {
+    $headers = ['Accept-Language' => 'en'];
+    if ($header !== null) {
+        $headers['If-Match'] = $header;
+    }
+
+    $answer = $this->putJson('/api/v1/_test/if-match', [], $headers);
+
+    $answer->assertStatus(428)->assertHeader('Content-Type', 'application/problem+json');
+    expect($answer->json('code'))->toBe('precondition_required')
+        ->and($answer->json('title'))->toBe(__('accounts_errors.precondition_required', [], 'en'))
+        ->and($answer->json('title'))->not->toBe('precondition_required')
+        ->and($answer->json('ran'))->toBeNull();
+})->with(['missing' => [null], 'empty' => [''], 'spaces' => ['   ']]);
+
+it('speaks Bangla by default', function (): void {
+    $answer = $this->putJson('/api/v1/_test/if-match', [], ['Accept-Language' => 'bn'])->assertStatus(428);
+
+    expect($answer->json('title'))->toBe(__('accounts_errors.precondition_required', [], 'bn'))
+        ->and($answer->json('title'))->not->toBe(__('accounts_errors.precondition_required', [], 'en'));
+});
+
+it('lets the request through when If-Match carries a version; the version check itself is the Action\'s (ETag)', function (): void {
+    $this->putJson('/api/v1/_test/if-match', [], ['If-Match' => '"v1"'])->assertOk()->assertJson(['ran' => true]);
+});
+
+it('puts if-match on exactly the versioned Accounts writes and on no other route', function (): void {
+    $carrying = collect(Route::getRoutes()->getRoutes())
+        ->filter(fn (RoutingRoute $route): bool => in_array('if-match', $route->gatherMiddleware(), true))
+        ->map(fn (RoutingRoute $route): string => implode('|', $route->methods()).' '.$route->uri())
+        ->reject(fn (string $route): bool => str_contains($route, '_test/'))
+        ->sort()->values()->all();
+
+    expect($carrying)->toBe(ACCOUNTS_IF_MATCH_ROUTES);
+});
