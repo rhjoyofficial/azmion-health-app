@@ -150,6 +150,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'foundation.users.unlock', 'foundation.second_step.reset', 'accounts.security.manage_own',
             // plan-WP-09 decision 34: named departures, each with its source in the matrix.
             'admin.settings.read_money', 'admin.settings.read_history', 'admin.clinical_rules.read',
+            // plan-WP-08 decision 40 (Interfaces 4): AD-09 patient look-up and legal holds.
+            'accounts.patient_lookup', 'foundation.legal_holds.manage',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')

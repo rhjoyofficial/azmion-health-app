@@ -47,11 +47,22 @@ const CATALOGUE_DEPARTURES = [
     'retention.auth_events.days' => 'plan-WP-07 R26 owner decision, by CR: retention of auth_events and auth_tickets',
     'auth.staff_approval_minutes' => 'WP-09 security review 19 Dec (FIX-1): life of a request that waits for a second admin',
     'auth.admin_grant_cooldown_hours' => 'owner decision B, item 8 (21 Dec): hours a sole admin who locked an admin or removed ADM waits before granting admin power alone',
+    // plan-WP-08 decision 47 (by CR): the six account settings that are not limiters.
+    'accounts.invite_valid_days' => 'plan-WP-08 decisions 14 and 47: days an invitation stays open',
+    'caregiver.link_end_presets_days' => 'plan-WP-08 decisions 21 and 47: the end dates a patient may pick for a caregiver link',
+    'data_rights.export_link_hours' => 'plan-WP-08 decisions 30 and 47: hours an export download link works',
+    'data_rights.export_max_downloads' => 'plan-WP-08 decisions 30 and 47: downloads one export allows',
+    'accounts.patient_lookup_daily_alert' => 'plan-WP-08 decisions 36 and 47 (review R15): look-ups by one staff user in a day above which admins are told',
+    'accounts.dependant_restore_days' => 'plan-WP-08 decisions 47 and 49 (review R26): days a removed dependant can be restored and exported',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
 const CATALOGUE_NEW_LIMITERS = [
     'media' => 'plan-WP-09 decision 28 (plan-WP-10 R5): picture requests per IP, so pictures never spend the public bucket',
+    'invites' => 'plan-WP-08 decisions 14 and 41: invitations per inviter',
+    'invite_sms' => 'plan-WP-08 decisions 14 and 41 (review R5): invitation SMS per invitee phone, never the sign-in code budget',
+    'nid_save' => 'plan-WP-08 decisions 7 and 41 (review R14): NID save tries per account',
+    'patient_lookup' => 'plan-WP-08 decisions 36 and 41 (review R15): patient look-ups per staff user',
 ];
 
 /** Rows spec/08's section would make sensitive that every app must read before sign-in (plan-WP-09 decision 52 c). */
@@ -80,6 +91,11 @@ const CATALOGUE_DEFAULT_CHANGES = [
     // plan-WP-09 decision 28: a new limiter, so its default is this plan's (about a hundred first-time page views a
     // minute from one carrier address).
     'rate_limits.media' => [1200, 1],
+    // plan-WP-08 decision 47: four new limiters, so their defaults are this plan's.
+    'rate_limits.invites' => [10, 1440],
+    'rate_limits.invite_sms' => ['per_phone' => [1, 1440]],
+    'rate_limits.nid_save' => [3, 1440],
+    'rate_limits.patient_lookup' => [30, 60],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */
@@ -93,7 +109,8 @@ const CATALOGUE_ALLOWED_LISTS = [
     'two_step.roles_may_disable' => ['PAT', 'FAD', 'DOC', 'DUT'],
     'lang.enabled' => ['bn', 'en'],
     'consult.types' => ['video', 'audio'],
-    'accounts.profile_required_fields' => ['name', 'birth_date', 'sex', 'area', 'blood_group', 'photo', 'preferred_language'],
+    // plan-WP-08 decision 6 (by CR): photo leaves the list; no persons column and no screen hold a photo.
+    'accounts.profile_required_fields' => ['name', 'birth_date', 'sex', 'area', 'blood_group', 'preferred_language'],
     // The checkout purpose types of spec/02 M08 (checkouts_purpose_type_check).
     'documents.invoice_purposes' => ['booking', 'doctor_chat', 'package', 'plan', 'service_order', 'wallet_topup', 'fee_difference'],
 ];
@@ -151,6 +168,10 @@ const CATALOGUE_STEP_UP_ROLE = [
     // Owner decision B, item 8: how long a sole admin who lowered the admin count waits before granting admin power
     // alone; a hijacked session could otherwise shorten it (security value, class role).
     'auth.admin_grant_cooldown_hours',
+    // plan-WP-08 decisions 46 and 47 (lead decision O2, 21 Dec 2026): how long someone may act in another person's
+    // record (caregiver end dates, the restore window of a removed dependant) and the insider look-up alarm of AD-09.
+    'caregiver.link_end_presets_days', 'accounts.dependant_restore_days', 'rate_limits.patient_lookup',
+    'accounts.patient_lookup_daily_alert',
 ];
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
@@ -275,7 +296,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 216 definitions with unique keys and every field', function (): void {
+it('holds 226 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -294,8 +315,8 @@ it('holds 216 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(216)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(216)
+    expect($rows)->toHaveCount(226)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(226)
         ->and($problems)->toBe([]);
 });
 
@@ -421,11 +442,12 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(216)
+        ->and(count(catalogueRows()))->toBe(226)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 139, 'role' => 29, 'spec' => 1]);
+        // plan-WP-08 decision 47: ten new rows, four of them role (O2): none 139 to 145, role 29 to 33.
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 145, 'role' => 33, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -457,7 +479,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(77);
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(81);
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -607,7 +629,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 216 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 226 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -656,7 +678,7 @@ it('seeds exactly the 216 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(216)
+    expect($stored)->toHaveCount(226)
         ->and($problems)->toBe([]);
 });
 

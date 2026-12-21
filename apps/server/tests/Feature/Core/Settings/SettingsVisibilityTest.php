@@ -115,7 +115,12 @@ it('holds the hand-written lists to the counts of decision 7 and to the catalogu
         ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(42)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
         ->and(SettingDefinition::query()->count())->toBe(count($catalogue))
-        ->and($catalogue)->toContain('rate_limits.media');
+        ->and($catalogue)->toContain('rate_limits.media')
+        // plan-WP-08 decision 47 (plan-WP-09 Interfaces 17): the ten account settings of WP-08.
+        ->and($catalogue)->toContain('accounts.invite_valid_days', 'caregiver.link_end_presets_days',
+            'data_rights.export_link_hours', 'data_rights.export_max_downloads', 'rate_limits.invites',
+            'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
+            'accounts.patient_lookup_daily_alert', 'accounts.dependant_restore_days');
 });
 
 it('answers every definition for every sample login exactly as the hand-written table says', function (string $login): void {

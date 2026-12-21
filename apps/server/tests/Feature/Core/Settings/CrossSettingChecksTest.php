@@ -28,6 +28,7 @@ use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Education\Settings\LowDataBelowStandard;
@@ -82,8 +83,9 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         BrandColourTokenFormat::class, BrandColoursPassContrast::class, BrandNameBnLength::class, PhoneFormat::class,
         BilingualTextFilled::class, IpOrCidrList::class, ClockTimes::class, SemanticVersions::class,
         DocumentNumberPrefixes::class, ConfidenceBandsOrdered::class, RateLimitShape::class,
-        // AIServiceProvider and EducationServiceProvider, after the Core provider (bootstrap/providers.php).
-        AdapterIsActiveVendor::class, LowDataBelowStandard::class,
+        // AccountsServiceProvider (plan-WP-08 decision 47), then AIServiceProvider and EducationServiceProvider, after
+        // the Core provider (bootstrap/providers.php).
+        ExportLinkWithinRetention::class, AdapterIsActiveVendor::class, LowDataBelowStandard::class,
         // AdminServiceProvider: brand.logo_file names a live uploaded logo (plan-WP-09 decision 25).
         BrandLogoFile::class,
     ]);
@@ -359,6 +361,15 @@ it('refuses a low-data video bitrate not below the standard rendition (check 15,
         ->and(LowDataBelowStandard::standardKbps(1080))->toBe(5000)
         ->and(LowDataBelowStandard::standardKbps(359))->toBeNull()
         ->and((new LowDataBelowStandard)->problem('videos.low_data_kbps', 300, SettingScope::global(), $this->clock->now(), $this->settings))->toBeNull();
+});
+
+it('refuses an export link that outlives its file (plan-WP-08 decision 47, Accounts module)', function (): void {
+    crossCheckSave('retention.exports.days', 2);
+    crossCheckRefused('data_rights.export_link_hours', 49, 'would let an export link (49 hours) outlive its file (2 days = 48 hours)');
+    crossCheckSave('data_rights.export_link_hours', 48);
+    crossCheckRefused('retention.exports.days', 1, 'would let an export link (48 hours) outlive its file (1 days = 24 hours)');
+    crossCheckSave('retention.exports.days', 7);
+    crossCheckSave('data_rights.export_link_hours', 168);
 });
 
 it('refuses an AI adapter that names an inactive or unknown vendor (registered by the AI module)', function (): void {
