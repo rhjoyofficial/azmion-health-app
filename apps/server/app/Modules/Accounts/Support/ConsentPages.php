@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
+use App\Core\Areas\AreaTree;
 use App\Modules\Accounts\Models\ConsentDocument;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /** Page shapes of the consent documents and the area pickers (types/auth-pages.d.ts ConsentDocument, sign-up details). */
 final class ConsentPages
@@ -35,16 +35,28 @@ final class ConsentPages
         })->all());
     }
 
-    /** @return array{districts: list<array{id: string, name: string}>, upazilas: list<array{id: string, districtId: string, name: string}>} */
+    /**
+     * The district and upazila lists of the sign-up form, each in name order, read through Core's AreaTree (plan-WP-08
+     * step 1, plan-WP-09 decision 24: only Admin and the tree's reader touch the `areas` table).
+     *
+     * @return array{districts: list<array{id: string, name: string}>, upazilas: list<array{id: string, districtId: string, name: string}>}
+     */
     public static function areas(string $locale): array
     {
-        $name = $locale === 'en' ? 'name_en' : 'name_bn';
-        $districts = DB::table('areas')->where('level', 'district')->orderBy($name)->get(['id', $name]);
-        $upazilas = DB::table('areas')->where('level', 'upazila')->orderBy($name)->get(['id', 'parent_id', $name]);
+        $districts = [];
+        $upazilas = [];
+        foreach (app(AreaTree::class)->tree() as $division) {
+            foreach ($division->children as $district) {
+                $districts[] = ['id' => $district->id, 'name' => $district->name($locale)];
+                foreach ($district->children as $upazila) {
+                    $upazilas[] = ['id' => $upazila->id, 'districtId' => $district->id, 'name' => $upazila->name($locale)];
+                }
+            }
+        }
+        $byName = fn (array $a, array $b): int => strcmp($a['name'], $b['name']);
+        usort($districts, $byName);
+        usort($upazilas, $byName);
 
-        return [
-            'districts' => array_values($districts->map(fn (object $a): array => ['id' => (string) $a->id, 'name' => (string) $a->{$name}])->all()),
-            'upazilas' => array_values($upazilas->map(fn (object $a): array => ['id' => (string) $a->id, 'districtId' => (string) $a->parent_id, 'name' => (string) $a->{$name}])->all()),
-        ];
+        return ['districts' => $districts, 'upazilas' => $upazilas];
     }
 }

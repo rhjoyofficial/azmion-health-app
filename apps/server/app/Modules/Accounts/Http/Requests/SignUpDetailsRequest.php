@@ -4,9 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Requests;
 
+use App\Core\Areas\AreaTree;
 use App\Core\Http\ProblemValidation;
+use Closure;
 use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Validation\Rule;
 
 /**
  * Sign-up details (decision 36): name 1 to 100, birth date (web: DD/MM/YYYY as typed; API: YYYY-MM-DD), sex, an
@@ -27,7 +28,12 @@ final class SignUpDetailsRequest extends FormRequest
             'birth_date' => ['required', 'string', $api ? 'date_format:Y-m-d' : 'date_format:d/m/Y'],
             'sex' => ['required', 'string', 'in:female,male,other'],
             'district_id' => ['sometimes', 'nullable', 'uuid'],
-            'upazila_id' => ['required', 'uuid', Rule::exists('areas', 'id')->where('level', 'upazila')],
+            // An upazila that exists, read through Core's AreaTree (plan-WP-08 step 1, plan-WP-09 decision 24).
+            'upazila_id' => ['required', 'uuid', function (string $attribute, mixed $value, Closure $fail): void {
+                if (! is_string($value) || app(AreaTree::class)->findUpazila($value) === null) {
+                    $fail('validation.exists')->translate();
+                }
+            }],
             'language' => ['required', 'string', 'in:bn,en'],
             'pin' => ['required', 'string', 'max:12'],
             'pin_confirmation' => ['required', 'string', 'max:12'],
