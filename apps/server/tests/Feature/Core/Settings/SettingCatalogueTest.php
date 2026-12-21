@@ -46,6 +46,7 @@ const CATALOGUE_DEPARTURES = [
     'auth.ticket_max_minutes' => 'plan-WP-07 R13 owner decision, by CR: the cap those renewals reach',
     'retention.auth_events.days' => 'plan-WP-07 R26 owner decision, by CR: retention of auth_events and auth_tickets',
     'auth.staff_approval_minutes' => 'WP-09 security review 19 Dec (FIX-1): life of a request that waits for a second admin',
+    'auth.admin_grant_cooldown_hours' => 'owner decision B, item 8 (21 Dec): hours a sole admin who locked an admin or removed ADM waits before granting admin power alone',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -147,6 +148,9 @@ const CATALOGUE_STEP_UP_ROLE = [
     // WP-09 step 4 (brief-S4 item 7): how long a second admin may approve a phone change or a second step reset of
     // another admin; a hijacked session could otherwise stretch the window it waits in (security value, class role).
     'auth.staff_approval_minutes',
+    // Owner decision B, item 8: how long a sole admin who lowered the admin count waits before granting admin power
+    // alone; a hijacked session could otherwise shorten it (security value, class role).
+    'auth.admin_grant_cooldown_hours',
 ];
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
@@ -271,7 +275,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 215 definitions with unique keys and every field', function (): void {
+it('holds 216 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -290,8 +294,8 @@ it('holds 215 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(215)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(215)
+    expect($rows)->toHaveCount(216)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(216)
         ->and($problems)->toBe([]);
 });
 
@@ -417,11 +421,11 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(215)
+        ->and(count(catalogueRows()))->toBe(216)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
-        // WP-09 step 4: auth.staff_approval_minutes moves from none to role.
+        // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 139, 'role' => 28, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 139, 'role' => 29, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -603,7 +607,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 215 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 216 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -652,7 +656,7 @@ it('seeds exactly the 215 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(215)
+    expect($stored)->toHaveCount(216)
         ->and($problems)->toBe([]);
 });
 
