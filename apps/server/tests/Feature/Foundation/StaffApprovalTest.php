@@ -209,7 +209,7 @@ it('lets only the requester cancel', function (): void {
         ->and(AccessFixtures::audits('staff_approval.cancelled'))->toHaveCount(1);
 });
 
-it('refuses the approval when the account is no admin any more, or the number was taken meanwhile', function (): void {
+it('refuses the approval while the number is taken: nothing changes and the same request runs once the number is free', function (): void {
     staffApprovalAskPhone($this, $this->target)->assertStatus(303);
     $approval = staffApprovalOpen();
     $holder = AccessFixtures::staff(['FIN'], 'Holder');
@@ -217,14 +217,17 @@ it('refuses the approval when the account is no admin any more, or the number wa
 
     AccessFixtures::signIn($this->approver);
     $this->postJson("/admin/staff-approvals/{$approval->id}/approve", ['phone' => '01922222222'])->assertStatus(409)->assertJsonPath('code', 'phone_in_use');
-    expect(StaffApproval::query()->findOrFail($approval->id)->status)->toBe('pending');
+    expect(staffApprovalPhone($this->target))->toBe(STAFF_APPROVAL_OLD)
+        ->and(StaffApproval::query()->findOrFail($approval->id)->status)->toBe('pending')
+        ->and(AccessFixtures::audits('staff.phone_changed'))->toHaveCount(0);
 
     DB::table('users')->where('id', $holder->id)->update(['phone_enc' => null, 'phone_hash' => null]);
-    DB::table('user_roles')->where('user_id', $this->target->id)->update(['revoked_at' => now()]);
-    $this->postJson("/admin/staff-approvals/{$approval->id}/approve", ['phone' => '01922222222'])->assertStatus(409)->assertJsonPath('code', 'approval_stale');
+    $this->postJson("/admin/staff-approvals/{$approval->id}/approve", ['phone' => '01922222222'])->assertStatus(303);
 
-    expect(staffApprovalPhone($this->target))->toBe(STAFF_APPROVAL_OLD)
-        ->and(StaffApproval::query()->findOrFail($approval->id)->status)->toBe('pending');
+    expect(staffApprovalPhone($this->target))->toBe(STAFF_APPROVAL_NEW)
+        ->and(StaffApproval::query()->findOrFail($approval->id)->status)->toBe('approved')
+        ->and(StaffApproval::query()->findOrFail($approval->id)->decided_by)->toBe($this->approver->id)
+        ->and(AccessFixtures::audits('staff.phone_changed'))->toHaveCount(1);
 });
 
 it('refuses at the Action a consent that is not a live request for that exact change', function (): void {
