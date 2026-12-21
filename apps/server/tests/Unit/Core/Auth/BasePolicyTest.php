@@ -12,6 +12,7 @@ use App\Core\Auth\Defaults\NoConsultAccess;
 use App\Core\Auth\Defaults\NoEmergencyAccess;
 use App\Core\Auth\Defaults\NoShares;
 use App\Models\User;
+use App\Modules\Accounts\Support\PersonAccess;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Tests\Fixtures\Core\KitNote;
@@ -36,11 +37,20 @@ beforeEach(function (): void {
     Gate::policy(KitNote::class, KitNotePolicy::class);
 });
 
-it('binds a deny-all answer for every resolver until a module plugs in', function (): void {
-    expect(app(ActingForResolver::class))->toBeInstanceOf(NobodyActsFor::class)
+it('binds acting for and shares to the PersonAccess of the request (plan-WP-08 decision 3), and deny-all for the resolvers no module plugs in yet', function (): void {
+    // Scoped, never a singleton: both contracts answer through the request's one PersonAccess, and a new request gets
+    // a new one, so no answer outlives its request.
+    $access = app(PersonAccess::class);
+
+    expect(app(ActingForResolver::class))->toBe($access)
+        ->and(app(ShareResolver::class))->toBe($access)
         ->and(app(ConsultAccessResolver::class))->toBeInstanceOf(NoConsultAccess::class)
-        ->and(app(ShareResolver::class))->toBeInstanceOf(NoShares::class)
         ->and(app(EmergencyAccessResolver::class))->toBeInstanceOf(NoEmergencyAccess::class);
+
+    app()->forgetScopedInstances();
+
+    expect(app(ActingForResolver::class))->not->toBe($access)->toBe(app(PersonAccess::class))
+        ->and(app(ShareResolver::class))->toBe(app(PersonAccess::class));
 });
 
 it('says no on every helper by default, as a 404 not a 403', function (): void {
@@ -193,6 +203,12 @@ it('passes a plain scope word on to the resolver', function (string $scope): voi
 it('keeps the deny-all default deaf to every scope', function (string $scope): void {
     expect((new NobodyActsFor)->actsFor(kitUser(), (string) Str::uuid7(), $scope))->toBeFalse();
 })->with(['bookings', 'manage', 'act_for', '']);
+
+// The container answers shares with PersonAccess since WP-08, so the Core share default is proved here directly.
+it('keeps the share default deny-all, with an item or without', function (string $scope): void {
+    expect((new NoShares)->hasShare(kitUser(), (string) Str::uuid7(), $scope))->toBeFalse()
+        ->and((new NoShares)->hasShare(kitUser(), (string) Str::uuid7(), $scope, (string) Str::uuid7()))->toBeFalse();
+})->with(['bookings', 'vault_item', 'manage', '']);
 
 it('denies an ability the policy does not define, even to the owner', function (): void {
     $owner = kitUser();

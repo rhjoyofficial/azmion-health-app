@@ -58,7 +58,7 @@ it('returns the live row unchanged when the same scope is granted twice', functi
 
 it('revokes a passed row of the same key before it inserts, so a re-share after an expiry works', function (): void {
     $old = app(GrantAccess::class)->handle($this->owner, $this->person->id, 'family_share', 'user', $this->grantee->id, Scope::Payments, validUntil: CarbonImmutable::now()->addDay());
-    $this->clock->advance(2 * 86400);
+    $this->clock->advance('2 days');
 
     $new = app(GrantAccess::class)->handle($this->owner, $this->person->id, 'family_share', 'user', $this->grantee->id, Scope::Payments);
 
@@ -100,11 +100,11 @@ it('refuses the two scopes that are never a grant row', function (Scope $scope):
 
 it('revokes once and audits once; a second revoke changes nothing', function (): void {
     $grant = app(GrantAccess::class)->handle($this->owner, $this->person->id, 'family_share', 'user', $this->grantee->id, Scope::Consults);
-    $this->clock->advance(60);
+    $this->clock->advance('60 seconds');
 
     expect(app(RevokeAccess::class)->handle($this->owner, $grant, 'no longer needed'))->toBeTrue();
     $revokedAt = $grant->refresh()->revoked_at;
-    $this->clock->advance(60);
+    $this->clock->advance('60 seconds');
 
     expect(app(RevokeAccess::class)->handle($this->owner, $grant))->toBeFalse()
         ->and($grant->refresh()->revoked_at?->equalTo($revokedAt))->toBeTrue()
