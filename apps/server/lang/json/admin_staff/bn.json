@@ -98,6 +98,7 @@
     "admin_staff.approval.phone_label": "পুরো নতুন নম্বর",
     "admin_staff.approval.phone_hint": "আগে থেকে জানা নম্বরে স্টাফকে ফোন করুন এবং তিনি যে নতুন নম্বর দেন তা লিখুন।",
     "admin_staff.approval.phone_required": "পুরো নতুন নম্বর লিখুন।",
+    "admin_staff.approval.requester_inactive": "যিনি এটি চেয়েছেন সেই অ্যাডমিনের অ্যাকাউন্ট লক করা, বা তিনি এখন আর অ্যাডমিন নন। তাই এটি অনুমোদন দেওয়া যাবে না, তবে প্রত্যাখ্যান করা যাবে।",
     "admin_staff.column.last_sign_in": "শেষ সাইন ইন",
     "admin_staff.last_sign_in.never": "এখনো নয়"
 }

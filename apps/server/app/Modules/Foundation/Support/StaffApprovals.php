@@ -72,6 +72,28 @@ final class StaffApprovals
     }
 
     /**
+     * isActiveAdmin() of many accounts in ONE query, for the rows of the Waiting approvals page (no N+1; WP-09
+     * follow-up 2): the ids among $userIds of ACTIVE accounts holding an active ADM grant (revoked_at null, any scope,
+     * as TwoStepRoles::activeCodes reads it). The same rule as isActiveAdmin(); change both together. The active
+     * grants come by user_roles_user_active_index.
+     *
+     * @param  list<string>  $userIds
+     * @return list<string>
+     */
+    public function activeAdminsAmong(array $userIds): array
+    {
+        if ($userIds === []) {
+            return [];
+        }
+
+        return array_values(DB::table('users')->join('user_roles', 'user_roles.user_id', '=', 'users.id')
+            ->join('roles', 'roles.id', '=', 'user_roles.role_id')
+            ->whereIn('users.id', array_values(array_unique($userIds)))->where('users.status', 'active')
+            ->where('roles.code', 'ADM')->whereNull('user_roles.revoked_at')
+            ->distinct()->pluck('users.id')->map(fn (mixed $id): string => (string) $id)->all());
+    }
+
+    /**
      * Does a change to this account wait for a second admin (plan-WP-09 decision 54: "a second ADM approves when the
      * target holds ADM", and the owner's decision A, 21 Dec 2026: also when it EVER held ADM)? The account has an ADM
      * grant, active or revoked, WHATEVER the account status. A locked or closed admin is still an admin, else one
