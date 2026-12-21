@@ -74,6 +74,17 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * The staff texts that also go by email (plan-WP-09 decision 36: "if an email was given, the same through the
+     * Notifier's mail log"; verifier round 1, R1-L1), key => [bn title, en title]. The body is the SMS body of
+     * STAFF_SMS word for word; the Notifier sends an email row and keeps an in_app row (every Notifier key has one).
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    public const array STAFF_MAIL = [
+        'staff.invite' => ['দরদী স্টাফ আমন্ত্রণ', 'Dorodi staff invitation'],
+    ];
+
+    /**
      * The notices spec/03 also sends by SMS (5.2: the PIN lock "told by SMS log"; 6.2: a new sign-in "push + SMS log";
      * 6.4: the new number after a phone move),
      * key => [bn body, en body]; plan-WP-07 B-V5. Sent by SecurityNotices through the SmsSender. Plain words with the
@@ -132,6 +143,15 @@ final class NotificationTemplateSeeder extends Seeder
         foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS] as $key => [$bnBody, $enBody]) {
             foreach (['bn' => $bnBody, 'en' => $enBody] as $locale => $body) {
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
+            }
+        }
+        // STAFF_MAIL: the same words by email (and the in_app row the Notifier needs), R1-L1.
+        foreach (self::STAFF_MAIL as $key => [$bnTitle, $enTitle]) {
+            [$bnBody, $enBody] = self::STAFF_SMS[$key];
+            foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
+                foreach (['in_app', 'email'] as $channel) {
+                    $security[] = ['key' => $key, 'channel' => $channel, 'locale' => $locale, 'title' => $title, 'body' => $body];
+                }
             }
         }
         DB::table('notification_templates')->insertOrIgnore(array_map(fn (array $row): array => $row + [

@@ -33,8 +33,9 @@ use Illuminate\Validation\ValidationException;
  *
  * One transaction: the account (staff, active, two-step required, the language of lang.staff_default), the staff
  * profile, the second step row (PIN, on, an enrolment window of 24 hours opened by the admin, as ResetSecondStep opens
- * it), each role through GrantRole, audit rows. After commit the invite text (no code, no PIN) and a notice to every
- * admin. The invited person signs in with a phone code inside the window and sets a PIN.
+ * it), each role through GrantRole, audit rows. After commit the invite text (no code, no PIN), the same text by email
+ * when an email was given (through the Notifier, R1-L1) and a notice to every admin. The invited person signs in with
+ * a phone code inside the window and sets a PIN.
  */
 final class InviteStaff
 {
@@ -94,9 +95,12 @@ final class InviteStaff
                 }
                 $this->audit->audit('staff.invited', StaffAccount::subject($user->id), [], ['roles' => $codes], $reason);
 
-                StaffTexts::sendAfterCommit($e164, StaffTexts::INVITE, [
-                    'hours' => ResetSecondStep::ENROL_WINDOW_HOURS, 'link' => StaffTexts::signInLink(),
-                ]);
+                $values = ['hours' => ResetSecondStep::ENROL_WINDOW_HOURS, 'link' => StaffTexts::signInLink()];
+                StaffTexts::sendAfterCommit($e164, StaffTexts::INVITE, $values);
+                if ($email !== null) {
+                    // Decision 36: the same text through the Notifier's mail log (verifier round 1, R1-L1).
+                    StaffTexts::mailAfterCommit($user, StaffTexts::INVITE, $values);
+                }
                 SecurityNotices::sendToAdminsAfterCommit('security.staff_invited');
 
                 return $user;
