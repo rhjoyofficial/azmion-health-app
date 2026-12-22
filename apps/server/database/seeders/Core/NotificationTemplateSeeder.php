@@ -94,10 +94,11 @@ final class NotificationTemplateSeeder extends Seeder
         ],
         // plan-WP-08 group D2 (decision 37): to the OLD number, with the single-use objection link. No name, no number.
         'accounts.phone_move_requested' => [
-            '{{brand}}: কেউ আপনার অ্যাকাউন্ট অন্য একটি নম্বরে নিতে চেয়েছেন। আপনি না হলে {{hours}} ঘণ্টার মধ্যে এখানে জানান: {{link}}',
-            '{{brand}}: someone asked to move your account to another number. If this was not you, tell us within {{hours}} hours here: {{link}}',
+            '{{brand}}: কেউ আপনার অ্যাকাউন্ট অন্য একটি নম্বরে নিতে চেয়েছেন। আপনি না হলে এখনই এখানে থামান: {{link}}',
+            '{{brand}}: someone asked to move your account to another number. If this was not you, stop it here now: {{link}}',
         ],
-        // After the decision: the new number hears yes or no (never which detail did not match), the old one that it is replaced.
+        // After the decision: the new number hears yes or no (never which detail did not match), the old one that it is
+        // replaced, with the freeze link of WP-07 (72 hours, once).
         'accounts.phone_move_decided' => [
             '{{brand}}: আপনার অ্যাকাউন্ট এখন এই নম্বরে। এই নম্বর ও আপনার পিন দিয়ে সাইন ইন করুন।',
             '{{brand}}: your account now uses this number. Sign in with this number and your PIN.',
@@ -107,8 +108,8 @@ final class NotificationTemplateSeeder extends Seeder
             '{{brand}}: we could not confirm that the account is yours, so it was not moved to this number. Contact support if you need help.',
         ],
         'accounts.phone_move_old_number' => [
-            '{{brand}}: আপনার অ্যাকাউন্ট আর এই নম্বর ব্যবহার করছে না। আপনি না চাইলে এখনই সাপোর্টে জানান।',
-            '{{brand}}: your account no longer uses this number. If you did not ask for this, tell support now.',
+            '{{brand}}: আপনার অ্যাকাউন্ট আর এই নম্বর ব্যবহার করছে না। আপনি না চাইলে {{hours}} ঘণ্টার মধ্যে এখানে অ্যাকাউন্ট লক করুন: {{link}}',
+            '{{brand}}: your account no longer uses this number. If you did not ask for this, lock the account here within {{hours}} hours: {{link}}',
         ],
     ];
 

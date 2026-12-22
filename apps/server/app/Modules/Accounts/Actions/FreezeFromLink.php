@@ -14,7 +14,8 @@ use App\Modules\Foundation\Support\TicketKind;
 use Illuminate\Support\Facades\DB;
 
 /**
- * "This was not me" (plan-WP-07 decision 38, R12): the link sent to the old number after a phone move. The GET only
+ * "This was not me" (plan-WP-07 decision 38, R12): the link sent to the old number after a phone move, with both codes or by
+ * support (plan-WP-08 decision 37). The GET only
  * asks (a link preview or a scanner never freezes anything); the POST with CSRF spends the single-use `freeze` ticket
  * (72 h) and, in the same transaction, locks the account, signs every device out, rejects any phone move still open
  * and queues the support task. It works for every account, also the only active admin (owner decision, B-N9).

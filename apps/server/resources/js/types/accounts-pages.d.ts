@@ -888,9 +888,12 @@ export type LostNumberPageProps = {
     };
 };
 
-/** The old-number objection link (decision 37): GET /phone-move/object/{token} asks, POST (CSRF) objects. */
+/**
+ * The old-number objection link (decision 37): GET /phone-move/object/{token} asks, POST (CSRF) objects. `moved`: support
+ * approved the move before the owner objected; nothing is stopped here any more, the newest text message can lock the account.
+ */
 export type NumberMoveObjectPageProps = {
-    state: 'confirm' | 'done' | 'invalid';
+    state: 'confirm' | 'done' | 'moved' | 'invalid';
     actions: {
         /** POST; null unless state is confirm. */
         confirm: string | null;

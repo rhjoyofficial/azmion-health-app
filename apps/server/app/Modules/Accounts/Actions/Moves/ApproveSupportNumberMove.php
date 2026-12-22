@@ -6,18 +6,23 @@ namespace App\Modules\Accounts\Actions\Moves;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Http\PublicUrl;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\MoveDeciders;
 use App\Modules\Accounts\Support\MoveDecision;
 use App\Modules\Accounts\Support\PhoneMoveNotices;
 use App\Modules\Accounts\Support\PhoneSwitch;
 use App\Modules\Foundation\Actions\ConsumeTicket;
+use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\Actions\RecordSecurityEvent;
+use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\DeviceSessionRevoker;
+use App\Modules\Foundation\Support\TicketKind;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -28,8 +33,9 @@ use Illuminate\Support\Facades\DB;
  * none of them trusts what the page showed:
  *
  *  1. the approver: a fresh step-up, active, still holding the key, not the checker, and the new number not their own;
- *  2. the checker: still active. One who was locked since sends the request BACK to pending (their check no longer counts):
- *     that is committed, then answered 409 `phone_move_check_again`;
+ *  2. the checker: still allowed to decide, asked as of the approver (MoveDeciders). One who was locked, or lost the role or
+ *     the key, since the check sends the request BACK to pending (their check no longer counts): that is committed, then
+ *     answered 409 `phone_move_check_again`;
  *  3. the request: still `verified` (an objection of the owner closed it), moved by a conditional UPDATE;
  *  4. the account: still on the number the request was made for, and not closed or erased;
  *  5. the new number: no patient account holds it (409 `phone_move_unavailable`, nothing written, for staff to refuse).
@@ -37,10 +43,15 @@ use Illuminate\Support\Facades\DB;
  * Then, in the same transaction: the number is switched (PhoneSwitch, as in the move with both codes), every device session
  * ends with its app tokens, every open ticket of the account is spent, `phone_changed` is recorded. The old number is held
  * back from new sign-ups by WP-07's reuse block, which reads the completed request. A lock on the account stays.
+ *
+ * The owner's way back: the old number gets WP-07's freeze link (R12: 72 hours, once; FreezeFromLink), because two staff may
+ * approve before the owner reads the first warning. If no such link can be made (PublicUrl), nothing moves.
  */
 final class ApproveSupportNumberMove
 {
     public const string CHECKER_GONE = 'the checker is no longer active';
+
+    public const string CHECKER_WITHOUT_KEY = 'the checker may no longer decide a number move';
 
     public function __construct(
         private readonly MoveDecision $decision,
@@ -48,6 +59,7 @@ final class ApproveSupportNumberMove
         private readonly PhoneSwitch $phones,
         private readonly DeviceSessionRevoker $devices,
         private readonly ConsumeTicket $tickets,
+        private readonly IssueTicket $issue,
         private readonly RecordSecurityEvent $events,
         private readonly Clock $clock,
         private readonly AuditLogger $audit,
@@ -60,6 +72,7 @@ final class ApproveSupportNumberMove
         if (! $this->stepUp->isFresh()) {
             throw AuthProblem::stepUpRequired();
         }
+        PublicUrl::base();
 
         try {
             $sentBack = DB::transaction(fn (): bool => $this->decide($approver, $requestId, $reason), 2);
@@ -84,9 +97,10 @@ final class ApproveSupportNumberMove
         }
         $this->decision->refuseOwnNumber($approver, $request);
 
-        if ($request->checked_by === null || ! User::query()->whereKey($request->checked_by)->where('status', 'active')->exists()) {
+        if ($request->checked_by === null || ! MoveDeciders::mayDecide($request->checked_by)) {
+            $active = User::query()->whereKey($request->checked_by)->where('status', 'active')->exists();
             $request->forceFill(['status' => 'pending', 'checked_by' => null, 'check_note' => null])->save();
-            $this->audit->audit('phone_move.sent_back', $request, ['status' => 'verified'], ['status' => 'pending'], self::CHECKER_GONE);
+            $this->audit->audit('phone_move.sent_back', $request, ['status' => 'verified'], ['status' => 'pending'], $active ? self::CHECKER_WITHOUT_KEY : self::CHECKER_GONE);
 
             return true;
         }
@@ -110,7 +124,9 @@ final class ApproveSupportNumberMove
         $this->devices->revokeAll($user->id, null, $approver->id);
         $this->events->handle($user, 'phone_changed');
         $this->audit->audit('phone_move.completed', $request, ['status' => 'verified'], ['status' => 'completed', 'approved_by' => $approver->id], $reason);
-        $this->notices->completedAfterCommit($request, $user, $old, $new);
+        // Made after the tickets are spent, and bound to the number that was replaced, as in ConfirmPhoneChange.
+        $freeze = $this->issue->handle(TicketKind::Freeze, Surface::PatientWeb, $oldHash, $user->account_kind, $user->id)->ticket;
+        $this->notices->completedAfterCommit($request, $user, $old, $new, PublicUrl::to('/freeze/'.$freeze));
 
         return false;
     }

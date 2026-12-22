@@ -39,7 +39,8 @@ final class PhoneMoveNotices
 
     /**
      * A request was opened: the owner hears it on the app and, with a single-use link to object, on the OLD number; the
-     * staff who may decide it hear that one waits. The link is of the configured public address (PublicUrl).
+     * staff who may decide it hear that one waits. The link is of the configured public address (PublicUrl). The text names
+     * no time: the link lives 72 hours, but an approval may end it sooner.
      */
     public function opened(PhoneChangeRequest $request, string $oldPhone): void
     {
@@ -50,7 +51,7 @@ final class PhoneMoveNotices
         $ticket = $this->tickets->handle(TicketKind::MoveObjection, Surface::PatientWeb, (string) $request->getAttribute('old_phone_hash'),
             'patient', $owner->id, state: ['request_id' => $request->id])->ticket;
         $this->text($oldPhone, 'accounts.phone_move_requested', $owner->locale,
-            ['link' => PublicUrl::to('/phone-move/object/'.$ticket), 'hours' => TicketKind::FREEZE_HOURS]);
+            ['link' => PublicUrl::to('/phone-move/object/'.$ticket)]);
 
         $this->toStaff('accounts.phone_move_received', $request);
     }
@@ -61,13 +62,13 @@ final class PhoneMoveNotices
         $this->toStaff('accounts.phone_move_objected', $request);
     }
 
-    /** Approved: the account's new number and its notices hear it, and the old number that it is replaced. */
-    public function completedAfterCommit(PhoneChangeRequest $request, User $owner, string $oldPhone, string $newPhone): void
+    /** Approved: the account's new number and its notices hear it; the old number that it is replaced, with $freezeLink. */
+    public function completedAfterCommit(PhoneChangeRequest $request, User $owner, string $oldPhone, string $newPhone, string $freezeLink): void
     {
         AccountNotices::sendAfterCommit($owner, 'accounts.phone_move_decided', link: new NotificationLink(self::LINK, $request->id));
-        DB::afterCommit(function () use ($owner, $oldPhone, $newPhone): void {
+        DB::afterCommit(function () use ($owner, $oldPhone, $newPhone, $freezeLink): void {
             $this->text($newPhone, 'accounts.phone_move_decided', $owner->locale);
-            $this->text($oldPhone, 'accounts.phone_move_old_number', $owner->locale);
+            $this->text($oldPhone, 'accounts.phone_move_old_number', $owner->locale, ['link' => $freezeLink, 'hours' => TicketKind::FREEZE_HOURS]);
         });
     }
 

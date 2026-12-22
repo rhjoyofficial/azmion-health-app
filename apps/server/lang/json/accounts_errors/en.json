@@ -33,7 +33,7 @@
     "accounts_errors.own_account_move_refused": "This account cannot take the record. Sign in with the young person's own new number and try again.",
     "accounts_errors.phone_move_account_changed": "The account changed after this request was made. Refuse this request.",
     "accounts_errors.phone_move_changed": "This request changed after you opened it. Open it again.",
-    "accounts_errors.phone_move_check_again": "The person who checked this is no longer active. The request must be checked again.",
+    "accounts_errors.phone_move_check_again": "The check of this request no longer counts: the person who made it may not decide any more. It must be checked again.",
     "accounts_errors.phone_move_closed": "This number move is already finished and cannot be stopped here. Contact support now.",
     "accounts_errors.phone_move_own_number": "This request moves an account to your own number. Another person must check it.",
     "accounts_errors.phone_move_same_person": "You checked this request yourself. Another staff member must approve it.",

@@ -28,7 +28,8 @@ use Illuminate\Support\Facades\DB;
  *
  * The link is judged by the REQUEST, not by its ticket having been spent: ConsumeTicket::voidAll spends every ticket of an
  * account that staff lock, and an owner must be able to stop a move of an account that was locked too. The link still
- * ends 72 hours after it was sent, and once the request is closed there is nothing left for it to do.
+ * ends 72 hours after it was sent, and once the request is closed there is nothing left for it to do: after an approval it
+ * says that the account has moved, and the freeze link of the later text is the owner's way (ApproveSupportNumberMove).
  */
 final class ObjectToNumberMove
 {
@@ -36,6 +37,9 @@ final class ObjectToNumberMove
     public const string CONFIRM = 'confirm';
 
     public const string DONE = 'done';
+
+    /** The account has moved already: this link stops nothing any more; the later text to the old number can lock the account. */
+    public const string MOVED = 'moved';
 
     public const string INVALID = 'invalid';
 
@@ -76,7 +80,8 @@ final class ObjectToNumberMove
         $request = PhoneChangeRequest::query()->where('id', $link['request'])->where('user_id', $link['user'])->first();
 
         return match (true) {
-            $request === null || $request->status === 'completed' => self::INVALID,
+            $request === null => self::INVALID,
+            $request->status === 'completed' => self::MOVED,
             $request->status === 'rejected' => $request->objected_at === null ? self::INVALID : self::DONE,
             default => self::CONFIRM,
         };
@@ -95,8 +100,11 @@ final class ObjectToNumberMove
             // Under the lock of the account: a twin of this press waits here, then finds the request stopped.
             $this->tickets->lockForStep($token, TicketKind::MoveObjection, Surface::PatientWeb, userId: $link['user']);
             $open = $this->locked($link['user'], $link['request']);
-            if ($open === null || $open->status === 'completed') {
+            if ($open === null) {
                 return self::INVALID;
+            }
+            if ($open->status === 'completed') {
+                return self::MOVED;
             }
             if ($open->status === 'rejected') {
                 return $open->objected_at === null ? self::INVALID : self::DONE;
