@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Http\Middleware\Idempotency;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Consent\AiListeningStatus;
+use App\Modules\Accounts\Actions\Consent\SetAiListening;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\Accounts\Models\FamilyGroup;
@@ -377,4 +378,39 @@ it('refuses the app the same way: fields, strangers, a caregiver, a doctor app',
     PeopleFixtures::api('POST', '/api/v1/profiles/'.Str::uuid7().'/consents', $body, drcKeyed($headers))->assertNotFound();
 
     expect(drcRows($own, $child))->toBe($before);
+});
+
+it('tells a guest at the sign-in gate only that AI listening stays off: no link and no name of a dependant (decision 24)', function (): void {
+    [$holder, $own, $child] = drcFamily();
+    ConsentFixtures::actor($holder);
+    app(SetAiListening::class)->handle($holder, $own->id, false);
+    drcPublish('signup_required');
+    // The dependant is due as well, and the gate does not say so.
+    expect(app(ConsentStatus::class)->isCurrentFor($child->id))->toBeFalse();
+    app('auth')->forgetGuards();
+    app()->forgetScopedInstances();
+    FlowsFixtures::webSignIn($holder->refresh(), 'app')->assertRedirect('/app/sign-in/gates/consent');
+
+    $answer = $this->get('/app/sign-in/gates/consent')->assertOk();
+    $page = json_decode((string) json_encode($answer->viewData('page')), true);
+    $props = array_filter($page['props'], fn (string $key): bool => AuthPagesContract::declares('RenewConsentPageProps', $key), ARRAY_FILTER_USE_KEY);
+
+    $this->assertGuest();
+    expect(AuthPagesContract::mismatches('RenewConsentPageProps', $props))->toBe([])
+        ->and($page['props']['aiListeningOff'] ?? null)->toBeTrue()
+        ->and(array_key_exists('links', $page['props']))->toBeTrue()
+        ->and($page['props']['links'])->toBeNull()
+        ->and($page['props']['dependantsDue'] ?? null)->toBe([])
+        ->and($page['props']['dataRightsUrl'])->toBe('/app/account/data-rights')
+        ->and((string) $answer->getContent())->not->toContain('Tuni')->not->toContain($child->id)->not->toContain($own->id);
+});
+
+it('says at the gate that AI listening is not off for a person who never turned it off', function (): void {
+    [$holder] = PeopleFixtures::patient();
+    drcPublish('signup_required');
+    FlowsFixtures::webSignIn($holder->refresh(), 'app')->assertRedirect('/app/sign-in/gates/consent');
+
+    $props = json_decode((string) json_encode($this->get('/app/sign-in/gates/consent')->assertOk()->viewData('page')), true)['props'];
+
+    expect($props['aiListeningOff'] ?? null)->toBeFalse();
 });

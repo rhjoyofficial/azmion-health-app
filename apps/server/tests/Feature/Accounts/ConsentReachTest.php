@@ -9,6 +9,7 @@ use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\ConsentPages;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
@@ -200,6 +201,7 @@ it('shows the consent history of the own person, newest first, in the shape the 
             'aiListening' => "/app/people/{$person->id}/ai-listening",
             'withdrawOptional' => null,
             'withdrawRequired' => "/app/people/{$person->id}/consents/signup_required/withdraw",
+            'agree' => null,
             'dataRights' => '/app/account/data-rights',
         ])
         ->and($props['records']['meta']['total'])->toBe(4)
@@ -361,7 +363,8 @@ it('gives the frozen text of a row as JSON: published and retired patient texts 
     // The version the person accepted is retired now and still readable: it is what they agreed to.
     expect($published->refresh()->status)->toBe('retired');
     $answer = PeopleFixtures::visit("/app/consent-texts/{$published->id}")->assertOk();
-    expect($answer->json())->toBe(['title' => $published->title, 'body' => $published->body])
+    // In paragraphs, split as the page that asked for the consent split it.
+    expect($answer->json())->toBe(['title' => $published->title, 'body' => ConsentPages::documents(collect([$published]))[0]['body']])
         ->and($answer->headers->get('content-type'))->toContain('application/json');
     PeopleFixtures::visit('/app/consent-texts/'.ConsentFixtures::document('signup_required', 'bn')->id)->assertOk();
 
@@ -369,6 +372,33 @@ it('gives the frozen text of a row as JSON: published and retired patient texts 
     PeopleFixtures::visit("/app/consent-texts/{$partner->id}")->assertNotFound();
     PeopleFixtures::visit('/app/consent-texts/'.Str::uuid7())->assertNotFound();
     PeopleFixtures::visit('/app/consent-texts/not-an-id')->assertNotFound();
+});
+
+it('gives the text as a list of paragraphs: empty lines cut it, one line break does not, no blank paragraph', function (): void {
+    [$user] = PeopleFixtures::patient();
+    PeopleFixtures::web($user);
+    $text = ConsentDocument::factory()->published()->create(['key' => 'three_paragraphs', 'version' => 1, 'signup_tick' => null, 'purposes' => ['sharing'],
+        'title' => 'Three', 'body' => "First part.\n\n\n  Second part,\nstill the second. \r\n\r\nThird part.\n\n"]);
+
+    PeopleFixtures::visit("/app/consent-texts/{$text->id}")->assertOk()
+        ->assertExactJson(['title' => 'Three', 'body' => ['First part.', "Second part,\nstill the second.", 'Third part.']]);
+});
+
+it('leads to the page to agree again while the required consent is not given: the own one, or the one of the dependant', function (): void {
+    [$holder, $own, $child] = crhFamily();
+    PeopleFixtures::web($holder);
+    $agree = fn (Person $person): ?string => PeopleFixtures::page("/app/people/{$person->id}/consents")[1]['actions']['agree'];
+    expect([$agree($own), $agree($child)])->toBe([null, null]);
+
+    $this->clock->advance('5 minutes');
+    FlowsFixtures::consent($holder, $child->id, 'withdrawn');
+    expect([$agree($own), $agree($child)])->toBe([null, "/app/people/{$child->id}/consents/renew"]);
+
+    FlowsFixtures::consent($holder, $own->id, 'withdrawn');
+    expect($agree($own))->toBe('/app/consent/renew');
+    // Both lead somewhere: the page behind each asks for the required text.
+    PeopleFixtures::visit('/app/consent/renew')->assertOk();
+    PeopleFixtures::visit("/app/people/{$child->id}/consents/renew")->assertOk();
 });
 
 it('reads a text as any signed-in patient-side account, and as nobody else', function (): void {
