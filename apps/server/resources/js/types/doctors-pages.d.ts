@@ -9,7 +9,7 @@
 //   after `files.url_minutes` (decision 14). The link of a doctor's own PDF is there only while the
 //   doctor may open it.
 // - No page holds an NID number: it is not stored (decision 15).
-// - The contact phone is on the doctor's own pages and on AD-12 only. A sign-in phone is always masked.
+// - The contact phone is on the doctor's own pages, and on AD-12 in `account` alone. A sign-in phone is always masked.
 // - A number that somebody else also claims is told as the bare fact, never whose it is (decision 8).
 // - Doctors never read the name of the staff member who decided something about them.
 // - Money is whole taka as an integer. A moment is ISO 8601, a day is YYYY-MM-DD.
@@ -49,6 +49,16 @@ export type DoctorStatus =
     | 'suspended'
     | 'left';
 
+/** What a reviewer meets. A draft was never sent: it is in no list, count, filter or page of a reviewer. */
+export type SentApplicationStatus =
+    | 'applied'
+    | 'under_review'
+    | 'changes_requested'
+    | 'approved'
+    | 'rejected'
+    | 'suspended'
+    | 'left';
+
 export type CredentialStatus =
     | 'pending'
     | 'verified'
@@ -60,11 +70,7 @@ export type DoctorSex = 'female' | 'male' | 'other';
 
 export type ConsultMode = 'video' | 'audio';
 
-export type FeeKind =
-    | 'scheduled'
-    | 'instant'
-    | 'follow_up'
-    | 'report_followup';
+export type FeeKind = 'scheduled' | 'instant' | 'follow_up' | 'report_followup';
 
 export type DocumentFormat = 'image/jpeg' | 'image/png' | 'application/pdf';
 
@@ -145,7 +151,10 @@ export type OwnCredential = {
     issuedOn: IsoDay | null;
     expiresOn: IsoDay | null;
     uploadedAt: IsoTime;
-    /** What the reviewer wrote on a refusal; null in every other status. */
+    /**
+     * What the reviewer wrote TO the doctor on a refusal (`check_note` of a rejected credential); null in every other
+     * status, so a note for colleagues never arrives here.
+     */
     refusedReason: string | null;
     files: OwnDocumentFile[];
     /** DELETE; only for a pending credential of an application that can still be edited. */
@@ -213,10 +222,12 @@ export type SignUpAccountPageProps = {
 
 /** component `console/application/form` (DC-02: the owner, while the application can be edited) */
 export type ApplicationFormPageProps = {
-    /** `rejected` only when the waiting time is over (decision 11). */
+    /** `rejected` only from the day the doctor may apply again (decision 11, R8 (1)). */
     status: 'draft' | 'changes_requested' | 'rejected';
     /** What the reviewer asked for or why the answer was no; null for a draft. */
     reviewerMessage: string | null;
+    /** The day an application nobody touches is erased (`doctors.draft_keep_days`); null for `rejected`. */
+    eraseOn: IsoDay | null;
     profile: {
         fullName: string;
         title: string | null;
@@ -365,10 +376,15 @@ export type FeeOfferStep = {
     feeTaka: number;
     /** Set by the admin side only. */
     appliesFrom: IsoDay | null;
+    /** Written for the other side; the form says so. */
     note: string | null;
     status: 'open' | 'accepted' | 'countered' | 'declined' | 'withdrawn';
     madeAt: IsoTime;
     answeredAt: IsoTime | null;
+    /**
+     * Only the reason of a decline, or the fixed words of a rejected application. A reason staff typed for the audit
+     * (accept, counter, withdraw) is never sent.
+     */
     answerReason: string | null;
     /** The agreed fee was withdrawn before it started (decision 26). */
     feeWithdrawnAt: IsoTime | null;
@@ -424,7 +440,10 @@ export type PlanException = {
     kind: 'leave' | 'break' | 'extra_hours' | 'blocked';
     startsAt: IsoTime;
     endsAt: IsoTime;
-    /** The doctor's own note. On the doctor's page it is null for `blocked`: staff wrote that one. */
+    /**
+     * Sent only to the side that wrote it (`created_by`): the doctor reads own notes, staff read what staff wrote. Else
+     * null; the kind and the times are there for both.
+     */
     note: string | null;
     /** Extra hours only. */
     slotMinutes: number | null;
@@ -484,6 +503,7 @@ export type SchedulePreviewAnswer = {
 export type ShiftDoctorChoice = {
     doctorId: string;
     name: string;
+    /** Only the roles the reader has a seat for or may fill. */
     roles: ShiftRole[];
 };
 
@@ -501,6 +521,7 @@ export type ShiftFacts = {
 /** A request about the reader's OWN seat (decision 45; E2's part). */
 export type OwnSwapRequest = {
     kind: 'swap' | 'give_up';
+    /** The form says who reads it: the named colleague, the supervisor and operations. */
     note: string | null;
     /** The colleague the reader named; null for an open request. */
     colleagueName: string | null;
@@ -513,7 +534,7 @@ export type OwnSwapRequest = {
         | 'withdrawn'
         | 'closed'
         | 'expired';
-    /** Why it was declined or closed; never by whom. */
+    /** Only for `declined` and `closed`; null for `approved`, whatever staff typed for the audit. Never by whom. */
     decidedReason: string | null;
     /** DELETE; null unless open. */
     withdrawUrl: string | null;
@@ -536,6 +557,7 @@ export type SwapAsk = {
     role: ShiftRole;
     requesterName: string;
     kind: 'swap' | 'give_up';
+    /** The form says who reads it: the named colleague, the supervisor and operations. */
     note: string | null;
     /** POST { answer: 'accept' | 'decline' }. */
     answerUrl: string;
@@ -548,6 +570,7 @@ export type SwapDecisionRow = {
     role: ShiftRole;
     requesterName: string;
     kind: 'swap' | 'give_up';
+    /** The form says who reads it: the named colleague, the supervisor and operations. */
     note: string | null;
     colleagueName: string | null;
     colleagueAnswer: 'waiting' | 'accepted' | 'declined' | null;
@@ -597,7 +620,11 @@ export type ShiftsPageProps = {
     shifts: OwnShift[];
     /** Requests that wait for the reader's yes or no. */
     swapAsks: SwapAsk[];
-    /** Colleagues who can take a seat; empty when the reader has no seat to hand over. */
+    /**
+     * Everybody who holds a duty role the reader has a seat in and may work now (approved, registration in date), never
+     * the reader. NOT narrowed by other shifts or bookings: the list would tell them. Empty when the reader has no seat
+     * to hand over.
+     */
     colleagues: ShiftDoctorChoice[];
     /** Empty for a doctor who supervises no shift of this week. */
     supervised: SupervisedShift[];
@@ -609,15 +636,15 @@ export type ShiftsPageProps = {
 
 // ---------------------------------------------------------------- Applications (AD-10, AD-11; group B)
 
-/** One application of the queue, oldest first. */
+/** One application of the queue, oldest first. The reader's own: `reviewerName` null, `hasNumberClash` false. */
 export type ApplicationRow = {
     name: string;
-    status: DoctorStatus;
+    status: SentApplicationStatus;
     specialities: Bilingual[];
     submittedAt: IsoTime | null;
     /** Who pressed "start review" (decision 20); null before that. */
     reviewerName: string | null;
-    /** Another application or doctor has this BMDC number: the fact alone. */
+    /** Another application that was sent, or a doctor, has this BMDC number: the fact alone. */
     hasNumberClash: boolean;
     showUrl: string;
 };
@@ -655,7 +682,11 @@ export type DocumentMissingRow = {
 export type DoctorApplicationsPageProps = {
     tab: 'applications' | 'renewals' | 'profile_changes' | 'documents_missing';
     tabs: {
-        key: 'applications' | 'renewals' | 'profile_changes' | 'documents_missing';
+        key:
+            | 'applications'
+            | 'renewals'
+            | 'profile_changes'
+            | 'documents_missing';
         count: number;
         url: string;
     }[];
@@ -665,7 +696,7 @@ export type DoctorApplicationsPageProps = {
     profileChanges: Paginated<ProfileChangeRow> | null;
     documentsMissing: Paginated<DocumentMissingRow> | null;
     filters: {
-        status: DoctorStatus | null;
+        status: SentApplicationStatus | null;
         speciality: string | null;
         waitingSince: IsoDay | null;
         numberClash: boolean | null;
@@ -679,7 +710,10 @@ export type ReviewFile = {
     kind: 'picture' | 'pdf';
     sizeBytes: number;
     pageCount: number | null;
-    /** The signed link; null once the credential is decided (then `askLink`). */
+    /**
+     * The signed link; only while a review is open: the credential is `pending` AND the doctor is `applied`,
+     * `under_review`, `approved` or `suspended`. Else null (then `askLink`).
+     */
     link: string | null;
     /** POST { reason }: ReviewFileLinkAnswer; null while `link` is given. */
     askLink: string | null;
@@ -703,7 +737,7 @@ export type ReviewCredential = {
     expiresOn: IsoDay | null;
     hasExpiry: boolean;
     uploadedAt: IsoTime;
-    /** The reviewer's note or reason. */
+    /** A verified document: a note for colleagues. A rejected one: the text the doctor reads. The form says which. */
     checkNote: string | null;
     /** True for a renewal of an older credential. */
     isRenewal: boolean;
@@ -731,10 +765,11 @@ export type AccountRecovery = {
 /** component `admin/doctor-applications/show` (AD-11; key `doctors.applications.decide`) */
 export type DoctorApplicationPageProps = {
     version: string;
-    status: DoctorStatus;
+    status: SentApplicationStatus;
     submittedAt: IsoTime | null;
     /** Who pressed "start review". */
     reviewerName: string | null;
+    /** Another application that was sent, or a doctor, has this BMDC number: the fact alone. */
     hasNumberClash: boolean;
     applicant: {
         fullName: string;
@@ -766,7 +801,10 @@ export type DoctorApplicationPageProps = {
         /** The reader gave the first yes: another person must give the second. */
         isFirstApprover: boolean;
     } | null;
-    /** The never-self rule refuses the reader (decision 21). */
+    /**
+     * The never-self rule refuses the reader (decision 21). Then `reviewerName`, `secondApproval`, `retention`, every
+     * `checkNote` and every write are null, `reviews` is empty and `hasNumberClash` is false.
+     */
     isOwnApplication: boolean;
     /** Only for a rejected application (decision 11). */
     retention: {
@@ -804,8 +842,10 @@ export type DoctorRow = {
     isBookable: boolean;
     /** End of the verified registration; null when there is none. */
     credentialsValidUntil: IsoDay | null;
-    hasRenewalWaiting: boolean;
-    isDocumentMissing: boolean;
+    /** Null without `doctors.applications.decide`, `doctors.credentials.approve` or `doctors.doctors.suspend`. */
+    hasRenewalWaiting: boolean | null;
+    /** Null without `doctors.applications.decide`, `doctors.credentials.approve` or `doctors.doctors.suspend`. */
+    isDocumentMissing: boolean | null;
     isSample: boolean;
     showUrl: string;
 };
@@ -821,6 +861,11 @@ export type DoctorsIndexPageProps = {
     };
     /** For the speciality filter. */
     specialities: SpecialityChoice[];
+    /**
+     * R9 (a), for a PIN reset of an applicant who never sent anything. POST { phone, reason } with the EXACT number: it
+     * goes on to that one page, or says "nothing found"; never a list. Null without `foundation.second_step.reset`.
+     */
+    findByPhone: StaffWrite | null;
 };
 
 export type DoctorTabKey =
@@ -847,7 +892,6 @@ export type DoctorProfileTab = {
     bioBn: string | null;
     bioEn: string | null;
     photoUrl: string | null;
-    contactPhone: string | null;
     qualifications: QualificationItem[];
     specialities: DoctorSpecialityItem[];
     /** The change that waits (decision 47); null when none waits. */
@@ -893,11 +937,14 @@ export type DoctorHistoryTab = {
         from: DoctorStatus | null;
         to: DoctorStatus;
         at: IsoTime;
+        /** Work name of a staff member; null for the doctor's own step and for the system. */
         by: string | null;
+        /** Null without the key `doctors.applications.decide`, unless the move is into or out of `suspended`, or to `left`. */
         reason: string | null;
     }[];
-    reviews: ApprovalReview[];
-    /** Cursor mode, newest first (AuditTrailReader::forModel()): phones and numbers are masked there. */
+    /** Null without the key `doctors.applications.decide`: the ticks and reasons are the reviewers' own. */
+    reviews: ApprovalReview[] | null;
+    /** Cursor mode, newest first: only the actions the reader's own keys cover (R9), each key asked on the server. */
     audit: Paginated<AuditEntry>;
 };
 
@@ -941,7 +988,7 @@ export type DoctorFeesTab = {
     };
 };
 
-/** Tab `schedule` (key `doctors.schedules.edit_any`; group D). Staff read the note of a block. */
+/** Tab `schedule` (key `doctors.schedules.edit_any`; group D). */
 export type DoctorScheduleTab = {
     plan: WeeklyPlan;
     actions: {
@@ -963,18 +1010,29 @@ export type DoctorDutyTab = {
     saveRoles: StaffWrite | null;
 };
 
-/** component `admin/doctors/show` (AD-12; any of the seven keys; each tab only with its own) */
+/**
+ * component `admin/doctors/show` (AD-12; any of the seven keys; each tab only with its own). The reader's own row (the
+ * never-self rule): `history` is not named in `tabs`; `account`, `status`, `approvedBy` and every `checkNote` are null.
+ */
 export type DoctorShowPageProps = {
     version: string;
     doctor: {
         name: string;
         title: string | null;
         bmdcNumber: string;
-        status: 'approved' | 'suspended' | 'left';
+        /**
+         * Not approved yet: the page opens only with `payments.settings.change`, `foundation.roles.manage` or
+         * `foundation.second_step.reset`; the only tab is `fees` (with its key), `status` is null, `account` follows its
+         * own keys.
+         */
+        status: DoctorStatus;
         isHidden: boolean;
         isBookable: boolean;
         credentialsValidUntil: IsoDay | null;
-        /** When and by whom the application was approved (decision 21). */
+        /**
+         * When the application was approved and by whom; the name is null without `doctors.applications.decide`,
+         * `doctors.doctors.suspend` or `foundation.roles.manage`.
+         */
         approvedAt: IsoTime | null;
         approvedBy: string | null;
         isSample: boolean;
@@ -989,19 +1047,19 @@ export type DoctorShowPageProps = {
     fees: DoctorFeesTab | null;
     duty: DoctorDutyTab | null;
     history: DoctorHistoryTab | null;
-    /** Null without the key `doctors.doctors.suspend`. */
+    /** Null without the key `doctors.doctors.suspend`, for the reader's own row and before the approval. */
     status: {
         /** PATCH { action, reason } with the version. */
         save: StaffWrite;
-        /** What can be done now; empty for the reader's own row and for a doctor who left. */
+        /** What can be done now; empty for a doctor who left. */
         allowed: ('suspend' | 'reinstate' | 'hide' | 'unhide' | 'mark_left')[];
         /** While it is not empty, "mark as left" is off. */
         supervisedShifts: SupervisedShiftNotice[];
     } | null;
-    /** Null without `foundation.roles.manage` and without `foundation.second_step.reset` (decision 50). */
+    /** Null without `foundation.roles.manage` and without `foundation.second_step.reset` (decision 50), and for the reader's own row. */
     account: {
         signInPhoneMasked: string;
-        /** For the call-back that proves who is asking. */
+        /** For the call-back before a number is changed (decision 50). Null without the key `foundation.roles.manage`. */
         contactPhone: string | null;
         recovery: AccountRecovery;
         /** POST { phone, phone_confirmation, reason }; null without the key or on oneself. */
@@ -1020,6 +1078,7 @@ export type DocumentTypeRow = {
     isRequired: boolean;
     requiredWhen: 'always' | 'non_gp_speciality';
     accepts: DocumentFormat[];
+    /** Never true for `nid`: the switch is off and the save answers 422. */
     hasNumber: boolean;
     hasExpiry: boolean;
     sort: number;
@@ -1135,7 +1194,7 @@ export type RosterPageProps = {
     specialities: SpecialityChoice[];
     /** `shifts.max_hours`. */
     maxHours: number;
-    /** After "copy week": who was left out and why; null otherwise. */
+    /** After "copy week": who was left out and why, shown once and never in the address; null otherwise. */
     leftOut:
         | {
               doctorName: string;
@@ -1148,7 +1207,7 @@ export type RosterPageProps = {
                   | 'slot_clash';
           }[]
         | null;
-    /** Open requests of every coming shift, soonest shift first (E2's part). */
+    /** Open requests of every coming shift, soonest shift first (E2's part). Filled for `tab: 'swap_requests'` only, else empty. */
     swapRequests: SwapDecisionRow[];
     actions: {
         /** POST { kind, speciality_id?, starts_at, ends_at, reason }. */
