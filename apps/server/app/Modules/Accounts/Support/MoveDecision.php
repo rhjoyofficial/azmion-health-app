@@ -1,0 +1,59 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Support;
+
+use App\Core\Database\Casts\Bytea;
+use App\Models\User;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Foundation\Support\SecondStepLock;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+
+/**
+ * What the check, the approval and the refusal of a support number move share (plan-WP-08 decision 37): the two rows taken
+ * in the lock order ConfirmPhoneChange owns, and the rules about the staff member who decides, asked under those locks.
+ * Call it inside a transaction.
+ */
+final class MoveDecision
+{
+    public function __construct(private readonly SecondStepLock $lock) {}
+
+    /**
+     * The request under its lock, in one of $statuses, for a staff member who may still decide.
+     *
+     * @param  list<string>  $statuses
+     *
+     * @throws AccountsProblem 409 phone_move_changed: somebody was first, or the owner stopped it
+     * @throws AuthorizationException the staff account is no longer active, or lost the key, since the page was opened
+     * @throws ModelNotFoundException
+     */
+    public function take(User $staff, string $requestId, array $statuses): PhoneChangeRequest
+    {
+        $query = PhoneChangeRequest::query()->where('method', 'support_check');
+        $this->lock->lockUser((clone $query)->findOrFail($requestId)->user_id);
+        $request = $query->lockForUpdate()->findOrFail($requestId);
+        if (! MoveDeciders::mayDecide($staff->id)) {
+            throw new AuthorizationException('Deciding a number move needs an active account with '.MoveDeciders::KEY.'.');
+        }
+        if (! in_array($request->status, $statuses, true)) {
+            throw new AccountsProblem('phone_move_changed', 409);
+        }
+
+        return $request;
+    }
+
+    /**
+     * Nobody moves an account onto their own number, by a check or by an approval (lead decision O3). Read from the table:
+     * the staff member's own number may have changed since they signed in.
+     *
+     * @throws AccountsProblem 403 phone_move_own_number
+     */
+    public function refuseOwnNumber(User $staff, PhoneChangeRequest $request): void
+    {
+        if (User::query()->whereKey($staff->id)->where('phone_hash', Bytea::literal((string) $request->getAttribute('new_phone_hash')))->exists()) {
+            throw new AccountsProblem('phone_move_own_number', 403);
+        }
+    }
+}

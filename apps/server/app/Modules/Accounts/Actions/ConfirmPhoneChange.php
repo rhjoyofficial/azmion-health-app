@@ -6,7 +6,6 @@ namespace App\Modules\Accounts\Actions;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Crypto\BlindIndex;
-use App\Core\Database\Casts\Bytea;
 use App\Core\Http\PublicUrl;
 use App\Core\Notify\Models\NotificationTemplate;
 use App\Core\Notify\NotifyChannel;
@@ -16,6 +15,7 @@ use App\Core\Notify\TemplateRenderer;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Support\PhoneSwitch;
 use App\Modules\Foundation\Actions\ConsumeTicket;
 use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\Actions\RecordSecurityEvent;
@@ -54,7 +54,9 @@ use Illuminate\Support\Facades\DB;
  * Who takes them: decide() here (1, 2, 3, 4, then the device rows) and close() (1, 2, 3); StartPhoneChange::cancel
  * (1, 3); the owner's freeze link, FreezeFromLink with LockAccount::byOwnerLink (1, then 2 by voidAll, then the device
  * rows, then 3; a staff lock takes the same rows but 3); the last step of a sign-in, SignInFlow::nextOrDone (1, its
- * own ticket, then its device row).
+ * own ticket, then its device row). The support move of a lost number (plan-WP-08 decision 37) takes the same order:
+ * OpenSupportNumberMoveJob, CheckSupportNumberMove and RefuseSupportNumberMove (1, 3), ObjectToNumberMove (1, its link's
+ * ticket, 3), ApproveSupportNumberMove (1, 3, then 2 by voidAll and the device rows; safe because it holds 1).
  * Two paths do NOT take 1: StartPhoneChange::handle takes 3 (it rejects the older pending request) and DeliverCode
  * takes 4 (it voids the live code); after that each only INSERTS rows that reference the account (a request, a ticket,
  * an `auth_events` row). A foreign-key check needs only FOR KEY SHARE on the users row, and lockUser takes FOR NO
@@ -80,6 +82,7 @@ final class ConfirmPhoneChange
         private readonly SecondStepLock $lock,
         private readonly Clock $clock,
         private readonly AuditLogger $audit,
+        private readonly PhoneSwitch $phones,
     ) {}
 
     /** @throws CodeProblem|AuthProblem */
@@ -211,7 +214,7 @@ final class ConfirmPhoneChange
         }
 
         $newHash = BlindIndex::of(BlindIndex::PHONE, $new);
-        if (User::query()->where('phone_hash', Bytea::literal($newHash))->where('account_kind', $user->account_kind)->exists()) {
+        if (! $this->phones->isFree($newHash, $user->account_kind)) {
             $this->spend($userId, $surface, $ticket);
             $this->reject($request, 'the new number already has an account');
 
@@ -219,7 +222,7 @@ final class ConfirmPhoneChange
         }
 
         $this->tickets->consume($ticket, TicketKind::PhoneChange, $surface, null, $userId);
-        $user->forceFill(['phone_enc' => $new, 'phone_hash' => $newHash])->save();
+        $this->phones->to($user, $new);
         $request->forceFill(['status' => 'completed', 'completed_at' => $this->clock->now()])->save();
         $this->signOutOthers->handle($user, $keepDeviceSessionId);
         $this->events->handle($user, 'phone_changed', 'security.phone_changed');

@@ -50,9 +50,10 @@ final class StartPhoneChange
         $this->requestCode->handle($new, 'phone_change_new', $surface, $locale, $user);
 
         return DB::transaction(function () use ($user, $surface, $old, $new): array {
-            // One open move per account: an older pending one is rejected.
-            DB::table('phone_change_requests')->where('user_id', $user->id)->where('status', 'pending')
-                ->update(['status' => 'rejected', 'check_note' => 'replaced by a new request']);
+            // One open move per account: an older pending one is rejected, a support move (plan-WP-08 decision 37) too: the
+            // owner is signed in and moves the number with both codes. Its new number is cleared, as on every closing.
+            PhoneChangeRequest::query()->where('user_id', $user->id)->whereIn('status', ['pending', 'verified'])
+                ->update(['status' => 'rejected', 'check_note' => 'replaced by a new request', 'new_phone_enc' => null]);
             $request = new PhoneChangeRequest;
             $request->forceFill([
                 'user_id' => $user->id,

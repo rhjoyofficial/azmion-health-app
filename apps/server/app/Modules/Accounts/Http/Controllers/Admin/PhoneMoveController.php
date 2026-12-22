@@ -4,7 +4,201 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Controllers\Admin;
 
+use App\Core\Audit\AccessBasis;
+use App\Core\Audit\AccessLogger;
+use App\Core\Auth\Contracts\AccountDisplayName;
+use App\Core\Files\FileStore;
+use App\Core\Files\Models\StoredFile;
+use App\Core\Http\ListQuery;
+use App\Core\Http\PublicUrl;
+use App\Core\Phone\BdPhone;
+use App\Core\Time\DhakaTime;
+use App\Core\Ui\Words;
+use App\Models\User;
+use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
+use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
+use App\Modules\Accounts\Actions\Moves\RefuseSupportNumberMove;
+use App\Modules\Accounts\Http\Requests\CheckNumberMoveRequest;
+use App\Modules\Accounts\Http\Requests\WrittenReasonRequest;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PhoneChangeEvidence;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Support\AccountsProblem;
+use Carbon\CarbonImmutable;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
+
 /**
- * A admin controller (plan-WP-08 Files). Empty since step 1; one owner: group D (rights), who builds it test first.
+ * The support number moves of operations (plan-WP-08 decision 37; props: types/admin-pages.d.ts PhoneMovesPageProps and
+ * PhoneMovePageProps). Every route carries `accounts.phone_move.approve` on the admin surface; the approval also a fresh
+ * step-up. What a decision needs is asked in the Actions, under the locks: the buttons here only follow the state.
+ *
+ * Both numbers are masked on every page. The photo is served only through its request, by a signed link of a few minutes,
+ * and each view writes an access log row.
  */
-final class PhoneMoveController {}
+final class PhoneMoveController
+{
+    public const string EVIDENCE_ROUTE = 'admin.phone-moves.evidence';
+
+    private const string BASE = '/admin/phone-moves';
+
+    public function __construct(private readonly AccountDisplayName $names) {}
+
+    /** Pending and verified requests, the oldest first. */
+    public function index(Request $request): Response
+    {
+        $moves = ListQuery::from($request)->defaultSort('created_at')->pages(PhoneChangeRequest::query()->with('user')
+            ->where('method', 'support_check')->whereIn('status', ['pending', 'verified']));
+        $people = Person::query()->whereIn('user_id', array_map(fn (PhoneChangeRequest $move): string => $move->user_id, $moves->data))
+            ->pluck('display_name', 'user_id');
+
+        return Inertia::render('admin/accounts/phone-moves', ['moves' => $moves->through(fn (PhoneChangeRequest $move): array => [
+            'requestId' => $move->id,
+            'accountName' => $this->accountName($move, $people->get($move->user_id)),
+            'oldPhoneMasked' => self::masked($move->user?->phone_enc),
+            'newPhoneMasked' => self::masked($move->new_phone_enc),
+            'status' => $move->status,
+            'nameMatched' => $move->name_matched === true,
+            'birthDateMatched' => $move->birth_date_matched === true,
+            'createdAt' => self::iso($move->created_at),
+            'url' => PublicUrl::to(self::BASE.'/'.$move->id),
+        ])]);
+    }
+
+    public function show(Request $request, string $move, FileStore $files): Response
+    {
+        $viewer = self::viewer($request);
+        $found = self::find($move);
+        $open = in_array($found->status, ['pending', 'verified'], true);
+        $isChecker = $found->checked_by === $viewer->id;
+        $base = self::BASE.'/'.$found->id;
+
+        return Inertia::render('admin/accounts/phone-move', [
+            'move' => [
+                'requestId' => $found->id,
+                'accountName' => $this->accountName($found, Person::query()->where('user_id', $found->user_id)->value('display_name')),
+                'oldPhoneMasked' => $open ? self::masked($found->user?->phone_enc) : null,
+                'newPhoneMasked' => $found->new_phone_enc === null ? null : self::masked($found->new_phone_enc),
+                'status' => $found->status,
+                'nameMatched' => $found->name_matched === true,
+                'birthDateMatched' => $found->birth_date_matched === true,
+                'objectedAt' => self::iso($found->objected_at),
+                'createdAt' => self::iso($found->created_at),
+                'checkedByName' => $found->checker === null ? null : $this->names->for($found->checker),
+                'checkNote' => $found->check_note,
+                'approvedByName' => $found->approver === null ? null : $this->names->for($found->approver),
+                'approvedAt' => self::iso($found->approved_at),
+                'completedAt' => self::iso($found->completed_at),
+                'evidence' => $this->evidenceOf($found, $files),
+            ],
+            'viewerIsChecker' => $isChecker,
+            'actions' => [
+                'check' => $found->status === 'pending' ? PublicUrl::to($base.'/check') : null,
+                'approve' => $found->status === 'verified' && ! $isChecker ? PublicUrl::to($base.'/approve') : null,
+                'refuse' => $open ? PublicUrl::to($base.'/refuse') : null,
+                'back' => PublicUrl::to(self::BASE),
+            ],
+        ]);
+    }
+
+    /** One photo of THIS request (404 for another's), by the signed link of its page; the view is logged before a byte leaves. */
+    public function evidence(Request $request, string $move, string $evidence, FileStore $files, AccessLogger $access): StreamedResponse
+    {
+        $found = self::find($move);
+        $row = PhoneChangeEvidence::query()->where('request_id', $found->id)->findOrFail(strtolower($evidence));
+        $file = StoredFile::query()->findOrFail($row->file_id);
+        // The link names the evidence; FileStore asks for the file it was signed for, which is in the signed query.
+        $request->route()->setParameter('file', (string) $request->query('file'));
+        $personId = (string) Person::query()->where('user_id', $found->user_id)->firstOrFail()->id;
+
+        return $files->serve($request, $file, function () use ($access, $personId, $row): bool {
+            $access->log($personId, $row, AccessBasis::StaffPermission);
+
+            return true;
+        });
+    }
+
+    /** @throws AccountsProblem */
+    public function check(CheckNumberMoveRequest $request, string $move, CheckSupportNumberMove $check): RedirectResponse
+    {
+        $check->handle(self::viewer($request), self::find($move)->id, (string) $request->validated('note'), (string) $request->validated('reason'));
+
+        return self::done($move, 'accounts.phone_move.toast.checked');
+    }
+
+    /** @throws AccountsProblem */
+    public function approve(WrittenReasonRequest $request, string $move, ApproveSupportNumberMove $approve): RedirectResponse
+    {
+        $approve->handle(self::viewer($request), self::find($move)->id, $request->reason());
+
+        return self::done($move, 'accounts.phone_move.toast.approved');
+    }
+
+    /** @throws AccountsProblem */
+    public function refuse(WrittenReasonRequest $request, string $move, RefuseSupportNumberMove $refuse): RedirectResponse
+    {
+        $refuse->handle(self::viewer($request), self::find($move)->id, $request->reason());
+
+        return self::done($move, 'accounts.phone_move.toast.refused');
+    }
+
+    /** A support request; a move of the other method and an unknown id are not found. */
+    private static function find(string $id): PhoneChangeRequest
+    {
+        $found = PhoneChangeRequest::query()->findOrFail(strtolower($id));
+        Gate::authorize('decide', $found);
+
+        return $found;
+    }
+
+    /** @return list<array{evidenceId: string, kind: string, url: string}> the photos not yet purged */
+    private function evidenceOf(PhoneChangeRequest $move, FileStore $files): array
+    {
+        $rows = PhoneChangeEvidence::query()->where('request_id', $move->id)->orderBy('created_at')->orderBy('id')->get();
+        $stored = StoredFile::query()->whereIn('id', $rows->pluck('file_id'))->whereNull('deleted_at')->get()->keyBy('id');
+        $shown = [];
+        foreach ($rows as $row) {
+            $file = $stored->get($row->file_id);
+            if ($file !== null) {
+                $shown[] = ['evidenceId' => $row->id, 'kind' => $row->kind, 'url' => $files->link($file, self::EVIDENCE_ROUTE, ['move' => $move->id, 'evidence' => $row->id])];
+            }
+        }
+
+        return $shown;
+    }
+
+    private function accountName(PhoneChangeRequest $move, mixed $displayName): string
+    {
+        $name = is_string($displayName) ? trim($displayName) : '';
+
+        return $name !== '' || $move->user === null ? $name : $this->names->for($move->user);
+    }
+
+    private static function masked(?string $phone): string
+    {
+        return $phone === null || $phone === '' ? '' : BdPhone::mask($phone);
+    }
+
+    private static function iso(?CarbonImmutable $at): ?string
+    {
+        return $at === null ? null : DhakaTime::toDhaka($at)->toIso8601String();
+    }
+
+    private static function viewer(Request $request): User
+    {
+        $user = $request->user();
+
+        return $user instanceof User ? $user : abort(401);
+    }
+
+    private static function done(string $move, string $toast): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'success', 'message' => Words::get($toast)]);
+
+        return new RedirectResponse(PublicUrl::to(self::BASE.'/'.strtolower($move)), 303);
+    }
+}

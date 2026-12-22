@@ -1,0 +1,311 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Crypto\BlindIndex;
+use App\Core\Time\TestClock;
+use App\Models\User;
+use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
+use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
+use App\Modules\Accounts\Actions\Moves\ObjectToNumberMove;
+use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PhoneChangeEvidence;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Support\AccountsProblem;
+use Carbon\CarbonImmutable;
+use Database\Seeders\Core\NotificationTemplateSeeder;
+use Database\Seeders\Core\SettingDefinitionSeeder;
+use Database\Seeders\Foundation\PermissionCatalogueSeeder;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\Support\AccessFixtures;
+use Tests\Support\RaceTurn;
+
+/*
+ * The races of a support number move (plan-WP-08 decision 37, group D2), at READ COMMITTED and REPEATABLE READ, with real
+ * commits: the real job and the real Actions in forked children, each on its own connection. The first child signals
+ * (RaceTurn) once its write is done inside its still-open transaction and holds its locks a while; the second starts only
+ * after that signal. The harness is the one of AdminGrantApprovalRaceTest with its own prefix (Pest helpers are global
+ * functions). Every row made is removed at the end by its UUIDv7 key.
+ *
+ * What must hold: one open request per account and per new number; one approval runs, and the account moves once; an
+ * objection and an approval never both win, in either order.
+ */
+
+const D2_RACE_CHILD = 'd2_race_child';
+
+const D2_RACE_LEVELS = ['READ COMMITTED', 'REPEATABLE READ'];
+
+function d2RacePdo(): PDO
+{
+    config(['database.connections.d2_race_a' => config('database.connections.'.config('database.default'))]);
+    DB::purge('d2_race_a');
+    $pdo = DB::connection('d2_race_a')->getPdo();
+    $pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+
+    return $pdo;
+}
+
+/** @param  list<mixed>  $params */
+function d2RaceValue(PDO $pdo, string $sql, array $params = []): mixed
+{
+    $statement = $pdo->prepare($sql);
+    $statement->execute($params);
+
+    return $statement->fetchColumn();
+}
+
+/**
+ * @template T
+ *
+ * @param  Closure(): T  $make
+ * @return T
+ */
+function d2RaceCommitted(Closure $make): mixed
+{
+    $default = DB::getDefaultConnection();
+    DB::setDefaultConnection('d2_race_a');
+    try {
+        return DB::connection('d2_race_a')->transaction($make);
+    } finally {
+        DB::setDefaultConnection($default);
+    }
+}
+
+/**
+ * $first runs in a transaction it keeps open after its write; $second starts when that write is done.
+ *
+ * @return list<string> what each answered: 'ok', the code of an AccountsProblem, or 'error: ...'
+ */
+function d2RaceInOrder(string $isolation, string $turn, Closure $first, Closure $second): array
+{
+    $config = config('database.connections.'.config('database.default'));
+    $config['isolation_level'] = strtolower($isolation);
+    config(['database.connections.'.D2_RACE_CHILD => $config]);
+
+    $works = [
+        fn () => DB::transaction(function () use ($first, $turn): void {
+            $first();
+            RaceTurn::signal($turn);
+            usleep(400_000);
+        }),
+        function () use ($second, $turn): void {
+            RaceTurn::await($turn);
+            $second();
+        },
+    ];
+    $children = [];
+    foreach ($works as $work) {
+        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        $pid = $pair === false ? -1 : pcntl_fork();
+        if ($pid === -1) {
+            throw new RuntimeException('d2RaceInOrder: no child');
+        }
+        if ($pid === 0) {
+            fclose($pair[0]);
+            d2RaceChild($pair[1], $work);
+        }
+        fclose($pair[1]);
+        $children[$pid] = $pair[0];
+    }
+    $results = [];
+    foreach ($children as $pid => $socket) {
+        $results[] = trim((string) stream_get_contents($socket));
+        fclose($socket);
+        pcntl_waitpid($pid, $status);
+    }
+
+    return $results;
+}
+
+/** The child side: never returns. Keeps every inherited PDO alive (closing one would end the parent's session). */
+function d2RaceChild(mixed $socket, Closure $work): never
+{
+    $inherited = [];
+    foreach (DB::getConnections() as $connection) {
+        $inherited[] = $connection->getRawPdo();
+        $inherited[] = $connection->getRawReadPdo();
+    }
+    $result = 'error: no result';
+    try {
+        DB::setDefaultConnection(D2_RACE_CHILD);
+        DB::connection(D2_RACE_CHILD)->statement("SET lock_timeout = '10s'");
+        app()->forgetScopedInstances();
+        // Who may act has its own tests: a fresh step-up in every child.
+        app()->instance(StepUpGate::class, new class implements StepUpGate
+        {
+            public function isFresh(): bool
+            {
+                return true;
+            }
+        });
+        try {
+            $work();
+            $result = 'ok';
+        } catch (AccountsProblem $problem) {
+            $result = $problem->problem;
+        }
+    } catch (Throwable $e) {
+        $result = 'error: '.$e::class.': '.str_replace("\n", ' ', $e->getMessage()).' at '.$e->getFile().':'.$e->getLine();
+    } finally {
+        fwrite($socket, $result);
+        fflush($socket);
+        posix_kill(posix_getpid(), SIGKILL);
+    }
+    exit(1); // not reached
+}
+
+function d2RaceCleanupSince(PDO $pdo, string $marker): void
+{
+    $pdo->exec("SET lock_timeout = '0'");
+    $pdo->exec('SET session_replication_role = replica');
+    $pdo->prepare('DELETE FROM role_permissions WHERE role_id >= ?::uuid OR permission_id >= ?::uuid')->execute([$marker, $marker]);
+    $tables = $pdo->query("SELECT c.relname FROM pg_class c
+        JOIN pg_namespace n ON n.oid = c.relnamespace
+        JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
+        WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition")->fetchAll(PDO::FETCH_COLUMN);
+    foreach ($tables as $table) {
+        $pdo->prepare("DELETE FROM \"{$table}\" WHERE id >= ?::uuid")->execute([$marker]);
+    }
+    $pdo->prepare('DELETE FROM staff_profiles WHERE user_id >= ?::uuid')->execute([$marker]);
+    $pdo->exec('SET session_replication_role = DEFAULT');
+}
+
+function d2RacePhone(): string
+{
+    return '+88017'.random_int(10000000, 99999999);
+}
+
+/** A committed patient login with their own person. */
+function d2RacePatient(): User
+{
+    return d2RaceCommitted(function (): User {
+        $phone = d2RacePhone();
+        $user = User::factory()->create(['phone_enc' => $phone, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $phone)]);
+        Person::factory()->create(['user_id' => $user->id]);
+
+        return $user;
+    });
+}
+
+/** The queued half of one submit for $user, with its own committed photo row. */
+function d2RaceJob(User $user, string $new): Closure
+{
+    $evidence = d2RaceCommitted(fn (): string => PhoneChangeEvidence::factory()->create()->id);
+    $old = (string) $user->phone_enc;
+
+    return fn () => app()->call([new OpenSupportNumberMoveJob($evidence, $user->id, $old, $new, true, true), 'handle']);
+}
+
+/** A committed request of $user that $checker has checked. */
+function d2RaceChecked(User $user, User $checker, string $new): PhoneChangeRequest
+{
+    d2RaceCommitted(fn () => d2RaceJob($user, $new)());
+    $id = (string) d2RaceValue(test()->pdo, 'SELECT id FROM phone_change_requests WHERE user_id = ?', [$user->id]);
+    d2RaceCommitted(fn () => app(CheckSupportNumberMove::class)->handle($checker, $id, 'Video call at noon', 'Checked'));
+
+    return d2RaceCommitted(fn (): PhoneChangeRequest => PhoneChangeRequest::query()->findOrFail($id));
+}
+
+/** @return array{0: mixed, 1: bool, 2: int, 3: int} status, did the number move, completed audits, objected audits */
+function d2RaceState(PDO $pdo, PhoneChangeRequest $request, string $new): array
+{
+    $count = fn (string $action): int => (int) d2RaceValue($pdo, 'SELECT count(*) FROM audit_logs WHERE action = ? AND subject_id = ?', [$action, $request->id]);
+
+    return [
+        d2RaceValue($pdo, 'SELECT status FROM phone_change_requests WHERE id = ?', [$request->id]),
+        d2RaceValue($pdo, "SELECT encode(phone_hash, 'hex') FROM users WHERE id = ?", [$request->user_id]) === bin2hex(BlindIndex::of(BlindIndex::PHONE, $new)),
+        $count('phone_move.completed'),
+        $count('phone_move.objected'),
+    ];
+}
+
+beforeEach(function (): void {
+    // The marker first, from the real clock, then the clock at the next whole second: ids the frozen clock makes sort after it.
+    $this->marker = (string) Str::uuid7();
+    TestClock::install(CarbonImmutable::now('UTC')->addSecond()->startOfSecond()->format('Y-m-d H:i:s'));
+    config(['app.url' => 'https://dorodi.test']);
+    $this->pdo = d2RacePdo();
+    $this->turn = RaceTurn::path();
+    $pdo = $this->pdo;
+    if ((int) d2RaceValue($pdo, 'SELECT count(*) FROM setting_definitions') === 0) {
+        d2RaceCommitted(fn () => (new SettingDefinitionSeeder)->run());
+        $this->beforeApplicationDestroyed(fn () => $pdo->exec('DELETE FROM setting_definitions'));
+    }
+    if ((int) d2RaceValue($pdo, 'SELECT count(*) FROM permissions') === 0) {
+        d2RaceCommitted(fn () => (new PermissionCatalogueSeeder)->run());
+    }
+    d2RaceCommitted(fn () => (new NotificationTemplateSeeder)->run());
+    $this->user = d2RacePatient();
+    [$this->checker, $this->approver, $this->third] = d2RaceCommitted(fn (): array => [
+        AccessFixtures::staff(['OPS'], 'Ops Checker'), AccessFixtures::staff(['OPS'], 'Ops Approver'), AccessFixtures::staff(['ADM'], 'Admin Third'),
+    ]);
+    $this->new = d2RacePhone();
+});
+
+afterEach(function (): void {
+    RaceTurn::cleanUp($this->turn);
+    if ($this->pdo->inTransaction()) {
+        $this->pdo->rollBack();
+    }
+    d2RaceCleanupSince($this->pdo, $this->marker);
+});
+
+it('opens one request when two submits of one account run at the same moment', function (string $isolation): void {
+    $results = d2RaceInOrder($isolation, $this->turn, d2RaceJob($this->user, $this->new), d2RaceJob($this->user, d2RacePhone()));
+
+    expect($results)->toBe(['ok', 'ok'])
+        ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM phone_change_requests WHERE user_id = ?', [$this->user->id]))->toBe(1)
+        // The second photo is tied to nothing and nobody is told twice.
+        ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM phone_change_evidence WHERE request_id IS NOT NULL AND id >= ?::uuid', [$this->marker]))->toBe(1)
+        ->and((int) d2RaceValue($this->pdo, "SELECT count(*) FROM auth_tickets WHERE user_id = ? AND kind = 'move_objection'", [$this->user->id]))->toBe(1);
+})->with(D2_RACE_LEVELS);
+
+it('opens one request when two accounts ask for one new number at the same moment', function (string $isolation): void {
+    $other = d2RacePatient();
+
+    $results = d2RaceInOrder($isolation, $this->turn, d2RaceJob($this->user, $this->new), d2RaceJob($other, $this->new));
+
+    expect($results)->toBe(['ok', 'ok'])
+        ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM phone_change_requests WHERE user_id = ?', [$this->user->id]))->toBe(1)
+        ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM phone_change_requests WHERE user_id = ?', [$other->id]))->toBe(0);
+})->with(D2_RACE_LEVELS);
+
+it('moves the account once when two people approve at the same moment', function (string $isolation): void {
+    $request = d2RaceChecked($this->user, $this->checker, $this->new);
+    [$approver, $third] = [$this->approver, $this->third];
+
+    $results = d2RaceInOrder($isolation, $this->turn,
+        fn () => app(ApproveSupportNumberMove::class)->handle($approver, $request->id, 'All in order'),
+        fn () => app(ApproveSupportNumberMove::class)->handle($third, $request->id, 'All in order'));
+
+    expect($results)->toBe(['ok', 'phone_move_changed'])
+        ->and(d2RaceState($this->pdo, $request, $this->new))->toBe(['completed', true, 1, 0])
+        ->and(d2RaceValue($this->pdo, 'SELECT approved_by::text FROM phone_change_requests WHERE id = ?', [$request->id]))->toBe($approver->id);
+})->with(D2_RACE_LEVELS);
+
+it('moves nothing when the owner objects a moment before the approval', function (string $isolation): void {
+    $request = d2RaceChecked($this->user, $this->checker, $this->new);
+    [$user, $approver] = [$this->user, $this->approver];
+
+    $results = d2RaceInOrder($isolation, $this->turn,
+        fn () => app(ObjectToNumberMove::class)->bySignedIn($user, $request),
+        fn () => app(ApproveSupportNumberMove::class)->handle($approver, $request->id, 'All in order'));
+
+    expect($results)->toBe(['ok', 'phone_move_changed'])
+        ->and(d2RaceState($this->pdo, $request, $this->new))->toBe(['rejected', false, 0, 1]);
+})->with(D2_RACE_LEVELS);
+
+it('tells the owner it is too late when the approval came a moment before the objection', function (string $isolation): void {
+    $request = d2RaceChecked($this->user, $this->checker, $this->new);
+    [$user, $approver] = [$this->user, $this->approver];
+
+    $results = d2RaceInOrder($isolation, $this->turn,
+        fn () => app(ApproveSupportNumberMove::class)->handle($approver, $request->id, 'All in order'),
+        fn () => app(ObjectToNumberMove::class)->bySignedIn($user, $request));
+
+    expect($results)->toBe(['ok', 'phone_move_closed'])
+        ->and(d2RaceState($this->pdo, $request, $this->new))->toBe(['completed', true, 1, 0]);
+})->with(D2_RACE_LEVELS);

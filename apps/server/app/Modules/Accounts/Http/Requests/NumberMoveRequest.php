@@ -52,9 +52,10 @@ final class NumberMoveRequest extends FormRequest
 
     public function typed(): TypedIdentity
     {
-        $birth = \DateTimeImmutable::createFromFormat('!'.$this->dateFormat(), (string) $this->validated('birth_date'));
+        $typed = (string) $this->validated('birth_date');
+        $birth = $this->is('api/*') ? $typed : (\DateTimeImmutable::createFromFormat('!d/m/Y', $typed) ?: null)?->format('Y-m-d');
 
-        return new TypedIdentity((string) $this->validated('name'), $birth === false ? '' : $birth->format('Y-m-d'));
+        return new TypedIdentity((string) $this->validated('name'), (string) $birth);
     }
 
     public function photo(): string
