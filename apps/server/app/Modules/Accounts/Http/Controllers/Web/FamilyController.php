@@ -5,7 +5,11 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Http\Controllers\Web;
 
 use App\Modules\Accounts\Actions\Family\CreateFamilyGroup;
+use App\Modules\Accounts\Actions\Family\LeaveFamily;
+use App\Modules\Accounts\Actions\Family\RemoveFamilyAdult;
+use App\Modules\Accounts\Actions\Family\TransferHolder;
 use App\Modules\Accounts\Http\Requests\FamilyNameRequest;
+use App\Modules\Accounts\Http\Requests\TransferHolderRequest;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\FamilyLists;
@@ -41,5 +45,22 @@ final class FamilyController
         $create->handle(AccountPages::user($request), $request->groupName());
 
         return back(303);
+    }
+
+    /** One's own row = leave; another adult's = removed by the holder (decision 16). */
+    public function removeMember(Request $request, Families $families, LeaveFamily $leave, RemoveFamilyAdult $remove): RedirectResponse
+    {
+        $user = AccountPages::user($request);
+        [$group, $member] = [strtolower((string) $request->route('group')), strtolower((string) $request->route('member'))];
+        $families->isOwnRow($user, $group, $member) ? $leave->handle($user, $group) : $remove->handle($user, $group, $member);
+
+        return redirect()->to('/app/family', 303);
+    }
+
+    public function transfer(TransferHolderRequest $request, TransferHolder $transfer): RedirectResponse
+    {
+        $transfer->handle(AccountPages::user($request), strtolower((string) $request->route('group')), $request->memberId());
+
+        return redirect()->to('/app/family', 303);
     }
 }

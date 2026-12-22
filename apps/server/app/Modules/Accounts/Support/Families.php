@@ -57,6 +57,12 @@ final class Families
         return $row;
     }
 
+    /** Whether a member id of a DELETE is the actor's own row (leave) or someone else's (remove, holder only). */
+    public function isOwnRow(User $actor, string $groupId, string $memberId): bool
+    {
+        return $this->adult($actor, $groupId)->id === strtolower($memberId);
+    }
+
     public function holder(User $actor, string $groupId): FamilyMember
     {
         $row = $this->adult($actor, $groupId);

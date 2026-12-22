@@ -49,6 +49,8 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         Route::middleware(['can:'.AccountPermissions::FAMILY, 'throttle:api'])->group(function (): void {
             Route::get('families/mine', [FamiliesController::class, 'mine'])->name('families.mine');
             Route::post('families', [FamiliesController::class, 'store'])->name('families.store');
+            Route::delete('families/{group}/members/{member}', [FamiliesController::class, 'removeMember'])->whereUuid(['group', 'member'])->name('families.members.destroy');
+            Route::post('families/{group}/holder', [FamiliesController::class, 'transfer'])->whereUuid('group')->middleware('step_up')->name('families.holder');
         });
         Route::post('families/{group}/invitations', [InvitationsController::class, 'store'])->whereUuid('group')
             ->middleware(['can:'.AccountPermissions::FAMILY, 'step_up', 'throttle:invites'])->name('families.invitations.store');

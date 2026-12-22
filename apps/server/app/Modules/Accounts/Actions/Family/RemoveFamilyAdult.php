@@ -4,7 +4,51 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Actions\Family;
 
+use App\Core\Audit\AuditLogger;
+use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Accounts\Models\FamilyMember;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccountNotices;
+use App\Modules\Accounts\Support\Families;
+use App\Modules\Accounts\Support\FamilyShares;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
 /**
- * An Action (plan-WP-08 Files). Empty since step 1; one owner: group A (people), who builds it test first.
+ * The holder takes an adult out of the family (plan-WP-08 decision 16, G12): never themself (LeaveFamily) and never a
+ * dependant (RemoveDependant). The adult keeps their own record and loses the family's at once. No step-up: it only
+ * takes access away, and a wrong acceptance must be undone in one tap (decision 14).
  */
-final class RemoveFamilyAdult {}
+final class RemoveFamilyAdult
+{
+    public function __construct(
+        private readonly Families $families,
+        private readonly FamilyShares $shares,
+        private readonly AuditLogger $audit,
+        private readonly Clock $clock,
+    ) {}
+
+    public function handle(User $actor, string $groupId, string $memberId): void
+    {
+        $this->families->holder($actor, $groupId);
+
+        DB::transaction(function () use ($actor, $groupId, $memberId): void {
+            $group = $this->families->lock($groupId);
+            $this->families->holder($actor, $groupId);
+            $row = Str::isUuid($memberId) ? FamilyMember::query()->whereKey($memberId)->where('family_group_id', $groupId)
+                ->where('member_role', 'adult')->whereNull('left_at')->first() : null;
+            $row ?? throw new NotFoundHttpException;
+            $person = Person::query()->findOrFail($row->person_id);
+            $removed = User::query()->findOrFail($person->user_id);
+
+            $now = $this->clock->now();
+            $this->families->mapped(fn (): bool => $row->forceFill(['left_at' => $now, 'updated_at' => $now])->save());
+            $this->audit->audit('family_member.removed', $row, before: ['left_at' => null], after: ['left_at' => $now->toIso8601ZuluString('microsecond')]);
+            $this->shares->end($actor, $groupId, $person, $removed);
+            AccountNotices::sendAfterCommit($removed, 'accounts.family_member_removed', ['family' => $group->name]);
+            $this->families->syncRoles($groupId, $removed);
+        }, 2);
+    }
+}

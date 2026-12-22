@@ -79,11 +79,13 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::post('family', [FamilyController::class, 'store'])->name('family.store');
         });
         // Inviting asks a step-up and counts on `invites`; the SMS of each invitee phone is counted inside the Action (decision 14).
-        Route::middleware(['can:'.AccountPermissions::FAMILY])->whereUuid(['group', 'invitation'])->group(function (): void {
+        Route::middleware(['can:'.AccountPermissions::FAMILY])->whereUuid(['group', 'invitation', 'member'])->group(function (): void {
             Route::get('family/invite', [InvitationController::class, 'create'])->middleware('throttle:api')->name('family.invite');
             Route::post('family/invitations', [InvitationController::class, 'store'])->middleware(['step_up', 'throttle:invites'])->name('family.invitations.first');
             Route::post('family/{group}/invitations', [InvitationController::class, 'store'])->middleware(['step_up', 'throttle:invites'])->name('family.invitations.store');
             Route::delete('family/{group}/invitations/{invitation}', [InvitationController::class, 'destroy'])->middleware('throttle:api')->name('family.invitations.destroy');
+            Route::delete('family/{group}/members/{member}', [FamilyController::class, 'removeMember'])->middleware('throttle:api')->name('family.members.destroy');
+            Route::post('family/{group}/holder', [FamilyController::class, 'transfer'])->middleware(['step_up', 'throttle:api'])->name('family.holder');
         });
         Route::middleware([$profile, 'throttle:api'])->whereUuid('invitation')->group(function (): void {
             Route::get('invitations', [InvitationController::class, 'index'])->name('invitations');
