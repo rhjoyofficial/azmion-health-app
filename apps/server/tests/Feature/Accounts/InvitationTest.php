@@ -321,7 +321,7 @@ it('joins the family on accept: the member row, the consent, the role of both, t
             ->whereNull('user_roles.revoked_at')->where('roles.code', 'FAD')->count())->toBe(1);
     }
     $notice = invNotices($holder, 'accounts.invitation_accepted')->sole();
-    expect($notice->person_id)->toBe($salma->id)->and((string) $notice->body)->toContain('Salma');
+    expect($notice->person_id)->toBe($salma->id)->and(PeopleFixtures::notice('accounts.invitation_accepted')->body_enc)->toContain('Salma');
     expect(AccessFixtures::audits('invitation.accepted'))->toHaveCount(1)->and(AccessFixtures::audits('family_member.added'))->toHaveCount(1);
 });
 
@@ -372,7 +372,7 @@ it('tells the inviter of a decline by the last three digits, never by name', fun
 
     $notice = invNotices($holder, 'accounts.invitation_declined')->sole();
     expect($row->refresh()->status)->toBe('declined')
-        ->and((string) $notice->body)->toContain($row->phone_last3)->not->toContain('Salma')
+        ->and(PeopleFixtures::notice('accounts.invitation_declined')->body_enc)->toContain($row->phone_last3)->not->toContain('Salma')
         ->and($notice->person_id)->toBeNull();
 });
 
@@ -440,10 +440,7 @@ it('invites, accepts and declines from the app', function (): void {
     PeopleFixtures::api('POST', "/api/v1/family-invitations/{$sent->json('id')}/decline", [], PeopleFixtures::app($invitee))->assertConflict()->assertJsonPath('code', 'invitation_ended');
 });
 
-/*
- * Three cases above read `notifications.body`, a column that does not exist (the body is `body_enc`, encrypted): wrong
- * tests, left as committed. These say the same through the model.
- */
+/* The notices to the inviter, read through the model (`notifications.body_enc` is encrypted). */
 
 it('names the accepter to the inviter, so a stranger who got in is seen and removed', function (): void {
     [$holder, $person] = PeopleFixtures::patient('Karim Ali');

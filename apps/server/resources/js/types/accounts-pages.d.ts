@@ -298,7 +298,10 @@ export type ProfilePageProps = {
     actions: {
         /** PUT { name, birth_date, sex, upazila_id, preferred_language, blood_group, version }. */
         saveProfile: string;
-        /** PUT { nid, address }: step-up and cool-off (decision 7). */
+        /**
+         * PUT { nid, address, remove_nid }: step-up and cool-off (decision 7). An empty `nid` leaves the saved number;
+         * `remove_nid: true` removes it, and is refused (error `nid`) beside a typed number.
+         */
         saveIdentity: string;
         /** GET JSON { nid }: the whole NID once ("show"); null when none is saved. */
         showNid: string | null;
@@ -348,7 +351,7 @@ export type FamilyMemberPageProps = {
          * `versions`) only when the new birth date reaches the own-account age and it was not declared before.
          */
         saveProfile: string | null;
-        /** PUT { nid, address }: own and family_manager only, step-up and cool-off. */
+        /** PUT { nid, address, remove_nid } (as ProfilePageProps): own and family_manager only, step-up and cool-off. */
         saveIdentity: string | null;
         /** GET JSON { nid }: writes an access log row (decision 7); family_manager only. */
         showNid: string | null;
@@ -400,7 +403,11 @@ export type FamilyMemberRow = {
     url: string | null;
     /** GET the consent page of a dependant whose consent is due; null otherwise, and for a viewer who does not manage them. */
     consentUrl: string | null;
-    /** DELETE: the holder removes an adult, a manager removes a dependant (step-up and cool-off); null otherwise. */
+    /**
+     * DELETE: the holder removes an adult, a manager removes a dependant (step-up and cool-off); null otherwise. For a
+     * dependant { reason } may say why, one of 'added_by_mistake' | 'no_longer_managed' | 'other' (words:
+     * `accounts.removal_reason.*`), never typed text.
+     */
     removeUrl: string | null;
     /** POST { member_id }: the holder hands the holder role to this adult (step-up and cool-off); null otherwise. */
     makeHolderUrl: string | null;

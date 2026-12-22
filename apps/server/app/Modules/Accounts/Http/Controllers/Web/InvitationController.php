@@ -28,7 +28,7 @@ final class InvitationController
         return AccountPages::render('invite-adult', [
             'group' => $group === null ? null : ['groupId' => $group->id, 'name' => $group->name],
             'pending' => $group === null ? [] : $lists->waitingInvitations($group->id),
-            'issuedCode' => IssuedCode::take($request, IssuedCode::FAMILY),
+            'issuedCode' => IssuedCode::take($request, IssuedCode::FAMILY, $group?->id),
             'stepUp' => AccountPages::stepUp(),
             'problem' => AccountPages::problem($request),
             'actions' => [

@@ -14,7 +14,7 @@ use App\Modules\Accounts\Actions\Profile\UpdateProfile;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Requests\DependantRequest;
 use App\Modules\Accounts\Http\Requests\ProfileRequest;
-use App\Modules\Accounts\Http\Requests\ReasonRequest;
+use App\Modules\Accounts\Http\Requests\RemoveDependantRequest;
 use App\Modules\Accounts\Http\Resources\PersonResource;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountPages;
@@ -74,7 +74,7 @@ final class ProfilesController
     }
 
     /** Removes a dependant (decision 13); own and cared-for people answer 404. */
-    public function destroy(ReasonRequest $request, RemoveDependant $remove): Response
+    public function destroy(RemoveDependantRequest $request, RemoveDependant $remove): Response
     {
         $remove->handle(AccountPages::user($request), null, BindPerson::person($request)->id, $request->reason());
 

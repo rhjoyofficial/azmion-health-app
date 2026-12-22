@@ -14,6 +14,7 @@ use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\PersonGuard;
+use App\Modules\Accounts\Support\RemovalReason;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Accounts\Support\SensitiveAction;
 use Illuminate\Support\Facades\DB;
@@ -36,7 +37,7 @@ final class RemoveDependant
     ) {}
 
     /** @param  string|null  $groupId  the group of the route; null (the app): the one group the dependant is in */
-    public function handle(User $actor, ?string $groupId, string $personId, ?string $reason = null): void
+    public function handle(User $actor, ?string $groupId, string $personId, ?RemovalReason $reason = null): void
     {
         $this->guard->authorize($actor, $personId, Scope::Manage);
         $groupId ??= $this->row($personId)->family_group_id ?? throw new NotFoundHttpException;
@@ -59,7 +60,7 @@ final class RemoveDependant
             $row->forceFill(['left_at' => $now, 'updated_at' => $now])->save();
             $person->forceFill(['deleted_at' => $now, 'updated_at' => $now])->save();
             $this->audit->audit('dependant.removed', $person, before: ['deleted_at' => null],
-                after: ['deleted_at' => $now->toIso8601ZuluString('microsecond'), 'family_group_id' => $groupId], reason: $reason);
+                after: ['deleted_at' => $now->toIso8601ZuluString('microsecond'), 'family_group_id' => $groupId], reason: $reason?->value);
             foreach ($this->families->otherManagers($groupId, $actor) as $manager) {
                 AccountNotices::sendAfterCommit($manager, 'accounts.dependant_removed', ['name' => $person->display_name], personId: $personId);
             }

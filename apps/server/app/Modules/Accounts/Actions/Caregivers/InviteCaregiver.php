@@ -12,6 +12,7 @@ use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\Families;
+use App\Modules\Accounts\Support\InviteLimit;
 use App\Modules\Accounts\Support\IssuedInvitation;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
@@ -31,6 +32,7 @@ final class InviteCaregiver
     public function __construct(
         private readonly PersonGuard $guard,
         private readonly SensitiveAction $sensitive,
+        private readonly InviteLimit $limit,
         private readonly CaregiverLinks $links,
         private readonly Families $families,
         private readonly CreateInvitation $invitations,
@@ -46,12 +48,13 @@ final class InviteCaregiver
     {
         $this->guard->authorize($actor, $personId, Scope::Manage);
         $this->sensitive->check($actor);
+        $document = $this->consent->current(self::CONSENT)->firstOrFail();
+        ConsentRows::assertVersion($document, $versions);
+        $this->limit->count($actor);
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $phone);
         if ($actor->phone_hash === $phoneHash) {
             throw new AccountsProblem('invite_self', 422, 'phone');
         }
-        $document = $this->consent->current(self::CONSENT)->firstOrFail();
-        ConsentRows::assertVersion($document, $versions);
 
         return DB::transaction(function () use ($actor, $personId, $phone, $phoneHash, $scopes, $endPresetDays, $document): IssuedInvitation {
             $person = $this->guard->lock($personId);
