@@ -7,7 +7,6 @@ namespace App\Modules\Accounts\Http\Controllers\Admin;
 use App\Core\Audit\AuditTrailReader;
 use App\Core\Auth\Contracts\AccountDisplayName;
 use App\Core\Crypto\BlindIndex;
-use App\Core\Database\Casts\Bytea;
 use App\Core\Http\ListQuery;
 use App\Core\Http\PublicUrl;
 use App\Core\Phone\BdPhone;
@@ -19,14 +18,14 @@ use App\Modules\Accounts\Actions\Support\SignOutPatientDevices;
 use App\Modules\Accounts\Http\Requests\AccountSearchRequest;
 use App\Modules\Accounts\Http\Requests\WrittenReasonRequest;
 use App\Modules\Accounts\Models\DataRightsRequest;
-use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\LookedUpPeople;
+use App\Modules\Accounts\Support\StaffLookup;
 use App\Modules\Accounts\Support\StaffLookupPage;
 use App\Modules\Accounts\Support\StaffLookups;
 use App\Modules\Foundation\Actions\LockAccount;
 use App\Modules\Foundation\Actions\UnlockAccount;
 use App\Modules\Foundation\Support\PermissionKeys;
-use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -38,10 +37,12 @@ use Inertia\Response;
  * AccountLookupPageProps). Who may call: the routes carry `accounts.patient_lookup` (lock and unlock their own keys),
  * on the admin surface.
  *
- * - The search is a POST with an exact phone and a written reason. It reads patient accounts only, in one query, and a
- *   number of any other account kind, or of nobody, goes the same way as a match: Support\StaffLookups writes the audit
- *   row and the count, and the answer is a 303 to a short-lived id of this session. No phone and no reason in a URL.
- * - The result page reads the account again on every GET and shows no clinical data and no write path into a family.
+ * - The search is a POST with an exact phone and a written reason. It reads patient accounts only, by the number they have
+ *   and by the number they left (Support\LookedUpPeople), and a number of any other account kind, or of nobody, goes the
+ *   same way as a match: Support\StaffLookups writes the audit row, one access row for every person the page will show,
+ *   and the count, and the answer is a 303 to a short-lived id of this session. No phone and no reason in a URL.
+ * - The result page reads the account again on every GET and shows no clinical data and no write path into a family. It
+ *   shows nobody whose reading the search did not write.
  * - The history (type `account`) opens only under a live look-up, never under a user id, and is logged and counted.
  * - Lock, unlock and sign-out act on patient accounts only (404 for any other kind, also for a caller who may not act:
  *   the kind is read after the permission), each with a written reason, and lead back to the look-up they came from.
@@ -60,7 +61,10 @@ final class AccountLookupController
 
     private const array OPEN_REQUESTS = ['received', 'in_progress', 'waiting_patient'];
 
-    public function __construct(private readonly StaffLookups $lookups) {}
+    public function __construct(
+        private readonly StaffLookups $lookups,
+        private readonly LookedUpPeople $people,
+    ) {}
 
     public function index(Request $request): Response
     {
@@ -69,12 +73,11 @@ final class AccountLookupController
 
     public function search(AccountSearchRequest $request): RedirectResponse
     {
-        $hash = BlindIndex::of(BlindIndex::PHONE, $request->phone());
-        // One query, the kind in it: another kind is never found first and dropped after (review RW8S3, L1).
-        $account = User::query()->where('phone_hash', Bytea::literal($hash))->where('account_kind', 'patient')->first();
-        // Asked on both branches, so a miss does the same work as a match.
+        // Every query runs on every search, so a miss does the same work as a match.
+        [$account, $leftByMove] = $this->people->byPhone(BlindIndex::of(BlindIndex::PHONE, $request->phone()));
         $person = Person::query()->where('user_id', $account->id ?? '00000000-0000-0000-0000-000000000000')->first();
-        $id = $this->lookups->open($request, StaffLookupPage::Accounts, $account, $person, $request->reason());
+        $others = LookedUpPeople::shown($this->people->around($person?->id), $person?->id);
+        $id = $this->lookups->open($request, StaffLookupPage::Accounts, $account, $person, $request->reason(), $others, $leftByMove);
 
         return new RedirectResponse(PublicUrl::to(self::FORM.'/lookups/'.$id), 303);
     }
@@ -87,7 +90,7 @@ final class AccountLookupController
         }
         $account = $found->userId === null ? null : User::query()->where('account_kind', 'patient')->find($found->userId);
 
-        return $this->page($request, true, $account, $lookup);
+        return $this->page($request, true, $account, $found);
     }
 
     public function history(Request $request, string $lookup, AuditTrailReader $trail, AccountDisplayName $names): Response|RedirectResponse
@@ -126,7 +129,7 @@ final class AccountLookupController
         return self::done($request, 'accounts.admin.toast.signed_out_all');
     }
 
-    private function page(Request $request, bool $searched, ?User $account, ?string $lookup): Response
+    private function page(Request $request, bool $searched, ?User $account, ?StaffLookup $lookup): Response
     {
         $actor = self::actor($request);
 
@@ -141,15 +144,17 @@ final class AccountLookupController
     }
 
     /** @return array<string, mixed> LookedUpAccount */
-    private function account(User $actor, User $account, string $lookup): array
+    private function account(User $actor, User $account, StaffLookup $lookup): array
     {
         $person = Person::query()->where('user_id', $account->id)->first();
         $phone = $account->phone_enc;
         $locked = $account->status === 'locked';
         $base = self::FORM.'/'.$account->id;
+        $around = LookedUpPeople::only($this->people->around($person?->id), $lookup->shownPersonIds());
 
         return [
             'userId' => $account->id,
+            'personId' => $person->id ?? '',
             'name' => $this->name($account, app(AccountDisplayName::class), $person),
             'phoneMasked' => is_string($phone) && $phone !== '' ? BdPhone::mask($phone) : '',
             'kind' => 'patient',
@@ -160,49 +165,16 @@ final class AccountLookupController
             'openDataRequests' => DataRightsRequest::query()->whereIn('status', self::OPEN_REQUESTS)
                 ->where(fn ($query) => $query->where('requested_by', $account->id)->when($person !== null, fn ($own) => $own->orWhere('person_id', $person?->id)))
                 ->count(),
-            'families' => $person === null ? [] : self::families($person),
+            'families' => $around['families'],
+            'removedDependants' => $around['removedDependants'],
+            ...$this->people->leftNumber($lookup->leftByMoveId),
             'actions' => [
                 'lock' => ! $locked && $account->status === 'active' && $actor->can(PermissionKeys::USERS_LOCK) ? PublicUrl::to($base.'/lock') : null,
                 'unlock' => $locked && $actor->can(PermissionKeys::USERS_UNLOCK) ? PublicUrl::to($base.'/unlock') : null,
                 'signOutAll' => PublicUrl::to($base.'/sign-out-all'),
-                'history' => PublicUrl::to(self::FORM.'/lookups/'.$lookup.'/history'),
+                'history' => PublicUrl::to(self::FORM.'/lookups/'.$lookup->id.'/history'),
             ],
         ];
-    }
-
-    /**
-     * Every group the person is in now, with its members of now: names, roles, relationships and dates, read-only (R26).
-     *
-     * @return list<array{groupId: string, name: string, members: list<array{name: string, role: string, relationship: string|null, joinedAt: string}>}>
-     */
-    private static function families(Person $person): array
-    {
-        $groupIds = FamilyMember::query()->where('person_id', $person->id)->whereNull('left_at')->pluck('family_group_id')->all();
-        if ($groupIds === []) {
-            return [];
-        }
-        $rows = DB::table('family_members')
-            ->join('family_groups', 'family_groups.id', '=', 'family_members.family_group_id')
-            ->join('persons', 'persons.id', '=', 'family_members.person_id')
-            ->whereIn('family_members.family_group_id', $groupIds)->whereNull('family_members.left_at')
-            ->orderBy('family_members.family_group_id')
-            ->orderByRaw("CASE family_members.member_role WHEN 'holder' THEN 0 WHEN 'adult' THEN 1 ELSE 2 END")
-            ->orderBy('family_members.joined_at')->orderBy('family_members.id')
-            ->get(['family_groups.id as group_id', 'family_groups.name as group_name', 'persons.display_name', 'family_members.member_role',
-                'family_members.relationship', 'family_members.joined_at']);
-
-        $families = [];
-        foreach ($rows as $row) {
-            $families[(string) $row->group_id] ??= ['groupId' => (string) $row->group_id, 'name' => (string) $row->group_name, 'members' => []];
-            $families[(string) $row->group_id]['members'][] = [
-                'name' => (string) $row->display_name,
-                'role' => (string) $row->member_role,
-                'relationship' => $row->relationship === null ? null : (string) $row->relationship,
-                'joinedAt' => DhakaTime::toDhaka(CarbonImmutable::parse((string) $row->joined_at))->toIso8601String(),
-            ];
-        }
-
-        return array_values($families);
     }
 
     /** The own profile's name; an account without a profile is named as every page names it (never the full phone). */

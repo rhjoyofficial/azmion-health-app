@@ -30,7 +30,8 @@ use LogicException;
  *
  * A search posts the phone and the reason in its body. The controller finds the account (or nobody) and calls open(),
  * which
- *  - writes the audit row with the reason, and the access row (basis staff_permission) when a person was found;
+ *  - writes the audit row with the reason, and one access row (basis staff_permission) for every person the result page
+ *    shows: the found one and, on AD-09, the others in their families (review RW8D2);
  *  - adds to ONE daily count per staff user and Dhaka day, shared by both pages and the history; when that count passes
  *    `accounts.patient_lookup_daily_alert`, every active admin is told once for that user and day
  *    (`accounts.patient_lookup_high`: the staff name and the count, no patient data);
@@ -50,7 +51,7 @@ use LogicException;
  */
 final class StaffLookups
 {
-    /** The session key: id => [page, staff, user_id, person_id, reason, ends_at]. */
+    /** The session key: id => [page, staff, user_id, person_id, reason, ends_at, others, left_by]. */
     public const string SESSION = 'accounts.staff_lookups';
 
     /** At most this many look-ups are kept in one session (the newest); each lives a few minutes anyway. */
@@ -86,12 +87,15 @@ final class StaffLookups
     /**
      * Records a search and keeps it: the id of the GET page that shows its result. $account is the patient account an
      * exact phone found, $person the person concerned (the account's own, or the person a consent log search named);
-     * both null is "no match", which is recorded, counted and kept exactly alike.
+     * both null is "no match", which is recorded, counted and kept exactly alike. $others are the other persons the page
+     * will show; $leftByMove is the move by which the account left the number that was searched.
+     *
+     * @param  list<string>  $others
      */
-    public function open(Request $request, StaffLookupPage $page, ?User $account, ?Person $person, ?string $reason): string
+    public function open(Request $request, StaffLookupPage $page, ?User $account, ?Person $person, ?string $reason, array $others = [], ?string $leftByMove = null): string
     {
         $staff = $this->staff($request);
-        $this->record($staff, $page->action(), $account ?? $person, $person?->id, $reason);
+        $this->record($staff, $page->action(), $account ?? $person, $person === null ? $others : [$person->id, ...$others], $reason);
 
         $id = Str::random(40);
         $kept = $this->kept($request, $staff);
@@ -102,6 +106,8 @@ final class StaffLookups
             'person_id' => $person?->id,
             'reason' => $reason,
             'ends_at' => $this->clock->now()->addMinutes($this->settings->int('sessions.step_up_minutes'))->getTimestamp(),
+            'others' => $others,
+            'left_by' => $leftByMove,
         ];
         $request->session()->put(self::SESSION, array_slice($kept, -self::KEEP, null, true));
 
@@ -120,7 +126,8 @@ final class StaffLookups
             return null;
         }
 
-        return new StaffLookup($id, $page, $entry['user_id'], $entry['person_id'], $entry['reason'], CarbonImmutable::createFromTimestampUTC($entry['ends_at']));
+        return new StaffLookup($id, $page, $entry['user_id'], $entry['person_id'], $entry['reason'], CarbonImmutable::createFromTimestampUTC($entry['ends_at']),
+            $entry['others'], $entry['left_by']);
     }
 
     /**
@@ -135,7 +142,7 @@ final class StaffLookups
         }
         $staff = $this->staff($request);
         $account = User::query()->where('account_kind', 'patient')->findOrFail($lookup->userId);
-        $this->record($staff, self::READ_HISTORY, $account, $lookup->personId, $lookup->reason);
+        $this->record($staff, self::READ_HISTORY, $account, $lookup->personId === null ? [] : [$lookup->personId], $lookup->reason);
 
         return $account;
     }
@@ -146,14 +153,15 @@ final class StaffLookups
         return $this->today($staffUserId)['count'];
     }
 
-    private function record(User $staff, string $action, ?Model $found, ?string $personId, ?string $reason): void
+    /** @param  list<string>  $personIds  everybody this reading shows */
+    private function record(User $staff, string $action, ?Model $found, array $personIds, ?string $reason): void
     {
-        DB::transaction(function () use ($staff, $action, $found, $personId, $reason): void {
+        DB::transaction(function () use ($staff, $action, $found, $personIds, $reason): void {
             // One look-up of this staff user at a time, so the count below is exact and the admins are told once.
             $this->lock->lockUser($staff->id);
             // A search that found nobody stands on the staff user who made it: there is nobody else to name.
             $this->audit->audit($action, $found ?? $staff, [], ['has_match' => $found !== null], $reason);
-            if ($found !== null && $personId !== null) {
+            foreach ($found === null ? [] : array_unique($personIds) as $personId) {
                 $this->access->log($personId, $found, AccessBasis::StaffPermission);
             }
 
@@ -183,7 +191,7 @@ final class StaffLookups
      * The look-ups this session still holds for this login: entries past their time, of another login or not in the
      * shape open() writes are dropped.
      *
-     * @return array<string, array{page: string, staff: string, user_id: string|null, person_id: string|null, reason: string|null, ends_at: int}>
+     * @return array<string, array{page: string, staff: string, user_id: string|null, person_id: string|null, reason: string|null, ends_at: int, others: list<string>, left_by: string|null}>
      */
     private function kept(Request $request, User $staff): array
     {
@@ -200,6 +208,8 @@ final class StaffLookups
                 $kept[$id] = [
                     'page' => $entry['page'], 'staff' => $staff->id, 'user_id' => $entry['user_id'] ?? null,
                     'person_id' => $entry['person_id'] ?? null, 'reason' => $entry['reason'] ?? null, 'ends_at' => $entry['ends_at'],
+                    'others' => array_values(array_filter((array) ($entry['others'] ?? []), is_string(...))),
+                    'left_by' => is_string($entry['left_by'] ?? null) ? $entry['left_by'] : null,
                 ];
             }
         }

@@ -137,7 +137,7 @@ final class FamilyLists
      * @param  list<string>  $groupIds
      * @return Collection<array-key, Collection<int, \stdClass>> the dependants removed inside the restore window (decision 49)
      */
-    private function removed(array $groupIds): Collection
+    public function removed(array $groupIds): Collection
     {
         return DB::table('family_members as m')->join('persons as p', 'p.id', '=', 'm.person_id')
             ->whereIn('m.family_group_id', $groupIds)->where('m.member_role', 'dependant')->whereNotNull('m.left_at')

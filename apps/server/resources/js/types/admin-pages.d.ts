@@ -762,6 +762,8 @@ export type LookedUpFamily = {
     groupId: string;
     name: string;
     members: {
+        /** The id the staff forms ask for (a legal hold, the consent log), shown as text to copy. */
+        personId: string;
         name: string;
         role: 'holder' | 'adult' | 'dependant';
         relationship: FamilyRelationship | null;
@@ -775,6 +777,8 @@ export type LookedUpFamily = {
  */
 export type LookedUpAccount = {
     userId: string;
+    /** The person of this login, never the user id: what the staff forms ask for, shown as text to copy. */
+    personId: string;
     name: string;
     phoneMasked: string;
     kind: 'patient';
@@ -785,6 +789,23 @@ export type LookedUpAccount = {
     openDataRequests: number;
     /** Empty for an account that is in no group. */
     families: LookedUpFamily[];
+    /**
+     * The dependants removed from the families this person manages, latest first; empty when there is none. AD-23 opens
+     * a request for one of them by `personId` (decision 49).
+     */
+    removedDependants: {
+        personId: string;
+        name: string;
+        /** The time of the removal; the page shows its day. */
+        removedOn: IsoTime;
+    }[];
+    /**
+     * The search was for a number this account left, not for the one it has (decision 37): when it left it; null when the
+     * account holds the number that was searched.
+     */
+    leftNumberAt: IsoTime | null;
+    /** How it left: a move two staff decided, or one with a code to both numbers; null with `leftNumberAt`. */
+    leftNumberBy: 'support' | 'both_codes' | null;
     actions: {
         /** POST { reason } (foundation.users.lock); null when already locked or without the key. */
         lock: string | null;
