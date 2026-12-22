@@ -217,7 +217,7 @@ it('the listed app (API) routes stay open for that patient: see devices, check t
 it('accepting the new text opens the gated routes again', function (): void {
     [$user, , $version] = consentGateDuePatient('web');
 
-    $this->post('/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]])->assertRedirect();
+    $this->post('/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'])->assertRedirect();
 
     expect($user->refresh()->consent_check_due)->toBeFalse();
     $this->get('/app/settings/security')->assertOk();

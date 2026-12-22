@@ -132,7 +132,7 @@ it('app: a gate of a sign-in begun with a code to the old number writes nothing 
     expect($user->refresh()->phone_enc)->toBe($new);
 
     $this->postJson('/api/v1/auth/gates/consent', [
-        'ticket' => $ticket, 'ticks' => ['signup_required' => true, 'signup_optional' => false], 'versions' => AccountsFlowsFixtures::versions(),
+        'ticket' => $ticket, 'ticks' => ['signup_required' => true, 'signup_optional' => false], 'versions' => AccountsFlowsFixtures::versions(), 'shownLocale' => 'bn',
     ])->assertStatus(422)->assertJsonPath('code', 'ticket_invalid');
 
     expect(app(ConsentStatus::class)->isCurrent($user->refresh()))->toBeFalse()

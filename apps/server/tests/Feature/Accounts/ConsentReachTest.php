@@ -110,7 +110,7 @@ it('leaves the same reach after the required tick is withdrawn, until it is acce
         ->and($props['actions']['withdrawRequired'])->toBeNull()
         ->and($props['records']['data'][0]['action'])->toBe('withdrawn');
 
-    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1]], '/app/consent/renew')->assertRedirect();
+    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1], 'shownLocale' => 'bn'], '/app/consent/renew')->assertRedirect();
     PeopleFixtures::web($user->refresh());
     PeopleFixtures::visit('/app/account')->assertOk();
 });
@@ -318,10 +318,11 @@ it('gives the history to the app: the own person and a dependant, newest first, 
     $before = DB::table('access_logs')->count();
 
     $answer = PeopleFixtures::api('GET', '/api/v1/me/consents?limit=2', [], $headers)->assertOk();
-    $required = ConsentFixtures::document('signup_required', 'bn');
+    // The app speaks English here (Accept-Language): a switch shows no text, so its row names the text of that language.
+    $required = ConsentFixtures::document('signup_required', 'en');
     expect($answer->json('data'))->toHaveCount(2)
         ->and($answer->json('data.0'))->toBe([
-            'id' => ConsentFixtures::last($own->id)->id, 'document_key' => 'signup_required', 'version' => 1, 'locale' => 'bn',
+            'id' => ConsentFixtures::last($own->id)->id, 'document_key' => 'signup_required', 'version' => 1, 'locale' => 'en',
             'purposes' => ['terms', 'privacy', 'recording', 'ai_listening'], 'purpose' => 'ai_listening', 'action' => 'withdrawn',
             'method' => 'in_app_tick', 'context' => 'settings', 'given_by' => ['kind' => 'self', 'name' => 'Rahima Begum'],
             'recorded_at' => '2027-01-15T06:05:00Z', 'document_id' => $required->id,

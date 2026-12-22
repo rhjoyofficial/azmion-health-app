@@ -141,7 +141,7 @@ it('keeps the choice across a new version of the text: off stays off after the p
     $user->forceFill(['consent_check_due' => true])->save();
     $this->clock->advance('1 minute');
     PeopleFixtures::web($user->refresh());
-    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]], '/app/consent/renew')->assertRedirect();
+    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'], '/app/consent/renew')->assertRedirect();
 
     expect(app(ConsentStatus::class)->isCurrent($user->refresh()))->toBeTrue()
         ->and(ailAllowed($person))->toBeFalse();

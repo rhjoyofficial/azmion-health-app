@@ -139,7 +139,7 @@ it('cancels the deletion request of a withdrawal when the required tick is accep
     $this->clock->advance('1 minute');
 
     PeopleFixtures::web($user->refresh());
-    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => AccountsFlowsFixtures::versions()], '/app/consent/renew')
+    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => AccountsFlowsFixtures::versions(), 'shownLocale' => 'bn'], '/app/consent/renew')
         ->assertRedirect();
 
     expect(wdcState($person, 'signup_required'))->toBe('given')
@@ -278,7 +278,7 @@ it('takes no deletion request back when the required tick was never withdrawn: a
     $this->clock->advance('1 minute');
 
     PeopleFixtures::web($user->refresh());
-    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]], '/app/consent/renew')
+    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'], '/app/consent/renew')
         ->assertRedirect();
 
     expect(wdcState($person, 'signup_required'))->toBe('given')->and($user->refresh()->consent_check_due)->toBeFalse();

@@ -131,7 +131,7 @@ it('gives a dependant\'s consent again: rows with context reconsent and the mana
     $before = drcRows($child);
     $url = "/app/people/{$child->id}/consents/renew";
 
-    PeopleFixtures::form('post', $url, ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]], $url)
+    PeopleFixtures::form('post', $url, ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'], $url)
         ->assertStatus(303)->assertSessionHasNoErrors()->assertRedirect('/app/family');
 
     $row = ConsentFixtures::last($child->id);
@@ -158,7 +158,7 @@ it('takes both ticks of a dependant when both texts are new, and an optional tic
     expect(array_column($props['documents'], 'key'))->toBe(['signup_required', 'signup_optional']);
 
     PeopleFixtures::form('post', $url, ['ticks' => ['signup_required' => true, 'signup_optional' => false],
-        'versions' => ['signup_required' => $required, 'signup_optional' => $optional]], $url)->assertStatus(303)->assertSessionHasNoErrors();
+        'versions' => ['signup_required' => $required, 'signup_optional' => $optional], 'shownLocale' => 'bn'], $url)->assertStatus(303)->assertSessionHasNoErrors();
 
     $status = app(ConsentStatus::class);
     expect([$status->stateOf($child->id, 'signup_required'), $status->stateOf($child->id, 'signup_optional')])->toBe(['given', 'withdrawn'])
@@ -181,10 +181,10 @@ it('writes nothing without the required tick or with a version the page did not 
         ->and(drcRows($child))->toBe($before)
         ->and(app(ConsentStatus::class)->isCurrentFor($child->id))->toBeFalse();
 })->with([
-    'the required tick left open' => [['ticks' => ['signup_required' => false], 'versions' => ['signup_required' => 'V']], 'ticks'],
-    'an old version' => [['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1]], 'versions'],
-    'no version of the required text' => [['ticks' => ['signup_required' => true], 'versions' => ['signup_optional' => 1]], 'versions'],
-    'no ticks' => [['versions' => ['signup_required' => 'V']], 'ticks'],
+    'the required tick left open' => [['ticks' => ['signup_required' => false], 'versions' => ['signup_required' => 'V'], 'shownLocale' => 'bn'], 'ticks'],
+    'an old version' => [['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1], 'shownLocale' => 'bn'], 'versions'],
+    'no version of the required text' => [['ticks' => ['signup_required' => true], 'versions' => ['signup_optional' => 1], 'shownLocale' => 'bn'], 'versions'],
+    'no ticks' => [['versions' => ['signup_required' => 'V'], 'shownLocale' => 'bn'], 'ticks'],
 ]);
 
 it('lets a manager who ticks only their own through, and the dependant stays due', function (): void {
@@ -194,7 +194,7 @@ it('lets a manager who ticks only their own through, and the dependant stays due
     PeopleFixtures::visit('/app/account')->assertRedirect('/app/consent/renew');
 
     // The manager's own page first; after it the dependant who is due is offered, and may be left for later.
-    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]], '/app/consent/renew')
+    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'], '/app/consent/renew')
         ->assertRedirect("/app/people/{$child->id}/consents/renew");
 
     $status = app(ConsentStatus::class);
@@ -239,7 +239,7 @@ it('leads a manager with no dependant due straight on after their own re-consent
     $this->clock->advance('1 minute');
     PeopleFixtures::web($holder->refresh());
 
-    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]], '/app/consent/renew')
+    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'], '/app/consent/renew')
         ->assertRedirect('/app');
 });
 
@@ -255,7 +255,7 @@ it('takes a dependant\'s tick-1 withdrawal back: the consent is given again and 
     $url = "/app/people/{$child->id}/consents/renew";
     [, $props] = PeopleFixtures::page($url);
     expect(array_column($props['documents'], 'key'))->toBe(['signup_required']);
-    PeopleFixtures::form('post', $url, ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1]], $url)->assertStatus(303)->assertSessionHasNoErrors();
+    PeopleFixtures::form('post', $url, ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1], 'shownLocale' => 'bn'], $url)->assertStatus(303)->assertSessionHasNoErrors();
 
     expect($status->isCurrentFor($child->id))->toBeTrue()
         ->and(ConsentFixtures::last($child->id)->context)->toBe('reconsent');
@@ -271,7 +271,7 @@ it('says on the page that AI listening stays off when it was withdrawn alone, an
 
     [, $props] = PeopleFixtures::page($url);
     expect($props['aiListeningOff'])->toBeTrue();
-    PeopleFixtures::form('post', $url, ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]], $url)->assertStatus(303)->assertSessionHasNoErrors();
+    PeopleFixtures::form('post', $url, ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'], $url)->assertStatus(303)->assertSessionHasNoErrors();
 
     expect(app(ConsentStatus::class)->isCurrentFor($child->id))->toBeTrue()
         ->and(app(AiListeningStatus::class)->allowed($child->id))->toBeFalse();
@@ -284,7 +284,7 @@ it('sends the own person to the own re-consent page, and stays reachable while t
 
     PeopleFixtures::visit("/app/people/{$own->id}/consents/renew")->assertRedirect('/app/consent/renew');
     $ownUrl = "/app/people/{$own->id}/consents/renew";
-    PeopleFixtures::form('post', $ownUrl, ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]], $ownUrl)->assertRedirect('/app/consent/renew');
+    PeopleFixtures::form('post', $ownUrl, ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'], $ownUrl)->assertRedirect('/app/consent/renew');
     expect($holder->refresh()->consent_check_due)->toBeTrue();
 
     // The page of a dependant is open while the manager's own consent waits (ConsentGateRoutesTest lists it).
@@ -296,7 +296,7 @@ it('answers 404 to anyone who does not manage the person, and lets no staff acco
     $version = drcPublish('signup_required');
     $before = drcRows($own, $child);
     $url = "/app/people/{$child->id}/consents/renew";
-    $body = ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]];
+    $body = ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'];
 
     PeopleFixtures::web(PeopleFixtures::patient('Stranger')[0]);
     PeopleFixtures::visit($url)->assertNotFound();
@@ -314,7 +314,7 @@ it('gives consent again from the app: the own person on /me/consents, a dependan
     [$holder, $own, $child] = drcFamily();
     $headers = PeopleFixtures::app($holder);
     $version = drcPublish('signup_required', $holder);
-    $body = ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]];
+    $body = ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'];
     PeopleFixtures::api('GET', '/api/v1/me', [], $headers)->assertForbidden()->assertJsonPath('code', 'consent_required');
 
     $answer = PeopleFixtures::api('POST', '/api/v1/me/consents', $body, drcKeyed($headers))->assertCreated();
@@ -337,7 +337,7 @@ it('answers the first answer again for the same Idempotency-Key, and writes once
     [$holder, , $child] = drcFamily();
     $version = drcPublish('signup_required');
     $headers = drcKeyed(PeopleFixtures::app($holder));
-    $body = ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]];
+    $body = ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'];
     $before = drcRows($child);
 
     $first = PeopleFixtures::api('POST', "/api/v1/profiles/{$child->id}/consents", $body, $headers)->assertCreated();
@@ -357,17 +357,17 @@ it('refuses the app the same way: fields, strangers, a caregiver, a doctor app',
     [$holder, $own, $child] = drcFamily();
     $version = drcPublish('signup_required');
     $headers = PeopleFixtures::app($holder);
-    $body = ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]];
+    $body = ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'];
     $before = drcRows($own, $child);
     $url = "/api/v1/profiles/{$child->id}/consents";
 
-    PeopleFixtures::api('POST', $url, ['ticks' => ['signup_required' => false], 'versions' => ['signup_required' => $version]], drcKeyed($headers))
+    PeopleFixtures::api('POST', $url, ['ticks' => ['signup_required' => false], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'], drcKeyed($headers))
         ->assertStatus(422)->assertJsonPath('code', 'consent_tick_required');
-    PeopleFixtures::api('POST', $url, ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1]], drcKeyed($headers))
+    PeopleFixtures::api('POST', $url, ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1], 'shownLocale' => 'bn'], drcKeyed($headers))
         ->assertStatus(409)->assertJsonPath('code', 'consent_text_changed');
     PeopleFixtures::api('POST', $url, ['ticks' => 'yes'], drcKeyed($headers))->assertStatus(422)->assertJsonPath('code', 'validation_failed');
     // The own person declines on /me/consents: nothing is written (the app signs out by itself, as WP-07's gate says).
-    PeopleFixtures::api('POST', '/api/v1/me/consents', ['ticks' => ['signup_required' => false], 'versions' => ['signup_required' => $version]], drcKeyed($headers))
+    PeopleFixtures::api('POST', '/api/v1/me/consents', ['ticks' => ['signup_required' => false], 'versions' => ['signup_required' => $version], 'shownLocale' => 'bn'], drcKeyed($headers))
         ->assertStatus(422)->assertJsonPath('code', 'consent_required');
 
     $stranger = PeopleFixtures::app(PeopleFixtures::patient('Stranger')[0]);

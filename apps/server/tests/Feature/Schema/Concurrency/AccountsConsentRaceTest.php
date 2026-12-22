@@ -255,7 +255,7 @@ it('withdrawing the required tick against accepting it again: the consent, the f
     [$user, $person] = consentRacePatient();
     $moves = [
         'withdraw' => fn () => app(WithdrawConsent::class)->handle($user, $person->id, 'signup_required'),
-        'accept' => fn () => app(RecordConsentTicks::class)->handle($user, $person->id, ['signup_required' => true], ['signup_required' => 1], 'reconsent', null),
+        'accept' => fn () => app(RecordConsentTicks::class)->handle($user, $person->id, ['signup_required' => true], ['signup_required' => 1], 'bn', 'reconsent', null),
     ];
     $goesSecond = $goesFirst === 'withdraw' ? 'accept' : 'withdraw';
     // The second one is written a second later: the newest row is the answer that holds.

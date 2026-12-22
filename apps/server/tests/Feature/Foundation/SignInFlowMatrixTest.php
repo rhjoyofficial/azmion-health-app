@@ -263,7 +263,7 @@ it('answers each account state with the right step or problem (pairwise, decisio
 
 it('a gate URL opened without passing the step before it is refused and restarts the sign-in (decision 26)', function (string $url): void {
     $this->get($url)->assertRedirect(preg_replace('#/(sign-in/.*|pin/forgot.*)$#', '/sign-in', $url) ?? $url);
-    $this->post($url, ['pin' => '927361', 'pin_confirmation' => '927361', 'method' => 'pin', 'ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1]])->assertRedirect(preg_replace('#/(sign-in/.*|pin/forgot.*)$#', '/sign-in', $url) ?? $url);
+    $this->post($url, ['pin' => '927361', 'pin_confirmation' => '927361', 'method' => 'pin', 'ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1], 'shownLocale' => 'bn'])->assertRedirect(preg_replace('#/(sign-in/.*|pin/forgot.*)$#', '/sign-in', $url) ?? $url);
     $this->assertGuest();
 })->with(['/console/sign-in/second-step', '/admin/sign-in/gates/set-pin', '/admin/sign-in/gates/enrol', '/app/sign-in/gates/consent']);
 

@@ -18,6 +18,7 @@ const props: SignUpConsentPageProps = {
         {
             key: 'signup_required',
             version: 3,
+            locale: 'en',
             required: true,
             title: 'Terms, privacy and recording',
             body: ['We keep your records safe.', 'Consults may be recorded.'],
@@ -26,6 +27,7 @@ const props: SignUpConsentPageProps = {
         {
             key: 'signup_optional',
             version: 1,
+            locale: 'en',
             required: false,
             title: 'Improvement and offers',
             body: ['We may send you offers.'],
@@ -80,6 +82,7 @@ describe('sign-up consent', () => {
             {
                 ticks: { signup_required: true, signup_optional: false },
                 versions: { signup_required: 3, signup_optional: 1 },
+                shownLocale: 'en',
             },
             expect.any(Object),
         );
@@ -98,6 +101,28 @@ describe('sign-up consent', () => {
         expect(consentPayload(props.documents, {})).toEqual({
             ticks: { signup_required: false, signup_optional: false },
             versions: { signup_required: 3, signup_optional: 1 },
+            shownLocale: 'en',
         });
+    });
+
+    it('sends the language of the texts on the page, not the language of the interface', async () => {
+        const user = userEvent.setup();
+        renderKit(
+            <SignUpConsent
+                {...props}
+                documents={props.documents.map((document) => ({
+                    ...document,
+                    locale: 'bn' as const,
+                }))}
+            />,
+            { locale: 'en' },
+        );
+
+        await user.click(
+            screen.getByRole('checkbox', { name: /I agree \(required\)/ }),
+        );
+        await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+        expect(post.mock.calls[0]?.[1]).toMatchObject({ shownLocale: 'bn' });
     });
 });
