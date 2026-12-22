@@ -1,0 +1,223 @@
+// The frame of every Account page of the patient web (plan-WP-08, spec/06 WB-27: "Account" is one
+// area with tabs, each tab a page). It carries what every one of those pages needs, once:
+// the signed-in patient frame with "Account" as the current menu item, the tabs the server sent,
+// the back link of a page under a tab, the page problem, a refusal of the whole form and the
+// stale-save words, and the slot of the step-up dialog. Words through t(), URLs only from props.
+import { Head, Link } from '@inertiajs/react';
+import type { Errors, Page } from '@inertiajs/core';
+import { ArrowLeft } from 'lucide-react';
+import { useCallback, useId, useState } from 'react';
+import type { ReactNode } from 'react';
+import { ProblemAlert, usePageErrors } from '@/kit/auth/code-step';
+import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
+import { sendAction, useStepUp } from '@/kit/auth/step-up-dialog';
+import type { RunAction } from '@/kit/auth/step-up-dialog';
+import { Alert } from '@/kit/feedback/alert';
+import { useI18n } from '@/kit/i18n/i18n';
+import { Icon } from '@/kit/icons/icon';
+import { cn } from '@/lib/utils';
+import type {
+    AccountStepUp,
+    AccountTab,
+    AccountTabKey,
+} from '@/types/accounts-pages';
+import type { AuthProblem } from '@/types/auth-pages';
+
+/**
+ * `run(action)` for a page with an action on the step-up list (decision 46): it sends the write
+ * and, when the server asks for a fresh second step, opens the dialog and sends the same write
+ * again. Render `dialog` once, through AccountPage's `dialog`.
+ */
+export function useAccountRun(stepUp: AccountStepUp) {
+    return useStepUp({
+        stepUpUrl: stepUp.url,
+        method: stepUp.method,
+        stepUpMinutes: stepUp.minutes,
+    });
+}
+
+/** `run(action)` for a page with no step-up action: the write goes out as it is. */
+export function usePlainRun(): RunAction {
+    return useCallback((action, options = {}) => {
+        sendAction(action, {
+            onSuccess: (page: Page) => options.onSuccess?.(page),
+            onError: (errors: Errors) => options.onError?.(errors),
+            onFinish: () => options.onFinish?.(),
+        });
+    }, []);
+}
+
+/**
+ * Wraps a `run` so the page knows a write is on its way (`busy`: the button shows its spinner and
+ * a second press does nothing). While the step-up dialog holds the write, the page is not busy.
+ */
+export function useBusy(run: RunAction): { busy: boolean; send: RunAction } {
+    const [busy, setBusy] = useState(false);
+    const send: RunAction = useCallback(
+        (action, options = {}) => {
+            setBusy(true);
+            run(action, {
+                ...options,
+                onDeferred: () => {
+                    setBusy(false);
+                    options.onDeferred?.();
+                },
+                onFinish: () => {
+                    setBusy(false);
+                    options.onFinish?.();
+                },
+            });
+        },
+        [run],
+    );
+
+    return { busy, send };
+}
+
+function AccountTabs({
+    tabs,
+    active,
+}: {
+    tabs: AccountTab[];
+    active?: AccountTabKey;
+}) {
+    const { t } = useI18n();
+
+    return (
+        <nav aria-label={t('accounts.tabs.label')}>
+            <ul className="flex gap-1 overflow-x-auto border-b border-border-default">
+                {tabs.map((tab) => (
+                    <li key={tab.key} className="shrink-0">
+                        <Link
+                            href={tab.href}
+                            aria-current={
+                                tab.key === active ? 'page' : undefined
+                            }
+                            className={cn(
+                                '-mb-px inline-flex min-h-touch items-center border-b-2 border-transparent px-3 text-label text-text-primary transition-colors hover:text-text-link motion-reduce:transition-none',
+                                tab.key === active &&
+                                    'border-surface-primary text-text-link',
+                            )}
+                        >
+                            {t(`accounts.tabs.${tab.key}`)}
+                        </Link>
+                    </li>
+                ))}
+            </ul>
+        </nav>
+    );
+}
+
+export function AccountPage({
+    title,
+    intro,
+    tabs,
+    activeTab,
+    back,
+    problem,
+    dialog,
+    children,
+}: {
+    /** The page title: the h1 of the top bar and the document title. */
+    title: string;
+    /** One grey line under the tabs: what this page is for. */
+    intro?: ReactNode;
+    /** The tabs of the Account area as the server sent them; a page under a tab sends none. */
+    tabs?: AccountTab[];
+    activeTab?: AccountTabKey;
+    /** The way back of a page under a tab (a form, one person, one link). */
+    back?: { href: string; label: string };
+    /** The page problem (auth_errors); the step-up request is the dialog's and is not shown. */
+    problem?: AuthProblem | null;
+    /** The step-up dialog of `useAccountRun()`. */
+    dialog?: ReactNode;
+    children: ReactNode;
+}) {
+    const errors = usePageErrors();
+    const shown = problem?.code === 'step_up_required' ? null : problem;
+
+    return (
+        <AuthWorkArea surface="patient_web" title={title} activeKey="account">
+            <Head title={title} />
+            <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
+                {tabs && tabs.length > 0 ? (
+                    <AccountTabs tabs={tabs} active={activeTab} />
+                ) : null}
+                {back ? (
+                    <Link
+                        href={back.href}
+                        className="inline-flex min-h-touch items-center gap-2 self-start text-label text-text-link underline-offset-4 hover:underline"
+                    >
+                        <Icon icon={ArrowLeft} size="sm" />
+                        {back.label}
+                    </Link>
+                ) : null}
+                {intro ? (
+                    <p className="text-body text-text-secondary">{intro}</p>
+                ) : null}
+                <ProblemAlert problem={shown ?? null} surface="patient_web" />
+                {errors.form ? (
+                    <Alert tone="danger" announce title={errors.form} />
+                ) : null}
+                {errors.stale_write ? (
+                    <Alert tone="danger" announce title={errors.stale_write} />
+                ) : null}
+                {children}
+            </div>
+            {dialog}
+        </AuthWorkArea>
+    );
+}
+
+/** One white card of an Account page: a region named by its title, with its buttons at the right. */
+export function AccountCard({
+    title,
+    description,
+    actions,
+    className,
+    children,
+}: {
+    title?: string;
+    description?: ReactNode;
+    actions?: ReactNode;
+    className?: string;
+    children?: ReactNode;
+}) {
+    const headingId = useId();
+
+    return (
+        <section
+            aria-labelledby={title ? headingId : undefined}
+            className={cn(
+                'flex min-w-0 flex-col gap-4 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4',
+                className,
+            )}
+        >
+            {title || actions ? (
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="flex min-w-0 flex-col gap-1">
+                        {title ? (
+                            <h2
+                                id={headingId}
+                                className="text-h2 text-text-primary"
+                            >
+                                {title}
+                            </h2>
+                        ) : null}
+                        {description ? (
+                            <p className="text-small text-text-secondary">
+                                {description}
+                            </p>
+                        ) : null}
+                    </div>
+                    {actions ? (
+                        <div className="flex flex-wrap items-center gap-2">
+                            {actions}
+                        </div>
+                    ) : null}
+                </div>
+            ) : null}
+            {children}
+        </section>
+    );
+}

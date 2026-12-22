@@ -5,7 +5,7 @@
 // up it says so and offers to sign in again; the server has already ended the session. The frame
 // also shows the one-time "set up your authenticator again" banner after a recovery-code sign-in.
 import { router, usePage } from '@inertiajs/react';
-import { House, ShieldCheck, TimerReset } from 'lucide-react';
+import { House, ShieldCheck, TimerReset, UserRound } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -125,7 +125,8 @@ export function SessionTimeoutDialog({
 
 // The menus of the work pages. Admin: the registry `kit/navigation/admin-nav.ts` (shared base of
 // WP-08 and WP-09), where each work package adds its pages. Patient and console: the two-item
-// menus of WP-07 until their own WPs bring the real ones (WP-08 patient, WP-19 console).
+// menus of WP-07 until their own WPs bring the real ones (WP-08 added Account to the patient
+// menu; WP-19 console).
 const menus: Record<AuthSurface, NavNode[]> = {
     patient_web: [
         {
@@ -133,6 +134,13 @@ const menus: Record<AuthSurface, NavNode[]> = {
             labelKey: 'nav.patient.home',
             icon: House,
             href: '/app',
+        },
+        // WP-08: the Account area (WB-27: profile, family, caregivers, sharing, consents, data rights).
+        {
+            key: 'account',
+            labelKey: 'nav.patient.account',
+            icon: UserRound,
+            href: '/app/account',
         },
         {
             key: 'security',
@@ -176,7 +184,7 @@ export function AuthWorkArea({
 }: {
     surface: AuthSurface;
     title: string;
-    activeKey: 'home' | 'security';
+    activeKey: 'home' | 'account' | 'security';
     children: ReactNode;
 }) {
     const { t } = useI18n();
