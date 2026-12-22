@@ -127,6 +127,28 @@ describe.each(looks)('health lists, %s, %s', (locale, theme) => {
     });
 });
 
+// The correct form of the axe case above: its two harnesses each bring a <main>, and one document
+// may hold one. Here each list is rendered alone, as a list and with its add form open.
+describe.each(looks)('each health list alone, %s, %s', (locale, theme) => {
+    it.each([
+        ['allergies', <Allergies key="a" />],
+        ['conditions', <Conditions key="c" />],
+    ] as const)(
+        '%s: no axe violation, as a list and with the add form open',
+        async (_name, list) => {
+            wear(theme);
+
+            const user = userEvent.setup();
+            const { container } = renderKit(list, { locale });
+
+            await expectNoAxeViolations(container);
+            await user.click(container.querySelector('[data-add]') as Element);
+            expect(container.querySelectorAll('form')).toHaveLength(1);
+            await expectNoAxeViolations(container);
+        },
+    );
+});
+
 describe('AllergyList', () => {
     it('shows each allergy with what it is, the reaction and how strong', () => {
         renderKit(<Allergies />);
