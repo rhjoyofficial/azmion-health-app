@@ -4,8 +4,8 @@
 // lives only in this component's state until "Hide" or the page is left: never in a URL, the
 // title, a store or a log. Saving goes through `run` (a fresh step-up, refused in the cool-off);
 // the NID box never starts filled, and an empty box leaves the saved NID as it is. The save has no
-// row version, so an address box nobody typed in follows the saved address: an old address must
-// never go out beside a new NID. Removing the NID is a wish of its own: `remove_nid: true`, alone.
+// row version, so only what was typed goes out: the server leaves alone what is not sent, and an
+// old address never goes out beside a new NID. Removing the NID is a wish of its own: `remove_nid: true`, alone.
 import { Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -24,6 +24,7 @@ export function IdentityCard({
     address,
     showUrl,
     saveUrl,
+    personName = null,
     run,
 }: {
     /** The NID masked to its last 4 digits; null when none is saved. */
@@ -31,14 +32,22 @@ export function IdentityCard({
     address: string | null;
     /** GET JSON { nid }; null when there is no NID or the reader may not see it whole. */
     showUrl: string | null;
-    /** PUT { nid, address }, or { remove_nid: true } alone; null for a reader. */
+    /** PUT { nid?, address? }: only what was typed; or { remove_nid: true } alone; null for a reader. */
     saveUrl: string | null;
+    /** Whose card it is, when it is not the viewer's: the confirm that removes the NID names them. */
+    personName?: string | null;
     run: RunAction;
 }) {
     const { t } = useI18n();
     const errors = usePageErrors();
     const { busy, send } = useBusy(run);
-    const [whole, setWhole] = useState<string | null>(null);
+    // The whole number, with the masked one it was asked for: when another NID is saved meanwhile
+    // (this card or another manager), the old number is not shown under the new one.
+    const [asked, setAsked] = useState<{
+        nid: string;
+        masked: string | null;
+    } | null>(null);
+    const whole = asked?.masked === nidMasked ? (asked?.nid ?? null) : null;
     const [asking, setAsking] = useState(false);
     const [failed, setFailed] = useState(false);
     const [editing, setEditing] = useState(false);
@@ -63,7 +72,7 @@ export function IdentityCard({
         setAsking(false);
 
         if (result.ok && typeof result.data?.nid === 'string') {
-            setWhole(result.data.nid);
+            setAsked({ nid: result.data.nid, masked: nidMasked });
         } else {
             setFailed(true);
         }
@@ -108,7 +117,7 @@ export function IdentityCard({
                                     size="sm"
                                     icon={EyeOff}
                                     className="min-h-touch"
-                                    onClick={() => setWhole(null)}
+                                    onClick={() => setAsked(null)}
                                 >
                                     {t('accounts.identity.hide')}
                                 </Button>
@@ -162,7 +171,13 @@ export function IdentityCard({
                     open={removing}
                     onOpenChange={setRemoving}
                     tone="danger"
-                    title={t('accounts.identity.remove_nid_title')}
+                    title={
+                        personName
+                            ? t('accounts.identity.remove_nid_title_for', {
+                                  name: personName,
+                              })
+                            : t('accounts.identity.remove_nid_title')
+                    }
                     description={t('accounts.identity.remove_nid_body')}
                     confirmLabel={t('accounts.identity.remove_nid')}
                     busy={busy}
@@ -176,7 +191,7 @@ export function IdentityCard({
                             {
                                 onSuccess: () => {
                                     setRemoving(false);
-                                    setWhole(null);
+                                    setAsked(null);
                                 },
                                 // The words of a refusal stand at the top of the page.
                                 onError: () => setRemoving(false),
@@ -196,6 +211,13 @@ export function IdentityCard({
 
                         const typed = nid.trim();
 
+                        // Nothing was typed: nothing to save.
+                        if (typed === '' && typedAddress === null) {
+                            setEditing(false);
+
+                            return;
+                        }
+
                         send(
                             {
                                 method: 'put',
@@ -203,10 +225,12 @@ export function IdentityCard({
                                 data: {
                                     // An empty box is not sent: the saved NID stays.
                                     ...(typed === '' ? {} : { nid: typed }),
-                                    address:
-                                        newAddress.trim() === ''
-                                            ? null
-                                            : newAddress.trim(),
+                                    ...(typedAddress === null
+                                        ? {}
+                                        : {
+                                              address:
+                                                  typedAddress.trim() || null,
+                                          }),
                                 },
                             },
                             {
@@ -214,7 +238,7 @@ export function IdentityCard({
                                     setEditing(false);
                                     setNid('');
                                     setTypedAddress(null);
-                                    setWhole(null);
+                                    setAsked(null);
                                 },
                             },
                         );

@@ -11,6 +11,7 @@ import {
     AccountPage,
     useBusy,
     usePlainRun,
+    wrapButton,
 } from '@/kit/accounts/account-page';
 import {
     ConsentTextBlock,
@@ -32,9 +33,6 @@ import type {
     InvitationsPageProps,
     ReceivedInvitationRow,
 } from '@/types/accounts-pages';
-
-/** A button whose words may wrap: a long Bangla label must not push a 360 px screen wide. */
-const wrap = 'h-auto max-w-full py-2 text-center whitespace-normal';
 
 function InvitationCard({
     invitation,
@@ -187,7 +185,7 @@ function InvitationCard({
                 <div className="flex flex-wrap gap-2">
                     <Button
                         type="submit"
-                        className={wrap}
+                        className={wrapButton}
                         loading={sent === 'accept'}
                         disabled={busy && sent !== 'accept'}
                     >
@@ -195,7 +193,7 @@ function InvitationCard({
                     </Button>
                     <Button
                         variant="secondary"
-                        className={wrap}
+                        className={wrapButton}
                         disabled={busy}
                         onClick={() => setDeclineOpen(true)}
                     >
@@ -231,6 +229,10 @@ export default function Invitations(props: InvitationsPageProps) {
         <AccountPage
             title={t('accounts.invitations.title')}
             intro={t('accounts.invitations.intro')}
+            back={{
+                href: props.actions.back,
+                label: t('accounts.invite.back'),
+            }}
         >
             {props.invitations.length === 0 ? (
                 <AccountCard>

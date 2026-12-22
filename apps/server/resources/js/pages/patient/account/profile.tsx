@@ -9,6 +9,7 @@ import { Button } from '@/kit/actions/button';
 import {
     AccountCard,
     AccountPage,
+    SavedNote,
     useAccountRun,
     useBusy,
 } from '@/kit/accounts/account-page';
@@ -43,6 +44,7 @@ export default function Profile(props: ProfilePageProps) {
     const { draft } = form;
     const [clientErrors, setClientErrors] = useState<PersonErrors>({});
     const [submits, setSubmits] = useState(0);
+    const [saved, setSaved] = useState(false);
     // Only the errors of this form go in its summary; `form` and `stale_write` are the frame's.
     const fieldErrors: PersonErrors = Object.fromEntries(
         fields.map((field) => [
@@ -94,6 +96,7 @@ export default function Profile(props: ProfilePageProps) {
                                         : props.ownAccountAge,
                             });
 
+                            setSaved(false);
                             setClientErrors(found);
                             setSubmits((count) => count + 1);
 
@@ -113,14 +116,15 @@ export default function Profile(props: ProfilePageProps) {
                                 {
                                     // Saved: what came back is the new start.
                                     onSuccess: (page) => {
-                                        const saved =
+                                        const fresh =
                                             page.props as unknown as ProfilePageProps;
 
                                         form.restart(
-                                            saved.person,
-                                            saved.areas,
-                                            saved.version,
+                                            fresh.person,
+                                            fresh.areas,
+                                            fresh.version,
                                         );
+                                        setSaved(true);
                                     },
                                 },
                             );
@@ -133,12 +137,16 @@ export default function Profile(props: ProfilePageProps) {
                         />
                         <PersonFields
                             draft={draft}
-                            onChange={form.setDraft}
+                            onChange={(next) => {
+                                setSaved(false);
+                                form.setDraft(next);
+                            }}
                             fields={fields}
                             areas={props.areas}
                             languages={props.languages}
                             errors={fieldErrors}
                         />
+                        <SavedNote shown={saved} />
                         <Button
                             type="submit"
                             loading={busy}

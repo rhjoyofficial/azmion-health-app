@@ -11,6 +11,7 @@ import {
     AccountPage,
     useAccountRun,
     useBusy,
+    wrapButton,
 } from '@/kit/accounts/account-page';
 import { NumberConfirmDialog } from '@/kit/accounts/invitation-parts';
 import { Button } from '@/kit/actions/button';
@@ -19,7 +20,6 @@ import { DateText } from '@/kit/display/text';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { FormField } from '@/kit/forms/form-field';
-import { formatPhoneNational } from '@/kit/forms/parse';
 import type { FieldResult } from '@/kit/forms/parsed-field';
 import { PhoneInput } from '@/kit/forms/phone-input';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -27,14 +27,6 @@ import type { OwnAccountPageProps } from '@/types/accounts-pages';
 
 /** The offer comes back after this many days when it is left for now (decision 38: a UI constant). */
 const ASK_AGAIN_DAYS = 30;
-
-/** A button whose words may wrap: a long Bangla label must not push a 360 px screen wide. */
-const wrap = 'h-auto max-w-full py-2 text-center whitespace-normal';
-
-/** "+880 1812-345678": the number as the form shows it, for the one confirm. */
-function shownNumber(e164: string): string {
-    return `+880 ${formatPhoneNational(e164.replace(/^\+880/, ''))}`;
-}
 
 const emptyPhone: FieldResult<string> = { value: null, text: '' };
 
@@ -125,7 +117,7 @@ export default function OwnAccount(props: OwnAccountPageProps) {
                     </dl>
                     <Button
                         variant="secondary"
-                        className={`${wrap} self-start`}
+                        className={`${wrapButton} self-start`}
                         onClick={() => setCancelOpen(true)}
                     >
                         {t('accounts.own_account.cancel')}
@@ -179,16 +171,17 @@ export default function OwnAccount(props: OwnAccountPageProps) {
                                 />
                             )}
                         </FormField>
-                        <Button type="submit" className={`${wrap} self-start`}>
+                        <Button
+                            type="submit"
+                            className={`${wrapButton} self-start`}
+                        >
                             {t('accounts.own_account.continue')}
                         </Button>
                     </form>
                     <NumberConfirmDialog
                         open={confirming}
                         onOpenChange={setConfirming}
-                        phone={
-                            phone.value === null ? '' : shownNumber(phone.value)
-                        }
+                        phone={phone.value}
                         description={t('accounts.own_account.confirm_body', {
                             name,
                         })}
@@ -219,7 +212,7 @@ export default function OwnAccount(props: OwnAccountPageProps) {
                 </AccountCard>
             ) : null}
             <div className="flex flex-col items-start gap-1">
-                <Button asChild variant="secondary" className={wrap}>
+                <Button asChild variant="secondary" className={wrapButton}>
                     <Link href={props.actions.back}>
                         {t('accounts.own_account.keep')}
                     </Link>

@@ -31,6 +31,10 @@ import type {
 } from '@/types/accounts-pages';
 import type { AuthProblem } from '@/types/auth-pages';
 
+/** A button whose words may wrap: a long Bangla label must not push a 360 px screen wide. */
+export const wrapButton =
+    'h-auto min-h-touch max-w-full py-2 text-center whitespace-normal';
+
 /**
  * The viewer's own person among the people a page lists. The server puts the own person first in
  * every such list (people of data rights and of the consent pages): the one place that relies on it.
@@ -185,6 +189,7 @@ function AccountTabs({
 
 export function AccountPage({
     title,
+    documentTitle = title,
     intro,
     tabs,
     activeTab,
@@ -196,6 +201,11 @@ export function AccountPage({
 }: {
     /** The page title: the h1 of the top bar and the document title. */
     title: string;
+    /**
+     * The document title when `title` names a person: it stays in the browser history of a phone
+     * that a family shares, so it says only what kind of page this is.
+     */
+    documentTitle?: string;
     /** One grey line under the tabs: what this page is for. */
     intro?: ReactNode;
     /** The tabs of the Account area as the server sent them; a page under a tab sends none. */
@@ -244,7 +254,7 @@ export function AccountPage({
                 personName ? <ActingForPersonBar name={personName} /> : null
             }
         >
-            <Head title={title} />
+            <Head title={documentTitle} />
             <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
                 {tabs && tabs.length > 0 ? (
                     <AccountTabs tabs={tabs} active={activeTab} />
@@ -282,6 +292,15 @@ export function AccountPage({
             {dialog}
         </AuthWorkArea>
     );
+}
+
+/** The green line of a form after its save, read out. The form takes it away with the next change. */
+export function SavedNote({ shown }: { shown: boolean }) {
+    const { t } = useI18n();
+
+    return shown ? (
+        <Alert tone="success" announce title={t('accounts.form.saved')} />
+    ) : null;
 }
 
 /** One white card of an Account page: a region named by its title, with its buttons at the right. */

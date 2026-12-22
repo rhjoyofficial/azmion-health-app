@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Controllers\Web;
 
+use App\Core\Ui\Words;
 use App\Modules\Accounts\Actions\Caregivers\ChangeCaregiverScopes;
 use App\Modules\Accounts\Actions\Caregivers\EndCaregiverLink;
 use App\Modules\Accounts\Actions\Caregivers\InviteCaregiver;
@@ -23,6 +24,7 @@ use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Response;
 
 /** Caregivers (plan-WP-08 decisions 21 and 22, PA-90): the lists, linking one by phone, changing and ending a link. */
@@ -89,12 +91,20 @@ final class CaregiverController
     {
         $change->handle(AccountPages::user($request), self::linkId($request), $request->scopes(), $request->keepsEnd(), $request->endPresetDays());
 
-        return redirect()->to(self::LIST, 303);
+        return self::toList('changed');
     }
 
     public function destroy(Request $request, EndCaregiverLink $end): RedirectResponse
     {
         $end->handle(AccountPages::user($request), self::linkId($request));
+
+        return self::toList('removed');
+    }
+
+    /** To the list, away from the button that was pressed, so a toast says what happened (it names nobody). */
+    private static function toList(string $done): RedirectResponse
+    {
+        Inertia::flash('toast', ['type' => 'success', 'message' => Words::get("accounts.caregivers.toast.{$done}")]);
 
         return redirect()->to(self::LIST, 303);
     }

@@ -5,7 +5,7 @@
 // Change (`link` is set): the ticks and the end of a live link, and "Remove link" after a confirm.
 // Creating a link and widening one ask for a fresh second step (the server decides; the dialog
 // opens and the same write is sent again); narrowing and removing never do.
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import {
     AccountCard,
     AccountPage,
@@ -63,6 +63,7 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
     const [submits, setSubmits] = useState(0);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const [removeOpen, setRemoveOpen] = useState(false);
+    const givenId = useId();
     const day = (moment: string) => formatDate(moment, { digits });
 
     // What the server refused, by field; the whole-form refusal is the frame's.
@@ -146,7 +147,10 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
                 onSuccess: () => {
                     // Sent: the form starts clean, so the same number is not sent twice.
                     setConfirmOpen(false);
+                    // The next caregiver gets what is ticked for them, not what the last one got.
                     setPhone({ value: null, text: '' });
+                    setScopes([]);
+                    setEnd(undefined);
                     clearTicks();
                 },
                 onError: () => setConfirmOpen(false),
@@ -329,12 +333,32 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
             <NumberConfirmDialog
                 open={confirmOpen}
                 onOpenChange={setConfirmOpen}
-                phone={phone.value ?? ''}
+                phone={phone.value}
                 description={t('accounts.caregiver_link.confirm_body')}
                 confirmLabel={t('accounts.caregiver_link.send')}
                 busy={busy}
                 onConfirm={sendInvite}
-            />
+            >
+                {scopes.length === 0 ? (
+                    <p>{t('accounts.caregivers.only_profile')}</p>
+                ) : (
+                    <>
+                        <p id={givenId}>
+                            {t('accounts.caregiver_link.scopes')}
+                        </p>
+                        <ul
+                            aria-labelledby={givenId}
+                            className="flex list-disc flex-col gap-1 pl-6 text-left"
+                        >
+                            {scopes.map((scope) => (
+                                <li key={scope}>
+                                    {t(`accounts.scopes.${scope}`)}
+                                </li>
+                            ))}
+                        </ul>
+                    </>
+                )}
+            </NumberConfirmDialog>
         </AccountPage>
     );
 }

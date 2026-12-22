@@ -549,6 +549,10 @@ export type ReceivedInvitationRow = {
 /** PA-89 Accept invitation: GET /app/invitations (only invitations whose phone is the viewer's). */
 export type InvitationsPageProps = {
     invitations: ReceivedInvitationRow[];
+    actions: {
+        /** GET PA-86, the page that links here. */
+        back: string;
+    };
 };
 
 /** PA-92 Move to own account: GET /app/people/{person}/own-account (a managing adult; the dependant at the age). */

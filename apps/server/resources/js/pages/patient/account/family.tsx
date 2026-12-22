@@ -18,7 +18,9 @@ import {
     AccountPage,
     useAccountRun,
     useBusy,
+    wrapButton,
 } from '@/kit/accounts/account-page';
+import { WaitingInvitation } from '@/kit/accounts/invitation-parts';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import type { PendingAction } from '@/kit/auth/step-up-dialog';
@@ -44,9 +46,6 @@ import type {
 
 /** The longest name a group may have (decision 11). */
 const GROUP_NAME_MAX = 60;
-
-/** A button whose words may wrap: a long Bangla label must not push a 360 px screen wide. */
-const wrap = 'h-auto max-w-full py-2 text-center whitespace-normal';
 
 const roleTone: Record<MemberRole, BadgeTone> = {
     holder: 'primary',
@@ -153,7 +152,7 @@ function MemberRowItem({
                 {makeHolderUrl ? (
                     <Button
                         variant="secondary"
-                        className={wrap}
+                        className={wrapButton}
                         onClick={() =>
                             onAsk({
                                 kind: 'holder',
@@ -171,7 +170,7 @@ function MemberRowItem({
                 {removeUrl ? (
                     <Button
                         variant="secondary"
-                        className={wrap}
+                        className={wrapButton}
                         onClick={() =>
                             onAsk({ kind: 'remove', member, url: removeUrl })
                         }
@@ -255,7 +254,11 @@ function GroupCard({
             {addDependant || inviteAdult ? (
                 <div className="flex flex-wrap gap-2">
                     {addDependant ? (
-                        <Button asChild variant="secondary" className={wrap}>
+                        <Button
+                            asChild
+                            variant="secondary"
+                            className={wrapButton}
+                        >
                             <Link href={addDependant}>
                                 <Icon icon={UserPlus} size="sm" />
                                 {t('accounts.family.add_dependant')}
@@ -263,7 +266,11 @@ function GroupCard({
                         </Button>
                     ) : null}
                     {inviteAdult ? (
-                        <Button asChild variant="secondary" className={wrap}>
+                        <Button
+                            asChild
+                            variant="secondary"
+                            className={wrapButton}
+                        >
                             <Link href={inviteAdult}>
                                 <Icon icon={UserRoundPlus} size="sm" />
                                 {t('accounts.family.invite_adult')}
@@ -279,53 +286,13 @@ function GroupCard({
                     </h3>
                     <ul className="flex flex-col divide-y divide-border-default">
                         {group.pendingInvitations.map((invitation) => (
-                            <li
+                            <WaitingInvitation
                                 key={invitation.invitationId}
-                                className="flex flex-wrap items-center gap-3 py-3"
-                            >
-                                <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span
-                                            dir="ltr"
-                                            className="text-body-strong text-text-primary"
-                                        >
-                                            {invitation.phoneMasked}
-                                        </span>
-                                        <Badge tone="warning">
-                                            {t('accounts.family.waiting')}
-                                        </Badge>
-                                    </div>
-                                    {invitation.relationship ? (
-                                        <span className="text-small text-text-secondary">
-                                            {t(
-                                                `accounts.relationship.${invitation.relationship}`,
-                                            )}
-                                        </span>
-                                    ) : null}
-                                    <p className="text-small text-text-secondary">
-                                        {t('accounts.family.valid_until')}{' '}
-                                        <DateText
-                                            value={invitation.expiresAt}
-                                        />
-                                    </p>
-                                </div>
-                                <Button
-                                    variant="secondary"
-                                    className={wrap}
-                                    onClick={() =>
-                                        onAsk({ kind: 'cancel', invitation })
-                                    }
-                                >
-                                    <span>
-                                        {t('accounts.family.cancel_invitation')}
-                                        <span className="sr-only">
-                                            {t('accounts.family.for_name', {
-                                                name: invitation.phoneMasked,
-                                            })}
-                                        </span>
-                                    </span>
-                                </Button>
-                            </li>
+                                invitation={invitation}
+                                onCancel={() =>
+                                    onAsk({ kind: 'cancel', invitation })
+                                }
+                            />
                         ))}
                     </ul>
                 </div>
@@ -356,7 +323,7 @@ function GroupCard({
                                 </div>
                                 <Button
                                     variant="secondary"
-                                    className={wrap}
+                                    className={wrapButton}
                                     disabled={busy}
                                     onClick={() => onRestore(person.restoreUrl)}
                                 >
@@ -380,13 +347,40 @@ function GroupCard({
             {leave ? (
                 <Button
                     variant="ghost"
-                    className={`${wrap} self-start`}
+                    className={`${wrapButton} self-start`}
                     onClick={() => onAsk({ kind: 'leave', group, url: leave })}
                 >
                     {t('accounts.family.leave')}
                 </Button>
             ) : null}
         </AccountCard>
+    );
+}
+
+/** The two ways to start a group: the first member makes it (decision 11). */
+function StartLinks({ actions }: { actions: FamilyPageProps['actions'] }) {
+    const { t } = useI18n();
+    const { addDependant, inviteAdult } = actions;
+
+    return (
+        <>
+            {addDependant ? (
+                <Button asChild className={wrapButton}>
+                    <Link href={addDependant}>
+                        <Icon icon={UserPlus} size="sm" />
+                        {t('accounts.family.add_dependant')}
+                    </Link>
+                </Button>
+            ) : null}
+            {inviteAdult ? (
+                <Button asChild variant="secondary" className={wrapButton}>
+                    <Link href={inviteAdult}>
+                        <Icon icon={UserRoundPlus} size="sm" />
+                        {t('accounts.family.invite_adult')}
+                    </Link>
+                </Button>
+            ) : null}
+        </>
     );
 }
 
@@ -404,7 +398,6 @@ function FirstGroup({
     const errors = usePageErrors();
     const [name, setName] = useState('');
     const [missing, setMissing] = useState(false);
-    const { addDependant, inviteAdult } = props.actions;
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -426,26 +419,7 @@ function FirstGroup({
                 message={t('accounts.family.empty_body')}
                 action={
                     <div className="flex flex-wrap justify-center gap-2">
-                        {addDependant ? (
-                            <Button asChild className={wrap}>
-                                <Link href={addDependant}>
-                                    <Icon icon={UserPlus} size="sm" />
-                                    {t('accounts.family.add_dependant')}
-                                </Link>
-                            </Button>
-                        ) : null}
-                        {inviteAdult ? (
-                            <Button
-                                asChild
-                                variant="secondary"
-                                className={wrap}
-                            >
-                                <Link href={inviteAdult}>
-                                    <Icon icon={UserRoundPlus} size="sm" />
-                                    {t('accounts.family.invite_adult')}
-                                </Link>
-                            </Button>
-                        ) : null}
+                        <StartLinks actions={props.actions} />
                     </div>
                 }
             />
@@ -480,7 +454,7 @@ function FirstGroup({
                     type="submit"
                     variant="secondary"
                     loading={busy}
-                    className={`${wrap} self-start`}
+                    className={`${wrapButton} self-start`}
                 >
                     {t('accounts.family.create')}
                 </Button>
@@ -536,7 +510,9 @@ export default function Family(props: FamilyPageProps) {
                 };
             case 'cancel':
                 return {
-                    title: t('accounts.family.cancel_invitation_title'),
+                    title: t('accounts.family.cancel_invitation_title', {
+                        phone: current.invitation.phoneMasked,
+                    }),
                     body: t('accounts.family.cancel_invitation_body'),
                     confirm: t('accounts.family.cancel_invitation'),
                 };
@@ -556,7 +532,7 @@ export default function Family(props: FamilyPageProps) {
             <Button
                 asChild
                 variant="secondary"
-                className={`${wrap} self-start`}
+                className={`${wrapButton} self-start`}
             >
                 <Link href={props.actions.invitations}>
                     <Icon icon={Mail} size="sm" />
@@ -590,6 +566,19 @@ export default function Family(props: FamilyPageProps) {
                     />
                 ))
             )}
+            {/* In somebody else's group: the server sends these only to a viewer who holds none. */}
+            {props.groups.length > 0 &&
+            (props.actions.addDependant ?? props.actions.inviteAdult) !==
+                null ? (
+                <AccountCard
+                    title={t('accounts.family.own_group_title')}
+                    description={t('accounts.family.own_group_body')}
+                >
+                    <div className="flex flex-wrap gap-2">
+                        <StartLinks actions={props.actions} />
+                    </div>
+                </AccountCard>
+            ) : null}
             {ask && shown ? (
                 <ConfirmDialog
                     open={open}

@@ -10,6 +10,7 @@ import { Button } from '@/kit/actions/button';
 import {
     AccountCard,
     AccountPage,
+    SavedNote,
     useAccountRun,
     useBusy,
 } from '@/kit/accounts/account-page';
@@ -56,15 +57,20 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
     const { draft } = form;
     const [clientErrors, setClientErrors] = useState<PersonErrors>({});
     const [submits, setSubmits] = useState(0);
+    const [saved, setSaved] = useState(false);
     // The tick belongs to the version of the declaration shown (useConsentTicks says why).
     const { ticks, setTick, clearTicks } = useConsentTicks(
         props.declaration ? [props.declaration] : [],
     );
     const declared =
         props.declaration !== null && ticks[props.declaration.key] === true;
-    // The server asks for the declaration when the new birth date reaches the own-account age.
+    // The server asks for the declaration when the new birth date reaches the own-account age. The
+    // question belongs to the birth date it was asked for: a corrected slip of the year takes it
+    // away, or a parent would have to agree to something untrue about a small child.
+    const [askedFor, setAskedFor] = useState<string | null>(null);
     const declarationAsked =
         props.declaration !== null &&
+        (askedFor === null || askedFor === draft.birth.text) &&
         Boolean(serverErrors.declaration ?? serverErrors.versions);
     const fieldErrors: PersonErrors = {
         ...Object.fromEntries(
@@ -97,6 +103,7 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
     return (
         <AccountPage
             title={person.name}
+            documentTitle={t('accounts.member.page_title')}
             back={{ href: actions.back, label: t('accounts.member.back') }}
             // Only while the viewer may change something for them: a reader acts for nobody.
             personName={actions.saveProfile ? person.name : null}
@@ -182,6 +189,7 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
                                 );
                             }
 
+                            setSaved(false);
                             setClientErrors(found);
                             setSubmits((count) => count + 1);
 
@@ -215,15 +223,24 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
                                 {
                                     // Saved: what came back is the new start.
                                     onSuccess: (page) => {
-                                        const saved =
+                                        const fresh =
                                             page.props as unknown as FamilyMemberPageProps;
 
                                         form.restart(
-                                            saved.person,
-                                            saved.areas,
-                                            saved.version,
+                                            fresh.person,
+                                            fresh.areas,
+                                            fresh.version,
                                         );
                                         clearTicks();
+                                        setSaved(true);
+                                    },
+                                    onError: (errors) => {
+                                        if (
+                                            errors.declaration ??
+                                            errors.versions
+                                        ) {
+                                            setAskedFor(draft.birth.text);
+                                        }
                                     },
                                 },
                             );
@@ -239,7 +256,10 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
                         />
                         <PersonFields
                             draft={draft}
-                            onChange={form.setDraft}
+                            onChange={(next) => {
+                                setSaved(false);
+                                form.setDraft(next);
+                            }}
                             fields={fields}
                             areas={props.areas}
                             languages={props.languages}
@@ -261,6 +281,7 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
                                 error={fieldErrors.declaration}
                             />
                         ) : null}
+                        <SavedNote shown={saved} />
                         <Button
                             type="submit"
                             loading={busy}
@@ -282,6 +303,7 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
                         address={person.address ?? null}
                         showUrl={actions.showNid}
                         saveUrl={actions.saveIdentity}
+                        personName={person.name}
                         run={run}
                     />
                 </AccountCard>

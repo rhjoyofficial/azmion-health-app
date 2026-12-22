@@ -11,6 +11,7 @@ import {
     AccountPage,
     useBusy,
     usePlainRun,
+    wrapButton,
 } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
@@ -84,8 +85,6 @@ function Row({
         </li>
     );
 }
-
-const wrapButton = 'h-auto min-h-touch max-w-full whitespace-normal';
 
 export default function Caregivers(props: CaregiversPageProps) {
     const { t, digits } = useI18n();
@@ -227,6 +226,9 @@ export default function Caregivers(props: CaregiversPageProps) {
                                                 url: invitation.cancelUrl,
                                                 title: t(
                                                     'accounts.caregivers.pending.cancel_title',
+                                                    {
+                                                        phone: invitation.phoneMasked,
+                                                    },
                                                 ),
                                                 body: t(
                                                     'accounts.caregivers.pending.cancel_body',

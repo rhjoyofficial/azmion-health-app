@@ -154,9 +154,17 @@ export default function Consents(props: ConsentsPageProps) {
                 <ul className="flex flex-col gap-4">
                     <li className="flex min-w-0 flex-col items-start gap-2">
                         <p className="text-body text-text-primary">
-                            {t('accounts.consents.agreements.required')}
+                            {t('accounts.consent.document.signup_required')}
                         </p>
                         <StateBadge given={props.requiredGiven} />
+                        {props.actions.agree === null ? null : (
+                            <Link
+                                href={props.actions.agree}
+                                className="inline-flex min-h-touch items-center text-label text-text-link underline underline-offset-4"
+                            >
+                                {t('accounts.consents.required.agree')}
+                            </Link>
+                        )}
                         {withdrawRequired === null ? null : (
                             <Button
                                 variant="ghost"

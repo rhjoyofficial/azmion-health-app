@@ -355,10 +355,13 @@ export default function LostNumber(props: LostNumberPageProps) {
                     <ErrorSummary
                         errors={shown}
                         focusKey={submits}
-                        fieldIds={{
-                            evidence_kind: 'evidence_kind',
-                            evidence: 'evidence',
-                        }}
+                        // After a refusal the server starts over at step 1: the words stay, but a
+                        // field of step 3 is not there to go to.
+                        fieldIds={
+                            step === 'form'
+                                ? {}
+                                : { evidence_kind: null, evidence: null }
+                        }
                     />
                 )}
                 {/* Always in the page, so a screen reader hears it change (as WP-07's code pages). */}

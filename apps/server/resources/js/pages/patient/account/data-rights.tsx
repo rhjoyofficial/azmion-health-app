@@ -17,6 +17,7 @@ import {
     useAccountRun,
     useBusy,
     useIntoView,
+    wrapButton,
 } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
@@ -41,9 +42,6 @@ import type {
 
 /** The most a request may say (Routes: details 0 to 1,000). */
 const DETAILS_MAX = 1000;
-
-/** A button whose words may wrap: a long Bangla label must not push a 360 px screen wide. */
-const wrap = 'h-auto max-w-full py-2 text-center whitespace-normal';
 
 const statusTone: Record<DataRequestStatus, BadgeTone> = {
     received: 'info',
@@ -205,7 +203,7 @@ function RequestRow({
                     {downloadUrl ? (
                         <Button
                             icon={Download}
-                            className={wrap}
+                            className={wrapButton}
                             disabled={busy}
                             onClick={() => onDownload(downloadUrl)}
                         >
@@ -215,7 +213,7 @@ function RequestRow({
                     {cancelUrl ? (
                         <Button
                             variant="secondary"
-                            className={wrap}
+                            className={wrapButton}
                             onClick={() => onCancel(request)}
                         >
                             {t('accounts.data_rights.cancel')}
@@ -280,7 +278,7 @@ function CorrectionForm({
                 type="submit"
                 variant="secondary"
                 loading={busy}
-                className={`${wrap} self-start`}
+                className={`${wrapButton} self-start`}
             >
                 {t('accounts.data_rights.correction_button')}
             </Button>
@@ -529,7 +527,7 @@ export default function DataRights(props: DataRightsPageProps) {
                     description={t('accounts.data_rights.export_body')}
                 >
                     <Button
-                        className={`${wrap} self-start`}
+                        className={`${wrapButton} self-start`}
                         onClick={() => openAsk({ kind: 'export' })}
                     >
                         {t('accounts.data_rights.export_button')}
@@ -566,7 +564,7 @@ export default function DataRights(props: DataRightsPageProps) {
                 >
                     <Button
                         variant="danger"
-                        className={`${wrap} self-start`}
+                        className={`${wrapButton} self-start`}
                         onClick={() => openAsk({ kind: 'deletion' })}
                     >
                         {own

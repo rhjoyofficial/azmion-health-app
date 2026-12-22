@@ -52,6 +52,7 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
     return (
         <AccountPage
             title={t('accounts.picker.consent_needed', { name })}
+            documentTitle={t('accounts.consent_person.card')}
             personName={name}
             intro={
                 props.documents.length > 0

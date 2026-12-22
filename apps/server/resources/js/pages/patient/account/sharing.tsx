@@ -15,6 +15,7 @@ import { useState } from 'react';
 import {
     AccountCard,
     AccountPage,
+    SavedNote,
     useAccountRun,
     useBusy,
 } from '@/kit/accounts/account-page';
@@ -80,6 +81,7 @@ export default function Sharing(props: SharingPageProps) {
     const [snapshot, setSnapshot] = useState(() =>
         snapshotOf(props.version, props.grantees),
     );
+    const [saved, setSaved] = useState(false);
     const [widenOpen, setWidenOpen] = useState(false);
     const [showing, setShowing] = useState<HiddenItemRow | null>(null);
     const day = (moment: string) => formatDate(moment, { digits });
@@ -101,6 +103,7 @@ export default function Sharing(props: SharingPageProps) {
         .filter((row) => row.scopes.length > 0);
 
     const save = () => {
+        setSaved(false);
         send(
             {
                 method: 'put',
@@ -110,6 +113,7 @@ export default function Sharing(props: SharingPageProps) {
             {
                 onSuccess: (page) => {
                     setWidenOpen(false);
+                    setSaved(true);
 
                     const next = snapshotOfPage(page);
 
@@ -171,15 +175,16 @@ export default function Sharing(props: SharingPageProps) {
                                 })}
                                 offered={shareScopes}
                                 value={snapshot.grants[grantee.userId] ?? []}
-                                onChange={(next) =>
+                                onChange={(next) => {
+                                    setSaved(false);
                                     setSnapshot((current) => ({
                                         ...current,
                                         grants: {
                                             ...current.grants,
                                             [grantee.userId]: next,
                                         },
-                                    }))
-                                }
+                                    }));
+                                }}
                             />
                         ))}
                         {errors.grants ? (
@@ -192,6 +197,7 @@ export default function Sharing(props: SharingPageProps) {
                         <p className="text-small text-text-secondary">
                             {t('accounts.sharing.more_hint')}
                         </p>
+                        <SavedNote shown={saved} />
                         <Button
                             type="submit"
                             block

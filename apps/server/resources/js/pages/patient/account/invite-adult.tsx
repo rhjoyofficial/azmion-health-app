@@ -10,18 +10,18 @@ import {
     AccountPage,
     useAccountRun,
     useBusy,
+    wrapButton,
 } from '@/kit/accounts/account-page';
 import {
     IssuedCode,
     NumberConfirmDialog,
+    WaitingInvitation,
 } from '@/kit/accounts/invitation-parts';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
-import { Badge } from '@/kit/display/badge';
-import { DateText } from '@/kit/display/text';
+import type { FieldErrors } from '@/kit/auth/code-step';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { FormField } from '@/kit/forms/form-field';
-import { formatPhoneNational } from '@/kit/forms/parse';
 import type { FieldResult } from '@/kit/forms/parsed-field';
 import { PhoneInput } from '@/kit/forms/phone-input';
 import { Select } from '@/kit/forms/select';
@@ -31,9 +31,6 @@ import type {
     Relationship,
     SentInvitationRow,
 } from '@/types/accounts-pages';
-
-/** A button whose words may wrap: a long Bangla label must not push a 360 px screen wide. */
-const wrap = 'h-auto max-w-full py-2 text-center whitespace-normal';
 
 /** Who an invited adult can be to the viewer (decision 13's list; a child is added, not invited). */
 const relationships: Relationship[] = [
@@ -48,11 +45,6 @@ const relationships: Relationship[] = [
     'other',
 ];
 
-/** "+880 1712-345678": the number as the form shows it, for the one confirm. */
-function shownNumber(e164: string): string {
-    return `+880 ${formatPhoneNational(e164.replace(/^\+880/, ''))}`;
-}
-
 const emptyPhone: FieldResult<string> = { value: null, text: '' };
 
 export default function InviteAdult(props: InviteAdultPageProps) {
@@ -62,7 +54,8 @@ export default function InviteAdult(props: InviteAdultPageProps) {
     const { busy, send } = useBusy(run);
     const [phone, setPhone] = useState<FieldResult<string>>(emptyPhone);
     const [relationship, setRelationship] = useState('');
-    const [phoneError, setPhoneError] = useState<string>();
+    // What this page found missing on the last try, before anything is asked or sent.
+    const [checks, setChecks] = useState<FieldErrors>({});
     // A new key empties the number box after the invitation went out.
     const [formKey, setFormKey] = useState(0);
     const [confirming, setConfirming] = useState(false);
@@ -74,14 +67,21 @@ export default function InviteAdult(props: InviteAdultPageProps) {
     const submit = (event: FormEvent) => {
         event.preventDefault();
 
-        if (phone.value === null) {
-            setPhoneError(phone.error ?? t('auth_errors.phone_invalid'));
+        const found: FieldErrors = {};
 
-            return;
+        if (phone.value === null) {
+            found.phone = phone.error ?? t('auth_errors.phone_invalid');
         }
 
-        setPhoneError(undefined);
-        setConfirming(true);
+        if (relationship === '') {
+            found.relationship = t('forms.required');
+        }
+
+        setChecks(found);
+
+        if (Object.keys(found).length === 0) {
+            setConfirming(true);
+        }
     };
 
     const sendInvitation = () => {
@@ -96,7 +96,7 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                 data: {
                     phone: phone.value,
                     confirmed: true,
-                    relationship: relationship === '' ? null : relationship,
+                    relationship,
                 },
             },
             {
@@ -143,7 +143,7 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                     <FormField
                         label={t('accounts.invite.phone')}
                         hint={t('accounts.invite.phone_hint')}
-                        error={phoneError ?? errors.phone}
+                        error={checks.phone ?? errors.phone}
                         required
                     >
                         {(control) => (
@@ -151,23 +151,30 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                                 {...control}
                                 onValueChange={(result) => {
                                     setPhone(result);
-                                    setPhoneError(undefined);
+                                    setChecks((all) => ({
+                                        ...all,
+                                        phone: undefined,
+                                    }));
                                 }}
                             />
                         )}
                     </FormField>
                     <FormField
                         label={t('accounts.invite.relationship')}
-                        error={errors.relationship}
-                        optional
+                        error={checks.relationship ?? errors.relationship}
+                        required
                     >
                         {(control) => (
                             <Select
                                 {...control}
                                 value={relationship}
-                                onChange={(event) =>
-                                    setRelationship(event.target.value)
-                                }
+                                onChange={(event) => {
+                                    setRelationship(event.target.value);
+                                    setChecks((all) => ({
+                                        ...all,
+                                        relationship: undefined,
+                                    }));
+                                }}
                                 options={relationships.map((value) => ({
                                     value,
                                     label: t(`accounts.relationship.${value}`),
@@ -175,7 +182,10 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                             />
                         )}
                     </FormField>
-                    <Button type="submit" className={`${wrap} self-start`}>
+                    <Button
+                        type="submit"
+                        className={`${wrapButton} self-start`}
+                    >
                         {t('accounts.invite.continue')}
                     </Button>
                 </form>
@@ -188,54 +198,14 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                 ) : (
                     <ul className="flex flex-col divide-y divide-border-default">
                         {props.pending.map((invitation) => (
-                            <li
+                            <WaitingInvitation
                                 key={invitation.invitationId}
-                                className="flex flex-wrap items-center gap-3 py-3"
-                            >
-                                <div className="flex min-w-0 flex-1 basis-40 flex-col gap-1">
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <span
-                                            dir="ltr"
-                                            className="text-body-strong text-text-primary"
-                                        >
-                                            {invitation.phoneMasked}
-                                        </span>
-                                        <Badge tone="warning">
-                                            {t('accounts.family.waiting')}
-                                        </Badge>
-                                    </div>
-                                    {invitation.relationship ? (
-                                        <span className="text-small text-text-secondary">
-                                            {t(
-                                                `accounts.relationship.${invitation.relationship}`,
-                                            )}
-                                        </span>
-                                    ) : null}
-                                    <p className="text-small text-text-secondary">
-                                        {t('accounts.family.valid_until')}{' '}
-                                        <DateText
-                                            value={invitation.expiresAt}
-                                        />
-                                    </p>
-                                </div>
-                                <Button
-                                    variant="secondary"
-                                    className={wrap}
-                                    onClick={() => {
-                                        setCancelling(invitation);
-                                        setCancelOpen(true);
-                                    }}
-                                >
-                                    <span>
-                                        {t('accounts.family.cancel_invitation')}
-                                        <span className="sr-only">
-                                            {t('accounts.family.for_name', {
-                                                name: invitation.phoneMasked,
-                                            })}
-                                        </span>
-                                    </span>
-                                </Button>
-                            </li>
+                                invitation={invitation}
+                                onCancel={() => {
+                                    setCancelling(invitation);
+                                    setCancelOpen(true);
+                                }}
+                            />
                         ))}
                     </ul>
                 )}
@@ -243,7 +213,7 @@ export default function InviteAdult(props: InviteAdultPageProps) {
             <NumberConfirmDialog
                 open={confirming}
                 onOpenChange={setConfirming}
-                phone={phone.value === null ? '' : shownNumber(phone.value)}
+                phone={phone.value}
                 description={t('accounts.invite.confirm_body')}
                 confirmLabel={t('accounts.invite.send')}
                 busy={busy}
@@ -254,7 +224,9 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                     open={cancelOpen}
                     onOpenChange={setCancelOpen}
                     tone="danger"
-                    title={t('accounts.family.cancel_invitation_title')}
+                    title={t('accounts.family.cancel_invitation_title', {
+                        phone: cancelling.phoneMasked,
+                    })}
                     description={t('accounts.family.cancel_invitation_body')}
                     confirmLabel={t('accounts.family.cancel_invitation')}
                     cancelLabel={t('accounts.family.keep')}
