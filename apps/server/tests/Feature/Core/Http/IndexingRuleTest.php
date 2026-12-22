@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Core\Http\IndexingRule;
-use App\Core\Settings\InvalidSettingValue;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -21,7 +20,7 @@ use Tests\Support\FactorsFixtures;
  */
 
 beforeEach(function (): void {
-    TestClock::install('2027-01-15 06:00:00');
+    $this->clock = TestClock::install('2027-01-15 06:00:00');
     $this->seed(SettingDefinitionSeeder::class);
     $this->actingAs(User::factory()->create());
     FactorsFixtures::allowSettings();
@@ -73,24 +72,29 @@ it('says no while the setting is not defined (a database that was never seeded s
     expect(app(IndexingRule::class)->allowed())->toBeFalse();
 });
 
-it('defines site.indexing_enabled as the shared base says: off by default, changed with a fresh step-up, class brand', function (): void {
+it('defines site.indexing_enabled as the shared base says: off by default, changed with a fresh step-up, class role', function (): void {
     $row = collect(SettingDefinitionSeeder::catalogue())->firstWhere('key', 'site.indexing_enabled');
 
     expect($row)->not->toBeNull()
         ->and($row)->toMatchArray([
             'spec_row' => null, 'type' => 'bool', 'default' => false, 'min' => null, 'max' => null, 'allowed' => null,
             'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-            'sensitive' => false, 'step_up' => true, 'step_up_class' => 'brand',
+            'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         ])
         ->and(DB::table('setting_definitions')->where('key', 'site.indexing_enabled')->value('default_value'))->toBe('false')
         ->and(app(SettingsService::class)->bool('site.indexing_enabled'))->toBeFalse();
 });
 
-it('refuses to schedule the switch: it takes effect now only, like every brand setting', function (): void {
+it('opens a scheduled switch only at its time', function (): void {
+    // Class role may be scheduled (class brand may not): the step-up is asked when the change is saved.
+    $rule = indexingRuleCell(sampleMode: false, indexing: false);
+    FactorsFixtures::allowSettings();
     $later = app(Clock::class)->now()->addDay();
+    app(SettingsService::class)->set('site.indexing_enabled', true, SettingScope::global(), 'Open tomorrow', $later);
 
-    expect(fn () => app(SettingsService::class)->set('site.indexing_enabled', true, SettingScope::global(), 'Open tomorrow', $later))
-        ->toThrow(InvalidSettingValue::class, 'cannot be scheduled');
+    expect($rule->allowed())->toBeFalse();
+    $this->clock->advance('25 hours');
+    expect($rule->allowed())->toBeTrue();
 });
 
 it('has a label and a description for the setting and a name for its group, in English and in Bangla', function (string $locale): void {
