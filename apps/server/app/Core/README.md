@@ -182,6 +182,29 @@ DB::transaction(function () use ($id, $sent): string {
 
 Tests: `tests/Unit/Core/Http/ETagTest.php` (10), `tests/Feature/Core/Http/ETagTest.php` (24), `tests/Feature/Core/Http/StaleWriteTest.php` (11), `tests/Feature/Schema/Concurrency/StaleWriteRaceTest.php` (9: two forked processes on their own connections saving the same row at READ COMMITTED and at REPEATABLE READ, exactly one passes; a stale page against a fresh one; the counter-proof; a committed write without `touch()` and two Carbon writes inside one second, at both levels), `tests/Feature/Schema/RowVersionTest.php` (18: the trigger on `areas`, the helper, the gate rule and its planted fixture `tests/Fixtures/Architecture/RowVersionCalls.php`).
 
+## Shared base of WP-10 and WP-11 (branch `wp/10-11-shared-base`)
+
+Five pieces both work packages build on (plan-WP-10 "Shared base"). Neither rebuilds or edits them; a change goes through the lead on the base branch. Proof: `sdlc/0001-health-app-build/verify-shared-base-10-11.md`.
+
+### 1. The indexing rule and the site mark (plan-WP-10 decisions 5 and 12)
+
+- `Http\IndexingRule::allowed()`: may search engines show this build? True only when `system.sample_mode` is off AND `site.indexing_enabled` is on. The one place that knows the rule: the page head, `/robots.txt`, the sitemap and the header all ask it. A database without the setting definitions answers no, never an error.
+- `Http\Middleware\SiteRobotsHeader`: put it FIRST in a public website group or on a public picture route. While the rule says no, every answer that passes it (200, 302, 404, 429, 500) carries `X-Robots-Tag: noindex, nofollow`. It also sets the request attribute `SiteRobotsHeader::SITE_REQUEST` before the next middleware runs; read it with `SiteRobotsHeader::isSiteRequest($request)` and then never ask who is reading.
+- Setting `site.indexing_enabled` (bool, off, `settings.edit`, step-up class `brand`, never scheduled). The settings editor refuses every key of class `brand` and points at `/admin/brand`: WP-10 has to give this key a place to be switched on.
+
+### 2. `ImageVariants`: small WebP copies (plan-WP-10 decision 31)
+
+- `Files\ImageVariants::make(ReencodedImage $image, array $widths, ?int $maxBytes = null): list<ImageVariant>`: one copy per asked width not wider than the picture, smallest first, quality 80, then 60 and 40 to meet `$maxBytes`; a width that cannot meet it, or that does not fit the memory, is left out, never an error. `ImageVariant` holds `bytes`, `width`, `height`, `quality`.
+- It stores nothing and knows no widths: the caller passes them (a setting) and stores with `FileStore::storeGenerated($path, $copy->bytes, ImageVariants::MIME)`. It takes only what `ImageReencoder` wrote.
+- Needs `gd` with WebP. There is no JPEG fallback: `ImageVariantsTest` fails by name on a PHP without WebP.
+
+### 3. `PublicDoctorDirectory`: the public read of doctors (plan-WP-10 decision 27)
+
+- `Directory\PublicDoctorDirectory`: `list()`, `find()`, `options()`, `publicIds()`; every rule is in its doc block. Values: `DoctorFilters`, `DoctorCard`, `DoctorProfile`, `DoctorFee`, `DoctorPage`, `DirectoryOptions`.
+- Default `EmptyDoctorDirectory` (`bindIf`): no doctor is public until the Doctors module binds its adapter.
+- An adapter proves itself with `DoctorDirectoryContract::run('the adapter', fn () => new MyWorld)` (`tests/Support`); `ArrayDoctorDirectory` there is the in-memory fake for page tests.
+- Its card on the screen is `resources/js/kit/display/doctor-card.tsx`, for every work package.
+
 ## FKs added later (the WP that creates the target table adds them)
 
 Done in WP-03 (migration 2026_12_12_000500): `files.owner_person_id` and `access_logs.person_id` -> persons RESTRICT; `access_logs.emergency_access_id` -> emergency_accesses; `notification_templates.edited_by` -> users (the system user, `App\Core\Ids\SystemActor`).
