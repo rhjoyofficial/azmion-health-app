@@ -221,7 +221,7 @@ final class ConfirmPhoneChange
         $this->tickets->consume($ticket, TicketKind::PhoneChange, $surface, null, $userId);
         $user->forceFill(['phone_enc' => $new, 'phone_hash' => $newHash])->save();
         $request->forceFill(['status' => 'completed', 'completed_at' => $this->clock->now()])->save();
-        $this->signOutOthers->handle($user, $keepDeviceSessionId);
+        $this->signOutOthers->handle($user, $keepDeviceSessionId, endInvitations: false);
         $this->events->handle($user, 'phone_changed', 'security.phone_changed');
         $this->audit->audit('phone_change.completed', $request, after: ['status' => 'completed']);
 
