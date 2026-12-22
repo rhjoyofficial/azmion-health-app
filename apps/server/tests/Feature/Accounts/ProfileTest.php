@@ -164,7 +164,9 @@ it('refuses an own birth date under the own-account age only when the birth date
 it('takes any upazila, outside coverage too, and refuses an id that is not one', function (): void {
     [$user, $person] = PeopleFixtures::patient();
     PeopleFixtures::web($user);
-    $outside = (string) DB::table('areas')->where('level', 'upazila')->where('in_coverage', false)->value('id');
+    // Every seeded upazila is in coverage, so the one picked here is switched off first.
+    $outside = AccountsFlowsFixtures::upazila();
+    DB::table('areas')->where('id', $outside)->update(['in_coverage' => false]);
     $district = (string) DB::table('areas')->where('level', 'district')->value('id');
 
     PeopleFixtures::form('put', "/app/people/{$person->id}/profile", prfForm($person, ['upazila_id' => $outside]))->assertSessionHasNoErrors();
