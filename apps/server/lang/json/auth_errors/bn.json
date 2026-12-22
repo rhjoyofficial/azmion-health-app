@@ -14,6 +14,7 @@
     "auth_errors.pin_mismatch": "দুটি পিন মেলেনি।",
     "auth_errors.pin_format": "পিন ঠিক 6 সংখ্যার।",
     "auth_errors.pin_resets_exhausted": "এই সপ্তাহে অনেকবার পিন রিসেট হয়েছে। সাপোর্টে যোগাযোগ করুন।",
+    "auth_errors.cooloff_active": "আপনার পিন কিছুক্ষণ আগে রিসেট করা হয়েছে। {m} মিনিট পরে এটি করতে পারবেন।",
     "auth_errors.use_authenticator": "অথেনটিকেটর অ্যাপের কোড দিন।",
     "auth_errors.totp_invalid": "অথেনটিকেটর কোডটি ভুল।",
     "auth_errors.recovery_invalid": "রিকভারি কোডটি ভুল বা আগেই ব্যবহার হয়েছে।",

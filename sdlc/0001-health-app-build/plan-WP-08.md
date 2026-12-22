@@ -693,6 +693,7 @@ Decisions on the open points, each the lead's decision under Joy's word of 21 De
 - O5 YES: the decision-55 scope test and the Core README line are built inside WP-08 (E28). Decision 40.
 - O6 REUSE: admin notices through `activeAdmins()` and `sendAfterCommit()`; `SecurityNotices` is not edited for them (E29). Decision 36.
 - O7 KEEP: a legal hold release stays one admin plus step-up, with the reason written into the plan (the erasure run keeps its own checks), and every release sends `accounts.legal_hold_released` to every active admin through the O6 path, so a release is never quiet. Written into decision 34, the legal holds decision (the lead's brief said "decision 45", which in this plan is the display labels); decision 42; Files (seeder); Proof.
+- 22 Dec 2026, lead's decision: W8S2-14 closed with one auth_errors key; auth_errors joins the Foundation edit list for this key only (`auth_errors.cooloff_active` in `lang/json/auth_errors/{bn,en}.json`, the meaning of `accounts_errors.cooloff_active`; `AuthProblem` unchanged; decision 46; proof in `StepUpListTest`).
 
 ## Gate
 

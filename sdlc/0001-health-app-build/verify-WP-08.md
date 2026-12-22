@@ -180,3 +180,15 @@ The 3 failures are the two SharingTest cases of the red test bug and the BasePol
 Left of step 1: `types/accounts-pages.d.ts` (the props contract of the 17 patient and website pages). The plan names the pages and their routes but no props, so the contract is a design piece read from spec/06 (PA-84 to PA-98, WB-17, WB-27) before group E starts.
 
 Departures W8S2-1 to W8S2-15 are in `H:/WORK/AZMION/wp08-scratch/PROGRESS-W8S2.md`; the ones that change a plan line: W8S2-1 (FamilyGroupFactory kept: 13 calls in 7 files add their holder through `FamilyMemberFactory::holder()`), W8S2-11 (the exception lines went in the red commit, just before the move), W8S2-14 (the cooloff_active title over the API falls back to the code until auth_errors has the key), W8S2-15 (no empty Api controllers: the plan does not name them).
+
+## Step 1, the last two pieces (lead, session W8S3)
+
+Log: `H:/WORK/AZMION/wp08-scratch/PROGRESS-W8S3.md`. Outputs: `H:/WORK/AZMION/wp08-scratch/out/W8S3-*.txt`.
+
+### Piece 1: the cooloff_active words (W8S2-14 closed)
+
+Lead's decision of 22 Dec 2026: `SensitiveAction` throws Foundation's `AuthProblem('cooloff_active')`, whose API title reads `auth_errors` only, so the API answered with the bare code. One key `auth_errors.cooloff_active` now holds the words in bn and en, with the meaning of `accounts_errors.cooloff_active` (the English is the same text; the Bangla says রিসেট for "reset", the word `auth_errors` and the glossary use, where `accounts_errors` says বদলানো). `AuthProblem` is unchanged; `auth_errors` joins the Foundation edit list for this key only (one line in the plan's section "Changes after WP-09 merged (21 Dec 2026)").
+
+| Item | Red (tests only) | Code | Green |
+|---|---|---|---|
+| `auth_errors.cooloff_active` in bn and en | fe362f9 (5 failed, 4 passed: the API title was `cooloff_active`; the page key was missing) | see the pair line in PROGRESS-W8S3 | StepUpListTest 9 passed; with LangPlaceholdersTest, TranslationsTest, ApiErrorContractTest, ApiLanguageTest, StepUpTest: 155 passed (3554 assertions) |
