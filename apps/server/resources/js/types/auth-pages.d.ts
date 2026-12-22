@@ -178,14 +178,6 @@ export type RenewConsentPageProps = {
     problem: AuthProblem | null;
     /** POST { ticks, versions }; declining the required tick signs the person out. */
     actions: { submit: string };
-    /**
-     * WP-08 (decisions 24 and 50), on the signed-in page only: AI listening was withdrawn alone and stays off across
-     * versions; the pages that stay open while the consent waits (`signOut` is a POST); each managed dependant whose
-     * consent is due, with its own consent page.
-     */
-    aiListeningOff?: boolean;
-    links?: { consentHistory: string; devices: string; signOut: string };
-    dependantsDue?: { personId: string; name: string; consentUrl: string }[];
 };
 
 /** The freeze link page (R12, component `website/freeze`): confirm, then POST with CSRF. */
