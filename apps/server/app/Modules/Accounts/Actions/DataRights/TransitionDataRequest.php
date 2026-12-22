@@ -28,15 +28,19 @@ use Illuminate\Support\Facades\Gate;
  */
 final class TransitionDataRequest
 {
-    /** Next statuses by type and status (the database trigger holds the outer bound, migration 003060). */
+    /**
+     * Next statuses by type and status: the ONE table of the steps staff may take; the form and the page read it. The
+     * database trigger holds the outer bound (migration 003060). A deletion gets no `done` here, whatever statuses CR-28
+     * adds between `in_progress` and the erasure.
+     */
     private const array NEXT = [
         'correction' => ['received' => ['in_progress'], 'in_progress' => ['waiting_patient', 'done', 'refused'], 'waiting_patient' => ['in_progress']],
         'deletion' => ['received' => ['in_progress'], 'in_progress' => ['waiting_patient', 'refused'], 'waiting_patient' => ['in_progress']],
         'export' => [],
     ];
 
-    /** The statuses that end a request need words the patient reads. */
-    private const array WITH_OUTCOME = ['done', 'refused'];
+    /** These need words the patient reads: what is asked of them, what was done, or why not. */
+    private const array WITH_OUTCOME = ['waiting_patient', 'done', 'refused'];
 
     public function __construct(
         private readonly DataRequests $requests,
@@ -52,9 +56,22 @@ final class TransitionDataRequest
         return self::NEXT[$request->type][$request->status] ?? [];
     }
 
+    /** @return list<string> every status the table names as a step, for the validation of the form */
+    public static function statuses(): array
+    {
+        $steps = [];
+        foreach (self::NEXT as $byStatus) {
+            foreach ($byStatus as $next) {
+                $steps = [...$steps, ...$next];
+            }
+        }
+
+        return array_values(array_unique($steps));
+    }
+
     /**
      * @param  string|null  $note  for the record of the request (its audit row)
-     * @param  string|null  $outcome  what the patient reads; needed to close or refuse
+     * @param  string|null  $outcome  what the patient reads; needed to wait for the patient, to close and to refuse
      * @param  array<string, string|null>  $fields  the corrected profile fields, column => value; empty when none was changed
      * @param  string|null  $version  the version of the person those fields were typed on
      */
