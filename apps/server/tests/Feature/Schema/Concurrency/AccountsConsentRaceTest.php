@@ -13,6 +13,7 @@ use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Actions\Consent\DraftConsentText;
 use App\Modules\Accounts\Actions\Consent\PublishConsentText;
 use App\Modules\Accounts\Actions\Consent\RenewConsent;
+use App\Modules\Accounts\Actions\Consent\SetAiListening;
 use App\Modules\Accounts\Actions\Consent\UpdateConsentDraft;
 use App\Modules\Accounts\Actions\Consent\WithdrawConsent;
 use App\Modules\Accounts\Actions\ConsentStatus;
@@ -462,3 +463,41 @@ it('two admins saving the same draft from pages opened together: the first stand
     expect($results)->toBe(['ok', 'stale_write'])
         ->and(consentRaceValue($this->a, 'SELECT body FROM consent_documents WHERE id = ?', [$id]))->toBe('first');
 })->with(CONSENT_RACE_LEVELS);
+
+/*
+ * The person lock of two Actions that no test saw (review of the consent group, guards 4 and 5), on a dependant: no login
+ * row stands behind a dependant, so nothing else keeps the two sides apart.
+ */
+
+it('withdrawing the required tick of a dependant against giving it again: the consent and the deletion request agree', function (string $goesFirst, string $isolation): void {
+    [$holder, $own] = consentRacePatient();
+    $child = consentRaceChildOf($holder, $own);
+    $moves = [
+        'withdraw' => consentRaceMayAct(fn () => app(WithdrawConsent::class)->handle($holder, $child->id, 'signup_required')),
+        'renew' => consentRaceMayAct(fn () => app(RenewConsent::class)->handle($holder, $child->id, ['signup_required' => true], ['signup_required' => 1], 'bn')),
+    ];
+    $goesSecond = $goesFirst === 'withdraw' ? 'renew' : 'withdraw';
+
+    $results = consentRaceInTurn($isolation, $moves[$goesFirst], consentRaceLater($moves[$goesSecond]));
+
+    $state = consentRaceValue($this->a, "SELECT action FROM consent_current WHERE person_id = ? AND key = 'signup_required' AND purpose IS NULL", [$child->id]);
+    $open = (int) consentRaceValue($this->a, "SELECT count(*) FROM data_rights_requests WHERE person_id = ? AND type = 'deletion' AND status = 'received'", [$child->id]);
+    expect([$results, $state, $open])->toBe([['ok', 'ok'], ...($goesSecond === 'renew' ? ['given', 0] : ['withdrawn', 1])]);
+})->with(['withdraw', 'renew'])->with(CONSENT_RACE_LEVELS);
+
+it('AI listening turned on while the required tick is withdrawn: no yes to one purpose of a text that is withdrawn', function (string $goesFirst, string $isolation): void {
+    [$holder, $own] = consentRacePatient();
+    $child = consentRaceChildOf($holder, $own);
+    consentRaceCommitted(fn () => consentRaceRow($child->id, $holder->id, 'withdrawn', 30, 'ai_listening'));
+    $moves = [
+        'withdraw' => consentRaceMayAct(fn () => app(WithdrawConsent::class)->handle($holder, $child->id, 'signup_required')),
+        'turn on' => consentRaceMayAct(fn () => app(SetAiListening::class)->handle($holder, $child->id, true)),
+    ];
+    $goesSecond = $goesFirst === 'withdraw' ? 'turn on' : 'withdraw';
+
+    $results = consentRaceInTurn($isolation, $moves[$goesFirst], consentRaceLater($moves[$goesSecond]));
+
+    $yes = (int) consentRaceValue($this->a, "SELECT count(*) FROM consent_records WHERE person_id = ? AND purpose = 'ai_listening' AND action = 'given'", [$child->id]);
+    expect([$results, $yes])->toBe($goesSecond === 'turn on' ? [['ok', 'consent_required_for_person'], 0] : [['ok', 'ok'], 1])
+        ->and(consentRaceValue($this->a, "SELECT action FROM consent_current WHERE person_id = ? AND key = 'signup_required' AND purpose IS NULL", [$child->id]))->toBe('withdrawn');
+})->with(['withdraw', 'turn on'])->with(CONSENT_RACE_LEVELS);
