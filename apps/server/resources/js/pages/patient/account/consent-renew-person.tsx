@@ -35,6 +35,11 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
     const [clientErrors, setClientErrors] = useState<FieldErrors>({});
     const [submits, setSubmits] = useState(0);
     const name = props.person.name;
+    // The optional text alone: nothing is needed and nothing waits for it. The person may be the
+    // viewer, and the page is not told, so it speaks about the person and not "for" them.
+    const optionalOnly =
+        props.documents.length > 0 &&
+        !props.documents.some((document) => document.required);
 
     // The refusal of each tick, by the key of its text.
     const shown: FieldErrors = Object.fromEntries(
@@ -43,7 +48,8 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
             clientErrors[document.key] ??
                 errors[document.key] ??
                 // Of the whole set: a text changed while the page was open, or a tick is missing.
-                (document.required && ticks[document.key] !== true
+                (optionalOnly ||
+                (document.required && ticks[document.key] !== true)
                     ? (errors.versions ?? errors.ticks)
                     : undefined),
         ]),
@@ -51,13 +57,19 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
 
     return (
         <AccountPage
-            title={t('accounts.picker.consent_needed', { name })}
+            title={
+                optionalOnly
+                    ? t('accounts.consents.agreements.optional')
+                    : t('accounts.picker.consent_needed', { name })
+            }
             documentTitle={t('accounts.consent_person.card')}
-            personName={name}
+            personName={optionalOnly ? null : name}
             intro={
-                props.documents.length > 0
-                    ? t('accounts.consent_person.intro', { name })
-                    : undefined
+                optionalOnly
+                    ? t('accounts.consent_person.optional_intro', { name })
+                    : props.documents.length > 0
+                      ? t('accounts.consent_person.intro', { name })
+                      : undefined
             }
             back={{
                 href: props.actions.back,
@@ -75,10 +87,12 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
                 </AccountCard>
             ) : (
                 <AccountCard title={t('accounts.consent_person.card')}>
-                    <Alert
-                        tone="warning"
-                        title={t('accounts.consent_person.until', { name })}
-                    />
+                    {optionalOnly ? null : (
+                        <Alert
+                            tone="warning"
+                            title={t('accounts.consent_person.until', { name })}
+                        />
+                    )}
                     {props.aiListeningOff ? (
                         <p className="text-body-strong text-text-primary">
                             {t('accounts.consent_person.ai_off')}
@@ -144,15 +158,17 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
                                 key={document.key}
                                 text={document}
                                 label={
-                                    document.required
-                                        ? t(
-                                              'accounts.consent_person.agree_required',
-                                              { name },
-                                          )
-                                        : t(
-                                              'accounts.consent_person.agree_optional',
-                                              { name },
-                                          )
+                                    optionalOnly
+                                        ? undefined
+                                        : document.required
+                                          ? t(
+                                                'accounts.consent_person.agree_required',
+                                                { name },
+                                            )
+                                          : t(
+                                                'accounts.consent_person.agree_optional',
+                                                { name },
+                                            )
                                 }
                                 checked={ticks[document.key] === true}
                                 onCheckedChange={(checked) =>

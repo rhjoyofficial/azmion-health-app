@@ -606,5 +606,7 @@
     "accounts.family.remove_reason": "Why do you remove them? (optional)",
     "accounts.family.own_group_title": "Start your own family group",
     "accounts.family.own_group_body": "You are in the family group of someone else. You can also have a group of your own, for your children or your parents.",
-    "accounts.form.saved": "Your changes are saved."
+    "accounts.form.saved": "Your changes are saved.",
+    "accounts.consents.optional.agree": "Read the text and agree",
+    "accounts.consent_person.optional_intro": "This is about {name}. You can agree or leave it. Care stays the same."
 }

@@ -606,5 +606,7 @@
     "accounts.family.remove_reason": "কেন বাদ দিচ্ছেন? (ঐচ্ছিক)",
     "accounts.family.own_group_title": "নিজের পরিবার গ্রুপ শুরু করুন",
     "accounts.family.own_group_body": "আপনি অন্য একজনের পরিবার গ্রুপে আছেন। আপনার সন্তান বা মা-বাবার জন্য আপনি নিজের একটি গ্রুপও রাখতে পারেন।",
-    "accounts.form.saved": "আপনার পরিবর্তন সংরক্ষণ করা হয়েছে।"
+    "accounts.form.saved": "আপনার পরিবর্তন সংরক্ষণ করা হয়েছে।",
+    "accounts.consents.optional.agree": "লেখাটি পড়ে সম্মতি দিন",
+    "accounts.consent_person.optional_intro": "এটি {name}-এর বিষয়ে। সম্মতি দেওয়া বা না দেওয়া আপনার ইচ্ছা। সেবা আগের মতোই থাকবে।"
 }

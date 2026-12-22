@@ -18,6 +18,7 @@ import {
 } from '@/kit/accounts/account-page';
 import { ConsentRow, ConsentTextDialog } from '@/kit/accounts/consent-row';
 import { Button } from '@/kit/actions/button';
+import { usePageErrors } from '@/kit/auth/code-step';
 import type { PendingAction } from '@/kit/auth/step-up-dialog';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
@@ -56,6 +57,7 @@ function StateBadge({ given }: { given: boolean }) {
 
 export default function Consents(props: ConsentsPageProps) {
     const { t } = useI18n();
+    const errors = usePageErrors();
     const { run, dialog } = useAccountRun(props.stepUp);
     const { busy, send } = useBusy(run);
     const list = useAccountList<ConsentHistoryRow>('records', props.records);
@@ -138,6 +140,10 @@ export default function Consents(props: ConsentsPageProps) {
                     // The switch moves only when the server says so: a press asks first.
                     onCheckedChange={askAiListening}
                 />
+                {/* A newer required text waits: only the server knows, and refuses the switch. */}
+                {errors.enabled ? (
+                    <Alert tone="danger" announce title={errors.enabled} />
+                ) : null}
                 {props.aiListening ? null : (
                     <Alert
                         tone="info"
@@ -215,6 +221,14 @@ export default function Consents(props: ConsentsPageProps) {
                             {t('accounts.consents.agreements.optional')}
                         </p>
                         <StateBadge given={props.optionalGiven} />
+                        {props.actions.agreeOptional === null ? null : (
+                            <Link
+                                href={props.actions.agreeOptional}
+                                className="inline-flex min-h-touch items-center text-label text-text-link underline underline-offset-4"
+                            >
+                                {t('accounts.consents.optional.agree')}
+                            </Link>
+                        )}
                         {withdrawOptional === null ? null : (
                             <Button
                                 variant="ghost"
