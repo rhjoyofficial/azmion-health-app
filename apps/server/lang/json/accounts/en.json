@@ -1,5 +1,8 @@
 {
     "accounts.family.default_name": "{name}'s family",
+    "accounts.removal_reason.added_by_mistake": "Added by mistake",
+    "accounts.removal_reason.no_longer_managed": "I no longer look after them",
+    "accounts.removal_reason.other": "Another reason",
     "accounts.tabs.access_log": "Who saw my record",
     "accounts.tabs.caregivers": "Caregivers",
     "accounts.tabs.consents": "Consents",
