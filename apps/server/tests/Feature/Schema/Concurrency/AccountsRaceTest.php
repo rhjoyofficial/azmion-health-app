@@ -591,6 +591,24 @@ function accountsRaceAdultInvite(User $actor, ?string $group): Closure
     return fn () => app(InviteFamilyAdult::class)->handle($actor, $group, '+88018'.random_int(10000000, 99999999), Relationship::Spouse);
 }
 
+/**
+ * $work with `accounts.acting_for.use` for everyone: there is no permission catalogue in these races, and what it decides
+ * has its own tests (SecurityRoundRolesTest).
+ */
+function accountsRaceMayAct(Closure $work): Closure
+{
+    return function () use ($work): void {
+        app()->instance(PermissionLookup::class, new class implements PermissionLookup
+        {
+            public function permissionsFor(User $user): array
+            {
+                return [AccountPermissions::ACTING_FOR];
+            }
+        });
+        $work();
+    };
+}
+
 /** @return list<string> the live side roles of an account */
 function accountsRaceRoles(PDO $pdo, string $user): array
 {
@@ -857,20 +875,9 @@ describe('group A after the security review', function (): void {
     it('two first saves of one person never blame the NID', function (string $isolation): void {
         [$user, $person] = accountsRaceLogin();
         $save = fn (string $address): Closure => fn () => app(SaveIdentity::class)->handle($user, $person->id, ['address' => $address]);
-        $turn = RaceTurn::path();
 
-        $results = accountsRaceParallel($isolation, [
-            fn () => DB::transaction(function () use ($save, $turn): void {
-                $save('House 1')();
-                RaceTurn::signal($turn);
-                usleep(300_000);
-            }),
-            function () use ($save, $turn): void {
-                RaceTurn::await($turn);
-                $save('House 2')();
-            },
-        ]);
-        RaceTurn::cleanUp($turn);
+        // The second insert waits at the unique key of the person until the first commits.
+        $results = accountsRaceOverlap($isolation, $save('House 1'), $save('House 2'));
 
         expect($results)->toBe(['ok', 'ok'])
             ->and(PersonIdentity::on('accounts_race_a')->where('person_id', $person->id)->sole()->address_enc)->toBe('House 2');
@@ -885,7 +892,7 @@ describe('group A after the security review', function (): void {
         [$caregiver] = accountsRaceLogin();
         $invitation = accountsRaceInvitation($caregiver, ['kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $child, 'scopes' => ['bookings'], 'invited_by' => $manager->id]);
         if ($what === 'widen') {
-            expect(accountsRaceParallel('READ COMMITTED', [accountsRaceAccept($caregiver, $invitation)]))->toBe(['ok']);
+            expect(accountsRaceParallel('READ COMMITTED', [accountsRaceMayAct(accountsRaceAccept($caregiver, $invitation))]))->toBe(['ok']);
         }
         $link = (string) accountsRaceValue($this->a, 'SELECT id FROM caregiver_links WHERE person_id = ?', [$child]);
         $work = [
@@ -893,32 +900,12 @@ describe('group A after the security review', function (): void {
             'invite' => fn () => app(InviteCaregiver::class)->handle($manager, $child, '+8801899'.random_int(100000, 999999), ['bookings'], null, ['caregiver_link' => 1]),
             'accept' => accountsRaceAccept($caregiver, $invitation),
         ][$what];
-        $turn = RaceTurn::path();
 
-        $results = accountsRaceParallel($isolation, [
-            fn () => DB::transaction(function () use ($holder, $family, $member, $removed, $turn): void {
-                if ($removed) {
-                    app(RemoveFamilyAdult::class)->handle($holder, $family['group'], $member->id);
-                }
-                RaceTurn::signal($turn);
-                usleep(1_000_000);
-            }),
-            function () use ($work, $turn): void {
-                // The race is about the basis; the permission has its own tests (SecurityRoundRolesTest) and no catalogue here.
-                app()->instance(PermissionLookup::class, new class implements PermissionLookup
-                {
-                    public function permissionsFor(User $user): array
-                    {
-                        return [AccountPermissions::ACTING_FOR];
-                    }
-                });
-                // Loading the classes takes longer than the first child waits: before the turn, not inside it.
-                array_map(app(...), [ChangeCaregiverScopes::class, InviteCaregiver::class, AcceptInvitation::class]);
-                RaceTurn::await($turn);
-                $work();
-            },
-        ]);
-        RaceTurn::cleanUp($turn);
+        // The first side holds the family row (by the removal, or by the bare lock when nothing changes) until the manager's
+        // write waits for it: the write has passed its first check by then and must ask again under the lock.
+        $results = accountsRaceOverlap($isolation, $removed
+            ? fn () => app(RemoveFamilyAdult::class)->handle($holder, $family['group'], $member->id)
+            : fn () => FamilyGroup::query()->whereKey($family['group'])->lockForUpdate()->firstOrFail(), accountsRaceMayAct($work));
 
         expect($results)->toBe(['ok', $removed ? ($what === 'accept' ? 'invitation_ended' : 'not_found') : 'ok'])
             ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM access_grants WHERE person_id = ? AND scope = 'payments' AND revoked_at IS NULL", [$child]))->toBe($what === 'widen' && ! $removed ? 1 : 0)
