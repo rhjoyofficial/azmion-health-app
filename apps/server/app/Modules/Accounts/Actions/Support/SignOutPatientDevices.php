@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Actions\Support;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\SentInvitations;
 use App\Models\User;
 use App\Modules\Foundation\Actions\ConsumeTicket;
 use App\Modules\Foundation\Actions\VerifyCode;
@@ -22,7 +23,7 @@ use Illuminate\Support\Facades\DB;
  * Under the account's row lock (the lock order of ConfirmPhoneChange: the users row, the tickets, the device rows) every
  * open ticket of the account is spent, as by a staff lock (LockAccount::lockNow): a forgot-PIN or sign-in ticket won before
  * the sign-out must not give a new session after it. So is every code still open that was sent to the number: whoever read
- * one before the sign-out would be back in at once (review RW8D2, L-4). Then every live device session is revoked with its app tokens and its
+ * one before the sign-out would be back in at once (review RW8D2, L-4), and so ends every invitation the account has sent. Then every live device session is revoked with its app tokens and its
  * trust, and one audit row `account.signed_out_all` holds the reason and the count. The account stays as it was: this is
  * not a lock.
  */
@@ -34,6 +35,7 @@ final class SignOutPatientDevices
         private readonly SecondStepLock $lock,
         private readonly ConsumeTicket $tickets,
         private readonly VerifyCode $codes,
+        private readonly SentInvitations $invitations,
         private readonly DeviceSessionRevoker $revoker,
         private readonly AuditLogger $audit,
     ) {}
@@ -51,6 +53,7 @@ final class SignOutPatientDevices
             $this->tickets->voidAll($patient->id);
             // The number as it is now, under the lock: a move may have finished while this waited.
             $this->codes->voidAll((string) $patient->refresh()->phone_hash, Surface::PatientWeb->audience());
+            $this->invitations->endAll($patient->id, SentInvitations::SIGNED_OUT_EVERYWHERE);
             $revoked = $this->revoker->revokeAll($patient->id, null, $actor->id);
             $this->audit->audit(self::ACTION, $patient, after: ['devices_signed_out_count' => count($revoked)], reason: $reason);
 

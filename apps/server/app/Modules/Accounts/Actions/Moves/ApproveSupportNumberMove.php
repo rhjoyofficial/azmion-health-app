@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Actions\Moves;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Http\PublicUrl;
 use App\Core\Time\Clock;
@@ -51,7 +52,7 @@ use Illuminate\Support\Facades\DB;
  *  6. the new number: no patient account holds it (409 `phone_move_unavailable`, nothing written, for staff to refuse).
  *
  * Then, in the same transaction: the number is switched (PhoneSwitch, as in the move with both codes), every device session
- * ends with its app tokens, every open ticket of the account is spent, `phone_changed` is recorded. The old number is held
+ * ends with its app tokens, every open ticket of the account is spent, the invitations it has sent end, `phone_changed` is recorded. The old number is held
  * back from new sign-ups by WP-07's reuse block, which reads the completed request. A lock on the account stays. The person
  * must choose a new PIN, so the cool-off after a PIN reset starts for every move (review RW8D2, M-5).
  *
@@ -71,6 +72,7 @@ final class ApproveSupportNumberMove
         private readonly PhoneSwitch $phones,
         private readonly DeviceSessionRevoker $devices,
         private readonly ConsumeTicket $tickets,
+        private readonly SentInvitations $invitations,
         private readonly IssueTicket $issue,
         private readonly RecordSecurityEvent $events,
         private readonly Clock $clock,
@@ -153,6 +155,7 @@ final class ApproveSupportNumberMove
         $this->phones->to($user, $new);
         // Nothing won before the move acts after it: the tickets first, then the devices, as a staff lock does it.
         $this->tickets->voidAll($user->id);
+        $this->invitations->endAll($user->id, SentInvitations::PHONE_MOVED);
         $this->devices->revokeAll($user->id, null, $approver->id);
         $this->events->handle($user, 'phone_changed');
         $this->audit->audit('phone_move.completed', $request, ['status' => 'verified'], ['status' => 'completed', 'approved_by' => $approver->id], $reason);
