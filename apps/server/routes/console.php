@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Core\Audit\SealAuditDay;
 use App\Core\Http\Models\IdempotencyKey;
+use App\Modules\Accounts\Jobs\ExpireCaregiverLinksJob;
+use App\Modules\Accounts\Jobs\ExpireInvitationsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
@@ -32,3 +34,7 @@ Schedule::job(new TwoStepRoleGuardJob)->dailyAt('03:15')->timezone('Asia/Dhaka')
 
 // CMS (plan-WP-09 decision 41): fold due schedules into the published pointer; the reader already serves them.
 Schedule::job(new PromoteScheduledCms)->everyMinute()->withoutOverlapping();
+
+// Accounts (plan-WP-08 decision 15): tidy up passed invitations and caregiver links, and repair the FAD and CG roles.
+Schedule::job(new ExpireInvitationsJob)->hourly()->withoutOverlapping();
+Schedule::job(new ExpireCaregiverLinksJob)->hourly()->withoutOverlapping();
