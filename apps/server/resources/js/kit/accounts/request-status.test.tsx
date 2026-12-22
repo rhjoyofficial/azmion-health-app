@@ -1,0 +1,163 @@
+// RequestStatus (plan-WP-08 decisions 29, 30, 35): words for the six statuses, the due day and the
+// overdue mark while a request is open, the closing day after, and the state of an export's file.
+// Both languages, Light and Night, axe clean.
+import { screen } from '@testing-library/react';
+import { describe, expect, it } from 'vite-plus/test';
+import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
+import { renderKit } from '@/kit/test/render';
+import { expectNoAxeViolations } from '@/kit/test/setup';
+import { RequestStatus, isOpenRequest } from './request-status';
+import type { RequestStatusCode } from './request-status';
+
+const words: Record<RequestStatusCode, { en: string; bn: string }> = {
+    received: { en: 'Received', bn: 'গ্রহণ করা হয়েছে' },
+    in_progress: { en: 'In progress', bn: 'কাজ চলছে' },
+    waiting_patient: {
+        en: 'We need an answer from you',
+        bn: 'আপনার উত্তরের অপেক্ষায়',
+    },
+    done: { en: 'Done', bn: 'সম্পন্ন' },
+    refused: { en: 'Refused', bn: 'প্রত্যাখ্যান করা হয়েছে' },
+    cancelled: { en: 'Cancelled', bn: 'বাতিল হয়েছে' },
+};
+
+describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
+    'request status, %s',
+    (_name, look) => {
+        it('names every status in words and has no axe violation', async () => {
+            applyTheme(look.theme);
+            const { container } = renderKit(
+                <ul>
+                    {(Object.keys(words) as RequestStatusCode[]).map(
+                        (status) => (
+                            <li key={status}>
+                                <RequestStatus
+                                    status={status}
+                                    dueAt="2027-01-05T12:00:00+06:00"
+                                    closedAt="2027-01-03T12:00:00+06:00"
+                                    overdue={status === 'received'}
+                                />
+                            </li>
+                        ),
+                    )}
+                </ul>,
+                { locale: look.locale },
+            );
+
+            for (const status of Object.keys(words) as RequestStatusCode[]) {
+                expect(
+                    screen.getByText(words[status][look.locale]),
+                ).toBeInTheDocument();
+            }
+
+            expect(
+                screen.getByText(
+                    look.locale === 'en' ? 'Overdue' : 'সময় পেরিয়ে গেছে',
+                ),
+            ).toBeInTheDocument();
+            await expectNoAxeViolations(container);
+        });
+    },
+);
+
+describe('request status', () => {
+    it('an open request says when it is due', () => {
+        renderKit(
+            <RequestStatus
+                status="in_progress"
+                dueAt="2027-01-05T12:00:00+06:00"
+                closedAt={null}
+            />,
+        );
+
+        expect(screen.getByText('Due 05/01/2027')).toBeInTheDocument();
+        expect(screen.queryByText('Overdue')).toBeNull();
+    });
+
+    it('an open request past its day is marked overdue', () => {
+        renderKit(
+            <RequestStatus
+                status="received"
+                dueAt="2026-12-01T12:00:00+06:00"
+                overdue
+            />,
+        );
+
+        expect(screen.getByText('Overdue')).toBeInTheDocument();
+        expect(screen.getByText('Due 01/12/2026')).toBeInTheDocument();
+    });
+
+    it('a closed request shows the closing day, never due or overdue', () => {
+        renderKit(
+            <RequestStatus
+                status="done"
+                dueAt="2026-12-01T12:00:00+06:00"
+                overdue
+                closedAt="2026-12-03T09:00:00+06:00"
+            />,
+        );
+
+        expect(screen.getByText('Closed 03/12/2026')).toBeInTheDocument();
+        expect(screen.queryByText('Overdue')).toBeNull();
+        expect(screen.queryByText('Due 01/12/2026')).toBeNull();
+    });
+
+    it('staff read "waiting for the patient"', () => {
+        renderKit(<RequestStatus status="waiting_patient" viewer="staff" />);
+
+        expect(screen.getByText('Waiting for the patient')).toBeInTheDocument();
+        expect(screen.queryByText('We need an answer from you')).toBeNull();
+    });
+
+    it.each([
+        ['queued', 'File waiting to be made'],
+        ['running', 'File is being made'],
+        ['failed', 'File could not be made'],
+        ['expired', 'File link has ended'],
+    ] as const)('an export file that is %s says so', (status, text) => {
+        renderKit(
+            <RequestStatus
+                status="in_progress"
+                exportFile={{ status, expiresAt: null }}
+            />,
+        );
+
+        expect(screen.getByText(text)).toBeInTheDocument();
+    });
+
+    it('a ready file says until when', () => {
+        renderKit(
+            <RequestStatus
+                status="done"
+                exportFile={{
+                    status: 'ready',
+                    expiresAt: '2026-12-24T18:00:00+06:00',
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByText('File ready until 24/12/2026 6:00 pm'),
+        ).toBeInTheDocument();
+    });
+
+    it('a ready file without an end time just says ready', () => {
+        renderKit(
+            <RequestStatus
+                status="done"
+                exportFile={{ status: 'ready', expiresAt: null }}
+            />,
+        );
+
+        expect(screen.getByText('File ready')).toBeInTheDocument();
+    });
+
+    it('knows which statuses are open', () => {
+        expect(isOpenRequest('received')).toBe(true);
+        expect(isOpenRequest('in_progress')).toBe(true);
+        expect(isOpenRequest('waiting_patient')).toBe(true);
+        expect(isOpenRequest('done')).toBe(false);
+        expect(isOpenRequest('refused')).toBe(false);
+        expect(isOpenRequest('cancelled')).toBe(false);
+    });
+});
