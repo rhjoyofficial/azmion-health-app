@@ -323,7 +323,7 @@ it('gives the number back, opens the account with a new PIN to choose, and ends 
         ->and(collect(AccessFixtures::audits('phone_move.completed'))->sole()->reason)->toBe('The owner showed the paper');
     [$text] = AccessFixtures::texts($thief, 'accounts.phone_return_old_number');
     expect($text)->not->toContain('http')->and($text)->not->toMatch('/[0-9]/');
-    FlowsFixtures::apiSignIn($user)->assertOk()->assertJsonPath('next_step', 'pin_reset_required')->assertJsonMissingPath('token');
+    FlowsFixtures::apiSignIn($user)->assertOk()->assertJsonPath('gate', 'pin_reset_required')->assertJsonMissingPath('token');
 })->with(['after a support move' => ['support_check'], 'after a move with both codes' => ['old_and_new_codes']]);
 
 it('shows staff the wrong move beside the way back, in neutral facts', function (): void {

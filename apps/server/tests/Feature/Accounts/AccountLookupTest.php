@@ -179,7 +179,7 @@ it('finds a patient by the exact phone and shows the account, with the reason on
     $account = $props['account'];
     expect($props['searched'])->toBeTrue()
         ->and(array_keys($account))->toEqualCanonicalizing(['userId', 'personId', 'name', 'phoneMasked', 'kind', 'status', 'createdAt', 'lastSignInAt', 'deviceCount', 'openDataRequests', 'families',
-            'removedDependants', 'leftNumberAt', 'leftNumberBy', 'actions'])
+            'removedDependants', 'leftNumberAt', 'leftNumberBy', 'lock', 'actions'])
         ->and($account['userId'])->toBe($patient->id)
         ->and($account['name'])->toBe('Rahima Begum')
         ->and($account['phoneMasked'])->toEndWith(substr($phone, -3))

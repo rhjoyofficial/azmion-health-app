@@ -143,7 +143,7 @@ it('clears the mark with an erasure of the login', function (): void {
     MoveFixtures::freeze($this->user, BlindIndex::of(BlindIndex::PHONE, $this->old));
     $person = (string) DB::table('persons')->where('user_id', $this->user->id)->value('id');
 
-    app(TombstoneLogin::class)->handle($this->user, new ErasureRun('user_request', 'account_deletion', 'at once', (string) Str::uuid7(), $person));
+    app(TombstoneLogin::class)->handle($this->user, new ErasureRun('data_rights', 'data_rights.deletion_request', 'at once', (string) Str::uuid7(), $person));
 
     expect($this->user->refresh()->status)->toBe('erased')->and(returnMark($this->user))->toBeNull();
 });
@@ -198,7 +198,7 @@ it('refuses that lock to support staff, past the reuse block, and for a move tha
         ->and($lock($admin, $foreign->id))->toBe('not_found')
         ->and($lock($admin, (string) Str::uuid7()))->toBe('not_found');
 
-    MoveFixtures::setting('accounts.number_reuse_block_days', 90);
+    // accounts.number_reuse_block_days is 90 by default.
     DB::update("UPDATE phone_change_requests SET completed_at = completed_at - interval '90 days' WHERE id = ?", [$move->id]);
     expect($lock($admin, $move->id))->toBe('not_found')
         ->and($this->user->refresh()->status)->toBe('active');

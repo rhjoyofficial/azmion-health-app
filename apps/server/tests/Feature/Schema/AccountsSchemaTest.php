@@ -1164,7 +1164,7 @@ describe('WP-08 phone move support (decision 37)', function (): void {
         $move = PhoneChangeRequest::factory()->support()->create(['checked_by' => User::factory()->create()->id] + MoveFixtures::facts());
         expect($move->refresh()->returns)->toBeFalse();
         schemaRefuses(fn () => DB::update('UPDATE phone_change_requests SET returns = NULL WHERE id = ?', [$move->id]), '"returns"');
-        schemaRefuses(fn () => DB::update('UPDATE phone_change_requests SET returns = true, new_phone_hash = old_phone_hash WHERE id = ?', [$move->id]), 'phone_change_requests_returns_check');
+        schemaRefuses(fn () => DB::update('UPDATE phone_change_requests SET returns = true, new_phone_hash = old_phone_hash WHERE id = ?', [$move->id]), 'phone_change_requests_new_phone_check');
         $codes = PhoneChangeRequest::factory()->create();
         schemaRefuses(fn () => DB::update('UPDATE phone_change_requests SET returns = true WHERE id = ?', [$codes->id]), 'phone_change_requests_returns_check');
 

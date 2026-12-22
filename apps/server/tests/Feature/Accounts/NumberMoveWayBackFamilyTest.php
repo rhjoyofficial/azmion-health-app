@@ -155,7 +155,7 @@ it('takes out the adult let in since the move, with all they had and gave, and t
 
 it('gives the holder\'s place back when it went to such an adult, and takes out whom that adult let in', function (string $account): void {
     [$added, $row] = familyLetIn($this->group, $this->user, 'New Adult', $this->since);
-    PeopleFixtures::web($this->user, stepUp: true);
+    AccessFixtures::signIn($this->user);
     app(TransferHolder::class)->handle($this->user, $this->group->id, $row->id);
     [$second, $secondRow] = familyLetIn($this->group, $added, 'Let In By Them', $this->since->addMinutes(5));
     if ($account !== 'still in it') {
@@ -190,7 +190,7 @@ it('gives the holder\'s place back when it went to such an adult, and takes out 
 it('names to staff what it does not undo: a place given to an older member, a removed child, a family left', function (): void {
     $child = PeopleFixtures::dependant($this->group, 'Rafi');
     [$added] = familyLetIn($this->group, $this->user, 'New Adult', $this->since);
-    PeopleFixtures::web($this->user, stepUp: true);
+    AccessFixtures::signIn($this->user);
     app(RemoveDependant::class)->handle($this->user, $this->group->id, $child->id);
     app(TransferHolder::class)->handle($this->user, $this->group->id, $this->olderRow->id);
     app(LeaveFamily::class)->handle($this->user, $this->group->id);
@@ -213,7 +213,7 @@ it('names to staff what it does not undo: a place given to an older member, a re
 
 it('is not stopped by a second family the account has taken since: that one closes', function (): void {
     [$added, $row] = familyLetIn($this->group, $this->user, 'New Adult', $this->since);
-    PeopleFixtures::web($this->user, stepUp: true);
+    AccessFixtures::signIn($this->user);
     app(TransferHolder::class)->handle($this->user, $this->group->id, $row->id);
     $second = PeopleFixtures::group($this->person);
     DB::table('family_members')->where('family_group_id', $second->id)->update(['joined_at' => $this->since->addMinutes(10)]);
@@ -231,7 +231,7 @@ it('is not stopped by a second family the account has taken since: that one clos
 
 it('hands a second family to an adult who stays in it, and refuses with 409 while each of them holds one of their own', function (bool $free): void {
     [$added, $row] = familyLetIn($this->group, $this->user, 'New Adult', $this->since);
-    PeopleFixtures::web($this->user, stepUp: true);
+    AccessFixtures::signIn($this->user);
     app(TransferHolder::class)->handle($this->user, $this->group->id, $row->id);
     $second = PeopleFixtures::group($this->person);
     [$karima, $karimaPerson] = PeopleFixtures::patient('Karima Khatun');
