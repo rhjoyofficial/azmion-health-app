@@ -1,5 +1,5 @@
-// The outermost persistent layout of every page: brand, language, digits, large text and theme
-// from the shared props, so every component below can use t(), the formatters and the tokens.
+// The outermost persistent layout of every page: brand, language, digits, large text, low data and
+// theme from the shared props, so every component below can use t(), the formatters and the tokens.
 import { usePage } from '@inertiajs/react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -118,8 +118,11 @@ export function KitRoot({ children }: { children: ReactNode }) {
         const root = document.documentElement;
         root.lang = prefs.locale;
         root.classList.toggle('large-text', prefs.large_text);
+        // The server prints it on the first load; the low-data switch reloads props only, so
+        // without this line the font would stay as it was (app.css, plan-WP-10 decision 32).
+        root.toggleAttribute('data-low-data', prefs.low_data);
         syncAppearance(prefs.theme);
-    }, [prefs.locale, prefs.large_text, prefs.theme]);
+    }, [prefs.locale, prefs.large_text, prefs.low_data, prefs.theme]);
 
     return (
         <BrandThemeProvider brand={brand}>

@@ -267,6 +267,20 @@ html.large-text {
     font-size: 130%;
 }
 
+/* FR-WEB-06: low data downloads no web font (plan-WP-10 decision 32). The stack names only fonts of
+   the device: an @font-face family nobody uses is never fetched. tokens.css sets --font-ui again
+   on every element of a language (:lang), so the rule covers every element too. */
+html[data-low-data],
+html[data-low-data] * {
+    --font-ui:
+        system-ui, 'Noto Sans Bengali', 'Nirmala UI', 'Kohinoor Bangla',
+        'Bangla Sangam MN', 'Vrinda', sans-serif;
+}
+
+html[data-low-data] :is(.text-mono, .font-mono) {
+    font-family: ui-monospace, monospace;
+}
+
 @layer base {
     * {
         @apply border-border;
