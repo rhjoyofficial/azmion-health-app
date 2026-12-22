@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use Carbon\CarbonImmutable;
 use Closure;
 use Generator;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -195,15 +196,32 @@ final class FileStore
      * A short-lived signed link to a route of the calling module. That route must take a {file} parameter and
      * answer with serve(). Issue it only after the module's Policy check (and access log where the module needs one).
      *
+     * $notAfter is for a right that ends at a fixed time (plan-WP-11 decision 14). It can only shorten the link: nothing
+     * is served at that time or later, a later time changes nothing, and one that has come gives no link.
+     *
      * @param  array<string, mixed>  $parameters  the route's other parameters
+     *
+     * @throws FileUnavailable the file was deleted, or $notAfter has come
      */
-    public function link(StoredFile $file, string $routeName, array $parameters = []): string
+    public function link(StoredFile $file, string $routeName, array $parameters = [], ?CarbonImmutable $notAfter = null): string
     {
         if ($file->isDeleted()) {
             throw FileUnavailable::deleted($file->id);
         }
 
-        $expires = $this->clock->now()->addMinutes($this->settings->int('files.url_minutes'));
+        $now = $this->clock->now();
+        $expires = $now->addMinutes($this->settings->int('files.url_minutes'));
+        if ($notAfter !== null) {
+            // serve() still answers during the whole second written in the link: the last one it may name ends before
+            // the second $notAfter falls in.
+            $last = $notAfter->getTimestamp() - 1;
+            if ($last < $now->getTimestamp()) {
+                throw FileUnavailable::ended($file->id);
+            }
+            if ($last < $expires->getTimestamp()) {
+                $expires = CarbonImmutable::createFromTimestampUTC($last);
+            }
+        }
 
         return $this->url->temporarySignedRoute($routeName, $expires, ['file' => $file->id] + $parameters);
     }

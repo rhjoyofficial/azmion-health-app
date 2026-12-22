@@ -31,6 +31,9 @@ final class PdfTokens
         'Launch', 'AA', 'XFA', 'RichMedia', 'OnInstantiate', '3D', 'Rendition', 'Movie', 'Sound', 'SubmitForm',
         'ImportData', 'GoToE', 'GoToR'];
 
+    /** Refused as well where the pages are counted (PdfPageCount): what the file does when it is opened. */
+    private const string OPEN_ACTION = 'OpenAction';
+
     /**
      * The only link schemes allowed (security review 12 Dec): anything else (javascript:, data:, file:, a share, a
      * bare path) may run something or open a local file, and counts as active content.
@@ -156,6 +159,13 @@ final class PdfTokens
      */
     public array $catalogs = [];
 
+    /**
+     * With $pageFacts on: the dictionary of every object => what it means for the page count, keyed as $catalogs is.
+     *
+     * @var array<int, int|array{bool, string|null, int|null}>
+     */
+    public array $facts = [];
+
     /** @var list<int> offsets of the startxref keywords recorded in */
     public array $startxrefAt = [];
 
@@ -187,11 +197,13 @@ final class PdfTokens
      * @param  bool  $recordStructure  the file itself: note object headers, xref tables, trailers, startxref
      * @param  bool  $pageContent  page content: inline image data ("ID" to "EI") is data, not syntax
      * @param  bool  $encryptionOnly  look for /Encrypt only; active names are left to the full pass
+     * @param  bool  $pageFacts  the pages are counted: note $facts, and refuse an open action
      */
     public function __construct(
         private readonly bool $recordStructure = false,
         private readonly bool $pageContent = false,
         private readonly bool $encryptionOnly = false,
+        private readonly bool $pageFacts = false,
     ) {
         $this->strict = ! $pageContent;
         $this->objectStream = ! $recordStructure && ! $pageContent && ! $encryptionOnly;
@@ -308,6 +320,9 @@ final class PdfTokens
                     throw FileRefused::pdfEncrypted();
                 }
                 if (! $this->encryptionOnly && in_array($name, self::ACTIVE_NAMES, true)) {
+                    throw FileRefused::activeContent();
+                }
+                if ($this->pageFacts && $name === self::OPEN_ACTION) {
                     throw FileRefused::activeContent();
                 }
                 $this->value('/'.$name);
@@ -670,6 +685,9 @@ final class PdfTokens
                     // Only the /Pages value is kept: a few tokens, never the whole dictionary.
                     $this->catalogs[$this->dictionaryOf] = array_slice($entries['Pages'] ?? [], 0, 4);
                 }
+            }
+            if ($this->pageFacts && $this->dictionaryOf !== null && $this->arrayDepth === 0) {
+                $this->facts[$this->dictionaryOf] = PdfPageCount::fact($this->tokens);
             }
             if ($this->awaitTrailer && $this->recordStructure && $this->arrayDepth === 0) {
                 $this->trailers[] = [$this->trailerSection, $this->tokens];
