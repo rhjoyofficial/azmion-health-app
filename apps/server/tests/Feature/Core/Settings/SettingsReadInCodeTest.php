@@ -25,7 +25,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-08 decision 49: PersonAccess reads accounts.dependant_restore_days (the restore window): 188 to 187.
 // plan-WP-08 step 2 group A: family.max_members, accounts.invite_valid_days, caregiver.may_share_recordings and
 // caregiver.link_end_presets_days are read now: 187 to 183.
-const SETTINGS_NOT_READ_YET_MAX = 183;
+const SETTINGS_NOT_READ_YET_MAX = 180;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -38,7 +38,7 @@ const SETTINGS_NOT_READ_YET = [
     'booking.hold_minutes', 'booking.max_days_ahead', 'booking.max_reschedules', 'booking.reschedule_min_hours',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
-    'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'data_rights.response_days', 'doctor.brief',
+    'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka', 'doctors.approval_checklist', 'doctors.credential_warn_days',
     'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
@@ -85,8 +85,7 @@ const SETTINGS_NOT_READ_YET = [
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
-    'data_rights.export_link_hours',
-    'data_rights.export_max_downloads', 'accounts.patient_lookup_daily_alert',
+    'accounts.patient_lookup_daily_alert',
 ];
 
 /**
