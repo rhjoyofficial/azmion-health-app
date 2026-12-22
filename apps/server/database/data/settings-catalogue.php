@@ -642,9 +642,9 @@ return [
         'key' => 'accounts.phone_move_wait_hours', 'spec_row' => null, 'type' => 'int',
         'default' => 24,
         'min' => 0, 'max' => 72, 'allowed' => null,
-        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
-        'description' => 'Hours a lost-number request waits before support may approve it, so the owner has time to stop it; 0 is no wait (CR-33).',
+        'description' => 'Hours a lost-number request waits before support may approve it, so the owner has time to stop it; 0 is no wait (CR-33). Written on each request when it opens.',
     ],
     [
         'key' => 'accounts.dependant_restore_days', 'spec_row' => null, 'type' => 'int',

@@ -8,9 +8,11 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Http\PublicUrl;
+use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Support\MoveWait;
 use App\Modules\Accounts\Support\PhoneMoveNotices;
 use App\Modules\Foundation\Support\SecondStepLock;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
@@ -64,7 +66,7 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
         $this->onQueue('default');
     }
 
-    public function handle(SecondStepLock $lock, AuditLogger $audit, PhoneMoveNotices $notices): void
+    public function handle(SecondStepLock $lock, AuditLogger $audit, PhoneMoveNotices $notices, SettingsService $settings): void
     {
         if ($this->userId === null) {
             return;
@@ -73,7 +75,7 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
         PublicUrl::base();
 
         try {
-            $request = DB::transaction(fn (): ?PhoneChangeRequest => $this->open($this->userId, $lock, $audit, $notices), 2);
+            $request = DB::transaction(fn (): ?PhoneChangeRequest => $this->open($this->userId, $lock, $audit, $notices, $settings), 2);
         } catch (UniqueConstraintViolationException $busy) {
             if (! str_contains($busy->getMessage(), 'phone_change_requests_support_new_phone_unique')) {
                 throw $busy;
@@ -93,7 +95,7 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
     }
 
     /** The open request of this evidence, made now or by an earlier run of this job; null when this submit opens none. */
-    private function open(string $userId, SecondStepLock $lock, AuditLogger $audit, PhoneMoveNotices $notices): ?PhoneChangeRequest
+    private function open(string $userId, SecondStepLock $lock, AuditLogger $audit, PhoneMoveNotices $notices, SettingsService $settings): ?PhoneChangeRequest
     {
         $lock->lockUser($userId);
         $user = User::query()->findOrFail($userId);
@@ -129,6 +131,8 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
             'status' => 'pending',
             'name_matched' => $this->nameMatched,
             'birth_date_matched' => $this->birthDateMatched,
+            // As the setting is now: one admin who shortens it later opens no door for a request that waits (RW8D2, L-6).
+            'wait_hours' => $settings->int(MoveWait::SETTING),
         ])->save();
         $evidence->forceFill(['request_id' => $request->id])->save();
         $audit->audit('phone_move.requested', $request, after: ['status' => 'pending']);

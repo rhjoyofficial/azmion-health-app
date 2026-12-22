@@ -32,6 +32,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $owner_warned_at the first warning the sender took to the old number; the wait counts from it
  * @property bool|null $face_matched the checker saw the face on a video call to the new number
  * @property string|null $old_number_answer what the old number said: knows, does_not_know or no_answer
+ * @property int|null $wait_hours hours between the warning to the owner and the first approval, fixed when it was opened
  * @property int $tries how often this number asked for this account while the request was open
  * @property int $other_claims how often ANOTHER number asked for this account meanwhile
  * @property int $other_accounts how often this number asked for ANOTHER account meanwhile
@@ -64,6 +65,7 @@ final class PhoneChangeRequest extends Model
             'name_matched' => 'boolean',
             'birth_date_matched' => 'boolean',
             'face_matched' => 'boolean',
+            'wait_hours' => 'integer',
             'tries' => 'integer',
             'other_claims' => 'integer',
             'other_accounts' => 'integer',

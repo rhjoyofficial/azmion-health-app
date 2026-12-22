@@ -911,7 +911,7 @@ export type PhoneMovePageProps = {
         createdAt: IsoTime;
         /** When the warning was sent to the old number; null when none could be sent: say so, nobody can approve until then. */
         ownerWarnedAt: IsoTime | null;
-        /** The earliest time of an approval, accounts.phone_move_wait_hours after ownerWarnedAt; null once closed and while the owner was not warned. */
+        /** The earliest time of an approval, ownerWarnedAt and the wait the request was opened with; null once closed and while the owner was not warned. */
         approvableAt: IsoTime | null;
         /** A request nobody decided closes itself at this time, 14 days after it was made; null once closed. */
         closesAt: IsoTime | null;

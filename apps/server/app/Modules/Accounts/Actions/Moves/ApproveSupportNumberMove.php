@@ -42,7 +42,7 @@ use Illuminate\Support\Facades\DB;
  *     the key, since the check sends the request BACK to pending (their check no longer counts): that is committed, then
  *     answered 409 `phone_move_check_again`;
  *  3. the request: still `verified` (an objection of the owner closed it), moved by a conditional UPDATE;
- *  4. the wait (CR-33): `accounts.phone_move_wait_hours` since the owner was warned on the old number, by the server clock,
+ *  4. the wait (CR-33): the `wait_hours` the request was opened with (L-6) since the owner was warned on the old number, by the server clock,
  *     else 409 `phone_move_too_early` with the time from which it is possible; a move whose owner was never warned is 409
  *     `phone_move_not_warned` (review RW8D2, M-2);
  *  5. the account: still on the number the request was made for, and not closed or erased;
@@ -64,7 +64,6 @@ final class ApproveSupportNumberMove
 
     public function __construct(
         private readonly MoveDecision $decision,
-        private readonly MoveWait $wait,
         private readonly MoveHistory $history,
         private readonly StepUpGate $stepUp,
         private readonly PhoneSwitch $phones,
@@ -122,7 +121,7 @@ final class ApproveSupportNumberMove
             return true;
         }
 
-        $from = $this->wait->until($request) ?? throw new AccountsProblem('phone_move_not_warned', 409);
+        $from = MoveWait::until($request) ?? throw new AccountsProblem('phone_move_not_warned', 409);
         if ($this->clock->now()->lessThan($from)) {
             throw new AccountsProblem('phone_move_too_early', 409, values: ['time' => DateFormat::dateTime($from), 'approvable_at' => DhakaTime::toDhaka($from)->toIso8601String()]);
         }

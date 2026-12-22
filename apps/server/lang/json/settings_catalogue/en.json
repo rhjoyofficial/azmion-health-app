@@ -500,7 +500,7 @@
     "settings_catalogue.accounts.patient_lookup_daily_alert.label": "Daily look-up alert",
     "settings_catalogue.accounts.patient_lookup_daily_alert.description": "Patient look-ups by one staff user in a day above which every admin is told.",
     "settings_catalogue.accounts.phone_move_wait_hours.label": "Wait before a lost-number move",
-    "settings_catalogue.accounts.phone_move_wait_hours.description": "Hours between a lost-number request and the first moment support may approve it. The owner can stop the move in that time. 0 means no wait.",
+    "settings_catalogue.accounts.phone_move_wait_hours.description": "Hours between a lost-number request and the first moment support may approve it. The owner can stop the move in that time. 0 means no wait. A change counts for new requests only.",
     "settings_catalogue.accounts.dependant_restore_days.label": "Days to restore a removed dependant",
     "settings_catalogue.accounts.dependant_restore_days.description": "Days after removal during which the family can bring a dependant back or download the record.",
     "settings_catalogue.caregiver.link_end_presets_days.label": "Caregiver link end dates",

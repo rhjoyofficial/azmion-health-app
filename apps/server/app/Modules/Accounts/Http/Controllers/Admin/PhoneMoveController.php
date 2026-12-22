@@ -83,7 +83,7 @@ final class PhoneMoveController
         ])]);
     }
 
-    public function show(Request $request, string $move, FileStore $files, MoveWait $wait, Clock $clock): Response
+    public function show(Request $request, string $move, FileStore $files, Clock $clock): Response
     {
         $viewer = self::viewer($request);
         $found = self::find($move);
@@ -94,7 +94,7 @@ final class PhoneMoveController
         $isChecker = $found->checked_by === $viewer->id;
         $needsAdmin = $open && $this->history->needsAdmin($found);
         $base = self::BASE.'/'.$found->id;
-        $approvableAt = $open ? $wait->until($found) : null;
+        $approvableAt = $open ? MoveWait::until($found) : null;
         $waited = $alive && $approvableAt !== null && ! $clock->now()->lessThan($approvableAt);
 
         return Inertia::render('admin/accounts/phone-move', [
