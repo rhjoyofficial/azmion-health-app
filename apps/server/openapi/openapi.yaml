@@ -195,7 +195,7 @@ paths:
                     application/json:
                         schema:
                             type: object
-                            required: [ticket, ticks, versions]
+                            required: [ticket, ticks, versions, shownLocale]
                             properties:
                                 ticket: { type: string }
                                 ticks:
@@ -205,6 +205,12 @@ paths:
                                 versions:
                                     {
                                         $ref: '#/components/schemas/ConsentVersions',
+                                    }
+                                shownLocale:
+                                    {
+                                        type: string,
+                                        enum: [bn, en],
+                                        description: The language the consent texts were shown in.,
                                     }
             responses:
                 '200': { $ref: '#/components/responses/SignInStep' }
@@ -229,6 +235,7 @@ paths:
                                     ticket,
                                     ticks,
                                     versions,
+                                    shownLocale,
                                     name,
                                     birth_date,
                                     sex,
@@ -246,6 +253,12 @@ paths:
                                 versions:
                                     {
                                         $ref: '#/components/schemas/ConsentVersions',
+                                    }
+                                shownLocale:
+                                    {
+                                        type: string,
+                                        enum: [bn, en],
+                                        description: The language the consent texts were shown in.,
                                     }
                                 name: { type: string, maxLength: 100 }
                                 birth_date: { type: string, format: date }
@@ -764,10 +777,11 @@ components:
                 signup_optional: { type: integer }
         ConsentDocument:
             type: object
-            required: [key, version, required, title, body, isDraft]
+            required: [key, version, locale, required, title, body, isDraft]
             properties:
                 key: { type: string }
                 version: { type: integer }
+                locale: { type: string, enum: [bn, en] }
                 required: { type: boolean }
                 title: { type: string }
                 body:
