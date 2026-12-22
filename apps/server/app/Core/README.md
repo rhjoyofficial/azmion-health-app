@@ -191,7 +191,7 @@ Five pieces both work packages build on (plan-WP-10 "Shared base"). Neither rebu
 
 - `Http\IndexingRule::allowed()`: may search engines show this build? True only when `system.sample_mode` is off AND `site.indexing_enabled` is on. The one place that knows the rule: the page head, `/robots.txt`, the sitemap and the header all ask it. A database without the setting definitions answers no, never an error.
 - `Http\Middleware\SiteRobotsHeader`: put it FIRST in a public website group or on a public picture route. While the rule says no, every answer that passes it (200, 302, 404, 429, 500) carries `X-Robots-Tag: noindex, nofollow`. It also sets the request attribute `SiteRobotsHeader::SITE_REQUEST` before the next middleware runs; read it with `SiteRobotsHeader::isSiteRequest($request)` and then never ask who is reading.
-- Setting `site.indexing_enabled` (bool, off, `settings.edit`, step-up class `brand`, never scheduled). The settings editor refuses every key of class `brand` and points at `/admin/brand`: WP-10 has to give this key a place to be switched on.
+- Setting `site.indexing_enabled` (bool, off, `settings.edit`, step-up class `role`): an admin switches it on the normal settings page (AD-33). Not class `brand`: the settings editor refuses that class and `/admin/brand` writes the `brand.*` keys only, so a website setting of class `brand` has no page that can save it (the two store addresses of plan-WP-10 decision 36 need the same answer). Class `role` may be scheduled.
 
 ### 2. `ImageVariants`: small WebP copies (plan-WP-10 decision 31)
 

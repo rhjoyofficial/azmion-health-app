@@ -53,8 +53,9 @@ declare(strict_types=1);
  * Named departure of the shared base of WP-10 and WP-11 (plan-WP-10 decision 12, lead decisions O4 and O5 of 22 Dec;
  * spec_row null, not sensitive): NEW site.indexing_enabled (bool, false). Search engines stay out of the public
  * website until it is on AND system.sample_mode is off (Core\Http\IndexingRule). It changes what the public sees,
- * so it needs step-up, class brand: never scheduled, like the brand rows. The other website settings of
- * plan-WP-10 decision 36 join it in WP-10.
+ * so it needs step-up, class role (lead decision of 22 Dec, in place of O5's class brand): the settings editor refuses
+ * every key of class brand and /admin/brand writes the brand.* keys only, so no page could have switched it on. The
+ * other website settings of plan-WP-10 decision 36 join it in WP-10.
  */
 
 return [
@@ -1812,7 +1813,7 @@ return [
         'default' => false,
         'min' => null, 'max' => null, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
-        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'brand',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Search engines (Google and others) may show the public website. Off by default. While sample mode is on the website stays closed to search engines whatever this says. Change needs step-up.',
     ],
 ];
