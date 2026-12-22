@@ -75,11 +75,14 @@ function sameValues(a: CorrectionForm, b: CorrectionForm): boolean {
 
 /** The lines of a server refusal: one string per line, or a list of strings. */
 function linesOf(raw: unknown): string[] {
-    if (raw === undefined || raw === null || raw === '') {
-        return [];
-    }
+    const lines: unknown[] = Array.isArray(raw)
+        ? raw
+        : typeof raw === 'string'
+          ? raw.split('\n')
+          : [];
 
-    return (Array.isArray(raw) ? raw.map(String) : String(raw).split('\n'))
+    return lines
+        .filter((line) => typeof line === 'string')
         .map((line) => line.trim())
         .filter((line) => line !== '');
 }

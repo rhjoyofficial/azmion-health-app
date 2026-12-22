@@ -97,7 +97,7 @@ export default function ConsentTextEdit({
     const { t } = useI18n();
     const { props } = usePage();
     const { run, dialog } = useAdminRun();
-    const textKey = String((props as { key?: unknown }).key ?? '');
+    const textKey = typeof props.key === 'string' ? props.key : '';
     const forms = {
         en: useVersionedForm(wordsOf(texts.en), sameWords),
         bn: useVersionedForm(wordsOf(texts.bn), sameWords),
