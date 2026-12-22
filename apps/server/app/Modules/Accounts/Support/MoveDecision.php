@@ -72,14 +72,16 @@ final class MoveDecision
     }
 
     /**
-     * Nobody moves an account onto their own number, by a check or by an approval (lead decision O3). Read from the table:
-     * the staff member's own number may have changed since they signed in.
+     * Nobody decides about their own number, by a check, an approval or a refusal: neither the new one (lead decision O3) nor
+     * the old one, which makes it their own patient account (review RW8D2, L-5). Read from the table: the staff member's own
+     * number may have changed since they signed in.
      *
      * @throws AccountsProblem 403 phone_move_own_number
      */
     public function refuseOwnNumber(User $staff, PhoneChangeRequest $request): void
     {
-        if (User::query()->whereKey($staff->id)->where('phone_hash', Bytea::literal((string) $request->getAttribute('new_phone_hash')))->exists()) {
+        $numbers = array_map(fn (string $column): string => Bytea::literal((string) $request->getAttribute($column)), ['new_phone_hash', 'old_phone_hash']);
+        if (User::query()->whereKey($staff->id)->whereIn('phone_hash', $numbers)->exists()) {
             throw new AccountsProblem('phone_move_own_number', 403);
         }
     }

@@ -32,6 +32,7 @@ final class RefuseSupportNumberMove
     {
         DB::transaction(function () use ($staff, $requestId, $reason): void {
             $request = $this->decision->take($staff, $requestId, ['pending', 'verified'], pastItsTime: true);
+            $this->decision->refuseOwnNumber($staff, $request);
             $before = $request->status;
             $new = $request->new_phone_enc;
             $request->forceFill(['status' => 'rejected', 'refused_at' => $this->clock->now(), 'new_phone_enc' => null])->save();

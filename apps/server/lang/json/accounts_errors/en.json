@@ -39,7 +39,7 @@
     "accounts_errors.phone_move_expired": "This request is older than 14 days and closes by itself. Refuse it, or ask the person to send a new one.",
     "accounts_errors.phone_move_needs_admin": "Somebody disputes this account, so only an admin can approve this move.",
     "accounts_errors.phone_move_not_warned": "The old number has not had the warning yet, so this move cannot be approved. Send the warning; the waiting time starts then.",
-    "accounts_errors.phone_move_own_number": "This request moves an account to your own number. Another person must check it.",
+    "accounts_errors.phone_move_own_number": "This request is about your own number. Another person must decide.",
     "accounts_errors.phone_move_owner_does_not_know": "The person on the old number does not know of this move, so the check is not saved. Refuse the request, or call again if you reached the wrong person.",
     "accounts_errors.phone_move_same_person": "You checked this request yourself. Another staff member must approve it.",
     "accounts_errors.phone_move_text_not_sent": "No text message can be sent right now, so nothing was changed. Please try again later.",
