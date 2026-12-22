@@ -221,6 +221,12 @@ final class FamilyLists
         ];
     }
 
+    /** @return list<array<string, mixed>> SentInvitationRow, the waiting invitations of a group the viewer holds */
+    public function waitingInvitations(string $groupId): array
+    {
+        return array_values($this->pending([$groupId])->flatten(1)->map(fn (AccountInvitation $row): array => self::sentInvitation($row))->all());
+    }
+
     /** @return array<string, mixed> SentInvitationRow */
     public static function sentInvitation(AccountInvitation $row): array
     {

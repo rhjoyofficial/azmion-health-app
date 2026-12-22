@@ -64,12 +64,26 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.family_member_left' => ['একজন পরিবার ছেড়েছেন', '{{name}} আপনার পরিবার ছেড়ে গেছেন।', 'Someone left the family', '{{name}} left your family.'],
         'accounts.family_member_removed' => ['আপনি আর এই পরিবারে নেই', 'পরিবারের প্রধান আপনাকে "{{family}}" থেকে সরিয়েছেন। আপনার নিজের তথ্য আগের মতোই আছে।', 'You are no longer in this family', 'The holder removed you from "{{family}}". Your own record stays as it was.'],
         'accounts.holder_transferred' => ['এখন আপনি পরিবারের প্রধান', 'আপনি এখন "{{family}}" পরিবারের প্রধান। আপনি বড়দের আমন্ত্রণ জানাতে ও সরাতে পারবেন।', 'You are now the family holder', 'You are now the holder of "{{family}}". You can invite and remove adults.'],
+        'accounts.invitation_received' => ['আপনার একটি আমন্ত্রণ আছে', 'আমন্ত্রণটি দেখতে আপনার অ্যাকাউন্টের আমন্ত্রণ পাতা খুলুন।', 'You have an invitation', 'Open the invitations page of your account to see it.'],
         'accounts.invitation_accepted' => ['আমন্ত্রণ গ্রহণ করা হয়েছে', '{{name}} আপনার পরিবারে যোগ দিয়েছেন। ভুল মানুষ হলে পরিবারের পাতা থেকে এখনই সরিয়ে দিন।', 'Invitation accepted', '{{name}} joined your family. If this is the wrong person, remove them now from the family page.'],
         'accounts.invitation_declined' => ['আমন্ত্রণ ফিরিয়ে দেওয়া হয়েছে', 'শেষ তিন সংখ্যা {{last3}} নম্বরে পাঠানো আমন্ত্রণটি ফিরিয়ে দেওয়া হয়েছে।', 'Invitation declined', 'The invitation to the number ending in {{last3}} was declined.'],
         'accounts.invitation_void' => ['আমন্ত্রণ বাতিল হয়েছে', 'শেষ তিন সংখ্যা {{last3}} নম্বরের আমন্ত্রণে অনেকবার ভুল কোড দেওয়া হয়েছে, তাই সেটি বাতিল। নতুন আমন্ত্রণ পাঠান।', 'Invitation stopped', 'Too many wrong codes were typed for the invitation to the number ending in {{last3}}, so it was stopped. Send a new one.'],
         'accounts.caregiver_link_active' => ['দেখাশোনাকারী যুক্ত হয়েছেন', '{{caregiver}} এখন {{name}}-এর দেখাশোনাকারী। ভুল মানুষ হলে দেখাশোনাকারীর পাতা থেকে এখনই সরিয়ে দিন।', 'Caregiver linked', '{{caregiver}} is now a caregiver for {{name}}. If this is the wrong person, remove them now from the caregivers page.'],
         'accounts.caregiver_link_changed' => ['দেখাশোনার অনুমতি বদলেছে', '{{name}}-এর জন্য আপনি কী কী করতে পারবেন তা বদলানো হয়েছে।', 'Caregiver access changed', 'What you may do for {{name}} was changed.'],
         'accounts.caregiver_link_ended' => ['দেখাশোনা শেষ হয়েছে', '{{name}}-এর জন্য {{caregiver}}-এর দেখাশোনার অনুমতি শেষ হয়েছে।', 'Caregiver link ended', '{{caregiver}} is no longer a caregiver for {{name}}.'],
+    ];
+
+    /**
+     * The text message of an invitation (plan-WP-08 decision 14), key => [bn body, en body]: it names nobody and holds no
+     * code, so a wrong number learns nothing.
+     *
+     * @var array<string, array{0: string, 1: string}>
+     */
+    public const array ACCOUNTS_SMS = [
+        'accounts.invitation_received' => [
+            '{{brand}}: আপনার একটি আমন্ত্রণ আছে। দেখতে এই নম্বর দিয়ে সাইন ইন করুন।',
+            'You have an invitation on {{brand}}. Sign in with this number to see it.',
+        ],
     ];
 
     /**
@@ -162,7 +176,7 @@ final class NotificationTemplateSeeder extends Seeder
                 }
             }
         }
-        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS] as $key => [$bnBody, $enBody]) {
+        foreach ([...self::SECURITY_SMS, ...self::STAFF_SMS, ...self::ACCOUNTS_SMS] as $key => [$bnBody, $enBody]) {
             foreach (['bn' => $bnBody, 'en' => $enBody] as $locale => $body) {
                 $security[] = ['key' => $key, 'channel' => 'sms', 'locale' => $locale, 'title' => null, 'body' => $body];
             }

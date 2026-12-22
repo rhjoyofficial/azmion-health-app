@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
 use App\Modules\Accounts\Http\Controllers\Api\FamiliesController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
+use App\Modules\Accounts\Http\Controllers\Api\InvitationsController;
 use App\Modules\Accounts\Http\Controllers\Api\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Api\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Api\ProfilesController;
@@ -48,6 +49,12 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         Route::middleware(['can:'.AccountPermissions::FAMILY, 'throttle:api'])->group(function (): void {
             Route::get('families/mine', [FamiliesController::class, 'mine'])->name('families.mine');
             Route::post('families', [FamiliesController::class, 'store'])->name('families.store');
+        });
+        Route::post('families/{group}/invitations', [InvitationsController::class, 'store'])->whereUuid('group')
+            ->middleware(['can:'.AccountPermissions::FAMILY, 'step_up', 'throttle:invites'])->name('families.invitations.store');
+        Route::middleware([$profile, 'throttle:api'])->whereUuid('invitation')->group(function (): void {
+            Route::post('family-invitations/{invitation}/accept', [InvitationsController::class, 'accept'])->name('family-invitations.accept');
+            Route::post('family-invitations/{invitation}/decline', [InvitationsController::class, 'decline'])->name('family-invitations.decline');
         });
     });
 

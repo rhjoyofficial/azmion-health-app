@@ -7,6 +7,7 @@ use App\Modules\Accounts\Http\Controllers\Web\DependantController;
 use App\Modules\Accounts\Http\Controllers\Web\FamilyController;
 use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
 use App\Modules\Accounts\Http\Controllers\Web\HealthRowsController;
+use App\Modules\Accounts\Http\Controllers\Web\InvitationController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
@@ -76,6 +77,18 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::middleware(['can:'.AccountPermissions::FAMILY, 'throttle:api'])->group(function (): void {
             Route::get('family', [FamilyController::class, 'index'])->name('family');
             Route::post('family', [FamilyController::class, 'store'])->name('family.store');
+        });
+        // Inviting asks a step-up and counts on `invites`; the SMS of each invitee phone is counted inside the Action (decision 14).
+        Route::middleware(['can:'.AccountPermissions::FAMILY])->whereUuid(['group', 'invitation'])->group(function (): void {
+            Route::get('family/invite', [InvitationController::class, 'create'])->middleware('throttle:api')->name('family.invite');
+            Route::post('family/invitations', [InvitationController::class, 'store'])->middleware(['step_up', 'throttle:invites'])->name('family.invitations.first');
+            Route::post('family/{group}/invitations', [InvitationController::class, 'store'])->middleware(['step_up', 'throttle:invites'])->name('family.invitations.store');
+            Route::delete('family/{group}/invitations/{invitation}', [InvitationController::class, 'destroy'])->middleware('throttle:api')->name('family.invitations.destroy');
+        });
+        Route::middleware([$profile, 'throttle:api'])->whereUuid('invitation')->group(function (): void {
+            Route::get('invitations', [InvitationController::class, 'index'])->name('invitations');
+            Route::post('invitations/{invitation}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
+            Route::post('invitations/{invitation}/decline', [InvitationController::class, 'decline'])->name('invitations.decline');
         });
         Route::middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api'])->whereUuid(['group', 'dependant'])->group(function (): void {
             Route::get('family/dependants/new', [DependantController::class, 'create'])->name('family.dependants.first');

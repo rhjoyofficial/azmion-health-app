@@ -1,5 +1,6 @@
 {
     "accounts_errors.already_holds_family": "আপনার নিজের একটি পরিবার আগে থেকেই আছে। সেই পরিবারেই সদস্য যোগ করুন।",
+    "accounts_errors.already_invited": "এই নম্বরে একটি আমন্ত্রণ আগে থেকেই অপেক্ষায় আছে। নতুন পাঠাতে আগেরটি বাতিল করুন।",
     "accounts_errors.already_linked": "এই নম্বরটি আগে থেকেই এই মানুষটির দেখাশোনাকারীর।",
     "accounts_errors.already_manages": "এই নম্বরটি আগে থেকেই পরিবারে এই মানুষটির দেখাশোনা করে।",
     "accounts_errors.already_member": "এই নম্বরটি আগে থেকেই এই পরিবারের একজন প্রাপ্তবয়স্ক সদস্যের।",
@@ -18,6 +19,9 @@
     "accounts_errors.evidence_refused_reason.type": "জেপিইজি বা পিএনজি ছবি পাঠান। পিডিএফ চলবে না।",
     "accounts_errors.family_full": "এই পরিবারে আর জায়গা নেই। নতুন কাউকে যোগ করার আগে কাউকে সরান।",
     "accounts_errors.field_not_allowed": "এই মানুষটির জন্য এর একটি তথ্য আপনি বদলাতে পারেন না। কিছুই সংরক্ষণ হয়নি।",
+    "accounts_errors.invitation_ended": "এই আমন্ত্রণ আর খোলা নেই। নতুন আমন্ত্রণ পাঠাতে বলুন।",
+    "accounts_errors.invitation_void": "অনেকবার ভুল কোড দেওয়া হয়েছে, তাই আমন্ত্রণটি বাতিল। নতুন আমন্ত্রণ পাঠাতে বলুন।",
+    "accounts_errors.invite_code_wrong": "কোডটি মেলেনি। আর {left} বার চেষ্টা করা যাবে।",
     "accounts_errors.invite_self": "এটি আপনার নিজের নম্বর। অন্য মানুষটির নম্বর দিন।",
     "accounts_errors.last_adult_with_dependants": "আপনি এই পরিবারের শেষ প্রাপ্তবয়স্ক এবং পরিবারে এখনও নির্ভরশীল আছেন। আগে তাঁদের অন্য একজন প্রাপ্তবয়স্কের হাতে দিন।",
     "accounts_errors.name_letters": "নামে শুধু অক্ষর, ফাঁকা জায়গা, ডট, হাইফেন আর ' লিখুন।",

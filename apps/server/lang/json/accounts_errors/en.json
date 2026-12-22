@@ -1,5 +1,6 @@
 {
     "accounts_errors.already_holds_family": "You already have a family of your own. Add people to that family.",
+    "accounts_errors.already_invited": "An invitation to this number is already waiting. Cancel it to send a new one.",
     "accounts_errors.already_linked": "This number is already a caregiver for this person.",
     "accounts_errors.already_manages": "This number already manages this person in their family.",
     "accounts_errors.already_member": "This number is already an adult in this family.",
@@ -18,6 +19,9 @@
     "accounts_errors.evidence_refused_reason.type": "Send a JPEG or PNG photo. A PDF cannot be used.",
     "accounts_errors.family_full": "This family is full. Remove someone before you add a new member.",
     "accounts_errors.field_not_allowed": "You cannot change one of these fields for this person. Nothing was saved.",
+    "accounts_errors.invitation_ended": "This invitation is no longer open. Ask for a new one.",
+    "accounts_errors.invitation_void": "Too many wrong codes, so this invitation was stopped. Ask for a new one.",
+    "accounts_errors.invite_code_wrong": "This code is not right. You have {left} tries left.",
     "accounts_errors.invite_self": "This is your own number. Enter the other person's number.",
     "accounts_errors.last_adult_with_dependants": "You are the last adult in this family and it still has dependants. Hand them to another adult first.",
     "accounts_errors.name_letters": "Use letters, spaces, dots, hyphens and ' in a name.",
