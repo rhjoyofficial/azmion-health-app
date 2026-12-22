@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
+use App\Core\Notify\Sms\SmsBinding;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Moves\ObjectToNumberMove;
@@ -204,8 +205,8 @@ function d2RaceChecked(User $user, User $checker, string $new): PhoneChangeReque
     d2RaceCommitted(fn () => d2RaceJob($user, $new)());
     $id = (string) d2RaceValue(test()->pdo, 'SELECT id FROM phone_change_requests WHERE user_id = ?', [$user->id]);
     d2RaceCommitted(fn () => MoveFixtures::check($checker, $id, 'Video call at noon', 'Checked'));
-    // CR-33: old enough to be approved.
-    d2RaceCommitted(fn () => DB::update("UPDATE phone_change_requests SET created_at = created_at - interval '72 hours' WHERE id = ?", [$id]));
+    // CR-33: warned long enough ago to be approved.
+    d2RaceCommitted(fn () => MoveFixtures::age($id, 72));
 
     return d2RaceCommitted(fn (): PhoneChangeRequest => PhoneChangeRequest::query()->findOrFail($id));
 }
@@ -228,6 +229,8 @@ beforeEach(function (): void {
     $this->marker = (string) Str::uuid7();
     TestClock::install(CarbonImmutable::now('UTC')->addSecond()->startOfSecond()->format('Y-m-d H:i:s'));
     config(['app.url' => 'https://dorodi.test']);
+    // The warning to the owner must be sent, or no move is approved (review RW8D2, M-2).
+    SmsBinding::register(app());
     $this->pdo = d2RacePdo();
     $this->turn = RaceTurn::path();
     $pdo = $this->pdo;

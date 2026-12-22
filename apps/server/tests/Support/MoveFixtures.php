@@ -106,9 +106,17 @@ final class MoveFixtures
         self::submit('api', self::ticket($new), self::form($user, $form))->assertStatus(202);
 
         $request = PhoneChangeRequest::query()->where('user_id', $user->id)->where('method', 'support_check')->orderByDesc('created_at')->orderByDesc('id')->firstOrFail();
-        DB::update('UPDATE phone_change_requests SET created_at = created_at - make_interval(hours => ?) WHERE id = ?', [$hoursAgo, $request->id]);
+        self::age($request->id, $hoursAgo);
 
         return $request->refresh();
+    }
+
+    /** Makes everything that began with the request $hours older: the row, the warning to the owner and their link. */
+    public static function age(string $requestId, int $hours): void
+    {
+        DB::update('UPDATE phone_change_requests SET created_at = created_at - make_interval(hours => ?), owner_warned_at = owner_warned_at - make_interval(hours => ?) WHERE id = ?', [$hours, $hours, $requestId]);
+        DB::update("UPDATE auth_tickets SET created_at = created_at - make_interval(hours => ?), expires_at = expires_at - make_interval(hours => ?)
+            WHERE kind = 'move_objection' AND user_id = (SELECT user_id FROM phone_change_requests WHERE id = ?)", [$hours, $hours, $requestId]);
     }
 
     /** $checker checks the request by the real Action: the face matched, and the old number said $answer. */

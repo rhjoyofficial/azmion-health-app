@@ -130,7 +130,7 @@ it('shows one request with its photo and the buttons of its state, never a full 
         ->and($page['move']['status'])->toBe('pending')
         ->and($page['move']['evidence'])->toHaveCount(1)
         ->and($page['viewerIsChecker'])->toBeFalse()
-        ->and($page['actions'])->toBe(['numbers' => $base.'/numbers', 'check' => $base.'/check', 'approve' => null, 'refuse' => $base.'/refuse', 'back' => config('app.url').'/admin/phone-moves'])
+        ->and($page['actions'])->toBe(['numbers' => $base.'/numbers', 'warn' => null, 'check' => $base.'/check', 'approve' => null, 'refuse' => $base.'/refuse', 'back' => config('app.url').'/admin/phone-moves'])
         ->and(json_encode($page))->not->toContain(substr($old, 4))
         ->and(json_encode($page))->not->toContain(substr($new, 4));
 
@@ -157,7 +157,7 @@ it('shows one request with its photo and the buttons of its state, never a full 
 it('opens for OPS and ADM only, and finds only support requests', function (): void {
     [, $request] = moveOpen();
     $codes = PhoneChangeRequest::factory()->create(['status' => 'pending']);
-    $paths = ['get' => ['', "/{$request->id}"], 'post' => ["/{$request->id}/check", "/{$request->id}/approve", "/{$request->id}/refuse", "/{$request->id}/numbers"]];
+    $paths = ['get' => ['', "/{$request->id}"], 'post' => ["/{$request->id}/check", "/{$request->id}/approve", "/{$request->id}/refuse", "/{$request->id}/numbers", "/{$request->id}/warn"]];
     $data = MoveFixtures::checked(['note' => 'A long enough note', 'reason' => 'A reason']);
 
     foreach ($paths as $method => $urls) {
@@ -181,7 +181,7 @@ it('opens for OPS and ADM only, and finds only support requests', function (): v
     $this->get('/admin/phone-moves')->assertOk();
     foreach ([$codes->id, '01948f2e-0000-7000-8000-000000000001', 'not-a-uuid'] as $id) {
         $this->get("/admin/phone-moves/{$id}")->assertNotFound();
-        foreach (['check', 'approve', 'refuse', 'numbers'] as $step) {
+        foreach (['check', 'approve', 'refuse', 'numbers', 'warn'] as $step) {
             $this->postJson("/admin/phone-moves/{$id}/{$step}", $data)->assertNotFound();
         }
     }

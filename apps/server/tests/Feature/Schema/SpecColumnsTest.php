@@ -38,8 +38,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'phone_change_requests' => [
         'new_phone_enc' => 'WP-08 37', 'approved_by' => 'WP-08 37', 'approved_at' => 'WP-08 37', 'name_matched' => 'WP-08 37',
         'birth_date_matched' => 'WP-08 37', 'objected_at' => 'WP-08 37',
-        // Review RW8D2: the two calls of a check (H-3).
-        'face_matched' => 'WP-08 37', 'old_number_answer' => 'WP-08 37',
+        // Review RW8D2: the two calls of a check (H-3), the time the owner was warned (M-2).
+        'face_matched' => 'WP-08 37', 'old_number_answer' => 'WP-08 37', 'owner_warned_at' => 'WP-08 37',
     ],
     // plan-WP-07: TOTP enrolment and replay protection (decision 13), the admin-opened enrolment window (R7).
     'user_two_factor' => [
