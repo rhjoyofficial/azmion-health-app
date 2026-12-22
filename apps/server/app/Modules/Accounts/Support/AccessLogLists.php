@@ -4,11 +4,9 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
-use App\Core\Audit\AccessBasis;
-use App\Core\Audit\Models\AccessLog;
+use App\Core\Audit\AccessLogReader;
 use App\Core\Http\ListQuery;
 use App\Core\Http\Paginated;
-use App\Core\Ui\Contracts\AuditActorLabels;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,7 +22,7 @@ final class AccessLogLists
     /** The people of the filter; no family is as large as this. */
     private const int PEOPLE = 50;
 
-    public function __construct(private readonly PeopleLists $people, private readonly AuditActorLabels $labels) {}
+    public function __construct(private readonly PeopleLists $people, private readonly AccessLogReader $reader) {}
 
     /**
      * The own person and every dependant the viewer manages, or one of them by `filter[person]`; anybody else is a 404.
@@ -35,21 +33,24 @@ final class AccessLogLists
     {
         $people = $this->people->managed($viewer, self::PEOPLE);
         $names = array_column($people, null, 'personId');
-        $page = $list->filters(['person' => function (Builder $entries, string $personId) use ($names): void {
+        $users = array_fill_keys(array_keys($names), null);
+        foreach (Person::query()->whereIn('id', array_keys($names))->whereNotNull('user_id')->pluck('user_id', 'id') as $personId => $userId) {
+            $users[(string) $personId] = (string) $userId;
+        }
+        $page = $this->reader->forPeople($users, $list->filters(['person' => function (Builder $entries, string $personId) use ($names): void {
             if (! isset($names[strtolower($personId)])) {
                 throw new NotFoundHttpException;
             }
             $entries->where('person_id', strtolower($personId));
-        }])->defaultSort('-occurred_at')->cursor(self::byOthers(array_keys($names)));
-        $labels = $this->labelsOf($page->data);
+        }]));
 
-        return ['people' => $people, 'entries' => $page->through(fn (AccessLog $entry): array => [
-            'id' => $entry->id,
-            'occurredAt' => PeopleLists::iso($entry->occurred_at),
-            'person' => $names[$entry->person_id],
-            'viewerLabel' => $labels[$entry->user_id.'|'.$entry->role],
-            'viewerRole' => $entry->role,
-            'basis' => $entry->basis->value,
+        return ['people' => $people, 'entries' => $page->through(fn (array $entry): array => [
+            'id' => $entry['id'],
+            'occurredAt' => PeopleLists::iso($entry['occurred_at']),
+            'person' => $names[$entry['person_id']],
+            'viewerLabel' => $entry['viewer_label'],
+            'viewerRole' => $entry['viewer_role'],
+            'basis' => $entry['basis'],
             // When an emergency opening was reviewed: WP-19 fills it.
             'reviewedAt' => null,
         ])];
@@ -58,46 +59,15 @@ final class AccessLogLists
     /** @return Paginated<array{id: string, occurred_at: string, person_id: string, viewer_label: string, viewer_role: string, basis: string, reviewed_at: null}> the log of one person, with the API's names */
     public function forApi(Person $person, ListQuery $list): Paginated
     {
-        $page = $list->defaultSort('-occurred_at')->cursor(self::byOthers([$person->id]));
-        $labels = $this->labelsOf($page->data);
-
-        return $page->through(fn (AccessLog $entry): array => [
-            'id' => $entry->id,
-            'occurred_at' => PeopleLists::iso($entry->occurred_at),
-            'person_id' => $entry->person_id,
-            'viewer_label' => $labels[$entry->user_id.'|'.$entry->role],
-            'viewer_role' => $entry->role,
-            'basis' => $entry->basis->value,
-            'reviewed_at' => null,
-        ]);
-    }
-
-    /**
-     * @param  list<string>  $personIds
-     * @return Builder<AccessLog>
-     */
-    private static function byOthers(array $personIds): Builder
-    {
-        return AccessLog::query()->whereIn('access_logs.person_id', $personIds)->where('access_logs.basis', '<>', AccessBasis::Own->value)
-            ->whereNotExists(fn ($own) => $own->selectRaw('1')->from('persons')
-                ->whereColumn('persons.id', 'access_logs.person_id')->whereColumn('persons.user_id', 'access_logs.user_id'));
-    }
-
-    /**
-     * One question for the whole page (no N+1).
-     *
-     * @param  list<AccessLog>  $entries
-     * @return array<string, string> "user id|role" => display label
-     */
-    private function labelsOf(array $entries): array
-    {
-        $actors = [];
-        foreach ($entries as $entry) {
-            $actors[$entry->user_id.'|'.$entry->role] = ['user_id' => $entry->user_id, 'role' => $entry->role];
-        }
-        $labels = $actors === [] ? [] : $this->labels->labels(array_values($actors));
-
-        // The contract gives a label for every actor; the role alone is the last word if one is ever missing.
-        return array_combine(array_keys($actors), array_map(fn (?string $label, array $actor): string => $label ?? $actor['role'], $labels, array_values($actors)));
+        return $this->reader->forPeople([$person->id => $person->user_id === null ? null : (string) $person->user_id], $list)
+            ->through(fn (array $entry): array => [
+                'id' => $entry['id'],
+                'occurred_at' => PeopleLists::iso($entry['occurred_at']),
+                'person_id' => $entry['person_id'],
+                'viewer_label' => $entry['viewer_label'],
+                'viewer_role' => $entry['viewer_role'],
+                'basis' => $entry['basis'],
+                'reviewed_at' => null,
+            ]);
     }
 }
