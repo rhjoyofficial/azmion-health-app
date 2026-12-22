@@ -501,3 +501,17 @@ it('a medical lead who works on a request while operations take it over: the ste
     expect($results)->toBe(['ok', 'not_theirs'])
         ->and(rightsRaceValue($this->a, 'SELECT status FROM data_rights_requests WHERE id = ?', [$request->id]))->toBe('received');
 })->with(RIGHTS_RACE_LEVELS);
+
+/* Why the family groups are locked before the person: a new ask has no row yet that the leaving could wait for. */
+it('an ask that goes first against the leaving of the one who asks: the leaving finds it and closes it', function (string $isolation): void {
+    ['karim' => $karim, 'group' => $group, 'child' => $child] = rightsRaceFamily();
+
+    $results = rightsRaceInTurn($isolation, function () use ($karim, $child): string {
+        app(MakeDataRequest::class)->handle($karim, $child->id, 'correction', 'The name is wrong');
+
+        return 'ok';
+    }, fn () => app(LeaveFamily::class)->handle($karim, $group->id));
+
+    expect($results)->toBe(['ok', 'ok'])
+        ->and(rightsRaceValue($this->a, 'SELECT string_agg(status, \',\') FROM data_rights_requests WHERE person_id = ?', [$child->id]))->toBe('cancelled');
+})->with(RIGHTS_RACE_LEVELS);

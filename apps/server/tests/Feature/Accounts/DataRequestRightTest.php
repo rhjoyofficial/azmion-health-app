@@ -441,3 +441,21 @@ it('gives the former managers no export while their PIN reset cools off', functi
     PeopleFixtures::api('get', "/api/v1/me/data-requests/{$request->id}/download", [], PeopleFixtures::app($father, stepUp: true))
         ->assertStatus(409)->assertJsonPath('code', 'cooloff_active');
 });
+
+/* The contract of AD-23: the button is there only while the export can be made again. */
+it('offers to make a failed export again only while it can be made', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $request = drgAsk($user, $person, 'export');
+    (new ExportDataJob((string) $request->export_job_id))->failed(new RuntimeException('no store'));
+    $button = function (string $status) use ($user, $request): ?string {
+        $user->forceFill(['status' => $status])->save();
+        RightsFixtures::panel($this->ops);
+
+        return PeopleFixtures::page("/admin/data-requests/{$request->id}")[1]['actions']['retryExport'];
+    };
+
+    expect($button('active'))->not->toBeNull()
+        ->and($button('locked'))->toBeNull()
+        ->and($button('active'))->not->toBeNull()
+        ->and($button('closed'))->toBeNull();
+});
