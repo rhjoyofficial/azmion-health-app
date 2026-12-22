@@ -96,8 +96,9 @@ const CATALOGUE_DEFAULT_CHANGES = [
     // plan-WP-09 decision 28: a new limiter, so its default is this plan's (about a hundred first-time page views a
     // minute from one carrier address).
     'rate_limits.media' => [1200, 1],
-    // plan-WP-11 decision 5: a new limiter, three applications a day from one address.
-    'rate_limits.doctor_registration' => [3, 1440],
+    // plan-WP-11 decision 5 and R7 point 6: a new limiter, ten applications a day from one address (one hospital or one
+    // mobile carrier is one address).
+    'rate_limits.doctor_registration' => [10, 1440],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */

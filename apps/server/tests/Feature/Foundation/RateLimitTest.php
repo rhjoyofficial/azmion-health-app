@@ -77,7 +77,7 @@ it('registers all 16 limiters (spec/03 8.3, media and doctor_registration), each
     'webhooks' => ['webhooks', [[300, 60]]],
     'exports' => ['exports', [[5, 86400]]],
     'media (pictures, per IP; plan-WP-09 decision 28)' => ['media', [[1200, 60]]],
-    'doctor_registration (new doctor applications, per IP; plan-WP-11 decision 5)' => ['doctor_registration', [[3, 86400]]],
+    'doctor_registration (new doctor applications, per IP; plan-WP-11 decision 5, R7)' => ['doctor_registration', [[10, 86400]]],
 ]);
 
 it('reads the per-IP count of the sign-in limiters from their own per_ip member, never the per-account one (B-A5)', function (string $name, string $main, array $mainPair): void {
