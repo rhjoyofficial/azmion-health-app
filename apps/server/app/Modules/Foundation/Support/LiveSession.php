@@ -34,6 +34,7 @@ final class LiveSession implements StillSignedIn
 
     private function live(string $userId, string $device): bool
     {
-        return DeviceSession::query()->whereKey($device)->where('user_id', $userId)->whereNull('revoked_at')->sharedLock()->first(['id']) !== null;
+        return DeviceSession::query()->whereKey($device)->where('user_id', $userId)
+            ->whereNull('revoked_at')->whereNull('ended_at')->sharedLock()->first(['id']) !== null;
     }
 }
