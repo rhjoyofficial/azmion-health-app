@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Actions\Support;
 
 use App\Core\Audit\AuditLogger;
 use App\Models\User;
+use App\Modules\Foundation\Actions\ConsumeTicket;
 use App\Modules\Foundation\Support\DeviceSessionRevoker;
 use App\Modules\Foundation\Support\SecondStepLock;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
@@ -16,9 +17,11 @@ use Illuminate\Support\Facades\DB;
  *
  * Who may call: the route carries `accounts.patient_lookup`. Patient accounts only: any other account kind is not found
  * here, so an operations user can never sign out a staff member, a doctor or a partner from this page (WP-07 R16).
- * Under the account's row lock (the lock order of ConfirmPhoneChange: the users row before the device rows) every live
- * device session is revoked with its app tokens, and one audit row `account.signed_out_all` holds the reason and the
- * count. The account stays as it was: this is not a lock.
+ * Under the account's row lock (the lock order of ConfirmPhoneChange: the users row, the tickets, the device rows) every
+ * open ticket of the account is spent, as by a staff lock (LockAccount::lockNow): a forgot-PIN or sign-in ticket won before
+ * the sign-out must not give a new session after it. Then every live device session is revoked with its app tokens and its
+ * trust, and one audit row `account.signed_out_all` holds the reason and the count. The account stays as it was: this is
+ * not a lock.
  */
 final class SignOutPatientDevices
 {
@@ -26,6 +29,7 @@ final class SignOutPatientDevices
 
     public function __construct(
         private readonly SecondStepLock $lock,
+        private readonly ConsumeTicket $tickets,
         private readonly DeviceSessionRevoker $revoker,
         private readonly AuditLogger $audit,
     ) {}
@@ -40,6 +44,7 @@ final class SignOutPatientDevices
         return DB::transaction(function () use ($actor, $patientId, $reason): int {
             $patient = User::query()->where('account_kind', 'patient')->findOrFail($patientId);
             $this->lock->lockUser($patient->id);
+            $this->tickets->voidAll($patient->id);
             $revoked = $this->revoker->revokeAll($patient->id, null, $actor->id);
             $this->audit->audit(self::ACTION, $patient, after: ['devices_signed_out_count' => count($revoked)], reason: $reason);
 
