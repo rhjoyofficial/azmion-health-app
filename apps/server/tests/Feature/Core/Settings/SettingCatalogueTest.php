@@ -53,6 +53,8 @@ const CATALOGUE_DEPARTURES = [
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
 const CATALOGUE_NEW_LIMITERS = [
     'media' => 'plan-WP-09 decision 28 (plan-WP-10 R5): picture requests per IP, so pictures never spend the public bucket',
+    'site' => 'plan-WP-10 decision 10: page views of the public website per IP',
+    'site_search' => 'plan-WP-10 decision 10 (lead amendment of 17 Dec 2026): doctor searches per IP, the spec number of guest search',
 ];
 
 /** Rows spec/08's section would make sensitive that every app must read before sign-in (plan-WP-09 decision 52 c). */
@@ -81,6 +83,10 @@ const CATALOGUE_DEFAULT_CHANGES = [
     // plan-WP-09 decision 28: a new limiter, so its default is this plan's (about a hundred first-time page views a
     // minute from one carrier address).
     'rate_limits.media' => [1200, 1],
+    // plan-WP-10 decision 10: page views (carrier NAT puts many phones behind one address), and searches at the 60 a minute
+    // spec/03 8.3 gives guest doctor search.
+    'rate_limits.site' => [300, 1],
+    'rate_limits.site_search' => [60, 1],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */
@@ -279,7 +285,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 217 definitions with unique keys and every field', function (): void {
+it('holds 219 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -298,8 +304,8 @@ it('holds 217 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(217)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(217)
+    expect($rows)->toHaveCount(219)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(219)
         ->and($problems)->toBe([]);
 });
 
@@ -425,12 +431,13 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(217)
+        ->and(count(catalogueRows()))->toBe(219)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
+        // plan-WP-10 decision 10: rate_limits.site and rate_limits.site_search join, class none (139 to 141).
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 139, 'role' => 30, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 141, 'role' => 30, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -612,7 +619,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 217 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 219 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -661,7 +668,7 @@ it('seeds exactly the 217 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(217)
+    expect($stored)->toHaveCount(219)
         ->and($problems)->toBe([]);
 });
 

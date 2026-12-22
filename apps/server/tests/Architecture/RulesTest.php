@@ -348,3 +348,33 @@ test('every module Policy extends BasePolicy, so an ability it does not define i
     expect(glob($root.'/*/Policies/*.php'))->not->toBe([])
         ->and($wrong)->toBe([]);
 });
+
+/*
+ * plan-WP-10 decision 6: the `locale` cookie has two writers, the server and the website's own script (the language
+ * link). A browser silently drops a script write over an HttpOnly cookie of the same name, so one cookie made with
+ * other flags anywhere would lock a visitor into a language. UiPreferences::localeCookie() is the one place that makes it.
+ */
+test('the locale cookie rule finds every planted way of making it, and only those (plan-WP-10 decision 6)', function (): void {
+    $fixture = dirname(__DIR__).'/Fixtures/Architecture/LocaleCookies.php';
+    $planted = [];
+    foreach (file($fixture) ?: [] as $index => $line) {
+        if (str_contains($line, '// BAD')) {
+            $planted[] = $index + 1;
+        }
+    }
+    $reported = array_map(
+        fn (string $hit): int => (int) (preg_match('/:(\d+) makes/', $hit, $match) === 1 ? $match[1] : 0),
+        SourceScan::cookiesMade([$fixture], ['locale'], ['LOCALE_COOKIE']),
+    );
+
+    expect($planted)->toHaveCount(12)
+        ->and($reported)->toBe($planted);
+});
+
+test('only UiPreferences::localeCookie() makes the locale cookie (plan-WP-10 decision 6)', function (): void {
+    $home = str_replace('\\', '/', dirname(__DIR__, 2)).'/app/Core/Ui/UiPreferences.php';
+    $others = array_values(array_filter(SourceScan::appFiles(), fn (string $path): bool => str_replace('\\', '/', $path) !== $home));
+
+    expect(SourceScan::cookiesMade($others, ['locale'], ['LOCALE_COOKIE']))->toBe([])
+        ->and(SourceScan::cookiesMade([$home], ['locale'], ['LOCALE_COOKIE']))->toHaveCount(1);
+});

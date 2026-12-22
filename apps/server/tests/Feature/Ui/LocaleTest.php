@@ -84,7 +84,13 @@ it('switches the language with POST /locale: validated, cookie for a year, back 
     $response->assertRedirect('/somewhere')->assertPlainCookie('locale', 'en');
 
     $cookie = collect($response->headers->getCookies())->first(fn ($c) => $c->getName() === 'locale');
-    expect($cookie->getExpiresTime())->toBeGreaterThan(time() + 360 * 24 * 3600);
+    expect($cookie->getExpiresTime())->toBeGreaterThan(time() + 360 * 24 * 3600)
+        // plan-WP-10 decision 6: the website's language link writes the same cookie in the browser, so it is not HttpOnly
+        // and has the path and SameSite of that script write.
+        ->and($cookie->isHttpOnly())->toBeFalse()
+        ->and($cookie->getPath())->toBe('/')
+        ->and($cookie->getDomain())->toBeNull()
+        ->and($cookie->getSameSite())->toBe('lax');
 
     $this->from('/')->post('/locale', ['locale' => 'fr'])->assertSessionHasErrors('locale');
     $this->from('/')->post('/locale', [])->assertSessionHasErrors('locale');
