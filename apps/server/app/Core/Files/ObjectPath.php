@@ -107,6 +107,21 @@ final class ObjectPath
         return new self(Bucket::PublicMedia, 'brand/{fileId}');
     }
 
+    /**
+     * doctor-credentials/{doctorId}/{fileId}: a document of a doctor's application or renewal (plan-WP-11 decision 13),
+     * envelope-encrypted like every vault file. It has no owner person: it is not part of anyone's health record.
+     */
+    public static function doctorCredential(string $doctorId): self
+    {
+        return new self(Bucket::Vault, 'doctor-credentials/'.self::id($doctorId).'/{fileId}');
+    }
+
+    /** doctors/{doctorId}/{fileId}: a doctor's photo and its small copy (plan-WP-11 decision 18). */
+    public static function doctorPhoto(string $doctorId): self
+    {
+        return new self(Bucket::PublicMedia, 'doctors/'.self::id($doctorId).'/{fileId}');
+    }
+
     /** The object key for one file. Dates are UTC, like every stored time. */
     public function key(string $fileId, CarbonImmutable $at): string
     {
