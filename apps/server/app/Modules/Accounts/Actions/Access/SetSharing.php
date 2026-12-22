@@ -61,7 +61,9 @@ final class SetSharing
                     $added[] = [$userId, Scope::from($scope)];
                 }
             }
-            if (array_diff(array_keys($wanted), array_column($this->lists->adults($personId), 'userId')) !== []) {
+            // Asked of whoever gets something new: an adult who only keeps what they have may be locked by now.
+            $offered = array_column(array_filter($this->lists->adults($personId), fn (array $adult): bool => $adult['active']), 'userId');
+            if (array_diff(array_column($added, 0), $offered) !== []) {
                 throw new AccountsProblem('scope_not_offered', field: 'grants');
             }
             if ($added !== []) {

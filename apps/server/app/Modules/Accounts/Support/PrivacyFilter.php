@@ -21,11 +21,32 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * knows no basis for gets nothing. It takes items away and never gives access: which scope the viewer needs is asked
  * by the item's own Policy, as before.
  *
+ * Call the scope LAST among the conditions: it holds against every OR before it, but an orWhere() written after it on the
+ * same query stands beside the filter and lets rows past it. Put such a choice before it, or in a where() of its own.
+ *
+ * A doctor in a consult has no basis here yet, so every list is empty for them. That is not "no reports", and the way out
+ * is never to leave the filter out: WP-16 adds the consult basis to PersonAccess::anyBasis(), and the filter then shows the
+ * doctor everything but the hidden items.
+ *
  *   Prescription::query()->withoutHiddenFor($viewer, $personId)->orderByDesc('issued_at')
  */
 final class PrivacyFilter
 {
     public function __construct(private readonly PersonAccess $access) {}
+
+    /**
+     * Registers the query scope, the only door to apply(): run as an Eloquent scope, what the query asked before is put in
+     * brackets first, so `a OR b` cannot carry a row past the filter.
+     */
+    public static function registerScope(): void
+    {
+        $filter = fn (Builder $items, User $viewer, string $personId): Builder => app(self::class)->apply($items, $viewer, $personId);
+
+        Builder::macro('withoutHiddenFor', function (User $viewer, string $personId) use ($filter): Builder {
+            /** @var Builder<Model> $this */
+            return $this->callScope($filter, [$viewer, $personId]);
+        });
+    }
 
     /**
      * The items of this type the viewer may not see.
@@ -71,14 +92,14 @@ final class PrivacyFilter
 
     /**
      * `->withoutHiddenFor($viewer, $personId)` on a query of items: the rows of this person the viewer may see, filtered in
-     * SQL. The item type is the query's own table, so a caller cannot name the wrong one.
+     * SQL. The item type is the query's own table, so a caller cannot name the wrong one. Private: see registerScope().
      *
      * @template TModel of Model
      *
      * @param  Builder<TModel>  $items
      * @return Builder<TModel>
      */
-    public function apply(Builder $items, User $viewer, string $personId): Builder
+    private function apply(Builder $items, User $viewer, string $personId): Builder
     {
         $table = $items->getModel()->getTable();
         $type = HiddenItemType::ofTable($table);

@@ -40,10 +40,11 @@ final class SharingLists
         $shared = $this->sharedScopes($grants);
         $links = $this->links->live()->where('person_id', $person->id)->orderByDesc('accepted_at')->orderBy('id')->get();
         $names = $this->names->namesFor(array_values($links->pluck('caregiver_user_id')->map(strval(...))->unique()->all()));
+        $adults = array_values(array_filter($this->adults($person->id), fn (array $adult): bool => $adult['active'] || isset($shared[$adult['userId']])));
 
         return [
             'version' => self::version($grants),
-            'grantees' => array_map(fn (array $adult): array => $adult + ['scopes' => $shared[$adult['userId']] ?? []], $this->adults($person->id)),
+            'grantees' => array_map(fn (array $adult): array => ['userId' => $adult['userId'], 'name' => $adult['name'], 'scopes' => $shared[$adult['userId']] ?? []], $adults),
             'caregivers' => array_values($links->map(fn (CaregiverLink $link): array => [
                 'linkId' => $link->id,
                 'name' => $names[(string) $link->caregiver_user_id] ?? '',
@@ -109,10 +110,12 @@ final class SharingLists
     }
 
     /**
-     * The adults of a common family a person may be shared with, by name: an active patient account, not the person
-     * themselves, and nobody who manages the person (they see everything already).
+     * The adults of a common family, by name: a patient account, not the person themselves, and nobody who manages the
+     * person (they see everything already). `active` is false while the account is off for now, locked or closed: nothing
+     * new can be shared with such an adult, but what they hold wakes up with the account, so the page lists them while
+     * they hold a share, and an item can be hidden from them.
      *
-     * @return list<array{userId: string, name: string}>
+     * @return list<array{userId: string, name: string, active: bool}>
      */
     public function adults(string $personId): array
     {
@@ -124,9 +127,12 @@ final class SharingLists
         return array_values(Person::query()->open()->whereKeyNot($personId)
             ->whereIn('id', $adults($families(false)))
             ->whereNotIn('id', $adults($families(true))->where('can_manage_dependants', true))
-            ->whereIn('user_id', User::query()->select('id')->where('status', 'active')->where('account_kind', 'patient'))
-            ->orderBy('display_name')->orderBy('id')->get(['id', 'user_id', 'display_name'])
-            ->map(fn (Person $adult): array => ['userId' => (string) $adult->user_id, 'name' => $adult->display_name])->all());
+            ->whereIn('user_id', User::query()->select('id')->whereIn('status', ['active', 'locked', 'closed'])->where('account_kind', 'patient'))
+            ->select(['id', 'user_id', 'display_name'])->selectSub(User::query()->select('status')->whereColumn('users.id', 'persons.user_id'), 'account_status')
+            ->orderBy('display_name')->orderBy('id')->get()
+            ->map(fn (Person $adult): array => [
+                'userId' => (string) $adult->user_id, 'name' => $adult->display_name, 'active' => $adult->getAttribute('account_status') === 'active',
+            ])->all());
     }
 
     /**
