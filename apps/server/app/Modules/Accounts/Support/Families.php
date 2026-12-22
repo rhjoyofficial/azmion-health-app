@@ -112,12 +112,18 @@ final class Families
         }
     }
 
+    /** @return list<string> the user ids of the live adults of the group; true until commit once the group is locked */
+    public function adultUserIds(string $groupId): array
+    {
+        return array_values(Person::query()->whereNotNull('user_id')
+            ->whereIn('id', FamilyMember::query()->select('person_id')->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult']))
+            ->pluck('user_id')->map(strval(...))->all());
+    }
+
     /** Syncs FAD for every live adult of the group and for $also (people who just left it), in user id order. */
     public function syncRoles(string $groupId, User ...$also): void
     {
-        $users = User::query()->whereIn('id', Person::query()->select('user_id')->whereNotNull('user_id')
-            ->whereIn('id', FamilyMember::query()->select('person_id')->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])))
-            ->get()->concat($also)->unique('id')->sortBy('id');
+        $users = User::query()->whereKey($this->adultUserIds($groupId))->get()->concat($also)->unique('id')->sortBy('id');
         foreach ($users as $user) {
             $this->roles->handle($user);
         }

@@ -86,7 +86,7 @@ final class AcceptInvitation
         $groupId = (string) $invitation->family_group_id;
         $this->families->lock($groupId);
         $person = $this->families->ownPerson($invitee);
-        $inviter = $this->liveInviter($invitee, $invitation);
+        $inviter = $this->liveInviter($invitee, $invitation, $this->families->adultUserIds($groupId));
         $live = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult']);
         // An inviter who left the family meanwhile (or a dissolved one) can no longer let anyone in.
         if ((clone $live)->whereIn('person_id', Person::query()->select('id')->where('user_id', $inviter->id))->doesntExist()) {
@@ -151,11 +151,16 @@ final class AcceptInvitation
 
     /**
      * The inviter, their account active and staying so until this commits. A lock ends what the account has sent
-     * (EndSentInvitations); this is for the send that commits just after the lock did (review L14). Both user rows are locked in id order, as the role sync takes them.
+     * (EndSentInvitations); this is for the send that commits just after the lock did (review L14). Every
+     * user row this accept will touch is locked here, once and in id order: both sides and, in a family, the adults whose
+     * roles are synced at the end. Taking those later could deadlock with an accept in a second family of the same adults
+     * (review RW8AF, F9).
+     *
+     * @param  list<string>  $also  user ids
      */
-    private function liveInviter(User $invitee, AccountInvitation $invitation): User
+    private function liveInviter(User $invitee, AccountInvitation $invitation, array $also = []): User
     {
-        $users = User::query()->whereKey([$invitee->id, $invitation->invited_by])->orderBy('id')->lock('for no key update')->get();
+        $users = User::query()->whereKey([$invitee->id, $invitation->invited_by, ...$also])->orderBy('id')->lock('for no key update')->get();
         $inviter = $users->firstOrFail('id', $invitation->invited_by);
 
         return $inviter->status === 'active' ? $inviter : throw new AccountsProblem('invitation_ended', 409);
