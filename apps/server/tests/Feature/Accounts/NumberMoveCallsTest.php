@@ -147,3 +147,17 @@ it('clears both answers when the request goes back to be checked again', functio
 
     expect($this->move->refresh())->status->toBe('pending')->face_matched->toBeNull()->old_number_answer->toBeNull();
 });
+
+it('takes a note of 10 to 500 characters, as the page does, and refuses any other under its field', function (string $note, bool $taken): void {
+    [$user] = PeopleFixtures::patient('Rahima Begum');
+    $move = MoveFixtures::request($user);
+    AccessFixtures::signIn(AccessFixtures::staff(['OPS'], 'Ops Note'));
+
+    $answer = $this->postJson("/admin/phone-moves/{$move->id}/check", MoveFixtures::checked(['note' => $note]));
+
+    $taken ? $answer->assertStatus(303) : $answer->assertUnprocessable()->assertJsonValidationErrors(['note']);
+    expect($move->refresh()->check_note)->toBe($taken ? $note : null);
+})->with([
+    '9' => [str_repeat('n', 9), false], '10' => [str_repeat('n', 10), true],
+    '500, in Bangla' => [str_repeat('ন', 500), true], '501' => [str_repeat('n', 501), false],
+]);
