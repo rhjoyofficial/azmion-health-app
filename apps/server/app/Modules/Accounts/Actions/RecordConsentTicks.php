@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Actions;
 
-use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Consent\RecordConsent;
 use App\Modules\Accounts\Models\ConsentDocument;
-use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Foundation\Support\AuthProblem;
 use Illuminate\Support\Facades\DB;
 
@@ -17,13 +16,14 @@ use Illuminate\Support\Facades\DB;
  * `consent_records` row per sign-up document, `given` or `withdrawn`, method `in_app_tick`, pinned to the exact
  * document the page showed (the version the browser sends must be the current one, so a person never agrees to a
  * text they did not see). The required tick refused = 422 `consent_required`. Clears `users.consent_check_due`.
+ * Every row goes through the one writer, `Consent\RecordConsent` (plan-WP-08 decision 23).
  */
 final class RecordConsentTicks
 {
     public function __construct(
         private readonly ConsentStatus $status,
         private readonly Clock $clock,
-        private readonly AuditLogger $audit,
+        private readonly RecordConsent $record,
     ) {}
 
     /**
@@ -50,21 +50,8 @@ final class RecordConsentTicks
         DB::transaction(function () use ($user, $personId, $ticks, $current, $context, $deviceSessionId): void {
             $now = $this->clock->now();
             foreach ($current as $key => $doc) {
-                $record = new ConsentRecord;
-                $record->forceFill([
-                    'person_id' => $personId,
-                    'given_by_user_id' => $user->id,
-                    'method' => 'in_app_tick',
-                    'purpose' => null,
-                    'consent_document_id' => $doc->getKey(),
-                    'action' => ($ticks[$key] ?? false) === true ? 'given' : 'withdrawn',
-                    'context' => $context,
-                    'device_session_id' => $deviceSessionId,
-                    'recorded_at' => $now,
-                ])->save();
-                $this->audit->audit('consent.recorded', $record, after: [
-                    'key' => $key, 'version' => $doc->version, 'action' => $record->getAttribute('action'), 'context' => $context,
-                ]);
+                $this->record->handle($personId, $doc, ($ticks[$key] ?? false) === true ? 'given' : 'withdrawn', 'in_app_tick', $context, $user,
+                    deviceSessionId: $deviceSessionId);
             }
             DB::table('users')->where('id', $user->id)->update(['consent_check_due' => false, 'updated_at' => $now->format('Y-m-d H:i:s.uP')]);
         });

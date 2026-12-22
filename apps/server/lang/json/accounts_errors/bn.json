@@ -5,6 +5,7 @@
     "accounts_errors.already_manages": "এই নম্বরটি আগে থেকেই পরিবারে এই মানুষটির দেখাশোনা করে।",
     "accounts_errors.already_member": "এই নম্বরটি আগে থেকেই এই পরিবারের একজন প্রাপ্তবয়স্ক সদস্যের।",
     "accounts_errors.birth_date_impossible": "জন্ম তারিখটি দেখে নিন। এটি ভবিষ্যতের বা 120 বছরের বেশি আগের হতে পারে না।",
+    "accounts_errors.consent_document_refused": "এই লেখায় এই সম্মতি নেওয়া যায় না। কিছু সেভ হয়নি।",
     "accounts_errors.consent_required_for_person": "এই মানুষটির জন্য আগে নতুন শর্তে সম্মতি দিতে হবে। তাঁর সম্মতির পাতা খুলুন।",
     "accounts_errors.consent_text_changed": "লেখাটি বদলেছে। পাতাটি আবার খুলে নতুন লেখা পড়ে টিক দিন।",
     "accounts_errors.consent_tick_required": "চালিয়ে যেতে শর্তের ঘরে টিক দিন।",

@@ -5,6 +5,7 @@
     "accounts_errors.already_manages": "This number already manages this person in their family.",
     "accounts_errors.already_member": "This number is already an adult in this family.",
     "accounts_errors.birth_date_impossible": "Check the birth date. It cannot be in the future or more than 120 years ago.",
+    "accounts_errors.consent_document_refused": "This text cannot take this consent. Nothing was saved.",
     "accounts_errors.consent_required_for_person": "This person needs to accept the new terms first. Open their consent page.",
     "accounts_errors.consent_text_changed": "The text has changed. Open the page again, read the new text and tick it.",
     "accounts_errors.consent_tick_required": "Tick the required box to go on.",
