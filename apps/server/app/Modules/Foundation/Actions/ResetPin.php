@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Actions;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
@@ -21,8 +22,9 @@ use Illuminate\Support\Facades\DB;
  * so here they get 423 `ask_admin`. The caller (the forgot-PIN flow) has already consumed a `pin_reset` ticket.
  *
  * At most `pin.resets_per_7_days` resets in 7 days (429 `pin_resets_exhausted`). The reset clears the lock and the
- * forced reset, starts the cool-off (`pin_reset_at`, PinResetCooloff), signs out every other device (R2: their
- * tokens die at once), writes `pin_reset`, the audit row and the notice.
+ * forced reset, starts the cool-off (`pin_reset_at`, PinResetCooloff), ends the invitations the account has sent (WP-08
+ * review RW8AF2: a lost phone may have sent them), signs out every other device (R2: their tokens die at once), writes
+ * `pin_reset`, the audit row and the notice. ChangePin, by someone who knows the old PIN, ends no invitation.
  */
 final class ResetPin
 {
@@ -32,6 +34,7 @@ final class ResetPin
         private readonly PinHasher $hasher,
         private readonly SecondStepLock $lock,
         private readonly DeviceSessionRevoker $revoker,
+        private readonly SentInvitations $invitations,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -69,6 +72,8 @@ final class ResetPin
                 'pin_locked_until' => null,
             ])->save();
             $this->lock->event($account->id, 'pin_reset', SecondStepLock::PIN, $now);
+            // Before the device rows, the order of LockAccount.
+            $this->invitations->endAll($account->id, SentInvitations::PIN_RESET);
             $revoked = $this->revoker->revokeAll($account->id, $keepDeviceSessionId);
             $this->audit->audit('pin.reset', $account,
                 after: ['pin_hash' => AuditLogger::CHANGED, 'pin_reset_at' => $now, 'devices_signed_out_count' => count($revoked)]);
