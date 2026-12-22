@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Modules\Foundation\Models\OtpCode;
 use App\Modules\Foundation\Support\PinHasher;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
@@ -74,4 +75,31 @@ it('refuses a sign-in ticket won before the sign-out, and takes one won after it
     $after = signOutAllTicket($patient, null, 'second_step');
     $this->postJson('/api/v1/auth/pin/verify', ['ticket' => $after, 'pin' => FlowsFixtures::PIN])->assertSuccessful();
     expect(DB::table('personal_access_tokens')->where('tokenable_id', $patient->id)->count())->toBe(1);
+});
+
+it('spends the codes sent before the sign-out, so whoever read one is not back in with it (review RW8D2, L-4)', function (?string $purpose): void {
+    $patient = FlowsFixtures::patient();
+    $other = FlowsFixtures::patient();
+    $asked = array_filter(['purpose' => $purpose]);
+    $codes = [];
+    foreach ([$patient, $other] as $user) {
+        $phone = (string) $user->phone_enc;
+        $this->postJson('/api/v1/auth/otp/request', ['phone' => $phone, 'app' => 'patient'] + $asked)->assertStatus(202);
+        $codes[] = ['phone' => $phone, 'code' => (string) FlowsFixtures::code($phone)] + $asked;
+    }
+
+    signOutAllPressed($patient);
+
+    $this->postJson('/api/v1/auth/otp/verify', $codes[0])->assertStatus(422)->assertJsonPath('code', 'code_invalid')->assertJsonMissingPath('ticket');
+    // The code of somebody else stands.
+    $this->postJson('/api/v1/auth/otp/verify', $codes[1])->assertOk();
+})->with(['sign in' => [null], 'forgot PIN' => ['pin_reset']]);
+
+it('leaves the code of the staff login on the same number alone', function (): void {
+    $patient = FlowsFixtures::patient();
+    $id = OtpCode::factory()->create(['phone_hash' => $patient->phone_hash, 'purpose' => 'staff_sign_in', 'audience' => 'staff', 'expires_at' => $this->clock->now()->addMinutes(5)])->id;
+
+    signOutAllPressed($patient);
+
+    expect(OtpCode::query()->findOrFail($id)->consumed_at)->toBeNull();
 });

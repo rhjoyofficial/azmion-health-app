@@ -5,14 +5,22 @@ declare(strict_types=1);
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Notify\Sms\SmsBinding;
+use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Moves\ObjectToNumberMove;
+use App\Modules\Accounts\Actions\Support\SignOutPatientDevices;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Foundation\Models\OtpCode;
+use App\Modules\Foundation\SignIn\DeviceInfo;
+use App\Modules\Foundation\SignIn\SignInFlow;
+use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\CodeProblem;
+use App\Modules\Foundation\Support\OtpHasher;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
@@ -31,7 +39,8 @@ use Tests\Support\RaceTurn;
  * functions). Every row made is removed at the end by its UUIDv7 key.
  *
  * What must hold: one open request per account and per new number; one approval runs, and the account moves once; an
- * objection and an approval never both win, in either order.
+ * objection and an approval never both win, in either order; after "sign out everywhere" no code and no ticket from before
+ * it is good for anything.
  */
 
 const D2_RACE_CHILD = 'd2_race_child';
@@ -146,6 +155,8 @@ function d2RaceChild(mixed $socket, Closure $work): never
             $result = 'ok';
         } catch (AccountsProblem $problem) {
             $result = $problem->problem;
+        } catch (CodeProblem $problem) {
+            $result = $problem->problemCode;
         }
     } catch (Throwable $e) {
         $result = 'error: '.$e::class.': '.str_replace("\n", ' ', $e->getMessage()).' at '.$e->getFile().':'.$e->getLine();
@@ -222,6 +233,20 @@ function d2RaceState(PDO $pdo, PhoneChangeRequest $request, string $new): array
         $count('phone_move.completed'),
         $count('phone_move.objected'),
     ];
+}
+
+/** A committed live code to the number of $user. */
+function d2RaceCode(User $user, string $purpose): string
+{
+    $code = str_pad((string) random_int(0, 999_999), 6, '0', STR_PAD_LEFT);
+    d2RaceCommitted(function () use ($user, $purpose, $code): void {
+        $id = (string) Str::uuid7();
+        $now = app(Clock::class)->now();
+        OtpCode::query()->create(['id' => $id, 'phone_hash' => $user->phone_hash, 'purpose' => $purpose, 'audience' => 'patient',
+            'code_hash' => app(OtpHasher::class)->hash($id, $code), 'attempts' => 0, 'expires_at' => $now->addMinutes(5), 'created_at' => $now, 'updated_at' => $now]);
+    });
+
+    return $code;
 }
 
 beforeEach(function (): void {
@@ -313,3 +338,21 @@ it('tells the owner it is too late when the approval came a moment before the ob
     expect($results)->toBe(['ok', 'phone_move_closed'])
         ->and(d2RaceState($this->pdo, $request, $this->new))->toBe(['completed', true, 1, 0]);
 })->with(D2_RACE_LEVELS);
+
+it('leaves no code and no ticket good when "sign out everywhere" meets a code step, in either order (L-4)', function (string $isolation, string $purpose, bool $codeFirst): void {
+    $code = d2RaceCode($this->user, $purpose);
+    [$user, $staff, $phone] = [$this->user, $this->checker, (string) $this->user->phone_enc];
+    $device = new DeviceInfo('patient_app', 'android', 'Dorodi app on Android', null, null, []);
+    $codeStep = fn () => $purpose === 'pin_reset'
+        ? app(SignInFlow::class)->verifyPinResetCode(Surface::PatientApp, $phone, $code)
+        : app(SignInFlow::class)->verifyCode(Surface::PatientApp, $phone, $code, $device);
+    $signOut = fn () => app(SignOutPatientDevices::class)->handle($staff, $user->id, 'The phone was stolen today');
+
+    $results = $codeFirst
+        ? d2RaceInOrder($isolation, $this->turn, $codeStep, $signOut)
+        : d2RaceInOrder($isolation, $this->turn, $signOut, $codeStep);
+
+    expect($results)->toBe($codeFirst ? ['ok', 'ok'] : ['ok', 'code_invalid'])
+        ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM auth_tickets WHERE user_id = ? AND consumed_at IS NULL', [$user->id]))->toBe(0)
+        ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM auth_tickets WHERE user_id = ?', [$user->id]))->toBe($codeFirst ? 1 : 0);
+})->with(D2_RACE_LEVELS)->with(['pin_reset', 'sign_in'])->with(['the code first' => true, 'the sign-out first' => false]);
