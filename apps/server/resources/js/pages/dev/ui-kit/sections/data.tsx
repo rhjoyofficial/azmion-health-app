@@ -15,6 +15,8 @@ import type { Column, FilterDef } from '@/kit/data/data-table';
 import type { Paginated } from '@/kit/data/list-query';
 import { Pagination } from '@/kit/data/pagination';
 import { Avatar } from '@/kit/display/avatar';
+import { DoctorCard } from '@/kit/display/doctor-card';
+import type { DoctorCardData } from '@/kit/display/doctor-card';
 import { DraftMark } from '@/kit/display/draft-mark';
 import { ListItem } from '@/kit/display/list-item';
 import { StatTile } from '@/kit/display/stat-tile';
@@ -73,6 +75,22 @@ const consults: Consult[] = [
         fee: 1250,
     },
 ];
+
+const sampleDoctor: DoctorCardData = {
+    id: 'd1',
+    name: 'Rahima Akter (Sample)',
+    title: 'Dr.',
+    photoUrl: null,
+    photoSmallUrl: null,
+    specialities: ['Medicine', 'Cardiology'],
+    qualificationLine: 'MBBS, FCPS (Medicine)',
+    bmdcNumber: 'SAMPLE-A-00001',
+    languages: ['bn', 'en'],
+    sex: 'female',
+    feeFromTaka: 1200,
+    nextFreeAt: '2027-01-15T09:30:00Z',
+    isSample: true,
+};
 
 const consultColumns: Column<Consult>[] = [
     {
@@ -412,6 +430,29 @@ export default function DataSection() {
                     <Avatar name="Sadia Islam" size="m" />
                     <Avatar name="Sadia Islam" size="l" />
                     <Avatar name="রহিমা বেগম" size="l" />
+                </div>
+            </Row>
+            <Row title="DoctorCard: full, linked with a button, nothing optional">
+                <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+                    <DoctorCard doctor={sampleDoctor} headingLevel={4} />
+                    <DoctorCard
+                        doctor={sampleDoctor}
+                        headingLevel={4}
+                        href="#doctor"
+                        actions={<Button size="sm">Book</Button>}
+                    />
+                    <DoctorCard
+                        doctor={{
+                            ...sampleDoctor,
+                            title: null,
+                            specialities: [],
+                            qualificationLine: null,
+                            languages: [],
+                            feeFromTaka: null,
+                            nextFreeAt: null,
+                        }}
+                        headingLevel={4}
+                    />
                 </div>
             </Row>
             <Row title="ListItem: navigation, value, two-line">

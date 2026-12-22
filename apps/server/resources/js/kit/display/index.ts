@@ -1,5 +1,6 @@
 export * from './avatar';
 export * from './badge';
+export * from './doctor-card';
 export * from './draft-mark';
 export * from './list-item';
 export * from './stat-tile';
