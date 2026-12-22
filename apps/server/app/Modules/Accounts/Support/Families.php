@@ -1,0 +1,122 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Support;
+
+use App\Models\User;
+use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
+use App\Modules\Accounts\Models\FamilyGroup;
+use App\Modules\Accounts\Models\FamilyMember;
+use App\Modules\Accounts\Models\Person;
+use Closure;
+use Illuminate\Database\QueryException;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use LogicException;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * What every family Action does the same way (plan-WP-08 decisions 11 to 16): lock the group row, ask who the actor is in
+ * that group, map the database's own refusals to their codes, and sync the roles of the adults afterwards. Lock order of
+ * every write: the group row, then the person row, then the user rows (SyncPatientSideRoles, always last).
+ */
+final class Families
+{
+    public function __construct(private readonly SyncPatientSideRoles $roles) {}
+
+    /**
+     * The group, its row locked by the same no-op UPDATE the member triggers make, so two member changes of one group
+     * wait for each other (and at REPEATABLE READ the second one fails and is tried again).
+     */
+    public function lock(string $groupId): FamilyGroup
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('a family lock lives in a transaction');
+        }
+        if (! Str::isUuid($groupId) || DB::update('UPDATE family_groups SET updated_at = updated_at WHERE id = ?', [$groupId]) === 0) {
+            throw new NotFoundHttpException;
+        }
+
+        return FamilyGroup::query()->findOrFail($groupId);
+    }
+
+    /** The actor's own live row as holder or adult of the group; anyone else gets 404, so a group's id tells nothing. */
+    public function adult(User $actor, string $groupId): FamilyMember
+    {
+        if (! Str::isUuid($groupId)) {
+            throw new NotFoundHttpException;
+        }
+
+        return FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])
+            ->whereIn('person_id', Person::query()->select('id')->where('user_id', $actor->id)->whereNull('deleted_at')->whereNull('erased_at'))
+            ->first() ?? throw new NotFoundHttpException;
+    }
+
+    public function holder(User $actor, string $groupId): FamilyMember
+    {
+        $row = $this->adult($actor, $groupId);
+
+        return $row->member_role === 'holder' ? $row : throw new NotFoundHttpException;
+    }
+
+    /** A holder, or an adult with can_manage_dependants. */
+    public function manager(User $actor, string $groupId): FamilyMember
+    {
+        $row = $this->adult($actor, $groupId);
+
+        return $row->can_manage_dependants ? $row : throw new NotFoundHttpException;
+    }
+
+    /** The person row of an account; 404 for an account without one. */
+    public function ownPerson(User $actor): Person
+    {
+        return Person::query()->where('user_id', $actor->id)->whereNull('deleted_at')->whereNull('erased_at')->first() ?? throw new NotFoundHttpException;
+    }
+
+    /**
+     * Runs a member or invitation write and gives the database's two family refusals their codes. The database is the one
+     * that counts (decision 12): a count here first would be a second truth.
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $write
+     * @return T
+     */
+    public function mapped(Closure $write): mixed
+    {
+        try {
+            return DB::transaction($write);
+        } catch (QueryException $e) {
+            throw match (true) {
+                str_contains($e->getMessage(), '(family member limit)') => new AccountsProblem('family_full', 409),
+                str_contains($e->getMessage(), '(last-adult rule)') => new AccountsProblem('last_adult_with_dependants', 409),
+                default => $e,
+            };
+        }
+    }
+
+    /** Syncs FAD for every live adult of the group and for $also (people who just left it), in user id order. */
+    public function syncRoles(string $groupId, User ...$also): void
+    {
+        $users = User::query()->whereIn('id', Person::query()->select('user_id')->whereNotNull('user_id')
+            ->whereIn('id', FamilyMember::query()->select('person_id')->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])))
+            ->get()->concat($also)->unique('id')->sortBy('id');
+        foreach ($users as $user) {
+            $this->roles->handle($user);
+        }
+    }
+
+    /**
+     * The other live managers of the group, for the notices (decisions 13, 49).
+     *
+     * @return list<User>
+     */
+    public function otherManagers(string $groupId, User $actor): array
+    {
+        return array_values(User::query()->whereKeyNot($actor->id)->where('status', 'active')->whereIn('id', Person::query()->select('user_id')->whereNotNull('user_id')
+            ->whereIn('id', FamilyMember::query()->select('person_id')->where('family_group_id', $groupId)->whereNull('left_at')
+                ->whereIn('member_role', ['holder', 'adult'])->where('can_manage_dependants', true)))
+            ->orderBy('id')->get()->all());
+    }
+}

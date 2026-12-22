@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Accounts\Http\Controllers\Web\ConsentController;
+use App\Modules\Accounts\Http\Controllers\Web\FamilyController;
 use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
 use App\Modules\Accounts\Http\Controllers\Web\HealthRowsController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
@@ -69,6 +70,11 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::post('people/{person}/conditions', [HealthRowsController::class, 'addCondition'])->name('people.conditions.store');
             Route::put('people/{person}/conditions/{condition}', [HealthRowsController::class, 'updateCondition'])->name('people.conditions.update');
             Route::delete('people/{person}/conditions/{condition}', [HealthRowsController::class, 'removeCondition'])->name('people.conditions.destroy');
+        });
+
+        Route::middleware(['can:'.AccountPermissions::FAMILY, 'throttle:api'])->group(function (): void {
+            Route::get('family', [FamilyController::class, 'index'])->name('family');
+            Route::post('family', [FamilyController::class, 'store'])->name('family.store');
         });
     });
 

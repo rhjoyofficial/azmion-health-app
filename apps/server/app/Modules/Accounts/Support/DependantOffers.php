@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Support;
+
+/**
+ * What the family page says is waiting for a dependant, in ONE place (plan-WP-08 decisions 38 and 50; lead, 22 Dec 2026).
+ * STAND-IN: "consent needed" is group C's `ConsentStatus::dueFor` and the own-account offer is group F's; until the lead
+ * joins them here (step 4) nothing is offered. A viewer who does not manage the dependant always gets the empty answer.
+ */
+final class DependantOffers
+{
+    /** @return array{consentNeeded: bool, ownAccountOffered: bool, consentUrl: string|null} */
+    public static function of(string $personId, bool $viewerManages): array
+    {
+        return ['consentNeeded' => false, 'ownAccountOffered' => false, 'consentUrl' => null];
+    }
+}

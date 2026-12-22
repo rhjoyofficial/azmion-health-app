@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
+use App\Modules\Accounts\Http\Controllers\Api\FamiliesController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
 use App\Modules\Accounts\Http\Controllers\Api\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Api\PreferencesController;
@@ -39,6 +40,11 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         Route::get('profiles', [ProfilesController::class, 'index'])->middleware([$profile, 'throttle:api'])->name('profiles.index');
         Route::get('profiles/{person}', [ProfilesController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('profiles.show');
         Route::patch('profiles/{person}', [ProfilesController::class, 'update'])->middleware([$profile, 'throttle:api', 'if-match', 'person:manage,act_for'])->name('profiles.update');
+
+        Route::middleware(['can:'.AccountPermissions::FAMILY, 'throttle:api'])->group(function (): void {
+            Route::get('families/mine', [FamiliesController::class, 'mine'])->name('families.mine');
+            Route::post('families', [FamiliesController::class, 'store'])->name('families.store');
+        });
     });
 
 // Decision 10: the display choices of any signed-in account, from both apps. The key every role holds for its own account is the gate.

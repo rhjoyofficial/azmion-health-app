@@ -1,4 +1,5 @@
 {
+    "accounts.family.default_name": "{name}-এর পরিবার",
     "accounts.tabs.access_log": "কে আমার তথ্য দেখেছে",
     "accounts.tabs.caregivers": "দেখাশোনাকারী",
     "accounts.tabs.consents": "সম্মতি",

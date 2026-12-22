@@ -8,6 +8,7 @@ use App\Core\Database\Casts\Bytea;
 use App\Core\Database\Casts\PgArray;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Accounts\AccountInvitationFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -19,6 +20,25 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * (a cared-for person, with scopes and an optional link end) and `own_account` (a dependant's move to their own login).
  * The invitee is found by `phone_hash` only; `invite_code_hash` is InviteCodeMac of (id, the 6-digit code the inviter
  * passes on by voice). Plain model: the Actions in Actions/Invitations own the rules.
+ *
+ * @property string $id
+ * @property string $kind family_adult|caregiver|own_account
+ * @property string $phone_hash blind index (BlindIndex::PHONE), raw bytes
+ * @property string $phone_last3
+ * @property string|null $family_group_id
+ * @property string|null $person_id
+ * @property string|null $relationship
+ * @property list<string>|null $scopes
+ * @property CarbonImmutable|null $link_valid_until
+ * @property string|null $invite_code_hash
+ * @property int $code_attempts
+ * @property CarbonImmutable|null $sms_sent_at
+ * @property string $invited_by
+ * @property string $status pending|accepted|declined|cancelled|expired|void
+ * @property CarbonImmutable $expires_at
+ * @property CarbonImmutable|null $responded_at
+ * @property string|null $accepted_user_id
+ * @property CarbonImmutable $created_at
  */
 #[UseFactory(AccountInvitationFactory::class)]
 final class AccountInvitation extends Model
