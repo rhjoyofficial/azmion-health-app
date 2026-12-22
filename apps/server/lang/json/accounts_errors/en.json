@@ -38,5 +38,7 @@
     "accounts_errors.record_read_only": "This is part of the medical record. It cannot be changed here. Ask for a correction.",
     "accounts_errors.request_cancelled": "This request was cancelled. Nothing was done.",
     "accounts_errors.scope_needs_consults": "To let them agree to a consult, also let them join the consults.",
-    "accounts_errors.scope_not_offered": "One of these permissions cannot be given now. Open the page again and choose."
+    "accounts_errors.scope_not_offered": "One of these permissions cannot be given now. Open the page again and choose.",
+    "accounts_errors.requester_locked": "The login of the person who asked is locked. Unlock it first; the request stays open.",
+    "accounts_errors.requester_without_right": "This request was closed: the person who asked no longer manages this record."
 }

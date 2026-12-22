@@ -14,6 +14,7 @@ import type { BadgeTone } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { FormField } from '@/kit/forms/form-field';
+import { errorWords } from '@/kit/forms/other-errors';
 import { Textarea } from '@/kit/forms/textarea';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -23,7 +24,8 @@ import type { PhoneMovePageProps } from '@/types/admin-pages';
 
 /** The reason of a decision: any words, as on the WP-09 pages. */
 const REASON = { minLength: 1, maxLength: 300 };
-const NOTE_MAX = 500;
+/** The check note, as the server wants it. */
+const NOTE = { min: 10, max: 500 };
 
 type Decision = 'check' | 'approve' | 'refuse';
 
@@ -60,19 +62,30 @@ export default function PhoneMove({
             : Date.parse(move.approvableAt) > openedAt);
     const waitingLine =
         waiting && move.approvableAt !== null ? (
-            <p className="text-small text-text-secondary">
-                {t('accounts.admin.move.approve.from', {
-                    time: format.dateTime(move.approvableAt),
-                })}
-            </p>
+            <div className="flex flex-col text-small text-text-secondary">
+                <p>
+                    {t('accounts.admin.move.approve.from', {
+                        time: format.dateTime(move.approvableAt),
+                    })}
+                </p>
+                <p>{t('accounts.admin.move.approve.reload')}</p>
+            </div>
         ) : null;
     const removed = t('accounts.admin.move.number_removed');
     const oldPhone = move.oldPhoneMasked ?? removed;
     const newPhone = move.newPhoneMasked ?? removed;
 
     const startCheck = () => {
-        if (note.trim() === '') {
-            setNoteError(t('accounts.admin.move.error.note'));
+        const written = note.trim().length;
+
+        if (written < NOTE.min) {
+            setNoteError(
+                written === 0
+                    ? t('accounts.admin.move.error.note')
+                    : t('accounts.admin.move.error.note_short', {
+                          min: NOTE.min,
+                      }),
+            );
 
             return;
         }
@@ -113,12 +126,15 @@ export default function PhoneMove({
                 },
                 onDeferred: () => setPending(null),
                 onError: (errors) => {
+                    const { note: aboutNote, ...others } = errorWords(errors);
+
                     setPending(null);
+                    setNoteError(aboutNote);
                     setFailure(
-                        String(
-                            Object.values(errors)[0] ??
-                                t('accounts.admin.error.not_done'),
-                        ),
+                        Object.values(others)[0] ??
+                            (aboutNote === undefined
+                                ? t('accounts.admin.error.not_done')
+                                : null),
                     );
                 },
                 onFinish: () => setBusy(false),
@@ -249,6 +265,9 @@ export default function PhoneMove({
                                     </a>
                                 </li>
                             ))}
+                            <li className="text-small text-text-secondary">
+                                {t('accounts.admin.move.evidence.link_life')}
+                            </li>
                         </ul>
                     )}
                 </AdminCard>
@@ -304,7 +323,9 @@ export default function PhoneMove({
                 >
                     <FormField
                         label={t('accounts.admin.move.note')}
-                        hint={t('accounts.admin.move.note_hint')}
+                        hint={t('accounts.admin.move.note_hint', {
+                            min: NOTE.min,
+                        })}
                         error={noteError}
                         required
                     >
@@ -312,7 +333,7 @@ export default function PhoneMove({
                             <Textarea
                                 {...control}
                                 rows={3}
-                                maxLength={NOTE_MAX}
+                                maxLength={NOTE.max}
                                 value={note}
                                 onChange={(event) =>
                                     setNote(event.target.value)

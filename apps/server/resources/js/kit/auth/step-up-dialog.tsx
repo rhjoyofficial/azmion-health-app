@@ -42,6 +42,12 @@ export type RunOptions = {
     /** The action waits for the step-up dialog (the caller may close its own dialog). */
     onDeferred?: () => void;
     onFinish?: () => void;
+    /**
+     * Only for a page whose fields all live in `useVersionedForm`: keep them after a stale save
+     * too (`true`), so that long typing is not lost. The form is `outdated` then and holds the
+     * save back. Every other page starts again from its fresh props (the default).
+     */
+    preserveState?: VisitOptions['preserveState'];
 };
 
 /** Sends an action now (or again after a step-up). */
@@ -64,6 +70,11 @@ export function sendAction(action: PendingAction, options: VisitOptions = {}) {
     }
 
     router.visit(action.url, { ...visit, method: action.method, data });
+}
+
+/** The caller's own `preserveState`, when it has one (an `undefined` would switch the default off). */
+export function keepingState({ preserveState }: RunOptions): VisitOptions {
+    return preserveState === undefined ? {} : { preserveState };
 }
 
 /** True when the page that came back asks for a fresh second step. */
@@ -212,6 +223,7 @@ export function useStepUp({
             },
             onError: (errors: Errors) => options.onError?.(errors),
             onFinish: () => options.onFinish?.(),
+            ...keepingState(options),
         });
     }, []);
 

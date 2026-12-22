@@ -13,6 +13,7 @@ import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { Sheet } from '@/kit/feedback/sheet';
 import { FormField } from '@/kit/forms/form-field';
+import { OtherErrors, errorWords } from '@/kit/forms/other-errors';
 import { Select } from '@/kit/forms/select';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
@@ -156,7 +157,19 @@ export default function DataRequests({
     const set = (field: keyof OpenForm, value: string) =>
         setForm((current) => ({ ...current, [field]: value }));
 
+    // A new form every time: never the person of the one before.
+    const openForm = () => {
+        setForm(blank);
+        setErrors({});
+        setOpen(true);
+    };
+
     const submit = () => {
+        // Enter in the id box while the first request is on its way.
+        if (busy) {
+            return;
+        }
+
         const next: Record<string, string> = {};
         const reason = form.reason.trim();
 
@@ -197,15 +210,7 @@ export default function DataRequests({
                     setForm(blank);
                     setErrors({});
                 },
-                onError: (failed) =>
-                    setErrors(
-                        Object.fromEntries(
-                            Object.entries(failed).map(([key, value]) => [
-                                key,
-                                String(value),
-                            ]),
-                        ),
-                    ),
+                onError: (failed) => setErrors(errorWords(failed)),
                 onFinish: () => setBusy(false),
             },
         );
@@ -220,7 +225,9 @@ export default function DataRequests({
                     <Button
                         variant="secondary"
                         icon={FilePlus}
-                        onClick={() => setOpen(true)}
+                        // The words are long: on a narrow screen they go on two lines.
+                        className="h-auto max-w-full whitespace-normal"
+                        onClick={openForm}
                     >
                         {t('accounts.admin.requests.open')}
                     </Button>
@@ -265,6 +272,10 @@ export default function DataRequests({
                             submit();
                         }}
                     >
+                        <OtherErrors
+                            errors={errors}
+                            fields={['person_id', 'type', 'reason']}
+                        />
                         <FormField
                             label={t('accounts.admin.requests.open.person')}
                             hint={t('accounts.admin.requests.open.person_hint')}

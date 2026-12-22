@@ -2,13 +2,15 @@
 // number and a written reason, sent only in the body of a POST (never in a URL); the server leads
 // back here under a short-lived id that holds no phone. After a search both fields are empty again.
 // A number that finds no patient account always gets the same words, whoever else may hold it.
-// The result is the minimum: name, masked phone, status, dates, devices, open data requests and the
-// family composition, read-only (no clinical data, no write path into a family). Lock, unlock and
+// The result is the minimum: name, masked phone, status, dates, devices, open data requests, the
+// family composition, read-only (no clinical data, no write path into a family), and the ids that
+// a legal hold and a request for a removed dependant ask for. Lock, unlock and
 // "sign out all devices" each say what happens and to whom, and take a written reason.
 // A support number move is never started here: the page only links to the queue of open moves.
 import { Link } from '@inertiajs/react';
 import { History, Lock, LockOpen, LogOut, Search } from 'lucide-react';
 import { useState } from 'react';
+import { PersonId } from '@/kit/accounts/person-id';
 import { Button } from '@/kit/actions/button';
 import type { RunAction } from '@/kit/auth/step-up-dialog';
 import { Badge } from '@/kit/display/badge';
@@ -17,6 +19,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { FormField } from '@/kit/forms/form-field';
+import { OtherErrors, errorWords } from '@/kit/forms/other-errors';
 import { PhoneInput } from '@/kit/forms/phone-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { useFormat } from '@/kit/i18n/hooks';
@@ -42,20 +45,17 @@ const statusTone: Record<LookedUpAccount['status'], BadgeTone> = {
 
 type ActionKind = 'lock' | 'unlock' | 'signOutAll';
 
-function messages(errors: Record<string, unknown>): Record<string, string> {
-    return Object.fromEntries(
-        Object.entries(errors).map(([key, value]) => [key, String(value)]),
-    );
-}
-
 /** The search form. It is mounted again after every search, so the phone and the reason never stay. */
 function LookupForm({
     url,
     run,
+    onStart,
     onSent,
 }: {
     url: string;
     run: RunAction;
+    /** A new search goes out: what the page says about the person before is over. */
+    onStart: () => void;
     onSent: () => void;
 }) {
     const { t } = useI18n();
@@ -65,6 +65,11 @@ function LookupForm({
     const [busy, setBusy] = useState(false);
 
     const submit = () => {
+        // Enter in a field while the first search is on its way.
+        if (busy) {
+            return;
+        }
+
         const next: Record<string, string> = {};
         const why = reason.trim();
 
@@ -85,11 +90,12 @@ function LookupForm({
         }
 
         setBusy(true);
+        onStart();
         run(
             { method: 'post', url, data: { phone, reason: why } },
             {
                 onSuccess: onSent,
-                onError: (failed) => setErrors(messages(failed)),
+                onError: (failed) => setErrors(errorWords(failed)),
                 onFinish: () => setBusy(false),
             },
         );
@@ -104,6 +110,7 @@ function LookupForm({
                 submit();
             }}
         >
+            <OtherErrors errors={errors} fields={['phone', 'reason']} />
             <FormField
                 label={t('accounts.admin.lookup.phone')}
                 hint={t('accounts.admin.lookup.phone_hint')}
@@ -181,7 +188,7 @@ export default function AccountLookup({
                 onError: (failed) => {
                     setPending(null);
                     setFailure(
-                        Object.values(messages(failed))[0] ??
+                        Object.values(errorWords(failed))[0] ??
                             t('accounts.admin.error.not_done'),
                     );
                 },
@@ -236,6 +243,7 @@ export default function AccountLookup({
                         key={formKey}
                         url={actions.search}
                         run={run}
+                        onStart={() => setFailure(null)}
                         onSent={() => setFormKey((current) => current + 1)}
                     />
                     <Alert tone="info" title={t('accounts.admin.logged.title')}>
@@ -290,6 +298,15 @@ export default function AccountLookup({
                                             </dd>
                                         </div>
                                     ))}
+                                    <dt className="text-text-secondary">
+                                        {t('accounts.admin.person_id')}
+                                    </dt>
+                                    <dd className="min-w-0">
+                                        <PersonId
+                                            id={account.personId}
+                                            name={account.name}
+                                        />
+                                    </dd>
                                 </dl>
                                 <div className="flex flex-wrap items-center gap-3">
                                     {account.actions.lock ? (
@@ -347,10 +364,11 @@ export default function AccountLookup({
                                             </h3>
                                             <ul className="flex flex-col divide-y divide-border-default rounded-md border border-border-default">
                                                 {family.members.map(
-                                                    (member, index) => (
+                                                    (member) => (
                                                         <li
-                                                            // Two members may share a name: the place in the list tells them apart.
-                                                            key={`${family.groupId}-${index}`}
+                                                            key={
+                                                                member.personId
+                                                            }
                                                             className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-body"
                                                         >
                                                             <span className="text-text-primary">
@@ -378,6 +396,16 @@ export default function AccountLookup({
                                                                     },
                                                                 )}
                                                             </span>
+                                                            <span className="w-full">
+                                                                <PersonId
+                                                                    id={
+                                                                        member.personId
+                                                                    }
+                                                                    name={
+                                                                        member.name
+                                                                    }
+                                                                />
+                                                            </span>
                                                         </li>
                                                     ),
                                                 )}
@@ -386,6 +414,47 @@ export default function AccountLookup({
                                     ))
                                 )}
                             </AdminCard>
+                            {account.removedDependants.length > 0 ? (
+                                <AdminCard
+                                    title={t(
+                                        'accounts.admin.lookup.removed.title',
+                                    )}
+                                    description={t(
+                                        'accounts.admin.lookup.removed.description',
+                                    )}
+                                >
+                                    <ul className="flex flex-col divide-y divide-border-default rounded-md border border-border-default">
+                                        {account.removedDependants.map(
+                                            (person) => (
+                                                <li
+                                                    key={person.personId}
+                                                    className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-body"
+                                                >
+                                                    <span className="text-text-primary">
+                                                        {person.name}
+                                                    </span>
+                                                    <span className="ml-auto text-small text-text-secondary">
+                                                        {t(
+                                                            'accounts.admin.lookup.removed.on',
+                                                            {
+                                                                date: format.date(
+                                                                    person.removedOn,
+                                                                ),
+                                                            },
+                                                        )}
+                                                    </span>
+                                                    <span className="w-full">
+                                                        <PersonId
+                                                            id={person.personId}
+                                                            name={person.name}
+                                                        />
+                                                    </span>
+                                                </li>
+                                            ),
+                                        )}
+                                    </ul>
+                                </AdminCard>
+                            ) : null}
                         </>
                     )}
                 </div>

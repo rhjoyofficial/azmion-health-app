@@ -1,8 +1,10 @@
-// Legal holds (plan-WP-08 decision 34, spec/03 9.1): a hold on a person or on one consult stops the
-// deletion of that data until it is released; it never blocks the person's own export or consent
-// rights. Admin only. Placing a hold takes a reason of 20 characters or more; a release takes a
-// reason too and says before its button works what it lets happen and that every active admin is
-// told. Both writes go through the step-up. The list is server-paged, live holds first.
+// Legal holds (plan-WP-08 decision 34, spec/03 9.1): a hold on a person stops the deletion of that
+// data until it is released; it never blocks the person's own export or consent rights. Admin
+// only. The form offers no hold on one consult yet: no staff page shows the id of a consult (the
+// list can show such a hold). Placing a hold takes a reason of 20 characters or more; a release
+// takes a reason too and says before its button works which hold it is, what it lets happen and
+// that every active admin is told. Both writes go through the step-up. The list is server-paged,
+// live holds first.
 import { Scale } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -13,7 +15,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Sheet } from '@/kit/feedback/sheet';
 import { FormField } from '@/kit/forms/form-field';
-import { SegmentedControl } from '@/kit/forms/segmented-control';
+import { OtherErrors, errorWords } from '@/kit/forms/other-errors';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { useFormat } from '@/kit/i18n/hooks';
@@ -26,11 +28,9 @@ const HOLD_REASON = { min: 20, max: 500 };
 /** The reason of a release: any words, as on the WP-09 pages. */
 const RELEASE_REASON = { minLength: 1, maxLength: 500 };
 
-type SubjectType = LegalHoldRow['subject']['type'];
+type PlaceForm = { personId: string; reason: string };
 
-type PlaceForm = { type: SubjectType; id: string; reason: string };
-
-const blank: PlaceForm = { type: 'person', id: '', reason: '' };
+const blank: PlaceForm = { personId: '', reason: '' };
 
 export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
     const { t } = useI18n();
@@ -43,12 +43,24 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
     const [busy, setBusy] = useState(false);
     const [failure, setFailure] = useState<string | null>(null);
 
+    // A new form every time: never the person of the one before.
+    const openForm = () => {
+        setForm(blank);
+        setErrors({});
+        setPlacing(true);
+    };
+
     const place = () => {
+        // Enter in the id box while the first hold is on its way.
+        if (busy) {
+            return;
+        }
+
         const next: Record<string, string> = {};
         const reason = form.reason.trim();
 
-        if (form.id.trim() === '') {
-            next.id = t(`accounts.admin.holds.error.${form.type}`);
+        if (form.personId.trim() === '') {
+            next.person_id = t('accounts.admin.holds.error.person');
         }
 
         if (reason.length < HOLD_REASON.min) {
@@ -68,12 +80,7 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
             {
                 method: 'post',
                 url: actions.place,
-                data: {
-                    ...(form.type === 'person'
-                        ? { person_id: form.id.trim() }
-                        : { consult_id: form.id.trim() }),
-                    reason,
-                },
+                data: { person_id: form.personId.trim(), reason },
             },
             {
                 onSuccess: () => {
@@ -83,20 +90,9 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
                 },
                 onDeferred: () => setPlacing(false),
                 onError: (failed) => {
-                    const messages = Object.fromEntries(
-                        Object.entries(failed).map(([key, value]) => [
-                            key,
-                            String(value),
-                        ]),
-                    );
-
-                    const about =
-                        messages.person_id ?? messages.consult_id ?? null;
-
+                    // Closed for the step-up: open again, with what was typed.
                     setPlacing(true);
-                    setErrors(
-                        about === null ? messages : { ...messages, id: about },
-                    );
+                    setErrors(errorWords(failed));
                 },
                 onFinish: () => setBusy(false),
             },
@@ -150,6 +146,7 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
         {
             key: 'reason',
             header: t('accounts.admin.holds.column.reason'),
+            priority: 2,
             cell: (row) => (
                 <span className="whitespace-pre-wrap">{row.reason}</span>
             ),
@@ -157,6 +154,7 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
         {
             key: 'placed',
             header: t('accounts.admin.holds.column.placed'),
+            priority: 3,
             cell: (row) =>
                 t('admin_common.who_when', {
                     who: row.placedByName,
@@ -166,7 +164,7 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
         {
             key: 'state',
             header: t('accounts.admin.holds.column.state'),
-            priority: 2,
+            priority: 4,
             cell: (row) =>
                 row.releasedAt === null ? (
                     <Badge tone="warning">
@@ -197,7 +195,7 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
             key: 'action',
             header: t('accounts.admin.holds.column.action'),
             align: 'end',
-            priority: 3,
+            priority: 5,
             cell: (row) =>
                 row.releaseUrl ? (
                     <Button
@@ -206,6 +204,7 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
                         onClick={() => setReleasing(row)}
                         aria-label={t('accounts.admin.holds.release_of', {
                             name: row.subject.label,
+                            reason: row.reason,
                         })}
                     >
                         {t('accounts.admin.holds.release')}
@@ -219,7 +218,7 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
             title={t('accounts.admin.holds.title')}
             description={t('accounts.admin.holds.description')}
             actions={
-                <Button icon={Scale} onClick={() => setPlacing(true)}>
+                <Button icon={Scale} onClick={openForm}>
                     {t('accounts.admin.holds.place')}
                 </Button>
             }
@@ -257,37 +256,25 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
                         place();
                     }}
                 >
-                    <SegmentedControl<SubjectType>
-                        label={t('accounts.admin.holds.on')}
-                        value={form.type}
-                        onChange={(type) =>
-                            setForm((current) => ({ ...current, type }))
-                        }
-                        options={[
-                            {
-                                value: 'person',
-                                label: t('accounts.admin.holds.type.person'),
-                            },
-                            {
-                                value: 'consult',
-                                label: t('accounts.admin.holds.type.consult'),
-                            },
-                        ]}
+                    <OtherErrors
+                        errors={errors}
+                        fields={['person_id', 'reason']}
                     />
                     <FormField
-                        label={t(`accounts.admin.holds.id.${form.type}`)}
-                        error={errors.id}
+                        label={t('accounts.admin.holds.id.person')}
+                        hint={t('accounts.admin.holds.person_hint')}
+                        error={errors.person_id}
                         required
                     >
                         {(control) => (
                             <TextInput
                                 {...control}
                                 autoComplete="off"
-                                value={form.id}
+                                value={form.personId}
                                 onChange={(event) =>
                                     setForm((current) => ({
                                         ...current,
-                                        id: event.target.value,
+                                        personId: event.target.value,
                                     }))
                                 }
                             />
@@ -340,7 +327,35 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
                 }}
                 busy={busy}
                 onConfirm={release}
-            />
+            >
+                {releasing ? (
+                    <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-body">
+                        <dt className="text-text-secondary">
+                            {t('accounts.admin.holds.column.subject')}
+                        </dt>
+                        <dd>
+                            {t(
+                                `accounts.admin.holds.type.${releasing.subject.type}`,
+                            )}
+                        </dd>
+                        <dt className="text-text-secondary">
+                            {t('accounts.admin.holds.column.reason')}
+                        </dt>
+                        <dd className="whitespace-pre-wrap">
+                            {releasing.reason}
+                        </dd>
+                        <dt className="text-text-secondary">
+                            {t('accounts.admin.holds.column.placed')}
+                        </dt>
+                        <dd>
+                            {t('admin_common.who_when', {
+                                who: releasing.placedByName,
+                                when: format.dateTime(releasing.placedAt),
+                            })}
+                        </dd>
+                    </dl>
+                ) : null}
+            </ConfirmDialog>
         </AdminPage>
     );
 }
