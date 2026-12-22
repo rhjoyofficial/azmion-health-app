@@ -943,4 +943,47 @@ describe('WP-08 patient account pages on a small phone', () => {
             await expectNoAxeViolationsAll();
         },
     );
+
+    // The row of tabs is wider than a phone: it scrolls sideways, and the open tab must be in view.
+    it.each(
+        (
+            [
+                ['family', () => <Family {...family} />],
+                ['access-log', () => <AccessLog {...accessLog} />],
+                ['consents', () => <Consents {...consents} />],
+                ['data-rights', () => <DataRights {...dataRights} />],
+                ['preferences', () => <Preferences {...preferences} />],
+            ] as const
+        ).flatMap(([name, render]) =>
+            (['bn', 'en'] as const).map((locale) => ({ name, render, locale })),
+        ),
+    )(
+        '$name shows its open tab whole in the tab row, large text, $locale',
+        async ({ render, locale }) => {
+            await page.viewport(360, 800);
+            await renderKitPage(render(), {
+                locale,
+                largeText: true,
+                props: { auth: { user: { id: 'u1', name: me.name } } },
+            });
+
+            const open = document.querySelector<HTMLElement>(
+                'main nav [aria-current="page"]',
+            );
+            const row = open?.closest('ul');
+
+            expect(open).not.toBeNull();
+
+            const tab = open!.getBoundingClientRect();
+            const frame = row!.getBoundingClientRect();
+
+            expect(tab.left).toBeGreaterThanOrEqual(frame.left - 0.5);
+            expect(tab.right).toBeLessThanOrEqual(frame.right + 0.5);
+            // Nothing of a tab is cut: not above, not below, and every other tab can be scrolled to.
+            expect(tab.top).toBeGreaterThanOrEqual(frame.top - 0.5);
+            expect(tab.bottom).toBeLessThanOrEqual(frame.bottom + 0.5);
+            expect(getComputedStyle(row!).overflowX).toBe('auto');
+            expect(row!.scrollHeight).toBeLessThanOrEqual(row!.clientHeight);
+        },
+    );
 });

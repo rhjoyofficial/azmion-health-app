@@ -197,7 +197,7 @@ describe('consents page', () => {
             within(
                 screen.getByRole('navigation', { name: 'Account pages' }),
             ).getByRole('link', { current: 'page' }),
-        ).toHaveTextContent(messagesFor('en')['accounts.tabs.consents']);
+        ).toHaveTextContent('Consent history');
         expect(
             screen.getByText(/What Rahima Begum agreed to, and when\./),
         ).toBeVisible();
@@ -460,7 +460,9 @@ describe('consents page', () => {
         renderKit(<Consents {...props} />);
 
         expect(
-            screen.getByRole('link', { name: 'My data rights' }),
+            within(card('Agreements')).getByRole('link', {
+                name: 'My data rights',
+            }),
         ).toHaveAttribute('href', '/app/account/data-rights');
     });
 

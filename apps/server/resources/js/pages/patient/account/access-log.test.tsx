@@ -313,6 +313,6 @@ describe('access log page, its tab', () => {
             within(
                 screen.getByRole('navigation', { name: 'Account pages' }),
             ).getByRole('link', { current: 'page' }),
-        ).toHaveAttribute('href', '/app/tab/access_log');
+        ).toHaveTextContent('Who opened my record');
     });
 });

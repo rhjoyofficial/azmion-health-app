@@ -560,7 +560,7 @@ describe('sharing page, its tab', () => {
             within(
                 screen.getByRole('navigation', { name: 'Account pages' }),
             ).getByRole('link', { current: 'page' }),
-        ).toHaveAttribute('href', '/app/tab/sharing');
+        ).toHaveTextContent('Privacy and sharing');
         expect(
             screen.getByText(
                 /other people may see of the record of Rahima Begum/,

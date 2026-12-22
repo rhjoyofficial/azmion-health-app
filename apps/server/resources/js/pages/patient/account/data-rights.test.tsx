@@ -706,7 +706,7 @@ describe('my data rights: the tab and the answer', () => {
             within(
                 screen.getByRole('navigation', { name: 'Account pages' }),
             ).getByRole('link', { current: 'page' }),
-        ).toHaveAttribute('href', '/app/tab/data_rights');
+        ).toHaveTextContent('My data rights');
     });
 
     it('says "Request received", read out, only after the request went in', async () => {
