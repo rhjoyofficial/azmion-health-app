@@ -9,6 +9,7 @@ use App\Modules\Accounts\Http\Controllers\Web\FamilyController;
 use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
 use App\Modules\Accounts\Http\Controllers\Web\HealthRowsController;
 use App\Modules\Accounts\Http\Controllers\Web\InvitationController;
+use App\Modules\Accounts\Http\Controllers\Web\LostNumberController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
@@ -121,3 +122,12 @@ foreach (['app', 'console', 'admin'] as $s) {
         ->middleware(['auth', 'device-session', 'surface:'.$s, 'idle', ...($s === 'app' ? ['consent-current'] : []), 'can:'.PermissionKeys::SECURITY_MANAGE_OWN, 'throttle:api'])
         ->defaults('surface', $s)->name($s.'.account.preferences.save');
 }
+
+// WP-08 group D2 (support number move, decision 37). The lost-number page of a guest: the code to the new number, its
+// check, the form. The server sets the purpose of the code; the form needs the ticket the check put in the session.
+Route::prefix('app/lost-number')->middleware(['guest-surface:app', 'auth-page', 'throttle:public'])->name('app.lost-number')->group(function (): void {
+    Route::get('/', [LostNumberController::class, 'show']);
+    Route::post('code', [LostNumberController::class, 'sendCode'])->middleware('throttle:otp_send')->name('.code');
+    Route::post('verify', [LostNumberController::class, 'verify'])->middleware('throttle:otp_verify')->name('.verify');
+    Route::post('change-number', [LostNumberController::class, 'changeNumber'])->name('.change-number');
+});

@@ -7,6 +7,7 @@ use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
 use App\Modules\Accounts\Http\Controllers\Api\FamiliesController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
 use App\Modules\Accounts\Http\Controllers\Api\InvitationsController;
+use App\Modules\Accounts\Http\Controllers\Api\NumberMoveController;
 use App\Modules\Accounts\Http\Controllers\Api\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Api\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Api\ProfilesController;
@@ -72,3 +73,10 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
 Route::patch('me/preferences', PreferencesController::class)
     ->middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient,app:doctor', 'consent-current', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN, 'throttle:api'])
     ->name('api.me.preferences');
+
+// WP-08 group D2 (support number move, decision 37): the guest's lost-number move of the patient app. Public: the person
+// holds no account they can enter; the ticket of a right code rides in the body of the submit.
+Route::prefix('phone-change-requests')->middleware('throttle:public')->name('api.phone-change-requests')->group(function (): void {
+    Route::post('code', [NumberMoveController::class, 'code'])->middleware('throttle:otp_send')->name('.code');
+    Route::post('verify', [NumberMoveController::class, 'verify'])->middleware('throttle:otp_verify')->name('.verify');
+});
