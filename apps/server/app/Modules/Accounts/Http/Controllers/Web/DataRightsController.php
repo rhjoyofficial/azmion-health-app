@@ -88,7 +88,8 @@ final class DataRightsController
             if ($request->headers->has('X-Inertia')) {
                 $download->check($viewer, $id);
 
-                return Inertia::location($request->url());
+                // A path, not an address built from the request (OutboundLinksTest): the browser resolves it on its own host.
+                return Inertia::location("/app/data-requests/{$id}/download");
             }
 
             return $download->handle($viewer, $id);
