@@ -80,7 +80,7 @@ final class RecordConsentTicks
     private function asked(array $ticks, array $versions, string $shownLocale): Collection
     {
         $current = $this->status->shown($shownLocale);
-        if ($current->isEmpty()) {
+        if (! ConsentStatus::hasRequired($current)) {
             throw new AuthProblem('consent_required', 422);
         }
         // A document the page did not show (an optional one already accepted at its latest version) is left as it is.

@@ -104,8 +104,14 @@ final class ConsentStatus
         return array_values(array_filter($personIds, fn (string $id): bool => count($accepted[$id] ?? []) < $required->count()));
     }
 
+    /** @param  Collection<string, ConsentDocument>  $published */
+    public static function hasRequired(Collection $published): bool
+    {
+        return $published->contains(fn (ConsentDocument $doc): bool => $doc->is_required);
+    }
+
     /**
-     * No published text at all: fail closed, the required consent reads as due.
+     * No required text is published: fail closed, the required consent reads as due, also while the optional one stands.
      *
      * @return Collection<string, ConsentDocument>
      */
@@ -161,7 +167,7 @@ final class ConsentStatus
             // Fail closed: an account with no profile cannot show its consent as current.
             $current = $this->current($locale);
 
-            return $current->isEmpty() ? $this->nothingPublished() : $current;
+            return self::hasRequired($current) ? $current : $this->nothingPublished();
         }
 
         return $this->dueFor($personId, $locale);
@@ -186,7 +192,7 @@ final class ConsentStatus
     public function dueFor(string $personId, string $locale): Collection
     {
         $current = $this->current($locale);
-        if ($current->isEmpty()) {
+        if (! self::hasRequired($current)) {
             return $this->nothingPublished();
         }
 

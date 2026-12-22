@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Http\Controllers\Web;
 
 use App\Core\Http\ListQuery;
 use App\Modules\Accounts\Actions\Consent\AiListeningStatus;
+use App\Modules\Accounts\Actions\Consent\GiveOptionalConsent;
 use App\Modules\Accounts\Actions\Consent\RenewConsent;
 use App\Modules\Accounts\Actions\Consent\SetAiListening;
 use App\Modules\Accounts\Actions\Consent\WithdrawConsent;
@@ -64,6 +65,8 @@ final class ConsentsController
                     BindPerson::basis($request) === PersonBasis::Own => '/app/consent/renew',
                     default => "{$base}/consents/renew",
                 },
+                // The way back of the optional tick; the required one is asked first.
+                'agreeOptional' => ! $optional && $status->isCurrentFor($person->id) ? "{$base}/consents/optional" : null,
                 'dataRights' => '/app/account/data-rights',
             ],
         ]);
@@ -114,6 +117,33 @@ final class ConsentsController
         $renew->handle($viewer, BindPerson::person($request)->id, $request->ticks(), $request->versions(), $request->shownLocale());
 
         return redirect($dependants->nextUrl($viewer) ?? '/app/family', 303);
+    }
+
+    /** The optional sign-up text of one person, to give it back after it was withdrawn (review of group C, L2): the own person or a dependant. */
+    public function showOptional(Request $request, ConsentStatus $status): Response|RedirectResponse
+    {
+        $person = BindPerson::person($request);
+        $optional = $status->current(app()->getLocale())->where('key', GiveOptionalConsent::KEY);
+        if ($optional->isEmpty() || $status->stateOf($person->id, GiveOptionalConsent::KEY) === 'given' || ! $status->isCurrentFor($person->id)) {
+            return redirect("/app/people/{$person->id}/consents", 303);
+        }
+
+        return AccountPages::render('consent-renew-person', [
+            'person' => ['personId' => $person->id, 'name' => $person->display_name],
+            'documents' => ConsentPages::documents($optional, true),
+            // This text says nothing about AI listening.
+            'aiListeningOff' => false,
+            'problem' => AccountPages::problem($request),
+            'actions' => ['submit' => "/app/people/{$person->id}/consents/optional", 'back' => "/app/people/{$person->id}/consents"],
+        ]);
+    }
+
+    public function submitOptional(ConsentTicksRequest $request, GiveOptionalConsent $give): RedirectResponse
+    {
+        $person = BindPerson::person($request);
+        $give->handle(AccountPages::user($request), $person->id, $request->ticks(), $request->versions(), $request->shownLocale());
+
+        return redirect("/app/people/{$person->id}/consents", 303);
     }
 
     /** The AI listening switch (decision 24, CR-07): no step-up either way. */

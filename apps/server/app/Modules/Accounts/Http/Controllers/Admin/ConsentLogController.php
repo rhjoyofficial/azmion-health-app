@@ -15,6 +15,7 @@ use App\Core\Time\DhakaTime;
 use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Accounts\Http\Requests\ConsentLogSearchRequest;
+use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\ConsentLogReader;
@@ -65,7 +66,7 @@ final class ConsentLogController
 
         $answer = redirect()->to(PublicUrl::to(self::FORM.'/searches/'.$id), 303);
 
-        return $person === null ? $answer->withErrors(['search' => Words::get('accounts.admin.no_match')]) : $answer;
+        return $person === null ? $answer->withErrors(['search' => Words::get('accounts.consent_log.no_match')]) : $answer;
     }
 
     public function show(Request $request, string $search): Response|RedirectResponse
@@ -89,6 +90,8 @@ final class ConsentLogController
                 'from' => self::filter($request, 'from'),
                 'to' => self::filter($request, 'to'),
             ],
+            // A small fixed set: the choices of the key filter, which matches a whole key.
+            'textKeys' => ConsentDocument::query()->distinct()->orderBy('key')->pluck('key')->all(),
             'needsReason' => $this->reader->needsReason(self::staff($request)),
             'person' => $lookup === null || $person === null ? null : ['personId' => $person->id, 'name' => (string) $person->display_name],
             'records' => $lookup === null || $person === null ? null : $this->records($request, $person),

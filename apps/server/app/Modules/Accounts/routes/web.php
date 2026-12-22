@@ -137,6 +137,12 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::put('people/{person}/ai-listening', [ConsentsController::class, 'aiListening'])
             ->middleware(['can:'.ConsentPermissions::AI_LISTENING, 'throttle:api', 'person:manage'])->name('people.ai-listening');
     });
+// The optional tick given back (review of group C, L2). Not on the list of decision 24, so it waits behind the gate.
+Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:'.ConsentPermissions::MANAGE_OWN, 'throttle:api', 'person:manage'])
+    ->name('app.')->whereUuid(['person'])->group(function (): void {
+        Route::get('people/{person}/consents/optional', [ConsentsController::class, 'showOptional'])->name('people.consents.optional');
+        Route::post('people/{person}/consents/optional', [ConsentsController::class, 'submitOptional'])->name('people.consents.optional.submit');
+    });
 
 // Decision 10: the display choices of any signed-in account, one route a surface. The key every role holds for its own account is the gate.
 foreach (['app', 'console', 'admin'] as $s) {

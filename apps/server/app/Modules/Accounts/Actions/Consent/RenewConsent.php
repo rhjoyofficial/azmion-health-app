@@ -64,7 +64,7 @@ final class RenewConsent
             $this->status->hold();
 
             $current = $this->status->shown($shownLocale);
-            if ($current->isEmpty()) {
+            if (! ConsentStatus::hasRequired($current)) {
                 throw new AccountsProblem('consent_text_changed', 409, 'versions');
             }
             // A text the page did not show (the optional one, answered already in its latest version) is left as it is.

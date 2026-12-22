@@ -1109,6 +1109,8 @@ export type ConsentLogPageProps = {
         from: string | null;
         to: string | null;
     };
+    /** Every key a consent text has, in name order: the choices of the key filter (it matches a whole key). */
+    textKeys: string[];
     /** OPS must write a reason (10 to 300) before the person or any row shows; false for ADM. */
     needsReason: boolean;
     /**

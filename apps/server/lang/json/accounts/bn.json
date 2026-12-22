@@ -3,6 +3,7 @@
     "accounts.admin.toast.consent_text_drafted": "দুই ভাষায় খসড়া তৈরি হয়েছে।",
     "accounts.admin.toast.consent_text_published": "প্রকাশ হয়েছে। আগের সংস্করণটি তুলে রাখা হয়েছে।",
     "accounts.admin.toast.consent_text_saved": "খসড়া সেভ হয়েছে।",
+    "accounts.consent_log.no_match": "এই নম্বর বা আইডিতে কোনো রোগী পাওয়া যায়নি",
     "accounts.family.default_name": "{name}-এর পরিবার",
     "accounts.removal_reason.added_by_mistake": "ভুল করে যোগ করা হয়েছিল",
     "accounts.removal_reason.no_longer_managed": "আমি আর দেখাশোনা করি না",
