@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Controllers\Admin;
 
+use App\Core\Http\ETag;
 use App\Core\Http\PublicUrl;
 use App\Core\Time\DhakaTime;
 use App\Core\Ui\Words;
@@ -24,7 +25,8 @@ use Inertia\Response;
  * AD-36, the consent texts (plan-WP-08 decision 25; props: types/admin-pages.d.ts ConsentTextsPageProps and
  * ConsentTextEditPageProps). Who: `accounts.consent_texts.publish` (ADM) on every route; publishing also takes a fresh
  * step-up, asked by the route and again by its Action. The texts are company wording, not patient data. Every write
- * carries a reason, answers 303 and shows a toast.
+ * carries a reason, answers 303 and shows a toast; a save also carries the row version of its language, a publish the one
+ * of both drafts, as the page showed them, and an old one is refused (StaleWrite, 409).
  */
 final class ConsentTextController
 {
@@ -52,14 +54,17 @@ final class ConsentTextController
 
     public function show(string $key, string $version): Response
     {
+        // The row versions first, the words after them: a save in between makes a version old, never the words.
+        $rowVersions = ConsentTexts::rowVersions(self::version($key, (int) $version));
         $texts = self::version($key, (int) $version);
         $any = $texts->first() ?? abort(404);
         $isDraft = $any->status === 'draft';
         $earlier = ConsentDocument::query()->where('key', $key)->where('version', '<', $any->version)->orderByDesc('version')->first();
 
         return Inertia::render('admin/consent-texts/edit', [
-            'key' => $key,
+            'textKey' => $key,
             'version' => $any->version,
+            'draftVersion' => $isDraft ? ConsentTexts::draftVersion($rowVersions) : null,
             'status' => $any->status,
             'audience' => $any->audience,
             'signupTick' => $any->signup_tick,
@@ -67,8 +72,8 @@ final class ConsentTextController
             'purposes' => $any->purposes,
             'lockedPurposes' => $earlier->purposes ?? [],
             'texts' => [
-                'bn' => self::language($texts->firstWhere('locale', 'bn') ?? abort(404), $isDraft),
-                'en' => self::language($texts->firstWhere('locale', 'en') ?? abort(404), $isDraft),
+                'bn' => self::language($texts->firstWhere('locale', 'bn') ?? abort(404), $isDraft, $rowVersions),
+                'en' => self::language($texts->firstWhere('locale', 'en') ?? abort(404), $isDraft, $rowVersions),
             ],
             'actions' => [
                 'publish' => $isDraft && ConsentTexts::complete($texts) ? self::url($key, $any->version).'/publish' : null,
@@ -80,7 +85,7 @@ final class ConsentTextController
     public function update(ConsentTextRequest $request, UpdateConsentDraft $update, string $doc): RedirectResponse
     {
         $document = ConsentDocument::query()->findOrFail(strtolower($doc));
-        $update->handle($document->id, $request->purposes(), $request->text('title'), $request->text('body'), $request->text('reason'));
+        $update->handle($document->id, $request->purposes(), $request->text('title'), $request->text('body'), $request->text('reason'), ETag::sent($request));
 
         return self::done('accounts.admin.toast.consent_text_saved', self::url((string) $document->key, $document->version));
     }
@@ -89,7 +94,7 @@ final class ConsentTextController
     {
         $user = $request->user();
         abort_unless($user instanceof User, 401);
-        $publish->handle($user, $key, (int) $version, $request->reason());
+        $publish->handle($user, $key, (int) $version, ETag::sent($request), $request->reason());
 
         return self::done('accounts.admin.toast.consent_text_published', self::url($key, (int) $version));
     }
@@ -117,11 +122,15 @@ final class ConsentTextController
         ];
     }
 
-    /** @return array{documentId: string, title: string, body: string, updateUrl: string|null} ConsentTextLanguage */
-    private static function language(ConsentDocument $text, bool $isDraft): array
+    /**
+     * @param  array<string, string>  $rowVersions  by document id
+     * @return array{documentId: string, version: string, title: string, body: string, updateUrl: string|null} ConsentTextLanguage
+     */
+    private static function language(ConsentDocument $text, bool $isDraft, array $rowVersions): array
     {
         return [
             'documentId' => $text->id,
+            'version' => $rowVersions[$text->id] ?? abort(404),
             'title' => (string) $text->title,
             'body' => (string) $text->body,
             'updateUrl' => $isDraft ? PublicUrl::to(self::BASE.'/'.$text->id) : null,

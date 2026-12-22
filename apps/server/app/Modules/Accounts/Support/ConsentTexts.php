@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
+use App\Core\Http\ETag;
+use App\Core\Http\StaleWrite;
 use App\Modules\Accounts\Models\ConsentDocument;
 use Illuminate\Support\Collection;
 
@@ -51,7 +53,44 @@ final class ConsentTexts
     }
 
     /**
-     * Both languages are there with a title and a text.
+     * The row version of each language of one version of a text (plan-WP-08 decision 8): what the page shows and a save
+     * sends back for its own language.
+     *
+     * @param  Collection<int, ConsentDocument>  $version  the rows of one version
+     * @return array<string, string> by document id
+     */
+    public static function rowVersions(Collection $version): array
+    {
+        return $version->mapWithKeys(fn (ConsentDocument $row): array => [(string) $row->id => (string) ETag::of('consent_documents', (string) $row->id)])->all();
+    }
+
+    /**
+     * The two languages together: another value as soon as either is saved. A publish sends it, because it puts out both.
+     *
+     * @param  array<string, string>  $rowVersions  of rowVersions()
+     */
+    public static function draftVersion(array $rowVersions): string
+    {
+        return ETag::ofSet('consent_texts', $rowVersions);
+    }
+
+    /**
+     * Refuses the publish of a page that showed other words than the drafts hold now.
+     *
+     * @param  Collection<int, ConsentDocument>  $drafts  the locked rows of one version
+     *
+     * @throws StaleWrite
+     */
+    public static function assertFresh(Collection $drafts, ?string $sent): void
+    {
+        if (! ETag::matches($sent, self::draftVersion(self::rowVersions($drafts)))) {
+            throw new StaleWrite;
+        }
+    }
+
+    /**
+     * Both languages are there with a title and a text of their own. A new pair starts with the same words in both, so
+     * the same title or the same text (spaces and line breaks apart) means that one language was never written.
      *
      * @param  Collection<int, ConsentDocument>  $version  the rows of one version
      */
@@ -60,6 +99,14 @@ final class ConsentTexts
         $written = $version->filter(fn (ConsentDocument $row): bool => trim((string) $row->title) !== '' && trim((string) $row->body) !== '')
             ->pluck('locale')->all();
 
-        return array_diff(self::LOCALES, $written) === [];
+        return array_diff(self::LOCALES, $written) === [] && self::differ($version, 'title') && self::differ($version, 'body');
+    }
+
+    /** @param  Collection<int, ConsentDocument>  $version */
+    private static function differ(Collection $version, string $field): bool
+    {
+        $words = $version->map(fn (ConsentDocument $row): string => trim((string) preg_replace('/\s+/u', ' ', (string) $row->getAttribute($field))));
+
+        return $words->unique()->count() === $version->count();
     }
 }

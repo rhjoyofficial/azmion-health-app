@@ -11,7 +11,7 @@
     "accounts_errors.consent_required_for_person": "This person needs to accept the new terms first. Open their consent page.",
     "accounts_errors.consent_text_changed": "The text has changed. Open the page again, read the new text and tick it.",
     "accounts_errors.consent_text_frozen": "This version is published or retired, so it can only be read. Make a new draft version to change the words.",
-    "accounts_errors.consent_text_incomplete": "Write the title and the text in Bangla and in English first. Nothing was published.",
+    "accounts_errors.consent_text_incomplete": "Write the title and the text in Bangla and in English first, each in its own words. Nothing was published.",
     "accounts_errors.consent_tick_required": "Tick the required box to go on.",
     "accounts_errors.cooloff_active": "Your PIN was reset recently. You can do this in {m} minutes.",
     "accounts_errors.declaration_required": "For an adult you need to tick this declaration.",

@@ -7,7 +7,7 @@ namespace App\Modules\Accounts\Http\Requests;
 use App\Core\Http\ProblemValidation;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** POST /admin/consent-texts/{key}/{version}/publish (plan-WP-08 decision 25): { reason }; the version is in the address. */
+/** POST /admin/consent-texts/{key}/{version}/publish (plan-WP-08 decision 25): { reason, version }: `version` is the draftVersion the page showed (ETag::sent); the version number is in the address. */
 final class PublishConsentTextRequest extends FormRequest
 {
     use ProblemValidation;
