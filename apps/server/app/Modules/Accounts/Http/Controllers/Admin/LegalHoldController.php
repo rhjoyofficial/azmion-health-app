@@ -15,6 +15,7 @@ use App\Modules\Accounts\Http\Requests\Admin\PlaceLegalHoldRequest;
 use App\Modules\Accounts\Http\Requests\Admin\ReleaseLegalHoldRequest;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\LegalHolds;
 use App\Modules\Accounts\Support\PeopleLists;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -28,7 +29,7 @@ final class LegalHoldController
 {
     private const string LIST = '/admin/legal-holds';
 
-    public function index(Request $request, AuditActorLabels $labels): Response
+    public function index(Request $request, AuditActorLabels $labels, LegalHolds $live): Response
     {
         Gate::authorize('viewAny', LegalHold::class);
         // Live holds first, then the newest (the ids are uuidv7, so ListQuery's own tie-break by id is the time).
@@ -38,7 +39,9 @@ final class LegalHoldController
         $consults = array_values(array_filter(array_map(fn (LegalHold $hold): ?string => $hold->consult_id, $page->data)));
         $personOf = DB::table('consults')->whereIn('id', $consults)->pluck('person_id', 'id');
         $subject = fn (LegalHold $hold): string => (string) ($hold->person_id ?? $personOf[$hold->consult_id] ?? '');
-        $people = Person::query()->whereIn('id', array_filter(array_map($subject, $page->data)))->pluck('display_name', 'id');
+        $held = array_values(array_unique(array_filter(array_map($subject, $page->data))));
+        $people = Person::query()->whereIn('id', $held)->pluck('display_name', 'id');
+        $holdsOn = $live->countLive($held);
         $staff = [];
         foreach ($page->data as $hold) {
             foreach (array_filter([$hold->placed_by, $hold->released_by]) as $id) {
@@ -61,6 +64,7 @@ final class LegalHoldController
                 'releasedByName' => $hold->released_by === null ? null : (string) ($names[$hold->released_by] ?? ''),
                 'releasedAt' => $hold->released_at === null ? null : PeopleLists::iso($hold->released_at),
                 'releaseReason' => $hold->release_reason,
+                'otherHoldRemains' => ($holdsOn[$subject($hold)] ?? 0) > ($hold->released_at === null ? 1 : 0),
                 'releaseUrl' => $hold->released_at === null ? PublicUrl::to(self::LIST.'/'.$hold->id) : null,
             ])->toArray(),
             'actions' => ['place' => PublicUrl::to(self::LIST)],

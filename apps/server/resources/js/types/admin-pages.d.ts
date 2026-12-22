@@ -1127,6 +1127,8 @@ export type LegalHoldRow = {
     releasedByName: string | null;
     releasedAt: IsoTime | null;
     releaseReason: string | null;
+    /** Another hold is live on the same person (on them or on a consult of theirs): releasing this one does not free them. */
+    otherHoldRemains: boolean;
     /** DELETE { reason }, fresh step-up; null once released. Every active admin is told (lead decision O7). */
     releaseUrl: string | null;
 };

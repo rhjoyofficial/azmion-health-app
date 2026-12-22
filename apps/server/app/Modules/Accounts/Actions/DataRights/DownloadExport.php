@@ -19,6 +19,7 @@ use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\SensitiveAction;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -35,6 +36,13 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class DownloadExport
 {
+    private const array HEADERS = [
+        'Content-Type' => 'application/zip',
+        'X-Content-Type-Options' => 'nosniff',
+        'Cache-Control' => 'private, no-store',
+        'Content-Security-Policy' => "default-src 'none'; sandbox",
+    ];
+
     public function __construct(
         private readonly DataRequests $requests,
         private readonly SensitiveAction $sensitive,
@@ -46,8 +54,9 @@ final class DownloadExport
     ) {}
 
     /**
-     * Every check of a download and nothing else: no count, no access log row, no audit row. For the page's own request,
-     * which cannot save a file and is only sent on to the plain GET; that GET asks everything again. Throws as handle().
+     * Every check of a download and nothing else: no count, no access log row, no audit row. For a HEAD, and for the page's
+     * own request, which cannot save a file and is only sent on to the plain GET; that GET asks everything again. Throws
+     * as handle().
      */
     public function check(User $actor, string $requestId): void
     {
@@ -58,6 +67,14 @@ final class DownloadExport
             throw self::refusal($job->status);
         }
         self::file($job->file_id);
+    }
+
+    /** The answer to a HEAD: what a GET would say, without the file, and no download is used up (review RW8D1, L2). */
+    public function head(User $actor, string $requestId): Response
+    {
+        $this->check($actor, $requestId);
+
+        return new Response('', 200, self::HEADERS + ['Content-Disposition' => self::disposition()]);
     }
 
     /**
@@ -91,14 +108,12 @@ final class DownloadExport
             foreach ($chunks as $chunk) {
                 echo $chunk;
             }
-        }, 200, [
-            'Content-Type' => 'application/zip',
-            'Content-Length' => (string) $file->size_bytes,
-            'Content-Disposition' => HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, 'my-data.zip'),
-            'X-Content-Type-Options' => 'nosniff',
-            'Cache-Control' => 'private, no-store',
-            'Content-Security-Policy' => "default-src 'none'; sandbox",
-        ]);
+        }, 200, self::HEADERS + ['Content-Length' => (string) $file->size_bytes, 'Content-Disposition' => self::disposition()]);
+    }
+
+    private static function disposition(): string
+    {
+        return HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, 'my-data.zip');
     }
 
     /** @return array{DataRightsRequest, PersonBasis} the export request, once the actor may take it here and now */

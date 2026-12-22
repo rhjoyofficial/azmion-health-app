@@ -28,8 +28,6 @@ final class LostRequests
     public function __construct(
         private readonly DataRequests $requests,
         private readonly PersonAccess $access,
-        private readonly Families $families,
-        private readonly FormerFamily $former,
         private readonly ExportJobs $exports,
         private readonly AuditLogger $audit,
     ) {}
@@ -68,7 +66,7 @@ final class LostRequests
             AccountNotices::sendAfterCommit($asker, 'accounts.data_request_closed');
         }
         $person = Person::query()->findOrFail($request->person_id);
-        foreach ($this->mayAskNow($person, $request->type) as $user) {
+        foreach ($this->requests->mayAsk($person, $request->type) as $user) {
             if ($user->id !== $request->requested_by && $user->id !== $askingNow?->id) {
                 AccountNotices::sendAfterCommit($user, 'accounts.data_request_unfinished', ['name' => $person->display_name], personId: $person->id);
             }
@@ -84,19 +82,5 @@ final class LostRequests
                 $this->close($request);
             }
         }
-    }
-
-    /** @return list<User> with an active login: the person or the live managers; for the export of a removed dependant, inside the window, the managers it was removed from */
-    private function mayAskNow(Person $person, string $type): array
-    {
-        if ($person->erased_at !== null) {
-            return [];
-        }
-        if ($person->deleted_at === null) {
-            return array_values(array_filter($this->families->managersOf($person), fn (User $user): bool => $user->status === 'active'));
-        }
-
-        return $type !== 'export' ? [] : array_values(array_filter($this->former->managersOf($person->id),
-            fn (User $user): bool => $this->access->basis($user, $person->id, Scope::RemovedRecord) !== null));
     }
 }

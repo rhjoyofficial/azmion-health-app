@@ -62,8 +62,8 @@ final class ProfileSection implements PersonDataSection
         ], fn (mixed $value): bool => $value !== null));
         $part->line('name', $person->display_name)
             ->line('birth_date', SectionPart::day($person->birth_date))
-            ->line('sex', "@sex.{$person->sex}")
-            ->line('language', "@language.{$person->preferred_language}")
+            ->line('sex', SectionPart::word("sex.{$person->sex}"))
+            ->line('language', SectionPart::word("language.{$person->preferred_language}"))
             ->line('blood_group', $person->blood_group)
             ->line('nid', $identity?->nid_number_enc)
             ->line('address', $identity?->address_enc, $place?->upazila->nameEn, $place?->district->nameEn);
@@ -82,7 +82,7 @@ final class ProfileSection implements PersonDataSection
                 'recordedDate' => SectionPart::moment($allergy->created_at),
                 'note' => [['text' => "source: {$allergy->source}"]],
             ], fn (mixed $value): bool => $value !== null));
-            $part->line('allergy', $allergy->substance, $allergy->reaction_enc, "@severity.{$allergy->severity}", "@source.{$allergy->source}");
+            $part->line('allergy', $allergy->substance, $allergy->reaction_enc, SectionPart::word("severity.{$allergy->severity}"), SectionPart::word("source.{$allergy->source}"));
         }
 
         foreach (PersonCondition::query()->where('person_id', $personId)->orderBy('created_at')->orderBy('id')->get() as $condition) {
@@ -98,7 +98,7 @@ final class ProfileSection implements PersonDataSection
                 'onsetDateTime' => SectionPart::day($condition->onset_on),
                 'recordedDate' => SectionPart::moment($condition->created_at),
             ], fn (mixed $value): bool => $value !== null));
-            $part->line('condition', $condition->text_enc ?? $condition->code, "@condition.{$condition->status}", SectionPart::day($condition->onset_on));
+            $part->line('condition', $condition->text_enc ?? $condition->code, SectionPart::word("condition.{$condition->status}"), SectionPart::day($condition->onset_on));
         }
 
         // A privacy rule hides the person's things from one family adult: their own choice, so their own data.

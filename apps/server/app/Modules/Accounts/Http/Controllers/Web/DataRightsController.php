@@ -92,7 +92,7 @@ final class DataRightsController
                 return Inertia::location("/app/data-requests/{$id}/download");
             }
 
-            return $download->handle($viewer, $id);
+            return $request->isMethod('HEAD') ? $download->head($viewer, $id) : $download->handle($viewer, $id);
         } catch (AuthProblem|AccountsProblem $problem) {
             if ($request->expectsJson()) {
                 throw $problem;

@@ -43,8 +43,8 @@ final class FamilySection implements PersonDataSection
             ->get(['m.family_group_id', 'm.member_role', 'm.relationship', 'm.joined_at', 'g.name']);
 
         foreach ($own as $row) {
-            $part->line('family_name', (string) $row->name, '@role.'.$row->member_role, $row->relationship === null ? null : '@relationship.'.$row->relationship,
-                '@since', SectionPart::day($row->joined_at));
+            $part->line('family_name', (string) $row->name, SectionPart::word('role.'.$row->member_role), $row->relationship === null ? null : SectionPart::word('relationship.'.$row->relationship),
+                SectionPart::word('since'), SectionPart::day($row->joined_at));
             $others = DB::table('family_members as m')->join('persons as p', 'p.id', '=', 'm.person_id')
                 ->where('m.family_group_id', $row->family_group_id)->whereNull('m.left_at')->where('m.person_id', '!=', $personId)
                 ->whereNull('p.erased_at')->orderBy('p.display_name')->orderBy('p.id')
@@ -57,7 +57,7 @@ final class FamilySection implements PersonDataSection
                     'name' => [['text' => (string) $other->display_name]],
                     'relationship' => [['text' => 'family: '.$other->member_role.($other->relationship === null ? '' : ', '.$other->relationship)]],
                 ]);
-                $part->line('member', (string) $other->display_name, '@role.'.$other->member_role, $other->relationship === null ? null : '@relationship.'.$other->relationship);
+                $part->line('member', (string) $other->display_name, SectionPart::word('role.'.$other->member_role), $other->relationship === null ? null : SectionPart::word('relationship.'.$other->relationship));
             }
         }
 
@@ -67,7 +67,7 @@ final class FamilySection implements PersonDataSection
             ->get(['kind', 'status', 'phone_last3', 'expires_at', 'created_at']);
         foreach ($invitations as $invitation) {
             $waits = $invitation->kind === 'caregiver' && $invitation->status === 'pending' && CarbonImmutable::parse((string) $invitation->expires_at)->greaterThan($this->clock->now());
-            $part->line('invitation', '@kind.'.$invitation->kind, '@invite.'.$invitation->status, $waits ? '@number_ending' : null, $waits ? (string) $invitation->phone_last3 : null,
+            $part->line('invitation', SectionPart::word('kind.'.$invitation->kind), SectionPart::word('invite.'.$invitation->status), $waits ? SectionPart::word('number_ending') : null, $waits ? (string) $invitation->phone_last3 : null,
                 SectionPart::day($invitation->created_at));
         }
 

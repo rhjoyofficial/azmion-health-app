@@ -57,13 +57,13 @@ final class ConsentSection implements PersonDataSection
                 'dateTime' => SectionPart::moment($row->recorded_at),
                 'policyRule' => ['text' => $row->key === null ? $what : "{$row->key} v{$row->version} {$row->locale}"],
             ]);
-            $part->line('consent', (string) ($row->title ?? $what), $row->version === null ? null : '@version', $row->version === null ? null : (string) $row->version,
-                '@action.'.$row->action, SectionPart::day($row->recorded_at),
-                $row->giver_id === null ? null : '@by', match (true) {
+            $part->line('consent', (string) ($row->title ?? $what), $row->version === null ? null : SectionPart::word('version'), $row->version === null ? null : (string) $row->version,
+                SectionPart::word('action.'.$row->action), SectionPart::day($row->recorded_at),
+                $row->giver_id === null ? null : SectionPart::word('by'), match (true) {
                     $row->giver_id === null => null,
-                    $row->giver_id === $personId => '@me',
+                    $row->giver_id === $personId => SectionPart::word('me'),
                     in_array($row->given_by_user_id, $known, true) => (string) $row->giver_name,
-                    default => '@former_member',
+                    default => SectionPart::word('former_member'),
                 });
             if ($row->key !== null) {
                 $part->file("consents/{$row->key}-v{$row->version}-{$row->locale}.txt", $row->title."\n\n".$row->body."\n");

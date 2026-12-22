@@ -84,7 +84,8 @@ final class DataRequests
     }
 
     /**
-     * Who hears that this export is ready. Never the staff account that opened one: it may not take the file.
+     * Who hears that this export is ready: everybody who may take it (review RW8D1, L4), so a second manager who asked while
+     * it was being made hears it too. Never the staff account that opened one: it may not take the file.
      *
      * @return list<User>
      */
@@ -92,7 +93,26 @@ final class DataRequests
     {
         return $this->openedForFamily($request)
             ? $this->former->managersOf($request->person_id)
-            : array_values(User::query()->whereKey($request->requested_by)->where('account_kind', 'patient')->get()->all());
+            : $this->mayAsk(Person::query()->findOrFail($request->person_id), 'export');
+    }
+
+    /**
+     * Who may ask for this person now, with an active login: the person, or every live manager; for the export of a dependant
+     * removed inside the restore window, the managers it was removed from.
+     *
+     * @return list<User>
+     */
+    public function mayAsk(Person $person, string $type): array
+    {
+        if ($person->erased_at !== null) {
+            return [];
+        }
+        if ($person->deleted_at === null) {
+            return array_values(array_filter($this->families->managersOf($person), fn (User $user): bool => $user->status === 'active'));
+        }
+
+        return $type !== 'export' ? [] : array_values(array_filter($this->former->managersOf($person->id),
+            fn (User $user): bool => $this->access->basis($user, $person->id, Scope::RemovedRecord) !== null));
     }
 
     private function openedForFamily(DataRightsRequest $request): bool

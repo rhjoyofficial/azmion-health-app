@@ -16,7 +16,7 @@ use App\Modules\Accounts\Support\DataRequestRows;
 use App\Modules\Accounts\Support\DataRightsLists;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpFoundation\Response;
 
 /**
  * The data rights of the patient app (spec/05 M02; plan-WP-08 decisions 29 and 30): `/me/data-requests` is the caller's
@@ -49,9 +49,12 @@ final class DataRequestsController
     }
 
     /** The zip itself, in this answer: there is no link to it. */
-    public function download(Request $request, DownloadExport $download): StreamedResponse
+    public function download(Request $request, DownloadExport $download): Response
     {
-        return $download->handle(AccountPages::user($request), (string) $request->route('req'));
+        $viewer = AccountPages::user($request);
+        $id = (string) $request->route('req');
+
+        return $request->isMethod('HEAD') ? $download->head($viewer, $id) : $download->handle($viewer, $id);
     }
 
     private function answer(DataRightsRequest $made, Request $request): JsonResponse

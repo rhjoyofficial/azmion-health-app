@@ -46,12 +46,12 @@ final class SecuritySection implements PersonDataSection
             $devices = DB::table('device_sessions')->where('user_id', $user->id)->whereNull('revoked_at')->orderBy('created_at')->orderBy('id')
                 ->get(['device_name', 'platform', 'app', 'created_at', 'last_seen_at']);
             foreach ($devices as $device) {
-                $part->line('device', (string) ($device->device_name ?? $device->platform), (string) $device->app, '@since', SectionPart::day($device->created_at),
-                    $device->last_seen_at === null ? null : '@last_seen', SectionPart::day($device->last_seen_at));
+                $part->line('device', (string) ($device->device_name ?? $device->platform), (string) $device->app, SectionPart::word('since'), SectionPart::day($device->created_at),
+                    $device->last_seen_at === null ? null : SectionPart::word('last_seen'), SectionPart::day($device->last_seen_at));
             }
             $changes = DB::table('phone_change_requests')->where('user_id', $user->id)->orderBy('created_at')->orderBy('id')->get(['status', 'created_at', 'completed_at']);
             foreach ($changes as $change) {
-                $part->line('phone_change', '@status.'.$change->status, SectionPart::day($change->created_at), SectionPart::day($change->completed_at));
+                $part->line('phone_change', SectionPart::word('status.'.$change->status), SectionPart::day($change->created_at), SectionPart::day($change->completed_at));
             }
         }
 

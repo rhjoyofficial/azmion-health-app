@@ -8,8 +8,9 @@ use Carbon\CarbonImmutable;
 use RuntimeException;
 
 /**
- * A zip archive built in memory (plan-WP-08 decision 30). An export holds health data, so its plain bytes never touch
- * a disk of the server: the archive goes from here straight into FileStore, which encrypts it. Deflate, UTF-8 names,
+ * A zip archive built in memory (plan-WP-08 decision 30), handed straight to FileStore, which encrypts it. This class
+ * writes no file. FileStore reads it through `php://temp`, which spills an archive over its memory limit into a temporary
+ * file of the server in plain; no export is that big before WP-18, whose streaming has to end that. Deflate, UTF-8 names,
  * no zip64 (an export is far below 4 GB and 65,535 files).
  */
 final class ZipWriter

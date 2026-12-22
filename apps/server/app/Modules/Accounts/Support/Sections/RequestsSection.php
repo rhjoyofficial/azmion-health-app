@@ -40,7 +40,7 @@ final class RequestsSection implements PersonDataSection
         $login = Person::query()->whereKey($personId)->value('user_id');
         foreach (DataRightsRequest::query()->where('person_id', $personId)->orderBy('created_at')->orderBy('id')->get() as $request) {
             $own = is_string($login) && $request->requested_by === $login;
-            $part->line('request', '@type.'.$request->type, '@status.'.$request->status, SectionPart::day($request->created_at), $own ? $request->details_enc : null);
+            $part->line('request', SectionPart::word('type.'.$request->type), SectionPart::word('status.'.$request->status), SectionPart::day($request->created_at), $own ? $request->details_enc : null);
             $part->line('outcome', $own ? $request->outcome_enc : null);
         }
 

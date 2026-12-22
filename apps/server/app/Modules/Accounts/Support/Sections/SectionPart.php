@@ -11,8 +11,8 @@ use LogicException;
 /**
  * What an M01 or M02 section puts into an export under its key (plan-WP-08 decision 30): `resources` (FHIR R4-shaped,
  * for data.json), `lines` (label and parts, for summary.html) and `files` (name => text, the frozen consent texts).
- * A part that starts with `@` is a word of `lang/json/accounts_export` (`@sex.female`), written in the person's
- * language when the page is built; any other part is the person's own data, shown as it is.
+ * A part is one of two kinds: a string is the person's own data, shown as it is whatever it looks like; `word('sex.female')`
+ * is a word of `lang/json/accounts_export`, written in the person's language when the page is built.
  *
  * The erase side of these sections is wave 2 (group F): until then erase() refuses loudly, never skips in silence.
  */
@@ -21,7 +21,7 @@ final class SectionPart
     /** @var list<array<string, mixed>> */
     private array $resources = [];
 
-    /** @var list<array{label: string, parts: list<string>}> */
+    /** @var list<array{label: string, parts: list<string|array{word: string}>}> */
     private array $lines = [];
 
     /** @var array<string, string> */
@@ -35,9 +35,16 @@ final class SectionPart
         return $this;
     }
 
-    public function line(string $label, ?string ...$parts): self
+    /** @return array{word: string} */
+    public static function word(string $name): array
     {
-        $parts = array_values(array_filter($parts, fn (?string $part): bool => $part !== null && $part !== ''));
+        return ['word' => $name];
+    }
+
+    /** @param  string|array{word: string}|null  ...$parts */
+    public function line(string $label, string|array|null ...$parts): self
+    {
+        $parts = array_values(array_filter($parts, fn (string|array|null $part): bool => $part !== null && $part !== ''));
         if ($parts !== []) {
             $this->lines[] = ['label' => $label, 'parts' => $parts];
         }
@@ -52,7 +59,7 @@ final class SectionPart
         return $this;
     }
 
-    /** @return array{resources: list<array<string, mixed>>, lines: list<array{label: string, parts: list<string>}>, files: array<string, string>} */
+    /** @return array{resources: list<array<string, mixed>>, lines: list<array{label: string, parts: list<string|array{word: string}>}>, files: array<string, string>} */
     public function toArray(): array
     {
         return ['resources' => $this->resources, 'lines' => $this->lines, 'files' => $this->files];

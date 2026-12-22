@@ -12,6 +12,7 @@ use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\LegalHolds;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\SecurityNotices;
 use Illuminate\Support\Facades\DB;
@@ -28,8 +29,12 @@ final class ReleaseLegalHold
 {
     public const string NOTICE = 'accounts.legal_hold_released';
 
+    /** The same, with a sentence that the person is not free yet: another live hold stands on them (review RW8D1, L5). */
+    public const string NOTICE_OTHER_REMAINS = 'accounts.legal_hold_released_other_remains';
+
     public function __construct(
         private readonly StepUpGate $stepUp,
+        private readonly LegalHolds $holds,
         private readonly AccountDisplayName $names,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
@@ -53,9 +58,11 @@ final class ReleaseLegalHold
             $hold->forceFill(['released_by' => $admin->id, 'released_at' => $now, 'release_reason' => $reason, 'updated_at' => $now])->save();
             $this->audit->audit('legal_hold.released', $hold, before: ['released_at' => null], after: ['released_at' => $now->toIso8601ZuluString('microsecond')], reason: $reason);
 
+            $personId = (string) ($hold->person_id ?? DB::table('consults')->where('id', $hold->consult_id)->value('person_id'));
+            $notice = $this->holds->blocks($personId) ? self::NOTICE_OTHER_REMAINS : self::NOTICE;
             $values = ['name' => $this->names->for($admin), 'time' => DhakaTime::toDhaka($now)->format('d/m/Y H:i'), 'reason' => $reason, 'hold' => $hold->id];
             foreach (SecurityNotices::activeAdmins() as $each) {
-                SecurityNotices::sendAfterCommit($each, self::NOTICE, $values);
+                SecurityNotices::sendAfterCommit($each, $notice, $values);
             }
 
             return $hold->refresh();

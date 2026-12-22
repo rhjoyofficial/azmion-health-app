@@ -18,9 +18,10 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 
 /**
- * An admin places a legal hold on a person or on one consult (plan-WP-08 decision 34, spec/03 9.1): from then on no
- * path that destroys data may touch that person until the hold is released. Fresh step-up, a written reason of 20
- * characters or more, an audit row with it.
+ * An admin places a legal hold on a person or on one consult (plan-WP-08 decision 34, spec/03 9.1): until it is released
+ * the erasures, the own-account merge and the two tidy-up jobs that ask LegalHolds leave that person's data alone. It does
+ * not stop an allergy or a condition being taken off the profile by hand. Fresh step-up, a written reason of 20 characters
+ * or more, an audit row with it.
  *
  * It takes the person row lock an erasure takes first, so a hold placed while a deletion runs waits for it and then
  * finds the person erased, and refuses: there is nothing left to hold, and saying "held" would be untrue.

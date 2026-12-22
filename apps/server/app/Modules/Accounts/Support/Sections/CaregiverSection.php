@@ -56,18 +56,24 @@ final class CaregiverSection implements PersonDataSection
                 'relationship' => [['text' => 'caregiver']],
                 'active' => $lives,
             ], fn (mixed $value): bool => $value !== null));
-            $part->line('caregiver', $name, '@link.'.($link->status === 'active' && ! $lives ? 'expired' : $link->status), '@since', SectionPart::day($link->accepted_at),
-                $end === null ? null : '@until', SectionPart::day($end),
-                ...array_map(fn (mixed $scope): string => '@scope.'.$scope, $scopes->all()));
+            $part->line('caregiver', $name, SectionPart::word('link.'.($link->status === 'active' && ! $lives ? 'expired' : $link->status)), SectionPart::word('since'), SectionPart::day($link->accepted_at),
+                $end === null ? null : SectionPart::word('until'), SectionPart::day($end),
+                ...array_map(fn (mixed $scope): array => SectionPart::word('scope.'.$scope), $scopes->all()));
         }
 
         $shares = DB::table('access_grants as g')->leftJoin('persons as p', 'p.user_id', '=', 'g.grantee_id')
             ->where('g.person_id', $personId)->where('g.source', 'family_share')->where('g.grantee_type', 'user')->whereNull('g.revoked_at')
             ->where(fn ($live) => $live->whereNull('g.valid_until')->orWhere('g.valid_until', '>', $this->clock->now()))
-            ->orderBy('p.display_name')->orderBy('g.scope')->get(['p.display_name', 'g.scope', 'g.valid_from', 'g.valid_until']);
-        foreach ($shares->groupBy(fn (object $share): string => (string) $share->display_name) as $name => $rows) {
-            $part->line('shared_with', (string) $name, ...array_map(fn (object $share): string => '@scope.'.$share->scope, $rows->all()));
+            ->orderBy('p.display_name')->orderBy('g.scope')->get(['p.display_name', 'g.grantee_id', 'g.scope']);
+        // By account, not by name: two people of one name were each given their own share (review RW8D1, L3).
+        foreach ($shares->groupBy(fn (object $share): string => (string) $share->grantee_id) as $rows) {
+            $part->line('shared_with', (string) $rows->first()?->display_name, ...array_map(fn (object $share): array => SectionPart::word('scope.'.$share->scope), $rows->all()));
         }
+
+        // No doctor share is written out yet (the package that lets people give one does it): said, never left out in silence.
+        $withDoctors = DB::table('access_grants')->where('person_id', $personId)->where('grantee_type', 'doctor')->whereNull('revoked_at')
+            ->where(fn ($live) => $live->whereNull('valid_until')->orWhere('valid_until', '>', $this->clock->now()))->exists();
+        $part->line('shared_with_doctors', $withDoctors ? SectionPart::word('not_in_copy') : null);
 
         $bundle->put(self::KEY, $part->toArray());
     }

@@ -80,6 +80,7 @@ final class NotificationTemplateSeeder extends Seeder
         // To operations: no name, the queue shows which one.
         // To every active admin, the one who released it too (decision 34): who, when, why and which hold; nothing of the patient.
         'accounts.legal_hold_released' => ['আইনি আটক তুলে নেওয়া হয়েছে', '{{name}} {{time}}-এ একটি আইনি আটক তুলে নিয়েছেন। কারণ: {{reason}} (আটক {{hold}})', 'A legal hold was released', '{{name}} released a legal hold on {{time}}. Reason: {{reason}} (hold {{hold}})'],
+        'accounts.legal_hold_released_other_remains' => ['একটি আইনি আটক তুলে নেওয়া হয়েছে, আরেকটি আছে', '{{name}} {{time}}-এ একটি আইনি আটক তুলে নিয়েছেন। কারণ: {{reason}} (আটক {{hold}})। একই ব্যক্তির উপর আরেকটি আইনি আটক এখনও বহাল আছে।', 'A legal hold was released, another remains', '{{name}} released a legal hold on {{time}}. Reason: {{reason}} (hold {{hold}}). Another legal hold on the same person is still in force.'],
         'accounts.data_request_new' => ['নতুন তথ্যের অনুরোধ', 'একটি নতুন তথ্যের অনুরোধ এসেছে। তথ্যের অনুরোধের তালিকা দেখুন।', 'A new data request', 'A new data request has come in. See the list of data requests.'],
         // To whoever can still cancel it: a deletion never starts unannounced (decision 29).
         'accounts.deletion_in_progress' => ['মুছে ফেলার কাজ শুরু হয়েছে', 'আপনার মুছে ফেলার অনুরোধ নিয়ে কাজ শুরু হয়েছে। এখনো "আমার তথ্য" পাতা থেকে এটি বাতিল করতে পারেন।', 'Work on your deletion request has started', 'We have started work on your deletion request. You can still cancel it on My data.'],

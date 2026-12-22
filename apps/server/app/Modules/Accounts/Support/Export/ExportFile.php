@@ -17,7 +17,7 @@ use RuntimeException;
  * The words come from `lang/json/accounts_export`, read in the person's language whatever the language of the worker.
  *
  * A section gives `['resources' => list of FHIR R4-shaped arrays, 'lines' => list of ['label' => word, 'parts' => list of
- * strings], 'files' => ['folder/name.txt' => text]]`, each of the three optional (SectionPart::toArray() makes it).
+ * strings (data) and ['word' => name] (a word of the export)], 'files' => ['folder/name.txt' => text]]`, each of the three optional (SectionPart::toArray() makes it).
  * Anything else, and any stored file (ExportBundle::addFile), makes the build FAIL: an export never leaves something out
  * and calls itself complete. WP-18 (vault) replaces the refusal of stored files by streaming them into the zip.
  */
@@ -101,7 +101,13 @@ final class ExportFile
     private static function isLine(mixed $line): bool
     {
         return is_array($line) && array_diff(array_keys($line), ['label', 'parts']) === [] && is_string($line['label'] ?? null)
-            && is_array($line['parts'] ?? null) && array_filter($line['parts'], is_string(...)) === $line['parts'];
+            && is_array($line['parts'] ?? null) && array_filter($line['parts'], fn (mixed $part): bool => is_string($part) || self::isWord($part)) === $line['parts'];
+    }
+
+    /** @phpstan-assert-if-true array{word: string} $part */
+    private static function isWord(mixed $part): bool
+    {
+        return is_array($part) && array_keys($part) === ['word'] && is_string($part['word']) && $part['word'] !== '';
     }
 
     /** @param  array<string, array<array-key, mixed>>  $sections */
@@ -122,7 +128,7 @@ final class ExportFile
             } else {
                 $html .= "<dl>\n";
                 foreach ($lines as $line) {
-                    $parts = array_map(fn (mixed $one): string => self::part($locale, (string) $one), is_array($line['parts'] ?? null) ? $line['parts'] : []);
+                    $parts = array_map(fn (mixed $one): string => self::part($locale, $one), is_array($line['parts'] ?? null) ? $line['parts'] : []);
                     $html .= '<dt>'.self::escape(self::word($locale, 'label.'.($line['label'] ?? ''))).'</dt><dd>'.self::escape(implode(' · ', $parts))."</dd>\n";
                 }
                 $html .= "</dl>\n";
@@ -133,13 +139,13 @@ final class ExportFile
         return $html."</body>\n</html>\n";
     }
 
-    /** A part of a line: `@sex.female` is a word of this export; anything else is the person's own data, as it is. */
-    private static function part(string $locale, string $part): string
+    /** A part of a line: a word of this export, or the person's own data as it is. */
+    private static function part(string $locale, mixed $part): string
     {
-        if (preg_match('/^@[a-z_]+(\.[a-z0-9_]+)?$/', $part) !== 1) {
-            return $part;
+        if (! self::isWord($part)) {
+            return is_string($part) ? $part : '';
         }
-        $name = substr($part, 1);
+        $name = $part['word'];
         $key = 'accounts_export.value.'.$name;
         $word = __($key, [], $locale);
 
