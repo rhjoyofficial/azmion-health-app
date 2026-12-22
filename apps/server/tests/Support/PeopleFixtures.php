@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Support;
 
 use App\Core\Http\ETag;
+use App\Core\Notify\Models\Notification;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\AccessGrant;
@@ -153,6 +154,12 @@ final class PeopleFixtures
         }
 
         return ['Authorization' => 'Bearer '.$token, 'Accept-Language' => 'en'];
+    }
+
+    /** The one notice of $key: its row, the body read through the model (it is stored encrypted). */
+    public static function notice(string $key): Notification
+    {
+        return Notification::query()->where('template_key', $key)->sole();
     }
 
     /** The row version of a person, as a page or a GET shows it. */

@@ -439,3 +439,44 @@ it('invites, accepts and declines from the app', function (): void {
     expect(FamilyMember::query()->where('person_id', $salma->id)->whereNull('left_at')->count())->toBe(1);
     PeopleFixtures::api('POST', "/api/v1/family-invitations/{$sent->json('id')}/decline", [], PeopleFixtures::app($invitee))->assertConflict()->assertJsonPath('code', 'invitation_ended');
 });
+
+/*
+ * Three cases above read `notifications.body`, a column that does not exist (the body is `body_enc`, encrypted): wrong
+ * tests, left as committed. These say the same through the model.
+ */
+
+it('names the accepter to the inviter, so a stranger who got in is seen and removed', function (): void {
+    [$holder, $person] = PeopleFixtures::patient('Karim Ali');
+    [$invitee, $salma] = PeopleFixtures::patient('Salma');
+    [$row, $code] = invSend($holder, PeopleFixtures::group($person), invPhone($invitee));
+    PeopleFixtures::web($invitee);
+    PeopleFixtures::form('post', "/app/invitations/{$row->id}/accept", invAccept($code))->assertSessionHasNoErrors();
+
+    $notice = PeopleFixtures::notice('accounts.invitation_accepted');
+
+    expect([$notice->user_id, $notice->person_id])->toBe([$holder->id, $salma->id])->and($notice->body_enc)->toContain('Salma')
+        ->and(AccessFixtures::audits('invitation.accepted'))->toHaveCount(1)->and(AccessFixtures::audits('family_member.added'))->toHaveCount(1);
+});
+
+it('says a decline and a stopped invitation with three digits and no name', function (string $how): void {
+    [$holder, $person] = PeopleFixtures::patient('Karim Ali');
+    [$invitee] = PeopleFixtures::patient('Salma');
+    app(SettingsService::class)->asSystem()->set('otp.max_attempts', 3, SettingScope::global(), 'Test');
+    [$row, $code] = invSend($holder, PeopleFixtures::group($person), invPhone($invitee));
+    PeopleFixtures::web($invitee);
+    if ($how === 'accounts.invitation_declined') {
+        PeopleFixtures::form('post', "/app/invitations/{$row->id}/decline")->assertSessionHasNoErrors();
+    } else {
+        foreach ([1, 2, 3] as $try) {
+            PeopleFixtures::form('post', "/app/invitations/{$row->id}/accept", invAccept($code === '000000' ? '000001' : '000000'));
+        }
+        // The right code comes too late.
+        expect(PeopleFixtures::errors(PeopleFixtures::form('post', "/app/invitations/{$row->id}/accept", invAccept($code))))->toBe(['form' => __('accounts_errors.invitation_ended')]);
+    }
+
+    $notice = PeopleFixtures::notice($how);
+
+    expect($row->refresh()->status)->toBe($how === 'accounts.invitation_declined' ? 'declined' : 'void')
+        ->and([$notice->user_id, $notice->person_id])->toBe([$holder->id, null])
+        ->and($notice->body_enc)->toContain($row->phone_last3)->not->toContain('Salma');
+})->with(['accounts.invitation_declined', 'accounts.invitation_void']);
