@@ -54,10 +54,12 @@ final class LeaveFamily
             if ($adultsStay) {
                 $holder = User::query()->findOrFail($group->holder_user_id);
                 AccountNotices::sendAfterCommit($holder, 'accounts.family_member_left', ['name' => $person->display_name], personId: $person->id);
-            } else {
-                $this->cancelWaiting($groupId);
             }
             $this->families->syncRoles($groupId, $actor);
+            if (! $adultsStay) {
+                // After the user rows: the lock of an account holds its user row and then ends its invitations.
+                $this->cancelWaiting($groupId);
+            }
         }, 2);
     }
 

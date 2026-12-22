@@ -149,8 +149,8 @@ final class AcceptInvitation
     }
 
     /**
-     * The inviter, their account active and staying so until this commits: an invitation sent from a stolen phone ends
-     * with the freeze of the account (review L14). Both user rows are locked in id order, as the role sync takes them.
+     * The inviter, their account active and staying so until this commits. A lock ends what the account has sent
+     * (EndSentInvitations); this is for the send that commits just after the lock did (review L14). Both user rows are locked in id order, as the role sync takes them.
      */
     private function liveInviter(User $invitee, AccountInvitation $invitation): User
     {
