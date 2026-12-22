@@ -9,7 +9,7 @@
 // left for later and nothing is sent for a dependant from this page.
 import { Head, Link } from '@inertiajs/react';
 import { useId, useState } from 'react';
-import { shownLocaleOf, useConsentTicks } from '@/kit/accounts/consent-text';
+import { useConsentTicks } from '@/kit/accounts/consent-text';
 import { Button } from '@/kit/actions/button';
 import {
     AuthFrame,
@@ -37,7 +37,8 @@ export default function RenewConsent(props: RenewConsentPageProps) {
     const familyId = useId();
     const payload = {
         ...consentPayload(props.documents, ticks),
-        ...shownLocaleOf(props.documents),
+        // The language the server says the texts are in, never the toggle of the page.
+        shownLocale: props.documents[0]?.locale,
     };
     const declinesRequired = props.documents.some(
         (document) => document.required && ticks[document.key] !== true,

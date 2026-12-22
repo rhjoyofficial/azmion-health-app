@@ -65,8 +65,8 @@ export type SignInPageProps = {
 export type ConsentDocument = {
     key: 'signup_required' | 'signup_optional';
     version: number;
-    /** The language of this text, sent back as `shownLocale` with the ticks. Optional until group C sends it. */
-    locale?: 'bn' | 'en';
+    /** The language of this text: sent back as `shownLocale`, so the consent names the words that were read. */
+    locale: 'bn' | 'en';
     required: boolean;
     title: string;
     /** Plain text paragraphs in the page language; carries the legal draft mark until AD-36 replaces it. */

@@ -15,7 +15,6 @@ import {
 import {
     ConsentTextBlock,
     consentTextPayload,
-    shownLocaleOf,
     useConsentTicks,
 } from '@/kit/accounts/consent-text';
 import { Button } from '@/kit/actions/button';
@@ -133,7 +132,8 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
                                             props.documents,
                                             ticks,
                                         ),
-                                        ...shownLocaleOf(props.documents),
+                                        // The language the server says the texts are in, never the toggle of the page.
+                                        shownLocale: props.documents[0]?.locale,
                                     },
                                 });
                             }
