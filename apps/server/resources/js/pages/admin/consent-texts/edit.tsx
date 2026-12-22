@@ -5,11 +5,12 @@
 // what is retired before its button works, takes a reason and goes through the step-up.
 // A published or retired version is read-only.
 //
-// A save keeps the page, so a text or a purpose that someone else saved can arrive under the form.
-// These pages get no row version (the contract sends none), so what the server holds stands in for
-// it: an untouched field goes on from the fresh words, one with typing says so and is not saved
-// until the fresh words are loaded (kit/data/versioned-form). The page prop `key` never reaches a React
-// component (React keeps `key` for itself), so it is read from the page object.
+// Every language carries the version of its row, and a save sends the version its words were typed
+// on; a publish sends `draftVersion`, the version of the two drafts on the screen. A save keeps the
+// page, also after a stale answer (a legal text can be long to type again): the typed words stay,
+// the page says that someone else saved, and that language is not saved until the fresh words are
+// loaded (kit/data/versioned-form). The purposes belong to both rows and have no version of their
+// own, so what the server holds stands in for it.
 import { usePage } from '@inertiajs/react';
 import { Send } from 'lucide-react';
 import { useState } from 'react';
@@ -22,6 +23,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { FormField } from '@/kit/forms/form-field';
+import { OtherErrors, errorWords } from '@/kit/forms/other-errors';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -59,8 +61,12 @@ const statusTone: Record<ConsentTextEditPageProps['status'], BadgeTone> = {
 
 type Words = { title: string; body: string };
 
-function wordsOf({ title, body }: ConsentTextLanguage): Versioned<Words> {
-    return { version: JSON.stringify([title, body]), values: { title, body } };
+function wordsOf({
+    title,
+    body,
+    version,
+}: ConsentTextLanguage): Versioned<Words> {
+    return { version, values: { title, body } };
 }
 
 const sameWords = (a: Words, b: Words) =>
@@ -84,7 +90,9 @@ const samePurposes = (a: ConsentPurposeCode[], b: ConsentPurposeCode[]) =>
 type Pending = { kind: 'save'; language: Language } | { kind: 'publish' };
 
 export default function ConsentTextEdit({
+    textKey,
     version,
+    draftVersion,
     status,
     audience,
     signupTick,
@@ -93,18 +101,20 @@ export default function ConsentTextEdit({
     lockedPurposes,
     texts,
     actions,
-}: Omit<ConsentTextEditPageProps, 'key'>) {
+}: ConsentTextEditPageProps) {
     const { t } = useI18n();
     const { props } = usePage();
     const { run, dialog } = useAdminRun();
-    const textKey = typeof props.key === 'string' ? props.key : '';
+    const stale = (props.errors as Record<string, string> | undefined)
+        ?.stale_write;
     const forms = {
         en: useVersionedForm(wordsOf(texts.en), sameWords),
         bn: useVersionedForm(wordsOf(texts.bn), sameWords),
     };
     const chosen = useVersionedForm(purposesOf(purposes), samePurposes);
     const [errors, setErrors] = useState<Record<string, string>>({});
-    const [failure, setFailure] = useState<string | null>(null);
+    // What the server refused about the last save or publish.
+    const [refused, setRefused] = useState<Record<string, string>>({});
     const [pending, setPending] = useState<Pending | null>(null);
     const [busy, setBusy] = useState(false);
     const editable = texts.en.updateUrl !== null || texts.bn.updateUrl !== null;
@@ -153,10 +163,14 @@ export default function ConsentTextEdit({
         const saving = pending.kind === 'save' ? pending.language : null;
 
         setBusy(true);
-        setFailure(null);
+        setRefused({});
         run(
             pending.kind === 'publish'
-                ? { method: 'post', url, data: { reason: reason ?? '' } }
+                ? {
+                      method: 'post',
+                      url,
+                      data: { reason: reason ?? '', version: draftVersion },
+                  }
                 : {
                       method: 'put',
                       url,
@@ -165,9 +179,13 @@ export default function ConsentTextEdit({
                           body: forms[pending.language].typed.body,
                           purposes: purposeList,
                           reason: reason ?? '',
+                          // The version these words were typed on, never a newer one.
+                          version: forms[pending.language].version,
                       },
                   },
             {
+                // Every field of this page lives in a versioned form: keep the typing.
+                ...(saving === null ? {} : { preserveState: true }),
                 onSuccess: (page) => {
                     setPending(null);
 
@@ -186,11 +204,10 @@ export default function ConsentTextEdit({
                 onDeferred: () => setPending(null),
                 onError: (failed) => {
                     setPending(null);
-                    setFailure(
-                        String(
-                            Object.values(failed)[0] ??
-                                t('accounts.admin.error.not_done'),
-                        ),
+                    setRefused(
+                        Object.keys(failed).length > 0
+                            ? errorWords(failed)
+                            : { form: t('accounts.admin.error.not_done') },
                     );
                 },
                 onFinish: () => setBusy(false),
@@ -219,7 +236,8 @@ export default function ConsentTextEdit({
             }
             dialog={dialog}
         >
-            {failure ? <Alert tone="danger" title={failure} announce /> : null}
+            {stale ? <Alert tone="danger" title={stale} announce /> : null}
+            <OtherErrors errors={refused} fields={[]} />
             {status === 'draft' && (incomplete || actions.publish === null) ? (
                 <Alert
                     tone="warning"
@@ -440,7 +458,11 @@ export default function ConsentTextEdit({
                 description={
                     pending?.kind === 'publish'
                         ? signupTick !== null && audience === 'patient'
-                            ? t('accounts.admin.text.publish.body.signup')
+                            ? t(
+                                  required
+                                      ? 'accounts.admin.text.publish.body.signup'
+                                      : 'accounts.admin.text.publish.body.signup_optional',
+                              )
                             : t('accounts.admin.text.publish.body.other')
                         : t('accounts.admin.text.save.body')
                 }

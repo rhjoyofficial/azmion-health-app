@@ -13,6 +13,7 @@ import { StateBlock } from '@/kit/feedback/state-block';
 import { Sheet } from '@/kit/feedback/sheet';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { FieldError, FormField } from '@/kit/forms/form-field';
+import { OtherErrors, errorWords } from '@/kit/forms/other-errors';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { useFormat } from '@/kit/i18n/hooks';
@@ -82,7 +83,8 @@ export default function ConsentTexts({ keys, actions }: ConsentTextsPageProps) {
         }));
 
     const submit = () => {
-        if (target === null) {
+        // Enter in the title while the first one is on its way.
+        if (target === null || busy) {
             return;
         }
 
@@ -124,15 +126,7 @@ export default function ConsentTexts({ keys, actions }: ConsentTextsPageProps) {
             },
             {
                 onSuccess: () => setTarget(null),
-                onError: (failed) =>
-                    setErrors(
-                        Object.fromEntries(
-                            Object.entries(failed).map(([key, value]) => [
-                                key,
-                                String(value),
-                            ]),
-                        ),
-                    ),
+                onError: (failed) => setErrors(errorWords(failed)),
                 onFinish: () => setBusy(false),
             },
         );
@@ -276,6 +270,10 @@ export default function ConsentTexts({ keys, actions }: ConsentTextsPageProps) {
                         submit();
                     }}
                 >
+                    <OtherErrors
+                        errors={errors}
+                        fields={['title', 'body', 'purposes', 'reason']}
+                    />
                     <FormField
                         label={t('accounts.admin.texts.field.title')}
                         error={errors.title}
