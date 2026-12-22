@@ -230,3 +230,59 @@ Outputs: `H:/WORK/AZMION/wp08-scratch/out/W8S4-*.txt`.
 | Format of the two type files | `pnpm exec vp fmt --check` on both | `All matched files use the correct format.` exit 0 |
 | The contract tests | `<run dorodi_test_wp08> php artisan test --compact tests/Feature/Accounts/AccountsPagesContractTest.php tests/Feature/Admin/AdminPagesWiringTest.php` | `Tests: 15 passed (216 assertions)`, exit 0 |
 | The whole PHP and JS suites | none | not run in W8S4 (types and text only) |
+
+## Step 2, group A `people` (session W8A, 22 Dec 2026)
+
+Decisions 5 to 7, 9 to 16, 21, 22, 48 and 49. Each pair: the failing tests committed and pushed alone, then the code with those files unchanged. Red outputs in `H:/WORK/AZMION/wp08-scratch/out/W8A-red-*.txt`.
+
+| Tests | Red | Code |
+|---|---|---|
+| ProfileTest, ProfileFieldAccessTest | e0f0995, 44e06ac | e7af4b6 |
+| IdentityTest | d1e2533 | a111105 |
+| AllergyConditionTest | 8b0d0cd | b3e751a |
+| PreferencesTest | 314b0fe | a972093 |
+| FamilyGroupTest | bf2f254 | fbbc720 |
+| DependantTest | 3b4cfba | 3840e49 |
+| RemovedDependantTest | e6dd96f | 38fffa7 |
+| InvitationTest, InvitationCodeTest | 2eabeb0, 23b3724 | b5f837a |
+| FamilyLeaveTest, HolderTransferTest | b271f62, 732dfa4 | c6da6c0 |
+| CaregiverLinkTest | a6fec2a | b6fde11 |
+| CaregiverExpiryTest | 7171a3f | 26456f6 |
+| UiPreferencesTest | 7538c46 | ac53ae2 |
+| AccountsRaceTest, the behaviour half | 0c93b63, never red: written after the Actions, green at the first valid run | none needed |
+
+Gate (every step of scripts/check.ps1, one by one; outputs `out/W8A-gate-*.txt`):
+
+```
+spec-columns, spec-settings, spec-permissions --check: exit 0
+check:fmt: All matched files use the correct format, 448 files (exit 0)
+check:lint: exit 0
+types:check: exit 0
+vitest unit: Test Files 131 passed, Tests 1147 passed (exit 0)
+test:browser: Test Files 11 passed, Tests 487 passed (exit 0)
+build: exit 0
+Pint --test: PASS 1490 files
+Larastan level 7: no errors
+no-dev-autoload: OK (exit 0)
+<run dorodi_test_wp08> php artisan test --parallel --processes=4 (on 0c93b63 plus the test edit of 4d91bc3)
+Tests:    13 failed, 6701 passed (87519 assertions)
+Duration: 1200.01s
+```
+
+After that run one test case was added (3c18616, passed on its own); no app code changed.
+
+The 13 failures are red cases of group A that are wrong as committed. They are not edited (the build rule); each has a correct case beside it that passes. The change each one needs:
+
+| Case | Change |
+|---|---|
+| ProfileTest "takes any upazila, outside coverage too" | line 167: no seeded upazila is out of coverage; take `AccountsFlowsFixtures::upazila()` and set its `in_coverage` to false first |
+| AllergyConditionTest "keeps the rows of a doctor read-only", conditions x put and delete (2) | line 133: drop the random `consult_id` (foreign key) |
+| FamilyGroupTest "reads the family page with the same number of queries" | open the page once before each count (permission cache) |
+| DependantTest "opens the add form of a group" | line 82: `toBe(18)` to `toBe(16)`, the default of `accounts.own_account_age` |
+| DependantTest "asks for the declaration at the own-account age" | lines 167 and 168: the years 2009 to 2011 |
+| InvitationTest "joins the family on accept" and "tells the inviter of a decline" (2), InvitationCodeTest "ends the invitation after otp.max_attempts" | lines 324, 375 and 107: `notifications` has no `body`; read `PeopleFixtures::notice(key)->body_enc` |
+| CaregiverLinkTest "offers and takes recordings only while the setting is on" | line 110: the system may not set a setting after a request; set it before the first one |
+| CaregiverLinkTest "does not open a link whose basis is gone", the inviter no longer manages | line 252: add a second adult first; the database refuses a dependant without an adult |
+| CaregiverExpiryTest "repairs a side role" (2) | line 145: drop `granted_at`; `user_roles` has no such column |
+
+Departures W8A-1 to W8A-26 are in `H:/WORK/AZMION/wp08-scratch/PROGRESS-W8A.md`.
