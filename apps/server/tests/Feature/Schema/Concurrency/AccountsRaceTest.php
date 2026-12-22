@@ -35,6 +35,7 @@ use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Foundation\Actions\LockAccount;
+use App\Modules\Foundation\Actions\ResetPin;
 use App\Modules\Foundation\Support\SecondStepLock;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Accounts\ConsentDocumentSeeder;
@@ -43,6 +44,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\FactorsFixtures;
 use Tests\Support\RaceTurn;
 
 /*
@@ -1052,6 +1054,29 @@ describe('group A after the review of the fix round', function (): void {
             ->and((int) accountsRaceValue($this->a, 'SELECT count(*) FROM family_members WHERE person_id = ? AND left_at IS NULL', [$person->id]))->toBe($in ? 1 : 0)
             ->and(accountsRaceValue($this->a, 'SELECT holder_member_id FROM family_groups WHERE id = ?', [$family['group']]))->toBe($next);
     })->with(['accept first', 'hand-over first', 'hand-over after the code check'])->with(ACCOUNTS_RACE_LEVELS);
+
+    it('an accept against the PIN reset of the sender: let in before it stays, after it the invitation is over', function (string $order, string $isolation): void {
+        [$sender, $person] = accountsRaceLogin();
+        [$invitee] = accountsRaceLogin();
+        $invitation = accountsRaceInvitation($invitee, ['kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $person->id, 'scopes' => ['bookings'], 'invited_by' => $sender->id]);
+        $accept = accountsRaceAccept($invitee, $invitation);
+        $reset = fn () => app(ResetPin::class)->handle(User::query()->findOrFail($sender->id), FactorsFixtures::OTHER_PIN, FactorsFixtures::OTHER_PIN);
+
+        // accept first: the reset waits for the sender's row, which the accept holds. Reset first: the accept waits for the
+        // invitation. Reset after the code check: the accept waits for the person, and then finds the invitation gone.
+        [$accepted, $done] = match ($order) {
+            'accept first' => accountsRaceOverlap($isolation, $accept, $reset),
+            'reset first' => array_reverse(accountsRaceOverlap($isolation, $reset, $accept)),
+            'reset after the code check' => array_reverse(accountsRaceOverlap($isolation,
+                fn () => Person::query()->whereKey($person->id)->lockForUpdate()->firstOrFail(), $accept, $reset)),
+        };
+
+        $in = $order === 'accept first';
+        expect([$accepted, $done])->toBe([$in ? 'ok' : 'invitation_ended', 'ok'])
+            ->and(accountsRaceValue($this->a, 'SELECT status FROM account_invitations WHERE id = ?', [$invitation->id]))->toBe($in ? 'accepted' : 'cancelled')
+            ->and(accountsRaceValue($this->a, 'SELECT pin_reset_at IS NOT NULL FROM users WHERE id = ?', [$sender->id]))->toBeTrue()
+            ->and((int) accountsRaceValue($this->a, 'SELECT count(*) FROM caregiver_links WHERE caregiver_user_id = ?', [$invitee->id]))->toBe($in ? 1 : 0);
+    })->with(['accept first', 'reset first', 'reset after the code check'])->with(ACCOUNTS_RACE_LEVELS);
 
     it('two adds at 199 rows: one gets the last place', function (string $what, string $isolation): void {
         [$user, $person] = accountsRaceLogin();
