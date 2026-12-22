@@ -49,6 +49,9 @@ const styles: Record<RequestStatusCode, { tone: BadgeTone; icon: LucideIcon }> =
         cancelled: { tone: 'neutral', icon: Ban },
     };
 
+/** A status that this page does not know yet (the server is newer): said plainly, never a broken page. */
+const unknownStyle = { tone: 'neutral', icon: CircleDashed } as const;
+
 const OPEN: readonly RequestStatusCode[] = [
     'received',
     'in_progress',
@@ -72,11 +75,13 @@ export function RequestStatus({
     const { t } = useI18n();
     const format = useFormat();
     const open = isOpenRequest(status);
-    const style = styles[status];
-    const label =
-        status === 'waiting_patient' && viewer === 'staff'
-            ? t('accounts.data_request.status.waiting_patient.staff')
-            : t(`accounts.data_request.status.${status}`);
+    const known = Object.hasOwn(styles, status);
+    const style = known ? styles[status] : unknownStyle;
+    const label = !known
+        ? t('accounts.data_request.status.other')
+        : status === 'waiting_patient' && viewer === 'staff'
+          ? t('accounts.data_request.status.waiting_patient.staff')
+          : t(`accounts.data_request.status.${status}`);
 
     return (
         <span

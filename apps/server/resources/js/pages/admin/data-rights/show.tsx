@@ -1,10 +1,12 @@
 // AD-23 one data rights request (plan-WP-08 decisions 32, 33, 35). The one WP-08 admin page that
 // may show health words: what the patient wrote and, for a correction, the blood group; the server
 // logs every open. Work on it: assign to me, move it to a next status with a note and an outcome,
-// fix profile fields of a correction (sent with the row version, so a stale save comes back as the
-// fresh page), make a failed export file again. The correction form and the version it sends are
-// one snapshot (kit/data/versioned-form): a visit that keeps the page (assign to me, a retry) and
-// brings a newer profile never puts the new version beside old values. Running a deletion says in
+// fix profile fields of a correction, make a failed export file again. The patient reads the
+// outcome: a question, an end and every changed profile field needs one. The correction form and
+// the version it sends are one snapshot (kit/data/versioned-form): a visit that brings a newer
+// profile never puts the new version beside old values. The page is kept after a stale save too, so
+// the note and the outcome are not typed twice; it saves again once the fresh profile is loaded.
+// Every refusal is said: at its field, or where the act was started. Running a deletion says in
 // plain words what happens and to whom, asks for the last 3 digits of the masked phone, and goes
 // through the step-up; a refusal comes back under `runDeletion`: the message first, then one line
 // per blocking data type.
@@ -12,13 +14,14 @@ import { Link, router, usePage } from '@inertiajs/react';
 import { History, RotateCcw, Trash2, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
+import { PersonId } from '@/kit/accounts/person-id';
 import { RequestStatus } from '@/kit/accounts/request-status';
-import { keepUnlessStale } from '@/kit/data/stale-write';
 import { ChangedElsewhere, useVersionedForm } from '@/kit/data/versioned-form';
 import type { Versioned } from '@/kit/data/versioned-form';
 import { Alert } from '@/kit/feedback/alert';
 import { DateInput } from '@/kit/forms/date-input';
 import { FormField } from '@/kit/forms/form-field';
+import { OtherErrors, errorWords } from '@/kit/forms/other-errors';
 import { Select } from '@/kit/forms/select';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
@@ -87,11 +90,19 @@ function linesOf(raw: unknown): string[] {
         .filter((line) => line !== '');
 }
 
-function strings(errors: Record<string, unknown>): Record<string, string> {
-    return Object.fromEntries(
-        Object.entries(errors).map(([key, value]) => [key, String(value)]),
-    );
-}
+/** The errors that stand somewhere of their own; every other one is said by OtherErrors. */
+const SHOWN_AT_FIELDS = [
+    'status',
+    'note',
+    'outcome',
+    'name',
+    'birth_date',
+    'sex',
+    'preferred_language',
+    'blood_group',
+    'last3',
+    'runDeletion',
+];
 
 export default function DataRequest({
     request,
@@ -110,7 +121,14 @@ export default function DataRequest({
     const profile = useVersionedForm(snapshotOf(correction), sameValues);
     const fields = profile.typed;
     const [last3, setLast3] = useState('');
+    // What is wrong with the text in the birth date box; it stands for no date then.
+    const [dateError, setDateError] = useState<string>();
+    const [dateKey, setDateKey] = useState(0);
     const [errors, setErrors] = useState<Record<string, string>>({});
+    // Where the last act was started: its refusal is said there.
+    const [startedAt, setStartedAt] = useState<'form' | 'page'>('page');
+    // The refusal itself can close the request, and then the form is gone.
+    const atForm = startedAt === 'form' && actions.update !== null;
     const [busy, setBusy] = useState<
         'update' | 'assign' | 'retry' | 'delete' | null
     >(null);
@@ -127,13 +145,16 @@ export default function DataRequest({
         onSuccess?: (page: { props: unknown }) => void,
     ) => {
         setBusy(kind);
+        setErrors({});
+        setStartedAt(kind === 'update' ? 'form' : 'page');
         router.visit(url, {
             method: 'patch',
             data,
             preserveScroll: true,
-            preserveState: keepUnlessStale,
+            // Every field that is sent with a version lives in the versioned form.
+            preserveState: true,
             onSuccess,
-            onError: (failed) => setErrors(strings(failed)),
+            onError: (failed) => setErrors(errorWords(failed)),
             onFinish: () => setBusy(null),
         });
     };
@@ -145,8 +166,16 @@ export default function DataRequest({
             problems.status = t('accounts.admin.request.error.status');
         }
 
-        if ((next === 'done' || next === 'refused') && outcome.trim() === '') {
-            problems.outcome = t('accounts.admin.request.error.outcome');
+        if (outcome.trim() === '') {
+            if (next === 'waiting_patient') {
+                problems.outcome = t('accounts.admin.request.error.question');
+            } else if (next === 'done' || next === 'refused' || corrected) {
+                problems.outcome = t('accounts.admin.request.error.outcome');
+            }
+        }
+
+        if (correction !== null && dateError !== undefined) {
+            problems.birth_date = dateError;
         }
 
         if (corrected && fields.name.trim() === '') {
@@ -216,12 +245,13 @@ export default function DataRequest({
         }
 
         setErrors({});
+        setStartedAt('page');
         setBusy('delete');
         run(
             { method: 'post', url: actions.runDeletion, data: { last3 } },
             {
                 onSuccess: () => setLast3(''),
-                onError: (failed) => setErrors(strings(failed)),
+                onError: (failed) => setErrors(errorWords(failed)),
                 onFinish: () => setBusy(null),
             },
         );
@@ -240,7 +270,6 @@ export default function DataRequest({
             t('accounts.admin.request.fact.requester'),
             `${request.requester.name} (${request.requester.phoneMasked})`,
         ],
-        [t('accounts.admin.request.fact.person'), request.person.name],
         [
             t('accounts.admin.requests.column.asked'),
             format.dateTime(request.createdAt),
@@ -282,6 +311,9 @@ export default function DataRequest({
             dialog={dialog}
         >
             {stale ? <Alert tone="danger" title={stale} announce /> : null}
+            {atForm ? null : (
+                <OtherErrors errors={errors} fields={SHOWN_AT_FIELDS} />
+            )}
             {refusal.length > 0 ? (
                 <Alert tone="danger" title={refusal[0]} announce>
                     {refusal.length > 1 ? (
@@ -311,6 +343,16 @@ export default function DataRequest({
                             <dd className="text-text-primary">{value}</dd>
                         </div>
                     ))}
+                    <dt className="text-text-secondary">
+                        {t('accounts.admin.request.fact.person')}
+                    </dt>
+                    <dd className="flex min-w-0 flex-col text-text-primary">
+                        {request.person.name}
+                        <PersonId
+                            id={request.person.personId}
+                            name={request.person.name}
+                        />
+                    </dd>
                 </dl>
                 {request.outcome ? (
                     <div className="flex flex-col gap-1">
@@ -424,7 +466,11 @@ export default function DataRequest({
                                         title={t(
                                             'accounts.admin.request.correction.changed',
                                         )}
-                                        onReload={profile.refill}
+                                        onReload={() => {
+                                            profile.refill();
+                                            setDateError(undefined);
+                                            setDateKey((key) => key + 1);
+                                        }}
                                     />
                                 ) : null}
                                 <div className="grid gap-4 sm:grid-cols-2">
@@ -456,14 +502,16 @@ export default function DataRequest({
                                     >
                                         {(control) => (
                                             <DateInput
+                                                key={dateKey}
                                                 {...control}
                                                 value={fields.birthDate}
-                                                onValueChange={(result) =>
+                                                onValueChange={(result) => {
+                                                    setDateError(result.error);
                                                     setField(
                                                         'birthDate',
                                                         result.value,
-                                                    )
-                                                }
+                                                    );
+                                                }}
                                             />
                                         )}
                                     </FormField>
@@ -601,8 +649,15 @@ export default function DataRequest({
                                 />
                             )}
                         </FormField>
+                        {atForm ? (
+                            <OtherErrors
+                                errors={errors}
+                                fields={SHOWN_AT_FIELDS}
+                            />
+                        ) : null}
                         <Button
                             type="submit"
+                            disabled={profile.outdated}
                             loading={busy === 'update'}
                             className="self-start"
                         >
