@@ -154,3 +154,19 @@ it('runs both jobs every hour, never two of one at a time', function (string $jo
 
     expect($event)->not->toBeNull()->and($event->expression)->toBe('0 * * * *')->and($event->withoutOverlapping)->toBeTrue();
 })->with([ExpireInvitationsJob::class, ExpireCaregiverLinksJob::class]);
+
+/* "repairs a side role" above inserts into a column user_roles does not have (granted_at): wrong as committed. The same, rightly: */
+it('gives a lost family role back and takes a caregiver role no link gives', function (string $job): void {
+    [$parent, $karim] = PeopleFixtures::patient('Karim Ali');
+    PeopleFixtures::dependant(PeopleFixtures::group($karim));
+    [$stale] = PeopleFixtures::patient('Stale');
+    $role = fn (string $code): string => (string) DB::table('roles')->where('code', $code)->value('id');
+    DB::table('user_roles')->where('user_id', $parent->id)->where('role_id', $role('FAD'))->update(['revoked_at' => now()]);
+    DB::table('user_roles')->insert(['id' => (string) Str::uuid7(), 'user_id' => $stale->id, 'role_id' => $role('CG')]);
+    expect(cgxHolds($parent, 'FAD'))->toBeFalse()->and(cgxHolds($stale, 'CG'))->toBeTrue();
+
+    dispatch_sync(new $job);
+    dispatch_sync(new $job);
+
+    expect(cgxHolds($parent, 'FAD'))->toBeTrue()->and(cgxHolds($stale, 'CG'))->toBeFalse();
+})->with([ExpireInvitationsJob::class, ExpireCaregiverLinksJob::class]);
