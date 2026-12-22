@@ -9,6 +9,7 @@ Shared building blocks every module uses (spec/01 section 6.1, build-readiness s
 - Every time column is `timestamptz` with microseconds: `timestampTz('x', 6)` / `timestampsTz(6)` (Laravel's default is precision 0). `tests/Feature/Core/Database/SchemaConventionsTest.php` refuses anything else.
 - Only `Core/Ledger` touches the ledger tables and models; only `Core/Audit` touches `audit_logs` and `audit_seals`.
 - Strict types in every file under `app/`.
+- Every queue name is a case of `Queues/QueueName`, and a Horizon supervisor in `config/horizon.php` reads it in every environment: `tests/Architecture/QueuesTest.php` fails otherwise, because a job on a queue nobody reads waits for ever without an error.
 
 ## Tools (how to use)
 
