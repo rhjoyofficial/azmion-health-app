@@ -26,6 +26,8 @@ use App\Core\Auth\Defaults\NoShares;
 use App\Core\Auth\KindRoutedDisplayName;
 use App\Core\Database\NestedConcurrencyErrorDetector;
 use App\Core\Database\PartitionsCommand;
+use App\Core\Directory\EmptyDoctorDirectory;
+use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Files\FileStore;
 use App\Core\Http\Middleware\CanAny;
 use App\Core\Notify\ChannelRegistry;
@@ -137,6 +139,10 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singletonIf(ConsultAccessResolver::class, NoConsultAccess::class);
         $this->app->singletonIf(ShareResolver::class, NoShares::class);
         $this->app->singletonIf(EmergencyAccessResolver::class, NoEmergencyAccess::class);
+
+        // The public read of doctors (shared base of WP-10 and WP-11; plan-WP-10 decision 27): no doctor is public
+        // until the Doctors module binds its adapter. bindIf, so that binding wins whichever provider registers first.
+        $this->app->bindIf(PublicDoctorDirectory::class, EmptyDoctorDirectory::class);
 
         // Sign-in contracts (plan-WP-07 decision 25, R9): fail-closed answers until Foundation and Accounts bind the
         // real ones. Scoped where the real answer depends on the request (step-up freshness, the signed-in user).
