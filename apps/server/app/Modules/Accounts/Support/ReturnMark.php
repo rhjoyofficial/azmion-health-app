@@ -74,14 +74,29 @@ final class ReturnMark
         if ($account->frozen_phone_hash === null) {
             return ['for' => 'staff', 'by' => null, 'at' => null];
         }
-        // Null for both once the security events of that time are pruned.
-        $event = DB::table('auth_events')->where('user_id', $account->id)->whereIn('event', [self::BY_LINK, self::BY_ADMIN])
+
+        return ['for' => 'left_number', ...self::lastSet($account->id)];
+    }
+
+    /**
+     * Who marked the account last, and when; null for both once the security events of that time are pruned.
+     *
+     * @return array{by: string|null, at: string|null}
+     */
+    public static function lastSet(string $userId): array
+    {
+        $event = DB::table('auth_events')->where('user_id', $userId)->whereIn('event', [self::BY_LINK, self::BY_ADMIN])
             ->orderByDesc('occurred_at')->orderByDesc('id')->first(['event', 'occurred_at']);
 
-        return [
-            'for' => 'left_number',
-            'by' => $event === null ? null : ($event->event === self::BY_LINK ? 'link' : 'admin'),
-            'at' => $event === null ? null : DhakaTime::toDhaka(CarbonImmutable::parse((string) $event->occurred_at))->toIso8601String(),
+        return $event === null ? ['by' => null, 'at' => null] : [
+            'by' => $event->event === self::BY_LINK ? 'link' : 'admin',
+            'at' => DhakaTime::toDhaka(CarbonImmutable::parse((string) $event->occurred_at))->toIso8601String(),
         ];
+    }
+
+    /** The move a way back undoes; null for every other request. */
+    public static function undoes(PhoneChangeRequest $request): ?PhoneChangeRequest
+    {
+        return $request->returns ? self::moveFrom($request->user_id, (string) $request->getAttribute('new_phone_hash')) : null;
     }
 }

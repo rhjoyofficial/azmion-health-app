@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Models\User;
+use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
 
@@ -34,6 +35,12 @@ final class MoveDeciders
         return self::mayDecide($userId) && self::isAdmin($userId);
     }
 
+    /** The staff member may decide, and may lift a lock: what the approval of a way back does. */
+    public static function mayReturn(string $userId): bool
+    {
+        return self::mayDecide($userId) && self::query(PermissionKeys::USERS_UNLOCK)->whereKey($userId)->exists();
+    }
+
     /** An active account with the admin role. */
     public static function isAdmin(string $userId): bool
     {
@@ -42,11 +49,11 @@ final class MoveDeciders
     }
 
     /** @return Builder<User> */
-    private static function query(): Builder
+    private static function query(string $key = self::KEY): Builder
     {
         return User::query()->where('status', 'active')->whereIn('id', fn ($holders) => $holders->select('user_roles.user_id')->from('user_roles')
             ->join('role_permissions', 'role_permissions.role_id', '=', 'user_roles.role_id')
             ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
-            ->where('permissions.key', self::KEY)->whereNull('user_roles.revoked_at'));
+            ->where('permissions.key', $key)->whereNull('user_roles.revoked_at'));
     }
 }

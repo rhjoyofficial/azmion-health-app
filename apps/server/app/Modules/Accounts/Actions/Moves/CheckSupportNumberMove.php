@@ -46,7 +46,9 @@ final class CheckSupportNumberMove
         $checked = DB::transaction(function () use ($checker, $requestId, $note, $reason, $oldNumberAnswer): bool {
             $request = $this->decision->take($checker, $requestId, ['pending']);
             $this->decision->refuseOwnNumber($checker, $request);
-            if ($oldNumberAnswer === self::DOES_NOT_KNOW) {
+            $this->decision->refuseFirstChecker($checker, $request);
+            // On a way back the number called is the one the wrong move gave: its answer is written, and stops nothing.
+            if ($oldNumberAnswer === self::DOES_NOT_KNOW && ! $request->returns) {
                 $request->forceFill(['old_number_answer' => $oldNumberAnswer])->save();
                 $this->audit->audit('phone_move.owner_does_not_know', $request, [], ['old_number_answer' => $oldNumberAnswer], $reason);
 

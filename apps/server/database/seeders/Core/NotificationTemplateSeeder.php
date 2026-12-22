@@ -108,6 +108,11 @@ final class NotificationTemplateSeeder extends Seeder
             '{{brand}}: আপনার অ্যাকাউন্টের আগের একটি নম্বর থেকে অ্যাকাউন্টটি ফেরত চাওয়া হয়েছে। অ্যাকাউন্টটি আপনার হলে এখানে জানান: {{link}}',
             '{{brand}}: an earlier number of your account asks to have the account back. If the account is yours, tell us here: {{link}}',
         ],
+        // The way back is approved: to the number given up. No link: it could lock the owner out again.
+        'accounts.phone_return_old_number' => [
+            '{{brand}}: যে অ্যাকাউন্ট এই নম্বর ব্যবহার করছিল, সেটি আগের নম্বরে ফিরে গেছে। প্রশ্ন থাকলে সাপোর্টে যোগাযোগ করুন।',
+            '{{brand}}: the account that used this number went back to its earlier number. Contact support if you have a question.',
+        ],
         // After the decision: the new number hears yes or no (never which detail did not match), the old one that it is
         // replaced, with the freeze link of WP-07 (72 hours, once).
         'accounts.phone_move_decided' => [

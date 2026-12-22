@@ -67,8 +67,24 @@ final class MoveDecision
         if (! is_string($owner->phone_hash) || ! is_string($oldHash) || ! hash_equals($oldHash, $owner->phone_hash)) {
             throw new AccountsProblem('phone_move_account_changed', 409);
         }
+        // A marked account takes its way back and nothing else; a way back whose mark is gone or changed is over.
+        if ($request->returns ? ! ReturnMark::stands($request) : $owner->frozen_phone_hash !== null) {
+            throw new AccountsProblem('phone_move_account_changed', 409);
+        }
 
         return $owner;
+    }
+
+    /**
+     * Who checked the wrong move does not decide about the way back, in neither step: they would judge themselves.
+     *
+     * @throws AccountsProblem 403 phone_move_first_checker
+     */
+    public function refuseFirstChecker(User $staff, PhoneChangeRequest $request): void
+    {
+        if (ReturnMark::undoes($request)?->checked_by === $staff->id) {
+            throw new AccountsProblem('phone_move_first_checker', 403);
+        }
     }
 
     /**

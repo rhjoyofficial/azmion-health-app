@@ -877,6 +877,8 @@ export type EarlierMoves = {
 /** One open support number move in the queue (decision 37). */
 export type PhoneMoveRow = {
     requestId: string;
+    /** Mark a true row: the holder of a number the account LEFT asks for it back (see PhoneMovePageProps). */
+    returns: boolean;
     accountName: string;
     /** The account's number (the old one), masked. */
     oldPhoneMasked: string;
@@ -905,10 +907,44 @@ export type PhoneMoveEvidence = {
     url: string;
 };
 
+/**
+ * The move a way back undoes. Say above it, in these words: "This account moved away from this number on {leftAt}, by
+ * {support | both codes}. The link sent to this number locked it on {lockedAt}. The holder of this SIM may be the owner, or
+ * somebody who has the owner's old phone." With `lockedBy` admin the second sentence is "An admin locked it on {lockedAt}
+ * after somebody asked by this number."
+ */
+export type FirstMove = {
+    leftAt: IsoTime | null;
+    leftBy: 'support' | 'both_codes';
+    /** Null for both when the event is no longer kept: leave that sentence out. */
+    lockedAt: IsoTime | null;
+    lockedBy: 'link' | 'admin' | null;
+    /** What was checked then; all null for a move with both codes, which nobody checked. */
+    nameMatched: boolean | null;
+    birthDateMatched: boolean | null;
+    checkedByName: string | null;
+    /** The viewer is that checker: they may neither check nor approve the way back. */
+    viewerChecked: boolean;
+    checkNote: string | null;
+    oldNumberAnswer: 'knows' | 'does_not_know' | 'no_answer' | null;
+    approvedByName: string | null;
+    /** Kept while the account is locked for this number: show them beside the photos of the way back. */
+    evidence: PhoneMoveEvidence[];
+};
+
 /** component `admin/accounts/phone-move`: GET /admin/phone-moves/{req} (two different people decide, decision 37). */
 export type PhoneMovePageProps = {
     move: {
         requestId: string;
+        /**
+         * The way back after a wrong move: the holder of a number the account left (`newPhoneMasked`) asks for it back from the
+         * number it has now (`oldPhoneMasked`). The account is locked meanwhile, and the approval opens it. Both numbers are
+         * called and both answers written: here `old_number_answer` does_not_know saves the check. When it stays unclear,
+         * nobody approves.
+         */
+        returns: boolean;
+        /** Set exactly when `returns` is true. */
+        firstMove: FirstMove | null;
         accountName: string;
         /** The account's number while the move is open; null once it is closed. */
         oldPhoneMasked: string | null;
@@ -926,7 +962,10 @@ export type PhoneMovePageProps = {
         otherAccounts: number;
         /** Only an admin may approve: the owner stopped another request in the last 30 days, or otherClaims is not 0. */
         needsAdmin: boolean;
-        /** The owner said "This was not me" (the request is then rejected); null otherwise. */
+        /**
+         * The owner said "This was not me" (the request is then rejected); null otherwise. With `returns` it is not rejected: the
+         * number of now objected, and the page says "Both sides say the account is theirs."
+         */
         objectedAt: IsoTime | null;
         createdAt: IsoTime;
         /** When the warning was sent to the old number; null when none could be sent: say so, nobody can approve until then. */
@@ -968,6 +1007,7 @@ export type PhoneMovePageProps = {
         check: string | null;
         /**
          * POST { reason, checked_at }: verified only, from approvableAt on, fresh step-up, never the checker; null otherwise.
+         * A way back also needs foundation.users.unlock (403 phone_move_needs_unlock).
          * `checked_at` is move.checkedAt as this page got it: 409 phone_move_changed when the request was checked again since.
          */
         approve: string | null;

@@ -83,7 +83,9 @@ final class PurgePhoneMoveEvidenceJob implements ShouldQueue
         return PhoneChangeEvidence::query()->leftJoin('phone_change_requests AS r', 'r.id', '=', 'phone_change_evidence.request_id')
             ->where(fn ($due) => $due
                 ->where(fn ($orphan) => $orphan->whereNull('r.id')->where('phone_change_evidence.created_at', '<=', $at))
-                ->orWhere(fn ($closed) => $closed->whereIn('r.status', ['completed', 'rejected'])->whereRaw('coalesce(r.completed_at, r.updated_at) <= ?', [$at])));
+                ->orWhere(fn ($closed) => $closed->whereIn('r.status', ['completed', 'rejected'])->whereRaw('coalesce(r.completed_at, r.updated_at) <= ?', [$at])))
+            // The photos of a move whose number may still come back: staff compare them with those of the way back.
+            ->whereNotExists(fn ($marked) => $marked->from('users')->whereColumn('users.id', 'r.user_id')->whereColumn('users.frozen_phone_hash', 'r.old_phone_hash'));
     }
 
     private function isHeld(PhoneChangeEvidence $evidence, LegalHolds $holds): bool

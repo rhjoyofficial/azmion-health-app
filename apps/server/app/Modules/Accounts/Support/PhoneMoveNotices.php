@@ -113,6 +113,16 @@ final class PhoneMoveNotices
         });
     }
 
+    /** A way back was approved: the number that is back hears it as after any move; the number given up hears it without a link. */
+    public function returnedAfterCommit(PhoneChangeRequest $request, User $owner, string $givenUp, string $back): void
+    {
+        AccountNotices::sendAfterCommit($owner, 'accounts.phone_move_decided', link: new NotificationLink(self::LINK, $request->id));
+        DB::afterCommit(function () use ($owner, $givenUp, $back): void {
+            $this->text($back, 'accounts.phone_move_decided', $owner->locale);
+            $this->text($givenUp, 'accounts.phone_return_old_number', $owner->locale);
+        });
+    }
+
     /** Refused by staff: the number the request came from hears that nothing moved, in words that tell nothing of the account. */
     public function refusedAfterCommit(string $newPhone): void
     {

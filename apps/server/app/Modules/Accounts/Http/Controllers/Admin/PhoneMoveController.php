@@ -31,6 +31,7 @@ use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\MoveDeciders;
 use App\Modules\Accounts\Support\MoveHistory;
 use App\Modules\Accounts\Support\MoveWait;
+use App\Modules\Accounts\Support\ReturnMark;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -71,6 +72,7 @@ final class PhoneMoveController
 
         return Inertia::render('admin/accounts/phone-moves', ['moves' => $moves->through(fn (PhoneChangeRequest $move): array => [
             'requestId' => $move->id,
+            'returns' => $move->returns,
             'accountName' => $this->accountName($move, $people->get($move->user_id)),
             'oldPhoneMasked' => self::masked($move->user?->phone_enc),
             'newPhoneMasked' => self::masked($move->new_phone_enc),
@@ -94,6 +96,10 @@ final class PhoneMoveController
         $alive = $closesAt !== null && $clock->now()->lessThan($closesAt);
         $isChecker = $found->checked_by === $viewer->id;
         $needsAdmin = $open && $this->history->needsAdmin($found);
+        $first = ReturnMark::undoes($found);
+        // The checker of the wrong move decides nothing here, and the approval of a way back lifts a lock.
+        $wasFirstChecker = $first !== null && $first->checked_by === $viewer->id;
+        $mayApprove = ! $isChecker && ! $wasFirstChecker && (! $needsAdmin || MoveDeciders::mayDecideAsAdmin($viewer->id)) && (! $found->returns || MoveDeciders::mayReturn($viewer->id));
         $base = self::BASE.'/'.$found->id;
         $approvableAt = $open ? MoveWait::until($found) : null;
         $waited = $alive && $approvableAt !== null && ! $clock->now()->lessThan($approvableAt);
@@ -101,6 +107,8 @@ final class PhoneMoveController
         return Inertia::render('admin/accounts/phone-move', [
             'move' => [
                 'requestId' => $found->id,
+                'returns' => $found->returns,
+                'firstMove' => $first === null ? null : ['viewerChecked' => $wasFirstChecker] + $this->firstMove($first, $files),
                 'accountName' => $this->accountName($found, Person::query()->where('user_id', $found->user_id)->value('display_name')),
                 'oldPhoneMasked' => $open ? self::masked($found->user?->phone_enc) : null,
                 'newPhoneMasked' => $found->new_phone_enc === null ? null : self::masked($found->new_phone_enc),
@@ -132,8 +140,8 @@ final class PhoneMoveController
             'actions' => [
                 'numbers' => $alive ? PublicUrl::to($base.'/numbers') : null,
                 'warn' => $alive && $found->owner_warned_at === null ? PublicUrl::to($base.'/warn') : null,
-                'check' => $alive && $found->status === 'pending' ? PublicUrl::to($base.'/check') : null,
-                'approve' => $found->status === 'verified' && ! $isChecker && $waited && (! $needsAdmin || MoveDeciders::mayDecideAsAdmin($viewer->id)) ? PublicUrl::to($base.'/approve') : null,
+                'check' => $alive && $found->status === 'pending' && ! $wasFirstChecker ? PublicUrl::to($base.'/check') : null,
+                'approve' => $found->status === 'verified' && $waited && $mayApprove ? PublicUrl::to($base.'/approve') : null,
                 'refuse' => $open ? PublicUrl::to($base.'/refuse') : null,
                 'back' => PublicUrl::to(self::BASE),
             ],
@@ -211,6 +219,30 @@ final class PhoneMoveController
         Gate::authorize('decide', $found);
 
         return $found;
+    }
+
+    /**
+     * The move a way back undoes, to be read beside it.
+     *
+     * @return array<string, mixed> FirstMove of types/admin-pages.d.ts
+     */
+    private function firstMove(PhoneChangeRequest $first, FileStore $files): array
+    {
+        $locked = ReturnMark::lastSet($first->user_id);
+
+        return [
+            'leftAt' => self::iso($first->completed_at),
+            'leftBy' => $first->method === 'support_check' ? 'support' : 'both_codes',
+            'lockedAt' => $locked['at'],
+            'lockedBy' => $locked['by'],
+            'nameMatched' => $first->name_matched,
+            'birthDateMatched' => $first->birth_date_matched,
+            'checkedByName' => $first->checker === null ? null : $this->names->for($first->checker),
+            'checkNote' => $first->check_note,
+            'oldNumberAnswer' => $first->old_number_answer,
+            'approvedByName' => $first->approver === null ? null : $this->names->for($first->approver),
+            'evidence' => $this->evidenceOf($first, $files),
+        ];
     }
 
     /** @return list<array{evidenceId: string, kind: string, url: string}> the photos not yet purged */

@@ -15,12 +15,14 @@ use App\Models\User;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\GrantsSinceMove;
 use App\Modules\Accounts\Support\MoveDeciders;
 use App\Modules\Accounts\Support\MoveDecision;
 use App\Modules\Accounts\Support\MoveHistory;
 use App\Modules\Accounts\Support\MoveWait;
 use App\Modules\Accounts\Support\PhoneMoveNotices;
 use App\Modules\Accounts\Support\PhoneSwitch;
+use App\Modules\Accounts\Support\ReturnMark;
 use App\Modules\Foundation\Actions\ConsumeTicket;
 use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\Actions\RecordSecurityEvent;
@@ -32,6 +34,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
+use LogicException;
 
 /**
  * The second person approves a checked support number move, and the account moves (plan-WP-08 decision 37). This is the step
@@ -73,6 +76,7 @@ final class ApproveSupportNumberMove
         private readonly DeviceSessionRevoker $devices,
         private readonly ConsumeTicket $tickets,
         private readonly SentInvitations $invitations,
+        private readonly GrantsSinceMove $since,
         private readonly IssueTicket $issue,
         private readonly RecordSecurityEvent $events,
         private readonly Clock $clock,
@@ -120,6 +124,10 @@ final class ApproveSupportNumberMove
             throw new AccountsProblem('phone_move_same_person', 403);
         }
         $this->decision->refuseOwnNumber($approver, $request);
+        $this->decision->refuseFirstChecker($approver, $request);
+        if ($request->returns && ! MoveDeciders::mayReturn($approver->id)) {
+            throw new AccountsProblem('phone_move_needs_unlock', 403);
+        }
         if ($this->history->needsAdmin($request) && ! MoveDeciders::mayDecideAsAdmin($approver->id)) {
             throw new AccountsProblem('phone_move_needs_admin', 403);
         }
@@ -148,17 +156,28 @@ final class ApproveSupportNumberMove
         }
 
         $old = (string) $user->phone_enc;
+        $wrong = ReturnMark::undoes($request);
         $this->complete($request, $approver);
         // A new PIN before anything else (review RW8D2, M-5): somebody who has seen the old one could go straight in, and the
         // cool-off of decision 46 runs only after a reset.
-        $user->forceFill(['pin_reset_required' => true]);
+        // A way back lifts the lock and its mark in the same UPDATE: the table lets no mark stand on an open account.
+        $user->forceFill(['pin_reset_required' => true] + ($request->returns ? ['status' => 'active', 'frozen_phone_hash' => null] : []));
         $this->phones->to($user, $new);
         // Nothing won before the move acts after it: the tickets first, then the devices, as a staff lock does it.
-        $this->tickets->voidAll($user->id);
+        $this->tickets->voidAll($user->id, freezeToo: $request->returns);
         $this->invitations->endAll($user->id, SentInvitations::PHONE_MOVED);
         $this->devices->revokeAll($user->id, null, $approver->id);
         $this->events->handle($user, 'phone_changed');
         $this->audit->audit('phone_move.completed', $request, ['status' => 'verified'], ['status' => 'completed', 'approved_by' => $approver->id], $reason);
+        if ($request->returns) {
+            $this->events->handle($user, 'number_returned');
+            $this->audit->audit('account.unlocked', $user, ['status' => 'locked'], ['status' => 'active', 'pin_reset_required' => true], $reason);
+            $this->since->end($approver, $user, $wrong->completed_at ?? throw new LogicException("The way back {$request->id} undoes no completed move."));
+            // No link for the number given up: whoever holds it could lock the owner out with it once more.
+            $this->notices->returnedAfterCommit($request, $user, $old, $new);
+
+            return false;
+        }
         // Made after the tickets are spent, and bound to the number that was replaced, as in ConfirmPhoneChange.
         $freeze = $this->issue->handle(TicketKind::Freeze, Surface::PatientWeb, $oldHash, $user->account_kind, $user->id)->ticket;
         $this->notices->completedAfterCommit($request, $user, $old, $new, PublicUrl::to('/freeze/'.$freeze));
