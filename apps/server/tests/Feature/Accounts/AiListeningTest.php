@@ -72,8 +72,12 @@ it('turns AI listening off alone, with no step-up: one row on the required text,
         ->and(app(ConsentStatus::class)->allows($person->id, 'ai_listening'))->toBeFalse();
 
     $audit = AccessFixtures::audits('consent.withdrawn');
+    $after = json_decode((string) $audit[0]->after, true);
+    // The audit keeps `key` and `purpose` hashed (AuditFieldClassifier): the row above says which, the audit that they are there.
     expect($audit)->toHaveCount(1)
-        ->and(json_decode((string) $audit[0]->after, true))->toMatchArray(['key' => 'signup_required', 'purpose' => 'ai_listening']);
+        ->and($audit[0]->actor_user_id)->toBe($user->id)
+        ->and($after)->toMatchArray(['version' => 1, 'action' => 'withdrawn'])
+        ->and($after)->toHaveKeys(['key', 'purpose', 'context']);
     Event::assertDispatchedTimes(AiListeningChanged::class, 1);
     Event::assertDispatched(AiListeningChanged::class, fn (AiListeningChanged $event): bool => $event->personId === $person->id
         && $event->allowed === false && $event->at->format('Y-m-d H:i:s.u') === '2027-01-15 06:05:00.250000');
@@ -279,25 +283,4 @@ it('stays reachable while the required consent is not current, on the website an
     PeopleFixtures::form('put', "/app/people/{$person->id}/ai-listening", ['enabled' => false])->assertStatus(303)->assertSessionHasNoErrors();
     // The person accepted version 1 only: the row goes on the text they accepted the purpose under, the current one.
     expect(ConsentFixtures::last($person->id)->purpose)->toBe('ai_listening')->and(ailAllowed($person))->toBeFalse();
-});
-
-// Beside the first case of this file, whose audit line is wrong: the audit keeps `key` and `purpose` hashed (only listed
-// field names are clear, AuditFieldClassifier), so that line can never read them.
-it('turns AI listening off alone: the audit row holds version and action, the event comes after the row', function (): void {
-    [$user, $person] = PeopleFixtures::patient();
-    PeopleFixtures::web($user);
-    $this->clock->set('2027-01-15 06:05:00.250000');
-
-    PeopleFixtures::form('put', "/app/people/{$person->id}/ai-listening", ['enabled' => false])->assertStatus(303)->assertSessionHasNoErrors();
-
-    $audit = AccessFixtures::audits('consent.withdrawn');
-    $after = json_decode((string) $audit[0]->after, true);
-    expect($audit)->toHaveCount(1)
-        ->and($audit[0]->actor_user_id)->toBe($user->id)
-        ->and($after)->toMatchArray(['version' => 1, 'action' => 'withdrawn'])
-        ->and($after)->toHaveKeys(['key', 'purpose', 'context'])
-        ->and(ailAllowed($person))->toBeFalse();
-    Event::assertDispatchedTimes(AiListeningChanged::class, 1);
-    Event::assertDispatched(AiListeningChanged::class, fn (AiListeningChanged $event): bool => $event->personId === $person->id
-        && $event->allowed === false && $event->at->format('Y-m-d H:i:s.u') === '2027-01-15 06:05:00.250000');
 });
