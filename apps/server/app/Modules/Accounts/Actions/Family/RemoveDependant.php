@@ -13,7 +13,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Families;
-use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Accounts\Support\SensitiveAction;
 use Illuminate\Support\Facades\DB;
@@ -28,7 +28,7 @@ final class RemoveDependant
 {
     public function __construct(
         private readonly Families $families,
-        private readonly PersonAccess $access,
+        private readonly PersonGuard $guard,
         private readonly SensitiveAction $sensitive,
         private readonly PersonDataRegistry $registry,
         private readonly AuditLogger $audit,
@@ -38,7 +38,7 @@ final class RemoveDependant
     /** @param  string|null  $groupId  the group of the route; null (the app): the one group the dependant is in */
     public function handle(User $actor, ?string $groupId, string $personId, ?string $reason = null): void
     {
-        $this->access->authorize($actor, $personId, Scope::Manage);
+        $this->guard->authorize($actor, $personId, Scope::Manage);
         $groupId ??= $this->row($personId)->family_group_id ?? throw new NotFoundHttpException;
         $this->families->manager($actor, $groupId);
         if ($this->row($personId, $groupId) === null) {

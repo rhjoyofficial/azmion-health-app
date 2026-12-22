@@ -19,7 +19,7 @@ use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\IssuedCode;
 use App\Modules\Accounts\Support\PeopleLists;
-use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -65,10 +65,10 @@ final class CaregiverController
         return back(303);
     }
 
-    public function show(Request $request, CaregiverLinks $links, PersonAccess $access): Response
+    public function show(Request $request, CaregiverLinks $links, PersonGuard $guard): Response
     {
         $link = $links->find(self::linkId($request));
-        $access->authorize(AccountPages::user($request), (string) $link->person_id, Scope::Manage);
+        $guard->authorize(AccountPages::user($request), (string) $link->person_id, Scope::Manage);
         $url = "/app/caregiver-links/{$link->id}";
 
         return $this->form($request, $links, Person::query()->findOrFail($link->person_id), [

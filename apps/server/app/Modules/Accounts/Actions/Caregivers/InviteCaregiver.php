@@ -14,7 +14,7 @@ use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\IssuedInvitation;
-use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Accounts\Support\SensitiveAction;
 use Illuminate\Support\Facades\DB;
@@ -29,7 +29,7 @@ final class InviteCaregiver
     public const string CONSENT = 'caregiver_link';
 
     public function __construct(
-        private readonly PersonAccess $access,
+        private readonly PersonGuard $guard,
         private readonly SensitiveAction $sensitive,
         private readonly CaregiverLinks $links,
         private readonly Families $families,
@@ -44,7 +44,7 @@ final class InviteCaregiver
      */
     public function handle(User $actor, string $personId, string $phone, array $scopes, ?int $endPresetDays, array $versions = []): IssuedInvitation
     {
-        $this->access->authorize($actor, $personId, Scope::Manage);
+        $this->guard->authorize($actor, $personId, Scope::Manage);
         $this->sensitive->check($actor);
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $phone);
         if ($actor->phone_hash === $phoneHash) {

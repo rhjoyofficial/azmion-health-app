@@ -13,7 +13,7 @@ use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\Families;
-use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
 use Illuminate\Support\Facades\DB;
 
@@ -25,7 +25,7 @@ use Illuminate\Support\Facades\DB;
 final class EndCaregiverLink
 {
     public function __construct(
-        private readonly PersonAccess $access,
+        private readonly PersonGuard $guard,
         private readonly CaregiverLinks $links,
         private readonly Families $families,
         private readonly ConsentRows $consent,
@@ -38,8 +38,11 @@ final class EndCaregiverLink
     {
         $seen = $this->links->find($linkId);
         $byCaregiver = $seen->caregiver_user_id === $actor->id;
-        // The caregiver acts for the person here too: every live link has `profile`, and the audit names both.
-        $this->access->authorize($actor, (string) $seen->person_id, $byCaregiver ? Scope::Profile : Scope::Manage);
+        // The live link is the caregiver's right to end it, whatever became of the person or of the caregiver's role: also
+        // after a dependant was removed, so that a restore finds no access the caregiver gave up (review M3, L5).
+        $byCaregiver
+            ? $this->guard->asCaregiverOf((string) $seen->person_id)
+            : $this->guard->authorize($actor, (string) $seen->person_id, Scope::Manage);
 
         DB::transaction(function () use ($actor, $linkId, $byCaregiver): void {
             $link = $this->links->find($linkId, lock: true);

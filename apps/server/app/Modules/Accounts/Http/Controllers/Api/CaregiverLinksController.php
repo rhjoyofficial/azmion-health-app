@@ -8,6 +8,7 @@ use App\Modules\Accounts\Actions\Caregivers\ChangeCaregiverScopes;
 use App\Modules\Accounts\Actions\Caregivers\EndCaregiverLink;
 use App\Modules\Accounts\Actions\Caregivers\InviteCaregiver;
 use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
+use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Requests\AcceptInvitationRequest;
 use App\Modules\Accounts\Http\Requests\CaregiverRequest;
 use App\Modules\Accounts\Models\CaregiverLink;
@@ -21,14 +22,14 @@ use Illuminate\Http\Response;
 
 /**
  * Caregiver links of the patient app (spec/05 M02, plan-WP-08 decisions 21 and 22). Until it is accepted the id is the
- * invitation's; from then on the link's, which the accept answers.
+ * invitation's; from then on the link's, which the accept answers. The person of an invitation is the one in the path,
+ * the own person included (decision 2), so BindPerson has asked for it.
  */
 final class CaregiverLinksController
 {
     public function store(CaregiverRequest $request, InviteCaregiver $invite): JsonResponse
     {
-        $person = strtolower((string) $request->string('person_id'));
-        $issued = $invite->handle(AccountPages::user($request), $person, $request->phone(), $request->scopes(), $request->endPresetDays(), $request->versions());
+        $issued = $invite->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->phone(), $request->scopes(), $request->endPresetDays(), $request->versions());
 
         return response()->json([
             'id' => $issued->invitation->id,

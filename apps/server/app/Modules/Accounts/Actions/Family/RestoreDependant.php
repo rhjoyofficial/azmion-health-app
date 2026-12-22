@@ -34,6 +34,8 @@ final class RestoreDependant
     /** @param  string|null  $groupId  the group of the route; null (the app): the group the dependant was removed from */
     public function handle(User $actor, ?string $groupId, string $personId): Person
     {
+        // Not through PersonGuard, on purpose: the removal may have taken the actor's last dependant and with it the role
+        // that holds `accounts.acting_for.use`, and undoing must stay possible (review M3).
         $this->access->authorize($actor, $personId, Scope::RemovedRecord);
         $row = $this->row($personId);
         if ($groupId !== null && $row->family_group_id !== $groupId) {

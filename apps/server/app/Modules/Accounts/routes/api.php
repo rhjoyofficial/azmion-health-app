@@ -60,7 +60,7 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
             Route::post('family-invitations/{invitation}/decline', [InvitationsController::class, 'decline'])->name('family-invitations.decline');
         });
         Route::middleware(['can:'.AccountPermissions::CAREGIVERS])->group(function (): void {
-            Route::post('caregiver-links', [CaregiverLinksController::class, 'store'])->middleware(['step_up', 'throttle:invites'])->name('caregiver-links.store');
+            Route::post('profiles/{person}/caregiver-links', [CaregiverLinksController::class, 'store'])->middleware(['person:manage', 'step_up', 'throttle:invites'])->name('profiles.caregiver-links.store');
             Route::patch('caregiver-links/{link}', [CaregiverLinksController::class, 'update'])->whereUuid('link')->middleware('throttle:api')->name('caregiver-links.update');
             Route::delete('caregiver-links/{link}', [CaregiverLinksController::class, 'destroy'])->whereUuid('link')->middleware('throttle:api')->name('caregiver-links.destroy');
         });

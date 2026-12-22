@@ -1,0 +1,49 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Support;
+
+use App\Core\Audit\AuditContext;
+use App\Models\User;
+use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * May this viewer do this to that person (plan-WP-08 decisions 3 and 4, review RW8A-SEC M3): PersonAccess names the
+ * basis, a basis that is not the viewer's own also needs `accounts.acting_for.use`, and the audit context gets the role
+ * the viewer acts in. BindPerson asks it for every route with `{person}`; a route that finds its person through a link or
+ * a group asks it in its Action. No yes is a 404, never a 403.
+ *
+ * Two written exceptions, which ask PersonAccess or the link alone: RestoreDependant (the last holder has lost the family
+ * role with the removal it undoes), and a caregiver who ends their own link (giving access up needs no permission).
+ */
+final class PersonGuard
+{
+    public function __construct(private readonly PersonAccess $access, private readonly AuditContext $audit) {}
+
+    /** The basis of the first of $scopes that says yes, or 404. */
+    public function authorize(User $viewer, string $personId, Scope ...$scopes): PersonBasis
+    {
+        $basis = null;
+        foreach ($scopes as $scope) {
+            $basis ??= $this->access->allows($viewer, $personId, $scope);
+        }
+        if ($basis === null || ($basis !== PersonBasis::Own && ! Gate::forUser($viewer)->allows(AccountPermissions::ACTING_FOR))) {
+            throw new NotFoundHttpException;
+        }
+        $this->audit->setActorRole(match ($basis) {
+            PersonBasis::Own => 'PAT',
+            PersonBasis::Caregiver => 'CG',
+            PersonBasis::FamilyManager, PersonBasis::Shared => 'FAD',
+        });
+
+        return $basis;
+    }
+
+    /** The caregiver of a link gives it up: the audit rows name the caregiver role and the person, also a removed one. */
+    public function asCaregiverOf(string $personId): void
+    {
+        $this->audit->setActorRole('CG')->setActingForPersonId($personId);
+    }
+}

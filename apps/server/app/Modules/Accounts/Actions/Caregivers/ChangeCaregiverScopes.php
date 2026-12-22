@@ -11,7 +11,7 @@ use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\CaregiverLinks;
-use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Accounts\Support\SensitiveAction;
 use Illuminate\Support\Facades\DB;
@@ -24,7 +24,7 @@ use Illuminate\Support\Facades\DB;
 final class ChangeCaregiverScopes
 {
     public function __construct(
-        private readonly PersonAccess $access,
+        private readonly PersonGuard $guard,
         private readonly SensitiveAction $sensitive,
         private readonly CaregiverLinks $links,
         private readonly AuditLogger $audit,
@@ -37,7 +37,7 @@ final class ChangeCaregiverScopes
      */
     public function handle(User $actor, string $linkId, array $scopes, bool $keepEnd, ?int $endPresetDays): CaregiverLink
     {
-        $this->access->authorize($actor, (string) $this->links->find($linkId)->person_id, Scope::Manage);
+        $this->guard->authorize($actor, (string) $this->links->find($linkId)->person_id, Scope::Manage);
 
         return DB::transaction(function () use ($actor, $linkId, $scopes, $keepEnd, $endPresetDays): CaregiverLink {
             $link = $this->links->find($linkId, lock: true);
