@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Http\Controllers\Web\AccessLogController;
 use App\Modules\Accounts\Http\Controllers\Web\CaregiverController;
 use App\Modules\Accounts\Http\Controllers\Web\ConsentController;
 use App\Modules\Accounts\Http\Controllers\Web\DependantController;
@@ -127,6 +128,7 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::post('people/{person}/hidden-items', [HiddenItemController::class, 'store'])->name('people.hidden-items.store');
             Route::delete('people/{person}/hidden-items/{rule}', [HiddenItemController::class, 'destroy'])->whereUuid('rule')->name('people.hidden-items.destroy');
         });
+        Route::get('account/access-log', AccessLogController::class)->middleware(['can:'.AccountPermissions::ACCESS_LOG, 'throttle:api', 'person:manage'])->name('account.access-log');
     });
 
 // Decision 10: the display choices of any signed-in account, one route a surface. The key every role holds for its own account is the gate.
