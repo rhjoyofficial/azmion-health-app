@@ -15,10 +15,11 @@ use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\AskerRight;
 use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\ExportJobs;
+use App\Modules\Accounts\Support\LostRequests;
 use App\Modules\Accounts\Support\SensitiveAction;
-use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -33,6 +34,7 @@ final class MakeDataRequest
 {
     public function __construct(
         private readonly DataRequests $requests,
+        private readonly LostRequests $lost,
         private readonly SensitiveAction $sensitive,
         private readonly ExportJobs $exports,
         private readonly SettingsService $settings,
@@ -76,8 +78,7 @@ final class MakeDataRequest
 
         return DB::transaction(function () use ($staff, $personId, $type, $reason): array {
             $person = Person::query()->whereKey($personId)->exists() ? $this->requests->lockPerson($personId) : null;
-            if ($person === null || $person->user_id !== null || $person->erased_at !== null || $person->deleted_at === null
-                || CarbonImmutable::parse($person->deleted_at)->addDays($this->settings->int('accounts.dependant_restore_days'))->greaterThan($this->clock->now())) {
+            if ($person === null || ! $this->requests->isRemovedPastWindow($person)) {
                 throw new AccountsProblem('not_a_removed_dependant', 422, 'person_id');
             }
             $made = $this->make($staff, $person->id, $type, 'operations', null, $reason);
@@ -88,8 +89,9 @@ final class MakeDataRequest
     }
 
     /**
-     * Under the person row lock: an open export or deletion of the person is used again (one open at a time), else a new
-     * request with its due day, its audit row and, for an export, its job. Operations hear of what waits for them: a
+     * Under the person row lock: an open export or deletion of the person is used again (one open at a time), unless the
+     * one who asked for it may ask no more: that one is closed, and whoever asks now gets their own. Else a new request
+     * with its due day, its audit row and, for an export, its job. Operations hear of what waits for them: a
      * correction or a deletion; an export runs by itself.
      *
      * @param  'export'|'correction'|'deletion'  $type
@@ -99,9 +101,12 @@ final class MakeDataRequest
     private function make(User $actor, string $personId, string $type, string $origin, ?string $details, ?string $reason): array
     {
         if (in_array($type, DataRequests::ONE_OPEN, true)) {
-            $open = DataRightsRequest::query()->where('person_id', $personId)->where('type', $type)->whereIn('status', DataRequests::OPEN)->first();
-            if ($open !== null) {
+            $open = DataRightsRequest::query()->where('person_id', $personId)->where('type', $type)->whereIn('status', DataRequests::OPEN)->lockForUpdate()->first();
+            if ($open !== null && $this->requests->askerRight($open) !== AskerRight::Lost) {
                 return [$open, false];
+            }
+            if ($open !== null) {
+                $this->lost->close($open, askingNow: $actor);
             }
         }
 

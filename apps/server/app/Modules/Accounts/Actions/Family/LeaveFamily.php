@@ -13,6 +13,7 @@ use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\FamilyShares;
+use App\Modules\Accounts\Support\LostRequests;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -26,6 +27,7 @@ final class LeaveFamily
     public function __construct(
         private readonly Families $families,
         private readonly FamilyShares $shares,
+        private readonly LostRequests $requests,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -57,6 +59,8 @@ final class LeaveFamily
                 AccountNotices::sendAfterCommit($holder, 'accounts.family_member_left', ['name' => $person->display_name], personId: $person->id);
             }
             $this->families->syncRoles($groupId, $actor);
+            // The data requests they made for the family's dependants end with the right to ask, after the user rows (RW8D1).
+            $this->requests->closeOf($actor, $groupId);
             if (! $adultsStay) {
                 // After the user rows: the lock of an account holds its user row and then ends its invitations.
                 $this->cancelWaiting($groupId);

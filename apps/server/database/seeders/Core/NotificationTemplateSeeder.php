@@ -74,6 +74,9 @@ final class NotificationTemplateSeeder extends Seeder
         // WP-08 group D1 (rights), plan-WP-08 decisions 29 and 42: a request changed. It names nobody and holds no health word.
         'accounts.data_request_updated' => ['আপনার তথ্যের অনুরোধে নতুন খবর', 'আপনার করা একটি তথ্যের অনুরোধের অবস্থা বদলেছে। দেখতে "আমার তথ্য" পাতা খুলুন।', 'News on your data request', 'A data request you made has a new status. Open My data to see it.'],
         'accounts.export_ready' => ['আপনার তথ্যের কপি তৈরি', 'আপনার চাওয়া তথ্যের কপি তৈরি হয়েছে। অল্প সময়ের জন্য এটি "আমার তথ্য" পাতা থেকে নামানো যাবে।', 'Your copy of the data is ready', 'The copy of the data you asked for is ready. For a short time you can download it from My data.'],
+        // The one who asked may ask no more (review RW8D1): to them without a name and without why, to who may ask now with it.
+        'accounts.data_request_closed' => ['একটি তথ্যের অনুরোধ বন্ধ হয়েছে', 'আপনার করা একটি তথ্যের অনুরোধ বন্ধ করা হয়েছে, কারণ আপনি আর ওই রেকর্ডের দেখাশোনা করেন না।', 'A data request was closed', 'A data request you made was closed, because you no longer manage that record.'],
+        'accounts.data_request_unfinished' => ['একটি তথ্যের অনুরোধ বন্ধ হয়েছে', '{{name}}-এর তথ্যের একটি অনুরোধ শেষ হওয়ার আগেই বন্ধ হয়েছে। "আমার তথ্য" পাতা থেকে আবার অনুরোধ করতে পারেন।', 'A data request was closed', 'A data request about {{name}} was closed before it was finished. You can ask again in My data.'],
         // To operations: no name, the queue shows which one.
         // To every active admin, the one who released it too (decision 34): who, when, why and which hold; nothing of the patient.
         'accounts.legal_hold_released' => ['আইনি আটক তুলে নেওয়া হয়েছে', '{{name}} {{time}}-এ একটি আইনি আটক তুলে নিয়েছেন। কারণ: {{reason}} (আটক {{hold}})', 'A legal hold was released', '{{name}} released a legal hold on {{time}}. Reason: {{reason}} (hold {{hold}})'],

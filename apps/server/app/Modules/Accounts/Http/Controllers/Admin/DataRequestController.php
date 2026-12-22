@@ -24,6 +24,7 @@ use App\Modules\Accounts\Http\Requests\Admin\WorkDataRequestRequest;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Policies\DataRightsRequestPolicy;
+use App\Modules\Accounts\Support\AskerRight;
 use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\ExportJobs;
 use App\Modules\Accounts\Support\PeopleLists;
@@ -144,7 +145,7 @@ final class DataRequestController
             'actions' => [
                 'update' => $next === [] ? null : $url,
                 'assignToMe' => $open && $row->assigned_to !== $reader->id ? $url : null,
-                'retryExport' => $open && $job?->status === 'failed' ? $url : null,
+                'retryExport' => $open && ExportJobs::restartable($job) && $this->requests->askerRight($row) !== AskerRight::Lost ? $url : null,
                 // Group F puts the address of its run-deletion route here (decision 33).
                 'runDeletion' => null,
                 'history' => $url.'/history',

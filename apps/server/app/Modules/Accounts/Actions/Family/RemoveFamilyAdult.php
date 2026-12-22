@@ -12,6 +12,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\FamilyShares;
+use App\Modules\Accounts\Support\LostRequests;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -26,6 +27,7 @@ final class RemoveFamilyAdult
     public function __construct(
         private readonly Families $families,
         private readonly FamilyShares $shares,
+        private readonly LostRequests $requests,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -49,6 +51,8 @@ final class RemoveFamilyAdult
             $this->shares->end($actor, $groupId, $person, $removed);
             AccountNotices::sendAfterCommit($removed, 'accounts.family_member_removed', ['family' => $group->name]);
             $this->families->syncRoles($groupId, $removed);
+            // The data requests they made for the family's dependants end with the right to ask, after the user rows (RW8D1).
+            $this->requests->closeOf($removed, $groupId);
         }, 2);
     }
 }

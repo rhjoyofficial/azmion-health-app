@@ -5,16 +5,20 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Core\Audit\AuditContext;
+use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
- * The shared rules of a data-rights request (plan-WP-08 decisions 29 and 49): who may ask or cancel for a person, the
- * person row lock every writer takes first, and the notice to the one who asked.
+ * The shared rules of a data-rights request (plan-WP-08 decisions 29 and 49): who may ask or cancel for a person, whether
+ * the one who asked still may, the locks every writer takes first, and the notice to the one who asked.
  */
 final class DataRequests
 {
@@ -34,8 +38,11 @@ final class DataRequests
     public function __construct(
         private readonly PersonGuard $guard,
         private readonly PersonAccess $access,
+        private readonly Families $families,
         private readonly FormerFamily $former,
         private readonly AuditContext $audit,
+        private readonly SettingsService $settings,
+        private readonly Clock $clock,
     ) {}
 
     /**
@@ -102,11 +109,49 @@ final class DataRequests
     }
 
     /**
-     * The person row lock (decision 29): the no-op UPDATE of `persons` that an erasure takes first, so a request, a
-     * cancel, a move by operations and a deletion run never interleave for one person. What was read before is forgotten.
+     * May the one who asked still ask for this today: the right this type is asked with, by plain reads that write nothing
+     * into the audit context (decisions after review RW8D1). Ask it after lockPerson(), so the answer is true until the
+     * transaction ends. What operations opened stands on the state of the record, not on the staff account that opened it.
+     * (Group F: a closed login keeps its own deletion that is `switched_off`, CR-28.)
+     */
+    public function askerRight(DataRightsRequest $request): AskerRight
+    {
+        if ($request->getAttribute('origin') === 'operations') {
+            return $this->isRemovedPastWindow(Person::query()->findOrFail($request->person_id)) ? AskerRight::Holds : AskerRight::Lost;
+        }
+        $asker = User::query()->find($request->requested_by);
+        if ($asker === null || ! in_array($asker->status, ['active', 'locked'], true)) {
+            return AskerRight::Lost;
+        }
+        $may = ($request->type === 'export' && $this->access->basis($asker, $request->person_id, Scope::RemovedRecord) !== null)
+            || $this->guard->basisOf($asker, $request->person_id, Scope::Manage) !== null;
+
+        return match (true) {
+            ! $may => AskerRight::Lost,
+            $asker->status === 'locked' => AskerRight::Paused,
+            default => AskerRight::Holds,
+        };
+    }
+
+    /** A dependant removed longer ago than the restore window, neither brought back nor erased: only operations open a request for them (decision 49). */
+    public function isRemovedPastWindow(Person $person): bool
+    {
+        return $person->user_id === null && $person->erased_at === null && $person->deleted_at !== null
+            && ! CarbonImmutable::parse($person->deleted_at)->addDays($this->settings->int('accounts.dependant_restore_days'))->greaterThan($this->clock->now());
+    }
+
+    /**
+     * The locks of every writer (decisions 29 and 33): the family groups the person is or was a dependant of, in id order,
+     * then the no-op UPDATE of `persons` that an erasure takes first. So a request, a cancel, a move by operations, a
+     * deletion run and whoever leaves that family never interleave for one person. What was read before is forgotten.
      */
     public function lockPerson(string $personId): Person
     {
+        $groups = Str::isUuid($personId) ? FamilyMember::query()->where('person_id', $personId)->where('member_role', 'dependant')
+            ->distinct()->orderBy('family_group_id')->pluck('family_group_id') : [];
+        foreach ($groups as $groupId) {
+            $this->families->lock((string) $groupId);
+        }
         if (! Str::isUuid($personId) || DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]) === 0) {
             throw new NotFoundHttpException;
         }

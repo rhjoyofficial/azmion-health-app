@@ -74,10 +74,27 @@ final class ExportJobs
         return $this->move($id, ['queued', 'running'], ['status' => $status]);
     }
 
-    /** Operations ask for a failed export again (AD-23). False when it is not a failed one. */
+    /** Its request was closed because the asker may ask no more: whatever it waited for, it ends without a file. */
+    public function drop(string $id): void
+    {
+        $this->move($id, ['queued', 'running', 'failed'], ['status' => 'expired']);
+    }
+
+    /**
+     * An export operations may start again while its request is open: a failed one, and one that ended without a file
+     * because the login of the asker was locked.
+     *
+     * @param  object{status: string, file_id: ?string}|null  $job
+     */
+    public static function restartable(?object $job): bool
+    {
+        return $job !== null && $job->file_id === null && in_array($job->status, ['failed', 'expired'], true);
+    }
+
+    /** Operations ask for such an export again (AD-23). False when it is none. */
     public function requeue(string $id): bool
     {
-        return $this->move($id, ['failed'], ['status' => 'queued']);
+        return self::restartable($this->find($id)) && $this->move($id, ['failed', 'expired'], ['status' => 'queued']);
     }
 
     /**

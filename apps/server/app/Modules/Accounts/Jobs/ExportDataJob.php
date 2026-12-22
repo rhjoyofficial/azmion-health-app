@@ -14,12 +14,15 @@ use App\Core\Time\Clock;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
+use App\Modules\Accounts\Support\AskerRight;
 use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\Export\ExportFile;
 use App\Modules\Accounts\Support\Export\FhirShape;
 use App\Modules\Accounts\Support\ExportJobs;
+use App\Modules\Accounts\Support\LostRequests;
 use App\Modules\Accounts\Support\Sections\SecuritySection;
 use Illuminate\Contracts\Queue\ShouldQueue;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
 use RuntimeException;
@@ -35,8 +38,8 @@ use Throwable;
  * someone gets no login data, neither the other person's nor their own (decisions 48 and 49).
  *
  * Safe to run twice: only a `queued` or `running` export is built, and it becomes `ready` under the person row lock
- * only while the person is not erased and the request is still open; otherwise the export is `expired` and the file
- * deleted again. A section that gives something ExportFile does not write fails the export: nothing is left out in
+ * only while the person is not erased, the request is still open and the one who asked still may (the same question is
+ * asked before anything is read); otherwise the export is `expired` and the file deleted again. A section that gives something ExportFile does not write fails the export: nothing is left out in
  * silence. After 3 tries the export is `failed`, operations are told, and the request stays open for them.
  */
 final class ExportDataJob implements ShouldQueue
@@ -58,6 +61,7 @@ final class ExportDataJob implements ShouldQueue
     public function handle(
         ExportJobs $jobs,
         DataRequests $requests,
+        LostRequests $lost,
         PersonDataRegistry $registry,
         FileStore $files,
         SettingsService $settings,
@@ -68,8 +72,12 @@ final class ExportDataJob implements ShouldQueue
         if ($job === null || ! in_array($job->status, ['queued', 'running'], true)) {
             return;
         }
-        $person = Person::query()->find($job->person_id);
-        if ($person === null || ! $this->wanted($person) || ! $jobs->start($job->id)) {
+        $person = DB::transaction(function () use ($job, $jobs, $requests, $lost): ?Person {
+            $person = $requests->lockPerson($job->person_id);
+
+            return $this->wanted($person, $requests, $lost) !== null && $jobs->start($job->id) ? $person : null;
+        }, 2);
+        if ($person === null) {
             $jobs->stop($job->id, 'expired');
 
             return;
@@ -91,10 +99,10 @@ final class ExportDataJob implements ShouldQueue
 
         $file = $files->storeGenerated(ObjectPath::export($job->id), $built['zip'], 'application/zip', 'my-data.zip', $person->id, $job->requested_by);
         try {
-            $ready = DB::transaction(function () use ($jobs, $requests, $settings, $audit, $clock, $job, $file, $built, $shape): bool {
+            $ready = DB::transaction(function () use ($jobs, $requests, $lost, $settings, $audit, $clock, $job, $file, $built, $shape): bool {
                 $person = $requests->lockPerson($job->person_id);
-                $request = $this->request(lock: true);
-                if ($request === null || ! $this->wanted($person)) {
+                $request = $this->wanted($person, $requests, $lost);
+                if ($request === null) {
                     return false;
                 }
                 $expiresAt = $clock->now()->addHours($settings->int('data_rights.export_link_hours'));
@@ -131,7 +139,7 @@ final class ExportDataJob implements ShouldQueue
             return;
         }
         DB::transaction(function (): void {
-            $request = $this->request(lock: false);
+            $request = $this->request()->first();
             if ($request !== null) {
                 app(AuditLogger::class)->audit('export.failed', $request, after: ['export_job_id' => $this->exportJobId, 'export_status' => 'failed']);
             }
@@ -141,16 +149,25 @@ final class ExportDataJob implements ShouldQueue
         });
     }
 
-    /** The open request this export belongs to, or null (cancelled, closed, gone). */
-    private function request(bool $lock): ?DataRightsRequest
+    /**
+     * The open request this export is made for, its row locked, when its file may be made now; else null. Asked under the
+     * person row lock. A request whose asker may ask no more is closed here; one whose asker is locked stays open, and
+     * operations can start its export again after the unlock.
+     */
+    private function wanted(Person $person, DataRequests $requests, LostRequests $lost): ?DataRightsRequest
     {
-        $query = DataRightsRequest::query()->where('export_job_id', $this->exportJobId)->whereIn('status', DataRequests::OPEN);
+        $request = $person->erased_at === null ? $this->request()->lockForUpdate()->first() : null;
+        $right = $request === null ? null : $requests->askerRight($request);
+        if ($request !== null && $right === AskerRight::Lost) {
+            $lost->close($request);
+        }
 
-        return ($lock ? $query->lockForUpdate() : $query)->first();
+        return $right === AskerRight::Holds ? $request : null;
     }
 
-    private function wanted(Person $person): bool
+    /** @return Builder<DataRightsRequest> the open request this export belongs to: none when it was cancelled or closed */
+    private function request(): Builder
     {
-        return $person->erased_at === null && $this->request(lock: false) !== null;
+        return DataRightsRequest::query()->where('export_job_id', $this->exportJobId)->whereIn('status', DataRequests::OPEN);
     }
 }

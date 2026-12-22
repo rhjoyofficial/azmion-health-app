@@ -9,9 +9,11 @@ use App\Models\User;
 use App\Modules\Accounts\Jobs\ExportDataJob;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\AskerRight;
 use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\DeletionNotices;
 use App\Modules\Accounts\Support\ExportJobs;
+use App\Modules\Accounts\Support\LostRequests;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -22,6 +24,10 @@ use Illuminate\Support\Facades\Gate;
  * Each runs under the person row lock, so it never interleaves with a cancel or a deletion of the same person, and asks
  * the policy again there. A closed request changes no more (409). The outcome is stored encrypted and the patient reads
  * it; the note is for the record of the request and lands in its audit row.
+ *
+ * Each also asks whether the one who asked still may (DataRequests::askerRight): while their login is locked the request
+ * waits (409 `requester_locked`); when the right has ended the request is closed and the step answers 409
+ * `requester_without_right`, with nothing else changed.
  *
  * A deletion never closes as `done` here: only RunDeletion may say that, after it has erased. An export has no step at
  * all: its job closes it, and operations only make a failed one again.
@@ -44,6 +50,7 @@ final class TransitionDataRequest
 
     public function __construct(
         private readonly DataRequests $requests,
+        private readonly LostRequests $lost,
         private readonly ApplyCorrection $correction,
         private readonly DeletionNotices $deletionNotices,
         private readonly ExportJobs $exports,
@@ -116,15 +123,16 @@ final class TransitionDataRequest
         });
     }
 
-    /** A failed export goes back to the queue: the same export row, so the request keeps one export. */
+    /** An export that failed, or stopped for a locked login, goes back to the queue: the same row, so the request keeps one export. */
     public function retryExport(User $staff, string $requestId): DataRightsRequest
     {
         return $this->locked($staff, $requestId, function (DataRightsRequest $request): void {
             $jobId = $request->export_job_id;
+            $before = $this->exports->find($jobId)?->status;
             if ($jobId === null || ! $this->exports->requeue($jobId)) {
                 throw new AccountsProblem('export_not_failed', 409);
             }
-            $this->audit->audit('export.retried', $request, before: ['export_status' => 'failed'], after: ['export_job_id' => $jobId, 'export_status' => 'queued']);
+            $this->audit->audit('export.retried', $request, before: ['export_status' => $before], after: ['export_job_id' => $jobId, 'export_status' => 'queued']);
             ExportDataJob::dispatch($jobId)->afterCommit();
         });
     }
@@ -135,16 +143,28 @@ final class TransitionDataRequest
         $found = $this->requests->find($requestId);
         Gate::forUser($staff)->authorize('update', $found);
 
-        return DB::transaction(function () use ($staff, $found, $work): DataRightsRequest {
+        $moved = DB::transaction(function () use ($staff, $found, $work): ?DataRightsRequest {
             $this->requests->lockPerson($found->person_id);
             $request = DataRightsRequest::query()->whereKey($found->id)->lockForUpdate()->firstOrFail();
             Gate::forUser($staff)->authorize('update', $request);
             if (! in_array($request->status, DataRequests::OPEN, true)) {
                 throw new AccountsProblem('data_request_closed', 409);
             }
+            $right = $this->requests->askerRight($request);
+            if ($right === AskerRight::Paused) {
+                throw new AccountsProblem('requester_locked', 409);
+            }
+            if ($right === AskerRight::Lost) {
+                $this->lost->close($request);
+
+                return null;
+            }
             $work($request);
 
             return $request->refresh();
         }, 2);
+
+        // Said after the commit: the closing has to stand.
+        return $moved ?? throw new AccountsProblem('requester_without_right', 409);
     }
 }
