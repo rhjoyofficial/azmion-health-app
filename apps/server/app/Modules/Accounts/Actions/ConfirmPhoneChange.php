@@ -55,7 +55,8 @@ use Illuminate\Support\Facades\DB;
  * Who takes them: decide() here (1, 2, 3, 4, then the device rows) and close() (1, 2, 3); StartPhoneChange::cancel
  * (1, 3); the owner's freeze link, FreezeFromLink with LockAccount::byOwnerLink (1, then 2 by voidAll, then the device
  * rows, then 3; a staff lock takes the same rows but 3); the last step of a sign-in, SignInFlow::nextOrDone (1, its
- * own ticket, then its device row). The support move of a lost number (plan-WP-08 decision 37) takes the same order:
+ * own ticket, then its device row) and its code step, also of a forgotten PIN (1 by lockHolders, 4, then a new ticket);
+ * SignOutPatientDevices (1, 2 by voidAll, 4, the device rows). The support move of a lost number (plan-WP-08 decision 37) takes the same order:
  * OpenSupportNumberMoveJob, CheckSupportNumberMove and RefuseSupportNumberMove (1, 3), ObjectToNumberMove (1, its link's
  * ticket, 3), ApproveSupportNumberMove (1, 3, then 2 by voidAll and the device rows; safe because it holds 1).
  * Two paths do NOT take 1: StartPhoneChange::handle takes 3 (it rejects the older pending request) and DeliverCode

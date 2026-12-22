@@ -6,7 +6,9 @@ namespace App\Modules\Foundation\SignIn;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\SignInGates;
+use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
+use App\Core\Phone\BdPhone;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
@@ -27,10 +29,12 @@ use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\CodeProblem;
 use App\Modules\Foundation\Support\CodePurpose;
 use App\Modules\Foundation\Support\CodeRequested;
+use App\Modules\Foundation\Support\IssuedTicket;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\TicketKind;
 use App\Modules\Foundation\Support\TwoStepRoles;
 use Carbon\CarbonInterface;
+use Closure;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Session\Session;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +45,7 @@ use Illuminate\Support\Facades\DB;
  * createToken or regenerates a session for a sign-in (the source-scan test of R10).
  *
  * The steps and their order live in SignInStep (explicit transition table). The rules decided here, each in ONE place:
- * - after the code (`afterAccount`): a closed number answers `number_had_account` (R25); the doctor app takes only DOC,
+ * - after the code (`openAccount`): a closed number answers `number_had_account` (R25); the doctor app takes only DOC,
  *   DUT or SUP (403 `not_a_doctor_account`); a patient whose PIN must be reset goes to the reset (gate
  *   `pin_reset_required`); a staff or doctor account without a PIN goes on only inside its admin-opened window (R7),
  *   else 423 `ask_admin`; otherwise a `second_step` ticket is issued;
@@ -127,6 +131,42 @@ final class SignInFlow
      */
     public function verifyCode(Surface $surface, string $phone, string $code, DeviceInfo $device): SignInResult
     {
+        $opened = $this->underAccountLock($surface, $phone, fn (): SignInResult|IssuedTicket => $this->openByCode($surface, $phone, $code));
+
+        return $opened instanceof SignInResult ? $opened : $this->afterTicket($surface, $opened, $device, SignInStep::Code);
+    }
+
+    /**
+     * The code is spent and the ticket it wins is stored in ONE transaction, under the lock of the account that holds the
+     * number (review RW8D2, L-4). "Sign out everywhere" and a staff lock hold the same lock while they spend codes and
+     * tickets: whatever came before them they spend, whatever comes after them needs a new code. A refusal is thrown after
+     * the commit, so a counted wrong try and a spent code stay (R5).
+     *
+     * @template T
+     *
+     * @param  Closure(): T  $work
+     * @return T
+     *
+     * @throws CodeProblem|AuthProblem
+     */
+    private function underAccountLock(Surface $surface, string $phone, Closure $work): mixed
+    {
+        $e164 = BdPhone::tryParse($phone) ?? throw CodeProblem::phoneInvalid();
+        $done = DB::transaction(function () use ($surface, $e164, $work): mixed {
+            $this->lock->lockHolders(BlindIndex::of(BlindIndex::PHONE, $e164), $surface->accountKinds());
+            try {
+                return $work();
+            } catch (CodeProblem|AuthProblem $refused) {
+                return $refused;
+            }
+        }, 2);
+
+        return $done instanceof CodeProblem || $done instanceof AuthProblem ? throw $done : $done;
+    }
+
+    /** @throws CodeProblem|AuthProblem */
+    private function openByCode(Surface $surface, string $phone, string $code): SignInResult|IssuedTicket
+    {
         $check = $this->verifyCode->handle($phone, self::signInPurpose($surface), $surface, $code);
         if (! $check->passed) {
             throw $check->problem();
@@ -149,7 +189,7 @@ final class SignInFlow
                 accounts: array_values($accounts->pluck('account_kind')->map(fn (mixed $kind): string => (string) $kind)->all()));
         }
 
-        return $this->afterAccount($surface, $accounts->firstOrFail(), $check->phoneHash, $device, SignInStep::Code);
+        return $this->openAccount($surface, $accounts->firstOrFail(), $check->phoneHash, SignInStep::Code);
     }
 
     /** R24: the account chosen after a code that matched two (admin surface). @throws CodeProblem|AuthProblem */
@@ -158,9 +198,12 @@ final class SignInFlow
         $user = $surface->accepts($kind) ? User::query()->where('phone_hash', Bytea::literal($phoneHash))
             ->where('account_kind', $kind)->first() : null;
 
-        return $user instanceof User
-            ? $this->afterAccount($surface, $user, $phoneHash, $device, SignInStep::ChooseAccount)
-            : throw CodeProblem::ticketInvalid();
+        if (! $user instanceof User) {
+            throw CodeProblem::ticketInvalid();
+        }
+        $opened = $this->openAccount($surface, $user, $phoneHash, SignInStep::ChooseAccount);
+
+        return $opened instanceof SignInResult ? $opened : $this->afterTicket($surface, $opened, $device, SignInStep::ChooseAccount);
     }
 
     /** Step 3: the second step on its ticket. @throws CodeProblem|AuthProblem */
@@ -274,18 +317,21 @@ final class SignInFlow
         if (! $surface->isPatientSide()) {
             throw CodeProblem::purposeNotAllowed();
         }
-        $check = $this->verifyCode->handle($phone, CodePurpose::PinReset->value, $surface, $code);
-        if (! $check->passed) {
-            throw $check->problem();
-        }
-        $user = User::query()->where('phone_hash', Bytea::literal($check->phoneHash))->where('account_kind', 'patient')
-            ->where('status', 'active')->first();
-        if (! $user instanceof User) {
-            throw CodeProblem::codeInvalid(null);
-        }
-        $issued = $this->issue->handle(TicketKind::PinReset, $surface, $check->phoneHash, 'patient', $user->id);
 
-        return new SignInResult(SignInStep::Code, $user, $issued->ticket);
+        return $this->underAccountLock($surface, $phone, function () use ($surface, $phone, $code): SignInResult {
+            $check = $this->verifyCode->handle($phone, CodePurpose::PinReset->value, $surface, $code);
+            if (! $check->passed) {
+                throw $check->problem();
+            }
+            $user = User::query()->where('phone_hash', Bytea::literal($check->phoneHash))->where('account_kind', 'patient')
+                ->where('status', 'active')->first();
+            if (! $user instanceof User) {
+                throw CodeProblem::codeInvalid(null);
+            }
+            $issued = $this->issue->handle(TicketKind::PinReset, $surface, $check->phoneHash, 'patient', $user->id);
+
+            return new SignInResult(SignInStep::Code, $user, $issued->ticket);
+        });
     }
 
     /**
@@ -393,8 +439,12 @@ final class SignInFlow
         return null;
     }
 
-    /** @throws CodeProblem|AuthProblem */
-    private function afterAccount(Surface $surface, User $user, string $phoneHash, DeviceInfo $device, SignInStep $from): SignInResult
+    /**
+     * The account is known: where the sign-in stops at once, or the ticket it goes on with.
+     *
+     * @throws CodeProblem|AuthProblem
+     */
+    private function openAccount(Surface $surface, User $user, string $phoneHash, SignInStep $from): SignInResult|IssuedTicket
     {
         if ($user->status === 'closed' || $user->status === 'erased') {
             throw new AuthProblem('number_had_account', 409);
@@ -412,12 +462,25 @@ final class SignInFlow
             if (! $this->enrolWindowOpen($user)) {
                 throw AuthProblem::askAdmin();
             }
-            $issued = $this->issue->handle(TicketKind::SecondStep, $surface, $phoneHash, $user->account_kind, $user->id, state: ['stage' => 'gates', 'second_step' => false]);
 
-            return $this->nextOrDone($surface, $user, $issued->ticket, $issued->model, $device, $from);
+            return $this->issue->handle(TicketKind::SecondStep, $surface, $phoneHash, $user->account_kind, $user->id, state: ['stage' => 'gates', 'second_step' => false]);
         }
 
-        $issued = $this->issue->handle(TicketKind::SecondStep, $surface, $phoneHash, $user->account_kind, $user->id, state: ['stage' => 'second_step']);
+        return $this->issue->handle(TicketKind::SecondStep, $surface, $phoneHash, $user->account_kind, $user->id, state: ['stage' => 'second_step']);
+    }
+
+    /**
+     * The ticket of openAccount is stored: on to the next gate, the finish or the second step. Each asks again under the
+     * account's lock whether the ticket is still good, so one that was spent meanwhile ends here.
+     *
+     * @throws CodeProblem|AuthProblem
+     */
+    private function afterTicket(Surface $surface, IssuedTicket $issued, DeviceInfo $device, SignInStep $from): SignInResult
+    {
+        $user = User::query()->findOrFail((string) $issued->model->getAttribute('user_id'));
+        if (self::stage($issued->model) === 'gates') {
+            return $this->nextOrDone($surface, $user, $issued->ticket, $issued->model, $device, $from);
+        }
         if ($this->maySkipSecondStep($surface, $user, $device)) {
             // Skipped only because this device is known: the finish asks again under the account's lock (nextOrDone).
             $issued->model->forceFill(['state_enc' => ['stage' => 'gates', 'second_step' => false, 'known_device' => true]])->save();

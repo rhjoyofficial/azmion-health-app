@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Support;
 
 use App\Core\Audit\AuditContext;
+use App\Core\Database\Casts\Bytea;
 use App\Core\Http\RateLimits;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -106,6 +107,19 @@ final class SecondStepLock
             resetRequired: (bool) $row->pin_reset_required,
             lockedUntil: $row->pin_locked_until === null ? null : CarbonImmutable::parse((string) $row->pin_locked_until)->utc(),
         );
+    }
+
+    /**
+     * lockUser for the accounts of these kinds that hold a number, in id order, before a code to that number is looked at
+     * (SignInFlow). One statement whether there is an account or not, so the time of an answer says nothing about it.
+     *
+     * @param  list<string>  $kinds
+     */
+    public function lockHolders(string $phoneHash, array $kinds): void
+    {
+        $marks = implode(', ', array_fill(0, count($kinds), '?'));
+        DB::update("UPDATE users SET updated_at = updated_at WHERE id IN (
+            SELECT id FROM users WHERE phone_hash = ? AND account_kind IN ({$marks}) ORDER BY id FOR NO KEY UPDATE)", [Bytea::literal($phoneHash), ...$kinds]);
     }
 
     /** Why the check may not run now, or null. */
