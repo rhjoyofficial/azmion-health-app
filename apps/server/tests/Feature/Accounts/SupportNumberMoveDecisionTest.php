@@ -17,6 +17,7 @@ use App\Modules\Foundation\Actions\LockAccount;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Foundation\Support\PinHasher;
+use App\Modules\Foundation\Support\PinResetCooloff;
 use App\Modules\Foundation\Support\TicketKind;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
@@ -294,15 +295,30 @@ it('moves the account when a second person approves: the number, the sessions, t
         ->and($toNew[0])->not->toContain(substr($old, -4));
 })->with(['OPS', 'ADM']);
 
-it('holds the old number back from a new account, as after a move with both codes, and signs the owner in with the new one', function (): void {
-    [$user, $request, $old] = moveChecked();
+it('holds the old number back from a new account, as after a move with both codes, and lets the owner in with a new PIN only (RW8D2, M-5)', function (string $locale, string $words): void {
+    [$user, $request, $old, $new] = moveChecked();
+    $user->forceFill(['locale' => $locale])->save();
     moveDecide($this->approver, $request, 'approve')->assertStatus(303);
 
+    expect(AccessFixtures::texts($new, 'accounts.phone_move_decided')[0])->toEndWith($words);
     expect(app(AccountsSignInGates::class)->mayRegister(BlindIndex::of(BlindIndex::PHONE, $old)))->toBeFalse();
     app('auth')->forgetGuards();
     $this->flushSession();
-    FlowsFixtures::webSignIn($user->refresh(), 'app')->assertRedirect('/app');
-});
+    // One who knows the old PIN does not get in with it, so the cool-off of a reset runs for everybody.
+    expect($user->refresh()->pin_reset_required)->toBeTrue();
+    FlowsFixtures::apiSignIn($user)->assertOk()->assertJsonPath('next_step', 'pin_reset_required')->assertJsonMissingPath('token');
+    $this->clock->advance('2 minutes');
+    $this->postJson('/api/v1/auth/otp/request', ['phone' => $new, 'app' => 'patient', 'purpose' => 'pin_reset'])->assertStatus(202);
+    $ticket = $this->postJson('/api/v1/auth/otp/verify', ['phone' => $new, 'code' => (string) FlowsFixtures::code($new), 'purpose' => 'pin_reset'])->assertOk()->json('ticket');
+    $this->postJson('/api/v1/auth/pin/reset', ['ticket' => $ticket, 'pin' => '739164', 'pin_confirmation' => '739164'])->assertSuccessful();
+    $this->clock->advance('2 minutes');
+    app('auth')->forgetGuards();
+    FlowsFixtures::webSignIn($user->refresh(), 'app', '739164')->assertRedirect('/app');
+    expect(app(PinResetCooloff::class)->active($user->refresh()))->toBeTrue();
+})->with([
+    'en' => ['en', 'your account now uses this number. Sign in with this number and choose a new PIN.'],
+    'bn' => ['bn', 'আপনার অ্যাকাউন্ট এখন এই নম্বরে। এই নম্বর দিয়ে সাইন ইন করে নতুন পিন দিন।'],
+]);
 
 it('never lets one person do both steps', function (): void {
     [, $request] = moveChecked();
@@ -505,9 +521,9 @@ it('leaves no way in from before the move: no forgot-PIN or sign-in ticket, no t
         ->and(DB::table('personal_access_tokens')->where('tokenable_id', $user->id)->count())->toBe(0)
         ->and(DB::table('device_sessions')->where('user_id', $user->id)->whereNotNull('trust_token_hash')->count())->toBe(0);
 
-    // The trusted device is asked for the second step again, on the new number too.
+    // The trusted device opens nothing on the new number either: the code leads to a new PIN.
     app('auth')->forgetGuards();
     $this->postJson('/api/v1/auth/otp/request', ['phone' => $new, 'app' => 'patient'])->assertStatus(202);
     $this->postJson('/api/v1/auth/otp/verify', ['phone' => $new, 'code' => (string) FlowsFixtures::code($new), 'trust_token' => $trust])
-        ->assertOk()->assertJsonPath('next_step', 'second_step');
+        ->assertOk()->assertJsonPath('next_step', 'pin_reset_required');
 });
