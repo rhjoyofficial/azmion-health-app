@@ -2,14 +2,35 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Crypto\BlindIndex;
+use App\Core\Crypto\InviteCodeMac;
 use App\Core\Time\TestClock;
+use App\Models\User;
+use App\Modules\Accounts\Actions\Caregivers\EndCaregiverLink;
+use App\Modules\Accounts\Actions\Family\AddDependant;
+use App\Modules\Accounts\Actions\Family\InviteFamilyAdult;
+use App\Modules\Accounts\Actions\Family\LeaveFamily;
+use App\Modules\Accounts\Actions\Family\RemoveFamilyAdult;
+use App\Modules\Accounts\Actions\Family\TransferHolder;
+use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
+use App\Modules\Accounts\Actions\Invitations\CancelInvitation;
+use App\Modules\Accounts\Actions\Profile\SaveIdentity;
+use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Calls\Models\Consult;
 use Carbon\CarbonImmutable;
+use Database\Seeders\Accounts\ConsentDocumentSeeder;
+use Database\Seeders\Core\NotificationTemplateSeeder;
+use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Tests\Support\RaceTurn;
 
 /*
  * The WP-08 races, one file (plan-WP-08 binding note 3). This first part is the schema half of step 1: every guard
@@ -437,4 +458,284 @@ describe('legal holds against an erasure (decision 34)', function (): void {
                 ->and(accountsRaceValue($this->a, 'SELECT erased_at IS NOT NULL FROM persons WHERE id = ?', [$person]))->toBeTrue();
         }
     })->with(['person', 'consult'])->with(ACCOUNTS_RACE_LEVELS);
+});
+
+/*
+ * The behaviour half of group A (step 2): the real Actions in forked children, each on its own connection, released
+ * together (or one after the other's write, RaceTurn), at both isolation levels, with real commits. A child answers 'ok',
+ * the code of an AccountsProblem, 'not_found', or 'error: ...'. The pattern of FlowsRaceTest and RevokeRaceTest.
+ */
+
+const ACCOUNTS_RACE_CHILD = 'accounts_race_child';
+
+/**
+ * @param  list<Closure(): mixed>  $works
+ * @return list<string> what each child answered, in the order of $works
+ */
+function accountsRaceParallel(string $isolation, array $works): array
+{
+    $config = config('database.connections.'.config('database.default'));
+    $config['isolation_level'] = strtolower($isolation);
+    config(['database.connections.'.ACCOUNTS_RACE_CHILD => $config]);
+
+    $children = [];
+    foreach ($works as $work) {
+        $pair = stream_socket_pair(STREAM_PF_UNIX, STREAM_SOCK_STREAM, STREAM_IPPROTO_IP);
+        $pid = $pair === false ? -1 : pcntl_fork();
+        if ($pid === -1) {
+            throw new RuntimeException('accountsRaceParallel: no child');
+        }
+        if ($pid === 0) {
+            fclose($pair[0]);
+            accountsRaceChild($pair[1], $work);
+        }
+        fclose($pair[1]);
+        $children[$pid] = $pair[0];
+    }
+    $ready = array_map(fn (mixed $socket): string => (string) fread($socket, 5), array_values($children));
+    foreach ($children as $socket) {
+        fwrite($socket, 'g');
+    }
+    $results = [];
+    foreach ($children as $pid => $socket) {
+        $results[] = trim((string) stream_get_contents($socket));
+        fclose($socket);
+        pcntl_waitpid($pid, $status);
+    }
+
+    return $ready === array_fill(0, count($works), 'ready') ? $results : ['error: a child did not get ready', ...$results];
+}
+
+/** The child side: never returns. Keeps every inherited PDO alive (closing one would end the parent's session). */
+function accountsRaceChild(mixed $socket, Closure $work): never
+{
+    $inherited = [];
+    foreach (DB::getConnections() as $connection) {
+        $inherited[] = $connection->getRawPdo();
+        $inherited[] = $connection->getRawReadPdo();
+    }
+    $result = 'error: no result';
+    try {
+        DB::setDefaultConnection(ACCOUNTS_RACE_CHILD);
+        DB::connection(ACCOUNTS_RACE_CHILD)->statement("SET lock_timeout = '10s'");
+        app()->forgetScopedInstances();
+        app()->instance(StepUpGate::class, new class implements StepUpGate
+        {
+            public function isFresh(): bool
+            {
+                return true;
+            }
+        });
+        fwrite($socket, 'ready');
+        fread($socket, 1);
+        try {
+            $work();
+            $result = 'ok';
+        } catch (AccountsProblem $problem) {
+            $result = $problem->problem;
+        } catch (NotFoundHttpException) {
+            $result = 'not_found';
+        }
+    } catch (Throwable $e) {
+        $result = 'error: '.$e::class.': '.str_replace("\n", ' ', $e->getMessage()).' at '.$e->getFile().':'.$e->getLine();
+    } finally {
+        fwrite($socket, $result);
+        fflush($socket);
+        posix_kill(posix_getpid(), SIGKILL);
+    }
+    exit(1); // not reached
+}
+
+/** A committed login of the patient side with their own person. @return array{0: User, 1: Person} */
+function accountsRaceLogin(): array
+{
+    return accountsRaceCommitted(function (): array {
+        $phone = '+88017'.random_int(10000000, 99999999);
+        $user = User::factory()->create(['phone_enc' => $phone, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $phone)]);
+
+        return [$user, Person::factory()->create(['user_id' => $user->id])];
+    });
+}
+
+/** A committed pending invitation with a code the test knows ('123456'), to $to. @param array<string, mixed> $change */
+function accountsRaceInvitation(User $to, array $change): AccountInvitation
+{
+    return accountsRaceCommitted(function () use ($to, $change): AccountInvitation {
+        $id = (string) Str::uuid7();
+
+        return AccountInvitation::factory()->create([
+            'id' => $id, 'phone_hash' => $to->phone_hash, 'phone_last3' => substr((string) $to->phone_enc, -3), 'invite_code_hash' => InviteCodeMac::of($id, '123456'), ...$change,
+        ]);
+    });
+}
+
+function accountsRaceAccept(User $by, AccountInvitation $invitation, string $code = '123456'): Closure
+{
+    return fn () => app(AcceptInvitation::class)->handle($by, $invitation->id, $code, ['family_membership' => true], ['family_membership' => 1]);
+}
+
+function accountsRaceDependant(User $actor, ?string $group): Closure
+{
+    return fn () => app(AddDependant::class)->handle($actor, $group, ['display_name' => 'Tuni', 'birth_date' => '2020-05-01', 'sex' => 'female', 'preferred_language' => 'bn'], Relationship::Daughter,
+        ['signup_required' => true, 'signup_optional' => false], ['signup_required' => 1, 'signup_optional' => 1], false);
+}
+
+function accountsRaceAdultInvite(User $actor, ?string $group): Closure
+{
+    return fn () => app(InviteFamilyAdult::class)->handle($actor, $group, '+88018'.random_int(10000000, 99999999), Relationship::Spouse);
+}
+
+/** @return list<string> the live side roles of an account */
+function accountsRaceRoles(PDO $pdo, string $user): array
+{
+    $statement = $pdo->prepare("SELECT r.code FROM user_roles ur JOIN roles r ON r.id = ur.role_id WHERE ur.user_id = ? AND ur.revoked_at IS NULL AND r.code IN ('FAD', 'CG') ORDER BY r.code");
+    $statement->execute([$user]);
+
+    return $statement->fetchAll(PDO::FETCH_COLUMN);
+}
+
+describe('group A, the real Actions', function (): void {
+    beforeEach(function (): void {
+        accountsRaceCommitted(function (): void {
+            (new SettingDefinitionSeeder)->run();
+            (new ConsentDocumentSeeder)->run();
+            (new NotificationTemplateSeeder)->run();
+        });
+        // Its key is no uuid, so the marker cleanup does not find it; after the test's own transaction has rolled back.
+        $pdo = $this->a;
+        $this->beforeApplicationDestroyed(fn () => $pdo->exec('DELETE FROM setting_definitions'));
+    });
+
+    it('two first things that each make the family: one group, the loser leaves nothing behind', function (string $first, string $second, string $isolation): void {
+        [$user, $person] = accountsRaceLogin();
+        $work = ['dependant' => accountsRaceDependant($user, null), 'invitation' => accountsRaceAdultInvite($user, null)];
+
+        $results = accountsRaceParallel($isolation, [$work[$first], $work[$second]]);
+
+        $count = fn (string $sql): int => (int) accountsRaceValue($this->a, $sql, [$this->marker]);
+        sort($results);
+        expect($results)->toBe(['already_holds_family', 'ok'])
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM family_members WHERE person_id = ? AND member_role = 'holder'", [$person->id]))->toBe(1)
+            ->and($count('SELECT count(*) FROM family_groups WHERE id >= ?'))->toBe(1)
+            ->and($count("SELECT count(*) FROM family_members WHERE member_role = 'dependant' AND id >= ?") + $count('SELECT count(*) FROM account_invitations WHERE id >= ?'))->toBe(1);
+    })->with([['dependant', 'dependant'], ['invitation', 'invitation'], ['dependant', 'invitation']])->with(ACCOUNTS_RACE_LEVELS);
+
+    it('the last place in a family goes to one of a dependant and an invitation', function (string $isolation): void {
+        $family = accountsRaceFamily(2);
+        $holder = User::on('accounts_race_a')->findOrFail($family['holderUser']);
+
+        $results = accountsRaceParallel($isolation, [accountsRaceDependant($holder, $family['group']), accountsRaceAdultInvite($holder, $family['group'])]);
+
+        sort($results);
+        expect($results)->toBe(['family_full', 'ok']);
+    })->with(ACCOUNTS_RACE_LEVELS);
+
+    it('an invitation is accepted once', function (string $isolation): void {
+        $family = accountsRaceFamily(6);
+        [$invitee, $person] = accountsRaceLogin();
+        $invitation = accountsRaceInvitation($invitee, ['family_group_id' => $family['group'], 'invited_by' => $family['holderUser']]);
+
+        $results = accountsRaceParallel($isolation, [accountsRaceAccept($invitee, $invitation), accountsRaceAccept($invitee, $invitation)]);
+
+        expect(array_count_values($results)['ok'] ?? 0)->toBe(1, json_encode($results))
+            ->and(array_values(array_diff($results, ['ok'])))->toBeIn([['already_member'], ['invitation_ended']])
+            ->and((int) accountsRaceValue($this->a, 'SELECT count(*) FROM family_members WHERE person_id = ?', [$person->id]))->toBe(1)
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM consent_records WHERE person_id = ? AND context = 'family'", [$person->id]))->toBe(1)
+            ->and(accountsRaceRoles($this->a, $invitee->id))->toBe(['FAD']);
+    })->with(ACCOUNTS_RACE_LEVELS);
+
+    it('an accept against a cancel: one of the two, never a member of a cancelled invitation', function (string $isolation): void {
+        $family = accountsRaceFamily(6);
+        $holder = User::on('accounts_race_a')->findOrFail($family['holderUser']);
+        [$invitee, $person] = accountsRaceLogin();
+        $invitation = accountsRaceInvitation($invitee, ['family_group_id' => $family['group'], 'invited_by' => $holder->id]);
+
+        $results = accountsRaceParallel($isolation, [
+            accountsRaceAccept($invitee, $invitation), fn () => app(CancelInvitation::class)->family($holder, $family['group'], $invitation->id),
+        ]);
+
+        $status = accountsRaceValue($this->a, 'SELECT status FROM account_invitations WHERE id = ?', [$invitation->id]);
+        expect($results)->toBe($status === 'accepted' ? ['ok', 'invitation_ended'] : ['invitation_ended', 'ok'])
+            ->and((int) accountsRaceValue($this->a, 'SELECT count(*) FROM family_members WHERE person_id = ?', [$person->id]))->toBe($status === 'accepted' ? 1 : 0);
+    })->with(ACCOUNTS_RACE_LEVELS);
+
+    it('wrong codes at the same moment are each counted: no free try', function (string $isolation): void {
+        $family = accountsRaceFamily(6);
+        [$invitee] = accountsRaceLogin();
+        $invitation = accountsRaceInvitation($invitee, ['family_group_id' => $family['group'], 'invited_by' => $family['holderUser']]);
+
+        $results = accountsRaceParallel($isolation, [accountsRaceAccept($invitee, $invitation, '000000'), accountsRaceAccept($invitee, $invitation, '000001')]);
+
+        expect($results)->toBe(['invite_code_wrong', 'invite_code_wrong'])
+            ->and((int) accountsRaceValue($this->a, 'SELECT code_attempts FROM account_invitations WHERE id = ?', [$invitation->id]))->toBe(2);
+    })->with(ACCOUNTS_RACE_LEVELS);
+
+    it('the holder role handed to an adult who is being removed: one of the two, always one holder', function (string $isolation): void {
+        $family = accountsRaceFamily(6, adults: 1);
+        $holder = User::on('accounts_race_a')->findOrFail($family['holderUser']);
+        $member = (string) accountsRaceValue($this->a, "SELECT id FROM family_members WHERE family_group_id = ? AND member_role = 'adult'", [$family['group']]);
+
+        $results = accountsRaceParallel($isolation, [
+            fn () => app(TransferHolder::class)->handle($holder, $family['group'], $member),
+            fn () => app(RemoveFamilyAdult::class)->handle($holder, $family['group'], $member),
+        ]);
+
+        sort($results);
+        expect($results)->toBe(['not_found', 'ok'])
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM family_groups g JOIN family_members m ON m.id = g.holder_member_id
+                WHERE g.id = ? AND m.member_role = 'holder' AND m.left_at IS NULL", [$family['group']]))->toBe(1);
+    })->with(ACCOUNTS_RACE_LEVELS);
+
+    it('the last adult leaves while a dependant is added: never a dependant alone', function (string $isolation): void {
+        $family = accountsRaceFamily(6);
+        $holder = User::on('accounts_race_a')->findOrFail($family['holderUser']);
+
+        $results = accountsRaceParallel($isolation, [fn () => app(LeaveFamily::class)->handle($holder, $family['group']), accountsRaceDependant($holder, $family['group'])]);
+
+        expect($results)->toBeIn([['ok', 'not_found'], ['last_adult_with_dependants', 'ok']]);
+    })->with(ACCOUNTS_RACE_LEVELS);
+
+    it('the last caregiver link ended against a new one accepted: the role follows the links, in both orders', function (string $firstMove, string $isolation): void {
+        [$patient, $person] = accountsRaceLogin();
+        [$other, $otherPerson] = accountsRaceLogin();
+        [$caregiver] = accountsRaceLogin();
+        $first = accountsRaceInvitation($caregiver, ['kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $person->id, 'scopes' => ['bookings'], 'invited_by' => $patient->id]);
+        $second = accountsRaceInvitation($caregiver, ['kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $otherPerson->id, 'scopes' => ['bookings'], 'invited_by' => $other->id]);
+        expect(accountsRaceParallel('READ COMMITTED', [accountsRaceAccept($caregiver, $first)]))->toBe(['ok'])
+            ->and(accountsRaceRoles($this->a, $caregiver->id))->toBe(['CG']);
+        $link = (string) accountsRaceValue($this->a, 'SELECT id FROM caregiver_links WHERE person_id = ?', [$person->id]);
+        $moves = ['end' => fn () => app(EndCaregiverLink::class)->handle($patient, $link), 'accept' => accountsRaceAccept($caregiver, $second)];
+        $turn = RaceTurn::path();
+
+        $results = accountsRaceParallel($isolation, [
+            fn () => DB::transaction(function () use ($moves, $firstMove, $turn): void {
+                $moves[$firstMove]();
+                RaceTurn::signal($turn);
+                usleep(300_000);
+            }),
+            function () use ($moves, $firstMove, $turn): void {
+                RaceTurn::await($turn);
+                $moves[$firstMove === 'end' ? 'accept' : 'end']();
+            },
+        ]);
+        RaceTurn::cleanUp($turn);
+
+        expect($results)->toBe(['ok', 'ok'])
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM caregiver_links WHERE caregiver_user_id = ? AND status = 'active'", [$caregiver->id]))->toBe(1)
+            ->and(accountsRaceRoles($this->a, $caregiver->id))->toBe(['CG']);
+    })->with(['end', 'accept'])->with(ACCOUNTS_RACE_LEVELS);
+
+    it('one NID saved for two people at once: one saves, the other is refused without a reason', function (string $isolation): void {
+        [$first, $firstPerson] = accountsRaceLogin();
+        [$second, $secondPerson] = accountsRaceLogin();
+        $nid = (string) random_int(1_000_000_000, 9_999_999_999);
+
+        $results = accountsRaceParallel($isolation, [
+            fn () => app(SaveIdentity::class)->handle($first, $firstPerson->id, ['nid' => $nid]),
+            fn () => app(SaveIdentity::class)->handle($second, $secondPerson->id, ['nid' => $nid]),
+        ]);
+
+        sort($results);
+        expect($results)->toBe(['nid_unavailable', 'ok']);
+    })->with(ACCOUNTS_RACE_LEVELS);
 });
