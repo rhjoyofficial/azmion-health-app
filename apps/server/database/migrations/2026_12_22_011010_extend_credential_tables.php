@@ -7,17 +7,21 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Symfony\Component\Console\Formatter\OutputFormatter;
+use Symfony\Component\Console\Output\ConsoleOutput;
 
 /*
  * M03 credentials (plan-WP-11 decisions 13, 15, 16, 17, 21, 24).
  *
  * - doctor_document_types: the admin's list of document types, in place of the fixed list of a CHECK. The three codes
  *   the program itself names (bmdc_registration, nid, specialist_certificate) are held by CHECKs where a change would
- *   break a rule: the registration stays required, the NID number is never stored.
+ *   break a rule: the registration stays required, the NID number is never stored. No type is ever deleted and no code
+ *   ever changes: those CHECKs look for the code. A type goes out of use with is_active.
  * - doctor_credentials: end not before issue, a registration is verified only with its end date, one live registration
  *   and one live NID per doctor, one waiting renewal per credential, and a renewal of the same doctor and type (a
- *   three-column FK, not a trigger).
- * - doctor_credential_files: the pages of one credential, page 1 first.
+ *   three-column FK, not a trigger). A verified one names who checked it and when, a rejected one says why.
+ * - doctor_credential_files: the pages of one credential, page 1 first; page_count is the number of sheets of a PDF. An
+ *   old credential whose file cannot be a page is named in the terminal, it is not a reason to stop.
  * - doctor_credentials_bookable_down: the database keeps doctors.credentials_valid_until equal to the end date of the
  *   verified registration, and takes bookability away when there is none. It never gives it.
  * - doctor_approval_reviews_not_self: nobody reviews their own application, also not with a second account on the same
@@ -49,6 +53,27 @@ return new class extends Migration
               WHERE (c.doctor_id, c.type) IS DISTINCT FROM (old.doctor_id, old.type) ORDER BY c.id',
             'a renewal replaces a credential of another doctor or type',
         );
+        $this->stopOn(
+            'SELECT id FROM doctor_credentials WHERE replaces_id = id ORDER BY id',
+            'a credential replaces itself',
+        );
+        $this->stopOn(
+            "SELECT replaces_id AS id FROM doctor_credentials WHERE status = 'pending' AND replaces_id IS NOT NULL
+              GROUP BY replaces_id HAVING count(*) > 1 ORDER BY replaces_id",
+            'a credential has two renewals waiting',
+        );
+        $this->stopOn(
+            "SELECT id FROM doctor_credentials WHERE status = 'verified' AND (verified_by IS NULL OR verified_at IS NULL) ORDER BY id",
+            'a verified credential does not say who checked it and when',
+        );
+        $this->stopOn(
+            "SELECT id FROM doctor_credentials WHERE status = 'rejected' AND coalesce(check_note, '') !~ '\S' ORDER BY id",
+            'a rejected credential has no reason',
+        );
+        $this->stopOn(
+            'SELECT id FROM doctor_credentials WHERE NOT isfinite(expires_on) ORDER BY id',
+            'a credential ends at no real day',
+        );
 
         Schema::create('doctor_document_types', function (Blueprint $table): void {
             $table->uuid('id')->primary()->default(DB::raw('uuidv7()'));
@@ -76,7 +101,8 @@ return new class extends Migration
                     cardinality(accepts) > 0 AND accepts <@ ARRAY['image/jpeg','image/png','application/pdf']::text[]),
                 -- No doctor is approved without a registration: this row cannot be loosened.
                 ADD CONSTRAINT doctor_document_types_registration_check CHECK (
-                    code <> 'bmdc_registration' OR (is_required AND required_when = 'always' AND is_active)),
+                    code <> 'bmdc_registration' OR (is_required AND required_when = 'always' AND is_active AND has_expiry)),
+                ADD CONSTRAINT doctor_document_types_names_check CHECK (name_bn ~ '\S' AND name_en ~ '\S'),
                 -- The NID number is never asked for and never stored (minimum data).
                 ADD CONSTRAINT doctor_document_types_nid_number_check CHECK (code <> 'nid' OR NOT has_number);
 
@@ -95,6 +121,18 @@ return new class extends Migration
                 ('other', 'অন্যান্য কাগজ', 'Other document', false, 'always',
                     '{image/jpeg,image/png,application/pdf}', false, false, 6, false);
 
+            CREATE OR REPLACE FUNCTION doctor_document_types_code_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                RAISE EXCEPTION 'document type %: its code never changes and it is never deleted (%)', OLD.code, TG_OP
+                    USING ERRCODE = 'restrict_violation';
+            END;
+            $$;
+            CREATE TRIGGER doctor_document_types_code_guard BEFORE UPDATE OF code ON doctor_document_types
+                FOR EACH ROW WHEN (NEW.code <> OLD.code) EXECUTE FUNCTION doctor_document_types_code_guard();
+            CREATE TRIGGER doctor_document_types_no_delete BEFORE DELETE ON doctor_document_types
+                FOR EACH ROW EXECUTE FUNCTION doctor_document_types_code_guard();
+
             -- The type list replaces the CHECK list; the column keeps its name and its values.
             ALTER TABLE doctor_credentials DROP CONSTRAINT doctor_credentials_type_check;
             ALTER TABLE doctor_credentials DROP CONSTRAINT doctor_credentials_replaces_id_foreign;
@@ -107,6 +145,13 @@ return new class extends Migration
                 ADD CONSTRAINT doctor_credentials_nid_number_check CHECK (type <> 'nid' OR number IS NULL),
                 ADD CONSTRAINT doctor_credentials_registration_expiry_check CHECK (
                     type <> 'bmdc_registration' OR status <> 'verified' OR expires_on IS NOT NULL),
+                -- "For ever" is no end date: the expiry job would never see it.
+                ADD CONSTRAINT doctor_credentials_expires_on_check CHECK (isfinite(expires_on)),
+                ADD CONSTRAINT doctor_credentials_verified_by_check CHECK (
+                    status <> 'verified' OR (verified_by IS NOT NULL AND verified_at IS NOT NULL)),
+                ADD CONSTRAINT doctor_credentials_rejected_note_check CHECK (
+                    status <> 'rejected' OR coalesce(check_note, '') ~ '\S'),
+                ADD CONSTRAINT doctor_credentials_replaces_other_check CHECK (replaces_id <> id),
                 ADD CONSTRAINT doctor_credentials_id_doctor_type_unique UNIQUE (id, doctor_id, type);
             -- A renewal replaces a credential of the same doctor and the same type.
             ALTER TABLE doctor_credentials
@@ -121,6 +166,9 @@ return new class extends Migration
                 WHERE status = 'pending';
             -- Q: documents and renewals waiting for a reviewer, oldest first.
             CREATE INDEX doctor_credentials_pending_index ON doctor_credentials (created_at) WHERE status = 'pending';
+            -- A TRUNCATE fires no row trigger, so the doctors would stay bookable without a registration.
+            CREATE TRIGGER doctor_credentials_no_truncate BEFORE TRUNCATE ON doctor_credentials
+                FOR EACH STATEMENT EXECUTE FUNCTION core_refuse_change();
             SQL);
 
         Schema::create('doctor_credential_files', function (Blueprint $table): void {
@@ -128,6 +176,8 @@ return new class extends Migration
             $table->foreignUuid('credential_id')->constrained('doctor_credentials')->cascadeOnDelete();
             $table->foreignUuid('file_id')->unique()->constrained('files')->restrictOnDelete();
             $table->smallInteger('sort');
+            // Sheets of a PDF, counted at the upload; NULL for a picture and for what was never counted.
+            $table->smallInteger('page_count')->nullable();
             $table->timestampTz('created_at', 6)->default(DB::raw('now()'));
             $table->timestampTz('updated_at', 6)->default(DB::raw('now()'));
 
@@ -137,7 +187,8 @@ return new class extends Migration
 
         DB::unprepared(<<<'SQL'
             ALTER TABLE doctor_credential_files
-                ADD CONSTRAINT doctor_credential_files_sort_check CHECK (sort BETWEEN 1 AND 4);
+                ADD CONSTRAINT doctor_credential_files_sort_check CHECK (sort BETWEEN 1 AND 4),
+                ADD CONSTRAINT doctor_credential_files_page_count_check CHECK (page_count > 0);
             -- Page 1 of what is stored already, only where it really is a picture in the vault.
             INSERT INTO doctor_credential_files (credential_id, file_id, sort)
                 SELECT DISTINCT ON (c.file_id) c.id, c.file_id, 1
@@ -202,6 +253,8 @@ return new class extends Migration
                 FOR EACH ROW EXECUTE FUNCTION doctor_approval_reviews_not_self();
             SQL);
 
+        $this->nameThoseWithoutPage();
+
         RowVersion::guard('doctor_document_types');
         RowVersion::guard('doctor_credentials');
     }
@@ -224,6 +277,7 @@ return new class extends Migration
 
             DROP TABLE doctor_credential_files;
 
+            DROP TRIGGER doctor_credentials_no_truncate ON doctor_credentials;
             DROP INDEX doctor_credentials_one_verified_unique, doctor_credentials_one_pending_renewal_unique,
                 doctor_credentials_pending_index, doctor_credentials_type_index;
             ALTER TABLE doctor_credentials DROP CONSTRAINT doctor_credentials_replaces_id_foreign;
@@ -232,6 +286,10 @@ return new class extends Migration
                 DROP CONSTRAINT doctor_credentials_dates_check,
                 DROP CONSTRAINT doctor_credentials_nid_number_check,
                 DROP CONSTRAINT doctor_credentials_registration_expiry_check,
+                DROP CONSTRAINT doctor_credentials_expires_on_check,
+                DROP CONSTRAINT doctor_credentials_verified_by_check,
+                DROP CONSTRAINT doctor_credentials_rejected_note_check,
+                DROP CONSTRAINT doctor_credentials_replaces_other_check,
                 DROP CONSTRAINT doctor_credentials_id_doctor_type_unique,
                 DROP COLUMN warned_at,
                 ADD CONSTRAINT doctor_credentials_type_check CHECK (type IN
@@ -240,7 +298,23 @@ return new class extends Migration
                     REFERENCES doctor_credentials (id) ON DELETE RESTRICT;
 
             DROP TABLE doctor_document_types;
+            DROP FUNCTION doctor_document_types_code_guard();
             SQL);
+    }
+
+    /** The credentials whose file did not become page 1: a reviewer sees no page there, the file itself stays. */
+    private function nameThoseWithoutPage(): void
+    {
+        $ids = array_column(DB::select(
+            'SELECT c.id FROM doctor_credentials c
+              WHERE NOT EXISTS (SELECT 1 FROM doctor_credential_files p WHERE p.credential_id = c.id) ORDER BY c.id',
+        ), 'id');
+        if ($ids !== []) {
+            app(ConsoleOutput::class)->writeln(OutputFormatter::escape(sprintf(
+                '%d credential(s) got no page (a PDF, a file outside the vault, or a file that is a page already), ask for the document again: %s',
+                count($ids), implode(', ', $ids),
+            )));
+        }
     }
 
     /** Stops the migration, naming the rows it cannot bring into the rule: it never guesses a value. */

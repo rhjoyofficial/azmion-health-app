@@ -10,9 +10,13 @@ use Illuminate\Support\Facades\Schema;
 /*
  * Swap and give-up requests on a duty seat (plan-WP-11 decision 45).
  *
- * One open request per seat. The seat's foreign key is SET NULL, so an approved swap keeps its row when the old member
- * row goes; duty_shift_swap_requests_open_seat_check turns that same SET NULL into a refusal while the request is still
- * open: whoever removes the member closes the request first.
+ * One open request per seat, and the seat is a seat of the request's own shift (a two-column FK). A request that names a
+ * colleague is approved only after that colleague's yes and only for that colleague; a no ends it. Opening a decided
+ * request again is refused by the Action (compare-and-set on status), not here.
+ *
+ * The seat's foreign key is SET NULL, so an approved swap keeps its row when the old member row goes;
+ * duty_shift_swap_requests_open_seat_check turns that same SET NULL into a refusal while the request is still open:
+ * whoever removes the member closes the request first.
  */
 return new class extends Migration
 {
@@ -21,7 +25,7 @@ return new class extends Migration
         Schema::create('duty_shift_swap_requests', function (Blueprint $table): void {
             $table->uuid('id')->primary()->default(DB::raw('uuidv7()'));
             $table->foreignUuid('duty_shift_id')->index()->constrained('duty_shifts')->restrictOnDelete();
-            $table->foreignUuid('duty_shift_member_id')->nullable()->constrained('duty_shift_members')->nullOnDelete();
+            $table->uuid('duty_shift_member_id')->nullable();
             $table->foreignUuid('requested_by')->index()->constrained('users')->restrictOnDelete();
             $table->text('kind');
             $table->text('note')->nullable();
@@ -40,7 +44,10 @@ return new class extends Migration
         });
 
         DB::unprepared(<<<'SQL'
+            ALTER TABLE duty_shift_members ADD CONSTRAINT duty_shift_members_id_shift_unique UNIQUE (id, duty_shift_id);
             ALTER TABLE duty_shift_swap_requests
+                ADD CONSTRAINT duty_shift_swap_requests_duty_shift_member_id_foreign FOREIGN KEY (duty_shift_member_id, duty_shift_id)
+                    REFERENCES duty_shift_members (id, duty_shift_id) ON DELETE SET NULL (duty_shift_member_id),
                 ADD CONSTRAINT duty_shift_swap_requests_kind_check CHECK (kind IN ('swap','give_up')),
                 ADD CONSTRAINT duty_shift_swap_requests_status_check CHECK (status IN
                     ('open','approved','declined','colleague_declined','withdrawn','closed','expired')),
@@ -49,6 +56,10 @@ return new class extends Migration
                 ADD CONSTRAINT duty_shift_swap_requests_colleague_check CHECK (kind <> 'swap' OR to_doctor_id IS NOT NULL),
                 ADD CONSTRAINT duty_shift_swap_requests_answer_pair_check CHECK ((colleague_answer IS NOT NULL) = (to_doctor_id IS NOT NULL)),
                 ADD CONSTRAINT duty_shift_swap_requests_replaced_check CHECK ((status = 'approved') = (replaced_by_doctor_id IS NOT NULL)),
+                ADD CONSTRAINT duty_shift_swap_requests_yes_first_check CHECK (status <> 'approved' OR to_doctor_id IS NULL
+                    OR (colleague_answer = 'accepted' AND replaced_by_doctor_id = to_doctor_id)),
+                ADD CONSTRAINT duty_shift_swap_requests_no_ends_it_check CHECK (
+                    (status = 'colleague_declined') = (colleague_answer IS NOT DISTINCT FROM 'declined')),
                 ADD CONSTRAINT duty_shift_swap_requests_decided_check CHECK (
                     status NOT IN ('approved','declined','closed') OR (decided_by IS NOT NULL AND decided_at IS NOT NULL)),
                 ADD CONSTRAINT duty_shift_swap_requests_reason_check CHECK (
@@ -62,5 +73,6 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('duty_shift_swap_requests');
+        DB::statement('ALTER TABLE duty_shift_members DROP CONSTRAINT duty_shift_members_id_shift_unique');
     }
 };
