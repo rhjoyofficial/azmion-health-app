@@ -4,24 +4,34 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support\Export;
 
+use App\Core\DataRights\ExportBundle;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Models\Person;
 use Carbon\CarbonImmutable;
+use RuntimeException;
 
 /**
  * The file of one "my data" export (plan-WP-08 decision 30), made from what the sections put into the bundle:
  * data.json (a FHIR R4-shaped Bundle of type collection), summary.html (the same data as one self-contained page in
  * the person's language, no script, no outside address, every value escaped), the frozen consent texts and README.txt.
  * The words come from `lang/json/accounts_export`, read in the person's language whatever the language of the worker.
+ *
+ * A section gives `['resources' => list of FHIR R4-shaped arrays, 'lines' => list of ['label' => word, 'parts' => list of
+ * strings], 'files' => ['folder/name.txt' => text]]`, each of the three optional (SectionPart::toArray() makes it).
+ * Anything else, and any stored file (ExportBundle::addFile), makes the build FAIL: an export never leaves something out
+ * and calls itself complete. WP-18 (vault) replaces the refusal of stored files by streaming them into the zip.
  */
 final class ExportFile
 {
     /**
-     * @param  array<string, array<array-key, mixed>>  $sections  what ExportBundle::sections() holds (SectionPart::toArray() per key)
      * @return array{zip: string, bundle: array<string, mixed>, resources: int}
+     *
+     * @throws RuntimeException when a section gave something this file does not write
      */
-    public static function build(Person $person, array $sections, CarbonImmutable $at): array
+    public static function build(Person $person, ExportBundle $given, CarbonImmutable $at): array
     {
+        self::assertWritable($given);
+        $sections = $given->sections();
         $locale = $person->preferred_language === 'en' ? 'en' : 'bn';
         ksort($sections);
         // accounts.profile goes first: a reader of data.json meets the Patient before what points at it.
@@ -51,6 +61,47 @@ final class ExportFile
         }
 
         return ['zip' => $zip->bytes(), 'bundle' => $bundle, 'resources' => count($entries)];
+    }
+
+    /** Names the section and the part, never a value: the message goes to the log of the failed job. */
+    private static function assertWritable(ExportBundle $given): void
+    {
+        $refuse = static fn (string $section, string $what): RuntimeException => new RuntimeException("the export cannot write what {$section} gave: {$what}");
+        foreach (array_keys($given->fileIds()) as $section) {
+            throw $refuse($section, 'stored files');
+        }
+        $names = ['README.txt', 'data.json', 'summary.html'];
+        foreach ($given->sections() as $section => $part) {
+            $unknown = array_diff(array_keys($part), ['resources', 'lines', 'files']);
+            if ($unknown !== []) {
+                throw $refuse($section, 'unknown '.implode(', ', $unknown));
+            }
+            $resources = $part['resources'] ?? [];
+            if (! is_array($resources) || ! array_is_list($resources) || array_filter($resources, is_array(...)) !== $resources) {
+                throw $refuse($section, 'resources');
+            }
+            $lines = $part['lines'] ?? [];
+            if (! is_array($lines) || ! array_is_list($lines) || array_filter($lines, self::isLine(...)) !== $lines) {
+                throw $refuse($section, 'lines');
+            }
+            $files = $part['files'] ?? [];
+            if (! is_array($files)) {
+                throw $refuse($section, 'files');
+            }
+            foreach ($files as $name => $text) {
+                // A name used twice would lose one of the two texts.
+                if (! is_string($name) || $name === '' || ! is_string($text) || in_array($name, $names, true)) {
+                    throw $refuse($section, 'files');
+                }
+                $names[] = $name;
+            }
+        }
+    }
+
+    private static function isLine(mixed $line): bool
+    {
+        return is_array($line) && array_diff(array_keys($line), ['label', 'parts']) === [] && is_string($line['label'] ?? null)
+            && is_array($line['parts'] ?? null) && array_filter($line['parts'], is_string(...)) === $line['parts'];
     }
 
     /** @param  array<string, array<array-key, mixed>>  $sections */

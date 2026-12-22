@@ -37,7 +37,8 @@ use Throwable;
  *
  * Safe to run twice: only a `queued` or `running` export is built, and it becomes `ready` under the person row lock
  * only while the person is not erased and the request is still open; otherwise the export is `expired` and the file
- * deleted again. After 3 tries the export is `failed`, operations are told, and the request stays open for them.
+ * deleted again. A section that gives something ExportFile does not write fails the export: nothing is left out in
+ * silence. After 3 tries the export is `failed`, operations are told, and the request stays open for them.
  */
 final class ExportDataJob implements ShouldQueue
 {
@@ -82,7 +83,7 @@ final class ExportDataJob implements ShouldQueue
                 $section->export($person->id, $bundle);
             }
         }
-        $built = ExportFile::build($person, $bundle->sections(), $clock->now());
+        $built = ExportFile::build($person, $bundle, $clock->now());
         $shape = FhirShape::check($built['bundle']);
         if (! $shape['valid']) {
             // The errors name resources and fields, never a value (FhirShape).
