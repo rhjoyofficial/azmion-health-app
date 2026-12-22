@@ -4,8 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Actions;
 
-use App\Core\Audit\AuditLogger;
-use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Support\OpenMoves;
 use App\Modules\Foundation\Actions\ConsumeTicket;
 use App\Modules\Foundation\Actions\LockAccount;
 use App\Modules\Foundation\SignIn\Surface;
@@ -25,7 +24,7 @@ final class FreezeFromLink
     public function __construct(
         private readonly ConsumeTicket $tickets,
         private readonly LockAccount $lock,
-        private readonly AuditLogger $audit,
+        private readonly OpenMoves $open,
     ) {}
 
     /** Is the link still good (for the confirm page)? Never throws. */
@@ -54,10 +53,7 @@ final class FreezeFromLink
             $this->lock->byOwnerLink($userId);
             // B-N9: a phone move still open (started after the one this link belongs to) is stopped with the freeze, and so is
             // a support move that one person has checked already (plan-WP-08 decision 37).
-            foreach (PhoneChangeRequest::query()->where('user_id', $userId)->whereIn('status', ['pending', 'verified'])->lockForUpdate()->get() as $open) {
-                $open->forceFill(['status' => 'rejected', 'check_note' => 'the account was frozen from the owner link', 'new_phone_enc' => null])->save();
-                $this->audit->audit('phone_change.cancelled', $open, after: ['status' => 'rejected']);
-            }
+            $this->open->reject($this->open->lock($userId), 'the account was frozen from the owner link');
         });
     }
 }

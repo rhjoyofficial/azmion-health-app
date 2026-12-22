@@ -9,6 +9,7 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Phone\BdPhone;
 use App\Models\User;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Support\OpenMoves;
 use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\Actions\RequestCode;
 use App\Modules\Foundation\SignIn\Surface;
@@ -31,6 +32,7 @@ final class StartPhoneChange
         private readonly IssueTicket $issue,
         private readonly AuditLogger $audit,
         private readonly SecondStepLock $lock,
+        private readonly OpenMoves $open,
     ) {}
 
     /**
@@ -52,8 +54,7 @@ final class StartPhoneChange
         return DB::transaction(function () use ($user, $surface, $old, $new): array {
             // One open move per account: an older pending one is rejected, a support move (plan-WP-08 decision 37) too: the
             // owner is signed in and moves the number with both codes. Its new number is cleared, as on every closing.
-            PhoneChangeRequest::query()->where('user_id', $user->id)->whereIn('status', ['pending', 'verified'])
-                ->update(['status' => 'rejected', 'check_note' => 'replaced by a new request', 'new_phone_enc' => null]);
+            $this->open->reject($this->open->lock($user->id), 'replaced by a new request');
             $request = new PhoneChangeRequest;
             $request->forceFill([
                 'user_id' => $user->id,

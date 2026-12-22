@@ -15,6 +15,7 @@ use App\Core\Notify\TemplateRenderer;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Support\OpenMoves;
 use App\Modules\Accounts\Support\PhoneSwitch;
 use App\Modules\Foundation\Actions\ConsumeTicket;
 use App\Modules\Foundation\Actions\IssueTicket;
@@ -48,7 +49,7 @@ use Illuminate\Support\Facades\DB;
  *   1. the `users` row of the account (SecondStepLock::lockUser, a no-op UPDATE of a column that is no key: a second
  *      request of the same account waits here, and at REPEATABLE READ it is run again with a fresh view);
  *   2. the `auth_tickets` row(s) of kind `phone_change`;
- *   3. the `phone_change_requests` row(s);
+ *   3. the `phone_change_requests` row(s), in id order (OpenMoves::lock);
  *   4. the `otp_codes` rows, in id order (VerifyCode::handleTogether);
  *   then the account's other `device_sessions` rows (SignOutOtherDevices).
  * Who takes them: decide() here (1, 2, 3, 4, then the device rows) and close() (1, 2, 3); StartPhoneChange::cancel
@@ -83,6 +84,7 @@ final class ConfirmPhoneChange
         private readonly Clock $clock,
         private readonly AuditLogger $audit,
         private readonly PhoneSwitch $phones,
+        private readonly OpenMoves $open,
     ) {}
 
     /** @throws CodeProblem|AuthProblem */
@@ -180,9 +182,9 @@ final class ConfirmPhoneChange
         }
         $new = $state['new'];
 
-        // 3. The request the ticket names.
-        $request = PhoneChangeRequest::query()->where('id', $requestId)->where('user_id', $userId)->lockForUpdate()->first()
-            ?? throw CodeProblem::ticketInvalid();
+        // 3. The request the ticket names, and with it every other open one: a support request is closed when this finishes.
+        $rows = $this->open->lock($userId, $requestId);
+        $request = $rows->find($requestId) ?? throw CodeProblem::ticketInvalid();
 
         if ($row->getAttribute('consumed_at') !== null) {
             return $this->finishedWith($request, $surface, $oldCode, $newCode) ? null : throw CodeProblem::ticketUsed();
@@ -224,6 +226,7 @@ final class ConfirmPhoneChange
         $this->tickets->consume($ticket, TicketKind::PhoneChange, $surface, null, $userId);
         $this->phones->to($user, $new);
         $request->forceFill(['status' => 'completed', 'completed_at' => $this->clock->now()])->save();
+        $this->open->reject($rows->except([$requestId]), 'the owner moved the number with both codes');
         $this->signOutOthers->handle($user, $keepDeviceSessionId);
         $this->events->handle($user, 'phone_changed', 'security.phone_changed');
         $this->audit->audit('phone_change.completed', $request, after: ['status' => 'completed']);
