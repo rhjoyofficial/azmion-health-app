@@ -997,6 +997,14 @@ Decisions on the open points, each the lead's decision under Joy's word of 21 De
 - Data requests do not outlive the right to ask (siblings found by W8AF2). A step of staff to `in_progress` or `done`, and the accept of a deletion, ask under the person lock whether the one who asked still has the right they asked with (the own person with a login that is `active`, or a live manager with the permission); if not, 409 `requester_without_right` and only `refused` stays open. The staff page says "The person who asked no longer manages this record". `ExportDataJob` asks the same before it reads anything: without the right the export ends as `failed`, no file is made and no "ready" notice goes out. Steps and export: fix round of D1; the accept of a deletion: F1. Decisions 33 and 35.
 - The own-account move gets condition (h): at the accept the starter still manages the dependant, with the permission; otherwise `invitation_ended`. Built by F3. Decision 38.
 
+22 Dec 2026, lead's decisions after review RW8C of group C (`H:/WORK/AZMION/wp08-scratch/review-W8C/REPORT.md`), they win over decisions 23 to 25:
+- The language of the proof (H1): every request that gives a consent on a shown text sends `shownLocale` beside `versions`; the row points at exactly that key, version and language. Never the language of the account.
+- AI listening (M1): `allowed()` is also false while the required consent is not current, and it cannot be turned on then; the person's own choice stays stored. A publish sends no event, so a consult already running keeps its answer; a new one needs the current consent anyway (decision 50).
+- `AiListeningChanged` (M2) goes out whenever the answer of `allowed()` changed, also by a withdrawal or renewal of tick 1.
+- Texts (M4, M5): the pair of drafts has a row version, asked at save and at publish (412 when stale); a pair with the same title or the same body in both languages is not complete.
+- A withdrawal names the text in force on its day, also when an older one was accepted (L1). `recorded_at` comes from the clock of the application server (L5); a second server needs one clock source first.
+- **For the package that builds the emergency screen (PA-25): it stands OUTSIDE `consent-current`.** Nobody is asked for a consent before they see the emergency words and numbers.
+
 ## Changes of 22 Dec 2026: deletion with a wait (CR-28)
 
 Joy's words are CR-28 in requirements.md. Folded in here: the amendment (`H:/WORK/AZMION/wp08-scratch/plan-amendment-deletion.md`), its review by a fresh pair of eyes (`plan-amendment-deletion-review.md`; where the two differ the review wins) and the lead's decisions. All findings accepted. The dated sections above this one tell what was true on their day and keep their old counts (nine migrations, ten settings, two permission keys, the route run-deletion); the numbers in force are in the last line here.
