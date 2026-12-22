@@ -6,9 +6,10 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PersonAllergy;
 use App\Modules\Accounts\Models\PersonCondition;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Calls\Models\Consult;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\ActingFor;
 use Tests\Support\FactorsFixtures;
@@ -130,7 +131,8 @@ it('refuses wrong fields, each on its own name', function (string $kind, array $
 it('keeps the rows of a doctor read-only: no link on the page, 409 on a change', function (string $kind, string $method): void {
     [$user, $person] = PeopleFixtures::patient();
     $doctor = FactorsFixtures::user(['DOC']);
-    $id = alcRow($kind, $person, $doctor, $kind === 'allergies' ? ['source' => 'doctor'] : ['consult_id' => (string) Str::uuid7()]);
+    $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id]);
+    $id = alcRow($kind, $person, $doctor, $kind === 'allergies' ? ['source' => 'doctor'] : ['consult_id' => $consult->id]);
     PeopleFixtures::web($user);
     [$path, $form, $table] = alcKind($kind);
 

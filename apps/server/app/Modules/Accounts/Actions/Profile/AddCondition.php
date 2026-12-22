@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\PersonCondition;
+use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\Scope;
 use Illuminate\Support\Facades\DB;
@@ -15,6 +16,9 @@ use Illuminate\Support\Facades\DB;
 /** Adds a condition the person or their family manager writes (plan-WP-08 decision 9). */
 final class AddCondition
 {
+    /** A technical limit, far over any real list: each profile read loads every row (review RW8A-SEC, L13). */
+    public const int MAX_ROWS = 200;
+
     public function __construct(
         private readonly PersonAccess $access,
         private readonly AuditLogger $audit,
@@ -27,6 +31,12 @@ final class AddCondition
         $this->access->authorize($actor, $personId, Scope::Manage);
 
         return DB::transaction(function () use ($actor, $personId, $data): PersonCondition {
+            // Two adds at the limit cannot both pass: the second waits for this no-op UPDATE, and at REPEATABLE READ it
+            // runs again with a fresh count, which a lock without a write would not make it do (review RW8AF, F7).
+            DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
+            if (PersonCondition::query()->where('person_id', $personId)->count() >= self::MAX_ROWS) {
+                throw new AccountsProblem('health_list_full', 409);
+            }
             $now = $this->clock->now();
             $row = PersonCondition::query()->create([
                 ...$data, 'person_id' => $personId, 'recorded_by' => $actor->id, 'created_at' => $now, 'updated_at' => $now,

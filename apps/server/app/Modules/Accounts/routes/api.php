@@ -55,13 +55,13 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
             Route::post('families/{group}/holder', [FamiliesController::class, 'transfer'])->whereUuid('group')->middleware('step_up')->name('families.holder');
         });
         Route::post('families/{group}/invitations', [InvitationsController::class, 'store'])->whereUuid('group')
-            ->middleware(['can:'.AccountPermissions::FAMILY, 'step_up', 'throttle:invites'])->name('families.invitations.store');
+            ->middleware(['can:'.AccountPermissions::FAMILY, 'step_up', 'throttle:api'])->name('families.invitations.store');
         Route::middleware([$profile, 'throttle:api'])->whereUuid('invitation')->group(function (): void {
             Route::post('family-invitations/{invitation}/accept', [InvitationsController::class, 'accept'])->name('family-invitations.accept');
             Route::post('family-invitations/{invitation}/decline', [InvitationsController::class, 'decline'])->name('family-invitations.decline');
         });
         Route::middleware(['can:'.AccountPermissions::CAREGIVERS])->group(function (): void {
-            Route::post('profiles/{person}/caregiver-links', [CaregiverLinksController::class, 'store'])->middleware(['person:manage', 'step_up', 'throttle:invites'])->name('profiles.caregiver-links.store');
+            Route::post('profiles/{person}/caregiver-links', [CaregiverLinksController::class, 'store'])->middleware(['person:manage', 'step_up', 'throttle:api'])->name('profiles.caregiver-links.store');
             Route::patch('caregiver-links/{link}', [CaregiverLinksController::class, 'update'])->whereUuid('link')->middleware('throttle:api')->name('caregiver-links.update');
             Route::delete('caregiver-links/{link}', [CaregiverLinksController::class, 'destroy'])->whereUuid('link')->middleware('throttle:api')->name('caregiver-links.destroy');
         });
