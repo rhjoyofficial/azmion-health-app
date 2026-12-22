@@ -6,9 +6,9 @@
 import { Head, Link } from '@inertiajs/react';
 import type { Errors, Page } from '@inertiajs/core';
 import { ArrowLeft } from 'lucide-react';
-import { useCallback, useId, useState } from 'react';
+import { useCallback, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ProblemAlert, usePageErrors } from '@/kit/auth/code-step';
+import { ProblemAlert, problemOf, usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { sendAction, useStepUp } from '@/kit/auth/step-up-dialog';
 import type { RunAction } from '@/kit/auth/step-up-dialog';
@@ -24,27 +24,50 @@ import type {
 import type { AuthProblem } from '@/types/auth-pages';
 
 /**
+ * A refusal that comes back as the page problem (the cool-off after a PIN reset, a 303 the Inertia
+ * client calls a success) is no success: the caller hears `onError`, so no page says "received"
+ * and no form is emptied for a write the server refused. The frame shows the problem.
+ */
+function honest(run: RunAction): RunAction {
+    return (action, options = {}) =>
+        run(action, {
+            ...options,
+            onSuccess: (page) => {
+                if (problemOf(page) === null) {
+                    options.onSuccess?.(page);
+                } else {
+                    options.onError?.({});
+                }
+            },
+        });
+}
+
+/**
  * `run(action)` for a page with an action on the step-up list (decision 46): it sends the write
  * and, when the server asks for a fresh second step, opens the dialog and sends the same write
  * again. Render `dialog` once, through AccountPage's `dialog`.
  */
 export function useAccountRun(stepUp: AccountStepUp) {
-    return useStepUp({
+    const { run, dialog, open } = useStepUp({
         stepUpUrl: stepUp.url,
         method: stepUp.method,
         stepUpMinutes: stepUp.minutes,
     });
+
+    return { run: useMemo(() => honest(run), [run]), dialog, open };
 }
+
+const plainRun: RunAction = honest((action, options = {}) =>
+    sendAction(action, {
+        onSuccess: (page: Page) => options.onSuccess?.(page),
+        onError: (errors: Errors) => options.onError?.(errors),
+        onFinish: () => options.onFinish?.(),
+    }),
+);
 
 /** `run(action)` for a page with no step-up action: the write goes out as it is. */
 export function usePlainRun(): RunAction {
-    return useCallback((action, options = {}) => {
-        sendAction(action, {
-            onSuccess: (page: Page) => options.onSuccess?.(page),
-            onError: (errors: Errors) => options.onError?.(errors),
-            onFinish: () => options.onFinish?.(),
-        });
-    }, []);
+    return plainRun;
 }
 
 /**

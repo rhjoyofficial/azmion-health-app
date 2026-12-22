@@ -2,7 +2,7 @@
 // published text to read, in a box the keyboard reaches, the draft mark while the legal text is a
 // draft, and its own tick. Same look as the sign-up ticks of WP-07; the tick's words can be the
 // page's own (the declaration of an adult dependant is a sentence, not "I agree").
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { DraftMark } from '@/kit/display/draft-mark';
 import { Checkbox } from '@/kit/forms/checkbox';
@@ -78,6 +78,34 @@ export function ConsentTextBlock({
             />
         </section>
     );
+}
+
+/**
+ * The ticks of the texts of a form. A tick belongs to the version it was put on: when a newer text
+ * arrives while the page keeps its state (the server refused the save because the text changed),
+ * the tick is off again, so nobody agrees to a text they did not tick.
+ */
+export function useConsentTicks(
+    texts: Pick<ConsentTextLike, 'key' | 'version'>[],
+) {
+    const [ticked, setTicked] = useState<Record<string, number | null>>({});
+
+    return {
+        /** By key of the text: ticked in the version shown now. */
+        ticks: Object.fromEntries(
+            texts.map((text) => [text.key, ticked[text.key] === text.version]),
+        ) as Record<string, boolean>,
+        setTick: (
+            text: Pick<ConsentTextLike, 'key' | 'version'>,
+            checked: boolean,
+        ) =>
+            setTicked((all) => ({
+                ...all,
+                [text.key]: checked ? text.version : null,
+            })),
+        /** Every tick off (the form starts again). */
+        clearTicks: () => setTicked({}),
+    };
 }
 
 /** The tick payload: { ticks: { key: boolean }, versions: { key: number } }, the versions shown. */
