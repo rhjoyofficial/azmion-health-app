@@ -29,6 +29,8 @@ use Illuminate\Support\Facades\RateLimiter;
  */
 final class SaveIdentity
 {
+    private const string NID_UNIQUE = 'person_identities_nid_hash_unique';
+
     public function __construct(
         private readonly PersonAccess $access,
         private readonly SensitiveAction $sensitive,
@@ -46,6 +48,17 @@ final class SaveIdentity
             $this->countTry($actor);
         }
 
+        $this->save($personId, $data);
+    }
+
+    /**
+     * Two unique keys can refuse the row. The NID's own is the answer of decision 7; the person's means that another first
+     * save of the same person was quicker, so the row is there now and the save runs once more (review L3).
+     *
+     * @param  array{nid?: string, address?: string|null}  $data
+     */
+    private function save(string $personId, array $data, bool $again = false): void
+    {
         try {
             DB::transaction(function () use ($personId, $data): void {
                 $now = $this->clock->now();
@@ -67,8 +80,14 @@ final class SaveIdentity
                 // The trail says which of the two changed, never a value: both columns are encrypted (AuditFieldClassifier).
                 $this->audit->audit('identity.saved', $row, before: $before, after: array_diff_key($changes, ['nid_hash' => true]));
             }, 2);
-        } catch (UniqueConstraintViolationException) {
-            throw new AccountsProblem('nid_unavailable', 422, 'nid');
+        } catch (UniqueConstraintViolationException $e) {
+            if (str_contains($e->getMessage(), self::NID_UNIQUE)) {
+                throw new AccountsProblem('nid_unavailable', 422, 'nid');
+            }
+            if ($again) {
+                throw $e;
+            }
+            $this->save($personId, $data, again: true);
         }
     }
 

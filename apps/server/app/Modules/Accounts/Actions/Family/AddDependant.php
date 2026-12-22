@@ -20,6 +20,7 @@ use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Accounts\Support\Scope;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Adds a dependant of any age to a family (plan-WP-08 decision 13, FR-ACC-03): the person without a login, the member
@@ -57,7 +58,10 @@ final class AddDependant
             $this->families->manager($actor, $groupId);
         }
 
-        return DB::transaction(function () use ($actor, $groupId, $fields, $relationship, $ticks, $versions, $declared, $needsDeclaration): array {
+        // One id for every attempt: a request acts for one person only, so a retry must not make another one (review L2).
+        $personId = (string) Str::uuid7();
+
+        return DB::transaction(function () use ($actor, $groupId, $personId, $fields, $relationship, $ticks, $versions, $declared, $needsDeclaration): array {
             $documents = $this->consent->current(...ConsentStatus::SIGN_UP_KEYS);
             $this->consent->assertTicked($documents, $ticks, $versions);
             $declaration = null;
@@ -76,7 +80,7 @@ final class AddDependant
 
             $now = $this->clock->now();
             $person = new Person;
-            $person->forceFill([...$fields, 'user_id' => null, 'created_by' => $actor->id, 'created_at' => $now, 'updated_at' => $now]);
+            $person->forceFill([...$fields, 'id' => $personId, 'user_id' => null, 'created_by' => $actor->id, 'created_at' => $now, 'updated_at' => $now]);
             $person->forceFill(['completeness_pct' => $this->completeness->handle($person)['pct']])->save();
             $member = $this->families->mapped(fn (): FamilyMember => FamilyMember::query()->create([
                 'family_group_id' => $groupId, 'person_id' => $person->id, 'member_role' => 'dependant', 'relationship' => $relationship->value,

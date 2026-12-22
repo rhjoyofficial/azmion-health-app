@@ -52,7 +52,7 @@ final class Families
         $row = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])
             ->whereIn('person_id', Person::query()->select('id')->where('user_id', $actor->id)->whereNull('deleted_at')->whereNull('erased_at'))
             ->first() ?? throw new NotFoundHttpException;
-        $this->actAs('FAD');
+        $this->audit->setActorRole('FAD');
 
         return $row;
     }
@@ -78,21 +78,16 @@ final class Families
         return $row->can_manage_dependants ? $row : throw new NotFoundHttpException;
     }
 
-    /** The person row of an account; 404 for an account without one. */
+    /**
+     * The person row of an account; 404 for an account without one. Like adult(), it names the role the actor acts in from
+     * here on (decision 4): the web's middleware chose one before anyone knew what the request is about (review L1).
+     */
     public function ownPerson(User $actor): Person
     {
         $person = Person::query()->where('user_id', $actor->id)->whereNull('deleted_at')->whereNull('erased_at')->first() ?? throw new NotFoundHttpException;
-        $this->actAs('PAT');
+        $this->audit->setActorRole('PAT');
 
         return $person;
-    }
-
-    /** The role the audit and access rows name: the web's own middleware set one already, an app call has none yet. */
-    private function actAs(string $role): void
-    {
-        if ($this->audit->actorRole() === null) {
-            $this->audit->setActorRole($role);
-        }
     }
 
     /**
