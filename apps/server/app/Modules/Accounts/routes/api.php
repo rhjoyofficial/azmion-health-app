@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
 use App\Modules\Accounts\Http\Controllers\Api\PhoneMoveController;
+use App\Modules\Accounts\Http\Controllers\Api\ProfilesController;
 use App\Modules\Accounts\Http\Controllers\Api\RegisterController;
+use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
@@ -23,4 +25,17 @@ Route::prefix('me/phone-change')->middleware(['auth:sanctum', 'token-fresh', Che
     ->name('api.me.phone-change')->group(function (): void {
         Route::post('/', [PhoneMoveController::class, 'start'])->middleware(['step_up', 'throttle:otp_send']);
         Route::post('{change}/confirm', [PhoneMoveController::class, 'confirm'])->whereUuid('change')->middleware('throttle:otp_verify')->name('.confirm');
+    });
+
+// WP-08 group A (people): the patient app's twins (spec/05 M02). `/me` is the caller's own person, `/profiles/{person}` a
+// person they manage or care for, bound under the scope the route names (404 without it).
+Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'consent-current'])
+    ->name('api.')->whereUuid(['person'])->group(function (): void {
+        $profile = 'can:'.AccountPermissions::PROFILE;
+
+        Route::get('me', [ProfilesController::class, 'me'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('me');
+        Route::patch('me/profile', [ProfilesController::class, 'update'])->middleware([$profile, 'throttle:api', 'if-match', 'person:manage'])->name('me.profile');
+        Route::get('profiles', [ProfilesController::class, 'index'])->middleware([$profile, 'throttle:api'])->name('profiles.index');
+        Route::get('profiles/{person}', [ProfilesController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('profiles.show');
+        Route::patch('profiles/{person}', [ProfilesController::class, 'update'])->middleware([$profile, 'throttle:api', 'if-match', 'person:manage,act_for'])->name('profiles.update');
     });

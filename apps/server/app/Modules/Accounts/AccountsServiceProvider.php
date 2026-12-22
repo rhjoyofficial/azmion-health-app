@@ -8,6 +8,7 @@ use App\Core\Auth\Contracts\ActingForResolver;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Settings\SettingsService;
+use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
@@ -44,6 +45,8 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->make(Router::class)->aliasMiddleware('consent-current', EnsureConsentCurrent::class);
         // plan-WP-08 decision 8: the 428 of a versioned write sent without If-Match (three API routes only).
         $this->app->make(Router::class)->aliasMiddleware('if-match', RequireIfMatch::class);
+        // plan-WP-08 decisions 2, 4 and 40: `{person}` is bound only through PersonAccess, under the scope the route names.
+        $this->app->make(Router::class)->aliasMiddleware('person', BindPerson::class);
 
         if ($this->app->routesAreCached()) {
             return;

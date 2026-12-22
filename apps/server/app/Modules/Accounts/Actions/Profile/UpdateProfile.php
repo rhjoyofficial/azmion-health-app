@@ -4,7 +4,79 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Actions\Profile;
 
+use App\Core\Audit\AuditLogger;
+use App\Core\Http\ETag;
+use App\Models\User;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\BirthDate;
+use App\Modules\Accounts\Support\PersonAccess;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
 /**
- * An Action (plan-WP-08 Files). Empty since step 1; one owner: group A (people), who builds it test first.
+ * Saves the profile fields of the own person or of a person the actor manages or cares for (plan-WP-08 decisions 5, 8
+ * and 48; FR-ACC-02, FR-ACC-17). One transaction: the version check under the row lock (StaleWrite when another save
+ * came first), the changed fields, the completeness, the new version, one audit row. A field the actor's basis may not
+ * edit refuses the whole save (422 `field_not_allowed`), never in silence. A save that changes nothing writes nothing.
  */
-final class UpdateProfile {}
+final class UpdateProfile
+{
+    /** The fields this Action writes; allergies, conditions, the NID and the address have their own. */
+    private const array FIELDS = ['display_name', 'birth_date', 'sex', 'upazila_id', 'preferred_language', 'blood_group'];
+
+    public function __construct(
+        private readonly PersonAccess $access,
+        private readonly BirthDate $birthDate,
+        private readonly ComputeCompleteness $completeness,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    /**
+     * @param  array<string, string|null>  $fields  column => value, checked by the Form Request; birth_date is Y-m-d
+     * @param  string|null  $version  the version the form was opened with
+     * @return string the version after the save
+     */
+    public function handle(User $actor, string $personId, array $fields, ?string $version): string
+    {
+        $allowed = array_intersect(self::FIELDS, $this->access->editableFields($actor, $personId));
+        if (array_diff(array_keys($fields), $allowed) !== []) {
+            throw new AccountsProblem('field_not_allowed');
+        }
+
+        return DB::transaction(function () use ($actor, $personId, $fields, $version): string {
+            $current = ETag::check('persons', $personId, $version);
+            $person = Person::query()->findOrFail($personId);
+            $changed = array_filter($fields, fn (?string $value, string $field): bool => $value !== self::now($person, $field), ARRAY_FILTER_USE_BOTH);
+            if (isset($changed['birth_date'])) {
+                $birth = CarbonImmutable::parse($changed['birth_date'], 'UTC');
+                $this->birthDate->assertPossible($birth);
+                if ($person->user_id === $actor->id) {
+                    $this->birthDate->assertOwnAccountAge($birth);
+                }
+            }
+
+            $before = array_map(fn (string $field): ?string => self::now($person, $field), array_combine(array_keys($changed), array_keys($changed)));
+            $person->forceFill($changed);
+            $pct = $this->completeness->handle($person)['pct'];
+            if ($changed === [] && $pct === $person->completeness_pct) {
+                return $current;
+            }
+            if ($pct !== $person->completeness_pct) {
+                $before['completeness_pct'] = $person->completeness_pct;
+                $changed['completeness_pct'] = $pct;
+            }
+            $person->forceFill(['completeness_pct' => $pct])->save();
+            $this->audit->audit('person.updated', $person, before: $before, after: $changed);
+
+            return ETag::touch('persons', $person->id);
+        }, 2);
+    }
+
+    private static function now(Person $person, string $field): ?string
+    {
+        $value = $person->getAttribute($field);
+
+        return $field === 'birth_date' && $value !== null ? CarbonImmutable::parse($value)->format('Y-m-d') : ($value === null ? null : (string) $value);
+    }
+}

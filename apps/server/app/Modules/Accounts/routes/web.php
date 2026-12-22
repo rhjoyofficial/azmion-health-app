@@ -5,7 +5,9 @@ declare(strict_types=1);
 use App\Modules\Accounts\Http\Controllers\Web\ConsentController;
 use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
+use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
 use App\Modules\Accounts\Http\Controllers\Web\SignUpController;
+use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
 
@@ -43,3 +45,14 @@ foreach (['app', 'console', 'admin'] as $s) {
             Route::post('settings/phone/{change}/confirm', [PhoneMoveController::class, 'confirm'])->whereUuid('change')->middleware('throttle:otp_verify')->defaults('surface', $s)->name('settings.phone.confirm');
         });
 }
+
+// WP-08 group A (people): profiles, families, invitations and caregivers of the patient website (plan-WP-08 Routes).
+// `person:<scope>` is the only binding of {person} (404 without the scope); consent-current stands before the permission.
+Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page'])
+    ->name('app.')->whereUuid(['person'])->group(function (): void {
+        $profile = 'can:'.AccountPermissions::PROFILE;
+
+        Route::get('account', [ProfileController::class, 'own'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('account');
+        Route::get('people/{person}', [ProfileController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('people.show');
+        Route::put('people/{person}/profile', [ProfileController::class, 'update'])->middleware([$profile, 'throttle:api', 'person:manage,act_for'])->name('people.profile');
+    });
