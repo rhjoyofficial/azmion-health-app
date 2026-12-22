@@ -55,4 +55,7 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::get('account', [ProfileController::class, 'own'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('account');
         Route::get('people/{person}', [ProfileController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('people.show');
         Route::put('people/{person}/profile', [ProfileController::class, 'update'])->middleware([$profile, 'throttle:api', 'person:manage,act_for'])->name('people.profile');
+        // The NID tries are counted inside SaveIdentity (`nid_save`): an address alone is no try (decision 7).
+        Route::put('people/{person}/identity', [ProfileController::class, 'saveIdentity'])->middleware([$profile, 'throttle:api', 'person:manage', 'step_up'])->name('people.identity');
+        Route::get('people/{person}/identity', [ProfileController::class, 'showIdentity'])->middleware([$profile, 'throttle:api', 'person:manage'])->name('people.identity.show');
     });

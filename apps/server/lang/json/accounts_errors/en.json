@@ -17,6 +17,8 @@
     "accounts_errors.invite_self": "This is your own number. Enter the other person's number.",
     "accounts_errors.last_adult_with_dependants": "You are the last adult in this family and it still has dependants. Hand them to another adult first.",
     "accounts_errors.name_letters": "Use letters, spaces, dots, hyphens and ' in a name.",
+    "accounts_errors.nid_digits": "An NID has 10, 13 or 17 digits. Check the number and type it again.",
+    "accounts_errors.nid_limit": "Too many NID tries. Try again in {m} minutes.",
     "accounts_errors.nid_unavailable": "This NID cannot be saved here. Contact support if it is yours.",
     "accounts_errors.own_account_move_refused": "This account cannot take the record. Sign in with the young person's own new number and try again.",
     "accounts_errors.phone_move_own_number": "This request moves an account to your own number. Another person must check it.",

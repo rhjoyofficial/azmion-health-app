@@ -4,16 +4,22 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Controllers\Web;
 
+use App\Core\Audit\AccessLogger;
 use App\Core\Http\ETag;
 use App\Core\Settings\SettingsService;
+use App\Modules\Accounts\Actions\Profile\SaveIdentity;
 use App\Modules\Accounts\Actions\Profile\UpdateProfile;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
+use App\Modules\Accounts\Http\Requests\IdentityRequest;
 use App\Modules\Accounts\Http\Requests\ProfileRequest;
 use App\Modules\Accounts\Http\Resources\PersonResource;
+use App\Modules\Accounts\Models\PersonIdentity;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\PeopleLists;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\Scope;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Response;
@@ -90,5 +96,25 @@ final class ProfileController
         $update->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->fields(), ETag::sent($request));
 
         return back(303);
+    }
+
+    public function saveIdentity(IdentityRequest $request, SaveIdentity $save): RedirectResponse
+    {
+        $save->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->identity());
+
+        return back(303);
+    }
+
+    /** "Show" (decision 7): the whole NID, never a page prop; reading another person's writes an access log row. */
+    public function showIdentity(Request $request, AccessLogger $accessLog): JsonResponse
+    {
+        $person = BindPerson::person($request);
+        $identity = PersonIdentity::query()->where('person_id', $person->id)->first();
+        $basis = BindPerson::basis($request);
+        if ($identity?->nid_number_enc !== null && $basis !== PersonBasis::Own) {
+            $accessLog->log($person->id, $identity, PersonAccess::accessBasis($basis));
+        }
+
+        return response()->json(['nid' => $identity?->nid_number_enc])->header('Cache-Control', 'no-store');
     }
 }
