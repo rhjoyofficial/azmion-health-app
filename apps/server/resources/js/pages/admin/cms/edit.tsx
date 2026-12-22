@@ -590,6 +590,26 @@ export default function CmsEdit({
                                             version: order.version,
                                         },
                                         preserveScroll: true,
+                                        // The text beside it is not saved by this: keep it, also
+                                        // after a stale answer (both forms are versioned).
+                                        preserveState: true,
+                                        onSuccess: (page) => {
+                                            const stored = (
+                                                page.props as Partial<CmsEditPageProps>
+                                            ).entry;
+
+                                            if (stored) {
+                                                order.saved(
+                                                    {
+                                                        version: stored.version,
+                                                        values: String(
+                                                            stored.sort,
+                                                        ),
+                                                    },
+                                                    sort,
+                                                );
+                                            }
+                                        },
                                     })
                                 }
                             >

@@ -36,14 +36,18 @@ export type VersionedForm<V> = {
      * the form held when it was sent, so letters typed while the save was on its way are kept.
      */
     saved: (stored: Versioned<V>, sent: V) => void;
+    /** The form is about another record from now on (another target): the typing goes along. */
+    rebase: (record: Versioned<V>) => void;
 };
 
 export function useVersionedForm<V>(
     fresh: Versioned<V>,
     equal: (a: V, b: V) => boolean,
+    /** Values to start with instead of the record's own (an earlier value offered again). */
+    start: V = fresh.values,
 ): VersionedForm<V> {
     // One state for both, so the values and their version can never part.
-    const [form, setForm] = useState({ base: fresh, typed: fresh.values });
+    const [form, setForm] = useState({ base: fresh, typed: start });
     const { base, typed } = form;
     let outdated = false;
 
@@ -85,6 +89,8 @@ export function useVersionedForm<V>(
                     ? { base: stored, typed: now.typed }
                     : now;
             }),
+        rebase: (record) =>
+            setForm((now) => ({ base: record, typed: now.typed })),
     };
 }
 
