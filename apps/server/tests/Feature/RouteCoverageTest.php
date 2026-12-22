@@ -37,6 +37,10 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET media/\{file\}$#' => 'a live CMS original (public-media, no session, no cookie; decisions 28 and 44)',
     '#^GET api/v1/meta/app-config$#' => 'what every app reads before sign-in: brand, minimum versions, app lock (decision 28)',
     '#^GET api/v1/cms/(pages/\{slug\}|posts|posts/\{slug\})$#' => 'published website pages and posts (spec/05 M15, decision 45)',
+    // plan-WP-08 route table, group D2 (decision 37): the support number move of a guest who lost the old SIM.
+    '#^(GET|POST) app/lost-number(/(code|verify|change-number))?$#' => 'the lost-number page: a code to the new number, then a form with the single-use ticket (guest-surface)',
+    '#^POST api/v1/phone-change-requests(/(code|verify))?$#' => 'the same three steps in the patient app, each limited; the ticket rides in the body',
+    '#^(GET|POST) phone-move/object/\{[a-z_]+\}$#' => 'the "this was not me" link of the SMS to the old number: single use, confirm page then POST',
 ];
 
 /** Routes a signed-in user may always call on the own session, whatever roles they hold (a user without roles must still sign out). */

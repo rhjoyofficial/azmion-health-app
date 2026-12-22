@@ -1,0 +1,117 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Support;
+
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
+use App\Models\User;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Foundation\Actions\RequestCode;
+use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\CodePurpose;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+
+/** Fixtures of the support number move tests (plan-WP-08 decision 37): the guest's code, ticket, form and photo. */
+final class MoveFixtures
+{
+    public const string API = '/api/v1/phone-change-requests';
+
+    public const string WEB = '/app/lost-number';
+
+    /** A guest's code request on the web page or the API, answered as JSON so a refusal shows its problem. */
+    public static function sendCode(string $side, string $phone, array $more = []): TestResponse
+    {
+        return test()->postJson(self::base($side).'/code', ['phone' => $phone] + $more);
+    }
+
+    public static function verifyCode(string $side, string $phone, string $code): TestResponse
+    {
+        return test()->postJson(self::base($side).'/verify', ['phone' => $phone, 'code' => $code]);
+    }
+
+    public static function base(string $side): string
+    {
+        return $side === 'web' ? self::WEB : self::API;
+    }
+
+    /** The guest proves a new number through the API and holds its ticket. */
+    public static function ticket(string $phone): string
+    {
+        self::sendCode('api', $phone)->assertStatus(202);
+
+        return (string) self::verifyCode('api', $phone, (string) FlowsFixtures::code($phone))->assertOk()->json('ticket');
+    }
+
+    /** A live phone_move_new code of $phone, sent without the routes. */
+    public static function guestCode(string $phone, Surface $surface = Surface::PatientApp): string
+    {
+        app(RequestCode::class)->handle($phone, 'x', $surface, 'en', null, CodePurpose::PhoneMoveNew);
+
+        return (string) FlowsFixtures::code($phone);
+    }
+
+    /** A wrong 6-digit code. */
+    public static function wrong(string $right): string
+    {
+        return $right === '000000' ? '111111' : '000000';
+    }
+
+    /** A new global value of a setting. */
+    public static function setting(string $key, mixed $value): void
+    {
+        app(SettingsService::class)->asSystem()->set($key, $value, SettingScope::global(), 'A test needs this value');
+    }
+
+    /** What a guest types about an account, true for $user unless overridden. @return array<string, string> */
+    public static function form(User $user, array $override = []): array
+    {
+        $person = DB::table('persons')->where('user_id', $user->id)->first();
+
+        return array_replace([
+            'old_phone' => (string) $user->phone_enc,
+            'name' => (string) $person?->display_name,
+            'birth_date' => substr((string) $person?->birth_date, 0, 10),
+            'evidence_kind' => 'nid_photo',
+        ], $override);
+    }
+
+    /** A guest's submit with a photo, on the API (the ticket in the body) or the web (the ticket in the session). */
+    public static function submit(string $side, ?string $ticket, array $fields, ?UploadedFile $evidence = null): TestResponse
+    {
+        $evidence ??= self::photo();
+        if ($side === 'web' && is_string($fields['birth_date'] ?? null)) {
+            // The web types DD/MM/YYYY, as on every form with a birth date.
+            $fields['birth_date'] = (string) preg_replace('/^(\d{4})-(\d{2})-(\d{2})$/', '$3/$2/$1', $fields['birth_date']);
+        }
+
+        return test()->post(self::base($side), array_filter(['ticket' => $ticket], is_string(...)) + $fields + ['evidence' => $evidence],
+            ['Accept' => 'application/json', 'Accept-Language' => 'en']);
+    }
+
+    public static function photo(?string $bytes = null, string $name = 'nid.jpg'): UploadedFile
+    {
+        return UploadedFile::fake()->createWithContent($name, $bytes ?? CmsFixtures::jpeg(320, 200, CmsFixtures::exifWithLocation('GPS 22.1500N 90.1200E')));
+    }
+
+    /** An open support request of $user made by the real guest path; its row. */
+    public static function request(User $user, ?string $new = null, array $form = []): PhoneChangeRequest
+    {
+        $new ??= FlowsFixtures::phone();
+        self::submit('api', self::ticket($new), self::form($user, $form))->assertStatus(202);
+
+        return PhoneChangeRequest::query()->where('user_id', $user->id)->where('method', 'support_check')->orderByDesc('created_at')->orderByDesc('id')->firstOrFail();
+    }
+
+    /** What a caller sees: status, body, and every header but the ones that differ per request by nature. */
+    public static function seen(TestResponse $answer): array
+    {
+        $headers = collect($answer->headers->all())->except(['date', 'set-cookie', 'x-request-id', 'x-ratelimit-remaining'])->all();
+        ksort($headers);
+
+        return [$answer->status(), $answer->getContent(), $headers];
+    }
+}
