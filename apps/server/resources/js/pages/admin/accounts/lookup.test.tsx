@@ -24,6 +24,7 @@ const visit = vi.mocked(router.visit);
 
 const account: LookedUpAccount = {
     userId: 'u1',
+    personId: 'p1',
     name: 'Amina Begum',
     phoneMasked: '*******678',
     kind: 'patient',
@@ -38,12 +39,14 @@ const account: LookedUpAccount = {
             name: "Amina's family",
             members: [
                 {
+                    personId: 'p1',
                     name: 'Amina Begum',
                     role: 'holder',
                     relationship: null,
                     joinedAt: '2026-11-02T09:00:00+06:00',
                 },
                 {
+                    personId: 'p2',
                     name: 'Rafi',
                     role: 'dependant',
                     relationship: 'son',
@@ -52,6 +55,7 @@ const account: LookedUpAccount = {
             ],
         },
     ],
+    removedDependants: [],
     actions: {
         lock: '/admin/accounts/lookups/l1/lock',
         unlock: null,

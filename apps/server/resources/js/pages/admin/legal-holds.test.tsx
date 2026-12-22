@@ -1,4 +1,4 @@
-// Legal holds (plan-WP-08 decision 34): a hold on a person or on one consult, placed with a reason
+// Legal holds (plan-WP-08 decision 34): a hold on a person, placed with a reason
 // of 20 characters or more; a release says what it lets happen and who is told before its button
 // works. A hold and a release go through the step-up. Both languages, Light and Night, axe clean.
 import { router } from '@inertiajs/react';
@@ -127,10 +127,7 @@ describe('legal holds', () => {
         expect(done.queryByRole('button')).toBeNull();
     });
 
-    it.each([
-        ['Person', 'person_id', 'Person ID'],
-        ['Consult', 'consult_id', 'Consult ID'],
-    ])('places a hold on a %s', async (kind, field, label) => {
+    it('places a hold on a person, after saying what it does', async () => {
         const user = userEvent.setup();
         renderKit(<LegalHolds {...props} />);
         const sheet = await openPlace(user);
@@ -141,11 +138,8 @@ describe('legal holds', () => {
             ),
         ).toBeInTheDocument();
 
-        await user.click(within(sheet).getByRole('radio', { name: kind }));
         await user.type(
-            within(sheet).getByRole('textbox', {
-                name: new RegExp(`^${label}`),
-            }),
+            within(sheet).getByRole('textbox', { name: /^Person ID/ }),
             'x-77',
         );
         await user.type(
@@ -161,7 +155,7 @@ describe('legal holds', () => {
         expect(post).toHaveBeenCalledTimes(1);
         expect(post).toHaveBeenCalledWith(
             '/admin/legal-holds',
-            { [field]: 'x-77', reason: 'Court letter 115 asks for this' },
+            { person_id: 'x-77', reason: 'Court letter 115 asks for this' },
             expect.any(Object),
         );
     });
@@ -228,7 +222,7 @@ describe('legal holds', () => {
 
         await user.click(
             screen.getByRole('button', {
-                name: 'Release the hold on Amina Begum',
+                name: /^Release the hold on Amina Begum/,
             }),
         );
         const dialog = screen.getByRole('alertdialog', {
@@ -270,7 +264,7 @@ describe('legal holds', () => {
 
         await user.click(
             screen.getByRole('button', {
-                name: 'Release the hold on Amina Begum',
+                name: /^Release the hold on Amina Begum/,
             }),
         );
         const dialog = screen.getByRole('alertdialog');

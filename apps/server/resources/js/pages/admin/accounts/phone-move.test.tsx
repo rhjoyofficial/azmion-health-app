@@ -258,7 +258,7 @@ describe('number move request', () => {
         ).toBeInTheDocument();
         expect(
             within(dialog).getByText(
-                'The account moves from *******111 to *******222. After that the old number can no longer sign in to this account. This cannot be undone here.',
+                'The account moves from *******111 to *******222. Every device is signed out, and after that the old number can no longer sign in to this account. This cannot be undone here.',
             ),
         ).toBeInTheDocument();
 
