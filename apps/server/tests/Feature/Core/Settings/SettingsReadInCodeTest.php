@@ -25,7 +25,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-08 decision 49: PersonAccess reads accounts.dependant_restore_days (the restore window): 188 to 187.
 // plan-WP-08 step 2 group A: family.max_members, accounts.invite_valid_days, caregiver.may_share_recordings and
 // caregiver.link_end_presets_days are read now: 187 to 183.
-const SETTINGS_NOT_READ_YET_MAX = 180;
+const SETTINGS_NOT_READ_YET_MAX = 179;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -68,7 +68,7 @@ const SETTINGS_NOT_READ_YET = [
     'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
     'retention.deletion_logs.years', 'retention.device_sessions.days_after_revoke',
-    'retention.doctors.years_after_leave', 'retention.exports.days', 'retention.finance.years',
+    'retention.doctors.years_after_leave', 'retention.finance.years',
     'retention.fraud_signals.years', 'retention.health_records.years_after_last_activity',
     'retention.incidents.years', 'retention.message_logs.days', 'retention.notifications.days',
     'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
