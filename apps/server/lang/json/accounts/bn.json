@@ -1,4 +1,7 @@
 {
+    "accounts.admin.toast.consent_text_drafted": "দুই ভাষায় খসড়া তৈরি হয়েছে।",
+    "accounts.admin.toast.consent_text_published": "প্রকাশ হয়েছে। আগের সংস্করণটি তুলে রাখা হয়েছে।",
+    "accounts.admin.toast.consent_text_saved": "খসড়া সেভ হয়েছে।",
     "accounts.family.default_name": "{name}-এর পরিবার",
     "accounts.tabs.access_log": "কে আমার তথ্য দেখেছে",
     "accounts.tabs.caregivers": "পরিচর্যাকারী",

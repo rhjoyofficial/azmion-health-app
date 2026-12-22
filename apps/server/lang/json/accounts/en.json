@@ -1,4 +1,7 @@
 {
+    "accounts.admin.toast.consent_text_drafted": "Drafts created in both languages.",
+    "accounts.admin.toast.consent_text_published": "Published. The version before it is retired.",
+    "accounts.admin.toast.consent_text_saved": "Draft saved.",
     "accounts.family.default_name": "{name}'s family",
     "accounts.tabs.access_log": "Who saw my record",
     "accounts.tabs.caregivers": "Caregivers",

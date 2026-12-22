@@ -58,6 +58,7 @@ final class AccountsServiceProvider extends ServiceProvider
         }
 
         Route::middleware('web')->group(__DIR__.'/routes/web.php');
+        Route::middleware('web')->group(__DIR__.'/routes/admin.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
     }
 }
