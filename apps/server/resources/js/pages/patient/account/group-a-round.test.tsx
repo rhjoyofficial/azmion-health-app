@@ -318,6 +318,42 @@ describe('a refusal of no field', () => {
         ).toHaveValue('Penicillin');
     });
 
+    // The corrected case: `Full` has no props, so its second render is the memoised first one and
+    // never reads the new page props. Here the page element itself is new.
+    it('a full health list, page rendered anew: the words of the server come into view, what was typed stays', async () => {
+        const words =
+            'This list is full. Remove a row before you add a new one.';
+        const run = vi.fn();
+        const page = () => (
+            <AccountPage title="My profile" problem={null}>
+                <AllergyList
+                    rows={[]}
+                    addUrl="/app/people/p1/allergies"
+                    run={run}
+                />
+            </AccountPage>
+        );
+        const user = userEvent.setup();
+        const view = renderKit(page());
+
+        await user.click(screen.getByRole('button', { name: 'Add allergy' }));
+        await user.type(
+            screen.getByRole('textbox', { name: /What causes it/ }),
+            'Penicillin',
+        );
+        expect(scroll).not.toHaveBeenCalled();
+
+        signedIn({ errors: { form: words } });
+        view.rerender(page());
+
+        expect(screen.getByText(words)).toBeVisible();
+        expect(scroll).toHaveBeenCalledTimes(1);
+        expect(scroll.mock.calls[0]![0]).toContain(words);
+        expect(
+            screen.getByRole('textbox', { name: /What causes it/ }),
+        ).toHaveValue('Penicillin');
+    });
+
     it('a page without a refusal never moves', () => {
         renderKit(<Full />);
 
