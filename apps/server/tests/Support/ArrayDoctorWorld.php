@@ -29,9 +29,9 @@ final class ArrayDoctorWorld implements DoctorDirectoryWorld
         return $this->directory;
     }
 
-    public function publicDoctor(string $name, ?CarbonInterface $nextFreeAt): string
+    public function publicDoctor(string $name, ?CarbonInterface $nextFreeAt, ?string $sex = null): string
     {
-        $profile = self::profile($name, $nextFreeAt, ++$this->made);
+        $profile = self::profile($name, $nextFreeAt, ++$this->made, $sex);
         $this->directory->add($profile);
 
         return $profile->card->id;
@@ -50,7 +50,7 @@ final class ArrayDoctorWorld implements DoctorDirectoryWorld
     }
 
     /** A full sample profile: every field of the contract filled, so page tests can show the full state. */
-    public static function profile(string $name, ?CarbonInterface $nextFreeAt, int $number = 1): DoctorProfile
+    public static function profile(string $name, ?CarbonInterface $nextFreeAt, int $number = 1, ?string $sex = null): DoctorProfile
     {
         return new DoctorProfile(
             new DoctorCard(
@@ -63,7 +63,7 @@ final class ArrayDoctorWorld implements DoctorDirectoryWorld
                 qualificationLine: 'MBBS, FCPS (Medicine)',
                 bmdcNumber: 'SAMPLE-A-'.str_pad((string) $number, 5, '0', STR_PAD_LEFT),
                 languages: ['bn', 'en'],
-                sex: $number % 2 === 0 ? 'male' : 'female',
+                sex: $sex ?? ($number % 2 === 0 ? 'male' : 'female'),
                 feeFromTaka: 500 + 100 * ($number % 5),
                 nextFreeAt: $nextFreeAt,
                 isSample: true,
