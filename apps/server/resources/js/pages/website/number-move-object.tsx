@@ -4,7 +4,12 @@
 // the props. The page says first what the button does: the move is stopped, support is told, and
 // the account is NOT locked (the owner still holds it). Same frame as WP-07's freeze link page.
 import { Head, Link, router } from '@inertiajs/react';
-import { CircleCheck, Link2Off, ShieldQuestion } from 'lucide-react';
+import {
+    CircleCheck,
+    Link2Off,
+    ShieldAlert,
+    ShieldQuestion,
+} from 'lucide-react';
 import { useState } from 'react';
 import { Button, buttonVariants } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
@@ -98,6 +103,20 @@ export default function NumberMoveObject({
                             icon={CircleCheck}
                             title={t('accounts.number_move.done_title')}
                             message={t('accounts.number_move.done_body')}
+                            action={home}
+                        />
+                    </>
+                ) : null}
+                {state === 'moved' ? (
+                    <>
+                        <h1 className="sr-only">
+                            {t('accounts.number_move.title')}
+                        </h1>
+                        <StateBlock
+                            kind="empty"
+                            icon={ShieldAlert}
+                            title={t('accounts.number_move.moved_title')}
+                            message={t('accounts.number_move.moved_body')}
                             action={home}
                         />
                     </>

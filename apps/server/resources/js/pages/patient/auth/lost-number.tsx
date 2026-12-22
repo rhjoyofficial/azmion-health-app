@@ -38,6 +38,14 @@ type EvidenceKind = LostNumberPageProps['evidenceKinds'][number];
 
 const stepNumber = { number: 1, code: 2, form: 3, done: 3 } as const;
 const emptyPhone: FieldResult<string> = { value: null, text: '' };
+/** The fields of step 3, as the server names them. */
+const DETAIL_FIELDS = [
+    'old_phone',
+    'name',
+    'birth_date',
+    'evidence_kind',
+    'evidence',
+];
 const PHOTO_TYPES = ['image/jpeg', 'image/png'];
 
 /** The masked number, always left to right. */
@@ -355,15 +363,27 @@ export default function LostNumber(props: LostNumberPageProps) {
                     <ErrorSummary
                         errors={shown}
                         focusKey={submits}
-                        // After a refusal the server starts over at step 1: the words stay, but a
-                        // field of step 3 is not there to go to.
                         fieldIds={
                             step === 'form'
                                 ? {}
-                                : { evidence_kind: null, evidence: null }
+                                : Object.fromEntries(
+                                      DETAIL_FIELDS.map((field) => [
+                                          field,
+                                          null,
+                                      ]),
+                                  )
                         }
                     />
                 )}
+                {/* A refusal of step 3 spends the checked number, so the server starts over at step 1:
+                    the page says why it is back (the fields it names are not here to link to). */}
+                {step === 'number' &&
+                DETAIL_FIELDS.some((field) => errors[field]) ? (
+                    <Alert
+                        tone="info"
+                        title={t('accounts.lost_number.start_again')}
+                    />
+                ) : null}
                 {/* Always in the page, so a screen reader hears it change (as WP-07's code pages). */}
                 <p
                     role="status"
@@ -457,7 +477,8 @@ export default function LostNumber(props: LostNumberPageProps) {
                             announce
                             title={t('accounts.lost_number.done')}
                         >
-                            {t('accounts.lost_number.done_next')}
+                            <p>{t('accounts.lost_number.done_wait')}</p>
+                            <p>{t('accounts.lost_number.done_next')}</p>
                         </Alert>
                         <Link
                             href={actions.signIn}
