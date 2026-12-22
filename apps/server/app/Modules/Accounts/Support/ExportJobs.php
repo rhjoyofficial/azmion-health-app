@@ -88,6 +88,47 @@ final class ExportJobs
     }
 
     /**
+     * Takes one download: ready, not past its hour, below $max. One conditional UPDATE, so two downloads racing for the
+     * last one never both pass. @return int|null the new count, or null when there was none left to take
+     */
+    public function takeDownload(string $id, int $max): ?int
+    {
+        $now = $this->clock->now()->format(self::TIME);
+        $row = DB::selectOne("UPDATE export_jobs SET download_count = download_count + 1, updated_at = ?
+            WHERE id = ? AND kind = ? AND status = 'ready' AND download_count < ? AND expires_at > ? RETURNING download_count", [$now, $id, self::KIND, $max, $now], false);
+
+        return $row === null ? null : (int) $row->download_count;
+    }
+
+    /** Every ready export past its hour becomes expired. @return int how many */
+    public function expireReady(CarbonImmutable $now): int
+    {
+        return DB::table('export_jobs')->where('kind', self::KIND)->where('status', 'ready')->where('expires_at', '<=', $now->format(self::TIME))
+            ->update(['status' => 'expired', 'updated_at' => $now->format(self::TIME)]);
+    }
+
+    /**
+     * Exports made at or before $before whose file is still there, by id from $after on.
+     *
+     * @return list<object{id: string, person_id: ?string, file_id: ?string}>
+     */
+    public function withFileOlderThan(CarbonImmutable $before, int $limit, ?string $after): array
+    {
+        /** @var list<object{id: string, person_id: ?string, file_id: ?string}> $rows */
+        $rows = DB::table('export_jobs as j')->join('files as f', 'f.id', '=', 'j.file_id')->where('j.kind', self::KIND)->whereNull('f.deleted_at')
+            ->where('j.created_at', '<=', $before->format(self::TIME))->when($after !== null, fn ($query) => $query->where('j.id', '>', $after))
+            ->orderBy('j.id')->limit($limit)->get(['j.id', 'j.person_id', 'j.file_id'])->all();
+
+        return $rows;
+    }
+
+    /** The file is about to be deleted by the retention rule: whatever the export said, it is expired now. */
+    public function closeForRetention(string $id): void
+    {
+        $this->move($id, ['ready', 'expired'], ['status' => 'expired']);
+    }
+
+    /**
      * @param  list<string>  $from
      * @param  array<string, mixed>  $to
      */

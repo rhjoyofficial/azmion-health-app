@@ -18,6 +18,8 @@
     "accounts_errors.evidence_refused_reason.image_too_small": "ছবিটি পড়ার জন্য অনেক ছোট। আরও কাছ থেকে আবার তুলে আবার পাঠান।",
     "accounts_errors.evidence_refused_reason.image_unreadable": "ছবিটি পড়া যাচ্ছে না। আবার ছবি হিসেবে সংরক্ষণ করে আবার পাঠান।",
     "accounts_errors.evidence_refused_reason.type": "জেপিইজি বা পিএনজি ছবি পাঠান। পিডিএফ চলবে না।",
+    "accounts_errors.export_gone": "এই কপি আর নামানো যাবে না। আবার তথ্যের কপি চাইতে পারেন।",
+    "accounts_errors.export_not_ready": "আপনার তথ্যের কপি এখনো তৈরি হচ্ছে। একটু পরে আবার দেখুন।",
     "accounts_errors.family_full": "এই পরিবারে আর জায়গা নেই। নতুন কাউকে যোগ করার আগে কাউকে সরান।",
     "accounts_errors.field_not_allowed": "এই মানুষটির জন্য এর একটি তথ্য আপনি বদলাতে পারেন না। কিছুই সংরক্ষণ হয়নি।",
     "accounts_errors.holder_must_transfer": "আপনি এই পরিবারের দায়িত্বে আছেন। আগে অন্য একজন প্রাপ্তবয়স্ক সদস্যকে দায়িত্ব দিন, তারপর পরিবার ছাড়ুন।",

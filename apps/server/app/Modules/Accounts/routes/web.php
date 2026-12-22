@@ -134,4 +134,5 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::get('account/data-rights', [DataRightsController::class, 'index'])->middleware(['throttle:api', BindDataSubject::class])->name('account.data-rights');
         Route::post('people/{person}/data-requests', [DataRightsController::class, 'store'])->middleware(['throttle:exports', BindDataSubject::class])->name('people.data-requests.store');
         Route::post('data-requests/{req}/cancel', [DataRightsController::class, 'cancel'])->middleware('throttle:api')->name('data-requests.cancel');
+        Route::get('data-requests/{req}/download', [DataRightsController::class, 'download'])->middleware('throttle:exports')->name('data-requests.download');
     });

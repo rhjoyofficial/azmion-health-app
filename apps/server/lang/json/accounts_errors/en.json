@@ -18,6 +18,8 @@
     "accounts_errors.evidence_refused_reason.image_too_small": "This photo is too small to read. Take it again closer and send it again.",
     "accounts_errors.evidence_refused_reason.image_unreadable": "This photo cannot be read. Save it again as a photo and send it again.",
     "accounts_errors.evidence_refused_reason.type": "Send a JPEG or PNG photo. A PDF cannot be used.",
+    "accounts_errors.export_gone": "This copy can no longer be downloaded. You can ask for a new one.",
+    "accounts_errors.export_not_ready": "Your copy is still being made. Look again in a little while.",
     "accounts_errors.family_full": "This family is full. Remove someone before you add a new member.",
     "accounts_errors.field_not_allowed": "You cannot change one of these fields for this person. Nothing was saved.",
     "accounts_errors.holder_must_transfer": "You hold this family. Hand it to another adult first, then leave.",
