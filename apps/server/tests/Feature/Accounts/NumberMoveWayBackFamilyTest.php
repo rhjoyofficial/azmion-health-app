@@ -228,3 +228,36 @@ it('is not stopped by a second family the account has taken since: that one clos
         ->and($blocker->refresh()->deleted_at)->not->toBeNull()
         ->and(array_column(familyPage($request, $this->admin)[0], 'what'))->toEqualCanonicalizing(['family_left', 'dependant_removed']);
 });
+
+it('hands a second family to an adult who stays in it, and refuses with 409 while each of them holds one of their own', function (bool $free): void {
+    [$added, $row] = familyLetIn($this->group, $this->user, 'New Adult', $this->since);
+    PeopleFixtures::web($this->user, stepUp: true);
+    app(TransferHolder::class)->handle($this->user, $this->group->id, $row->id);
+    $second = PeopleFixtures::group($this->person);
+    [$karima, $karimaPerson] = PeopleFixtures::patient('Karima Khatun');
+    // Nobody the account let in: she came on somebody else's word.
+    PeopleFixtures::adult($second, $karimaPerson);
+    $child = PeopleFixtures::dependant($second, 'Mitu');
+    if (! $free) {
+        PeopleFixtures::group($karimaPerson);
+    }
+
+    $request = familyWayBack($this->user, $this->old, $this->checker);
+    expect(familyApprove($request, $this->admin))->toBe($free ? null : 'phone_move_family_without_holder');
+
+    // All of it or none of it.
+    expect($request->refresh()->status)->toBe($free ? 'completed' : 'verified')
+        ->and($this->user->refresh()->status)->toBe($free ? 'active' : 'locked')
+        ->and($this->group->refresh()->holder_user_id)->toBe($free ? $this->user->id : $added->id)
+        ->and($second->refresh()->holder_user_id)->toBe($free ? $karima->id : $this->user->id)
+        ->and($child->refresh()->deleted_at)->toBeNull()
+        ->and(familyBasis($karima, $child))->not->toBeNull();
+    if ($free) {
+        expect(array_map(fn (array $change): array => [$change['what'], $change['name']], familyPage($request, $this->admin)[0]))->toBe([['holder_given', 'Karima Khatun']]);
+    } else {
+        AccessFixtures::signIn($this->admin);
+        $this->postJson('/admin/phone-moves/'.$request->id.'/approve', MoveFixtures::approval($request))->assertStatus(409)
+            ->assertJsonPath('title', __('accounts_errors.phone_move_family_without_holder'));
+        expect(__('accounts_errors.phone_move_family_without_holder'))->not->toBe('accounts_errors.phone_move_family_without_holder');
+    }
+})->with(['one is free' => [true], 'none is free' => [false]]);
