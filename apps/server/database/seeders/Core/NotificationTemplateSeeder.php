@@ -71,6 +71,9 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.caregiver_link_active' => ['পরিচর্যাকারী যুক্ত হয়েছেন', '{{caregiver}} এখন {{name}}-এর পরিচর্যাকারী। ভুল মানুষ হলে পরিচর্যাকারীর পাতা থেকে এখনই সরিয়ে দিন।', 'Caregiver linked', '{{caregiver}} is now a caregiver for {{name}}. If this is the wrong person, remove them now from the caregivers page.'],
         'accounts.caregiver_link_changed' => ['দেখাশোনার অনুমতি বদলেছে', '{{name}}-এর জন্য আপনি কী কী করতে পারবেন তা বদলানো হয়েছে।', 'Caregiver access changed', 'What you may do for {{name}} was changed.'],
         'accounts.caregiver_link_ended' => ['দেখাশোনা শেষ হয়েছে', '{{name}}-এর জন্য {{caregiver}}-এর দেখাশোনার অনুমতি শেষ হয়েছে।', 'Caregiver link ended', '{{caregiver}} is no longer a caregiver for {{name}}.'],
+        // plan-WP-08 group D2 (support, decisions 36 and 37). To every active admin when one staff user passes the daily
+        // look-up count: the staff name and the count, never a patient.
+        'accounts.patient_lookup_high' => ['অনেক বেশি রোগী খোঁজা হয়েছে', '{{staff}} আজ {{count}} বার রোগীর অ্যাকাউন্ট খুঁজেছেন, যা দৈনিক সতর্কতার সংখ্যার বেশি। রেকর্ড ইতিহাসে দেখুন।', 'Many patient look-ups', '{{staff}} made {{count}} patient look-ups today, more than the daily alert count. Check the record history.'],
     ];
 
     /**

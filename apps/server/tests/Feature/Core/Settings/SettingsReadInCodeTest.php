@@ -25,7 +25,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-08 decision 49: PersonAccess reads accounts.dependant_restore_days (the restore window): 188 to 187.
 // plan-WP-08 step 2 group A: family.max_members, accounts.invite_valid_days, caregiver.may_share_recordings and
 // caregiver.link_end_presets_days are read now: 187 to 183.
-const SETTINGS_NOT_READ_YET_MAX = 183;
+// plan-WP-08 step 2 group D2: accounts.patient_lookup_daily_alert is read now (Support\StaffLookups): 183 to 182.
+const SETTINGS_NOT_READ_YET_MAX = 182;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -86,7 +87,7 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
     'data_rights.export_link_hours',
-    'data_rights.export_max_downloads', 'accounts.patient_lookup_daily_alert',
+    'data_rights.export_max_downloads',
 ];
 
 /**
