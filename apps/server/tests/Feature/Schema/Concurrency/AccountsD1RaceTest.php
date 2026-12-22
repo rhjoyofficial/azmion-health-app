@@ -15,8 +15,14 @@ use App\Modules\Accounts\Actions\DataRights\MakeDataRequest;
 use App\Modules\Accounts\Actions\DataRights\PlaceLegalHold;
 use App\Modules\Accounts\Actions\DataRights\ReleaseLegalHold;
 use App\Modules\Accounts\Actions\DataRights\TransitionDataRequest;
+use App\Modules\Accounts\Actions\Family\LeaveFamily;
+use App\Modules\Accounts\Actions\Family\RemoveDependant;
+use App\Modules\Accounts\Actions\Family\RemoveFamilyAdult;
+use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Models\FamilyGroup;
+use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
@@ -25,6 +31,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
@@ -113,7 +120,8 @@ function rightsRaceChild(mixed $socket, Closure $work): never
         DB::setDefaultConnection(RIGHTS_RACE_CHILD);
         DB::connection(RIGHTS_RACE_CHILD)->statement("SET lock_timeout = '10s'");
         // Loading the classes takes longer than the first child waits: before the turn, not inside it.
-        array_map(app(...), [MakeDataRequest::class, CancelDataRequest::class, TransitionDataRequest::class, DownloadExport::class, PlaceLegalHold::class, ReleaseLegalHold::class]);
+        array_map(app(...), [MakeDataRequest::class, CancelDataRequest::class, TransitionDataRequest::class, DownloadExport::class, PlaceLegalHold::class, ReleaseLegalHold::class,
+            LeaveFamily::class, RemoveFamilyAdult::class, RemoveDependant::class]);
         app()->forgetScopedInstances();
         app()->instance(StepUpGate::class, new class implements StepUpGate
         {
@@ -380,4 +388,116 @@ it('two releases of one hold: one stands and is told once, the other hears it is
     expect($results)->toBe(['ok', 'hold_released'])
         ->and((int) rightsRaceValue($this->a, "SELECT count(*) FROM notifications WHERE user_id = ? AND template_key = 'accounts.legal_hold_released'", [$admin->id]))->toBe(1)
         ->and((int) rightsRaceValue($this->a, "SELECT count(*) FROM audit_logs WHERE subject_id = ? AND action = 'legal_hold.released'", [$hold->id]))->toBe(1);
+})->with(RIGHTS_RACE_LEVELS);
+
+/**
+ * A committed family: Salma holds it, Karim is its other managing adult, and one child.
+ *
+ * @return array{salma: User, karim: User, group: FamilyGroup, member: FamilyMember, child: Person}
+ */
+function rightsRaceFamily(): array
+{
+    [$salma, $holder] = rightsRacePatient();
+    [$karim, $own] = rightsRacePatient();
+
+    return rightsRaceCommitted(function () use ($salma, $holder, $karim, $own): array {
+        $group = FamilyGroup::factory()->create(['max_members_snapshot' => 6]);
+        FamilyMember::factory()->holder()->create(['family_group_id' => $group->id, 'person_id' => $holder->id]);
+        $member = FamilyMember::factory()->adult()->create(['family_group_id' => $group->id, 'person_id' => $own->id]);
+        $child = Person::factory()->dependant()->create(['display_name' => 'Tuni']);
+        FamilyMember::factory()->dependant()->create(['family_group_id' => $group->id, 'person_id' => $child->id]);
+        foreach ([$salma, $karim] as $user) {
+            app(SyncPatientSideRoles::class)->handle($user);
+        }
+
+        return ['salma' => $salma, 'karim' => $karim, 'group' => $group->refresh(), 'member' => $member, 'child' => $child];
+    });
+}
+
+/*
+ * plan-WP-08, decisions after RW8D1: what ends the right to ask against the step of staff that relies on it. Both take the
+ * family group first, so whichever commits first stands and the other sees it.
+ */
+it('an asker who loses the right against operations closing their request: the first one stands, the other sees it', function (string $how, string $goesFirst, string $isolation): void {
+    ['salma' => $salma, 'karim' => $karim, 'group' => $group, 'member' => $member, 'child' => $child] = rightsRaceFamily();
+    $ops = rightsRaceStaff(['OPS'], 'Ops One');
+    $request = rightsRaceRequest($karim, $child, 'correction', 'in_progress');
+    $moves = [
+        'the right ends' => fn () => match ($how) {
+            'leaves' => app(LeaveFamily::class)->handle($karim, $group->id),
+            'is taken out' => app(RemoveFamilyAdult::class)->handle($salma, $group->id, $member->id),
+            'child removed' => (function () use ($salma, $group, $child): void {
+                auth()->setUser($salma);
+                app(RemoveDependant::class)->handle($salma, $group->id, $child->id);
+            })(),
+        },
+        'staff close' => fn () => app(TransitionDataRequest::class)->handle($ops, $request->id, 'done', outcome: 'We corrected it'),
+    ];
+
+    $results = rightsRaceInTurn($isolation, $moves[$goesFirst], $moves[$goesFirst === 'staff close' ? 'the right ends' : 'staff close']);
+
+    $told = (int) rightsRaceValue($this->a, "SELECT count(*) FROM notifications WHERE user_id = ? AND template_key = 'accounts.data_request_closed'", [$karim->id]);
+    expect($results)->toBe($goesFirst === 'staff close' ? ['ok', 'ok'] : ['ok', 'data_request_closed'])
+        ->and(rightsRaceValue($this->a, 'SELECT status FROM data_rights_requests WHERE id = ?', [$request->id]))->toBe($goesFirst === 'staff close' ? 'done' : 'cancelled')
+        ->and((int) rightsRaceValue($this->a, "SELECT count(*) FROM audit_logs WHERE subject_id = ? AND action LIKE 'data_request.%'", [$request->id]))->toBe(1)
+        ->and($told)->toBe($goesFirst === 'staff close' ? 0 : 1);
+})->with(['leaves', 'is taken out', 'child removed'])->with(['the right ends', 'staff close'])->with(RIGHTS_RACE_LEVELS);
+
+it('an adult who leaves against the other manager asking for the same deletion: the new ask is never the dead one', function (string $goesFirst, string $isolation): void {
+    ['salma' => $salma, 'karim' => $karim, 'group' => $group, 'child' => $child] = rightsRaceFamily();
+    $old = rightsRaceRequest($karim, $child, 'deletion');
+    $moves = [
+        'leave' => fn () => app(LeaveFamily::class)->handle($karim, $group->id),
+        'ask' => fn (): string => app(MakeDataRequest::class)->handle($salma, $child->id, 'deletion')[0]->id,
+    ];
+
+    $results = rightsRaceInTurn($isolation, $moves[$goesFirst], $moves[$goesFirst === 'leave' ? 'ask' : 'leave']);
+
+    $open = rightsRaceValue($this->a, "SELECT id FROM data_rights_requests WHERE person_id = ? AND status = 'received'", [$child->id]);
+    if ($goesFirst === 'leave') {
+        // Salma gets a request in Salma's own name.
+        expect($results)->toBe(['ok', $open])->and($open)->not->toBe($old->id);
+    } else {
+        // Salma was shown Karim's while it lived; it closes with the right it stood on, and Salma is told to ask again.
+        $told = (int) rightsRaceValue($this->a, "SELECT count(*) FROM notifications WHERE user_id = ? AND template_key = 'accounts.data_request_unfinished'", [$salma->id]);
+        expect($results)->toBe([$old->id, 'ok'])->and($open)->toBeFalse()->and($told)->toBe(1);
+    }
+    expect(rightsRaceValue($this->a, 'SELECT status FROM data_rights_requests WHERE id = ?', [$old->id]))->toBe('cancelled');
+})->with(['leave', 'ask'])->with(RIGHTS_RACE_LEVELS);
+
+/* The second question, under the lock: whoever lost the right while they waited is told nothing is there, not that it is closed. */
+it('an adult who leaves against their own cancel or ask: after the leaving there is nothing for them', function (string $what, string $isolation): void {
+    ['karim' => $karim, 'group' => $group, 'child' => $child] = rightsRaceFamily();
+    $request = rightsRaceRequest($karim, $child, 'deletion');
+    $second = match ($what) {
+        'cancel' => fn () => app(CancelDataRequest::class)->handle($karim, $request->id),
+        'ask' => fn () => app(MakeDataRequest::class)->handle($karim, $child->id, 'correction', 'The name is wrong'),
+    };
+
+    $results = rightsRaceInTurn($isolation, fn () => app(LeaveFamily::class)->handle($karim, $group->id), $second);
+
+    expect($results)->toBe(['ok', 'not_found'])
+        ->and((int) rightsRaceValue($this->a, 'SELECT count(*) FROM data_rights_requests WHERE person_id = ?', [$child->id]))->toBe(1)
+        ->and(rightsRaceValue($this->a, 'SELECT status FROM data_rights_requests WHERE id = ?', [$request->id]))->toBe('cancelled');
+})->with(['cancel', 'ask'])->with(RIGHTS_RACE_LEVELS);
+
+it('a medical lead who works on a request while operations take it over: the step finds it is no longer theirs', function (string $isolation): void {
+    [$user, $person] = rightsRacePatient();
+    $ops = rightsRaceStaff(['OPS'], 'Ops One');
+    $lead = rightsRaceStaff(['ML'], 'Lead One');
+    $request = rightsRaceRequest($user, $person, 'correction');
+    rightsRaceCommitted(fn () => DB::table('data_rights_requests')->where('id', $request->id)->update(['assigned_to' => $lead->id]));
+
+    $results = rightsRaceInTurn($isolation, fn () => app(TransitionDataRequest::class)->assignToMe($ops, $request->id), function () use ($lead, $request): string {
+        try {
+            app(TransitionDataRequest::class)->handle($lead, $request->id, 'in_progress');
+        } catch (AuthorizationException) {
+            return 'not_theirs';
+        }
+
+        return 'ok';
+    });
+
+    expect($results)->toBe(['ok', 'not_theirs'])
+        ->and(rightsRaceValue($this->a, 'SELECT status FROM data_rights_requests WHERE id = ?', [$request->id]))->toBe('received');
 })->with(RIGHTS_RACE_LEVELS);
