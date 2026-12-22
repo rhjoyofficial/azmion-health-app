@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts;
 
 use App\Core\Auth\Contracts\ActingForResolver;
+use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Settings\SettingsService;
@@ -13,6 +14,7 @@ use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
+use App\Modules\Accounts\Support\PatientDisplayNames;
 use App\Modules\Accounts\Support\PersonAccess;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Router;
@@ -38,6 +40,10 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->scoped(ShareResolver::class, fn (Application $app): PersonAccess => $app->make(PersonAccess::class));
         // plan-WP-08 decision 47: an export link never outlives its file.
         $this->app->tag([ExportLinkWithinRetention::class], SettingsService::CROSS_CHECKS);
+
+        // Group B (access), plan-WP-08 decision 45: the names of patient accounts, for Core's display-name contracts.
+        $this->app->singleton(PatientDisplayNames::class);
+        $this->app->tag([PatientDisplayNames::class], DisplayNamesForKind::TAG);
     }
 
     public function boot(): void
