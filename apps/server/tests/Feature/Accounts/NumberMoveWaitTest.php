@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Notify\Models\Notification;
 use App\Core\Time\DateFormat;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
@@ -103,7 +104,7 @@ it('is a setting of 0 to 72 hours, 24 by default, changed only with a fresh step
         ->and(json_decode((string) $row->default_value))->toBe(24)
         ->and(json_decode((string) $row->min_value))->toBe(0)
         ->and(json_decode((string) $row->max_value))->toBe(72)
-        ->and($row->takes_effect)->toBe('now')
+        ->and($row->takes_effect)->toBe('new_records')
         ->and($row->needs_step_up)->toBeTrue()
         ->and($row->step_up_class)->toBe('role');
 });
@@ -151,15 +152,37 @@ it('shows on the page from when it can be approved, and gives the button only th
     expect($closed['move']['approvableAt'])->toBeNull()->and($closed['actions']['approve'])->toBeNull();
 });
 
-it('follows the setting as it is at the approval, also for a request that waits already', function (): void {
+it('keeps the wait a request was opened with, whatever the setting says later (RW8D2, L-6)', function (): void {
     $request = waitMove();
-    $this->clock->advance('24 hours');
+    // One admin with the setting and two approvers would else need a minute.
+    MoveFixtures::setting('accounts.phone_move_wait_hours', 0);
+    $this->clock->advance('23 hours 59 minutes');
+    expect($request->wait_hours)->toBe(24)
+        ->and(waitApprove($request))->toBe('phone_move_too_early');
+
+    MoveFixtures::setting('accounts.phone_move_wait_hours', 72);
+    $this->clock->advance('1 minute');
+    expect(waitApprove($request))->toBeNull()->and($request->refresh()->status)->toBe('completed')
+        ->and(waitMove(checked: false)->wait_hours)->toBe(72);
+});
+
+it('tells every active admin when the wait goes under a day, and only then', function (): void {
+    $admins = [AccessFixtures::staff(['ADM'], 'Admin One'), AccessFixtures::staff(['ADM'], 'Admin Two')];
+    $locked = AccessFixtures::staff(['ADM'], 'Admin Locked');
+    $locked->forceFill(['status' => 'locked'])->save();
+    $told = fn (): array => array_map(fn (User $user): int => AccessFixtures::notices($user, 'accounts.phone_move_wait_short'), [...$admins, $locked, $this->checker]);
+
     MoveFixtures::setting('accounts.phone_move_wait_hours', 48);
-    expect(waitApprove($request))->toBe('phone_move_too_early');
+    MoveFixtures::setting('accounts.phone_move_wait_hours', 24);
+    MoveFixtures::setting('accounts.phone_move_evidence_days', 40);
+    expect($told())->toBe([0, 0, 0, 0]);
 
-    MoveFixtures::setting('accounts.phone_move_wait_hours', 12);
+    MoveFixtures::setting('accounts.phone_move_wait_hours', 23);
 
-    expect(waitApprove($request))->toBeNull()->and($request->refresh()->status)->toBe('completed');
+    $notice = Notification::query()->where('template_key', 'accounts.phone_move_wait_short')->where('user_id', $admins[0]->id)->sole();
+    expect($told())->toBe([1, 1, 0, 0])
+        ->and($notice->title.$notice->body_enc)->toContain('23')
+        ->and($notice->title.$notice->body_enc)->not->toContain('{');
 });
 
 it('has no wait when the setting is 0', function (): void {

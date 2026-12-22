@@ -1103,7 +1103,7 @@ describe('WP-08 phone move support (decision 37)', function (): void {
         $checker = User::factory()->create()->id;
         $approver = User::factory()->create()->id;
         $move = fn (string $status, ?string $checkedBy = null): PhoneChangeRequest => PhoneChangeRequest::factory()->create([
-            'method' => 'support_check', 'status' => $status, 'name_matched' => true, 'birth_date_matched' => true, 'checked_by' => $checkedBy,
+            'method' => 'support_check', 'status' => $status, 'name_matched' => true, 'birth_date_matched' => true, 'wait_hours' => 24, 'checked_by' => $checkedBy,
         ] + MoveFixtures::facts());
 
         $noChecker = $move('verified');
@@ -1146,9 +1146,20 @@ describe('WP-08 phone move support (decision 37)', function (): void {
         }
     });
 
+    it('keeps the wait on the row of every support move, 0 to 72 hours (RW8D2, L-6)', function (): void {
+        $move = PhoneChangeRequest::factory()->support()->create();
+        foreach (['NULL', '-1', '73'] as $hours) {
+            schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET wait_hours = {$hours} WHERE id = ?", [$move->id]), 'phone_change_requests_wait_hours_check');
+        }
+        schemaAccepts(fn () => DB::update('UPDATE phone_change_requests SET wait_hours = 0 WHERE id = ?', [$move->id]));
+        schemaAccepts(fn () => DB::update('UPDATE phone_change_requests SET wait_hours = 72 WHERE id = ?', [$move->id]));
+        // A move with both codes waits for nobody.
+        expect(PhoneChangeRequest::factory()->create()->refresh()->wait_hours)->toBeNull();
+    });
+
     it('keeps one open support move per user and per new number, pending and verified alike', function (string $status): void {
-        $first = PhoneChangeRequest::factory()->create(['method' => 'support_check', 'status' => $status, 'name_matched' => true, 'birth_date_matched' => false] + MoveFixtures::facts());
-        $row = ['method' => 'support_check', 'name_matched' => false, 'birth_date_matched' => false];
+        $first = PhoneChangeRequest::factory()->create(['method' => 'support_check', 'status' => $status, 'name_matched' => true, 'birth_date_matched' => false, 'wait_hours' => 24] + MoveFixtures::facts());
+        $row = ['method' => 'support_check', 'name_matched' => false, 'birth_date_matched' => false, 'wait_hours' => 24];
 
         schemaRefuses(fn () => PhoneChangeRequest::factory()->create($row + ['user_id' => $first->user_id]), 'phone_change_requests_support_user_unique');
         schemaRefuses(fn () => PhoneChangeRequest::factory()->create($row + ['new_phone_hash' => $first->new_phone_hash]), 'phone_change_requests_support_new_phone_unique');
