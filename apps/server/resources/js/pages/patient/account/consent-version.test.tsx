@@ -41,6 +41,7 @@ function text(
     return {
         key,
         version,
+        locale: 'en',
         required: true,
         title: 'The text',
         body: [`This is version ${version}.`],
@@ -65,6 +66,7 @@ describe('a tick belongs to the version it was put on', () => {
                 {
                     key: 'signup_required',
                     version,
+                    locale: 'en',
                     required: true,
                     title: 'The text',
                     body: [`This is version ${version}.`],
@@ -150,6 +152,7 @@ describe('a tick belongs to the version it was put on', () => {
                 {
                     key: 'signup_required',
                     version,
+                    locale: 'en',
                     required: true,
                     title: 'The text',
                     body: [`This is version ${version}.`],
@@ -277,6 +280,7 @@ describe('a tick belongs to the version it was put on', () => {
                 {
                     key: 'signup_required',
                     version,
+                    locale: 'en',
                     required: true,
                     title: 'The text',
                     body: [`This is version ${version}.`],

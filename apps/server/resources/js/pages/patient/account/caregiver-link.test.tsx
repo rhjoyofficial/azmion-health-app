@@ -35,6 +35,7 @@ const invite: CaregiverLinkPageProps = {
     document: {
         key: 'caregiver_link',
         version: 3,
+        locale: 'en',
         required: true,
         title: 'Sharing with a caregiver',
         body: [

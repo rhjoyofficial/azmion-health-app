@@ -13,6 +13,7 @@ import { looks, useLooks, wear } from '@/kit/test/accounts';
 const family: AccountConsentText = {
     key: 'family_membership',
     version: 2,
+    locale: 'en',
     required: true,
     title: 'Joining a family',
     body: ['The other adults see your name.', 'You choose what else to share.'],
@@ -22,6 +23,7 @@ const family: AccountConsentText = {
 const optional: AccountConsentText = {
     key: 'signup_optional',
     version: 5,
+    locale: 'en',
     required: false,
     title: 'Offers',
     body: ['We may send offers.'],

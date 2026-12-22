@@ -30,6 +30,7 @@ const props: AddDependantPageProps = {
         {
             key: 'signup_required',
             version: 4,
+            locale: 'en',
             required: true,
             title: 'Terms, privacy and recording',
             body: ['We keep the records safe.'],
@@ -38,6 +39,7 @@ const props: AddDependantPageProps = {
         {
             key: 'signup_optional',
             version: 2,
+            locale: 'en',
             required: false,
             title: 'Offers and making the service better',
             body: ['We may send offers.'],
@@ -47,6 +49,7 @@ const props: AddDependantPageProps = {
     declaration: {
         key: 'dependant_permission',
         version: 3,
+        locale: 'en',
         required: true,
         title: 'Permission to manage care',
         body: ['The adult agrees that you manage their care.'],

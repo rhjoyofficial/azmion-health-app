@@ -99,6 +99,7 @@ const documents: ConsentDocument[] = [
     {
         key: 'signup_required',
         version: 4,
+        locale: 'en',
         required: true,
         title: 'শর্ত, গোপনীয়তা, রেকর্ডিং ও এআই নোট',
         body,
@@ -107,6 +108,7 @@ const documents: ConsentDocument[] = [
     {
         key: 'signup_optional',
         version: 2,
+        locale: 'en',
         required: false,
         title: 'সেবা উন্নয়ন ও অফার',
         body,
@@ -116,6 +118,7 @@ const documents: ConsentDocument[] = [
 const text = (key: AccountConsentText['key']): AccountConsentText => ({
     key,
     version: 3,
+    locale: 'en',
     required: true,
     title: 'প্রাপ্তবয়স্কের সেবা দেখাশোনার অনুমতি',
     body,

@@ -22,6 +22,7 @@ const props: RenewConsentPageProps = {
         {
             key: 'signup_required',
             version: 4,
+            locale: 'en',
             required: true,
             title: 'Terms, privacy and recording',
             body: ['We keep your records safe.'],
@@ -198,6 +199,7 @@ describe('renew consent with the WP-08 parts', () => {
             {
                 ticks: { signup_required: true },
                 versions: { signup_required: 4 },
+                shownLocale: 'en',
             },
             expect.any(Object),
         );

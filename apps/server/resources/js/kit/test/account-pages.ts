@@ -193,6 +193,7 @@ export const memberProps: FamilyMemberPageProps = {
     declaration: {
         key: 'dependant_permission',
         version: 3,
+        locale: 'en',
         required: true,
         title: 'Permission to manage care',
         body: ['The adult agrees that you manage their care.'],

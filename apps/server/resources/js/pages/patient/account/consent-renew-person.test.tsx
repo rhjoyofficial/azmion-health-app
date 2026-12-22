@@ -21,6 +21,7 @@ const props: ConsentRenewPersonPageProps = {
         {
             key: 'signup_required',
             version: 4,
+            locale: 'en',
             required: true,
             title: 'Terms, privacy and recording',
             body: ['We keep the records safe.', 'Calls are recorded.'],
@@ -30,6 +31,7 @@ const props: ConsentRenewPersonPageProps = {
         {
             key: 'signup_optional',
             version: 2,
+            locale: 'en',
             required: false,
             title: 'Offers and updates',
             body: ['We may send offers.'],
@@ -160,6 +162,7 @@ describe('consent for a dependant', () => {
         expect(post.mock.calls[0]?.[1]).toEqual({
             ticks: { signup_required: true, signup_optional: false },
             versions: { signup_required: 4, signup_optional: 2 },
+            shownLocale: 'en',
         });
 
         // Saving: busy, and a second press sends nothing.
@@ -192,6 +195,7 @@ describe('consent for a dependant', () => {
         expect(post.mock.calls[0]?.[1]).toEqual({
             ticks: { signup_optional: false },
             versions: { signup_optional: 2 },
+            shownLocale: 'en',
         });
     });
 

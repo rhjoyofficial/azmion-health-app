@@ -30,6 +30,7 @@ type Callbacks = {
 const familyText: AccountConsentText = {
     key: 'family_membership',
     version: 2,
+    locale: 'en',
     required: true,
     title: 'Joining a family',
     body: ['The other adults see your name.'],
@@ -39,6 +40,7 @@ const familyText: AccountConsentText = {
 const requiredText: AccountConsentText = {
     key: 'signup_required',
     version: 4,
+    locale: 'en',
     required: true,
     title: 'Terms and privacy',
     body: ['We keep your records safe.'],
@@ -48,6 +50,7 @@ const requiredText: AccountConsentText = {
 const optionalText: AccountConsentText = {
     key: 'signup_optional',
     version: 3,
+    locale: 'en',
     required: false,
     title: 'Offers',
     body: ['We may send offers.'],

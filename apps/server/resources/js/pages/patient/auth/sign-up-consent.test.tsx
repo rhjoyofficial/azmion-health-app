@@ -18,6 +18,7 @@ const props: SignUpConsentPageProps = {
         {
             key: 'signup_required',
             version: 3,
+            locale: 'en',
             required: true,
             title: 'Terms, privacy and recording',
             body: ['We keep your records safe.', 'Consults may be recorded.'],
@@ -26,6 +27,7 @@ const props: SignUpConsentPageProps = {
         {
             key: 'signup_optional',
             version: 1,
+            locale: 'en',
             required: false,
             title: 'Improvement and offers',
             body: ['We may send you offers.'],

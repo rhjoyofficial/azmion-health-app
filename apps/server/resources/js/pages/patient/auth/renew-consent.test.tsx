@@ -17,6 +17,7 @@ const props: RenewConsentPageProps = {
         {
             key: 'signup_required',
             version: 4,
+            locale: 'en',
             required: true,
             title: 'Terms, privacy and recording',
             body: ['We keep your records safe.'],
@@ -62,6 +63,7 @@ describe('renew consent', () => {
             {
                 ticks: { signup_required: true },
                 versions: { signup_required: 4 },
+                shownLocale: 'en',
             },
             expect.any(Object),
         );
@@ -89,6 +91,7 @@ describe('renew consent', () => {
             {
                 ticks: { signup_required: false },
                 versions: { signup_required: 4 },
+                shownLocale: 'en',
             },
             expect.any(Object),
         );

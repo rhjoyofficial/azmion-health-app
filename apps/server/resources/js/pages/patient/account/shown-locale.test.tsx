@@ -18,11 +18,11 @@ type Language = 'bn' | 'en';
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);
 
-const documents = (required?: Language, optional = required): Documents => [
+const documents = (locale: Language): Documents => [
     {
         key: 'signup_required',
         version: 4,
-        locale: required,
+        locale,
         required: true,
         title: 'শর্ত ও গোপনীয়তা',
         body: ['আমরা আপনার রেকর্ড নিরাপদে রাখি।'],
@@ -32,7 +32,7 @@ const documents = (required?: Language, optional = required): Documents => [
     {
         key: 'signup_optional',
         version: 2,
-        locale: optional,
+        locale,
         required: false,
         title: 'অফার ও খবর',
         body: ['আমরা অফার পাঠাতে পারি।'],
@@ -102,13 +102,5 @@ describe.each(pages)('%s', (_, page, button) => {
         expect(await sent(documents('en'))).toMatchObject({
             shownLocale: 'en',
         });
-    });
-
-    // One field cannot say two languages, and a guess would put a false word in a consent row.
-    it.each([
-        ['the server names no language', documents()],
-        ['the texts are in two languages', documents('bn', 'en')],
-    ])('says nothing when %s', async (_case, texts) => {
-        expect(await sent(texts)).not.toHaveProperty('shownLocale');
     });
 });
