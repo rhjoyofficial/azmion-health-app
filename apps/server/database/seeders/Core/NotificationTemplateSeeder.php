@@ -73,6 +73,9 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.caregiver_link_ended' => ['দেখাশোনা শেষ হয়েছে', '{{name}}-এর জন্য {{caregiver}}-এর দেখাশোনার অনুমতি শেষ হয়েছে।', 'Caregiver link ended', '{{caregiver}} is no longer a caregiver for {{name}}.'],
         // WP-08 group D1 (rights), plan-WP-08 decisions 29 and 42: a request changed. It names nobody and holds no health word.
         'accounts.data_request_updated' => ['আপনার তথ্যের অনুরোধে নতুন খবর', 'আপনার করা একটি তথ্যের অনুরোধের অবস্থা বদলেছে। দেখতে "আমার তথ্য" পাতা খুলুন।', 'News on your data request', 'A data request you made has a new status. Open My data to see it.'],
+        'accounts.export_ready' => ['আপনার তথ্যের কপি তৈরি', 'আপনার চাওয়া তথ্যের কপি তৈরি হয়েছে। অল্প সময়ের জন্য এটি "আমার তথ্য" পাতা থেকে নামানো যাবে।', 'Your copy of the data is ready', 'The copy of the data you asked for is ready. For a short time you can download it from My data.'],
+        // To operations: no name, the queue shows which one.
+        'accounts.export_failed' => ['একটি তথ্যের কপি তৈরি হয়নি', 'তিনবার চেষ্টার পরও একটি তথ্যের কপি তৈরি হয়নি। তথ্যের অনুরোধের তালিকা দেখুন।', 'An export failed', 'A data export failed after three tries. See the list of data requests.'],
     ];
 
     /**

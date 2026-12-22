@@ -1,0 +1,66 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Support\Sections;
+
+use App\Core\DataRights\ErasureContext;
+use App\Core\DataRights\ErasureReport;
+use App\Core\DataRights\ExportBundle;
+use App\Core\DataRights\PersonDataSection;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * `accounts.consent` (plan-WP-08 decisions 30 and 31): every consent row of the person, oldest first, and the frozen
+ * text of each document they answered, as `consents/{key}-v{version}-{locale}.txt`.
+ */
+final class ConsentSection implements PersonDataSection
+{
+    public const string KEY = 'accounts.consent';
+
+    public function key(): string
+    {
+        return self::KEY;
+    }
+
+    public function tables(): array
+    {
+        return ['consent_records'];
+    }
+
+    public function export(string $personId, ExportBundle $bundle): void
+    {
+        $part = new SectionPart;
+        $rows = DB::table('consent_records as r')->leftJoin('consent_documents as d', 'd.id', '=', 'r.consent_document_id')
+            ->leftJoin('persons as giver', 'giver.user_id', '=', 'r.given_by_user_id')
+            ->where('r.person_id', $personId)->orderBy('r.recorded_at')->orderBy('r.id')
+            ->get(['r.id', 'r.action', 'r.context', 'r.purpose', 'r.method', 'r.recorded_at', 'd.key', 'd.version', 'd.locale', 'd.title', 'd.body', 'giver.id as giver_id', 'giver.display_name as giver_name']);
+
+        foreach ($rows as $row) {
+            $what = (string) ($row->key ?? $row->purpose ?? $row->context);
+            $part->resource([
+                'resourceType' => 'Consent',
+                'id' => (string) $row->id,
+                'status' => $row->action === 'given' ? 'active' : 'inactive',
+                'scope' => ['coding' => [['system' => 'http://terminology.hl7.org/CodeSystem/consentscope', 'code' => 'patient-privacy']]],
+                'category' => [['text' => $what]],
+                'patient' => ['reference' => "Patient/{$personId}"],
+                'dateTime' => SectionPart::moment($row->recorded_at),
+                'policyRule' => ['text' => $row->key === null ? $what : "{$row->key} v{$row->version} {$row->locale}"],
+            ]);
+            $part->line('consent', (string) ($row->title ?? $what), $row->version === null ? null : '@version', $row->version === null ? null : (string) $row->version,
+                '@action.'.$row->action, SectionPart::day($row->recorded_at),
+                $row->giver_id === null ? null : '@by', $row->giver_id === $personId ? '@me' : ($row->giver_name === null ? null : (string) $row->giver_name));
+            if ($row->key !== null) {
+                $part->file("consents/{$row->key}-v{$row->version}-{$row->locale}.txt", $row->title."\n\n".$row->body."\n");
+            }
+        }
+
+        $bundle->put(self::KEY, $part->toArray());
+    }
+
+    public function erase(string $personId, ErasureContext $ctx): ErasureReport
+    {
+        throw SectionPart::notBuilt(self::KEY);
+    }
+}

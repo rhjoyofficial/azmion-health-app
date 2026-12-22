@@ -7,6 +7,7 @@ namespace App\Modules\Accounts;
 use App\Core\Auth\Contracts\ActingForResolver;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
@@ -14,6 +15,12 @@ use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\Sections\CaregiverSection;
+use App\Modules\Accounts\Support\Sections\ConsentSection;
+use App\Modules\Accounts\Support\Sections\FamilySection;
+use App\Modules\Accounts\Support\Sections\ProfileSection;
+use App\Modules\Accounts\Support\Sections\RequestsSection;
+use App\Modules\Accounts\Support\Sections\SecuritySection;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
@@ -38,6 +45,10 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->scoped(ShareResolver::class, fn (Application $app): PersonAccess => $app->make(PersonAccess::class));
         // plan-WP-08 decision 47: an export link never outlives its file.
         $this->app->tag([ExportLinkWithinRetention::class], SettingsService::CROSS_CHECKS);
+        // WP-08 group D1 (rights), plan-WP-08 decisions 30 and 31: what the platform holds about a person, part by part.
+        $this->app->tag([
+            CaregiverSection::class, ConsentSection::class, FamilySection::class, ProfileSection::class, RequestsSection::class, SecuritySection::class,
+        ], PersonDataRegistry::SECTIONS);
     }
 
     public function boot(): void
