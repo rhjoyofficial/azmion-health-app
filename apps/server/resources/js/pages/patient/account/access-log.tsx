@@ -80,67 +80,77 @@ export default function AccessLog(props: AccessLogPageProps) {
                         aria-busy={list.busy || undefined}
                         className="flex flex-col gap-4"
                     >
-                        {list.rows.map((entry) => (
-                            <li
-                                key={entry.id}
-                                className="flex min-w-0 flex-col gap-2 border-t border-border-default pt-4 first:border-t-0 first:pt-0"
-                            >
-                                <div className="flex flex-wrap items-start justify-between gap-2">
-                                    <h3 className="min-w-0 text-body-strong break-words text-text-primary">
-                                        {entry.viewerLabel}
-                                    </h3>
-                                    <Badge tone="neutral">
-                                        {knownRoles.includes(entry.viewerRole)
-                                            ? t(
-                                                  `accounts.access_log.role.${entry.viewerRole}`,
-                                              )
-                                            : t(
-                                                  'accounts.access_log.role.staff',
-                                              )}
-                                    </Badge>
-                                </div>
-                                {entry.basis === 'emergency' ? (
-                                    <div className="flex flex-wrap items-center gap-2">
-                                        <Badge tone="danger" icon={ShieldAlert}>
-                                            {t('accounts.access_log.emergency')}
-                                        </Badge>
-                                        <span className="text-body text-text-primary">
-                                            {entry.reviewedAt === null
-                                                ? t(
-                                                      'accounts.access_log.not_reviewed',
-                                                  )
-                                                : t(
-                                                      'accounts.access_log.reviewed',
-                                                      {
-                                                          date: formatDate(
-                                                              entry.reviewedAt,
-                                                              { digits },
-                                                          ),
-                                                      },
-                                                  )}
-                                        </span>
-                                    </div>
-                                ) : (
-                                    <p className="text-body text-text-primary">
-                                        {t(
-                                            `accounts.access_log.basis.${entry.basis}`,
+                        {list.rows.map((entry) => {
+                            const role = t(
+                                `accounts.access_log.role.${knownRoles.includes(entry.viewerRole) ? entry.viewerRole : 'staff'}`,
+                            );
+                            // A row may come without a name: then the role says who it was.
+                            const name = entry.viewerLabel?.trim() || null;
+
+                            return (
+                                <li
+                                    key={entry.id}
+                                    className="flex min-w-0 flex-col gap-2 border-t border-border-default pt-4 first:border-t-0 first:pt-0"
+                                >
+                                    <div className="flex flex-wrap items-start justify-between gap-2">
+                                        <h3 className="min-w-0 text-body-strong break-words text-text-primary">
+                                            {name ?? role}
+                                        </h3>
+                                        {name === null ? null : (
+                                            <Badge tone="neutral">{role}</Badge>
                                         )}
-                                    </p>
-                                )}
-                                {several ? (
-                                    <p className="text-body text-text-secondary">
-                                        {t('accounts.access_log.record_of', {
-                                            name: entry.person.name,
-                                        })}
-                                    </p>
-                                ) : null}
-                                <DateText
-                                    value={entry.occurredAt}
-                                    mode="datetime"
-                                    className="text-small text-text-secondary"
-                                />
-                            </li>
-                        ))}
+                                    </div>
+                                    {entry.basis === 'emergency' ? (
+                                        <div className="flex flex-wrap items-center gap-2">
+                                            <Badge
+                                                tone="danger"
+                                                icon={ShieldAlert}
+                                            >
+                                                {t(
+                                                    'accounts.access_log.emergency',
+                                                )}
+                                            </Badge>
+                                            <span className="text-body text-text-primary">
+                                                {entry.reviewedAt === null
+                                                    ? t(
+                                                          'accounts.access_log.not_reviewed',
+                                                      )
+                                                    : t(
+                                                          'accounts.access_log.reviewed',
+                                                          {
+                                                              date: formatDate(
+                                                                  entry.reviewedAt,
+                                                                  { digits },
+                                                              ),
+                                                          },
+                                                      )}
+                                            </span>
+                                        </div>
+                                    ) : (
+                                        <p className="text-body text-text-primary">
+                                            {t(
+                                                `accounts.access_log.basis.${entry.basis}`,
+                                            )}
+                                        </p>
+                                    )}
+                                    {several ? (
+                                        <p className="text-body text-text-secondary">
+                                            {t(
+                                                'accounts.access_log.record_of',
+                                                {
+                                                    name: entry.person.name,
+                                                },
+                                            )}
+                                        </p>
+                                    ) : null}
+                                    <DateText
+                                        value={entry.occurredAt}
+                                        mode="datetime"
+                                        className="text-small text-text-secondary"
+                                    />
+                                </li>
+                            );
+                        })}
                     </ul>
                 )}
                 {list.footer}

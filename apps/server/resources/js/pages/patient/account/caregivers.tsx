@@ -72,7 +72,7 @@ function Row({
     actions,
 }: {
     heading: ReactNode;
-    children: ReactNode;
+    children?: ReactNode;
     actions: ReactNode;
 }) {
     return (
@@ -272,7 +272,7 @@ export default function Caregivers(props: CaregiversPageProps) {
             ) : null}
 
             <AccountCard title={t('accounts.caregivers.caring.title')}>
-                {props.caringFor.length === 0 ? (
+                {props.caringFor.length + props.formerCaringFor.length === 0 ? (
                     <StateBlock
                         kind="empty"
                         icon={HeartHandshake}
@@ -328,6 +328,52 @@ export default function Caregivers(props: CaregiversPageProps) {
                                 </p>
                             </Row>
                         ))}
+                        {/* Removed from their family: no name and no way in, only the end of the link. */}
+                        {props.formerCaringFor.map((link) => {
+                            const who =
+                                link.relationship === null ||
+                                link.relationship === 'other'
+                                    ? t(
+                                          'accounts.caregivers.caring.former_unknown',
+                                      )
+                                    : t('accounts.caregivers.caring.former', {
+                                          relation: t(
+                                              `accounts.relationship.${link.relationship}`,
+                                          ),
+                                      });
+
+                            return (
+                                <Row
+                                    key={link.linkId}
+                                    heading={who}
+                                    actions={
+                                        <Button
+                                            variant="ghost"
+                                            onClick={() =>
+                                                setEnding({
+                                                    url: link.removeUrl,
+                                                    title: t(
+                                                        'accounts.caregivers.caring.former_title',
+                                                    ),
+                                                    body: t(
+                                                        'accounts.caregivers.caring.former_body',
+                                                        { who },
+                                                    ),
+                                                    confirm: t(
+                                                        'accounts.caregivers.remove',
+                                                    ),
+                                                    keep: t(
+                                                        'accounts.caregivers.keep',
+                                                    ),
+                                                })
+                                            }
+                                        >
+                                            {t('accounts.caregivers.remove')}
+                                        </Button>
+                                    }
+                                />
+                            );
+                        })}
                     </ul>
                 )}
             </AccountCard>

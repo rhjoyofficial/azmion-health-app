@@ -124,16 +124,13 @@ export default function InviteAdult(props: InviteAdultPageProps) {
         >
             <IssuedCode code={props.issuedCode} />
             <AccountCard title={t('accounts.invite.form_title')}>
-                <div className="flex flex-col gap-1 text-body text-text-secondary">
-                    <p>
-                        {props.group
-                            ? t('accounts.invite.joins', {
-                                  group: props.group.name,
-                              })
-                            : t('accounts.invite.first_group')}
-                    </p>
-                    <p>{t('accounts.invite.what_they_can')}</p>
-                </div>
+                <p className="text-body text-text-secondary">
+                    {props.group
+                        ? t('accounts.invite.joins', {
+                              group: props.group.name,
+                          })
+                        : t('accounts.invite.first_group')}
+                </p>
                 <form
                     key={formKey}
                     noValidate
@@ -182,6 +179,9 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                             />
                         )}
                     </FormField>
+                    <p className="text-body text-text-primary">
+                        {t('accounts.invite.what_they_can')}
+                    </p>
                     <Button
                         type="submit"
                         className={`${wrapButton} self-start`}

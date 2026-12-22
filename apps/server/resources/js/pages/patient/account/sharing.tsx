@@ -3,7 +3,8 @@
 //   a full replacement: PUT { grants: { userId: scopes }, version }. Sharing more hands a record
 //   over, so it is confirmed first and may ask for the second step; sharing less is sent at once.
 // - what each caregiver may do, read-only: a link is changed only on its own page (decision 22).
-// - hidden items, each with "Show again" (a DELETE after a confirm that says who will see it).
+// - hidden items, each with "Show again" (a DELETE after a confirm that says who will see it). It
+//   widens who reads health data, so it may ask for the second step like sharing more.
 // The ticks, the baseline and the version they were read with are ONE snapshot in state: fresh
 // props that arrive while the form keeps its state never put a new version beside old ticks
 // (that save would overwrite another manager's change without a stale_write). A new snapshot is
@@ -377,6 +378,8 @@ export default function Sharing(props: SharingPageProps) {
                             { method: 'delete', url: showing.unhideUrl },
                             {
                                 onSuccess: () => setShowing(null),
+                                // The second step takes over: its dialog must be the only one open.
+                                onDeferred: () => setShowing(null),
                                 // The words of a refusal stand at the top of the page.
                                 onError: () => setShowing(null),
                             },
