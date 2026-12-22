@@ -7,6 +7,8 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
+use App\Modules\Accounts\Actions\Consent\DraftConsentText;
+use App\Modules\Accounts\Actions\Consent\PublishConsentText;
 use App\Modules\Accounts\Actions\Consent\WithdrawConsent;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Actions\RecordConsentTicks;
@@ -215,6 +217,26 @@ function consentRacePatient(): array
     });
 }
 
+/** A committed admin, and version 2 of `signup_required` as a pair of drafts when $drafts. */
+function consentRaceAdmin(bool $drafts): User
+{
+    return consentRaceCommitted(function () use ($drafts): User {
+        $admin = User::factory()->kind('staff')->create();
+        foreach ($drafts ? ['bn', 'en'] : [] as $locale) {
+            DB::table('consent_documents')->insert(['id' => (string) Str::uuid7(), 'key' => 'signup_required', 'audience' => 'patient', 'purposes' => '{terms,privacy,recording,ai_listening}',
+                'version' => 2, 'locale' => $locale, 'title' => 'New', 'body' => 'New text', 'signup_tick' => 1, 'is_required' => true, 'status' => 'draft']);
+        }
+
+        return $admin->refresh();
+    });
+}
+
+/** @return list<string> 'version locale status' of every row of `signup_required` */
+function consentRaceTexts(PDO $pdo): array
+{
+    return $pdo->query("SELECT version || ' ' || locale || ' ' || status FROM consent_documents WHERE key = 'signup_required' ORDER BY version, locale")->fetchAll(PDO::FETCH_COLUMN);
+}
+
 beforeEach(function (): void {
     $this->marker = (string) Str::uuid7();
     $this->clock = TestClock::install(CarbonImmutable::now('UTC')->addSecond()->startOfSecond()->format('Y-m-d H:i:s'));
@@ -250,3 +272,27 @@ it('withdrawing the required tick against accepting it again: the consent, the f
     expect($results)->toBe(['ok', 'ok'])
         ->and([$state, $flag, $open])->toBe($goesSecond === 'accept' ? ['given', false, 0] : ['withdrawn', true, 1]);
 })->with(['withdraw', 'accept'])->with(CONSENT_RACE_LEVELS);
+
+it('two admins publishing the same draft: one wins, the other is told it is published, and one text a language stands', function (string $isolation): void {
+    $admin = consentRaceAdmin(drafts: true);
+    [$patient] = consentRacePatient();
+    $publish = fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, 'Signed off');
+
+    $results = consentRaceInTurn($isolation, $publish, $publish);
+
+    expect($results)->toBe(['ok', 'consent_text_frozen'])
+        ->and(consentRaceTexts($this->a))->toBe(['1 bn retired', '1 en retired', '2 bn published', '2 en published'])
+        ->and((int) consentRaceValue($this->a, "SELECT count(*) FROM audit_logs WHERE action = 'consent_text.published' AND id >= ?", [$this->marker]))->toBe(1)
+        // The job of the one that won ran after its commit.
+        ->and(consentRaceValue($this->a, 'SELECT consent_check_due FROM users WHERE id = ?', [$patient->id]))->toBeTrue();
+})->with(CONSENT_RACE_LEVELS);
+
+it('two admins starting a new version at once: one pair of drafts', function (string $isolation): void {
+    consentRaceAdmin(drafts: false);
+    $draft = fn () => app(DraftConsentText::class)->handle('signup_required', ['terms', 'privacy', 'recording', 'ai_listening'], 'New', 'New text', 'The lawyer sent it');
+
+    $results = consentRaceInTurn($isolation, $draft, $draft);
+
+    expect($results)->toBe(['ok', 'consent_draft_open'])
+        ->and(consentRaceTexts($this->a))->toBe(['1 bn published', '1 en published', '2 bn draft', '2 en draft']);
+})->with(CONSENT_RACE_LEVELS);
