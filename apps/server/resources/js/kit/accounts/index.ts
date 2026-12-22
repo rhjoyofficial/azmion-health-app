@@ -4,3 +4,5 @@ export * from './completeness-bar';
 export * from './consent-row';
 export * from './person-picker';
 export * from './scope-picker';
+export * from './consent-text';
+export * from './invitation-parts';

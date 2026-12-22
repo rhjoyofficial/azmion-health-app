@@ -86,5 +86,11 @@
     "accounts.consent.when": "কখন",
     "accounts.consent.read": "লেখাটি পড়ুন",
     "accounts.consent.text_title": "সম্মতির লেখা",
-    "accounts.consent.text_failed": "লেখাটি আনা যায়নি।"
+    "accounts.consent.text_failed": "লেখাটি আনা যায়নি।",
+    "accounts.number.confirm_title": "এই নম্বরটি কি ঠিক আছে? {phone}",
+    "accounts.number.change": "নম্বর বদলান",
+    "accounts.invitation.sent": "আমন্ত্রণ পাঠানো হয়েছে",
+    "accounts.invitation.code_label": "আমন্ত্রণ কোড",
+    "accounts.invitation.code_tell": "যাঁকে আমন্ত্রণ করেছেন, তাঁকে এই কোডটি বলুন। গ্রহণ করতে তিনি কোডটি লিখবেন।",
+    "accounts.invitation.code_once": "কোডটি শুধু এখনই দেখানো হচ্ছে। লিখে রাখুন বা এখনই তাঁকে ফোন করুন।"
 }

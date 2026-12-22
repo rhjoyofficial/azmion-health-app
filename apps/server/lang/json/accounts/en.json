@@ -86,5 +86,11 @@
     "accounts.consent.when": "When",
     "accounts.consent.read": "Read the text",
     "accounts.consent.text_title": "Consent text",
-    "accounts.consent.text_failed": "The text could not be loaded."
+    "accounts.consent.text_failed": "The text could not be loaded.",
+    "accounts.number.confirm_title": "Is this the right number? {phone}",
+    "accounts.number.change": "Change the number",
+    "accounts.invitation.sent": "Invitation sent",
+    "accounts.invitation.code_label": "Invitation code",
+    "accounts.invitation.code_tell": "Tell this code to the person you invited. They type it to accept.",
+    "accounts.invitation.code_once": "The code is shown only now. Write it down or call them now."
 }
