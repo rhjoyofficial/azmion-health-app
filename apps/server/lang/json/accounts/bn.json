@@ -583,5 +583,9 @@
     "accounts.consents.required.body_delete_for": "এর মাধ্যমে {name}-এর স্বাস্থ্য রেকর্ড মুছে ফেলার অনুরোধ করা হবে।",
     "accounts.consents.required.body_next_for": "আপনি আবার সম্মতি না দেওয়া পর্যন্ত {name}-এর জন্য পরামর্শ বুক করা বা কলে যোগ দেওয়া যাবে না। তখনও আপনি ডেটা ডাউনলোড করতে এবং অনুরোধটি বাতিল করতে পারবেন।",
     "accounts.data_rights.deletion_sentence_for": "আমরা {name}-এর প্রোফাইল ও স্বাস্থ্য তথ্য মুছে ফেলব বা পরিচয়হীন করব; আইন অনুযায়ী যে পেমেন্ট ও সম্মতির রেকর্ড রাখতে হয়, সেগুলো নাম বা ফোন নম্বর ছাড়া একটি বেনামি আইডিতে রাখা হবে।",
-    "accounts.data_rights.deletion_button_for": "{name}-এর ডেটা মুছে ফেলার অনুরোধ করুন"
+    "accounts.data_rights.deletion_button_for": "{name}-এর ডেটা মুছে ফেলার অনুরোধ করুন",
+    "accounts.identity.remove_nid": "এনআইডি মুছুন",
+    "accounts.identity.remove_nid_title": "সংরক্ষিত এনআইডি মুছবেন?",
+    "accounts.identity.remove_nid_body": "এই প্রোফাইল থেকে এনআইডি মুছে যাবে। ঠিকানা থাকবে। পরে আবার এনআইডি যোগ করতে পারবেন।",
+    "accounts.family.remove_reason": "কেন বাদ দিচ্ছেন? (ঐচ্ছিক)"
 }

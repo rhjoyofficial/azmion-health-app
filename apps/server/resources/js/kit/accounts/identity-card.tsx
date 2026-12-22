@@ -5,13 +5,14 @@
 // title, a store or a log. Saving goes through `run` (a fresh step-up, refused in the cool-off);
 // the NID box never starts filled, and an empty box leaves the saved NID as it is. The save has no
 // row version, so an address box nobody typed in follows the saved address: an old address must
-// never go out beside a new NID.
-import { Eye, EyeOff, Pencil } from 'lucide-react';
+// never go out beside a new NID. Removing the NID is a wish of its own: `remove_nid: true`, alone.
+import { Eye, EyeOff, Pencil, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { requestJson } from '@/kit/admin/request-json';
 import { usePageErrors } from '@/kit/auth/code-step';
 import type { RunAction } from '@/kit/auth/step-up-dialog';
+import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { FormField } from '@/kit/forms/form-field';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
@@ -30,7 +31,7 @@ export function IdentityCard({
     address: string | null;
     /** GET JSON { nid }; null when there is no NID or the reader may not see it whole. */
     showUrl: string | null;
-    /** PUT { nid, address }; null for a reader. */
+    /** PUT { nid, address }, or { remove_nid: true } alone; null for a reader. */
     saveUrl: string | null;
     run: RunAction;
 }) {
@@ -41,6 +42,7 @@ export function IdentityCard({
     const [asking, setAsking] = useState(false);
     const [failed, setFailed] = useState(false);
     const [editing, setEditing] = useState(false);
+    const [removing, setRemoving] = useState(false);
     const [nid, setNid] = useState('');
     // What was typed; null until then.
     const [typedAddress, setTypedAddress] = useState<string | null>(null);
@@ -133,15 +135,57 @@ export function IdentityCard({
                 </div>
             </dl>
             {saveUrl && !editing ? (
-                <Button
-                    variant="secondary"
-                    icon={Pencil}
-                    className="h-auto max-w-full self-start py-2 whitespace-normal"
-                    data-edit=""
-                    onClick={() => setEditing(true)}
-                >
-                    {t('accounts.identity.change')}
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                    <Button
+                        variant="secondary"
+                        icon={Pencil}
+                        className="h-auto max-w-full py-2 whitespace-normal"
+                        data-edit=""
+                        onClick={() => setEditing(true)}
+                    >
+                        {t('accounts.identity.change')}
+                    </Button>
+                    {nidMasked ? (
+                        <Button
+                            variant="ghost"
+                            icon={Trash2}
+                            className="h-auto max-w-full py-2 whitespace-normal"
+                            onClick={() => setRemoving(true)}
+                        >
+                            {t('accounts.identity.remove_nid')}
+                        </Button>
+                    ) : null}
+                </div>
+            ) : null}
+            {saveUrl ? (
+                <ConfirmDialog
+                    open={removing}
+                    onOpenChange={setRemoving}
+                    tone="danger"
+                    title={t('accounts.identity.remove_nid_title')}
+                    description={t('accounts.identity.remove_nid_body')}
+                    confirmLabel={t('accounts.identity.remove_nid')}
+                    busy={busy}
+                    onConfirm={() =>
+                        send(
+                            {
+                                method: 'put',
+                                url: saveUrl,
+                                data: { remove_nid: true },
+                            },
+                            {
+                                onSuccess: () => {
+                                    setRemoving(false);
+                                    setWhole(null);
+                                },
+                                // The words of a refusal stand at the top of the page.
+                                onError: () => setRemoving(false),
+                                // The second step takes over: its dialog must be the only one open.
+                                onDeferred: () => setRemoving(false),
+                            },
+                        )
+                    }
+                />
             ) : null}
             {saveUrl && editing ? (
                 <form

@@ -30,6 +30,7 @@ import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { FormField } from '@/kit/forms/form-field';
+import { RadioGroup } from '@/kit/forms/radio-group';
 import { TextInput } from '@/kit/forms/text-input';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
@@ -53,6 +54,15 @@ const roleTone: Record<MemberRole, BadgeTone> = {
     dependant: 'info',
 };
 
+/** Why a dependant is removed: a fixed list, never typed text (it stays in the audit row). */
+const removalReasons = [
+    'added_by_mistake',
+    'no_longer_managed',
+    'other',
+] as const;
+
+type RemovalReason = (typeof removalReasons)[number];
+
 /** What the confirm dialog is asking about right now. */
 type Ask =
     | { kind: 'remove'; member: FamilyMemberRow; url: string }
@@ -60,10 +70,14 @@ type Ask =
     | { kind: 'leave'; group: FamilyGroupView; url: string }
     | { kind: 'cancel'; invitation: SentInvitationRow };
 
-function actionOf(ask: Ask): PendingAction {
+function actionOf(ask: Ask, reason: RemovalReason | undefined): PendingAction {
     switch (ask.kind) {
         case 'remove':
-            return { method: 'delete', url: ask.url };
+            return {
+                method: 'delete',
+                url: ask.url,
+                ...(reason ? { data: { reason } } : {}),
+            };
         case 'holder':
             return {
                 method: 'post',
@@ -482,6 +496,7 @@ export default function Family(props: FamilyPageProps) {
     // What is asked stays while the dialog closes, so its words do not vanish under the fade.
     const [ask, setAsk] = useState<Ask | null>(null);
     const [open, setOpen] = useState(false);
+    const [reason, setReason] = useState<RemovalReason>();
     const close = () => setOpen(false);
 
     const words = (
@@ -568,6 +583,7 @@ export default function Family(props: FamilyPageProps) {
                         busy={busy}
                         onAsk={(next) => {
                             setAsk(next);
+                            setReason(undefined);
                             setOpen(true);
                         }}
                         onRestore={(url) => send({ method: 'post', url })}
@@ -585,13 +601,26 @@ export default function Family(props: FamilyPageProps) {
                     cancelLabel={t('accounts.family.keep')}
                     busy={busy}
                     onConfirm={() =>
-                        send(actionOf(ask), {
+                        send(actionOf(ask, reason), {
                             onSuccess: close,
                             onError: close,
                             onDeferred: close,
                         })
                     }
-                />
+                >
+                    {ask.kind === 'remove' &&
+                    ask.member.role === 'dependant' ? (
+                        <RadioGroup<RemovalReason>
+                            label={t('accounts.family.remove_reason')}
+                            options={removalReasons.map((value) => ({
+                                value,
+                                label: t(`accounts.removal_reason.${value}`),
+                            }))}
+                            value={reason}
+                            onChange={setReason}
+                        />
+                    ) : null}
+                </ConfirmDialog>
             ) : null}
         </AccountPage>
     );

@@ -6,7 +6,14 @@
 import { Head, Link } from '@inertiajs/react';
 import type { Errors, Page } from '@inertiajs/core';
 import { ArrowLeft } from 'lucide-react';
-import { useCallback, useId, useMemo, useState } from 'react';
+import {
+    useCallback,
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+} from 'react';
 import type { ReactNode } from 'react';
 import { ProblemAlert, problemOf, usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
@@ -158,6 +165,23 @@ export function AccountPage({
 }) {
     const errors = usePageErrors();
     const shown = problem?.code === 'step_up_required' ? null : problem;
+    const refusal = useRef<HTMLDivElement>(null);
+    const errorWords = errors.form ?? errors.stale_write;
+
+    // The words stand at the top, and a save keeps the scroll place: bring them to a reader who is
+    // far below them on a phone. `errors` and `problem` are new objects after every full visit, so
+    // a second refusal with the same words is brought into view too; paging a list keeps the
+    // problem it had, and does not move the page.
+    useEffect(() => {
+        if (errorWords) {
+            refusal.current?.scrollIntoView?.({ block: 'center' });
+        }
+    }, [errorWords, errors]);
+    useEffect(() => {
+        if (shown) {
+            refusal.current?.scrollIntoView?.({ block: 'center' });
+        }
+    }, [shown]);
 
     return (
         <AuthWorkArea surface="patient_web" title={title} activeKey="account">
@@ -178,13 +202,22 @@ export function AccountPage({
                 {intro ? (
                     <p className="text-body text-text-secondary">{intro}</p>
                 ) : null}
-                <ProblemAlert problem={shown ?? null} surface="patient_web" />
-                {errors.form ? (
-                    <Alert tone="danger" announce title={errors.form} />
-                ) : null}
-                {errors.stale_write ? (
-                    <Alert tone="danger" announce title={errors.stale_write} />
-                ) : null}
+                <div ref={refusal} className="flex flex-col gap-4 empty:hidden">
+                    <ProblemAlert
+                        problem={shown ?? null}
+                        surface="patient_web"
+                    />
+                    {errors.form ? (
+                        <Alert tone="danger" announce title={errors.form} />
+                    ) : null}
+                    {errors.stale_write ? (
+                        <Alert
+                            tone="danger"
+                            announce
+                            title={errors.stale_write}
+                        />
+                    ) : null}
+                </div>
                 {children}
             </div>
             {dialog}
