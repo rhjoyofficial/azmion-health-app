@@ -71,3 +71,26 @@ it('limits the check per address, whatever the phone', function (string $side): 
 
     expect(DB::table('auth_tickets')->count())->toBe(0);
 })->with(['web', 'api']);
+
+// The web answers a send with a redirect to the page: the web halves of the two send cases above ask for 2xx and are wrong.
+it('web: limits the send per phone', function (): void {
+    MoveFixtures::setting('rate_limits.otp_send', ['per_device' => [50, 60], 'per_ip' => [60, 60], 'per_phone' => [2, 60]]);
+    $phone = FlowsFixtures::phone();
+    MoveFixtures::sendCode('web', $phone)->assertStatus(303);
+    MoveFixtures::sendCode('web', $phone)->assertStatus(303);
+
+    numberMoveLimited(MoveFixtures::sendCode('web', $phone));
+
+    expect(DB::table('otp_codes')->count())->toBe(2);
+    MoveFixtures::sendCode('web', FlowsFixtures::phone())->assertStatus(303);
+});
+
+it('web: limits the send per address, whatever the phone', function (): void {
+    MoveFixtures::setting('rate_limits.otp_send', ['per_device' => [50, 60], 'per_ip' => [2, 60], 'per_phone' => [50, 60]]);
+    MoveFixtures::sendCode('web', FlowsFixtures::phone())->assertStatus(303);
+    MoveFixtures::sendCode('web', FlowsFixtures::phone())->assertStatus(303);
+
+    numberMoveLimited(MoveFixtures::sendCode('web', FlowsFixtures::phone()));
+
+    expect(DB::table('otp_codes')->count())->toBe(2);
+});
