@@ -5,11 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Accounts;
 
 use App\Core\Auth\Contracts\ActingForResolver;
+use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Actions\Consent\DeletionNotJoined;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
+use App\Modules\Accounts\Actions\Invitations\EndSentInvitations;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
@@ -38,6 +40,8 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->scoped(PersonAccess::class);
         $this->app->scoped(ActingForResolver::class, fn (Application $app): PersonAccess => $app->make(PersonAccess::class));
         $this->app->scoped(ShareResolver::class, fn (Application $app): PersonAccess => $app->make(PersonAccess::class));
+        // Review RW8AF, F1: the lock of an account ends the invitations it has sent.
+        $this->app->bind(SentInvitations::class, EndSentInvitations::class);
         // plan-WP-08 decision 47: an export link never outlives its file.
         $this->app->tag([ExportLinkWithinRetention::class], SettingsService::CROSS_CHECKS);
         // WP-08 group C (consent), plan-WP-08 decision 24: withdrawing the required tick opens a deletion request. Until

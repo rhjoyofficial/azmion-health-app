@@ -7,7 +7,6 @@ namespace App\Modules\Accounts\Actions\Profile;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PersonCondition;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\PersonAccess;
@@ -32,8 +31,9 @@ final class AddCondition
         $this->access->authorize($actor, $personId, Scope::Manage);
 
         return DB::transaction(function () use ($actor, $personId, $data): PersonCondition {
-            // Under the person lock, so that two adds at the limit cannot both pass.
-            Person::query()->whereKey($personId)->lockForUpdate()->firstOrFail();
+            // Two adds at the limit cannot both pass: the second waits for this no-op UPDATE, and at REPEATABLE READ it
+            // runs again with a fresh count, which a lock without a write would not make it do (review RW8AF, F7).
+            DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
             if (PersonCondition::query()->where('person_id', $personId)->count() >= self::MAX_ROWS) {
                 throw new AccountsProblem('health_list_full', 409);
             }
