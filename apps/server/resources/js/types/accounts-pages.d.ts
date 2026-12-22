@@ -298,7 +298,10 @@ export type ProfilePageProps = {
     actions: {
         /** PUT { name, birth_date, sex, upazila_id, preferred_language, blood_group, version }. */
         saveProfile: string;
-        /** PUT { nid, address }: step-up and cool-off (decision 7). */
+        /**
+         * PUT { nid, address, remove_nid }: step-up and cool-off (decision 7). An empty `nid` leaves the saved number;
+         * `remove_nid: true` removes it, and is refused (error `nid`) beside a typed number.
+         */
         saveIdentity: string;
         /** GET JSON { nid }: the whole NID once ("show"); null when none is saved. */
         showNid: string | null;
@@ -348,7 +351,7 @@ export type FamilyMemberPageProps = {
          * `versions`) only when the new birth date reaches the own-account age and it was not declared before.
          */
         saveProfile: string | null;
-        /** PUT { nid, address }: own and family_manager only, step-up and cool-off. */
+        /** PUT { nid, address, remove_nid } (as ProfilePageProps): own and family_manager only, step-up and cool-off. */
         saveIdentity: string | null;
         /** GET JSON { nid }: writes an access log row (decision 7); family_manager only. */
         showNid: string | null;
@@ -361,6 +364,8 @@ export type FamilyMemberPageProps = {
         consents: string | null;
         /** GET PA-92: a dependant at the own-account age, for a managing adult. */
         ownAccount: string | null;
+        /** GET PA-97 with `?person={uuid}`, so the page starts on this person; for a manager only. */
+        corrections: string | null;
         back: string;
     };
 };
@@ -400,7 +405,11 @@ export type FamilyMemberRow = {
     url: string | null;
     /** GET the consent page of a dependant whose consent is due; null otherwise, and for a viewer who does not manage them. */
     consentUrl: string | null;
-    /** DELETE: the holder removes an adult, a manager removes a dependant (step-up and cool-off); null otherwise. */
+    /**
+     * DELETE: the holder removes an adult, a manager removes a dependant (step-up and cool-off); null otherwise. For a
+     * dependant { reason } may say why, one of 'added_by_mistake' | 'no_longer_managed' | 'other' (words:
+     * `accounts.removal_reason.*`), never typed text.
+     */
     removeUrl: string | null;
     /** POST { member_id }: the holder hands the holder role to this adult (step-up and cool-off); null otherwise. */
     makeHolderUrl: string | null;
@@ -758,7 +767,10 @@ export type ConsentHistoryRow = {
     /** Who gave it: the person, a guardian (family manager) or a caregiver, with the display name. */
     givenBy: { kind: 'self' | 'guardian' | 'caregiver'; name: string };
     recordedAt: string;
-    /** "Read the text": the frozen published text. ASSUMPTION (accepted 22 Dec): the plan names no route for it. */
+    /**
+     * "Read the text": the frozen published text. ASSUMPTION (accepted 22 Dec): the plan names no route for it.
+     * GET JSON { title: string, body: string[] }: the body as paragraphs, like ConsentDocument.
+     */
     textUrl: string;
 };
 
@@ -783,6 +795,8 @@ export type ConsentsPageProps = {
         withdrawOptional: string | null;
         /** POST: tick 1, step-up and cool-off, opens the deletion request (decision 24); null when withdrawn. */
         withdrawRequired: string | null;
+        /** GET: give the required consent again (own: the renew page; a dependant: decision 50); null while it is given. */
+        agree: string | null;
         /** GET PA-97. */
         dataRights: string;
     };
@@ -843,7 +857,7 @@ export type DataRightsPageProps = {
         /** POST { type, details }: step-up and cool-off for export and deletion. */
         requestUrl: string;
     })[];
-    /** The person `?person=` names, when it is one of `people`; null otherwise. The page starts on it. */
+    /** `?person={uuid}` when that person is in `people`, else null; the page starts on this person. `people[0]` is the own person. */
     selectedPersonId: string | null;
     /**
      * The viewer's own requests: any type, for the own person and each dependant managed. For a removed dependant

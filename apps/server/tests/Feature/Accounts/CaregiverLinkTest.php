@@ -11,6 +11,7 @@ use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\Support\AuthProblem;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsPagesContract;
@@ -41,7 +42,7 @@ it('reads the end date of a link as a time and names who ended it', function ():
 /** The invite form as the page posts it. */
 function cgvForm(string $phone, array $change = []): array
 {
-    return array_replace(['phone' => $phone, 'confirmed' => true, 'scopes' => ['bookings', 'consults'], 'end_preset_days' => 30], $change);
+    return array_replace(['phone' => $phone, 'confirmed' => true, 'scopes' => ['bookings', 'consults'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 1]], $change);
 }
 
 /** $user (step-up done) invites $caregiver for $person. @return array{0: AccountInvitation, 1: string} the invitation and its code */
@@ -107,6 +108,8 @@ it('offers and takes recordings only while the setting is on', function (): void
     expect(array_keys(PeopleFixtures::errors(PeopleFixtures::form('post', "/app/people/{$rahima->id}/caregivers", $form))))->toBe(['scopes'])
         ->and(AccountInvitation::query()->count())->toBe(0);
 
+    // The system actor may not change a setting while a request is served; the one above is over.
+    app()->instance('request', Request::create('/'));
     app(SettingsService::class)->asSystem()->set('caregiver.may_share_recordings', true, SettingScope::global(), 'Test');
     [, $props] = PeopleFixtures::page("/app/people/{$rahima->id}/caregivers/new");
     expect($props['scopesOffered'])->toContain('recordings');
@@ -245,6 +248,8 @@ it('does not open a link whose basis is gone', function (string $how): void {
     [$patient, $rahima] = PeopleFixtures::patient('Rahima Begum');
     [$caregiver, $nasrin] = PeopleFixtures::patient('Nasrin');
     $group = PeopleFixtures::group($rahima);
+    // A second adult, so the inviter can be taken out: the database keeps no dependant without an adult.
+    PeopleFixtures::adult($group, PeopleFixtures::patient('Karim Ali')[1]);
     $child = PeopleFixtures::dependant($group);
     [$row, $code] = cgvInvite($patient, $child, $caregiver, ['end_preset_days' => null]);
     match ($how) {
@@ -380,7 +385,8 @@ it('ends a link at once from either side, and touches no other grant', function 
         ->and(cgvScopes($link))->toBe([])
         ->and(AccessGrant::query()->where('source', 'family_share')->whereNull('revoked_at')->count())->toBe(1)
         ->and(cgvHoldsCg($caregiver))->toBeFalse()
-        ->and(cgvConsents($rahima))->toBe(['given', 'withdrawn']);
+        // The invitation's consent, the link's (decision 21: the target is the invitation, then the link), and its end.
+        ->and(cgvConsents($rahima))->toBe(['given', 'given', 'withdrawn']);
     $notice = PeopleFixtures::notice('accounts.caregiver_link_ended');
     expect($notice->user_id)->toBe($side === 'patient' ? $caregiver->id : $patient->id);
     // Ended is ended: no second end, no change, no way in.
@@ -413,11 +419,12 @@ it('lets no stranger end a link', function (): void {
 it('links, changes and ends from the app', function (): void {
     [$patient, $rahima] = PeopleFixtures::patient('Rahima Begum');
     [$caregiver] = PeopleFixtures::patient('Nasrin');
-    $form = cgvForm((string) $caregiver->phone_enc, ['person_id' => $rahima->id]);
+    $form = cgvForm((string) $caregiver->phone_enc);
+    $url = "/api/v1/profiles/{$rahima->id}/caregiver-links";
 
-    PeopleFixtures::api('POST', '/api/v1/caregiver-links', $form, PeopleFixtures::app($patient))->assertForbidden()->assertJsonPath('code', 'step_up_required');
-    PeopleFixtures::api('POST', '/api/v1/caregiver-links', $form, PeopleFixtures::app($caregiver, stepUp: true))->assertNotFound();
-    $sent = PeopleFixtures::api('POST', '/api/v1/caregiver-links', $form, PeopleFixtures::app($patient, stepUp: true))->assertCreated();
+    PeopleFixtures::api('POST', $url, $form, PeopleFixtures::app($patient))->assertForbidden()->assertJsonPath('code', 'step_up_required');
+    PeopleFixtures::api('POST', $url, $form, PeopleFixtures::app($caregiver, stepUp: true))->assertNotFound();
+    $sent = PeopleFixtures::api('POST', $url, $form, PeopleFixtures::app($patient, stepUp: true))->assertCreated();
     $id = PeopleFixtures::api('POST', "/api/v1/caregiver-links/{$sent->json('id')}/accept", ['code' => $sent->json('code')], PeopleFixtures::app($caregiver))->assertOk()->json('id');
     $link = CaregiverLink::query()->sole();
     expect($id)->toBe($link->id);
@@ -428,11 +435,7 @@ it('links, changes and ends from the app', function (): void {
     expect($link->refresh()->status)->toBe('revoked');
 });
 
-/*
- * Two cases above are wrong as committed and stay so: "offers and takes recordings" changes a setting as the system after
- * an HTTP request, and "does not open a link whose basis is gone (the inviter no longer manages the person)" takes the only
- * adult out of a family with a dependant, which the database refuses. These say the same rightly.
- */
+/* The recordings setting on and off each on its own, and an inviter who left through the real leave. */
 
 it('offers and takes recordings once the setting is on', function (): void {
     app(SettingsService::class)->asSystem()->set('caregiver.may_share_recordings', true, SettingScope::global(), 'Test');

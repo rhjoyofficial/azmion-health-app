@@ -79,7 +79,7 @@ it('opens the add form of a group, and without a group the first-group form', fu
         ->and($props['group'])->toBeNull()
         ->and(array_column($props['documents'], 'key'))->toBe(['signup_required', 'signup_optional'])
         ->and($props['declaration']['key'])->toBe('dependant_permission')
-        ->and($props['ownAccountAge'])->toBe(18)
+        ->and($props['ownAccountAge'])->toBe(16)
         ->and($props['actions'])->toBe(['submit' => '/app/family/dependants', 'back' => '/app/family']);
 
     $group = PeopleFixtures::group($person);
@@ -164,8 +164,8 @@ it('asks for the declaration at the own-account age and over, and stores it only
 })->with([
     'an elderly parent, declared' => ['01/02/1950', true, true, true],
     'an elderly parent, not declared' => ['01/02/1950', false, false, false],
-    'exactly the age today' => ['15/01/2009', false, false, false],
-    'one day younger' => ['16/01/2009', false, true, false],
+    'exactly the age today' => ['15/01/2011', false, false, false],
+    'one day younger' => ['16/01/2011', false, true, false],
     'a child, declared for nothing' => ['01/05/2020', true, true, false],
 ]);
 
@@ -240,7 +240,7 @@ it('removes a dependant: the record kept, the access gone, the other manager tol
     PeopleFixtures::adult($group, $adult);
     PeopleFixtures::web($user, stepUp: true);
 
-    PeopleFixtures::form('delete', "/app/family/{$group->id}/dependants/{$child->id}", ['reason' => 'Moved to her aunt'], '/app/family')
+    PeopleFixtures::form('delete', "/app/family/{$group->id}/dependants/{$child->id}", ['reason' => 'no_longer_managed'], '/app/family')
         ->assertStatus(303)->assertSessionHasNoErrors();
 
     $row = FamilyMember::query()->where('person_id', $child->id)->sole();

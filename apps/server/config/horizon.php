@@ -1,5 +1,6 @@
 <?php
 
+use App\Core\Queues\QueueName;
 use Illuminate\Support\Str;
 
 return [
@@ -199,9 +200,24 @@ return [
     'defaults' => [
         'supervisor-1' => [
             'connection' => 'redis',
-            'queue' => ['default'],
+            'queue' => [QueueName::Default->value],
             'balance' => 'auto',
             'autoScalingStrategy' => 'time',
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 128,
+            'tries' => 1,
+            'timeout' => 60,
+            'nice' => 0,
+        ],
+
+        // Slow clean-up work: one worker of its own, so it never takes a worker from the sign-in codes on `default`.
+        // A supervisor listed here runs in every environment below. How to add a queue: App\Core\Queues\QueueName.
+        'supervisor-maintenance' => [
+            'connection' => 'redis',
+            'queue' => [QueueName::Maintenance->value],
+            'balance' => false,
             'maxProcesses' => 1,
             'maxTime' => 0,
             'maxJobs' => 0,

@@ -286,3 +286,43 @@ The 13 failures are red cases of group A that are wrong as committed. They are n
 | CaregiverExpiryTest "repairs a side role" (2) | line 145: drop `granted_at`; `user_roles` has no such column |
 
 Departures W8A-1 to W8A-26 are in `H:/WORK/AZMION/wp08-scratch/PROGRESS-W8A.md`.
+
+### Step 2, group A: fix round after RW8A-SEC (session W8AF, 22 Dec 2026)
+
+The security review `H:/WORK/AZMION/wp08-scratch/review-W8A-sec/REPORT.md` on dba96aa, with the lead's decisions in plan-WP-08.md ("22 Dec 2026, lead's decisions after review RW8A-SEC"). Each pair: the failing tests committed and pushed alone, then the code with the tests unchanged. New cases are in new files (`tests/Feature/Accounts/SecurityRound*Test.php`) and at the end of `AccountsRaceTest`.
+
+| Decision | Tests | Red | Code |
+|---|---|---|---|
+| M4 | SecurityRoundSessionTest | 08c764a | 0aa5152 |
+| L1, L2, L3 | SecurityRoundRolesTest, AccountsRaceTest | 6ed42e6 | 1069753 |
+| M3, W8A-23, L5 | SecurityRoundRolesTest | 870df26 | c1d9bfa |
+| M2, L4, L14 | SecurityRoundInvitationTest | 43ed40e | 58bc13b |
+| L6 | AccountsRaceTest | 20dcdb0, test corrected in 858e645 | 1ee45f2 |
+| M1 | SecurityRoundProfileTest | 4857b26 | 1cd381d |
+| L8, L9, L15 | SecurityRoundCodeTest | ed32552 | efaa6c3 |
+| L7, L10, L12, L13, L16, W8A-8 | SecurityRoundRecordTest | 9c6d9b6 | 4d49bb0 |
+| the refused callers without a test | SecurityRoundRefusedTest, added cases, green at the first run | 99ffd32 | none needed |
+| L11 | not built: a named item for group F in the plan | | |
+
+L6 was not a clean red and green: the first red (20dcdb0) failed for a wrong reason in two of the three Actions (the forked child had no permission), and the code was pushed before that was seen. The test was corrected afterwards (858e645); then the old Actions were put back in the tree and it failed on all three for the right reason (6 failed, 6 passed, `out/W8AF-red-L6.txt`), and with 1ee45f2 it passed (12 passed).
+
+The 13 failing cases of the table above were corrected by the independent reviewer (0d944eb, merged in 7d1852d).
+
+Cases that a decision made wrong are not edited here. The hunks, each with its reason, are in `H:/WORK/AZMION/wp08-scratch/review-W8AF/proposed.diff` for an independent reviewer: CaregiverLinkTest (M2: `versions` in the form and the second consent row; W8A-23: the path), CaregiverExpiryTest (M2: `versions`), DependantTest (L10: a reason from the list), ProfileTest (W8A-8: the percentage computed now; M1: a managed child was given the birth date of an adult).
+
+Runs (code of 99ffd32, the last commit that changes the app or a test; outputs `out/W8AF-*.txt`):
+
+```
+<dorodi_test_wp08_people> php artisan test --compact tests/Feature/Accounts tests/Feature/Ui tests/Unit/Accounts tests/Architecture tests/Feature/Core/Settings tests/Feature/RouteCoverageTest.php
+Tests:    41 failed, 982 passed (45455 assertions)      all 41 are cases the proposed diff corrects:
+          CaregiverLinkTest 37, ProfileTest 2, CaregiverExpiryTest 1, DependantTest 1
+<dorodi_test_wp08_people> those four files with proposed.diff applied, then reverted
+Tests:    128 passed (744 assertions)
+<dorodi_test_wp08_race> php artisan test --compact tests/Feature/Schema/Concurrency/AccountsRaceTest.php
+Tests:    76 passed (208 assertions)
+Pint --test on the 52 PHP files of the round: PASS
+Larastan level 7, all configured paths: No errors
+check:fmt 448 files, check:lint, types:check: exit 0
+```
+
+LangPlaceholdersTest ran inside tests/Feature/Ui. Not run here: the whole suite, vitest, the browser tests and the build (the lead's gate).

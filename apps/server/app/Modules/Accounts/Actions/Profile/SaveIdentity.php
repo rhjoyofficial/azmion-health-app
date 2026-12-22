@@ -23,8 +23,9 @@ use Illuminate\Support\Facades\RateLimiter;
  * Saves the NID and the address of the own person or a managed dependant (plan-WP-08 decision 7), encrypted, with the
  * NID's blind index. Order: manage scope (404), fresh step-up and cool-off (decision 46), then the count of the try, then
  * the save. "This number is held by someone" is the one thing a refusal tells, so every try of a NID counts, taken or
- * refused; the count is here and not on the route, because an address alone is no try and the hit writes rows. The first
- * try over the limit writes the audit row and the fraud signal; later ones of the same window only answer 429.
+ * refused; the count is here and not on the route, because an address alone, or removing the number, is no try and the hit
+ * writes rows. The first try over the limit writes the audit row and the fraud signal; later ones of the same window only
+ * answer 429.
  * Two saves of one number in a race: the database's UNIQUE decides, the loser gets the same 422 `nid_unavailable`.
  */
 final class SaveIdentity
@@ -39,7 +40,7 @@ final class SaveIdentity
         private readonly Clock $clock,
     ) {}
 
-    /** @param  array{nid?: string, address?: string|null}  $data  only what was sent; the NID as digits (NidNumber) */
+    /** @param  array{nid?: string|null, address?: string|null}  $data  only what was sent; the NID as digits (NidNumber), null to remove it */
     public function handle(User $actor, string $personId, array $data): void
     {
         $this->access->authorize($actor, $personId, Scope::Manage);
@@ -55,7 +56,7 @@ final class SaveIdentity
      * Two unique keys can refuse the row. The NID's own is the answer of decision 7; the person's means that another first
      * save of the same person was quicker, so the row is there now and the save runs once more (review L3).
      *
-     * @param  array{nid?: string, address?: string|null}  $data
+     * @param  array{nid?: string|null, address?: string|null}  $data
      */
     private function save(string $personId, array $data, bool $again = false): void
     {
@@ -64,9 +65,9 @@ final class SaveIdentity
                 $now = $this->clock->now();
                 $row = PersonIdentity::query()->where('person_id', $personId)->lockForUpdate()->first();
                 $changes = [];
-                if (isset($data['nid']) && $row?->nid_number_enc !== $data['nid']) {
+                if (array_key_exists('nid', $data) && $row?->nid_number_enc !== $data['nid']) {
                     $changes['nid_number_enc'] = $data['nid'];
-                    $changes['nid_hash'] = BlindIndex::of(BlindIndex::NID, $data['nid']);
+                    $changes['nid_hash'] = $data['nid'] === null ? null : BlindIndex::of(BlindIndex::NID, $data['nid']);
                 }
                 if (array_key_exists('address', $data) && $row?->address_enc !== $data['address']) {
                     $changes['address_enc'] = $data['address'];

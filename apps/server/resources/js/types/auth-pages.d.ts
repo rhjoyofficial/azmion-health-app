@@ -169,6 +169,12 @@ export type RenewConsentPageProps = {
     })[];
     /** Shown when the required tick is declined (FL-43 step 4). */
     dataRightsUrl: string;
+    /** AI listening was withdrawn alone and stays off (plan-WP-08 decision 24). Optional until groups C and E1 are joined. */
+    aiListeningOff?: boolean;
+    /** Pages without `consent-current`; `signOut` is a POST. Null at the sign-in gate: the person is still a guest there. */
+    links?: { consentHistory: string; devices: string; signOut: string } | null;
+    /** Each managed dependant whose consent is due, with its own page (decision 50); empty at the sign-in gate. */
+    dependantsDue?: { personId: string; name: string; consentUrl: string }[];
     problem: AuthProblem | null;
     /** POST { ticks, versions }; declining the required tick signs the person out. */
     actions: { submit: string };

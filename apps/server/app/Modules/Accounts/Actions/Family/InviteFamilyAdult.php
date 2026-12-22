@@ -12,6 +12,7 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Families;
+use App\Modules\Accounts\Support\InviteLimit;
 use App\Modules\Accounts\Support\IssuedInvitation;
 use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Accounts\Support\SensitiveAction;
@@ -30,6 +31,7 @@ final class InviteFamilyAdult
         private readonly CreateFamilyGroup $createGroup,
         private readonly CreateInvitation $invitations,
         private readonly SensitiveAction $sensitive,
+        private readonly InviteLimit $limit,
     ) {}
 
     /**
@@ -42,6 +44,7 @@ final class InviteFamilyAdult
             $this->families->holder($actor, $groupId);
         }
         $this->sensitive->check($actor);
+        $this->limit->count($actor);
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $phone);
         if ($actor->phone_hash === $phoneHash) {
             throw new AccountsProblem('invite_self', 422, 'phone');
