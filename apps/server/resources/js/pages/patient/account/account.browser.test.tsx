@@ -622,6 +622,7 @@ const consents: ConsentsPageProps = {
         withdrawOptional: '/app/people/p1/consents/optional/withdraw',
         withdrawRequired: '/app/people/p1/consents/required/withdraw',
         agree: null,
+        agreeOptional: null,
         dataRights: '/app/account/data-rights',
     },
 };

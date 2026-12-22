@@ -94,6 +94,7 @@ const props: ConsentsPageProps = {
         withdrawOptional: '/app/people/p1/consents/withdraw-optional',
         withdrawRequired: '/app/people/p1/consents/withdraw-required',
         agree: null,
+        agreeOptional: null,
         dataRights: '/app/account/data-rights',
     },
 };
@@ -329,6 +330,61 @@ describe('consents page', () => {
                 'Agree to the required text first. Then AI listening can be turned on.',
             ),
         ).toBeVisible();
+    });
+
+    // Off, although the required text was given: a newer version waits. Only the server knows that.
+    it('says why the server refused to turn AI listening on, next to the switch', async () => {
+        const user = userEvent.setup();
+        const refusal =
+            'This person needs to accept the new terms first. Open their consent page.';
+        const view = renderKit(<Consents {...props} aiListening={false} />);
+
+        await user.click(screen.getByRole('switch', { name: 'AI listening' }));
+        await user.click(
+            within(screen.getByRole('alertdialog')).getByRole('button', {
+                name: 'Turn AI listening back on',
+            }),
+        );
+        signedIn({ errors: { enabled: refusal } });
+        act(() => {
+            const answer = visitOptions(0) as Callbacks & {
+                onError?: (errors: Record<string, string>) => void;
+            };
+            answer.onError?.({ enabled: refusal });
+            answer.onFinish?.();
+        });
+        view.rerender(<Consents {...props} aiListening={false} />);
+
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(
+            within(
+                screen.getByRole('region', { name: 'AI listening' }),
+            ).getByText(refusal),
+        ).toBeVisible();
+        expect(screen.getByRole('switch')).not.toBeChecked();
+    });
+
+    it('has the way to the optional text while it can be given, and only then', () => {
+        const view = renderKit(
+            <Consents
+                {...props}
+                optionalGiven={false}
+                actions={{
+                    ...props.actions,
+                    withdrawOptional: null,
+                    agreeOptional: '/app/people/p1/consents/optional',
+                }}
+            />,
+        );
+
+        expect(
+            screen.getByRole('link', { name: 'Read the text and agree' }),
+        ).toHaveAttribute('href', '/app/people/p1/consents/optional');
+
+        view.rerender(<Consents {...props} />);
+        expect(
+            screen.queryByRole('link', { name: 'Read the text and agree' }),
+        ).toBeNull();
     });
 
     it('shows the two agreements with their state in words', () => {

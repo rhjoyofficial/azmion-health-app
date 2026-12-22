@@ -199,6 +199,55 @@ describe('consent for a dependant', () => {
         });
     });
 
+    // The page of `actions.agreeOptional`: the optional text alone, of the viewer or of a dependant.
+    it('with the optional text alone: nothing is needed, nothing waits, and nobody is acted for', async () => {
+        const user = userEvent.setup();
+        renderKit(
+            <ConsentRenewPerson {...props} documents={[props.documents[1]]} />,
+        );
+
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+            'Offers and making the service better (optional)',
+        );
+        expect(
+            screen.getByText(
+                'This is about Nusrat Jahan. You can agree or leave it. Care stays the same.',
+            ),
+        ).toBeVisible();
+        expect(screen.queryByText(/Consent needed/)).toBeNull();
+        expect(screen.queryByText(/cannot book/)).toBeNull();
+        expect(screen.queryByText(/Acting for/)).toBeNull();
+
+        await user.click(
+            screen.getByRole('checkbox', { name: 'I agree (optional)' }),
+        );
+        await user.click(screen.getByRole('button', { name: 'Save consent' }));
+        expect(post.mock.calls[0]?.[1]).toEqual({
+            ticks: { signup_optional: true },
+            versions: { signup_optional: 2 },
+            shownLocale: 'en',
+        });
+    });
+
+    it.each(['ticks', 'versions'])(
+        'with the optional text alone: a refusal on %s stands at its tick',
+        async (field) => {
+            const user = userEvent.setup();
+            signedIn({ errors: { [field]: 'Nothing was saved.' } });
+            renderKit(
+                <ConsentRenewPerson
+                    {...props}
+                    documents={[props.documents[1]]}
+                />,
+            );
+            const tick = screen.getByRole('checkbox');
+
+            expect(tick).toHaveAccessibleDescription(/Nothing was saved\./);
+            await user.click(tick);
+            expect(tick).toHaveAccessibleDescription(/Nothing was saved\./);
+        },
+    );
+
     it('says AI listening stays off when it was withdrawn alone', () => {
         const { rerender } = renderKit(
             <ConsentRenewPerson {...props} aiListeningOff />,
