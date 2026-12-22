@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Crypto\InviteCodeMac;
@@ -24,6 +25,7 @@ use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PersonIdentity;
+use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Calls\Models\Consult;
@@ -32,7 +34,6 @@ use Database\Seeders\Accounts\ConsentDocumentSeeder;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\RaceTurn;
@@ -828,11 +829,19 @@ describe('group A after the security review', function (): void {
                     app(RemoveFamilyAdult::class)->handle($holder, $family['group'], $member->id);
                 }
                 RaceTurn::signal($turn);
-                usleep(300_000);
+                usleep(1_000_000);
             }),
             function () use ($work, $turn): void {
-                // The race is about the basis; the permission has its own tests (SecurityRoundRolesTest).
-                Gate::before(fn (): bool => true);
+                // The race is about the basis; the permission has its own tests (SecurityRoundRolesTest) and no catalogue here.
+                app()->instance(PermissionLookup::class, new class implements PermissionLookup
+                {
+                    public function permissionsFor(User $user): array
+                    {
+                        return [AccountPermissions::ACTING_FOR];
+                    }
+                });
+                // Loading the classes takes longer than the first child waits: before the turn, not inside it.
+                array_map(app(...), [ChangeCaregiverScopes::class, InviteCaregiver::class, AcceptInvitation::class]);
                 RaceTurn::await($turn);
                 $work();
             },
