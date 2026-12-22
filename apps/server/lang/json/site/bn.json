@@ -16,12 +16,13 @@
     "site.blog.older": "আগের লেখা",
     "site.blog.newest": "সবচেয়ে নতুন লেখা",
     "site.legal.heading": "আইনি তথ্য",
-    "site.legal.consent_heading": "সম্মতির লেখা",
+    "site.legal.consent_heading": "সম্মতিপত্র",
     "site.legal.draft_line": "এই লেখাটি খসড়া। আইনজীবীর অনুমোদনের আগে এটি চূড়ান্ত নয়।",
     "site.legal.version": "সংস্করণ {n}",
     "site.doctors.heading": "ডাক্তার খুঁজুন",
+    "site.doctors.strip_heading": "আমাদের ডাক্তাররা",
     "site.doctors.search_name": "নাম দিয়ে খুঁজুন",
-    "site.doctors.speciality": "বিশেষত্ব",
+    "site.doctors.speciality": "কোন বিষয়ের ডাক্তার",
     "site.doctors.language": "ভাষা",
     "site.doctors.female": "নারী ডাক্তার",
     "site.doctors.male": "পুরুষ ডাক্তার",
@@ -32,5 +33,5 @@
     "site.doctors.no_match": "আপনার খোঁজের সাথে কোনো ডাক্তার মেলেনি",
     "site.doctors.being_prepared": "ডাক্তারদের তালিকা তৈরি হচ্ছে",
     "site.doctors.sign_in_to_book": "বুক করতে সাইন ইন করুন",
-    "site.seo.not_found_title": "পাতাটি পাওয়া যায়নি"
+    "site.seo.not_found_title": "পাতাটি খুঁজে পাওয়া যায়নি"
 }

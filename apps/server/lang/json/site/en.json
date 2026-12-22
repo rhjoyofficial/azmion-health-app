@@ -20,6 +20,7 @@
     "site.legal.draft_line": "This text is a draft. It is not final until a lawyer has approved it.",
     "site.legal.version": "Version {n}",
     "site.doctors.heading": "Find a doctor",
+    "site.doctors.strip_heading": "Our doctors",
     "site.doctors.search_name": "Search by name",
     "site.doctors.speciality": "Speciality",
     "site.doctors.language": "Language",

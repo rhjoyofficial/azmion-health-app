@@ -1,7 +1,9 @@
 // Loads the translation files of one language (plan-WP-06 decision 14): every namespace folder
 // lang/json/<namespace>/<locale>.json, merged. Vite splits them per file, so a page never ships the
-// other language.
+// other language, and a page of the public website not the words of the staff (surfaces.ts).
 import type { Locale, Messages } from './i18n';
+import { surfaceLoads } from './surfaces';
+import type { WordSurface } from './surfaces';
 
 type FileLoader = () => Promise<{ default: Messages }>;
 
@@ -17,7 +19,8 @@ const fetchJson: FetchJson = (url) =>
     });
 
 /**
- * A loader over a set of translation files. A successful load is kept (one fetch per language).
+ * A loader over a set of translation files. A successful load is kept (one fetch per language and
+ * surface; a file both surfaces use is one module, so the browser fetches it once).
  * A failed load is retried once, and a failure is never kept, so the next call tries again
  * (verifier round 2, LOW 5). The retry fetches each file's built URL with a fresh `?retry=`
  * query (verifier round 3, LOW 6): a browser may keep a failed module import in its module map,
@@ -27,27 +30,27 @@ export function createMessageLoader(
     files: Record<string, FileLoader>,
     urls: Record<string, string> = {},
     fetchFile: FetchJson = fetchJson,
-): (locale: Locale) => Promise<Messages> {
-    const cache = new Map<Locale, Promise<Messages>>();
-    const ofLocale = (locale: Locale) =>
-        Object.entries(files).filter(([path]) =>
-            path.endsWith(`/${locale}.json`),
-        );
+): (locale: Locale, surface?: WordSurface) => Promise<Messages> {
+    const cache = new Map<string, Promise<Messages>>();
+    const filesOf = (locale: Locale, surface: WordSurface) =>
+        Object.entries(files).filter(([path]) => {
+            const [folder, file] = path.split('/').slice(-2);
+
+            return file === `${locale}.json` && surfaceLoads(surface, folder!);
+        });
     const merge = (parts: Messages[]) =>
         Object.assign({}, ...parts) as Messages;
 
-    const firstTry = (locale: Locale): Promise<Messages> =>
+    const firstTry = (wanted: [string, FileLoader][]): Promise<Messages> =>
         Promise.all(
-            ofLocale(locale).map(([, load]) =>
-                load().then((module) => module.default),
-            ),
+            wanted.map(([, load]) => load().then((module) => module.default)),
         ).then(merge);
 
-    const retry = (locale: Locale): Promise<Messages> => {
+    const retry = (wanted: [string, FileLoader][]): Promise<Messages> => {
         const fresh = Date.now().toString(36);
 
         return Promise.all(
-            ofLocale(locale).map(([path, load]) => {
+            wanted.map(([path, load]) => {
                 const url = urls[path];
 
                 return url
@@ -57,18 +60,20 @@ export function createMessageLoader(
         ).then(merge);
     };
 
-    return (locale) => {
-        const kept = cache.get(locale);
+    return (locale, surface = 'all') => {
+        const key = `${locale} ${surface}`;
+        const kept = cache.get(key);
 
         if (kept) {
             return kept;
         }
 
-        const attempt = firstTry(locale).catch(() => retry(locale));
-        cache.set(locale, attempt);
+        const wanted = filesOf(locale, surface);
+        const attempt = firstTry(wanted).catch(() => retry(wanted));
+        cache.set(key, attempt);
         attempt.catch(() => {
-            if (cache.get(locale) === attempt) {
-                cache.delete(locale);
+            if (cache.get(key) === attempt) {
+                cache.delete(key);
             }
         });
 

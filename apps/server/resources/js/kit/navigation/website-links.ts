@@ -4,7 +4,7 @@
 // server (Web\Support\SiteLinks), which also knows which CMS pages are live.
 import type { Locale } from '@/types/ui-kit';
 import type { FooterColumn } from './website-footer';
-import type { TopLink } from './top-bars';
+import type { TopLink } from './website-top-bar';
 
 export function websiteLinks(locale: Locale): readonly TopLink[] {
     return [

@@ -116,7 +116,7 @@ const samples = {
 };
 
 const alertTones: AlertTone[] = ['danger', 'warning', 'info', 'ai', 'success'];
-const errorStatuses: ErrorStatus[] = [403, 404, 419, 422, 500, 503];
+const errorStatuses: ErrorStatus[] = [403, 404, 419, 422, 429, 500, 503];
 
 type OpenOverlay =
     | 'info'
@@ -362,7 +362,7 @@ export default function FeedbackSection() {
                 </Tooltip>
             </Row>
 
-            <Row title="ErrorPage: 403, 404, 419, 500, 503 (compact form; the page form adds the code as h1)">
+            <Row title="ErrorPage: 403, 404, 419, 422, 429, 500, 503 (compact form; the page form adds the code as h1)">
                 <div className="grid w-full gap-3 md:grid-cols-2">
                     {errorStatuses.map((status) => (
                         <div

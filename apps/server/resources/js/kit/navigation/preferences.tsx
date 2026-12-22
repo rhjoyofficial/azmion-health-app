@@ -8,18 +8,18 @@
 // the browser, so the patient web opens in the same language later. LargeTextToggle (FR-WEB-07,
 // decision 34) works like the low-data switch, with the `dorodi_large_text` cookie.
 import { router } from '@inertiajs/react';
-import { AArrowUp, Check, Globe, SignalLow } from 'lucide-react';
+import { AArrowUp, Check, Gauge, Globe } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { SegmentedControl } from '@/kit/forms/segmented-control';
 import { usePrefs } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
+import { LARGE_TEXT_COOKIE, LOW_DATA_COOKIE } from '@/kit/theme/switch-cookies';
 import { cn } from '@/lib/utils';
 import { update as updateLocale } from '@/routes/locale';
 import type { Locale } from '@/types/ui-kit';
 
 const LOCALE_COOKIE = 'locale';
-const LOW_DATA_COOKIE = 'dorodi_low_data';
-const LARGE_TEXT_COOKIE = 'dorodi_large_text';
 const ONE_YEAR_SECONDS = 60 * 60 * 24 * 365;
 
 /** Each language is named in its own words (বাংলা, English), whatever the page language. */
@@ -229,42 +229,22 @@ export function LanguageToggle({
     );
 }
 
-export function LowDataToggle({ className }: { className?: string }) {
-    const { t } = useI18n();
-    const { low_data: on } = usePrefs();
-
-    return (
-        <button
-            type="button"
-            aria-pressed={on}
-            onClick={() => {
-                rememberChoice(LOW_DATA_COOKIE, on ? '0' : '1');
-                router.reload();
-            }}
-            className={cn(
-                'inline-flex min-h-touch items-center gap-1.5 rounded-full px-3 text-caption transition-colors motion-reduce:transition-none',
-                on
-                    ? 'bg-surface-primary-subtle text-text-link'
-                    : 'text-text-secondary hover:bg-surface-sunken',
-                className,
-            )}
-        >
-            <Icon icon={SignalLow} size="sm" />
-            {t('nav.low_data.label')}
-        </button>
-    );
-}
-
-export function LargeTextToggle({
-    tone = 'ink',
+/** A switch kept in one cookie of the browser: the click writes it, then the page loads its props again. */
+function CookieSwitch({
+    cookie,
+    on,
+    icon,
+    label,
+    tone,
     className,
 }: {
-    /** light on dark ground (the website footer). */
-    tone?: 'ink' | 'light';
+    cookie: string;
+    on: boolean;
+    icon: LucideIcon;
+    label: string;
+    tone: 'ink' | 'light';
     className?: string;
 }) {
-    const { t } = useI18n();
-    const { large_text: on } = usePrefs();
     const look =
         tone === 'ink'
             ? {
@@ -281,7 +261,7 @@ export function LargeTextToggle({
             type="button"
             aria-pressed={on}
             onClick={() => {
-                rememberChoice(LARGE_TEXT_COOKIE, on ? '0' : '1');
+                rememberChoice(cookie, on ? '0' : '1');
                 router.reload();
             }}
             className={cn(
@@ -291,8 +271,46 @@ export function LargeTextToggle({
             )}
         >
             {/* The check mark says "on" without colour. */}
-            <Icon icon={on ? Check : AArrowUp} size="sm" />
-            {t('nav.large_text.label')}
+            <Icon icon={on ? Check : icon} size="sm" />
+            {label}
         </button>
+    );
+}
+
+type CookieSwitchLook = {
+    /** light on dark ground (the website footer). */
+    tone?: 'ink' | 'light';
+    className?: string;
+};
+
+export function LowDataToggle({ tone = 'ink', className }: CookieSwitchLook) {
+    const { t } = useI18n();
+    const { low_data: on } = usePrefs();
+
+    return (
+        <CookieSwitch
+            cookie={LOW_DATA_COOKIE}
+            on={on}
+            icon={Gauge}
+            label={t('nav.low_data.label')}
+            tone={tone}
+            className={className}
+        />
+    );
+}
+
+export function LargeTextToggle({ tone = 'ink', className }: CookieSwitchLook) {
+    const { t } = useI18n();
+    const { large_text: on } = usePrefs();
+
+    return (
+        <CookieSwitch
+            cookie={LARGE_TEXT_COOKIE}
+            on={on}
+            icon={AArrowUp}
+            label={t('nav.large_text.label')}
+            tone={tone}
+            className={className}
+        />
     );
 }

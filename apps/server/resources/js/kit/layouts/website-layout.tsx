@@ -1,5 +1,5 @@
 // WebsiteLayout (WB-01, plan-WP-06 decision 22): the public pages, Bangla first, top menu and no
-// sidebar (CR-15), language and low-data switches in the top bar, the dark footer. No ad pixels
+// sidebar (CR-15), the switches in the menu and in the dark footer. No ad pixels
 // and no third-party request (BR-09). The page renders its own <Head title>. A page of the public
 // website uses it through `site/site-shell.tsx`; every other page gets the fallback links.
 import type { ReactNode } from 'react';
@@ -12,8 +12,8 @@ import {
     websiteFooterColumns,
     websiteLinks,
 } from '@/kit/navigation/website-links';
-import type { TopLink } from '@/kit/navigation/top-bars';
-import { WebsiteTopBar } from '@/kit/navigation/top-bars';
+import type { TopLink } from '@/kit/navigation/website-top-bar';
+import { WebsiteTopBar } from '@/kit/navigation/website-top-bar';
 import { LayoutBanners } from './slots';
 
 export function WebsiteLayout({
@@ -41,7 +41,11 @@ export function WebsiteLayout({
     const { locale } = usePrefs();
 
     return (
-        <div className="flex min-h-svh flex-col bg-surface-page">
+        // data-website: three weights of the Bangla font, not four (app.css).
+        <div
+            data-website=""
+            className="flex min-h-svh flex-col bg-surface-page"
+        >
             <SkipLink />
             <WebsiteTopBar
                 links={links ?? websiteLinks(locale)}

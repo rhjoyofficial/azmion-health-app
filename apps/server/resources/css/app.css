@@ -281,6 +281,15 @@ html[data-low-data] :is(.text-mono, .font-mono) {
     font-family: ui-monospace, monospace;
 }
 
+/* The website in Bangla uses three weights of its font, not four (plan-WP-10 decision 33): one more weight is
+   88 KB on the first view, and only captions ask for it. tokens.css sets the weights again on every
+   element of a language, so this rule names every element too. */
+[data-website]:lang(bn),
+[data-website] :lang(bn) {
+    --type-caption-weight: 400;
+    --type-small-weight: 400;
+}
+
 @layer base {
     * {
         @apply border-border;

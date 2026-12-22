@@ -6,8 +6,8 @@ import type { ReactNode } from 'react';
 import { usePrefs } from '@/kit/i18n/hooks';
 import { WebsiteLayout } from '@/kit/layouts/website-layout';
 import type { LanguageHrefs } from '@/kit/navigation/preferences';
-import type { TopLink } from '@/kit/navigation/top-bars';
 import type { FooterColumn } from '@/kit/navigation/website-footer';
+import type { TopLink } from '@/kit/navigation/website-top-bar';
 import { signIn } from '@/routes/app';
 
 /** The `site` prop of every page: finished addresses, made by the server (Web\Support\SiteProps). */
