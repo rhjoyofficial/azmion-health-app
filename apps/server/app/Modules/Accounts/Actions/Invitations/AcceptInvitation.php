@@ -14,6 +14,7 @@ use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyMember;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\CaregiverLinks;
@@ -85,6 +86,9 @@ final class AcceptInvitation
         $groupId = (string) $invitation->family_group_id;
         $this->families->lock($groupId);
         $person = $this->families->ownPerson($invitee);
+        // The member row and the consent below need this person row, and openLink() of somebody who is let in to care for the
+        // same person locks it before the user rows: so it comes before them here too (review RW8AF2, finding 2).
+        Person::query()->whereKey($person->id)->lock('for key share')->firstOrFail();
         $inviter = $this->liveInviter($invitee, $invitation, $this->families->adultUserIds($groupId));
         // Only the holder lets an adult in, who then manages every dependant: one who has handed the family over or left it
         // does not any more. Asked under the group lock, as the send asks it.
