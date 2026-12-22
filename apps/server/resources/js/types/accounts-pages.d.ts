@@ -843,6 +843,8 @@ export type DataRightsPageProps = {
         /** POST { type, details }: step-up and cool-off for export and deletion. */
         requestUrl: string;
     })[];
+    /** The person `?person=` names, when it is one of `people`; null otherwise. The page starts on it. */
+    selectedPersonId: string | null;
     /**
      * The viewer's own requests: any type, for the own person and each dependant managed. For a removed dependant
      * inside the restore window its export requests only, never a correction or a deletion (decision 49). Nobody

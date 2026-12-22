@@ -16,7 +16,8 @@ use Illuminate\Support\Facades\DB;
  * `accounts.family` (plan-WP-08 decisions 30 and 31): the families the person is in now, their own place in each, and
  * the other members by name, role and relationship, which is what the family page shows them, and the invitations about
  * the person. Never another member's birth date, phone, NID or health data; the last 3 digits of an invited number only
- * while the invitation waits, which is as long as the pages show them.
+ * for a caregiver invitation and while it waits: the caregivers page shows them to every manager that long, and no page
+ * shows the number a dependant's own account is offered to.
  */
 final class FamilySection implements PersonDataSection
 {
@@ -65,7 +66,7 @@ final class FamilySection implements PersonDataSection
         $invitations = DB::table('account_invitations')->where('person_id', $personId)->orderBy('created_at')->orderBy('id')
             ->get(['kind', 'status', 'phone_last3', 'expires_at', 'created_at']);
         foreach ($invitations as $invitation) {
-            $waits = $invitation->status === 'pending' && CarbonImmutable::parse((string) $invitation->expires_at)->greaterThan($this->clock->now());
+            $waits = $invitation->kind === 'caregiver' && $invitation->status === 'pending' && CarbonImmutable::parse((string) $invitation->expires_at)->greaterThan($this->clock->now());
             $part->line('invitation', '@kind.'.$invitation->kind, '@invite.'.$invitation->status, $waits ? '@number_ending' : null, $waits ? (string) $invitation->phone_last3 : null,
                 SectionPart::day($invitation->created_at));
         }

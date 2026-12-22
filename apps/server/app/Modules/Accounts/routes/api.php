@@ -89,5 +89,5 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         Route::post('profiles/{person}/data-requests', [DataRequestsController::class, 'store'])->middleware(['throttle:exports', BindDataSubject::class, Idempotency::class])->name('profiles.data-requests.store');
         Route::get('profiles/{person}/data-requests', [DataRequestsController::class, 'index'])->middleware(['throttle:api', BindDataSubject::class])->name('profiles.data-requests.index');
         Route::post('me/data-requests/{req}/cancel', [DataRequestsController::class, 'cancel'])->middleware('throttle:api')->name('me.data-requests.cancel');
-        Route::get('me/data-requests/{req}/download', [DataRequestsController::class, 'download'])->middleware('throttle:exports')->name('me.data-requests.download');
+        Route::get('me/data-requests/{req}/download', [DataRequestsController::class, 'download'])->middleware('throttle:api')->name('me.data-requests.download');
     });
