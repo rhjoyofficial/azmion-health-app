@@ -15,7 +15,8 @@ import { Icon } from '@/kit/icons/icon';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from './brand-logo';
-import { LanguageToggle, LowDataToggle } from './preferences';
+import { LanguageToggle, LargeTextToggle, LowDataToggle } from './preferences';
+import type { LanguageHrefs } from './preferences';
 import { SidebarMenuToggle } from './sidebar';
 
 export type TopLink = { href: string; labelKey: string };
@@ -211,11 +212,14 @@ export function WebsiteTopBar({
     homeHref = '/',
     signInHref,
     bookHref,
+    languageHrefs,
 }: {
     links: readonly TopLink[];
     homeHref?: string;
     signInHref?: string;
     bookHref?: string;
+    /** Set on the public website: the language switch is links, not a POST. */
+    languageHrefs?: LanguageHrefs;
 }) {
     const { t } = useI18n();
     const [open, setOpen] = useState(false);
@@ -237,27 +241,30 @@ export function WebsiteTopBar({
     ) : null;
 
     return (
-        <header className="sticky top-0 z-10 border-b border-border-default bg-surface-card">
+        // The words of the menu need more room with every page that goes live, in English and with
+        // large text. So the bar asks for its own width in rem (@7xl = 80rem: 1280 px, and 1664 px
+        // with 130 % text), and shows the menu button below it.
+        <header className="@container sticky top-0 z-10 border-b border-border-default bg-surface-card">
             <div className="mx-auto flex h-16 max-w-[90rem] items-center gap-4 px-20 max-xl:px-6 max-md:px-4">
                 <Link href={homeHref} className="rounded-sm">
                     <BrandLogo size="md" />
                 </Link>
                 <nav
                     aria-label={t('nav.website.label')}
-                    className="flex flex-1 justify-center max-md:hidden"
+                    className="hidden flex-1 justify-center @7xl:flex"
                 >
                     <TopLinks
                         links={links}
-                        className="flex items-center gap-8 max-lg:gap-4"
+                        className="flex items-center gap-3 text-center @min-[90rem]:gap-8"
                     />
                 </nav>
-                <div className="flex items-center gap-2 max-md:hidden">
+                <div className="hidden shrink-0 items-center gap-2 @7xl:flex">
                     <LowDataToggle />
-                    <LanguageToggle variant="link" />
+                    <LanguageToggle variant="link" hrefs={languageHrefs} />
                     {signIn}
                     {book}
                 </div>
-                <div className="flex flex-1 justify-end md:hidden">
+                <div className="flex flex-1 justify-end @7xl:hidden">
                     <button
                         type="button"
                         aria-label={t('nav.menu.open')}
@@ -287,8 +294,9 @@ export function WebsiteTopBar({
                         />
                     </nav>
                     <div className="flex flex-wrap items-center gap-2 border-t border-border-default pt-3">
-                        <LanguageToggle variant="link" />
+                        <LanguageToggle variant="link" hrefs={languageHrefs} />
                         <LowDataToggle />
+                        <LargeTextToggle />
                         {signIn}
                         {book}
                     </div>

@@ -8,7 +8,11 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AccountSwitcher, UserMenu } from '@/kit/navigation/account';
 import { ActingForBar, SampleDataRibbon } from '@/kit/navigation/bars';
-import { LanguageToggle, LowDataToggle } from '@/kit/navigation/preferences';
+import {
+    LanguageToggle,
+    LargeTextToggle,
+    LowDataToggle,
+} from '@/kit/navigation/preferences';
 import type { NavNode } from '@/kit/navigation/nav-tree';
 import { NavSidebar, SidebarUser } from '@/kit/navigation/sidebar';
 import {
@@ -24,6 +28,11 @@ import {
     websiteLinks,
 } from '@/kit/navigation/website-links';
 import { adminMenu, adminPermissions, financePermissions } from '../demo-menus';
+
+const languageHrefs = {
+    bn: '/dev/ui-kit?lang=bn',
+    en: '/dev/ui-kit?lang=en',
+};
 
 function Row({ title, children }: { title: string; children: ReactNode }) {
     return (
@@ -85,7 +94,7 @@ function SidebarBox({
 }
 
 export default function NavigationSection() {
-    const { t } = useI18n();
+    const { t, locale } = useI18n();
     const [person, setPerson] = useState('me');
     const people = [
         {
@@ -193,9 +202,9 @@ export default function NavigationSection() {
                         }
                     />
                     <WebsiteTopBar
-                        links={websiteLinks}
+                        links={websiteLinks(locale)}
                         signInHref="/login"
-                        bookHref="/doctors"
+                        bookHref={`/${locale}/doctors`}
                     />
                 </div>
             </Row>
@@ -216,7 +225,10 @@ export default function NavigationSection() {
                 <LanguageToggle />
                 <LanguageToggle variant="link" />
                 <LanguageToggle variant="inline" />
+                <LanguageToggle variant="link" hrefs={languageHrefs} />
+                <LanguageToggle variant="inline" hrefs={languageHrefs} />
                 <LowDataToggle />
+                <LargeTextToggle />
             </Row>
             <Row title={t('nav.demo.section.acting_for')}>
                 <div className="flex w-full flex-col gap-2">
@@ -240,7 +252,7 @@ export default function NavigationSection() {
             </Row>
             <Row title={t('nav.demo.section.footer')}>
                 <div className="w-full overflow-hidden rounded-md">
-                    <WebsiteFooter columns={websiteFooterColumns} />
+                    <WebsiteFooter columns={websiteFooterColumns(locale)} />
                 </div>
             </Row>
         </div>

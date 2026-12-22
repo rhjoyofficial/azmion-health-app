@@ -1,6 +1,7 @@
 // Website / Footer 55:1594: dark in both themes (night/900), brand and tagline, the emergency call
 // (BR-10: help first, "999" in Latin digits; the Figma pill here, the number from the one
-// EMERGENCY_TEL of kit/feedback/emergency), four link columns, copyright, photo note, language.
+// EMERGENCY_TEL of kit/feedback/emergency), up to four link columns, copyright, photo note, language
+// and large text (plan-WP-10 decision 34).
 import { Link } from '@inertiajs/react';
 import { Siren } from 'lucide-react';
 import { useState } from 'react';
@@ -8,7 +9,8 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { EMERGENCY_TEL } from '@/kit/feedback/emergency';
 import { Icon } from '@/kit/icons/icon';
 import { BrandLogo } from './brand-logo';
-import { LanguageToggle } from './preferences';
+import { LanguageToggle, LargeTextToggle } from './preferences';
+import type { LanguageHrefs } from './preferences';
 import type { TopLink } from './top-bars';
 
 export type FooterColumn = { titleKey: string; links: readonly TopLink[] };
@@ -16,9 +18,12 @@ export type FooterColumn = { titleKey: string; links: readonly TopLink[] };
 export function WebsiteFooter({
     columns,
     year,
+    languageHrefs,
 }: {
     columns: readonly FooterColumn[];
     year?: number;
+    /** Set on the public website: the language switch is links, not a POST. */
+    languageHrefs?: LanguageHrefs;
 }) {
     const { t } = useI18n();
     // Read once per mount: the year cannot change during a page view that matters.
@@ -76,7 +81,14 @@ export function WebsiteFooter({
                         })}
                     </p>
                     <p>{t('nav.footer.photos')}</p>
-                    <LanguageToggle variant="inline" tone="light" />
+                    <div className="flex flex-wrap items-center gap-2">
+                        <LanguageToggle
+                            variant="inline"
+                            tone="light"
+                            hrefs={languageHrefs}
+                        />
+                        <LargeTextToggle tone="light" />
+                    </div>
                 </div>
             </div>
         </footer>

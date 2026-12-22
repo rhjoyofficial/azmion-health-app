@@ -1,8 +1,11 @@
 // WebsiteLayout (WB-01, plan-WP-06 decision 22): the public pages, Bangla first, top menu and no
 // sidebar (CR-15), language and low-data switches in the top bar, the dark footer. No ad pixels
-// and no third-party request (BR-09). The page renders its own <Head title>.
+// and no third-party request (BR-09). The page renders its own <Head title>. A page of the public
+// website uses it through `site/site-shell.tsx`; every other page gets the fallback links.
 import type { ReactNode } from 'react';
+import { usePrefs } from '@/kit/i18n/hooks';
 import { SkipLink } from '@/kit/navigation/bars';
+import type { LanguageHrefs } from '@/kit/navigation/preferences';
 import type { FooterColumn } from '@/kit/navigation/website-footer';
 import { WebsiteFooter } from '@/kit/navigation/website-footer';
 import {
@@ -14,33 +17,47 @@ import { WebsiteTopBar } from '@/kit/navigation/top-bars';
 import { LayoutBanners } from './slots';
 
 export function WebsiteLayout({
-    links = websiteLinks,
-    footerColumns = websiteFooterColumns,
+    links,
+    footerColumns,
+    homeHref,
     signInHref,
     bookHref,
+    languageHrefs,
     banner,
     children,
 }: {
+    /** Without links and columns: the fixed pages, in the language of the user. */
     links?: readonly TopLink[];
     footerColumns?: readonly FooterColumn[];
+    /** Where the logo leads; the website's home in the language of the user when absent. */
+    homeHref?: string;
     signInHref?: string;
     bookHref?: string;
+    /** This page in each language; the switch is then links (no session), not a POST. */
+    languageHrefs?: LanguageHrefs;
     banner?: ReactNode;
     children: ReactNode;
 }) {
+    const { locale } = usePrefs();
+
     return (
         <div className="flex min-h-svh flex-col bg-surface-page">
             <SkipLink />
             <WebsiteTopBar
-                links={links}
+                links={links ?? websiteLinks(locale)}
+                homeHref={homeHref ?? `/${locale}`}
                 signInHref={signInHref}
                 bookHref={bookHref}
+                languageHrefs={languageHrefs}
             />
             <LayoutBanners>{banner}</LayoutBanners>
             <main id="main" tabIndex={-1} className="flex-1 outline-none">
                 {children}
             </main>
-            <WebsiteFooter columns={footerColumns} />
+            <WebsiteFooter
+                columns={footerColumns ?? websiteFooterColumns(locale)}
+                languageHrefs={languageHrefs}
+            />
         </div>
     );
 }
