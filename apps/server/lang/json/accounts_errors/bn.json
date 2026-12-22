@@ -24,5 +24,6 @@
     "accounts_errors.phone_move_own_number": "এই অনুরোধ একটি অ্যাকাউন্ট আপনার নিজের নম্বরে নিয়ে যায়। অন্য কাউকে এটি যাচাই করতে হবে।",
     "accounts_errors.phone_move_unavailable": "এই নম্বরে স্থানান্তর করা যাবে না। সাপোর্টে যোগাযোগ করুন।",
     "accounts_errors.precondition_required": "এই পরিবর্তনটি পাঠানো যায়নি। পাতাটি আবার খুলে আরেকবার চেষ্টা করুন।",
+    "accounts_errors.record_read_only": "এটি ডাক্তারের লেখা। এখানে বদলানো যায় না, সংশোধনের আবেদন করুন।",
     "accounts_errors.request_cancelled": "এই অনুরোধটি বাতিল হয়েছে। কিছুই করা হয়নি।"
 }

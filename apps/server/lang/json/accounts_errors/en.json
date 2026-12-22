@@ -24,5 +24,6 @@
     "accounts_errors.phone_move_own_number": "This request moves an account to your own number. Another person must check it.",
     "accounts_errors.phone_move_unavailable": "This number cannot be used for a move. Contact support.",
     "accounts_errors.precondition_required": "This change could not be sent. Open the page again and try once more.",
+    "accounts_errors.record_read_only": "A doctor wrote this. It cannot be changed here. Ask for a correction.",
     "accounts_errors.request_cancelled": "This request was cancelled. Nothing was done."
 }

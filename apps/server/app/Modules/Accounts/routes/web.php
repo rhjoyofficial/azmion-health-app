@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Accounts\Http\Controllers\Web\ConsentController;
 use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
+use App\Modules\Accounts\Http\Controllers\Web\HealthRowsController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
 use App\Modules\Accounts\Http\Controllers\Web\SignUpController;
@@ -58,4 +59,13 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         // The NID tries are counted inside SaveIdentity (`nid_save`): an address alone is no try (decision 7).
         Route::put('people/{person}/identity', [ProfileController::class, 'saveIdentity'])->middleware([$profile, 'throttle:api', 'person:manage', 'step_up'])->name('people.identity');
         Route::get('people/{person}/identity', [ProfileController::class, 'showIdentity'])->middleware([$profile, 'throttle:api', 'person:manage'])->name('people.identity.show');
+
+        Route::middleware([$profile, 'throttle:api', 'person:manage'])->whereUuid(['allergy', 'condition'])->group(function (): void {
+            Route::post('people/{person}/allergies', [HealthRowsController::class, 'addAllergy'])->name('people.allergies.store');
+            Route::put('people/{person}/allergies/{allergy}', [HealthRowsController::class, 'updateAllergy'])->name('people.allergies.update');
+            Route::delete('people/{person}/allergies/{allergy}', [HealthRowsController::class, 'removeAllergy'])->name('people.allergies.destroy');
+            Route::post('people/{person}/conditions', [HealthRowsController::class, 'addCondition'])->name('people.conditions.store');
+            Route::put('people/{person}/conditions/{condition}', [HealthRowsController::class, 'updateCondition'])->name('people.conditions.update');
+            Route::delete('people/{person}/conditions/{condition}', [HealthRowsController::class, 'removeCondition'])->name('people.conditions.destroy');
+        });
     });
