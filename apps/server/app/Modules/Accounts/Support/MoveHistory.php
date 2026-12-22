@@ -59,10 +59,10 @@ final class MoveHistory
         return $earlier;
     }
 
-    /** Only an admin may approve this request. */
+    /** Only an admin may approve this request: the owner stopped another one, or a second number claims the account (M-4). */
     public function needsAdmin(PhoneChangeRequest $move): bool
     {
-        return DB::table('phone_change_requests')->where('method', 'support_check')->where('user_id', $move->user_id)->where('id', '<>', $move->id)
+        return $move->other_claims > 0 || DB::table('phone_change_requests')->where('method', 'support_check')->where('user_id', $move->user_id)->where('id', '<>', $move->id)
             ->where('objected_at', '>', $this->daysAgo(self::ADMIN_DAYS))->exists();
     }
 

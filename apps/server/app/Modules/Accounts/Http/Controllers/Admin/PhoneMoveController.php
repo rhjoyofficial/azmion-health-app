@@ -77,6 +77,7 @@ final class PhoneMoveController
             'nameMatched' => $move->name_matched === true,
             'birthDateMatched' => $move->birth_date_matched === true,
             'earlier' => $earlier[$move->id],
+            'otherClaims' => $move->other_claims,
             'createdAt' => self::iso($move->created_at),
             'url' => PublicUrl::to(self::BASE.'/'.$move->id),
         ])]);
@@ -106,6 +107,9 @@ final class PhoneMoveController
                 'nameMatched' => $found->name_matched === true,
                 'birthDateMatched' => $found->birth_date_matched === true,
                 'earlier' => $this->history->of($found),
+                'tries' => $found->tries,
+                'otherClaims' => $found->other_claims,
+                'otherAccounts' => $found->other_accounts,
                 'needsAdmin' => $needsAdmin,
                 'objectedAt' => self::iso($found->objected_at),
                 'createdAt' => self::iso($found->created_at),

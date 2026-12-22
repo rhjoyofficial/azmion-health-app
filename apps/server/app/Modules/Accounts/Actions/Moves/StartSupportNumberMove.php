@@ -14,7 +14,6 @@ use App\Core\Files\ObjectPath;
 use App\Models\User;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
-use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\EvidenceRefused;
 use App\Modules\Accounts\Support\TypedIdentity;
@@ -78,12 +77,12 @@ final class StartSupportNumberMove
         });
     }
 
-    /** The new number holds a patient account, or waits in an open request: one answer for both, and none about the old number. */
+    /**
+     * The new number holds a patient account: its holder proved the SIM and may know. A number that waits in an open request
+     * is NOT refused (review RW8D2, L-1): that would tell that the old number typed before has an account.
+     */
     private function newNumberTaken(string $new): bool
     {
-        $hash = Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $new));
-
-        return User::query()->where('phone_hash', $hash)->where('account_kind', 'patient')->exists()
-            || PhoneChangeRequest::query()->where('new_phone_hash', $hash)->where('method', 'support_check')->whereIn('status', ['pending', 'verified'])->exists();
+        return User::query()->where('phone_hash', Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $new)))->where('account_kind', 'patient')->exists();
     }
 }

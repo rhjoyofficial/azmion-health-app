@@ -866,6 +866,8 @@ export type PhoneMoveRow = {
     birthDateMatched: boolean;
     /** Mark a row whose counts are not 0: this request is not the first for the account. */
     earlier: EarlierMoves;
+    /** Mark a row above 0: so often another number asked for the same account meanwhile. */
+    otherClaims: number;
     createdAt: IsoTime;
     url: string;
 };
@@ -896,7 +898,13 @@ export type PhoneMovePageProps = {
         nameMatched: boolean;
         birthDateMatched: boolean;
         earlier: EarlierMoves;
-        /** Only an admin may approve: the owner stopped another request in the last 30 days. */
+        /** How often this number asked for this account: a second try only adds a photo (three at most), the first matches stay. */
+        tries: number;
+        /** How often ANOTHER number asked for this account while the request waits: one of them is not the owner. */
+        otherClaims: number;
+        /** How often this number asked for ANOTHER account while the request waits; those opened nothing. */
+        otherAccounts: number;
+        /** Only an admin may approve: the owner stopped another request in the last 30 days, or otherClaims is not 0. */
         needsAdmin: boolean;
         /** The owner said "This was not me" (the request is then rejected); null otherwise. */
         objectedAt: IsoTime | null;

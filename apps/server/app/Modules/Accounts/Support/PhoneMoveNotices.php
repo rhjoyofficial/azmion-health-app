@@ -79,6 +79,12 @@ final class PhoneMoveNotices
         return $this->sms->available();
     }
 
+    /** Another number claims the account of an open request: the staff who decide hear it. */
+    public function secondClaim(PhoneChangeRequest $request): void
+    {
+        $this->toStaff('accounts.phone_move_second_claim', $request);
+    }
+
     /** The owner stopped the move: the staff who decide hear it, with a link to the stopped request. */
     public function objected(PhoneChangeRequest $request): void
     {
