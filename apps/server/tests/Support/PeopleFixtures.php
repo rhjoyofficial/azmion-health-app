@@ -113,9 +113,14 @@ final class PeopleFixtures
     /** The words a refused form shows on its page, by field (the shared `errors`). @return array<string, string> */
     public static function errors(TestResponse $answer): array
     {
-        $bag = $answer->isServerError() ? null : session('errors');
+        if ($answer->isServerError()) {
+            return [];
+        }
+        // The session store keeps the bag as an array once the request has saved it.
+        $bags = json_decode((string) json_encode(session('errors') ?? []), true);
+        $messages = $bags['default']['messages'] ?? $bags['default'] ?? [];
 
-        return $bag === null ? [] : array_map(fn (array $messages): string => (string) $messages[0], $bag->getBag('default')->toArray());
+        return array_map(fn (array $lines): string => (string) $lines[0], $messages);
     }
 
     /** A JSON call of the app with these headers, as a new request. @param array<string, mixed> $data @param array<string, string> $headers */
