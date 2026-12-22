@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Actions;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\SentInvitations;
 use App\Models\User;
 use App\Modules\Foundation\Support\ActiveAdmins;
 use App\Modules\Foundation\Support\AuthProblem;
@@ -33,6 +34,7 @@ final class LockAccount
         private readonly DeviceSessionRevoker $revoker,
         private readonly AuditLogger $audit,
         private readonly ConsumeTicket $tickets,
+        private readonly SentInvitations $invitations,
     ) {}
 
     /** @throws AuthProblem not_found, cannot_lock_self, last_admin */
@@ -120,6 +122,8 @@ final class LockAccount
         // ticket won before it must not act after it, nor after an unlock. The freeze link stays (ConsumeTicket::voidAll).
         // The tickets before the device rows: the lock order of ConfirmPhoneChange.
         $this->tickets->voidAll($target->id);
+        // And every invitation it has sent: one from a stolen phone must not wait for the unlock (WP-08 review RW8AF, F1).
+        $this->invitations->endAll($target->id);
         $revoked = $this->revoker->revokeAll($target->id, null, $by);
         $this->lock->event($target->id, 'account_locked', null);
         $this->audit->audit($action, $target, ['status' => $before], ['status' => 'locked', 'devices_signed_out_count' => count($revoked)], $reason);
