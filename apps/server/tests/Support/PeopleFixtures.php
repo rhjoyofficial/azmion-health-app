@@ -7,6 +7,7 @@ namespace Tests\Support;
 use App\Core\Http\ETag;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
+use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
@@ -71,6 +72,17 @@ final class PeopleFixtures
         self::syncGroup($group);
 
         return $person->refresh();
+    }
+
+    /** Live family-share grants of $person's record to $to, one per scope. @param list<string> $scopes */
+    public static function share(Person $person, User $to, array $scopes): void
+    {
+        foreach ($scopes as $scope) {
+            AccessGrant::factory()->create([
+                'person_id' => $person->id, 'grantee_type' => 'user', 'grantee_id' => $to->id, 'scope' => $scope,
+                'valid_from' => CarbonImmutable::now()->subHour(), 'granted_by' => $person->user_id ?? $to->id,
+            ]);
+        }
     }
 
     /** Signs $user in on the patient website (a live device session); with a step-up confirmed now when $stepUp. */
