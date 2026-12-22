@@ -43,11 +43,13 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
 use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AccessFixtures;
@@ -188,10 +190,23 @@ function d2RaceOverlap(string $isolation, string $turn, Closure $first, Closure 
     }
 }
 
-/** At READ COMMITTED one attempt only, so a deadlock is an error and not a silent second try; at REPEATABLE READ a second view is the rule. */
+/**
+ * At READ COMMITTED one attempt only: a deadlock the Action would try again after is an error here; at REPEATABLE READ a
+ * second view is the rule. Counted by the rollbacks and not by a transaction around $work: an Action that looks something up
+ * in a short transaction of its own first would else hold those locks to the end, and close a circle it never closes.
+ */
 function d2RaceOnce(string $isolation, Closure $work): Closure
 {
-    return $isolation === 'READ COMMITTED' ? fn () => DB::transaction($work) : $work;
+    return function () use ($isolation, $work): void {
+        $rolledBack = false;
+        Event::listen(TransactionRolledBack::class, function () use (&$rolledBack): void {
+            $rolledBack = true;
+        });
+        $work();
+        if ($rolledBack && $isolation === 'READ COMMITTED') {
+            throw new RuntimeException('d2RaceOnce: it took a second attempt');
+        }
+    };
 }
 
 /** The child side: never returns. Keeps every inherited PDO alive (closing one would end the parent's session). */
@@ -283,7 +298,7 @@ function d2RaceJob(User $user, string $new): Closure
 function d2RaceChecked(User $user, User $checker, string $new): PhoneChangeRequest
 {
     d2RaceCommitted(fn () => d2RaceJob($user, $new)());
-    $id = (string) d2RaceValue(test()->pdo, 'SELECT id FROM phone_change_requests WHERE user_id = ?', [$user->id]);
+    $id = (string) d2RaceValue(test()->pdo, "SELECT id FROM phone_change_requests WHERE user_id = ? AND method = 'support_check'", [$user->id]);
     d2RaceCommitted(fn () => MoveFixtures::check($checker, $id, 'Video call at noon', 'Checked'));
     // CR-33: warned long enough ago to be approved.
     d2RaceCommitted(fn () => MoveFixtures::age($id, 72));
