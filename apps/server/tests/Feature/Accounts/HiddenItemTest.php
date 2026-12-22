@@ -171,7 +171,7 @@ it('refuses a wrong form on its field', function (array $change, string $field):
 it('names only somebody who could see the item: an adult of the family or a caregiver', function (string $who, bool $ok): void {
     $f = hidFamily();
     $id = match ($who) {
-        'an adult' => $f['salma']->id,
+        'an adult', 'a locked adult', 'a closed adult' => $f['salma']->id,
         'a caregiver', 'a removed caregiver' => $f['nasrin']->id,
         'oneself' => $f['karim']->id,
         'a stranger' => PeopleFixtures::patient('Stranger')[0]->id,
@@ -179,6 +179,10 @@ it('names only somebody who could see the item: an adult of the family or a care
     };
     if ($who === 'a removed caregiver') {
         DB::table('persons')->where('user_id', $id)->update(['deleted_at' => CarbonImmutable::now()]);
+    }
+    if ($who === 'a locked adult' || $who === 'a closed adult') {
+        // Off for now: the account may come back, and what is hidden today must be hidden then.
+        DB::table('users')->where('id', $id)->update($who === 'a closed adult' ? ['status' => 'closed', 'closed_at' => CarbonImmutable::now()] : ['status' => 'locked']);
     }
 
     $answer = PeopleFixtures::api('POST', "/api/v1/profiles/{$f['karimP']->id}/hidden-items",
@@ -192,7 +196,7 @@ it('names only somebody who could see the item: an adult of the family or a care
         expect(array_keys($answer->json('errors')))->toBe(['hidden_from_user_id'])->and(PrivacyRule::query()->count())->toBe(0);
     }
 })->with([
-    'an adult' => ['an adult', true], 'a caregiver' => ['a caregiver', true], 'oneself' => ['oneself', false],
+    'an adult' => ['an adult', true], 'a locked adult' => ['a locked adult', true], 'a closed adult' => ['a closed adult', true], 'a caregiver' => ['a caregiver', true], 'oneself' => ['oneself', false],
     'a stranger' => ['a stranger', false], 'nobody' => ['nobody', false], 'a caregiver whose profile was removed' => ['a removed caregiver', false],
 ]);
 
@@ -395,6 +399,29 @@ it('hides everything of a table that is no item type, and of another person', fu
         ->and($notAnItem->newQuery()->withoutHiddenFor($f['karim'], $f['karimP']->id)->count())->toBe(0)
         // The scope names the person itself, so a list that forgot its own WHERE still holds one person's rows.
         ->and(Observation::query()->withoutHiddenFor($f['karim'], $f['karimP']->id)->distinct()->pluck('person_id')->all())->toBe([$f['karimP']->id]);
+});
+
+it('holds when the query has an OR already: no hidden item and no other person\'s item gets in by it', function (string $first): void {
+    $f = hidFamily();
+    $rows = hidThree($f);
+    $foreign = Observation::factory()->create(['person_id' => $f['tuni']->id]);
+
+    $got = Observation::query()->where('id', $first === 'a hidden item' ? $rows['all']->id : $foreign->id)->orWhere('id', $rows['open']->id)
+        ->withoutHiddenFor($f['salma'], $f['karimP']->id)->pluck('id')->all();
+
+    expect($got)->toBe([$rows['open']->id]);
+})->with(['a hidden item', 'an item of another person']);
+
+it('shows nothing to somebody without a basis, also when the query has an OR already', function (): void {
+    $f = hidFamily();
+    $rows = hidThree($f);
+    [$stranger] = PeopleFixtures::patient('Stranger');
+
+    expect(Observation::query()->where('id', $rows['open']->id)->orWhere('id', $rows['salma']->id)->withoutHiddenFor($stranger, $f['karimP']->id)->count())->toBe(0);
+});
+
+it('has one door: nothing outside PrivacyFilter can put the filter on a query without the grouping', function (): void {
+    expect((new ReflectionMethod(PrivacyFilter::class, 'apply'))->isPrivate())->toBeTrue();
 });
 
 it('finds the rules of a list by an index', function (): void {

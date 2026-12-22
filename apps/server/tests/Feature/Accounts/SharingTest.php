@@ -338,14 +338,14 @@ it('shares only with an adult of a common family whose account is active, and sa
         'a person id' => [$f['karimP'], $f['salmaP']->id],
         'a manager of the dependant' => [$f['tuni'], $f['rafiq']->id],
         'an adult who left' => [$f['karimP'], $f['salma']->id],
-        'a locked account' => [$f['karimP'], $f['salma']->id],
+        'a locked account', 'a closed account' => [$f['karimP'], $f['salma']->id],
         'a caregiver' => [$f['karimP'], ActingFor::asCaregiver($f['karimP'], ['bookings'])->id],
     };
     if ($who === 'an adult who left') {
         $f['salmaRow']->forceFill(['left_at' => CarbonImmutable::now()])->save();
     }
-    if ($who === 'a locked account') {
-        DB::table('users')->where('id', $id)->update(['status' => 'locked']);
+    if (in_array($who, ['a locked account', 'a closed account'], true)) {
+        shaOff($f['salma'], $who === 'a locked account' ? 'locked' : 'closed');
     }
     $grants = AccessGrant::query()->count();
 
@@ -356,7 +356,7 @@ it('shares only with an adult of a common family whose account is active, and sa
     expect(array_keys($answer->json('errors')))->toBe(['grants'])
         ->and(array_keys(PeopleFixtures::errors($web)))->toBe(['grants'])
         ->and(AccessGrant::query()->count())->toBe($grants);
-})->with(['a stranger', 'nobody', 'oneself', 'a dependant', 'a person id', 'a manager of the dependant', 'an adult who left', 'a locked account', 'a caregiver']);
+})->with(['a stranger', 'nobody', 'oneself', 'a dependant', 'a person id', 'a manager of the dependant', 'an adult who left', 'a locked account', 'a closed account', 'a caregiver']);
 
 it('refuses a wrong form on its field', function (mixed $grants): void {
     $f = shaFamily();
@@ -378,6 +378,65 @@ it('refuses a wrong form on its field', function (mixed $grants): void {
     'one vault item' => [fn () => fn (string $id): array => [$id => ['vault_item']]],
     'a scope that is no word' => [fn () => fn (string $id): array => [$id => [['profile']]]],
 ]);
+
+/** The account of $user is off for now: locked by staff or by the freeze link, or switched off and not yet deleted (decision 33). */
+function shaOff(User $user, string $status): void
+{
+    DB::table('users')->where('id', $user->id)->update(['status' => $status, 'closed_at' => $status === 'closed' ? CarbonImmutable::now() : null]);
+}
+
+it('lists an adult whose account is off for now while they hold a share: a save can keep it, take from others and end it', function (string $status, string $side): void {
+    $f = shaFamily();
+    PeopleFixtures::share($f['karimP'], $f['salma'], ['prescriptions']);
+    PeopleFixtures::share($f['karimP'], $f['rafiq'], ['profile', 'payments']);
+    shaOff($f['salma'], $status);
+    PeopleFixtures::web($f['karim']);
+    $app = PeopleFixtures::app($f['karim']);
+    $url = "/api/v1/profiles/{$f['karimP']->id}/sharing";
+    $save = fn (array $grants) => $side === 'web'
+        ? shaSave($f['karimP'], $grants)->assertStatus(303)->assertSessionHasNoErrors()
+        : PeopleFixtures::api('PUT', $url, ['grants' => $grants], $app + ['If-Match' => shaVersion($f['karimP'])])->assertOk();
+
+    if ($side === 'web') {
+        [$component, $props] = PeopleFixtures::page("/app/people/{$f['karimP']->id}/sharing");
+        expect(AccountsPagesContract::mismatches($component, $props))->toBe([])
+            ->and($props['grantees'])->toBe([
+                ['userId' => $f['rafiq']->id, 'name' => 'Rafiq Ali', 'scopes' => ['profile', 'payments']],
+                ['userId' => $f['salma']->id, 'name' => 'Salma Ali', 'scopes' => ['prescriptions']],
+            ]);
+    } else {
+        expect(PeopleFixtures::api('GET', $url, headers: $app)->assertOk()->json('grantees'))->toBe([
+            ['user_id' => $f['rafiq']->id, 'name' => 'Rafiq Ali', 'scopes' => ['profile', 'payments']],
+            ['user_id' => $f['salma']->id, 'name' => 'Salma Ali', 'scopes' => ['prescriptions']],
+        ]);
+    }
+
+    // What the page shows is what is sent back; only Rafiq loses something, so no step-up.
+    $save([$f['salma']->id => ['prescriptions'], $f['rafiq']->id => ['profile']]);
+    expect(shaLive($f['karimP']))->toBe([$f['salma']->id => ['prescriptions'], $f['rafiq']->id => ['profile']]);
+
+    shaOff($f['salma'], 'active');
+    app()->forgetScopedInstances();
+    expect(app(PersonAccess::class)->basis($f['salma']->refresh(), $f['karimP']->id, Scope::Prescriptions))->toBe(PersonBasis::Shared);
+
+    shaOff($f['salma'], $status);
+    $save([$f['rafiq']->id => ['profile']]);
+    expect(shaLive($f['karimP']))->toBe([$f['rafiq']->id => ['profile']]);
+})->with(['locked', 'closed'])->with(['web', 'app']);
+
+it('gives an adult whose account is off for now nothing more than they hold, and does not offer one who holds nothing', function (string $status): void {
+    $f = shaFamily();
+    PeopleFixtures::share($f['karimP'], $f['salma'], ['prescriptions']);
+    shaOff($f['salma'], $status);
+    shaOff($f['rafiq'], $status);
+
+    shaPut($f['karim'], $f['karimP'], [$f['salma']->id => ['prescriptions', 'payments']])->assertStatus(422)->assertJsonPath('code', 'scope_not_offered');
+    PeopleFixtures::web($f['karim']);
+    [, $props] = PeopleFixtures::page("/app/people/{$f['karimP']->id}/sharing");
+
+    expect(shaLive($f['karimP']))->toBe([$f['salma']->id => ['prescriptions']])
+        ->and(array_column($props['grantees'], 'name'))->toBe(['Salma Ali']);
+})->with(['locked', 'closed']);
 
 it('leaves the grants of a caregiver link and of a doctor alone', function (): void {
     $f = shaFamily();
