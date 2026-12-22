@@ -20,7 +20,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 
 // plan-WP-09 decision 28: rate_limits.media (read at run time by name, like its 14 siblings) joins with its definition.
 // WP-09: brand.support_phone (BrandController, group D) and lang.staff_default (UiPreferences) are read now: 181 to 179.
-const SETTINGS_NOT_READ_YET_MAX = 178;
+// plan-WP-11 decision 53: its 15 definitions join before the code that reads them: 178 to 193.
+const SETTINGS_NOT_READ_YET_MAX = 193;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -78,6 +79,13 @@ const SETTINGS_NOT_READ_YET = [
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
+    // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
+    'rate_limits.doctor_registration', 'doctors.registration_open', 'doctors.reapply_after_days',
+    'doctors.draft_keep_days', 'doctors.max_specialities', 'doctors.document_max_mb', 'doctors.document_max_pages',
+    'doctors.own_document_open_hours', 'doctors.approval.second_approver',
+    'doctors.account_recovery.second_admin_hours', 'retention.doctor_applications.rejected_days',
+    'retention.doctor_applications.max_keep_years', 'payments.fee.min_taka', 'payments.fee.max_taka',
+    'shifts.max_hours',
 ];
 
 /**
