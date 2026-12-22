@@ -204,6 +204,7 @@
     "accounts.admin.request.delete.last3": "Last 3 digits of the phone {phone}",
     "accounts.admin.request.delete.error": "These are not the last 3 digits of {phone}.",
     "accounts.admin.request.delete.run": "Run the deletion",
+    "accounts.admin.request.correction.changed": "This profile was changed by someone else after you opened the form.",
     "accounts.family.default_name": "{name}'s family",
     "accounts.tabs.access_log": "Who saw my record",
     "accounts.tabs.caregivers": "Caregivers",

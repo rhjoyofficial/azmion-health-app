@@ -2,15 +2,20 @@
 // may show health words: what the patient wrote and, for a correction, the blood group; the server
 // logs every open. Work on it: assign to me, move it to a next status with a note and an outcome,
 // fix profile fields of a correction (sent with the row version, so a stale save comes back as the
-// fresh page), make a failed export file again. Running a deletion says in plain words what happens
-// and to whom, asks for the last 3 digits of the masked phone, and goes through the step-up; a
-// refusal comes back under `runDeletion`: the message first, then one line per blocking data type.
+// fresh page), make a failed export file again. The correction form and the version it sends are
+// one snapshot (kit/data/versioned-form): a visit that keeps the page (assign to me, a retry) and
+// brings a newer profile never puts the new version beside old values. Running a deletion says in
+// plain words what happens and to whom, asks for the last 3 digits of the masked phone, and goes
+// through the step-up; a refusal comes back under `runDeletion`: the message first, then one line
+// per blocking data type.
 import { Link, router, usePage } from '@inertiajs/react';
 import { History, RotateCcw, Trash2, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { RequestStatus } from '@/kit/accounts/request-status';
 import { keepUnlessStale } from '@/kit/data/stale-write';
+import { ChangedElsewhere, useVersionedForm } from '@/kit/data/versioned-form';
+import type { Versioned } from '@/kit/data/versioned-form';
 import { Alert } from '@/kit/feedback/alert';
 import { DateInput } from '@/kit/forms/date-input';
 import { FormField } from '@/kit/forms/form-field';
@@ -50,6 +55,24 @@ function formOf(correction: Correction | null): CorrectionForm {
     };
 }
 
+/** The correction with the row version it was read at; one snapshot for the form. */
+function snapshotOf(correction: Correction | null): Versioned<CorrectionForm> {
+    return {
+        version: correction?.version ?? null,
+        values: formOf(correction),
+    };
+}
+
+function sameValues(a: CorrectionForm, b: CorrectionForm): boolean {
+    return (
+        a.name.trim() === b.name.trim() &&
+        a.birthDate === b.birthDate &&
+        a.sex === b.sex &&
+        a.preferredLanguage === b.preferredLanguage &&
+        a.bloodGroup === b.bloodGroup
+    );
+}
+
 /** The lines of a server refusal: one string per line, or a list of strings. */
 function linesOf(raw: unknown): string[] {
     if (raw === undefined || raw === null || raw === '') {
@@ -81,9 +104,8 @@ export default function DataRequest({
     const [next, setNext] = useState<NextStatus | ''>('');
     const [note, setNote] = useState('');
     const [outcome, setOutcome] = useState('');
-    const [fields, setFields] = useState<CorrectionForm>(() =>
-        formOf(correction),
-    );
+    const profile = useVersionedForm(snapshotOf(correction), sameValues);
+    const fields = profile.typed;
     const [last3, setLast3] = useState('');
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState<
@@ -92,21 +114,14 @@ export default function DataRequest({
     const refusal = linesOf(shared.runDeletion);
     const stale =
         typeof shared.stale_write === 'string' ? shared.stale_write : null;
-    const start = formOf(correction);
-    const corrected =
-        correction !== null &&
-        (fields.name.trim() !== start.name ||
-            fields.birthDate !== start.birthDate ||
-            fields.sex !== start.sex ||
-            fields.preferredLanguage !== start.preferredLanguage ||
-            fields.bloodGroup !== start.bloodGroup);
+    const corrected = correction !== null && profile.touched;
     const phoneEnd = request.requester.phoneMasked.slice(-3);
 
     const patch = (
         url: string,
-        data: Record<string, string | boolean | null>,
+        data: Record<string, string | number | boolean | null>,
         kind: 'update' | 'assign' | 'retry',
-        onSuccess?: () => void,
+        onSuccess?: (page: { props: unknown }) => void,
     ) => {
         setBusy(kind);
         router.visit(url, {
@@ -147,7 +162,7 @@ export default function DataRequest({
                 status: next,
                 note: note.trim(),
                 outcome: outcome.trim(),
-                ...(corrected && correction !== null
+                ...(corrected
                     ? {
                           name: fields.name.trim(),
                           birth_date: fields.birthDate,
@@ -157,15 +172,27 @@ export default function DataRequest({
                               fields.bloodGroup === ''
                                   ? null
                                   : fields.bloodGroup,
-                          version: correction.version,
+                          // The version these values were typed on, never a newer one.
+                          version: profile.version,
                       }
                     : {}),
             },
             'update',
-            () => {
+            (page) => {
                 setNext('');
                 setNote('');
                 setOutcome('');
+
+                if (corrected) {
+                    // The server took the correction: go on from what it saved.
+                    profile.saved(
+                        snapshotOf(
+                            (page.props as Partial<DataRequestPageProps>)
+                                .correction ?? null,
+                        ),
+                        fields,
+                    );
+                }
             },
         );
     };
@@ -233,7 +260,7 @@ export default function DataRequest({
     const setField = <K extends keyof CorrectionForm>(
         field: K,
         value: CorrectionForm[K],
-    ) => setFields((current) => ({ ...current, [field]: value }));
+    ) => profile.setTyped((current) => ({ ...current, [field]: value }));
 
     return (
         <AdminPage
@@ -389,6 +416,14 @@ export default function DataRequest({
                                         'accounts.admin.request.correction.hint',
                                     )}
                                 </p>
+                                {profile.outdated ? (
+                                    <ChangedElsewhere
+                                        title={t(
+                                            'accounts.admin.request.correction.changed',
+                                        )}
+                                        onReload={profile.refill}
+                                    />
+                                ) : null}
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <FormField
                                         label={t(

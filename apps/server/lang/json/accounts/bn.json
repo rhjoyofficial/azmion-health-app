@@ -204,6 +204,7 @@
     "accounts.admin.request.delete.last3": "{phone} ফোনের শেষ 3টি সংখ্যা",
     "accounts.admin.request.delete.error": "এগুলো {phone} নম্বরের শেষ 3টি সংখ্যা নয়।",
     "accounts.admin.request.delete.run": "মুছে ফেলা চালান",
+    "accounts.admin.request.correction.changed": "আপনি ফর্ম খোলার পর অন্য কেউ এই প্রোফাইল বদলেছেন।",
     "accounts.family.default_name": "{name}-এর পরিবার",
     "accounts.tabs.access_log": "কে আমার তথ্য দেখেছে",
     "accounts.tabs.caregivers": "পরিচর্যাকারী",
