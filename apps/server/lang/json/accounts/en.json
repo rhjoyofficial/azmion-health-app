@@ -186,7 +186,7 @@
     "accounts.family.remove_dependant_body": "The record of {name} leaves this group and nobody here can open it. You can bring them back from this page for a limited time.",
     "accounts.family.make_holder": "Make holder",
     "accounts.family.make_holder_title": "Make {name} the holder?",
-    "accounts.family.make_holder_body": "{name} will be the one who invites and removes adults. You stay in the group as an adult.",
+    "accounts.family.make_holder_body": "{name} will be the one who invites and removes adults. You stay in the group as an adult. Invitations to adults that are still waiting will end. {name} can send them again.",
     "accounts.family.leave": "Leave group",
     "accounts.family.leave_title": "Leave {group}?",
     "accounts.family.leave_body": "You will no longer see or manage the dependants of this group. What you and the other adults share with each other ends. Your own records stay with you.",
