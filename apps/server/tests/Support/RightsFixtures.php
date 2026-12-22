@@ -138,4 +138,12 @@ final class RightsFixtures
 
         return $files;
     }
+
+    /** Signs $staff in on the admin panel, after whoever was signed in before. */
+    public static function panel(User $staff, bool $stepUp = false): void
+    {
+        app('auth')->forgetGuards();
+        app()->forgetScopedInstances();
+        AccessFixtures::signIn($staff, $stepUp);
+    }
 }
