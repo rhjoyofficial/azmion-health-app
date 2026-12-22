@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
+use App\Core\DataRights\ErasureRun;
 use App\Core\Notify\Sms\SmsBinding;
 use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\FreezeFromLink;
 use App\Modules\Accounts\Actions\Moves\ObjectToNumberMove;
 use App\Modules\Accounts\Actions\Support\SignOutPatientDevices;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
@@ -15,12 +17,18 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\MoveDecision;
+use App\Modules\Foundation\Actions\IssueTicket;
+use App\Modules\Foundation\Actions\TombstoneLogin;
+use App\Modules\Foundation\Actions\UnlockAccount;
 use App\Modules\Foundation\Models\OtpCode;
 use App\Modules\Foundation\SignIn\DeviceInfo;
 use App\Modules\Foundation\SignIn\SignInFlow;
 use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\CodeProblem;
 use App\Modules\Foundation\Support\OtpHasher;
+use App\Modules\Foundation\Support\TicketKind;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
@@ -129,6 +137,46 @@ function d2RaceInOrder(string $isolation, string $turn, Closure $first, Closure 
     return $results;
 }
 
+/**
+ * $first runs in a transaction that stays open until $second waits for it; then $then runs in the same transaction. A pair
+ * that never meets is an error, so no case passes with one side simply after the other (as accountsRaceOverlap).
+ *
+ * @return list<string>
+ */
+function d2RaceOverlap(string $isolation, string $turn, Closure $first, Closure $then, Closure $second): array
+{
+    $over = RaceTurn::path();
+    try {
+        return d2RaceInOrder($isolation, $turn, function () use ($first, $then, $turn, $over): void {
+            $first();
+            RaceTurn::signal($turn);
+            $deadline = hrtime(true) + 60_000_000_000;
+            while (! DB::scalar('SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid)))')) {
+                clearstatcache(true, $over);
+                if (is_file($over) || hrtime(true) > $deadline) {
+                    throw new RuntimeException('d2RaceOverlap: the second side did not wait for the first, the two never met');
+                }
+                usleep(10_000);
+            }
+            $then();
+        }, function () use ($second, $over): void {
+            try {
+                $second();
+            } finally {
+                RaceTurn::signal($over);
+            }
+        });
+    } finally {
+        RaceTurn::cleanUp($over);
+    }
+}
+
+/** At READ COMMITTED one attempt only, so a deadlock is an error and not a silent second try; at REPEATABLE READ a second view is the rule. */
+function d2RaceOnce(string $isolation, Closure $work): Closure
+{
+    return $isolation === 'READ COMMITTED' ? fn () => DB::transaction($work) : $work;
+}
+
 /** The child side: never returns. Keeps every inherited PDO alive (closing one would end the parent's session). */
 function d2RaceChild(mixed $socket, Closure $work): never
 {
@@ -154,6 +202,8 @@ function d2RaceChild(mixed $socket, Closure $work): never
             $work();
             $result = 'ok';
         } catch (AccountsProblem $problem) {
+            $result = $problem->problem;
+        } catch (AuthProblem $problem) {
             $result = $problem->problem;
         } catch (CodeProblem $problem) {
             $result = $problem->problemCode;
@@ -220,6 +270,31 @@ function d2RaceChecked(User $user, User $checker, string $new): PhoneChangeReque
     d2RaceCommitted(fn () => MoveFixtures::age($id, 72));
 
     return d2RaceCommitted(fn (): PhoneChangeRequest => PhoneChangeRequest::query()->findOrFail($id));
+}
+
+/** $user was moved away by mistake, the old number's link locked the account, and its holder's request back is checked. */
+function d2RaceWayBack(User $user, User $checker): PhoneChangeRequest
+{
+    $old = (string) $user->phone_enc;
+    d2RaceCommitted(fn () => MoveFixtures::wrongMove($user));
+    $evidence = d2RaceCommitted(fn (): string => PhoneChangeEvidence::factory()->create()->id);
+    d2RaceCommitted(fn () => app()->call([new OpenSupportNumberMoveJob($evidence, $user->id, $old, $old, true, true, true), 'handle']));
+    $id = (string) d2RaceValue(test()->pdo, 'SELECT id FROM phone_change_requests WHERE user_id = ? AND returns', [$user->id]);
+    d2RaceCommitted(fn () => MoveFixtures::check($checker, $id));
+    d2RaceCommitted(fn () => MoveFixtures::age($id, 72));
+
+    return d2RaceCommitted(fn (): PhoneChangeRequest => PhoneChangeRequest::query()->findOrFail($id));
+}
+
+/** @return array{0: mixed, 1: mixed, 2: bool, 3: bool} the request's status, the account's, is the number back, is the mark still there */
+function d2RaceReturned(PDO $pdo, PhoneChangeRequest $request): array
+{
+    return [
+        d2RaceValue($pdo, 'SELECT status FROM phone_change_requests WHERE id = ?', [$request->id]),
+        d2RaceValue($pdo, 'SELECT status FROM users WHERE id = ?', [$request->user_id]),
+        (bool) d2RaceValue($pdo, 'SELECT coalesce(u.phone_hash = r.new_phone_hash, false) FROM users u JOIN phone_change_requests r ON r.user_id = u.id WHERE r.id = ?', [$request->id]),
+        (bool) d2RaceValue($pdo, 'SELECT frozen_phone_hash IS NOT NULL FROM users WHERE id = ?', [$request->user_id]),
+    ];
 }
 
 /** @return array{0: mixed, 1: bool, 2: int, 3: int} status, did the number move, completed audits, objected audits */
@@ -356,3 +431,54 @@ it('leaves no code and no ticket good when "sign out everywhere" meets a code st
         ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM auth_tickets WHERE user_id = ? AND consumed_at IS NULL', [$user->id]))->toBe(0)
         ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM auth_tickets WHERE user_id = ?', [$user->id]))->toBe($codeFirst ? 1 : 0);
 })->with(D2_RACE_LEVELS)->with(['pin_reset', 'sign_in'])->with(['the code first' => true, 'the sign-out first' => false]);
+
+/*
+ * The way back after a wrong move (review RW8D2, H-1) against everything else that settles the account.
+ */
+it('gives a number back or lets the unlock stand, never half of both', function (string $isolation, bool $approvalFirst): void {
+    $request = d2RaceWayBack($this->user, $this->checker);
+    [$user, $admin] = [$this->user, $this->third];
+    $approve = fn () => MoveFixtures::approve($admin, $request->id);
+    // Another admin than the one who approves: nobody waits for themself.
+    $other = d2RaceCommitted(fn (): User => AccessFixtures::staff(['ADM'], 'Admin Fourth'));
+    $unlock = fn () => app(UnlockAccount::class)->handle($other, $user->id, 'The holder of N proved to be the owner');
+
+    $results = $approvalFirst
+        ? d2RaceInOrder($isolation, $this->turn, $approve, $unlock)
+        : d2RaceInOrder($isolation, $this->turn, $unlock, $approve);
+
+    expect($results)->toBe($approvalFirst ? ['ok', 'not_found'] : ['ok', 'phone_move_account_changed'])
+        ->and(d2RaceReturned($this->pdo, $request))->toBe($approvalFirst ? ['completed', 'active', true, false] : ['verified', 'active', false, false]);
+})->with(D2_RACE_LEVELS)->with(['the approval first' => [true], 'the unlock first' => [false]]);
+
+it('lets no freeze link of the thief\'s number lock the account the owner has just got back', function (string $isolation, bool $approvalFirst): void {
+    $request = d2RaceWayBack($this->user, $this->checker);
+    [$user, $admin] = [$this->user, $this->third];
+    $thief = (string) d2RaceCommitted(fn () => $user->refresh()->phone_hash);
+    $link = d2RaceCommitted(fn (): string => app(IssueTicket::class)->handle(TicketKind::Freeze, Surface::PatientWeb, $thief, 'patient', $user->id)->ticket);
+    $approve = fn () => MoveFixtures::approve($admin, $request->id);
+    $freeze = fn () => app(FreezeFromLink::class)->handle($link);
+
+    // The approval holds the account and will spend the link: whoever took the link first and then waited closed a circle.
+    $results = $approvalFirst
+        ? d2RaceOverlap($isolation, $this->turn, fn () => app(MoveDecision::class)->take($admin, $request->id, ['verified']), $approve, d2RaceOnce($isolation, $freeze))
+        : d2RaceInOrder($isolation, $this->turn, $freeze, $approve);
+
+    expect($results)->toBe($approvalFirst ? ['ok', 'ticket_used'] : ['ok', 'ok'])
+        ->and(d2RaceReturned($this->pdo, $request))->toBe(['completed', 'active', true, false]);
+})->with(D2_RACE_LEVELS)->with(['the approval first' => [true], 'the link first' => [false]]);
+
+it('gives nothing back to an account that is erased, and erases one that was just given back', function (string $isolation, bool $approvalFirst): void {
+    $request = d2RaceWayBack($this->user, $this->checker);
+    [$user, $admin] = [$this->user, $this->third];
+    $person = (string) d2RaceValue($this->pdo, 'SELECT id FROM persons WHERE user_id = ?', [$user->id]);
+    $approve = fn () => MoveFixtures::approve($admin, $request->id);
+    $erase = fn () => app(TombstoneLogin::class)->handle($user, new ErasureRun('data_rights', 'data_rights.deletion_request', $request->id, (string) Str::uuid7(), $person));
+
+    $results = $approvalFirst
+        ? d2RaceInOrder($isolation, $this->turn, $approve, fn () => DB::transaction($erase, 2))
+        : d2RaceInOrder($isolation, $this->turn, $erase, $approve);
+
+    expect($results)->toBe($approvalFirst ? ['ok', 'ok'] : ['ok', 'phone_move_account_changed'])
+        ->and(d2RaceReturned($this->pdo, $request))->toBe([$approvalFirst ? 'completed' : 'verified', 'erased', false, false]);
+})->with(D2_RACE_LEVELS)->with(['the approval first' => [true], 'the erasure first' => [false]]);
