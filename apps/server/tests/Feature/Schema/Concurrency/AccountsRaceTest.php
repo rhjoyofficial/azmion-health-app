@@ -1119,4 +1119,46 @@ describe('group A after the review of the fix round', function (): void {
             ->and((int) accountsRaceValue($this->a, 'SELECT count(*) FROM family_members WHERE person_id IN (?, ?)', [$onePerson->id, $twoPerson->id]))->toBe(2)
             ->and(array_map(fn (User $user): array => accountsRaceRoles($this->a, $user->id), [$low, $high, $one, $two]))->toBe([['FAD'], ['FAD'], ['FAD'], ['FAD']]);
     });
+
+    it('one person joins a family while somebody is let in to care for them: no deadlock, no second attempt', function (string $order): void {
+        $family = accountsRaceFamily(6);
+        [$nasrin, $person] = accountsRaceLogin();
+        [$carer] = accountsRaceLogin();
+        $join = accountsRaceOnce(accountsRaceAccept($nasrin, accountsRaceInvitation($nasrin, ['family_group_id' => $family['group'], 'invited_by' => $family['holderUser']])));
+        $care = accountsRaceOnce(accountsRaceAccept($carer, accountsRaceInvitation($carer,
+            ['kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $person->id, 'scopes' => ['bookings'], 'invited_by' => $nasrin->id])));
+
+        if ($order === 'care first') {
+            // The care has the person row; the join waits for it and must hold no user row by then, because the care needs them.
+            $results = accountsRaceOverlap('READ COMMITTED', fn () => Person::query()->whereKey($person->id)->lockForUpdate()->firstOrFail(), $join, $care);
+        } else {
+            // The join stops with its user rows locked, just before the member row, until the care waits for it.
+            [$turn, $over] = [RaceTurn::path(), RaceTurn::path()];
+            try {
+                $results = accountsRaceParallel('READ COMMITTED', [
+                    function () use ($join, $turn, $over): void {
+                        FamilyMember::creating(function () use ($turn, $over): void {
+                            RaceTurn::signal($turn);
+                            accountsRaceUntilWaitedFor($over);
+                        });
+                        $join();
+                    },
+                    function () use ($care, $turn, $over): void {
+                        try {
+                            RaceTurn::await($turn, 60_000);
+                            $care();
+                        } finally {
+                            RaceTurn::signal($over);
+                        }
+                    },
+                ]);
+            } finally {
+                array_map(RaceTurn::cleanUp(...), [$turn, $over]);
+            }
+        }
+
+        expect($results)->toBe(['ok', 'ok'])
+            ->and((int) accountsRaceValue($this->a, 'SELECT count(*) FROM family_members WHERE person_id = ? AND left_at IS NULL', [$person->id]))->toBe(1)
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM caregiver_links WHERE person_id = ? AND status = 'active'", [$person->id]))->toBe(1);
+    })->with(['care first', 'join first']);
 });
