@@ -192,3 +192,27 @@ Lead's decision of 22 Dec 2026: `SensitiveAction` throws Foundation's `AuthProbl
 | Item | Red (tests only) | Code | Green |
 |---|---|---|---|
 | `auth_errors.cooloff_active` in bn and en | fe362f9 (5 failed, 4 passed: the API title was `cooloff_active`; the page key was missing) | see the pair line in PROGRESS-W8S3 | StepUpListTest 9 passed; with LangPlaceholdersTest, TranslationsTest, ApiErrorContractTest, ApiLanguageTest, StepUpTest: 155 passed (3554 assertions) |
+
+### Piece 2: the page props contract
+
+`resources/js/types/accounts-pages.d.ts` (NEW): 17 page types, one per patient and website page of Files, Web, and 38 shared types; `AccountsPageComponents` maps the 17 component names. `types/admin-pages.d.ts` (MODIFIED): 9 WP-08 admin page types with 16 shared types, 9 rows in `AdminPageComponents`, and `RecordHistoryPageProps.subject.type` gains `data_request` and `account` (Interfaces 7); no other existing type changed. `tests/Support/AccountsPagesContract.php` (NEW) reads accounts-pages.d.ts, auth-pages.d.ts and kit/data/list-query.ts, as AdminPagesContract does for its files. Each undecided prop is the smallest shape, marked `ASSUMPTION` in the file (14 lines in accounts-pages.d.ts, 9 in admin-pages.d.ts).
+
+| Item | Red (tests only) | Code | Green |
+|---|---|---|---|
+| The contract and its reader | 0197aa3 (6 failed: the reader class missing, the 9 admin pages and the 2 history types absent) | 830fcc3 | AccountsPagesContractTest 6 passed (104 assertions); a misspelt type name fails the name walk (checked by hand, then put back); `tsc --noEmit --skipLibCheck false`: 0 errors (the repo's tsconfig skips `.d.ts` files) |
+
+Existing test that now fails, not edited: `AdminPagesWiringTest` "reads every page type of the contract and rejects a missing, an extra or a nested key" (line 62) compares `AdminPageComponents` with its own list of the 17 WP-09 pages. The change it needs: add the 9 WP-08 pages to that list when the step-4 wiring test visits them, or take them out of the comparison until then.
+
+Gate steps after 830fcc3 (W8S3):
+
+| Check | Command | Result |
+|---|---|---|
+| JS format | `pnpm check:fmt` | `All matched files use the correct format.` `Finished in 1229ms on 448 files using 4 threads.` exit 0 |
+| JS lint | `pnpm check:lint` | exit 0, no finding |
+| Types | `pnpm run types:check` | exit 0, nothing printed |
+| JS tests (jsdom) | `pnpm test` | `Test Files  131 passed (131)`, `Tests  1147 passed (1147)`, `Duration  103.26s` |
+| JS browser tests | `pnpm test:browser` | `Test Files  11 passed (11)`, `Tests  487 passed (487)`, `Duration  130.94s` |
+| PHP style | `<run dorodi_test_wp08> vendor/bin/pint --test` | `PASS ... 1433 files` |
+| Static analysis | `<run dorodi_test_wp08> vendor/bin/phpstan analyse --no-progress --memory-limit=1G` | `[OK] No errors` |
+| PHP tests, parallel | `<run dorodi_test_wp08> php artisan test --parallel --processes=4` | **`Tests: 1 failed, 6358 passed (85280 assertions)`**, `Duration: 793.11s`, `Parallel: 4 processes`; the 1 is `AdminPagesWiringTest` above |
+| Build, spec yardsticks, no-dev autoload | in `scripts/check.ps1` only | not run in W8S3 |
