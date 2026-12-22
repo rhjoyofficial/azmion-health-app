@@ -38,6 +38,8 @@ const CONSENT_GATE_OPEN = [
     'POST app/people/{person}/consents/{key}/withdraw' => 'withdrawing a tick is a right at any time (spec/03 9.3)',
     'POST api/v1/me/consents/{consent}/withdraw' => 'as on the web, the own person',
     'POST api/v1/profiles/{person}/consents/{consent}/withdraw' => 'as on the web, a dependant',
+    'PUT app/people/{person}/ai-listening' => 'turning AI listening off is a right at any time (CR-07)',
+    'PUT api/v1/profiles/{person}/ai-listening' => 'as on the web',
 ];
 
 /** Signed-in routes no patient account can pass, so the patient gate has nothing to hold there. */
