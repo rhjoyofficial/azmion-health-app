@@ -394,6 +394,18 @@ describe('caregiver link page, invite', () => {
         ).toHaveAccessibleDescription(/Choose what they may do\./);
     });
 
+    it('shows the refusal of a changed text at its tick', () => {
+        signedIn(
+            { errors: { versions: 'The text has changed. Read it again.' } },
+            '/app/people/p1/caregivers/new',
+        );
+        renderKit(<CaregiverLink {...invite} />);
+
+        expect(
+            screen.getByRole('checkbox', { name: /I agree \(required\)/ }),
+        ).toHaveAccessibleDescription(/The text has changed\. Read it again\./);
+    });
+
     it('shows the cool-off after a PIN reset, and a refusal of the whole form', () => {
         signedIn(
             { errors: { form: 'Too many invitations today.' } },

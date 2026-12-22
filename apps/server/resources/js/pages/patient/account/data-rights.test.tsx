@@ -198,16 +198,6 @@ describe.each(looks)('my data rights, %s, %s', (locale, theme) => {
 });
 
 describe('my data rights: asking', () => {
-    it('marks the data rights tab', () => {
-        renderKit(<DataRights {...props} />);
-
-        expect(
-            within(
-                screen.getByRole('navigation', { name: 'Account pages' }),
-            ).getByRole('link', { current: 'page' }),
-        ).toHaveTextContent('My data rights');
-    });
-
     it('asks for a copy only after a confirm that says what will happen', async () => {
         const user = userEvent.setup();
         renderKit(<DataRights {...props} />);
@@ -286,34 +276,6 @@ describe('my data rights: asking', () => {
             type: 'export',
             details: null,
         });
-    });
-
-    it('says "Request received" when the request went in', async () => {
-        const user = userEvent.setup();
-        renderKit(<DataRights {...alone} />);
-
-        expect(screen.queryByRole('status')).toBeNull();
-
-        await user.click(
-            screen.getByRole('button', { name: 'Prepare my data' }),
-        );
-        await user.click(
-            within(screen.getByRole('alertdialog')).getByRole('button', {
-                name: 'Prepare my data',
-            }),
-        );
-
-        const callbacks = post.mock.calls[0]?.[2] as Callbacks;
-
-        act(() => {
-            callbacks.onSuccess?.(pageWith(null));
-            callbacks.onFinish?.();
-        });
-
-        expect(screen.queryByRole('alertdialog')).toBeNull();
-        expect(screen.getByRole('status')).toHaveTextContent(
-            'Request received',
-        );
     });
 
     it('shows the ask as busy and sends it once', async () => {
@@ -736,13 +698,7 @@ describe('my data rights: the requests', () => {
     });
 });
 
-// The correct form of two cases above (they stay as they were committed):
-// - "marks the data rights tab" expected the page title on the tab; the tab word is the lead's
-//   `accounts.tabs.data_rights` ("My data"), so the open tab is told by its link.
-// - 'says "Request received" when the request went in' asked that no status region exists before
-//   the request; the patient frame always has an empty live region (kit/feedback/banner), so the
-//   words are looked for, and the region that reads them out is the one around them.
-describe('my data rights: corrected cases', () => {
+describe('my data rights: the tab and the answer', () => {
     it('marks the data rights tab by its link', () => {
         renderKit(<DataRights {...props} />);
 

@@ -103,18 +103,34 @@ beforeEach(() => {
     signedIn();
 });
 
-describe.each(looks)('health lists, %s, %s', (locale, theme) => {
-    it('have no axe violation, as lists and with the add forms open', async () => {
+/** Both lists as one page holds them: one <main>, both add forms can be open at once. */
+function BothLists() {
+    const run = usePlainRun();
+
+    return (
+        <main>
+            <AllergyList
+                rows={[penicillin, peanuts]}
+                addUrl="/app/allergies"
+                run={run}
+                correctionHref="/app/data-rights"
+            />
+            <ConditionList
+                rows={[diabetes, asthma]}
+                addUrl="/app/conditions"
+                run={run}
+                correctionHref="/app/data-rights"
+            />
+        </main>
+    );
+}
+
+describe.each(looks)('health lists on one page, %s, %s', (locale, theme) => {
+    it('have no axe violation, as lists and with both add forms open', async () => {
         wear(theme);
 
         const user = userEvent.setup();
-        const { container } = renderKit(
-            <>
-                <Allergies />
-                <Conditions />
-            </>,
-            { locale },
-        );
+        const { container } = renderKit(<BothLists />, { locale });
 
         await expectNoAxeViolations(container);
 
@@ -127,8 +143,6 @@ describe.each(looks)('health lists, %s, %s', (locale, theme) => {
     });
 });
 
-// The correct form of the axe case above: its two harnesses each bring a <main>, and one document
-// may hold one. Here each list is rendered alone, as a list and with its add form open.
 describe.each(looks)('each health list alone, %s, %s', (locale, theme) => {
     it.each([
         ['allergies', <Allergies key="a" />],

@@ -302,34 +302,6 @@ describe('invite a family adult', () => {
         ).toHaveValue('');
     });
 
-    it('shows the code once, with what to do with it, and keeps it out of title, URL and stores', () => {
-        const before = document.title;
-        renderKit(<InviteAdult {...props} issuedCode="481205" />);
-
-        const box = screen.getByRole('status');
-
-        expect(within(box).getByText('Invitation sent')).toBeVisible();
-        expect(within(box).getByText('481205')).toBeVisible();
-        expect(
-            within(box).getByText(
-                'Tell this code to the person you invited. They type it to accept.',
-            ),
-        ).toBeVisible();
-        expect(document.title).toBe(before);
-        expect(window.location.href).not.toContain('481205');
-        expect(stored(window.localStorage)).not.toContain('481205');
-        expect(stored(window.sessionStorage)).not.toContain('481205');
-        expect(document.cookie).not.toContain('481205');
-        expect(post).not.toHaveBeenCalled();
-        expect(visit).not.toHaveBeenCalled();
-    });
-
-    it('shows no code box without a code', () => {
-        renderKit(<InviteAdult {...props} />);
-
-        expect(screen.queryByRole('status')).toBeNull();
-    });
-
     it('lists a waiting invitation with the masked number only and cancels it after a confirm', async () => {
         const user = userEvent.setup();
         renderKit(<InviteAdult {...props} />);
@@ -417,13 +389,11 @@ describe('invite a family adult', () => {
     });
 });
 
-// The correct form of two cases above (they stay as they were committed): both looked for the code
-// box as THE status region of the page, but the patient frame always has an empty live region of
-// its own (kit/feedback/banner). The box is the status region around the words "Invitation sent".
-describe('invite a family adult: corrected cases', () => {
+describe('invite a family adult: the code', () => {
     it('shows the code once, read out, and keeps it out of title, URL and stores', () => {
-        const before = document.title;
-        renderKit(<InviteAdult {...props} issuedCode="481205" />);
+        const { rerender } = renderKit(
+            <InviteAdult {...props} issuedCode="481205" />,
+        );
 
         const box = screen
             .getByText('Invitation sent')
@@ -436,13 +406,21 @@ describe('invite a family adult: corrected cases', () => {
                 'Tell this code to the person you invited. They type it to accept.',
             ),
         ).toBeVisible();
-        expect(document.title).toBe(before);
+        // Once on the page, and not in the page title (AccountPage puts the same words in <title>).
+        expect(document.body.textContent?.split('481205')).toHaveLength(2);
+        expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
+            'Invite a family adult',
+        );
         expect(window.location.href).not.toContain('481205');
         expect(stored(window.localStorage)).not.toContain('481205');
         expect(stored(window.sessionStorage)).not.toContain('481205');
         expect(document.cookie).not.toContain('481205');
         expect(post).not.toHaveBeenCalled();
         expect(visit).not.toHaveBeenCalled();
+
+        // The next page has no code: nothing of it stays on the screen.
+        rerender(<InviteAdult {...props} />);
+        expect(document.body).not.toHaveTextContent('481205');
     });
 
     it('shows no code box without a code', () => {

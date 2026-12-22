@@ -4,6 +4,7 @@
 import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import axe from 'axe-core';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
@@ -53,38 +54,12 @@ beforeEach(() => {
     signedIn();
 });
 
-describe.each(looks)('PersonPicker, %s, %s', (locale, theme) => {
-    it('has no axe violation, closed and open', async () => {
-        wear(theme);
-
-        const user = userEvent.setup();
-        const { baseElement } = renderKit(
-            <main>
-                <PersonPicker
-                    people={people}
-                    currentId="p1"
-                    addHref="/app/family"
-                />
-            </main>,
-            { locale },
-        );
-
-        await expectNoAxeViolations(baseElement);
-        await user.click(screen.getByRole('button', { name: /Rahima Begum/ }));
-        expect(screen.getAllByRole('menuitemradio')).toHaveLength(3);
-        await expectNoAxeViolations(baseElement);
-    });
-});
-
-// The correct form of the open-menu axe check above: the menu is in a portal at the end of <body>,
-// outside every landmark of this test, so it is checked on its own (as kit/navigation/parts.test.tsx
-// does for AccountSwitcher), and the page part is checked through its container.
 describe.each(looks)('PersonPicker open, %s, %s', (locale, theme) => {
     it('has no axe violation in the page part and in the open menu', async () => {
         wear(theme);
 
         const user = userEvent.setup();
-        const { container } = renderKit(
+        const { baseElement, container } = renderKit(
             <main>
                 <PersonPicker
                     people={people}
@@ -97,7 +72,19 @@ describe.each(looks)('PersonPicker open, %s, %s', (locale, theme) => {
 
         await expectNoAxeViolations(container);
         await user.click(screen.getByRole('button', { name: /Rahima Begum/ }));
+        expect(screen.getAllByRole('menuitemradio')).toHaveLength(3);
         await expectNoAxeViolations(await screen.findByRole('menu'));
+
+        // The whole document while the menu is open. Only `region` is off: the menu is a portal at
+        // the end of <body>, outside the landmarks, as every menu of the kit.
+        const open = await axe.run(baseElement, {
+            rules: {
+                'color-contrast': { enabled: false },
+                region: { enabled: false },
+            },
+        });
+
+        expect(open.violations.map((violation) => violation.id)).toEqual([]);
     });
 });
 

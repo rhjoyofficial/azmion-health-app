@@ -294,33 +294,9 @@ describe('a refusal of no field', () => {
         );
     }
 
+    // The page element is made anew for the second render: a component without props (as `Full`)
+    // would keep its first output (React Compiler) and never read the new page props.
     it('a full health list: the words of the server come into view, what was typed stays', async () => {
-        const words =
-            'This list is full. Remove a row before you add a new one.';
-        const user = userEvent.setup();
-        const view = renderKit(<Full />);
-
-        await user.click(screen.getByRole('button', { name: 'Add allergy' }));
-        await user.type(
-            screen.getByRole('textbox', { name: /What causes it/ }),
-            'Penicillin',
-        );
-        expect(scroll).not.toHaveBeenCalled();
-
-        signedIn({ errors: { form: words } });
-        view.rerender(<Full />);
-
-        expect(screen.getByText(words)).toBeVisible();
-        expect(scroll).toHaveBeenCalledTimes(1);
-        expect(scroll.mock.calls[0]![0]).toContain(words);
-        expect(
-            screen.getByRole('textbox', { name: /What causes it/ }),
-        ).toHaveValue('Penicillin');
-    });
-
-    // The corrected case: `Full` has no props, so its second render is the memoised first one and
-    // never reads the new page props. Here the page element itself is new.
-    it('a full health list, page rendered anew: the words of the server come into view, what was typed stays', async () => {
         const words =
             'This list is full. Remove a row before you add a new one.';
         const run = vi.fn();

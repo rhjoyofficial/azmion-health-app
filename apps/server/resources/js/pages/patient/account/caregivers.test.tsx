@@ -264,78 +264,6 @@ describe('caregivers page', () => {
         expect(screen.queryByRole('alertdialog')).toBeNull();
     });
 
-    it('lists an invitation that waits, with the masked number, and cancels it after a confirm', async () => {
-        const user = userEvent.setup();
-        renderKit(<Caregivers {...props} />);
-
-        const row = row('*******678');
-
-        expect(within(row).getByText('*******678')).toBeVisible();
-        expect(within(row).getByText('For Rahima Begum')).toBeVisible();
-        expect(
-            within(row).getByText('The invitation works until 25/12/2026'),
-        ).toBeVisible();
-
-        await user.click(
-            within(row).getByRole('button', { name: 'Cancel invitation' }),
-        );
-
-        const dialog = screen.getByRole('alertdialog', {
-            name: 'Cancel this invitation?',
-        });
-
-        expect(dialog).toHaveTextContent(
-            'The code you were given stops working. Nobody is linked.',
-        );
-        expect(visit).not.toHaveBeenCalled();
-
-        await user.click(
-            within(dialog).getByRole('button', { name: 'Cancel invitation' }),
-        );
-
-        expect(visit.mock.calls[0]?.[0]).toBe('/app/invitations/i1');
-        expect(visitOptions(0).method).toBe('delete');
-    });
-
-    it('lists the people I care for and lets me end my own link after a confirm', async () => {
-        const user = userEvent.setup();
-        renderKit(<Caregivers {...props} />);
-
-        const row = row('Farid Ahmed');
-
-        expect(
-            within(row).getByRole('link', { name: 'Farid Ahmed' }),
-        ).toHaveAttribute('href', '/app/people/p9');
-        expect(
-            within(
-                within(row).getByRole('list', {
-                    name: 'What you may see and do',
-                }),
-            )
-                .getAllByRole('listitem')
-                .map((item) => item.textContent),
-        ).toEqual(['See health records', 'Pay']);
-
-        await user.click(
-            within(row).getByRole('button', { name: 'Remove link' }),
-        );
-
-        const dialog = screen.getByRole('alertdialog', {
-            name: 'Stop being the caregiver of Farid Ahmed?',
-        });
-
-        expect(dialog).toHaveTextContent(
-            'You will no longer see or do anything for Farid Ahmed. This starts at once. They can link you again later.',
-        );
-
-        await user.click(
-            within(dialog).getByRole('button', { name: 'Remove link' }),
-        );
-
-        expect(visit.mock.calls[0]?.[0]).toBe('/app/caregiver-links/l9');
-        expect(visitOptions(0).method).toBe('delete');
-    });
-
     it('says so when there is no link, no invitation and nobody to care for', () => {
         renderKit(<Caregivers {...empty} />);
 
@@ -382,9 +310,6 @@ describe('caregivers page', () => {
     });
 });
 
-// The correct form of the two cases above named 'lists an invitation that waits ...' and 'lists the
-// people I care for ...': there a local `const row = row(...)` hides the helper of the same name, so
-// they stop with a ReferenceError before the page is asked anything. Same checks, the local renamed.
 describe('caregivers page, the two row cases', () => {
     it('lists an invitation that waits, with the masked number, and cancels it after a confirm', async () => {
         const user = userEvent.setup();

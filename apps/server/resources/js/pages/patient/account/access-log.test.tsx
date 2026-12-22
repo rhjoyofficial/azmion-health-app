@@ -130,19 +130,6 @@ describe.each(looks)('access log page, %s, %s', (locale, theme) => {
 });
 
 describe('access log page', () => {
-    it('is the "Who opened my record" tab of the account area', () => {
-        renderKit(<AccessLog {...props} />);
-
-        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
-            'Who opened my record',
-        );
-        expect(
-            within(
-                screen.getByRole('navigation', { name: 'Account pages' }),
-            ).getByRole('link', { current: 'page' }),
-        ).toHaveTextContent('Who opened my record');
-    });
-
     it('says who opened it, in what role, why, whose record and when in Dhaka time', () => {
         renderKit(<AccessLog {...props} />);
 
@@ -153,6 +140,10 @@ describe('access log page', () => {
         expect(within(first).getByText('Record of Rahima Begum')).toBeVisible();
         expect(within(first).getByText('04/12/2026 8:05 pm')).toBeVisible();
         expect(within(first).queryByText('Emergency access')).toBeNull();
+
+        expect(
+            within(row('Dr. Shirin Akter')).getByText('Record of Nusrat Jahan'),
+        ).toBeVisible();
 
         const caregiver = row('Karim Uddin');
 
@@ -311,10 +302,6 @@ describe('access log page', () => {
     });
 });
 
-// The correct form of the case above named 'is the "Who opened my record" tab of the account area':
-// there the words of the tab link are asked to be the page title, but the tab words are the shared
-// `accounts.tabs.access_log` of the account pages, not a word of this page. Same checks, the tab
-// asked by its own word.
 describe('access log page, its tab', () => {
     it('has the page title and marks the access log tab as the current page', () => {
         renderKit(<AccessLog {...props} />);
@@ -326,6 +313,6 @@ describe('access log page, its tab', () => {
             within(
                 screen.getByRole('navigation', { name: 'Account pages' }),
             ).getByRole('link', { current: 'page' }),
-        ).toHaveTextContent(messagesFor('en')['accounts.tabs.access_log']);
+        ).toHaveAttribute('href', '/app/tab/access_log');
     });
 });
