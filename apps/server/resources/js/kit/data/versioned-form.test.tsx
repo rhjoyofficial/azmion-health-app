@@ -270,3 +270,42 @@ describe.each(['en', 'bn'] as const)('ChangedElsewhere, %s', (locale) => {
         expect(screen.getByText('The profile changed.')).toBeInTheDocument();
     });
 });
+
+describe('useVersionedForm, a form that starts with other values or changes its record', () => {
+    const v2: Versioned<Values> = {
+        version: 'v2',
+        values: { name: 'Nadia Khan', title: 'Lead' },
+    };
+    const offered: Values = { name: 'Nadia', title: 'Head' };
+
+    it('starts with offered values that stand on the version of the record', () => {
+        const { result, rerender } = renderHook(
+            ({ fresh }: { fresh: Versioned<Values> }) =>
+                useVersionedForm(fresh, same, offered),
+            { initialProps: { fresh: v1 } },
+        );
+
+        expect(result.current.typed).toEqual(offered);
+        expect(result.current.version).toBe('v1');
+        expect(result.current.touched).toBe(true);
+        rerender({ fresh: v2 });
+        expect(result.current.typed).toEqual(offered);
+        expect(result.current.outdated).toBe(true);
+    });
+
+    it('takes the typing along to another record, on the version of that one', () => {
+        const other: Versioned<Values> = {
+            version: 'x9',
+            values: { name: 'Rafiq', title: 'Doctor' },
+        };
+        const { result, rerender } = mount();
+
+        act(() => result.current.setTyped(offered));
+        act(() => result.current.rebase(other));
+        rerender({ fresh: other });
+
+        expect(result.current.typed).toEqual(offered);
+        expect(result.current.version).toBe('x9');
+        expect(result.current.outdated).toBe(false);
+    });
+});
