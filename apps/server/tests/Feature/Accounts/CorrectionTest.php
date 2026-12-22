@@ -70,7 +70,7 @@ it('refuses values typed on an older version, and changes neither the person nor
     $request = corRequest($person, $user->id);
     $old = PeopleFixtures::version($person);
     PeopleFixtures::web($user);
-    PeopleFixtures::form('patch', "/app/people/{$person->id}", ['name' => 'Rahima Khatun', 'version' => $old], "/app/people/{$person->id}")->assertSessionHasNoErrors();
+    PeopleFixtures::form('put', "/app/people/{$person->id}/profile", ['name' => 'Rahima Khatun', 'version' => $old], '/app/account')->assertStatus(303)->assertSessionHasNoErrors();
     RightsFixtures::panel($this->ops);
 
     corSend($request, $person, ['name' => 'Rahima Akter'], version: $old)->assertStatus(409)->assertJsonPath('code', 'stale_write');

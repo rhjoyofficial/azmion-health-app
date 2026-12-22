@@ -64,7 +64,7 @@ it('sends the page\'s own request to the same address and counts nothing; the pl
     [$request, $job] = RightsFixtures::export($user, $person);
     PeopleFixtures::web($user, stepUp: true);
 
-    drpInertia($request)->assertStatus(409)->assertHeader('X-Inertia-Location', url(drpUrl($request)));
+    drpInertia($request)->assertStatus(409)->assertHeader('X-Inertia-Location', drpUrl($request));
     $before = drpTraces($request, $job);
     $answer = PeopleFixtures::visit(drpUrl($request))->assertOk()->assertHeader('Content-Type', 'application/zip');
 

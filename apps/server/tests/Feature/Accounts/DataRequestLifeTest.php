@@ -16,11 +16,13 @@ use App\Modules\Foundation\Support\AuthProblem;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsPagesContract;
 use Tests\Support\ActingFor;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\PeopleFixtures;
+use Tests\Support\RightsFixtures;
 
 /*
  * plan-WP-08 decision 29 (group D1): making and cancelling a data-rights request on the patient website and in the app,
@@ -165,7 +167,7 @@ it('takes a correction without a step-up and keeps its words encrypted, out of t
     expect($request->details_enc)->toBe($words)
         ->and($raw)->not->toContain('penicillin')
         ->and($request->export_job_id)->toBeNull()
-        ->and(json_encode(AccessFixtures::audits('data_request.created')))->not->toContain('penicillin');
+        ->and(RightsFixtures::auditText('data_request.created'))->toContain($request->id)->not->toContain('penicillin');
     Queue::assertNothingPushed();
 });
 
@@ -207,7 +209,7 @@ it('keeps one open export and one open deletion per person: the second ask shows
 
     $this->clock->advance('1 minute');
     PeopleFixtures::form('post', drqUrl($person), ['type' => $type], '/app/account/data-rights')->assertStatus(303)->assertSessionHasNoErrors();
-    $again = PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => $type], PeopleFixtures::app($user, stepUp: true));
+    $again = PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => $type], RightsFixtures::making($user, stepUp: true));
 
     $again->assertOk()->assertJsonPath('id', $first->id);
     expect(DataRightsRequest::query()->where('type', $type)->count())->toBe(1)
@@ -433,9 +435,9 @@ it('serves the app: the own request, a dependant\'s request, the lists and the c
     [$user, $holder, , $child] = drqFamily();
     $headers = PeopleFixtures::app($user, stepUp: true);
 
-    $made = PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => 'export'], $headers)->assertCreated();
+    $made = PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => 'export'], [...$headers, 'Idempotency-Key' => (string) Str::uuid()])->assertCreated();
     $this->clock->advance('1 minute');
-    $forChild = PeopleFixtures::api('post', "/api/v1/profiles/{$child->id}/data-requests", ['type' => 'correction', 'details' => 'Her name is Tuni Ali.'], $headers)->assertCreated();
+    $forChild = PeopleFixtures::api('post', "/api/v1/profiles/{$child->id}/data-requests", ['type' => 'correction', 'details' => 'Her name is Tuni Ali.'], [...$headers, 'Idempotency-Key' => (string) Str::uuid()])->assertCreated();
 
     $made->assertJsonPath('person_id', $holder->id)->assertJsonPath('type', 'export')->assertJsonPath('status', 'received')
         ->assertJsonPath('origin', 'request')->assertJsonPath('export.status', 'queued')->assertJsonPath('export.downloads_left', 3);
@@ -458,12 +460,12 @@ it('serves the app: the own request, a dependant\'s request, the lists and the c
 it('asks the app for a step-up and the cool-off as problem+json', function (): void {
     [$user] = PeopleFixtures::patient();
 
-    PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => 'export'], PeopleFixtures::app($user))
+    PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => 'export'], RightsFixtures::making($user))
         ->assertStatus(403)->assertJsonPath('code', 'step_up_required');
     $user->forceFill(['pin_reset_at' => CarbonImmutable::now()->subHour()])->save();
-    PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => 'deletion'], PeopleFixtures::app($user, stepUp: true))
+    PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => 'deletion'], RightsFixtures::making($user, stepUp: true))
         ->assertStatus(409)->assertJsonPath('code', 'cooloff_active');
-    PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => 'correction'], PeopleFixtures::app($user))
+    PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => 'correction'], RightsFixtures::making($user))
         ->assertStatus(422)->assertJsonPath('code', 'validation_failed');
 
     expect(DataRightsRequest::query()->count())->toBe(0);
@@ -471,7 +473,7 @@ it('asks the app for a step-up and the cool-off as problem+json', function (): v
 
 it('replays the first answer for the same Idempotency-Key and writes one request', function (): void {
     [$user, $person] = PeopleFixtures::patient();
-    $headers = [...PeopleFixtures::app($user), 'Idempotency-Key' => 'drq-0001-correction'];
+    $headers = [...PeopleFixtures::app($user), 'Idempotency-Key' => '01900000-0000-7000-8000-00000000d001'];
     $form = ['type' => 'correction', 'details' => 'My name is spelt Rahima Begum.'];
 
     $first = PeopleFixtures::api('post', '/api/v1/me/data-requests', $form, $headers)->assertCreated();
@@ -538,7 +540,7 @@ it('stays open to a person whose required consent is not current', function (): 
     $request = drqOnly($person, 'deletion');
     PeopleFixtures::form('post', "/app/data-requests/{$request->id}/cancel", [], '/app/account/data-rights')->assertStatus(303)->assertSessionHasNoErrors();
     $headers = PeopleFixtures::app($user, stepUp: true);
-    PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => 'deletion'], $headers)->assertCreated();
+    PeopleFixtures::api('post', '/api/v1/me/data-requests', ['type' => 'deletion'], [...$headers, 'Idempotency-Key' => (string) Str::uuid()])->assertCreated();
     PeopleFixtures::api('get', '/api/v1/me/data-requests', [], $headers)->assertOk();
 
     expect($request->refresh()->status)->toBe('cancelled');

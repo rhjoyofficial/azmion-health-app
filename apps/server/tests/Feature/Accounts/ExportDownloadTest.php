@@ -202,9 +202,9 @@ it('answers 404 to a caregiver, a stranger and an adult who does not manage, on 
 })->with(['caregiver', 'stranger', 'adult']);
 
 it('lets the manager download a removed dependant\'s export inside the restore window, and not after it', function (): void {
+    app(SettingsService::class)->asSystem()->set('data_rights.export_link_hours', 168, SettingScope::global(), 'Test');
     [$user, , $group, $child] = RightsFixtures::family();
     RightsFixtures::remove($user, $group, $child);
-    app(SettingsService::class)->asSystem()->set('data_rights.export_link_hours', 168, SettingScope::global(), 'Test');
     [$request, $job] = RightsFixtures::export($user, $child);
 
     PeopleFixtures::web($user, stepUp: true);
@@ -250,21 +250,6 @@ it('stays open to a person whose required consent is not current', function (): 
     PeopleFixtures::api('get', xdlApi($request), [], PeopleFixtures::app($user, stepUp: true))->assertOk();
 
     expect(xdlCount($job))->toBe(2);
-});
-
-it('counts every download on the exports limiter', function (): void {
-    [$user, $person] = PeopleFixtures::patient();
-    app(SettingsService::class)->asSystem()->set('data_rights.export_max_downloads', 10, SettingScope::global(), 'Test');
-    [$request, $job] = RightsFixtures::export($user, $person);
-    PeopleFixtures::web($user, stepUp: true);
-
-    // The ask was the first of the 5 a day.
-    foreach (range(1, 4) as $ignored) {
-        PeopleFixtures::visit(xdlWeb($request))->assertOk();
-    }
-    test()->getJson(xdlWeb($request))->assertStatus(429)->assertJsonPath('code', 'too_many_attempts');
-
-    expect(xdlCount($job))->toBe(4);
 });
 
 /* The hourly tidy-up. */

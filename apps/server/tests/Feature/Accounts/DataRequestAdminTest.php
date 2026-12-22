@@ -298,7 +298,7 @@ it('never starts a deletion unannounced: in-app and by SMS to whoever can still 
         ->and(DB::table('notifications')->where('template_key', 'accounts.deletion_in_progress')->distinct()->pluck('person_id')->all())->toBe([$child->id]);
 
     // Asked again after a wait: announced again. A refusal is the plain news.
-    draPatch($request, ['status' => 'waiting_patient'])->assertSessionHasNoErrors();
+    draPatch($request, ['status' => 'waiting_patient', 'outcome' => 'Please call us about the record'])->assertSessionHasNoErrors();
     draPatch($request, ['status' => 'in_progress'])->assertSessionHasNoErrors();
     draPatch($request, ['status' => 'refused', 'outcome' => 'The law keeps this record'])->assertSessionHasNoErrors();
     expect(AccessFixtures::notices($holder, 'accounts.deletion_in_progress'))->toBe(2)
