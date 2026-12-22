@@ -72,7 +72,8 @@ final class RecordConsent
         $this->assertDocument($document, $purpose);
         $this->assertGiver($givenBy, $personId, $method, $context);
 
-        return $this->write($personId, $document, $action, $method, $context, $givenBy, $purpose, $consultId, $target, $proofRef, $recordingOffsetMs, $deviceSessionId);
+        return $this->write($personId, $document, $action, $method, $context, $givenBy, $purpose, $consultId, $target, $proofRef, $recordingOffsetMs,
+            $deviceSessionId ?? $this->context->deviceSessionId());
     }
 
     /**
@@ -87,7 +88,25 @@ final class RecordConsent
         }
 
         return $this->write((string) $link->person_id, $document, 'withdrawn', 'in_app_tick', 'caregiver_link', $caregiver, null, null,
-            new ConsentTarget('caregiver_link', (string) $link->id), null, null, null);
+            new ConsentTarget('caregiver_link', (string) $link->id), null, null, $this->context->deviceSessionId());
+    }
+
+    /**
+     * The consent given with a caregiver invitation, once more for the link that came of it (decision 21), so that the row
+     * of the link and its later withdrawal are one pair. It repeats what was agreed to: the same text (also when a newer
+     * version was published before the caregiver accepted), the same giver and device. Whoever accepts gives no consent
+     * here. Null when the invitation has no consent, or is about another person than the link.
+     */
+    public function carryToLink(string $invitationId, CaregiverLink $link): ?ConsentRecord
+    {
+        $given = ConsentRecord::query()->with(['document', 'givenBy'])->where('target_type', 'account_invitation')->where('target_id', $invitationId)
+            ->where('person_id', $link->person_id)->where('action', 'given')->first();
+        if ($given === null || $given->document === null || $given->givenBy === null) {
+            return null;
+        }
+
+        return $this->write((string) $link->person_id, $given->document, 'given', $given->method, 'caregiver_link', $given->givenBy, $given->purpose, null,
+            new ConsentTarget('caregiver_link', (string) $link->id), null, null, $given->device_session_id);
     }
 
     private function assertShape(string $action, string $method, string $context, ?string $proofRef, ?int $recordingOffsetMs): void
@@ -161,7 +180,7 @@ final class RecordConsent
                 'consult_id' => $consultId,
                 'target_type' => $target?->type,
                 'target_id' => $target?->id,
-                'device_session_id' => $deviceSessionId ?? $this->context->deviceSessionId(),
+                'device_session_id' => $deviceSessionId,
                 'recorded_at' => $this->clock->now(),
             ])->save();
             $this->audit->audit("consent.{$action}", $record, after: [
