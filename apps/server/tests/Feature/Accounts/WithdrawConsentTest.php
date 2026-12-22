@@ -266,3 +266,107 @@ it('answers 404 on the API for a row of another person, a stranger, a caregiver 
     expect(wdcRows($own, $child))->toBe($before);
     $this->deletions->shouldNotHaveReceived('open');
 });
+
+/*
+ * CORRECTED CASES (group C, 22 Dec 2026). Four cases above were committed red with a wrong fixture and are left as they
+ * were written (the wave rule: a wrong red test is not edited, the correct case is added beside it):
+ * - three of them call `app('auth')->forgetGuards()` after PeopleFixtures::web(): that drops the actingAs() sign-in, so
+ *   the next request is a guest's and answers a redirect to the sign-in page. The correct step is a new
+ *   PeopleFixtures::web($user->refresh()), which also reads the user's flag again;
+ * - one expects 303 for a refused field of a POST form: Laravel answers a failed Form Request with 302 (Inertia turns
+ *   it into 303 only for PUT, PATCH and DELETE).
+ * Each corrected case has the name of its wrong twin with "(corrected)".
+ */
+
+it('withdraws the required tick: the row, the flag of the own login and the deletion request, then the re-consent page (corrected)', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    PeopleFixtures::web($user, stepUp: true);
+    $before = wdcRows($person);
+
+    PeopleFixtures::form('post', "/app/people/{$person->id}/consents/signup_required/withdraw")->assertStatus(303)->assertSessionHasNoErrors()
+        ->assertRedirect('/app/consent/renew');
+
+    $row = ConsentFixtures::last($person->id);
+    expect(wdcRows($person))->toBe($before + 1)
+        ->and([$row->key, $row->action, $row->purpose, $row->context, $row->given_by_user_id])->toBe(['signup_required', 'withdrawn', null, 'settings', $user->id])
+        ->and($user->refresh()->consent_check_due)->toBeTrue()
+        ->and(app(ConsentStatus::class)->isCurrent($user))->toBeFalse();
+    $this->deletions->shouldHaveReceived('open')->once()->withArgs(fn (User $actor, string $personId): bool => $actor->id === $user->id && $personId === $person->id);
+
+    // The gate of WP-07 now stops the person on the next page.
+    PeopleFixtures::web($user->refresh());
+    PeopleFixtures::visit('/app/account')->assertRedirect('/app/consent/renew');
+    PeopleFixtures::visit('/app/consent/renew')->assertOk();
+});
+
+it('cancels the deletion request of a withdrawal when the required tick is accepted again, and clears the flag (corrected)', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    PeopleFixtures::web($user, stepUp: true);
+    PeopleFixtures::form('post', "/app/people/{$person->id}/consents/signup_required/withdraw")->assertStatus(303)->assertSessionHasNoErrors();
+    $this->deletions->shouldNotHaveReceived('cancel');
+    $this->clock->advance('1 minute');
+
+    PeopleFixtures::web($user->refresh());
+    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => AccountsFlowsFixtures::versions()], '/app/consent/renew')
+        ->assertRedirect();
+
+    expect(wdcState($person, 'signup_required'))->toBe('given')
+        ->and($user->refresh()->consent_check_due)->toBeFalse()
+        ->and(ConsentFixtures::last($person->id)->context)->toBe('reconsent');
+    $this->deletions->shouldHaveReceived('cancel')->once()->withArgs(fn (User $actor, string $personId): bool => $actor->id === $user->id && $personId === $person->id);
+    PeopleFixtures::web($user->refresh());
+    PeopleFixtures::visit('/app/account')->assertOk();
+});
+
+it('takes no deletion request back when the required tick was never withdrawn: a plain re-consent cancels nothing', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $this->clock->advance('1 minute');
+    $version = AccountsFlowsFixtures::publishNewVersion('signup_required');
+    $user->forceFill(['consent_check_due' => true])->save();
+    $this->clock->advance('1 minute');
+
+    PeopleFixtures::web($user->refresh());
+    PeopleFixtures::form('post', '/app/consent/renew', ['ticks' => ['signup_required' => true], 'versions' => ['signup_required' => $version]], '/app/consent/renew')
+        ->assertRedirect();
+
+    expect(wdcState($person, 'signup_required'))->toBe('given')->and($user->refresh()->consent_check_due)->toBeFalse();
+    $this->deletions->shouldNotHaveReceived('cancel');
+});
+
+it('lets a family manager withdraw the required tick of a dependant the same way, without a flag on any login (corrected)', function (): void {
+    [$holder, , $child] = wdcFamily();
+    $url = "/app/people/{$child->id}/consents/signup_required/withdraw";
+
+    PeopleFixtures::web($holder);
+    PeopleFixtures::form('post', $url)->assertStatus(303)->assertSessionHas(AuthProblem::FLASH.'.code', 'step_up_required');
+    expect(wdcState($child, 'signup_required'))->toBe('given');
+
+    PeopleFixtures::web($holder, stepUp: true);
+    PeopleFixtures::form('post', $url)->assertStatus(303)->assertSessionHasNoErrors();
+
+    $row = ConsentFixtures::last($child->id);
+    expect([$row->key, $row->action, $row->given_by_user_id])->toBe(['signup_required', 'withdrawn', $holder->id])
+        // A dependant has no login: no flag, and the manager's own consent stays current.
+        ->and(DB::table('users')->where('consent_check_due', true)->count())->toBe(0)
+        ->and(app(ConsentStatus::class)->isCurrent($holder->refresh()))->toBeTrue();
+    $this->deletions->shouldHaveReceived('open')->once()->withArgs(fn (User $actor, string $personId): bool => $actor->id === $holder->id && $personId === $child->id);
+    ActingFor::assertAuditedActingFor($child->id, 'consent.withdrawn');
+
+    // The manager's own pages stay open.
+    PeopleFixtures::web($holder->refresh());
+    PeopleFixtures::visit('/app/account')->assertOk();
+});
+
+it('takes only the two sign-up keys: a text that is ended elsewhere, or no text at all, is refused on its field (corrected)', function (string $key): void {
+    [$holder, , $child] = wdcFamily();
+    PeopleFixtures::web($holder, stepUp: true);
+    $before = wdcRows($child);
+
+    // A link is ended and a family is left by their own Actions (decisions 16 and 22), never from here.
+    $answer = PeopleFixtures::form('post', "/app/people/{$child->id}/consents/{$key}/withdraw");
+
+    expect($answer->isRedirect())->toBeTrue()
+        ->and(array_keys(PeopleFixtures::errors($answer)))->toBe(['key'])
+        ->and(wdcRows($child))->toBe($before);
+    $this->deletions->shouldNotHaveReceived('open');
+})->with(['caregiver_link', 'family_membership', 'dependant_permission', 'no_such_text']);
