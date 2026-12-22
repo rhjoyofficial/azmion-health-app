@@ -385,6 +385,25 @@ it('refuses a checker, then an approver, whose own number is the new number (O3)
     expect(moveSnapshot($request))->toEqual($checked);
 });
 
+it('refuses every decision of a staff member whose own number is the old number of the account (RW8D2, L-5)', function (): void {
+    [$user, $request] = moveOpen();
+    // The same person is staff and patient, on one number.
+    $insider = AccessFixtures::staff(['OPS'], 'Ops Insider');
+    $insider->forceFill(['phone_enc' => $user->phone_enc, 'phone_hash' => $user->phone_hash])->save();
+    AccessFixtures::signIn($insider);
+    $url = "/admin/phone-moves/{$request->id}";
+
+    $before = moveSnapshot($request);
+    $this->postJson("{$url}/check", MoveFixtures::checked())->assertStatus(403)->assertJsonPath('code', 'phone_move_own_number');
+    $this->postJson("{$url}/refuse", ['reason' => 'I changed my mind'])->assertStatus(403)->assertJsonPath('code', 'phone_move_own_number');
+    expect(moveSnapshot($request))->toEqual($before);
+
+    MoveFixtures::check($this->checker, $request->id);
+    $checked = moveSnapshot($request);
+    $this->postJson("{$url}/approve", MoveFixtures::approval($request))->assertStatus(403)->assertJsonPath('code', 'phone_move_own_number');
+    expect(moveSnapshot($request))->toEqual($checked);
+});
+
 it('refuses an approver whose key was taken away or whose account was locked, read from the tables and not a cached set (O4)', function (string $how): void {
     [, $request] = moveChecked();
     AccessFixtures::signIn($this->approver);
