@@ -33,8 +33,12 @@ use InflateContext;
  *    compressed or not, and text strings and comments) is searched for object headers, "trailer" and "xref"
  *    (PdfHiddenStructure), and the last "startxref" in the raw bytes must be the one this pass read. So a reader
  *    that rebuilds the file, or follows a bad offset, finds no object this check did not read;
- *  - object syntax must be well formed: an unmatched "]", ">>", ">", "{", "}" or ")" is refused (PdfTokens).
+ *  - object syntax must be well formed: an unmatched "]", ">>", ">", "{", "}" or ")" is refused (PdfTokens);
+ *  - bytes with no filter and no type that are no page content after all (Office writes a font's glyph list that way) are
+ *    no refusal by themselves: from the broken token on they are searched for every active name (PdfTokens::searchBroken).
  * Decoding is capped per stream and per file and fed in small slices, so a zip bomb stops at the cap.
+ * The time is bounded by the size of the file, never by its square: a text cut by the end of a read is searched on from
+ * there, an object that many streams or trailers name is looked up once, xref rows are charged by their width.
  *
  * pages() is the same pass, which also counts the pages (PdfPageCount) once everything above has passed.
  *
@@ -75,6 +79,9 @@ final class PdfActiveContent
     private const int XREF = 4;
 
     public const int MAX_XREF_ROWS = 1_000_000;
+
+    /** Tokens in one array of filter parameters: one entry per filter, and no honest stream has more than a few. */
+    public const int MAX_FILTER_PARAMETERS = 200;
 
     /** See places(): no entry kind has these low bits. */
     private const int TWO_PLACES = 3;
@@ -392,6 +399,9 @@ final class PdfActiveContent
         $subtype = $entries['Subtype'] ?? null;
         $objectStream = $type === ['/ObjStm'] || isset($entries['First']);
         $xref = $type === ['/XRef'];
+        if ($objectStream && (int) ($entries['N'][0] ?? 0) > PdfTokens::MAX_STREAM_OBJECTS) {
+            throw FileRefused::pdfUnreadable('an object stream with more than '.PdfTokens::MAX_STREAM_OBJECTS.' objects');
+        }
         if ($xref && ($objectStream || isset($entries['N']))) {
             throw FileRefused::pdfUnreadable('a stream that is both an xref stream and an object stream');
         }
@@ -478,8 +488,15 @@ final class PdfActiveContent
         if ($this->mode === self::INFLATE_AND_READ || $this->mode === self::READ_RAW) {
             $content = new PdfTokens(pageContent: ! $this->isObjectStream, pageFacts: $this->countPages && $this->isObjectStream);
             $content->tokenLimit = self::MAX_TOKENS - $this->contentTokens - $this->syntax->tokenCount;
-            $content->read($this->collected, 0, final: true);
-            $content->finish();
+            try {
+                $content->read($this->collected, 0, final: true);
+                $content->finish();
+            } catch (FileRefused $refused) {
+                if ($this->isObjectStream || $content->brokenAt === null) {
+                    throw $refused;
+                }
+                PdfTokens::searchBroken($this->collected, $content->brokenAt, $refused);
+            }
             $this->contentTokens += $content->tokenCount;
             if ($content->streamDictionary !== null) {
                 throw FileRefused::pdfUnreadable('a stream inside another stream');
@@ -641,7 +658,8 @@ final class PdfActiveContent
         if (max($size, $rows) > intdiv($fileBytes, 2)) {
             throw FileRefused::pdfUnreadable('an xref stream that lists more objects than the file can hold');
         }
-        $this->contentTokens += $rows;
+        // By their width: a predicted row is decoded byte by byte.
+        $this->contentTokens += max($rows, intdiv($rows * $rowSize, 4));
         if ($this->contentTokens + $this->syntax->tokenCount > self::MAX_TOKENS) {
             throw FileRefused::pdfUnreadable('too many tokens');
         }
@@ -795,8 +813,12 @@ final class PdfActiveContent
 
         // Each reference resolves, newest section first, to an in-use entry: on a header this pass read (checked
         // above), or in an object stream this pass read (checked just before).
+        $newest = [];
         foreach ($references as [$number, $generation, $key]) {
-            $entry = self::newestEntry($listed[$number] ?? [], $order);
+            if (! array_key_exists($number, $newest)) {
+                $newest[$number] = self::newestEntry($listed[$number] ?? [], $order);
+            }
+            $entry = $newest[$number];
             $resolves = match ($entry[0] ?? 0) {
                 1 => $entry[3] === $generation,
                 2 => $generation === 0,
@@ -809,13 +831,13 @@ final class PdfActiveContent
 
         $treeRoot = $this->checkCatalog($order, $listed, $headers, $streamAt);
 
+        // Many streams may name one length object, and the xref may list that object many times: it is looked up once.
+        $lengths = [];
         foreach ($this->pendingLengths as [$number, $generation, $raw]) {
-            foreach ($this->lengthObjectHeaders($number, $generation, $listed[$number] ?? [], $headers) as $header) {
-                $value = $this->syntax->objectIntegers[$header] ?? throw FileRefused::pdfUnreadable(
-                    "stream length object {$number} is not one direct whole number",
-                );
-                self::lengthMatches($raw, $value);
-            }
+            [$least, $most] = $lengths["{$number} {$generation}"]
+                ??= $this->lengthValues($number, $generation, $listed[$number] ?? [], $headers);
+            self::lengthMatches($raw, $least);
+            self::lengthMatches($raw, $most);
         }
 
         // Last of all: a file refused for anything above is never counted.
@@ -825,7 +847,8 @@ final class PdfActiveContent
     }
 
     /**
-     * The page count from what the pass noted, each object found where a reader finds it.
+     * The page count from what the pass noted, each object found where a reader finds it, and where a reader that
+     * rebuilds the file finds it.
      *
      * @param  int  $treeRoot  object key of the page tree's root
      * @param  array<int, array{int, int}>  $order
@@ -849,7 +872,12 @@ final class PdfActiveContent
             }
         }
 
-        $facts = [];
+        if (count($this->syntax->roots) > 1) {
+            // Readers that rebuild the file differ on which trailer they take.
+            throw FileRefused::pdfUnreadable('a file whose trailers name different catalogs');
+        }
+
+        [$facts, $stands] = [[], []];
         foreach ($this->places($wanted, $order) as $number => $place) {
             if ($place === self::TWO_PLACES && $number === $catalog) {
                 throw FileRefused::pdfUnreadable('the catalog is listed in two places at once');
@@ -861,12 +889,41 @@ final class PdfActiveContent
                 2 => [PdfTokens::objectKey($number, 0), $this->objectStreamFacts[$streamAt[$field] ?? -1][$number] ?? null],
                 default => [0, null],
             };
+            if ($kind === 1 || $kind === 2) {
+                $stands[$number] = (($kind === 1 ? $header : $streamAt[$field]) << 16) | $key % 65536;
+            }
             if ($fact !== null) {
                 $facts[$key] = $fact;
             }
         }
+        $this->sameWhenRebuilt($stands);
 
         return PdfPageCount::total($treeRoot, $facts, count($pageNumbers));
+    }
+
+    /**
+     * A reader that does not trust the xref rebuilds the file from its objects, and then the object written last wins,
+     * listed or not. So no object of the page tree may be written again after the place the xref names. Nor may it stand
+     * anywhere with another generation number: readers differ on whether the last one or the highest number wins.
+     *
+     * @param  array<int, int>  $stands  object number => offset of its header, or of the object stream that holds it, above
+     *                                   sixteen bits of generation number
+     */
+    private function sameWhenRebuilt(array $stands): void
+    {
+        foreach ($this->syntax->objectHeaders as $at => $key) {
+            $number = intdiv($key, 65536);
+            if (isset($stands[$number]) && ($at > $stands[$number] >> 16 || $key % 65536 !== $stands[$number] % 65536)) {
+                throw FileRefused::pdfUnreadable("object {$number} of the page tree is written again where readers differ on which one counts");
+            }
+        }
+        foreach ($this->objectStreams as $at => $objects) {
+            foreach (array_intersect_key($objects, $stands) as $number => $_) {
+                if ($at > $stands[$number] >> 16) {
+                    throw FileRefused::pdfUnreadable("object {$number} of the page tree is written again in an object stream no xref lists for it");
+                }
+            }
+        }
     }
 
     /**
@@ -1046,26 +1103,28 @@ final class PdfActiveContent
     }
 
     /**
-     * Where a reader finds a /Length object: by its (already verified) in-use xref entries. Every one must hold the
-     * right value. Not listed, or kept in an object stream: refused.
+     * The smallest and the largest value of a /Length object, over all its (already verified) in-use xref entries: a
+     * stream must match both. Not listed, kept in an object stream or no whole number: refused.
      *
      * @param  list<array{int, int, int, int, int}>  $entries
      * @param  list<int>  $headers  sorted header offsets
-     * @return non-empty-list<int> header offsets
+     * @return array{int, int}
      */
-    private function lengthObjectHeaders(int $number, int $generation, array $entries, array $headers): array
+    private function lengthValues(int $number, int $generation, array $entries, array $headers): array
     {
-        $found = [];
+        $range = null;
         foreach ($entries as [$kind, , $field, $entryGeneration]) {
             if ($kind === 2) {
                 throw FileRefused::pdfUnreadable("stream length object {$number} is kept in an object stream");
             }
             if ($kind === 1 && $entryGeneration === $generation) {
-                $found[] = (int) self::firstAtOrAfter($headers, $field);
+                $value = $this->syntax->objectIntegers[(int) self::firstAtOrAfter($headers, $field)]
+                    ?? throw FileRefused::pdfUnreadable("stream length object {$number} is not one direct whole number");
+                $range = [min($range[0] ?? $value, $value), max($range[1] ?? $value, $value)];
             }
         }
 
-        return $found !== [] ? $found : throw FileRefused::pdfUnreadable("stream length object {$number} is missing");
+        return $range ?? throw FileRefused::pdfUnreadable("stream length object {$number} is missing");
     }
 
     /** The data runs to "endstream", so it may hold the length plus its end of line (CRLF at most). */
@@ -1217,6 +1276,9 @@ final class PdfActiveContent
         }
         if (($value[0] ?? null) === '[' && end($value) === ']') {
             $items = array_slice($value, 1, -1);
+            if (count($items) > self::MAX_FILTER_PARAMETERS) {
+                return false;
+            }
             while ($items !== []) {
                 if ($items[0] === 'null') {
                     array_shift($items);

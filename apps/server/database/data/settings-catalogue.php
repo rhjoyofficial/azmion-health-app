@@ -57,7 +57,7 @@ declare(strict_types=1);
  * plan-WP-10 decision 36 join it in WP-10.
  *
  * Named departures of plan-WP-11 (decision 53; the last block of this file):
- * - NEW rate_limits.doctor_registration [3, 1440] per IP: the limiter of the public doctor sign-up (decision 5);
+ * - NEW rate_limits.doctor_registration [10, 1440] per IP: the limiter of the public doctor sign-up (decision 5, R7);
  *   spec_row rate_limits.<limiter>, sensitive like its siblings, class none.
  * - 14 NEW rows with spec_row null, not sensitive: doctors.registration_open, doctors.reapply_after_days,
  *   doctors.draft_keep_days, doctors.max_specialities, doctors.document_max_mb, doctors.document_max_pages,
@@ -1828,7 +1828,7 @@ return [
     // Doctors (plan-WP-11 decision 53; no spec/08 rows: named departures, and one new limiter)
     [
         'key' => 'rate_limits.doctor_registration', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
-        'default' => [3, 1440],
+        'default' => [10, 1440],
         'min' => 1, 'max' => 10000, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
