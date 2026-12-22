@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
  */
 
 /** The routes that carry `if-match` (decision 8): the two profile PATCHes and the sharing PUT, added with them. */
-const ACCOUNTS_IF_MATCH_ROUTES = [];
+const ACCOUNTS_IF_MATCH_ROUTES = ['PATCH api/v1/me/profile', 'PATCH api/v1/profiles/{person}'];
 
 beforeEach(function (): void {
     Route::put('/api/v1/_test/if-match', fn () => response()->json(['ran' => true]))->middleware('if-match');
