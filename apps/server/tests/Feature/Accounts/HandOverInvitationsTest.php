@@ -2,15 +2,19 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\StepUpGate;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Family\InviteFamilyAdult;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AccessFixtures;
 use Tests\Support\PeopleFixtures;
 
@@ -150,3 +154,20 @@ it('keeps the caregiver invitation of an old holder who still manages the depend
     hoiExpectEnded(hoiAccept($other, $second, $secondCode, $side), $side);
     expect(CaregiverLink::query()->where('person_id', $child->id)->count())->toBe(1);
 })->with(['web', 'app']);
+
+it('the send asks the permission again under the lock', function (): void {
+    [$holder, $karim] = PeopleFixtures::patient('Karim Ali');
+    $group = PeopleFixtures::group($karim);
+    app()->instance(StepUpGate::class, new class implements StepUpGate
+    {
+        public function isFresh(): bool
+        {
+            return true;
+        }
+    });
+    DB::table('user_roles')->where('user_id', $holder->id)->update(['revoked_at' => now()]);
+    app(PermissionSet::class)->flush();
+
+    expect(fn () => app(InviteFamilyAdult::class)->handle($holder, $group->id, '+8801711000321', Relationship::Spouse))->toThrow(NotFoundHttpException::class)
+        ->and(AccountInvitation::query()->count())->toBe(0);
+});

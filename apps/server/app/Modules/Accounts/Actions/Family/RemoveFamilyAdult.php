@@ -49,6 +49,7 @@ final class RemoveFamilyAdult
             $this->shares->end($actor, $groupId, $person, $removed);
             AccountNotices::sendAfterCommit($removed, 'accounts.family_member_removed', ['family' => $group->name]);
             $this->families->syncRoles($groupId, $removed);
+            $this->shares->endInvitations($groupId, $removed);
         }, 2);
     }
 }

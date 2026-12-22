@@ -123,7 +123,7 @@ final class LockAccount
         // The tickets before the device rows: the lock order of ConfirmPhoneChange.
         $this->tickets->voidAll($target->id);
         // And every invitation it has sent: one from a stolen phone must not wait for the unlock (WP-08 review RW8AF, F1).
-        $this->invitations->endAll($target->id);
+        $this->invitations->endAll($target->id, SentInvitations::ACCOUNT_LOCKED);
         $revoked = $this->revoker->revokeAll($target->id, null, $by);
         $this->lock->event($target->id, 'account_locked', null);
         $this->audit->audit($action, $target, ['status' => $before], ['status' => 'locked', 'devices_signed_out_count' => count($revoked)], $reason);

@@ -45,7 +45,7 @@ final class UnlockAccount
             // after it (round 5 follow-up 2).
             $this->tickets->voidAll($target->id);
             // The same for an invitation whose send committed in that instant (WP-08 review RW8AF, F1).
-            $this->invitations->endAll($target->id);
+            $this->invitations->endAll($target->id, SentInvitations::ACCOUNT_LOCKED);
             $this->audit->audit('account.unlocked', $target, ['status' => 'locked'], ['status' => 'active'], $reason);
 
             return null;
