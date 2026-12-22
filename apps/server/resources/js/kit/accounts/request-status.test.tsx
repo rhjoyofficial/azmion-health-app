@@ -61,10 +61,26 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
 );
 
 describe('request status', () => {
-    it('an open request says when it is due', () => {
+    it.each([
+        ['en', 'We answer by 05/01/2027'],
+        ['bn', 'আমরা 05/01/2027-এর মধ্যে উত্তর দেব'],
+    ] as const)('a patient reads by when we answer, %s', (locale, text) => {
         renderKit(
             <RequestStatus
                 status="in_progress"
+                dueAt="2027-01-05T12:00:00+06:00"
+            />,
+            { locale },
+        );
+
+        expect(screen.getByText(text)).toBeInTheDocument();
+    });
+
+    it('staff read the due day of an open request', () => {
+        renderKit(
+            <RequestStatus
+                status="in_progress"
+                viewer="staff"
                 dueAt="2027-01-05T12:00:00+06:00"
                 closedAt={null}
             />,
@@ -78,6 +94,7 @@ describe('request status', () => {
         renderKit(
             <RequestStatus
                 status="received"
+                viewer="staff"
                 dueAt="2026-12-01T12:00:00+06:00"
                 overdue
             />,
@@ -99,7 +116,7 @@ describe('request status', () => {
 
         expect(screen.getByText('Closed 03/12/2026')).toBeInTheDocument();
         expect(screen.queryByText('Overdue')).toBeNull();
-        expect(screen.queryByText('Due 01/12/2026')).toBeNull();
+        expect(screen.queryByText(/01\/12\/2026/)).toBeNull();
     });
 
     it('staff read "waiting for the patient"', () => {
