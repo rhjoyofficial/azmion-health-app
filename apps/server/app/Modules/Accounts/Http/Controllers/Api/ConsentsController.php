@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Controllers\Api;
 
+use App\Modules\Accounts\Actions\Consent\SetAiListening;
 use App\Modules\Accounts\Actions\Consent\WithdrawConsent;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
+use App\Modules\Accounts\Http\Requests\AiListeningRequest;
 use App\Modules\Accounts\Http\Resources\ConsentResource;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Support\AccountPages;
@@ -19,6 +21,13 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class ConsentsController
 {
+    /** `PUT /profiles/{id}/ai-listening` (CR-07): the answer is what holds for the person now. */
+    public function aiListening(AiListeningRequest $request, SetAiListening $set): JsonResponse
+    {
+        return response()->json(['enabled' => $set->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->enabled())])
+            ->header('Cache-Control', 'no-store');
+    }
+
     /**
      * Withdraws the sign-up tick this row is about (decision 24). A row of any other text answers 404, and so does a row
      * about one purpose alone (the AI listening switch): it never stands for the whole tick.

@@ -55,10 +55,14 @@ final class ConsentStatus
         return $this->due($user, $user->locale)->filter(fn (ConsentDocument $doc): bool => $doc->is_required)->isEmpty();
     }
 
-    /** The person's latest whole-text answer on a text: 'given', 'withdrawn', or null when there is none. */
-    public function stateOf(string $personId, string $key): ?string
+    /**
+     * The person's latest answer on a text: 'given', 'withdrawn', or null when there is none. Without $purpose the answer
+     * on the whole text; with it the answer on that purpose alone.
+     */
+    public function stateOf(string $personId, string $key, ?string $purpose = null): ?string
     {
-        $action = DB::table('consent_current')->where('person_id', $personId)->where('key', $key)->whereNull('purpose')->value('action');
+        $action = DB::table('consent_current')->where('person_id', $personId)->where('key', $key)
+            ->when($purpose === null, fn ($query) => $query->whereNull('purpose'), fn ($query) => $query->where('purpose', $purpose))->value('action');
 
         return is_string($action) ? $action : null;
     }

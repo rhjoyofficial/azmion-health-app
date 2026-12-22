@@ -79,6 +79,8 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
             Route::post('me/consents/{consent}/withdraw', [ConsentsController::class, 'withdraw'])->name('me.consents.withdraw');
             Route::post('profiles/{person}/consents/{consent}/withdraw', [ConsentsController::class, 'withdraw'])->name('profiles.consents.withdraw');
         });
+        Route::put('profiles/{person}/ai-listening', [ConsentsController::class, 'aiListening'])
+            ->middleware(['can:'.ConsentPermissions::AI_LISTENING, 'throttle:api', 'person:manage'])->name('profiles.ai-listening');
     });
 
 // Decision 10: the display choices of any signed-in account, from both apps. The key every role holds for its own account is the gate.

@@ -124,6 +124,8 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         // Tick 1 asks its step-up and the cool-off in WithdrawConsent: tick 2 on the same route needs neither.
         Route::post('people/{person}/consents/{key}/withdraw', [ConsentsController::class, 'withdraw'])->where('key', '[a-z_]{1,64}')
             ->middleware(['can:'.ConsentPermissions::MANAGE_OWN, 'throttle:api', 'person:manage'])->name('people.consents.withdraw');
+        Route::put('people/{person}/ai-listening', [ConsentsController::class, 'aiListening'])
+            ->middleware(['can:'.ConsentPermissions::AI_LISTENING, 'throttle:api', 'person:manage'])->name('people.ai-listening');
     });
 
 // Decision 10: the display choices of any signed-in account, one route a surface. The key every role holds for its own account is the gate.
