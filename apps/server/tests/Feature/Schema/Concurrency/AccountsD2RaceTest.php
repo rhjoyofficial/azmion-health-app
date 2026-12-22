@@ -11,15 +11,20 @@ use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\ConfirmPhoneChange;
+use App\Modules\Accounts\Actions\Family\RemoveFamilyAdult;
 use App\Modules\Accounts\Actions\FreezeFromLink;
 use App\Modules\Accounts\Actions\Moves\ObjectToNumberMove;
 use App\Modules\Accounts\Actions\StartPhoneChange;
 use App\Modules\Accounts\Actions\Support\SignOutPatientDevices;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
+use App\Modules\Accounts\Models\AccountInvitation;
+use App\Modules\Accounts\Models\FamilyGroup;
+use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\MoveDecision;
 use App\Modules\Accounts\Support\StaffLookupPage;
 use App\Modules\Accounts\Support\StaffLookups;
@@ -44,9 +49,11 @@ use Illuminate\Session\Store;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsFlowsFixtures;
 use Tests\Support\MoveFixtures;
+use Tests\Support\PeopleFixtures;
 use Tests\Support\RaceTurn;
 
 /*
@@ -213,6 +220,8 @@ function d2RaceChild(mixed $socket, Closure $work): never
             $result = 'ok';
         } catch (AccountsProblem $problem) {
             $result = $problem->problem;
+        } catch (NotFoundHttpException) {
+            $result = 'no_such_row';
         } catch (AuthProblem $problem) {
             $result = $problem->problem;
         } catch (CodeProblem $problem) {
@@ -573,3 +582,37 @@ it('U12: two look-ups of one staff user at the line tell the admins exactly once
         ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM audit_logs WHERE action = ? AND actor_user_id = ?', [StaffLookups::SEARCHED_ACCOUNT, $staff->id]))->toBe($line + 1)
         ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM audit_logs WHERE action = ? AND subject_id = ?', [StaffLookups::ALERTED, $staff->id]))->toBe(1);
 })->with(D2_RACE_LEVELS);
+
+it('takes the families before the account, as every family Action does: a removal in one of them and the way back both finish', function (string $isolation, bool $approvalFirst): void {
+    // The thief let an adult in and gave them the family; that adult now takes out one who was there before.
+    [$added, $older, $group] = [d2RacePatient(), d2RacePatient(), null];
+    $rows = d2RaceCommitted(function () use ($added, $older, &$group): array {
+        $person = fn (User $user): Person => Person::query()->where('user_id', $user->id)->firstOrFail();
+        $group = PeopleFixtures::group($person($this->user));
+        $rows = array_map(fn (User $user): string => PeopleFixtures::adult($group, $person($user))->id, [$added, $older]);
+        AccountInvitation::factory()->create(['family_group_id' => $group->id, 'invited_by' => $this->user->id, 'phone_hash' => $added->phone_hash,
+            'status' => 'accepted', 'accepted_user_id' => $added->id, 'responded_at' => now(), 'created_at' => now()]);
+        FamilyMember::query()->whereKey($rows[1])->update(['joined_at' => now()->subDays(3)]);
+        FamilyMember::query()->where('family_group_id', $group->id)->where('member_role', 'holder')->update(['member_role' => 'adult']);
+        FamilyMember::query()->whereKey($rows[0])->update(['member_role' => 'holder']);
+        FamilyGroup::query()->whereKey($group->id)->update(['holder_member_id' => $rows[0]]);
+
+        return $rows;
+    });
+    $request = d2RaceWayBack($this->user, $this->checker);
+    $admin = $this->third;
+    $approve = fn () => MoveFixtures::approve($admin, $request->id);
+    $remove = fn () => app(RemoveFamilyAdult::class)->handle($added, $group->id, $rows[1]);
+
+    // The removal holds the family and then wants the account, whose roles it syncs. An approval that held the account and
+    // then asked for the family closed a circle.
+    $results = $approvalFirst
+        ? d2RaceInOrder($isolation, $this->turn, $approve, $remove)
+        : d2RaceOverlap($isolation, $this->turn, fn () => app(Families::class)->lock($group->id), $remove, d2RaceOnce($isolation, $approve));
+
+    expect($results)->toBe($approvalFirst ? ['ok', 'no_such_row'] : ['ok', 'ok'])
+        ->and(d2RaceReturned($this->pdo, $request))->toBe(['completed', 'active', true, false])
+        ->and(d2RaceValue($this->pdo, 'SELECT holder_user_id FROM family_groups WHERE id = ?', [$group->id]))->toBe($this->user->id)
+        ->and((bool) d2RaceValue($this->pdo, 'SELECT left_at IS NOT NULL FROM family_members WHERE id = ?', [$rows[0]]))->toBeTrue()
+        ->and((bool) d2RaceValue($this->pdo, 'SELECT left_at IS NOT NULL FROM family_members WHERE id = ?', [$rows[1]]))->toBe(! $approvalFirst);
+})->with(D2_RACE_LEVELS)->with(['the approval first' => [true], 'the removal first' => [false]]);
