@@ -34,6 +34,10 @@ const CONSENT_GATE_OPEN = [
     'POST api/v1/me/step-up' => 'the PIN check itself (as on the web)',
     'GET api/v1/me/devices' => 'see where the account is signed in',
     'DELETE api/v1/me/devices/{device}' => 'sign one device out',
+    // WP-08 group C (consent, plan-WP-08 decision 24): what stays reachable while the required consent is not current.
+    'POST app/people/{person}/consents/{key}/withdraw' => 'withdrawing a tick is a right at any time (spec/03 9.3)',
+    'POST api/v1/me/consents/{consent}/withdraw' => 'as on the web, the own person',
+    'POST api/v1/profiles/{person}/consents/{consent}/withdraw' => 'as on the web, a dependant',
 ];
 
 /** Signed-in routes no patient account can pass, so the patient gate has nothing to hold there. */

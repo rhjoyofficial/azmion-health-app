@@ -10,6 +10,8 @@ use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Mockery;
 use Mockery\MockInterface;
+use RuntimeException;
+use stdClass;
 
 /**
  * Fixtures of the WP-08 group C tests (consent). A class, not Pest helper functions, so every test file can use them
@@ -41,7 +43,7 @@ final class ConsentFixtures
     /**
      * The consent rows of a person with the key and version of their text, oldest first.
      *
-     * @return Collection<int, object>
+     * @return Collection<int, stdClass>
      */
     public static function rows(string $personId): Collection
     {
@@ -51,12 +53,16 @@ final class ConsentFixtures
     }
 
     /** The newest consent row of a person (key and version of its text with it). */
-    public static function last(string $personId): object
+    public static function last(string $personId): stdClass
     {
-        return self::rows($personId)->last() ?? throw new \RuntimeException('this person has no consent row');
+        return self::rows($personId)->last() ?? throw new RuntimeException('this person has no consent row');
     }
 
-    /** The headers of a doctor's app: another account kind, which no patient route lets in. @return array<string, string> */
+    /**
+     * The headers of a doctor's app: another account kind, which no patient route lets in.
+     *
+     * @return array<string, string>
+     */
     public static function doctorApp(): array
     {
         return ['Authorization' => 'Bearer '.FlowsFixtures::bareToken(FlowsFixtures::login(['DOC']), ['app:doctor']), 'Accept-Language' => 'en'];
