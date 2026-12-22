@@ -24,12 +24,22 @@ use Tests\Support\SettingsFixtures;
 
 const ADMIN_WIRING_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem'];
 
-/** Every component this file visits; the contract may list no page this file does not visit. */
+/** Every component this file visits; the contract may list no page this file does not visit, except the list below. */
 const ADMIN_WIRING_COMPONENTS = [
     'admin/settings/index', 'admin/settings/show', 'admin/settings/history', 'admin/brand/index', 'admin/brand/history',
     'admin/areas/index', 'admin/rule-data/index', 'admin/rule-data/show', 'admin/rule-data/diff', 'admin/roles/index',
     'admin/roles/show', 'admin/staff/index', 'admin/staff/show', 'admin/staff/approvals', 'admin/cms/index',
     'admin/cms/edit', 'admin/history',
+];
+
+/**
+ * The 9 WP-08 admin pages, in the contract since plan-WP-08 step 1 and visited by no test until step 4 wires them to
+ * their controllers. Named one by one, so a page in neither list, a missing one or one in both still fails.
+ */
+const ADMIN_WIRING_NOT_YET_VISITED = [
+    'admin/accounts/lookup', 'admin/accounts/phone-moves', 'admin/accounts/phone-move', 'admin/data-rights/index',
+    'admin/data-rights/show', 'admin/consent-texts/index', 'admin/consent-texts/edit', 'admin/consent-log',
+    'admin/legal-holds',
 ];
 
 beforeEach(function (): void {
@@ -59,7 +69,7 @@ function adminWiringPage(mixed $test, string $url, string $component): array
 }
 
 it('reads every page type of the contract and rejects a missing, an extra or a nested key', function (): void {
-    expect(array_keys(AdminPagesContract::components()))->toEqualCanonicalizing(ADMIN_WIRING_COMPONENTS)
+    expect(array_keys(AdminPagesContract::components()))->toEqualCanonicalizing([...ADMIN_WIRING_COMPONENTS, ...ADMIN_WIRING_NOT_YET_VISITED])
         ->and(AdminPagesContract::typeMismatches('RecordHistoryPageProps', [
             'subject' => ['type' => 'role', 'label' => 'x'],
             'history' => ['data' => [['id' => 'a']], 'meta' => [], 'links' => []],

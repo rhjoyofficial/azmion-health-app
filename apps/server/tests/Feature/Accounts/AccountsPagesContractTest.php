@@ -173,6 +173,6 @@ it('adds the history types data_request and account to the record history page (
     $source = (string) file_get_contents(resource_path('js/types/admin-pages.d.ts'));
 
     expect(preg_match('/export type RecordHistoryPageProps = \\{\\s*subject: \\{\\s*type:([^;]*);/s', $source, $match))->toBe(1)
-        ->and($match[1])->toContain("'data_request'")->toContain("'account'")
-        ->and($match[1])->toContain("'role'")->toContain("'cms_entry'");
+        ->and($match[1] ?? '')->toContain("'data_request'")->toContain("'account'")
+        ->and($match[1] ?? '')->toContain("'role'")->toContain("'cms_entry'");
 });
