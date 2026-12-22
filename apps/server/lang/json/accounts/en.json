@@ -119,6 +119,7 @@
     "accounts.data_request.status.cancelled": "Cancelled",
     "accounts.data_request.overdue": "Overdue",
     "accounts.data_request.due": "Due {date}",
+    "accounts.data_request.due.patient": "We answer by {date}",
     "accounts.data_request.closed": "Closed {date}",
     "accounts.data_request.file.queued": "File waiting to be made",
     "accounts.data_request.file.running": "File is being made",

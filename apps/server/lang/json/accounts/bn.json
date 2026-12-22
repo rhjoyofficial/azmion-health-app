@@ -119,6 +119,7 @@
     "accounts.data_request.status.cancelled": "বাতিল হয়েছে",
     "accounts.data_request.overdue": "সময় পেরিয়ে গেছে",
     "accounts.data_request.due": "শেষ সময় {date}",
+    "accounts.data_request.due.patient": "আমরা {date}-এর মধ্যে উত্তর দেব",
     "accounts.data_request.closed": "বন্ধ হয়েছে {date}",
     "accounts.data_request.file.queued": "ফাইল তৈরির অপেক্ষায়",
     "accounts.data_request.file.running": "ফাইল তৈরি হচ্ছে",

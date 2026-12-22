@@ -26,7 +26,7 @@ export type RequestExportFile = {
 
 export type RequestStatusProps = {
     status: RequestStatusCode;
-    /** Who reads it: a patient is told "we need an answer from you", staff "waiting for the patient". */
+    /** Who reads it: a patient is told "we need an answer from you" and "we answer by ...", staff "waiting for the patient" and "due ...". */
     viewer?: 'patient' | 'staff';
     /** When the answer is due; shown while the request is open. */
     dueAt?: string | null;
@@ -95,9 +95,12 @@ export function RequestStatus({
             ) : null}
             {open && dueAt ? (
                 <span className="text-small text-text-secondary">
-                    {t('accounts.data_request.due', {
-                        date: format.date(dueAt),
-                    })}
+                    {t(
+                        viewer === 'staff'
+                            ? 'accounts.data_request.due'
+                            : 'accounts.data_request.due.patient',
+                        { date: format.date(dueAt) },
+                    )}
                 </span>
             ) : null}
             {!open && closedAt ? (
