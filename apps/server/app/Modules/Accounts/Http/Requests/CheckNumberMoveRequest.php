@@ -18,7 +18,7 @@ final class CheckNumberMoveRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'note' => ['required', 'string', 'min:10', 'max:1000'],
+            'note' => ['required', 'string', 'min:10', 'max:500'],
             'reason' => ['required', 'string', 'max:500'],
             // The person on the new number was seen by video and the face matched the photo; no other answer checks a move.
             'face_matched' => ['required', 'accepted'],
