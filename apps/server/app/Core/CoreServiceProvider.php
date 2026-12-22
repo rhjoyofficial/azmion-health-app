@@ -17,9 +17,11 @@ use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Auth\Contracts\StillSignedIn;
 use App\Core\Auth\Defaults\ClosedSignInGates;
 use App\Core\Auth\Defaults\NeverFresh;
 use App\Core\Auth\Defaults\NobodyActsFor;
+use App\Core\Auth\Defaults\NobodySignedIn;
 use App\Core\Auth\Defaults\NoConsultAccess;
 use App\Core\Auth\Defaults\NoEmergencyAccess;
 use App\Core\Auth\Defaults\NoPermissions;
@@ -166,6 +168,7 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(AuditActorLabels::class, KindRoutedDisplayName::class);
         $this->app->singletonIf(SignInGates::class, ClosedSignInGates::class);
         $this->app->bindIf(SentInvitations::class, NoSentInvitations::class);
+        $this->app->bindIf(StillSignedIn::class, NobodySignedIn::class);
         // The areas reader: straight from the table until WP-09 binds its cached reader in front.
         $this->app->singletonIf(AreaTree::class, PlainAreaTree::class);
 

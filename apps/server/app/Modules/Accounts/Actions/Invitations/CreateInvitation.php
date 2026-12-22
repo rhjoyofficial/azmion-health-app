@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Actions\Invitations;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\StillSignedIn;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Crypto\InviteCodeMac;
 use App\Core\Database\Casts\Bytea;
@@ -34,6 +35,7 @@ final class CreateInvitation
         private readonly InvitationTexts $texts,
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
+        private readonly StillSignedIn $signedIn,
         private readonly Clock $clock,
     ) {}
 
@@ -52,6 +54,8 @@ final class CreateInvitation
         ?array $scopes = null,
         ?CarbonImmutable $linkValidUntil = null,
     ): IssuedInvitation {
+        // A send that waited for a lock, a new PIN or a sign-out of this account comes from a session that is over.
+        $this->signedIn->assert($actor->id);
         $now = $this->clock->now();
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $phone);
         $target = $groupId ?? $personId ?? throw new LogicException('an invitation has a target');

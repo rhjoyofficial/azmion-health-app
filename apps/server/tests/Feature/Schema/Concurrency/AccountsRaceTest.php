@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Audit\AuditContext;
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
@@ -36,6 +37,8 @@ use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Calls\Models\Consult;
 use App\Modules\Foundation\Actions\LockAccount;
 use App\Modules\Foundation\Actions\ResetPin;
+use App\Modules\Foundation\Actions\SignOutOtherDevices;
+use App\Modules\Foundation\Models\DeviceSession;
 use App\Modules\Foundation\Support\SecondStepLock;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Accounts\ConsentDocumentSeeder;
@@ -1075,6 +1078,27 @@ describe('group A after the review of the fix round', function (): void {
             ->and(accountsRaceValue($this->a, 'SELECT pin_reset_at IS NOT NULL FROM users WHERE id = ?', [$sender->id]))->toBeTrue()
             ->and((int) accountsRaceValue($this->a, 'SELECT count(*) FROM caregiver_links WHERE caregiver_user_id = ?', [$invitee->id]))->toBe($in ? 1 : 0);
     })->with(['accept first', 'reset first', 'reset after the code check'])->with(ACCOUNTS_RACE_LEVELS);
+
+    it('a send against "sign out my other devices" of the same account: sent before it is ended, after it nothing is written', function (string $order, string $isolation): void {
+        $family = accountsRaceFamily(6);
+        $sender = User::query()->findOrFail($family['holderUser']);
+        $device = accountsRaceCommitted(fn (): DeviceSession => DeviceSession::factory()->create(['user_id' => $sender->id]));
+        $invite = accountsRaceAdultInvite($sender, $family['group']);
+        $send = function () use ($invite, $device): void {
+            app(AuditContext::class)->setDeviceSessionId((string) $device->getKey());
+            $invite();
+        };
+        $signOut = fn () => app(SignOutOtherDevices::class)->handle(User::query()->findOrFail($sender->id), null);
+
+        [$sent, $out] = $order === 'send first'
+            ? accountsRaceOverlap($isolation, $send, $signOut)
+            : array_reverse(accountsRaceOverlap($isolation, $signOut, $send));
+
+        expect($out)->toBe('ok')
+            ->and($sent)->{$order === 'send first' ? 'toBe' : 'toContain'}($order === 'send first' ? 'ok' : 'AuthenticationException')
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM account_invitations WHERE invited_by = ? AND status = 'pending'", [$sender->id]))->toBe(0)
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM account_invitations WHERE invited_by = ? AND status = 'cancelled'", [$sender->id]))->toBe($order === 'send first' ? 1 : 0);
+    })->with(['send first', 'sign-out first'])->with(ACCOUNTS_RACE_LEVELS);
 
     it('an adult leaves or is removed while their account is locked: no deadlock over the invitations still waiting', function (string $way): void {
         $family = accountsRaceFamily(6, adults: 1, dependants: 1);

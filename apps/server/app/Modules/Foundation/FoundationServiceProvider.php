@@ -8,6 +8,7 @@ use App\Core\Auth\Contracts\AdminSurfacePrompts;
 use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\SessionTimeouts;
+use App\Core\Auth\Contracts\StillSignedIn;
 use App\Core\Http\ProblemDetails;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Sms\SmsBinding;
@@ -26,6 +27,7 @@ use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Foundation\Support\AccessToken;
 use App\Modules\Foundation\Support\AdminPrompts;
 use App\Modules\Foundation\Support\IdleLimits;
+use App\Modules\Foundation\Support\LiveSession;
 use App\Modules\Foundation\Support\NamedMedicalLeads;
 use App\Modules\Foundation\Support\PartnerDisplayNames;
 use App\Modules\Foundation\Support\PermissionSet;
@@ -61,6 +63,8 @@ final class FoundationServiceProvider extends ServiceProvider
         SmsBinding::register($this->app);
         // Decision 27: the idle limits behind the shared `sessionTimeout` prop and the IdleTimeout middleware.
         $this->app->scoped(SessionTimeouts::class, IdleLimits::class);
+        // plan-WP-08 decision 37: a send in the name of an account whose session has ended meanwhile writes nothing.
+        $this->app->bind(StillSignedIn::class, LiveSession::class);
         // plan-WP-09 step 4, lead change L-1: the shared step-up prompt and auth problem of the admin pages.
         $this->app->scoped(AdminSurfacePrompts::class, AdminPrompts::class);
         // WP-09 group A: the role targets of a setting override (plan-WP-09 decision 6).
