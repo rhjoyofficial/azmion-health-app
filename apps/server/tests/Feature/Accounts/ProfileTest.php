@@ -233,7 +233,8 @@ it('answers GET /me with the profile, the completeness, the missing fields and t
         ->and($answer->json('profile.id'))->toBe($person->id)
         ->and($answer->json('profile.name'))->toBe('Rahima Begum')
         ->and($answer->json('profile.birth_date'))->toBe('1990-04-12')
-        ->and($answer->json('profile.completeness_pct'))->toBe($person->completeness_pct)
+        // Three of the four required fields are there; the row still says what the last save computed (W8A-8).
+        ->and($answer->json('profile.completeness_pct'))->toBe(75)
         ->and($answer->json('profile.missing_fields'))->toBe(['area'])
         ->and($answer->headers->get('ETag'))->toBe(PeopleFixtures::version($person))
         // No number, no NID and no hash in the answer.
@@ -247,13 +248,15 @@ it('needs If-Match on both PATCH routes: none 428, an old one 412, the current o
     $url = $route === 'own' ? '/api/v1/me/profile' : "/api/v1/profiles/{$person->id}";
     $headers = PeopleFixtures::app($user);
     $old = PeopleFixtures::version($person);
+    // The managed child stays a child: a birth date of an adult would ask for the declaration (M1).
+    $birth = $route === 'own' ? '1991-01-02' : '2019-01-02';
 
     PeopleFixtures::api('PATCH', $url, ['name' => 'No Header'], $headers)->assertStatus(428)->assertJsonPath('code', 'precondition_required');
     expect($person->fresh()->display_name)->toBe($person->display_name);
 
-    $saved = PeopleFixtures::api('PATCH', $url, ['name' => 'First Save', 'birth_date' => '1991-01-02'], ['If-Match' => $old, ...$headers])->assertOk();
+    $saved = PeopleFixtures::api('PATCH', $url, ['name' => 'First Save', 'birth_date' => $birth], ['If-Match' => $old, ...$headers])->assertOk();
     expect($saved->json('name'))->toBe('First Save')
-        ->and($saved->json('birth_date'))->toBe('1991-01-02')
+        ->and($saved->json('birth_date'))->toBe($birth)
         ->and($saved->headers->get('ETag'))->toBe(PeopleFixtures::version($person))->not->toBe($old);
 
     PeopleFixtures::api('PATCH', $url, ['name' => 'Second Save'], ['If-Match' => $old, ...$headers])->assertStatus(412)->assertJsonPath('code', 'stale_write');
