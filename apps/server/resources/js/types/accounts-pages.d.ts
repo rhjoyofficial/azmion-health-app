@@ -783,7 +783,10 @@ export type ConsentsPageProps = {
     /** The own person and each dependant managed, each with its own consent page. */
     people: (PersonRef & { url: string })[];
     records: Paginated<ConsentHistoryRow>;
-    /** AiListeningStatus::allowed for the person (decision 24). */
+    /**
+     * AiListeningStatus::allowed for the person (decision 24): false also while the required consent is not current. PUT
+     * { enabled: true } answers 409 consent_required_for_person (field `enabled`) then; turning it off is always open.
+     */
     aiListening: boolean;
     /** The person's latest whole-text row on each sign-up tick is `given`. */
     requiredGiven: boolean;

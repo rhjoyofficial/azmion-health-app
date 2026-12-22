@@ -34,6 +34,7 @@ final class RenewConsent
         private readonly PersonGuard $guard,
         private readonly ConsentStatus $status,
         private readonly RecordConsent $record,
+        private readonly AiListeningStatus $listening,
         private readonly RecordConsentTicks $ownTicks,
         private readonly DeletionOnWithdrawal $deletions,
         private readonly AuditContext $context,
@@ -76,10 +77,8 @@ final class RenewConsent
             }
 
             $takesBack = $this->status->stateOf($personId, 'signup_required') === 'withdrawn';
-            $written = [];
-            foreach ($asked as $key => $doc) {
-                $written[] = $this->record->handle($personId, $doc, ($ticks[$key] ?? false) === true ? 'given' : 'withdrawn', 'in_app_tick', 'reconsent', $actor);
-            }
+            $written = $this->listening->during($personId, fn (): array => array_values($asked->map(fn (ConsentDocument $doc, string $key): ConsentRecord => $this->record
+                ->handle($personId, $doc, ($ticks[$key] ?? false) === true ? 'given' : 'withdrawn', 'in_app_tick', 'reconsent', $actor))->all()));
             if ($takesBack) {
                 $this->deletions->cancel($actor, $personId);
             }

@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Actions;
 
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Consent\AiListeningStatus;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Actions\Consent\RecordConsent;
 use App\Modules\Accounts\Models\ConsentDocument;
@@ -27,6 +28,7 @@ final class RecordConsentTicks
         private readonly ConsentStatus $status,
         private readonly Clock $clock,
         private readonly RecordConsent $record,
+        private readonly AiListeningStatus $listening,
         private readonly DeletionOnWithdrawal $deletions,
         private readonly PersonGuard $guard,
     ) {}
@@ -63,11 +65,8 @@ final class RecordConsentTicks
             // (plan-WP-08 decision 24), in this transaction.
             $takesBack = ($ticks['signup_required'] ?? false) === true && $current->has('signup_required')
                 && $this->status->stateOf($personId, 'signup_required') === 'withdrawn';
-            $written = [];
-            foreach ($current as $key => $doc) {
-                $written[] = $this->record->handle($personId, $doc, ($ticks[$key] ?? false) === true ? 'given' : 'withdrawn', 'in_app_tick', $context, $user,
-                    deviceSessionId: $deviceSessionId);
-            }
+            $written = $this->listening->during($personId, fn (): array => array_values($current->map(fn (ConsentDocument $doc, string $key): ConsentRecord => $this->record
+                ->handle($personId, $doc, ($ticks[$key] ?? false) === true ? 'given' : 'withdrawn', 'in_app_tick', $context, $user, deviceSessionId: $deviceSessionId))->all()));
             if ($takesBack) {
                 $this->deletions->cancel($user, $personId);
             }

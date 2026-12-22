@@ -34,6 +34,7 @@ final class WithdrawConsent
         private readonly SensitiveAction $sensitive,
         private readonly ConsentStatus $status,
         private readonly RecordConsent $record,
+        private readonly AiListeningStatus $listening,
         private readonly DeletionOnWithdrawal $deletions,
         private readonly Clock $clock,
     ) {}
@@ -62,7 +63,8 @@ final class WithdrawConsent
                 return null;
             }
 
-            $record = $this->record->handle($personId, $document, 'withdrawn', 'in_app_tick', 'settings', $actor);
+            // Without the whole text there is no AI listening either: a consult that runs is told (FL-60 step 3).
+            $record = $this->listening->during($personId, fn (): ConsentRecord => $this->record->handle($personId, $document, 'withdrawn', 'in_app_tick', 'settings', $actor));
             if ($required) {
                 if ($person->user_id !== null) {
                     DB::table('users')->where('id', $person->user_id)
