@@ -37,11 +37,8 @@ final class ShowMoveNumbers
         return DB::transaction(function () use ($staff, $requestId): array {
             $request = $this->decision->take($staff, $requestId, ['pending', 'verified']);
             $this->decision->refuseOwnNumber($staff, $request);
-            $owner = User::query()->findOrFail($request->user_id);
-            // The account moved on by itself: its number of now is not the number of this request.
-            if (! is_string($owner->phone_hash) || ! hash_equals((string) $request->getAttribute('old_phone_hash'), $owner->phone_hash)) {
-                throw new AccountsProblem('phone_move_account_changed', 409);
-            }
+            // Never the number of an account that moved on by itself: it is not the number of this request.
+            $owner = $this->decision->owner($request);
             $this->audit->audit('phone_move.numbers_shown', $request);
             $personId = Person::query()->where('user_id', $owner->id)->value('id');
             if (is_string($personId)) {

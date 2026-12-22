@@ -48,6 +48,22 @@ final class MoveDecision
     }
 
     /**
+     * The account of a request (its row locked by take()), still on the number the request was made for.
+     *
+     * @throws AccountsProblem 409 phone_move_account_changed
+     */
+    public function owner(PhoneChangeRequest $request): User
+    {
+        $owner = User::query()->findOrFail($request->user_id);
+        $oldHash = $request->getAttribute('old_phone_hash');
+        if (! is_string($owner->phone_hash) || ! is_string($oldHash) || ! hash_equals($oldHash, $owner->phone_hash)) {
+            throw new AccountsProblem('phone_move_account_changed', 409);
+        }
+
+        return $owner;
+    }
+
+    /**
      * Nobody moves an account onto their own number, by a check or by an approval (lead decision O3). Read from the table:
      * the staff member's own number may have changed since they signed in.
      *

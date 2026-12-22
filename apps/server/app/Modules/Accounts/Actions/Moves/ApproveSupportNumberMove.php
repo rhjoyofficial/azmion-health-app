@@ -40,8 +40,9 @@ use Illuminate\Support\Facades\DB;
  *     the key, since the check sends the request BACK to pending (their check no longer counts): that is committed, then
  *     answered 409 `phone_move_check_again`;
  *  3. the request: still `verified` (an objection of the owner closed it), moved by a conditional UPDATE;
- *  4. the wait (CR-33): `accounts.phone_move_wait_hours` since the request, by the server clock, else 409
- *     `phone_move_too_early` with the time from which it is possible;
+ *  4. the wait (CR-33): `accounts.phone_move_wait_hours` since the owner was warned on the old number, by the server clock,
+ *     else 409 `phone_move_too_early` with the time from which it is possible; a move whose owner was never warned is 409
+ *     `phone_move_not_warned` (review RW8D2, M-2);
  *  5. the account: still on the number the request was made for, and not closed or erased;
  *  6. the new number: no patient account holds it (409 `phone_move_unavailable`, nothing written, for staff to refuse).
  *
@@ -50,7 +51,7 @@ use Illuminate\Support\Facades\DB;
  * back from new sign-ups by WP-07's reuse block, which reads the completed request. A lock on the account stays.
  *
  * The owner's way back: the old number gets WP-07's freeze link (R12: 72 hours, once; FreezeFromLink), because two staff may
- * approve before the owner reads the first warning. If no such link can be made (PublicUrl), nothing moves.
+ * approve before the owner reads the first warning. If no such link can be made (PublicUrl) or no text sent, nothing moves.
  */
 final class ApproveSupportNumberMove
 {
@@ -79,6 +80,9 @@ final class ApproveSupportNumberMove
             throw AuthProblem::stepUpRequired();
         }
         PublicUrl::base();
+        if (! $this->notices->canText()) {
+            throw new AccountsProblem('phone_move_text_not_sent', 503);
+        }
 
         try {
             $sentBack = DB::transaction(fn (): bool => $this->decide($approver, $requestId, $reason), 2);
@@ -111,16 +115,15 @@ final class ApproveSupportNumberMove
             return true;
         }
 
-        $from = $this->wait->until($request);
+        $from = $this->wait->until($request) ?? throw new AccountsProblem('phone_move_not_warned', 409);
         if ($this->clock->now()->lessThan($from)) {
             throw new AccountsProblem('phone_move_too_early', 409, values: ['time' => DateFormat::dateTime($from), 'approvable_at' => DhakaTime::toDhaka($from)->toIso8601String()]);
         }
 
-        $user = User::query()->findOrFail($request->user_id);
+        $user = $this->decision->owner($request);
         $new = $request->new_phone_enc;
-        $oldHash = $request->getAttribute('old_phone_hash');
-        if ($new === null || ! in_array($user->status, OpenSupportNumberMoveJob::STATUSES, true)
-            || ! is_string($user->phone_hash) || ! is_string($oldHash) || ! hash_equals($oldHash, $user->phone_hash)) {
+        $oldHash = (string) $user->phone_hash;
+        if ($new === null || ! in_array($user->status, OpenSupportNumberMoveJob::STATUSES, true)) {
             throw new AccountsProblem('phone_move_account_changed', 409);
         }
         if (! $this->phones->isFree((string) $request->getAttribute('new_phone_hash'), $user->account_kind)) {

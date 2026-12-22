@@ -20,6 +20,7 @@ use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\RefuseSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\ShowMoveNumbers;
+use App\Modules\Accounts\Actions\Moves\WarnMoveOwner;
 use App\Modules\Accounts\Http\Requests\CheckNumberMoveRequest;
 use App\Modules\Accounts\Http\Requests\WrittenReasonRequest;
 use App\Modules\Accounts\Models\Person;
@@ -82,7 +83,7 @@ final class PhoneMoveController
         $isChecker = $found->checked_by === $viewer->id;
         $base = self::BASE.'/'.$found->id;
         $approvableAt = $open ? $wait->until($found) : null;
-        $waits = $approvableAt !== null && $clock->now()->lessThan($approvableAt);
+        $waited = $approvableAt !== null && ! $clock->now()->lessThan($approvableAt);
 
         return Inertia::render('admin/accounts/phone-move', [
             'move' => [
@@ -95,6 +96,7 @@ final class PhoneMoveController
                 'birthDateMatched' => $found->birth_date_matched === true,
                 'objectedAt' => self::iso($found->objected_at),
                 'createdAt' => self::iso($found->created_at),
+                'ownerWarnedAt' => self::iso($found->owner_warned_at),
                 'approvableAt' => self::iso($approvableAt),
                 'checkedByName' => $found->checker === null ? null : $this->names->for($found->checker),
                 'checkNote' => $found->check_note,
@@ -108,8 +110,9 @@ final class PhoneMoveController
             'viewerIsChecker' => $isChecker,
             'actions' => [
                 'numbers' => $open ? PublicUrl::to($base.'/numbers') : null,
+                'warn' => $open && $found->owner_warned_at === null ? PublicUrl::to($base.'/warn') : null,
                 'check' => $found->status === 'pending' ? PublicUrl::to($base.'/check') : null,
-                'approve' => $found->status === 'verified' && ! $isChecker && ! $waits ? PublicUrl::to($base.'/approve') : null,
+                'approve' => $found->status === 'verified' && ! $isChecker && $waited ? PublicUrl::to($base.'/approve') : null,
                 'refuse' => $open ? PublicUrl::to($base.'/refuse') : null,
                 'back' => PublicUrl::to(self::BASE),
             ],
@@ -141,6 +144,18 @@ final class PhoneMoveController
     public function numbers(Request $request, string $move, ShowMoveNumbers $numbers): JsonResponse
     {
         return new JsonResponse($numbers->handle(self::viewer($request), self::find($move)->id), headers: ['Cache-Control' => 'no-store, private']);
+    }
+
+    /**
+     * The warning to the old number again, while none was sent.
+     *
+     * @throws AccountsProblem
+     */
+    public function warn(Request $request, string $move, WarnMoveOwner $warn): RedirectResponse
+    {
+        $warn->handle(self::viewer($request), self::find($move)->id);
+
+        return self::done($move, 'accounts.phone_move.toast.warned');
     }
 
     /** @throws AccountsProblem */

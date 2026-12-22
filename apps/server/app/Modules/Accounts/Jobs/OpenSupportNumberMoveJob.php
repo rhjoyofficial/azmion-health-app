@@ -24,8 +24,9 @@ use Illuminate\Support\Facades\DB;
  * to the staff. It is queued for every submit, matched or not.
  *
  * One open request per account and per new number: the two partial UNIQUEs decide, also between two jobs at once. A
- * violation means "already open": nothing more is written and nobody is told again. A run after a crash finds its evidence
- * tied to an open request and only sends the notices again, with a new link: a warning twice is better than none.
+ * violation means "already open": nothing more is written and nobody is told again. A run after a crash or after
+ * a text that could not be sent finds its evidence tied to an open request and only warns the owner again, with a new link:
+ * a warning twice is better than none, and without one nobody can approve the move (MoveWait).
  *
  * Rows in the lock order ConfirmPhoneChange owns: the account (1), then the request (3).
  */
@@ -70,9 +71,14 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
 
             return;
         }
-        if ($request !== null) {
-            $notices->opened($request, $this->oldPhone);
+        if ($request === null) {
+            return;
         }
+        if ($request->wasRecentlyCreated) {
+            $notices->opened($request);
+        }
+        // Last: a warning that cannot be sent fails this run, and the queue tries again (review RW8D2, M-2).
+        $notices->warnOwner($request, $this->oldPhone);
     }
 
     /** The open request of this evidence: made now, or by an earlier run of this job. */

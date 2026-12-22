@@ -887,7 +887,9 @@ export type PhoneMovePageProps = {
         /** The owner said "This was not me" (the request is then rejected); null otherwise. */
         objectedAt: IsoTime | null;
         createdAt: IsoTime;
-        /** The earliest time of an approval (accounts.phone_move_wait_hours); null once closed. */
+        /** When the warning was sent to the old number; null when none could be sent: say so, nobody can approve until then. */
+        ownerWarnedAt: IsoTime | null;
+        /** The earliest time of an approval, accounts.phone_move_wait_hours after ownerWarnedAt; null once closed and while the owner was not warned. */
         approvableAt: IsoTime | null;
         checkedByName: string | null;
         checkNote: string | null;
@@ -911,6 +913,8 @@ export type PhoneMovePageProps = {
          * page is left and keep them nowhere. Null once closed. 409 phone_move_account_changed when the account moved on.
          */
         numbers: string | null;
+        /** POST (no body): sends the warning to the old number; only while none was sent, null otherwise. 503 phone_move_text_not_sent. */
+        warn: string | null;
         /**
          * POST { note, reason, face_matched, old_number_answer }: pending only; null otherwise. `face_matched` must be true;
          * `old_number_answer` is knows, does_not_know or no_answer, and does_not_know answers 409 phone_move_owner_does_not_know.

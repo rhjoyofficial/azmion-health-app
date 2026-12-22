@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
+use App\Core\Audit\AuditLogger;
 use App\Core\Http\PublicUrl;
 use App\Core\Notify\Models\NotificationTemplate;
 use App\Core\Notify\NotificationLink;
@@ -11,6 +12,7 @@ use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\Sms\SmsSender;
 use App\Core\Notify\Sms\SmsUnavailable;
 use App\Core\Notify\TemplateRenderer;
+use App\Core\Time\Clock;
 use App\Core\Ui\BrandTheme;
 use App\Core\Ui\UiPreferences;
 use App\Core\Ui\UiSettings;
@@ -35,25 +37,46 @@ final class PhoneMoveNotices
         private readonly SmsSender $sms,
         private readonly TemplateRenderer $renderer,
         private readonly UiSettings $settings,
+        private readonly Clock $clock,
+        private readonly AuditLogger $audit,
     ) {}
 
+    /** A request was opened: the owner hears it on the app, and the staff who may decide it hear that one waits. */
+    public function opened(PhoneChangeRequest $request): void
+    {
+        AccountNotices::sendAfterCommit(User::query()->findOrFail($request->user_id), 'accounts.phone_move_requested', link: new NotificationLink(self::LINK, $request->id));
+        $this->toStaff('accounts.phone_move_received', $request);
+    }
+
     /**
-     * A request was opened: the owner hears it on the app and, with a single-use link to object, on the OLD number; the
-     * staff who may decide it hear that one waits. The link is of the configured public address (PublicUrl). The text names
-     * no time: the link lives 72 hours, but an approval may end it sooner.
+     * The warning to the OLD number, with a single-use link to object at the configured public address (PublicUrl). The text
+     * names no time: an approval may end the link before the owner reads it. The first text the sender took is written on the
+     * request: the wait of CR-33 counts from it (review RW8D2, M-2).
+     *
+     * @throws SmsUnavailable the owner was not warned: no gateway, or no words for it
      */
-    public function opened(PhoneChangeRequest $request, string $oldPhone): void
+    public function warnOwner(PhoneChangeRequest $request, string $oldPhone): void
     {
         $owner = User::query()->findOrFail($request->user_id);
-        $link = new NotificationLink(self::LINK, $request->id);
-        AccountNotices::sendAfterCommit($owner, 'accounts.phone_move_requested', link: $link);
-
         $ticket = $this->tickets->handle(TicketKind::MoveObjection, Surface::PatientWeb, (string) $request->getAttribute('old_phone_hash'),
             'patient', $owner->id, state: ['request_id' => $request->id])->ticket;
-        $this->text($oldPhone, 'accounts.phone_move_requested', $owner->locale,
-            ['link' => PublicUrl::to('/phone-move/object/'.$ticket)]);
+        if (! $this->text($oldPhone, 'accounts.phone_move_requested', $owner->locale, ['link' => PublicUrl::to('/phone-move/object/'.$ticket)])) {
+            throw SmsUnavailable::noGateway();
+        }
+        DB::transaction(function () use ($request): void {
+            $now = $this->clock->now();
+            $first = PhoneChangeRequest::query()->whereKey($request->id)->whereNull('owner_warned_at')
+                ->update(['owner_warned_at' => $now->format('Y-m-d H:i:s.uP'), 'updated_at' => $now->format('Y-m-d H:i:s.uP')]);
+            if ($first === 1) {
+                $this->audit->audit('phone_move.owner_warned', $request);
+            }
+        }, 2);
+    }
 
-        $this->toStaff('accounts.phone_move_received', $request);
+    /** A text can be sent from here at all. */
+    public function canText(): bool
+    {
+        return $this->sms->available();
     }
 
     /** The owner stopped the move: the staff who decide hear it, with a link to the stopped request. */
@@ -77,27 +100,31 @@ final class PhoneMoveNotices
     {
         // The language of the account would be a detail of it: the patient default of the platform.
         $locale = $this->settings->oneOf('lang.patient_default', 'bn', UiPreferences::LOCALES);
-        DB::afterCommit(fn () => $this->text($newPhone, 'accounts.phone_move_refused', $locale));
+        DB::afterCommit(function () use ($newPhone, $locale): void {
+            $this->text($newPhone, 'accounts.phone_move_refused', $locale);
+        });
     }
 
     /**
-     * One text message; no gateway means no message, and the in-app notice stays.
+     * One text message, and whether the sender took it; no gateway means no message, and the in-app notice stays.
      *
      * @param  array<string, string|int>  $values
      */
-    private function text(string $phone, string $key, string $locale, array $values = []): void
+    private function text(string $phone, string $key, string $locale, array $values = []): bool
     {
         $template = NotificationTemplate::query()->publishedFor($key, NotifyChannel::Sms, $locale)->first()
             ?? NotificationTemplate::query()->publishedFor($key, NotifyChannel::Sms, $locale === 'bn' ? 'en' : 'bn')->first();
         if ($template === null || ! $this->sms->available()) {
-            return;
+            return false;
         }
         $brand = BrandTheme::for(Request::create('/'))->name($template->locale);
         try {
             $this->sms->send($phone, $this->renderer->render((string) $template->body, ['brand' => $brand] + $values), $key);
         } catch (SmsUnavailable) {
-            // Nothing to do: see above.
+            return false;
         }
+
+        return true;
     }
 
     /** Every active account that may decide a move. */
