@@ -21,11 +21,12 @@ const visit = vi.mocked(router.visit);
 const URL = '/admin/consent-texts/signup_required/3';
 const CHANGED = 'This was changed by someone else after you opened the form.';
 
-// `key` never reaches a component as a prop (React keeps it): the page reads it from the page object.
-type Props = Omit<ConsentTextEditPageProps, 'key'>;
+type Props = ConsentTextEditPageProps;
 
 const draft: Props = {
+    textKey: 'signup_required',
     version: 3,
+    draftVersion: 'both-1',
     status: 'draft',
     audience: 'patient',
     signupTick: 1,
@@ -35,12 +36,14 @@ const draft: Props = {
     texts: {
         en: {
             documentId: 'd-en',
+            version: 'en-1',
             title: 'Terms and care',
             body: 'Your consults are recorded.',
             updateUrl: '/admin/consent-texts/d-en',
         },
         bn: {
             documentId: 'd-bn',
+            version: 'bn-1',
             title: 'শর্ত ও সেবা',
             body: 'আপনার পরামর্শ রেকর্ড করা হয়।',
             updateUrl: '/admin/consent-texts/d-bn',
@@ -51,6 +54,7 @@ const draft: Props = {
 
 const published: Props = {
     ...draft,
+    draftVersion: null,
     status: 'published',
     texts: {
         en: { ...draft.texts.en, updateUrl: null },
@@ -62,9 +66,14 @@ const published: Props = {
 /** The page after someone else saved the Bangla text. */
 const banglaSaved: Props = {
     ...draft,
+    draftVersion: 'both-2',
     texts: {
         ...draft.texts,
-        bn: { ...draft.texts.bn, body: 'আপনার পরামর্শ রেকর্ড হয় ও রাখা হয়।' },
+        bn: {
+            ...draft.texts.bn,
+            version: 'bn-2',
+            body: 'আপনার পরামর্শ রেকর্ড হয় ও রাখা হয়।',
+        },
     },
 };
 
@@ -97,7 +106,6 @@ beforeEach(() => {
     vi.clearAllMocks();
     setAdminPage(URL, {
         permissions: ['accounts.consent_texts.publish'],
-        extra: { key: 'signup_required' },
     });
 });
 
@@ -168,6 +176,7 @@ describe('one consent text', () => {
                         'offers',
                     ],
                     reason: 'Asked by the lawyer',
+                    version: 'en-1',
                 },
             }),
         );
@@ -210,7 +219,7 @@ describe('one consent text', () => {
 
         expect(
             within(dialog).getByText(
-                'Every patient must read and accept this text again at their next sign-in. The version before it is retired. This cannot be undone.',
+                'Every patient must read and accept this text again before they can go on, also those who are signed in now. The version before it is retired. This cannot be undone.',
             ),
         ).toBeInTheDocument();
         // Nothing can be published before a reason is written.
@@ -222,7 +231,7 @@ describe('one consent text', () => {
 
         expect(post).toHaveBeenCalledWith(
             `${URL}/publish`,
-            { reason: 'Asked by the lawyer' },
+            { reason: 'Asked by the lawyer', version: 'both-1' },
             expect.any(Object),
         );
     });
@@ -370,7 +379,12 @@ describe('one consent text, a newer text under a kept page', () => {
         rerender(
             <ConsentTextEdit
                 {...draft}
+                draftVersion="both-2"
                 purposes={[...draft.purposes, 'offers']}
+                texts={{
+                    en: { ...draft.texts.en, version: 'en-2' },
+                    bn: { ...draft.texts.bn, version: 'bn-2' },
+                }}
             />,
         );
 
@@ -399,10 +413,12 @@ describe('one consent text, a newer text under a kept page', () => {
         // The server tidied the text on the way in.
         const stored: Props = {
             ...draft,
+            draftVersion: 'both-2',
             texts: {
                 ...draft.texts,
                 en: {
                     ...draft.texts.en,
+                    version: 'en-2',
                     body: 'Your consults are recorded. An AI listens.',
                 },
             },
