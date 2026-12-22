@@ -775,6 +775,19 @@ export type LookedUpFamily = {
  * The one patient account an exact phone found (decision 36). The search reads patient accounts only: a number held by
  * a doctor, partner or staff account, or by nobody, answers exactly like no match.
  */
+/**
+ * What the lock of an account is. `staff`: staff locked it, and an unlock only opens it. `left_number`: it is locked for the
+ * holder of a number it left (decision 37, the way back), by the link that number got after the move or by an admin. Say
+ * this beside the unlock button: unlocking says that the number the account has NOW is the owner's, it ends the way back, and
+ * the next sign-in needs a new PIN.
+ */
+export type AccountLock = {
+    for: 'staff' | 'left_number';
+    /** Null for `staff`, and when the event is no longer kept. */
+    by: 'link' | 'admin' | null;
+    at: IsoTime | null;
+};
+
 export type LookedUpAccount = {
     userId: string;
     /** The person of this login, never the user id: what the staff forms ask for, shown as text to copy. */
@@ -806,11 +819,18 @@ export type LookedUpAccount = {
     leftNumberAt: IsoTime | null;
     /** How it left: a move two staff decided, or one with a code to both numbers; null with `leftNumberAt`. */
     leftNumberBy: 'support' | 'both_codes' | null;
+    /** Null unless `status` is locked. */
+    lock: AccountLock | null;
     actions: {
         /** POST { reason } (foundation.users.lock); null when already locked or without the key. */
         lock: string | null;
         /** POST { reason } (foundation.users.unlock, ADM); null unless locked, or without the key. */
         unlock: string | null;
+        /**
+         * POST { reason } (ADM): locks the account for the holder of the number that was searched, who may then ask for it
+         * back on the lost-number page. Null unless `leftNumberAt` is set, and when it is locked that way already.
+         */
+        lockForReturn: string | null;
         /** POST { reason }: every device signed out. */
         signOutAll: string;
         /**

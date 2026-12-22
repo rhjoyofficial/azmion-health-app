@@ -31,7 +31,13 @@ final class MoveDeciders
     /** The staff member may decide, and holds the admin role: what a disputed account needs (MoveHistory). */
     public static function mayDecideAsAdmin(string $userId): bool
     {
-        return self::query()->whereKey($userId)->whereIn('id', fn ($admins) => $admins->select('user_roles.user_id')->from('user_roles')
+        return self::mayDecide($userId) && self::isAdmin($userId);
+    }
+
+    /** An active account with the admin role. */
+    public static function isAdmin(string $userId): bool
+    {
+        return User::query()->whereKey($userId)->where('status', 'active')->whereIn('id', fn ($admins) => $admins->select('user_roles.user_id')->from('user_roles')
             ->join('roles', 'roles.id', '=', 'user_roles.role_id')->where('roles.code', 'ADM')->whereNull('user_roles.revoked_at'))->exists();
     }
 

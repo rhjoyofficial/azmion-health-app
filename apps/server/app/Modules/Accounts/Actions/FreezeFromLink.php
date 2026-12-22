@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Actions;
 
 use App\Modules\Accounts\Support\OpenMoves;
+use App\Modules\Accounts\Support\ReturnMark;
 use App\Modules\Foundation\Actions\ConsumeTicket;
 use App\Modules\Foundation\Actions\LockAccount;
 use App\Modules\Foundation\SignIn\Surface;
@@ -25,6 +26,7 @@ final class FreezeFromLink
         private readonly ConsumeTicket $tickets,
         private readonly LockAccount $lock,
         private readonly OpenMoves $open,
+        private readonly ReturnMark $mark,
     ) {}
 
     /** Is the link still good (for the confirm page)? Never throws. */
@@ -51,6 +53,8 @@ final class FreezeFromLink
             $row = $this->tickets->consume($token, TicketKind::Freeze, Surface::PatientWeb);
             $userId = (string) $row->getAttribute('user_id');
             $this->lock->byOwnerLink($userId);
+            // The number this link was sent to is the one that may get the account back (plan-WP-08 decision 37, the way back).
+            $this->mark->set($userId, (string) $row->getAttribute('phone_hash'), ReturnMark::BY_LINK);
             // B-N9: a phone move still open (started after the one this link belongs to) is stopped with the freeze, and so is
             // a support move that one person has checked already (plan-WP-08 decision 37).
             $this->open->reject($this->open->lock($userId), 'the account was frozen from the owner link');

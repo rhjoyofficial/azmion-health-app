@@ -22,6 +22,7 @@ Route::prefix('admin/accounts')->middleware(['auth', 'device-session', 'surface:
         Route::post('search', [AccountLookupController::class, 'search'])->middleware([$lookup, 'throttle:patient_lookup'])->defaults('surface', 'admin')->name('search');
         Route::get('lookups/{lookup}', [AccountLookupController::class, 'show'])->middleware([$lookup, 'throttle:api'])->defaults('surface', 'admin')->name('lookups.show');
         Route::get('lookups/{lookup}/history', [AccountLookupController::class, 'history'])->middleware([$lookup, 'throttle:patient_lookup'])->defaults('surface', 'admin')->name('lookups.history');
+        Route::post('lookups/{lookup}/lock-for-return', [AccountLookupController::class, 'lockForReturn'])->middleware(['can:'.PermissionKeys::USERS_UNLOCK, 'throttle:api'])->defaults('surface', 'admin')->name('lookups.lock-for-return');
         Route::post('{user}/lock', [AccountLookupController::class, 'lock'])->middleware(['can:'.PermissionKeys::USERS_LOCK, 'throttle:api'])->defaults('surface', 'admin')->name('lock');
         Route::post('{user}/unlock', [AccountLookupController::class, 'unlock'])->middleware(['can:'.PermissionKeys::USERS_UNLOCK, 'throttle:api'])->defaults('surface', 'admin')->name('unlock');
         Route::post('{user}/sign-out-all', [AccountLookupController::class, 'signOutAll'])->middleware([$lookup, 'throttle:api'])->defaults('surface', 'admin')->name('sign-out-all');

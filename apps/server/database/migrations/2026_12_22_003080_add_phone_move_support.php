@@ -102,6 +102,20 @@ return new class extends Migration
                 ADD CONSTRAINT otp_codes_purpose_check CHECK (purpose IN ('sign_up','sign_in','staff_sign_in','new_device',
                     'pin_reset','phone_change_old','phone_change_new','caregiver_invite','consent_proof','assist_session',
                     'phone_move_new'));
+
+            -- The way back after a wrong move: the number whose link locked the account, and may come back to it.
+            ALTER TABLE users
+                ADD COLUMN frozen_phone_hash bytea NULL,
+                ADD CONSTRAINT users_frozen_phone_locked_check CHECK (frozen_phone_hash IS NULL OR status = 'locked'),
+                ADD CONSTRAINT users_frozen_phone_hash_check CHECK (frozen_phone_hash IS NULL OR octet_length(frozen_phone_hash) = 32);
+            -- Q: every submit of a lost-number request looks for a locked account that left the proven number.
+            CREATE INDEX users_frozen_phone_hash_index ON users (frozen_phone_hash) WHERE frozen_phone_hash IS NOT NULL;
+
+            ALTER TABLE auth_events
+                DROP CONSTRAINT auth_events_event_check,
+                ADD CONSTRAINT auth_events_event_check CHECK (event IN ('pin_failed','totp_failed','recovery_failed','pin_locked',
+                    'pin_reset','two_step_off','two_step_on','new_device','device_revoked','phone_changed','account_locked',
+                    'code_voided','pin_ok','second_step_ok','frozen_by_link','frozen_by_admin','number_returned'));
             SQL);
     }
 
@@ -109,6 +123,18 @@ return new class extends Migration
     {
         // Tickets and codes of the values this migration added cannot meet the main a04e5b0 lists: they go first.
         DB::unprepared(<<<'SQL'
+            DELETE FROM auth_events WHERE event IN ('frozen_by_link','frozen_by_admin','number_returned');
+            ALTER TABLE auth_events
+                DROP CONSTRAINT auth_events_event_check,
+                ADD CONSTRAINT auth_events_event_check CHECK (event IN ('pin_failed','totp_failed','recovery_failed','pin_locked',
+                    'pin_reset','two_step_off','two_step_on','new_device','device_revoked','phone_changed','account_locked',
+                    'code_voided','pin_ok','second_step_ok'));
+            DROP INDEX IF EXISTS users_frozen_phone_hash_index;
+            ALTER TABLE users
+                DROP CONSTRAINT IF EXISTS users_frozen_phone_hash_check,
+                DROP CONSTRAINT IF EXISTS users_frozen_phone_locked_check,
+                DROP COLUMN IF EXISTS frozen_phone_hash;
+
             DELETE FROM otp_codes WHERE purpose = 'phone_move_new';
             ALTER TABLE otp_codes
                 DROP CONSTRAINT otp_codes_purpose_check,

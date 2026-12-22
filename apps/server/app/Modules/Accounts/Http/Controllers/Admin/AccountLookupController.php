@@ -14,12 +14,14 @@ use App\Core\Time\DhakaTime;
 use App\Core\Ui\RecordHistoryPage;
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Support\LockForReturn;
 use App\Modules\Accounts\Actions\Support\SignOutPatientDevices;
 use App\Modules\Accounts\Http\Requests\AccountSearchRequest;
 use App\Modules\Accounts\Http\Requests\WrittenReasonRequest;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\LookedUpPeople;
+use App\Modules\Accounts\Support\ReturnMark;
 use App\Modules\Accounts\Support\StaffLookup;
 use App\Modules\Accounts\Support\StaffLookupPage;
 use App\Modules\Accounts\Support\StaffLookups;
@@ -117,9 +119,26 @@ final class AccountLookupController
 
     public function unlock(WrittenReasonRequest $request, string $user, UnlockAccount $unlock): RedirectResponse
     {
-        $unlock->handle(self::actor($request), self::patient($user)->id, $request->reason());
+        $account = self::patient($user);
+        $marked = $account->frozen_phone_hash !== null;
+        $unlock->handle(self::actor($request), $account->id, $request->reason());
 
-        return self::done($request, 'admin_access.toast.unlocked');
+        return self::done($request, $marked ? 'accounts.admin.toast.unlocked_left_number' : 'admin_access.toast.unlocked');
+    }
+
+    /** The lock with the mark of the way back: only under the live look-up that found the account by a number it left. */
+    public function lockForReturn(WrittenReasonRequest $request, string $lookup, LockForReturn $lock): RedirectResponse
+    {
+        $found = $this->lookups->find($request, StaffLookupPage::Accounts, $lookup);
+        if ($found === null) {
+            return self::toForm();
+        }
+        if ($found->userId === null || $found->leftByMoveId === null) {
+            abort(404);
+        }
+        $lock->handle(self::actor($request), self::patient($found->userId)->id, $found->leftByMoveId, $request->reason());
+
+        return self::done($request, 'accounts.admin.toast.locked_for_return');
     }
 
     public function signOutAll(WrittenReasonRequest $request, string $user, SignOutPatientDevices $signOut): RedirectResponse
@@ -168,9 +187,12 @@ final class AccountLookupController
             'families' => $around['families'],
             'removedDependants' => $around['removedDependants'],
             ...$this->people->leftNumber($lookup->leftByMoveId),
+            'lock' => ReturnMark::lockOf($account),
             'actions' => [
                 'lock' => ! $locked && $account->status === 'active' && $actor->can(PermissionKeys::USERS_LOCK) ? PublicUrl::to($base.'/lock') : null,
                 'unlock' => $locked && $actor->can(PermissionKeys::USERS_UNLOCK) ? PublicUrl::to($base.'/unlock') : null,
+                'lockForReturn' => $lookup->leftByMoveId !== null && in_array($account->status, ['active', 'locked'], true) && $account->frozen_phone_hash === null
+                    && $actor->can(PermissionKeys::USERS_UNLOCK) ? PublicUrl::to(self::FORM.'/lookups/'.$lookup->id.'/lock-for-return') : null,
                 'signOutAll' => PublicUrl::to($base.'/sign-out-all'),
                 'history' => PublicUrl::to(self::FORM.'/lookups/'.$lookup->id.'/history'),
             ],
