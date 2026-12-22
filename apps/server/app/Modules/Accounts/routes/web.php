@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Accounts\Http\Controllers\Web\CaregiverController;
 use App\Modules\Accounts\Http\Controllers\Web\ConsentController;
+use App\Modules\Accounts\Http\Controllers\Web\ConsentsController;
 use App\Modules\Accounts\Http\Controllers\Web\DependantController;
 use App\Modules\Accounts\Http\Controllers\Web\FamilyController;
 use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
@@ -14,6 +15,7 @@ use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
 use App\Modules\Accounts\Http\Controllers\Web\SignUpController;
 use App\Modules\Accounts\Support\AccountPermissions;
+use App\Modules\Accounts\Support\ConsentPermissions;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
 
@@ -113,6 +115,15 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::delete('family/{group}/dependants/{dependant}', [DependantController::class, 'destroy'])->middleware('step_up')->name('family.dependants.destroy');
             Route::post('family/{group}/dependants/{dependant}/restore', [DependantController::class, 'restore'])->name('family.dependants.restore');
         });
+    });
+
+// WP-08 group C (consent): the consents of a person (plan-WP-08 decisions 24, 28 and 50). No `consent-current` here:
+// these routes stay reachable while the required consent is not current (decision 24, ConsentGateRoutesTest).
+Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'auth-page'])
+    ->name('app.')->whereUuid(['person'])->group(function (): void {
+        // Tick 1 asks its step-up and the cool-off in WithdrawConsent: tick 2 on the same route needs neither.
+        Route::post('people/{person}/consents/{key}/withdraw', [ConsentsController::class, 'withdraw'])->where('key', '[a-z_]{1,64}')
+            ->middleware(['can:'.ConsentPermissions::MANAGE_OWN, 'throttle:api', 'person:manage'])->name('people.consents.withdraw');
     });
 
 // Decision 10: the display choices of any signed-in account, one route a surface. The key every role holds for its own account is the gate.

@@ -8,6 +8,8 @@ use App\Core\Auth\Contracts\ActingForResolver;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Settings\SettingsService;
+use App\Modules\Accounts\Actions\Consent\DeletionNotJoined;
+use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
@@ -38,6 +40,9 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->scoped(ShareResolver::class, fn (Application $app): PersonAccess => $app->make(PersonAccess::class));
         // plan-WP-08 decision 47: an export link never outlives its file.
         $this->app->tag([ExportLinkWithinRetention::class], SettingsService::CROSS_CHECKS);
+        // WP-08 group C (consent), plan-WP-08 decision 24: withdrawing the required tick opens a deletion request. Until
+        // the data-rights Action is joined here (step 4) the stand-in refuses, so such a withdrawal writes nothing.
+        $this->app->bind(DeletionOnWithdrawal::class, DeletionNotJoined::class);
     }
 
     public function boot(): void

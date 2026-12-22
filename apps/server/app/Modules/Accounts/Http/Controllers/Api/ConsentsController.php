@@ -1,0 +1,41 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Http\Controllers\Api;
+
+use App\Modules\Accounts\Actions\Consent\WithdrawConsent;
+use App\Modules\Accounts\Http\Middleware\BindPerson;
+use App\Modules\Accounts\Http\Resources\ConsentResource;
+use App\Modules\Accounts\Models\ConsentRecord;
+use App\Modules\Accounts\Support\AccountPages;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * The consents of a person in the patient app (spec/05 M02, plan-WP-08 decisions 24, 28 and 50): `/me/...` is the own
+ * person, `/profiles/{person}/...` a dependant the caller manages. A consent row is always loaded through its person.
+ */
+final class ConsentsController
+{
+    /**
+     * Withdraws the sign-up tick this row is about (decision 24). A row of any other text answers 404, and so does a row
+     * about one purpose alone (the AI listening switch): it never stands for the whole tick.
+     */
+    public function withdraw(Request $request, WithdrawConsent $withdraw, ConsentResource $resource): JsonResponse
+    {
+        $person = BindPerson::person($request);
+        $row = ConsentRecord::query()->with('document')->where('person_id', $person->id)->whereNull('purpose')
+            ->whereKey(strtolower((string) $request->route('consent')))->first() ?? throw new NotFoundHttpException;
+        $key = (string) $row->document?->key;
+        $written = $withdraw->handle(AccountPages::user($request), $person->id, $key);
+
+        // Nothing was given any more: the answer is the row that says so.
+        $written ??= ConsentRecord::query()->where('person_id', $person->id)->whereNull('purpose')
+            ->whereHas('document', fn ($documents) => $documents->where('key', $key))
+            ->orderByDesc('recorded_at')->orderByDesc('id')->first() ?? $row;
+
+        return response()->json($resource->forApi($written))->header('Cache-Control', 'no-store');
+    }
+}

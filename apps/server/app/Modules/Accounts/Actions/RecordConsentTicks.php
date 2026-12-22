@@ -6,8 +6,10 @@ namespace App\Modules\Accounts\Actions;
 
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Actions\Consent\RecordConsent;
 use App\Modules\Accounts\Models\ConsentDocument;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Foundation\Support\AuthProblem;
 use Illuminate\Support\Facades\DB;
 
@@ -24,6 +26,8 @@ final class RecordConsentTicks
         private readonly ConsentStatus $status,
         private readonly Clock $clock,
         private readonly RecordConsent $record,
+        private readonly DeletionOnWithdrawal $deletions,
+        private readonly PersonGuard $guard,
     ) {}
 
     /**
@@ -48,12 +52,22 @@ final class RecordConsentTicks
         }
 
         DB::transaction(function () use ($user, $personId, $ticks, $current, $context, $deviceSessionId): void {
+            // The person row first, as WithdrawConsent does: a withdrawal at the same moment is before or after this answer,
+            // never in between, so the consent, the flag and the deletion request always agree.
+            $this->guard->lock($personId);
             $now = $this->clock->now();
+            // Accepting the required tick again after withdrawing it takes the deletion request of that withdrawal back
+            // (plan-WP-08 decision 24), in this transaction.
+            $takesBack = ($ticks['signup_required'] ?? false) === true && $current->has('signup_required')
+                && $this->status->stateOf($personId, 'signup_required') === 'withdrawn';
             foreach ($current as $key => $doc) {
                 $this->record->handle($personId, $doc, ($ticks[$key] ?? false) === true ? 'given' : 'withdrawn', 'in_app_tick', $context, $user,
                     deviceSessionId: $deviceSessionId);
             }
+            if ($takesBack) {
+                $this->deletions->cancel($user, $personId);
+            }
             DB::table('users')->where('id', $user->id)->update(['consent_check_due' => false, 'updated_at' => $now->format('Y-m-d H:i:s.uP')]);
-        });
+        }, 2);
     }
 }

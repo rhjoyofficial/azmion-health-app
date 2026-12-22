@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Accounts\Http\Controllers\Api\CaregiverLinksController;
+use App\Modules\Accounts\Http\Controllers\Api\ConsentsController;
 use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
 use App\Modules\Accounts\Http\Controllers\Api\FamiliesController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
@@ -12,6 +13,7 @@ use App\Modules\Accounts\Http\Controllers\Api\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Api\ProfilesController;
 use App\Modules\Accounts\Http\Controllers\Api\RegisterController;
 use App\Modules\Accounts\Support\AccountPermissions;
+use App\Modules\Accounts\Support\ConsentPermissions;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
@@ -66,6 +68,17 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         });
         // The invitee has no link yet, so the invitation's own guard decides (the number and the code, decision 14).
         Route::post('caregiver-links/{invitation}/accept', [CaregiverLinksController::class, 'accept'])->whereUuid('invitation')->middleware([$profile, 'throttle:api'])->name('caregiver-links.accept');
+    });
+
+// WP-08 group C (consent): the consents of a person in the patient app (spec/05 M02, plan-WP-08 decisions 24, 28, 50).
+// No `consent-current` here: these routes stay reachable while the required consent is not current (decision 24).
+Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient'])
+    ->name('api.')->whereUuid(['person', 'consent'])->group(function (): void {
+        // A consent row is loaded through its person; tick 1 asks its step-up and the cool-off in WithdrawConsent.
+        Route::middleware(['can:'.ConsentPermissions::MANAGE_OWN, 'throttle:api', 'person:manage'])->group(function (): void {
+            Route::post('me/consents/{consent}/withdraw', [ConsentsController::class, 'withdraw'])->name('me.consents.withdraw');
+            Route::post('profiles/{person}/consents/{consent}/withdraw', [ConsentsController::class, 'withdraw'])->name('profiles.consents.withdraw');
+        });
     });
 
 // Decision 10: the display choices of any signed-in account, from both apps. The key every role holds for its own account is the gate.
