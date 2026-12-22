@@ -997,7 +997,7 @@ export type DataRequestPageProps = {
         assignToMe: string | null;
         /** POST { last3 } (the typed last 3 digits of the masked phone), fresh step-up: a deletion in_progress only; null otherwise (decision 33). */
         runDeletion: string | null;
-        /** PATCH { retry_export: true } (ASSUMPTION (accepted 22 Dec): the plan names no route of its own): a failed export only; null otherwise. */
+        /** PATCH { retry_export: true } (ASSUMPTION (accepted 22 Dec): the plan names no route of its own): an export that failed or ended without a file, while the one who asked still may; null otherwise. */
         retryExport: string | null;
         /** GET the record history page (type `data_request`). */
         history: string;
@@ -1157,6 +1157,8 @@ export type LegalHoldRow = {
     releasedByName: string | null;
     releasedAt: IsoTime | null;
     releaseReason: string | null;
+    /** Another hold is live on the same person (on them or on a consult of theirs): releasing this one does not free them. */
+    otherHoldRemains: boolean;
     /** DELETE { reason }, fresh step-up; null once released. Every active admin is told (lead decision O7). */
     releaseUrl: string | null;
 };

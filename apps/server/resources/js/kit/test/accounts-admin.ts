@@ -214,6 +214,7 @@ const holdOf = (holdId: string, reason: string): LegalHoldRow => ({
     releasedByName: null,
     releasedAt: null,
     releaseReason: null,
+    otherHoldRemains: false,
     releaseUrl: `/admin/legal-holds/${holdId}`,
 });
 

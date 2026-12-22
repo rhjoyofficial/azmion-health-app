@@ -121,11 +121,25 @@ final class PdrRemovalCheck implements PersonRemovalCheck
     }
 }
 
+/**
+ * The keys of the person sections this file tagged, in the registry's order. The modules tag real sections too
+ * (WP-08 group D1: the M01 and M02 sections), so the cases below look only at their own.
+ *
+ * @return list<string>
+ */
+function pdrKeys(PersonDataRegistry $registry): array
+{
+    return array_values(array_filter(
+        array_map(fn (PersonDataSection $section): string => $section->key(), $registry->sections()),
+        fn (string $key): bool => str_starts_with($key, 'pdr.'),
+    ));
+}
+
 it('finds the person sections by their tag, in key order, and by key', function (): void {
     app()->tag([PdrPersonSection::class, PdrOtherPersonSection::class], PersonDataRegistry::SECTIONS);
     $registry = app(PersonDataRegistry::class);
 
-    expect(array_map(fn (PersonDataSection $s): string => $s->key(), $registry->sections()))->toBe(['pdr.another', 'pdr.person'])
+    expect(pdrKeys($registry))->toBe(['pdr.another', 'pdr.person'])
         ->and($registry->section('pdr.person'))->toBeInstanceOf(PdrPersonSection::class)
         ->and($registry->section('pdr.none'))->toBeNull();
 });
@@ -142,7 +156,7 @@ it('keeps user sections apart from person sections', function (): void {
     $registry = app(PersonDataRegistry::class);
 
     expect(array_map(fn (UserDataSection $s): string => $s->key(), $registry->userSections()))->toBe(['pdr.user'])
-        ->and(array_map(fn (PersonDataSection $s): string => $s->key(), $registry->sections()))->toBe(['pdr.person']);
+        ->and(pdrKeys($registry))->toBe(['pdr.person']);
 });
 
 it('has no erasure blocker and no live item by default, and collects the ones a module tags', function (): void {

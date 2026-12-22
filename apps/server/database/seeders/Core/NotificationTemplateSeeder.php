@@ -74,6 +74,24 @@ final class NotificationTemplateSeeder extends Seeder
         // plan-WP-08 group D2 (support, decisions 36 and 37). To every active admin when one staff user passes the daily
         // look-up count: the staff name and the count, never a patient.
         'accounts.patient_lookup_high' => ['অনেক বেশি রোগী খোঁজা হয়েছে', '{{staff}} আজ {{count}} বার রোগীর অ্যাকাউন্ট খুঁজেছেন, যা দৈনিক সতর্কতার সংখ্যার বেশি। রেকর্ড ইতিহাসে দেখুন।', 'Many patient look-ups', '{{staff}} made {{count}} patient look-ups today, more than the daily alert count. Check the record history.'],
+        // WP-08 group D1 (rights), plan-WP-08 decisions 29 and 42: a request changed. It names nobody and holds no health word.
+        'accounts.data_request_updated' => ['আপনার তথ্যের অনুরোধে নতুন খবর', 'আপনার করা একটি তথ্যের অনুরোধের অবস্থা বদলেছে। দেখতে "আমার তথ্য" পাতা খুলুন।', 'News on your data request', 'A data request you made has a new status. Open My data to see it.'],
+        'accounts.export_ready' => ['আপনার তথ্যের কপি তৈরি', 'আপনার চাওয়া তথ্যের কপি তৈরি হয়েছে। অল্প সময়ের জন্য এটি "আমার তথ্য" পাতা থেকে নামানো যাবে।', 'Your copy of the data is ready', 'The copy of the data you asked for is ready. For a short time you can download it from My data.'],
+        // The one who asked may ask no more (review RW8D1): to them without a name and without why, to who may ask now with it.
+        'accounts.data_request_closed' => ['একটি তথ্যের অনুরোধ বন্ধ হয়েছে', 'আপনার করা একটি তথ্যের অনুরোধ বন্ধ করা হয়েছে, কারণ আপনি আর ওই রেকর্ডের দেখাশোনা করেন না।', 'A data request was closed', 'A data request you made was closed, because you no longer manage that record.'],
+        'accounts.data_request_unfinished' => ['একটি তথ্যের অনুরোধ বন্ধ হয়েছে', '{{name}}-এর তথ্যের একটি অনুরোধ শেষ হওয়ার আগেই বন্ধ হয়েছে। "আমার তথ্য" পাতা থেকে আবার অনুরোধ করতে পারেন।', 'A data request was closed', 'A data request about {{name}} was closed before it was finished. You can ask again in My data.'],
+        // To operations: no name, the queue shows which one.
+        // To every active admin, the one who released it too (decision 34): who, when, why and which hold; nothing of the patient.
+        'accounts.legal_hold_released' => ['আইনি আটক তুলে নেওয়া হয়েছে', '{{name}} {{time}}-এ একটি আইনি আটক তুলে নিয়েছেন। কারণ: {{reason}} (আটক {{hold}})', 'A legal hold was released', '{{name}} released a legal hold on {{time}}. Reason: {{reason}} (hold {{hold}})'],
+        'accounts.legal_hold_released_other_remains' => ['একটি আইনি আটক তুলে নেওয়া হয়েছে, আরেকটি আছে', '{{name}} {{time}}-এ একটি আইনি আটক তুলে নিয়েছেন। কারণ: {{reason}} (আটক {{hold}})। একই ব্যক্তির উপর আরেকটি আইনি আটক এখনও বহাল আছে।', 'A legal hold was released, another remains', '{{name}} released a legal hold on {{time}}. Reason: {{reason}} (hold {{hold}}). Another legal hold on the same person is still in force.'],
+        'accounts.data_request_new' => ['নতুন তথ্যের অনুরোধ', 'একটি নতুন তথ্যের অনুরোধ এসেছে। তথ্যের অনুরোধের তালিকা দেখুন।', 'A new data request', 'A new data request has come in. See the list of data requests.'],
+        // To whoever can still cancel it: a deletion never starts unannounced (decision 29).
+        'accounts.deletion_in_progress' => ['মুছে ফেলার কাজ শুরু হয়েছে', 'আপনার মুছে ফেলার অনুরোধ নিয়ে কাজ শুরু হয়েছে। এখনো "আমার তথ্য" পাতা থেকে এটি বাতিল করতে পারেন।', 'Work on your deletion request has started', 'We have started work on your deletion request. You can still cancel it on My data.'],
+        // The same for a dependant the family removed: they cannot cancel it themselves (review RW8D1, M4).
+        'accounts.removed_deletion_in_progress' => ['একজন সদস্যের তথ্য মোছার অনুরোধ', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য মুছে ফেলার অনুরোধ আমরা দেখছি। রাখতে চাইলে আমাদের জানান।', 'A request to delete a record', 'We are looking at a request to delete the record of a removed family member. To keep it, contact us.'],
+        // To operations: work on such a deletion has started and nobody of the family is left to hear it.
+        'accounts.removed_deletion_untold' => ['মোছার কাজের কথা জানানোর কেউ নেই', 'বাদ দেওয়া একজন সদস্যের তথ্য মোছার কাজ শুরু হয়েছে, কিন্তু জানানোর মতো পরিবারের কোনো ব্যবস্থাপক নেই। তথ্যের অনুরোধের তালিকা দেখুন।', 'A deletion nobody could be told of', 'Work on the deletion of a removed dependant has started, and no manager of the family is left to tell. See the list of data requests.'],
+        'accounts.export_failed' => ['একটি তথ্যের কপি তৈরি হয়নি', 'তিনবার চেষ্টার পরও একটি তথ্যের কপি তৈরি হয়নি। তথ্যের অনুরোধের তালিকা দেখুন।', 'An export failed', 'A data export failed after three tries. See the list of data requests.'],
     ];
 
     /**
@@ -83,6 +101,14 @@ final class NotificationTemplateSeeder extends Seeder
      * @var array<string, array{0: string, 1: string}>
      */
     public const array ACCOUNTS_SMS = [
+        'accounts.deletion_in_progress' => [
+            '{{brand}}: আপনার মুছে ফেলার অনুরোধ নিয়ে কাজ শুরু হয়েছে। এখনো এটি বাতিল করতে পারেন।',
+            '{{brand}}: We have started work on your deletion request. You can still cancel it.',
+        ],
+        'accounts.removed_deletion_in_progress' => [
+            '{{brand}}: পরিবারের একজনের তথ্য মোছার অনুরোধ দেখছি। রাখতে জানান।',
+            '{{brand}}: We are looking at a request to delete the record of a removed family member. To keep it, contact us.',
+        ],
         'accounts.invitation_received' => [
             '{{brand}}: আপনার একটি আমন্ত্রণ আছে। দেখতে এই নম্বর দিয়ে সাইন ইন করুন।',
             'You have an invitation on {{brand}}. Sign in with this number to see it.',

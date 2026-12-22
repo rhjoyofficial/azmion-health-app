@@ -26,7 +26,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-08 step 2 group A: family.max_members, accounts.invite_valid_days, caregiver.may_share_recordings and
 // caregiver.link_end_presets_days are read now: 187 to 183.
 // plan-WP-08 step 2 group D2: accounts.patient_lookup_daily_alert is read now (Support\StaffLookups): 183 to 182.
-const SETTINGS_NOT_READ_YET_MAX = 182;
+// plan-WP-08 step 2 group D1: the settings of data requests and exports are read now: 182 to 178.
+const SETTINGS_NOT_READ_YET_MAX = 178;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -39,7 +40,7 @@ const SETTINGS_NOT_READ_YET = [
     'booking.hold_minutes', 'booking.max_days_ahead', 'booking.max_reschedules', 'booking.reschedule_min_hours',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
-    'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'data_rights.response_days', 'doctor.brief',
+    'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka', 'doctors.approval_checklist', 'doctors.credential_warn_days',
     'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
@@ -69,7 +70,7 @@ const SETTINGS_NOT_READ_YET = [
     'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
     'retention.deletion_logs.years', 'retention.device_sessions.days_after_revoke',
-    'retention.doctors.years_after_leave', 'retention.exports.days', 'retention.finance.years',
+    'retention.doctors.years_after_leave', 'retention.finance.years',
     'retention.fraud_signals.years', 'retention.health_records.years_after_last_activity',
     'retention.incidents.years', 'retention.message_logs.days', 'retention.notifications.days',
     'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
@@ -86,8 +87,6 @@ const SETTINGS_NOT_READ_YET = [
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
-    'data_rights.export_link_hours',
-    'data_rights.export_max_downloads',
 ];
 
 /**

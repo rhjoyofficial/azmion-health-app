@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use Database\Factories\Accounts\DataRightsRequestFactory;
@@ -18,7 +20,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  */
 #[UseFactory(DataRightsRequestFactory::class)]
-final class DataRightsRequest extends Model
+final class DataRightsRequest extends Model implements DeclaresAuditFields
 {
     /** @use HasFactory<DataRightsRequestFactory> */
     use HasFactory, ModuleRecord;
@@ -38,6 +40,12 @@ final class DataRightsRequest extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /** `corrected_fields`: the names of the profile fields a correction changed, never a value (review RW8D1, M5). */
+    public function auditFields(): array
+    {
+        return ['corrected_fields' => AuditField::Clear];
     }
 
     /** @return BelongsTo<Person, $this> */

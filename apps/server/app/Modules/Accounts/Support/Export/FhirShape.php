@@ -1,0 +1,166 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Support\Export;
+
+/**
+ * The check an export's data.json passes before it is stored (plan-WP-08 decision 30): the Bundle and each resource
+ * have the fields FHIR R4 requires of their type, the coded values are from the R4 value sets, and every resource
+ * points at the one Patient of the file. It is a shape check of what this app writes, not a full FHIR validator; the
+ * result is kept on the export job (`fhir_validation`). An error names the resource and the field, never a value.
+ */
+final class FhirShape
+{
+    private const array GENDERS = ['male', 'female', 'other', 'unknown'];
+
+    private const array CONSENT_STATUSES = ['draft', 'proposed', 'active', 'rejected', 'inactive', 'entered-in-error'];
+
+    private const array SEVERITIES = ['mild', 'moderate', 'severe'];
+
+    /** The field of each type that must point at the Patient of the file. */
+    private const array SUBJECT = ['RelatedPerson' => 'patient', 'AllergyIntolerance' => 'patient', 'Condition' => 'subject', 'Consent' => 'patient'];
+
+    /**
+     * @param  array<array-key, mixed>  $bundle
+     * @return array{valid: bool, checked: int, errors: list<string>}
+     */
+    public static function check(array $bundle): array
+    {
+        $errors = [];
+        if (($bundle['resourceType'] ?? null) !== 'Bundle') {
+            $errors[] = 'Bundle: resourceType';
+        }
+        if (($bundle['type'] ?? null) !== 'collection') {
+            $errors[] = 'Bundle: type';
+        }
+        $entries = is_array($bundle['entry'] ?? null) ? array_values($bundle['entry']) : [];
+        $resources = [];
+        foreach ($entries as $entry) {
+            $resources[] = is_array($entry) && is_array($entry['resource'] ?? null) ? $entry['resource'] : [];
+        }
+        $patients = array_values(array_filter($resources, fn (array $resource): bool => ($resource['resourceType'] ?? null) === 'Patient'));
+        if (count($patients) !== 1) {
+            $errors[] = $patients === [] ? 'Bundle: no Patient' : 'Bundle: more than one Patient';
+        }
+        $patient = is_string($patients[0]['id'] ?? null) ? 'Patient/'.$patients[0]['id'] : null;
+
+        foreach ($resources as $resource) {
+            $type = is_string($resource['resourceType'] ?? null) ? $resource['resourceType'] : '?';
+            $id = is_string($resource['id'] ?? null) && $resource['id'] !== '' ? $resource['id'] : null;
+            foreach (self::wrong($type, $resource, $patient) as $field) {
+                $errors[] = $type.'/'.($id ?? '?').': '.$field;
+            }
+            if ($id === null) {
+                $errors[] = "{$type}/?: id";
+            }
+        }
+
+        return ['valid' => $errors === [], 'checked' => count($resources), 'errors' => $errors];
+    }
+
+    /**
+     * @param  array<array-key, mixed>  $resource
+     * @return list<string> the fields of the resource that are missing or wrong
+     */
+    private static function wrong(string $type, array $resource, ?string $patient): array
+    {
+        $wrong = [];
+        $subject = self::SUBJECT[$type] ?? null;
+        if ($subject !== null && ($patient === null || ($resource[$subject]['reference'] ?? null) !== $patient)) {
+            $wrong[] = "{$subject}.reference";
+        }
+
+        switch ($type) {
+            case 'Patient':
+                if (! self::texts($resource['name'] ?? null)) {
+                    $wrong[] = 'name';
+                }
+                if (array_key_exists('gender', $resource) && ! in_array($resource['gender'], self::GENDERS, true)) {
+                    $wrong[] = 'gender';
+                }
+                if (array_key_exists('birthDate', $resource) && ! self::isDay($resource['birthDate'])) {
+                    $wrong[] = 'birthDate';
+                }
+                break;
+            case 'RelatedPerson':
+                // Somebody who no longer cares for the person is given without a name: then the relationship says who it was.
+                if (! self::texts($resource[array_key_exists('name', $resource) ? 'name' : 'relationship'] ?? null)) {
+                    $wrong[] = 'name';
+                }
+                break;
+            case 'AllergyIntolerance':
+                if (! self::concept($resource['code'] ?? null)) {
+                    $wrong[] = 'code';
+                }
+                foreach (is_array($resource['reaction'] ?? null) ? $resource['reaction'] : [] as $reaction) {
+                    if (is_array($reaction) && array_key_exists('severity', $reaction) && ! in_array($reaction['severity'], self::SEVERITIES, true)) {
+                        $wrong[] = 'reaction.severity';
+                    }
+                }
+                break;
+            case 'Condition':
+                if (! self::concept($resource['code'] ?? null)) {
+                    $wrong[] = 'code';
+                }
+                break;
+            case 'Consent':
+                if (! in_array($resource['status'] ?? null, self::CONSENT_STATUSES, true)) {
+                    $wrong[] = 'status';
+                }
+                if (! self::concept($resource['scope'] ?? null)) {
+                    $wrong[] = 'scope';
+                }
+                $category = $resource['category'] ?? null;
+                if (! is_array($category) || $category === [] || array_filter($category, fn (mixed $one): bool => ! self::concept($one)) !== []) {
+                    $wrong[] = 'category';
+                }
+                if (! is_string($resource['dateTime'] ?? null) || preg_match('/\A\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:\d{2})\z/', $resource['dateTime']) !== 1) {
+                    $wrong[] = 'dateTime';
+                }
+                break;
+            default:
+                $wrong[] = 'resourceType';
+        }
+
+        return $wrong;
+    }
+
+    /** A non-empty list of names, each with a text. */
+    private static function texts(mixed $names): bool
+    {
+        if (! is_array($names) || $names === []) {
+            return false;
+        }
+        foreach ($names as $name) {
+            if (! is_array($name) || ! is_string($name['text'] ?? null) || $name['text'] === '') {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /** A CodeableConcept that says something: a text or at least one coding with a code. */
+    private static function concept(mixed $concept): bool
+    {
+        if (! is_array($concept)) {
+            return false;
+        }
+        if (is_string($concept['text'] ?? null) && $concept['text'] !== '') {
+            return true;
+        }
+        foreach (is_array($concept['coding'] ?? null) ? $concept['coding'] : [] as $coding) {
+            if (is_array($coding) && is_string($coding['code'] ?? null) && $coding['code'] !== '') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    private static function isDay(mixed $value): bool
+    {
+        return is_string($value) && preg_match('/\A\d{4}(-\d{2}(-\d{2})?)?\z/', $value) === 1;
+    }
+}

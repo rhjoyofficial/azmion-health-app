@@ -8,9 +8,10 @@ use Illuminate\Support\Facades\DB;
 
 /**
  * The one reader of legal holds (plan-WP-08 decision 34, spec/03 9.1): a live hold on a person, or on any consult of
- * that person, stops every destruction of that person's data. Its four callers (EraseAccount and EraseDependant, the
- * own-account merge, PurgePhoneMoveEvidenceJob, PruneExportsJob) keep the data while it is true; it never blocks the
- * person's own export or consent rights.
+ * that person, stops the destructions that ask here, the five callers of the plan: EraseAccount, EraseDependant, the
+ * own-account merge, PurgePhoneMoveEvidenceJob and PruneExportsJob (the first four are built by other groups). They keep
+ * the data while it is true. What a person or manager takes off the profile by hand (RemoveAllergy, RemoveCondition) does
+ * not ask, and a hold never blocks the person's own export or consent rights.
  */
 final class LegalHolds
 {
@@ -25,5 +26,20 @@ final class LegalHolds
             SQL, ['person1' => $personId, 'person2' => $personId]);
 
         return (bool) ($row->blocked ?? false);
+    }
+
+    /**
+     * How many live holds stand on each of these people, on them or on a consult of theirs: a list and a release say when
+     * another one remains (review RW8D1, L5).
+     *
+     * @param  list<string>  $personIds
+     * @return array<string, int> person id => count; a person without one is left out
+     */
+    public function countLive(array $personIds): array
+    {
+        return DB::table('legal_holds as h')->leftJoin('consults as c', 'c.id', '=', 'h.consult_id')->whereNull('h.released_at')
+            ->whereIn(DB::raw('coalesce(h.person_id, c.person_id)'), $personIds)
+            ->groupByRaw('coalesce(h.person_id, c.person_id)')->selectRaw('coalesce(h.person_id, c.person_id) AS person, count(*) AS holds')
+            ->pluck('holds', 'person')->map(fn (mixed $holds): int => (int) $holds)->all();
     }
 }

@@ -48,6 +48,17 @@ const CONSENT_GATE_OPEN = [
     'POST app/people/{person}/consents/renew' => 'accept the new text for a dependant',
     'POST api/v1/me/consents' => 'accept the new text on the app: the only way out of the gate there',
     'POST api/v1/profiles/{person}/consents' => 'as on the web, a dependant',
+    // WP-08 group D1 (rights), plan-WP-08 decision 24: the data rights stay reachable after a tick-1 withdrawal.
+    'GET app/account/data-rights' => 'My data rights: the page the re-consent page links to',
+    'POST app/people/{person}/data-requests' => 'ask for an export, a correction or a deletion',
+    'POST app/data-requests/{req}/cancel' => 'stop a request, a deletion above all',
+    'POST api/v1/me/data-requests' => 'ask for an export, a correction or a deletion (own person)',
+    'GET api/v1/me/data-requests' => 'the own requests',
+    'POST api/v1/profiles/{person}/data-requests' => 'ask for a dependant',
+    'GET api/v1/profiles/{person}/data-requests' => 'the requests of a dependant',
+    'POST api/v1/me/data-requests/{req}/cancel' => 'stop a request, a deletion above all',
+    'GET app/data-requests/{req}/download' => 'take the export home',
+    'GET api/v1/me/data-requests/{req}/download' => 'take the export home',
 ];
 
 /** Signed-in routes no patient account can pass, so the patient gate has nothing to hold there. */

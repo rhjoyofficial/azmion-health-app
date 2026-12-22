@@ -7,6 +7,7 @@ use App\Core\Http\Models\IdempotencyKey;
 use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
 use App\Modules\Accounts\Jobs\ExpireCaregiverLinksJob;
 use App\Modules\Accounts\Jobs\ExpireInvitationsJob;
+use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
@@ -42,3 +43,6 @@ Schedule::job(new ExpireCaregiverLinksJob)->hourly()->withoutOverlapping();
 
 // WP-08 group C (consent), plan-WP-08 decision 25: ask again whoever a lost publish job missed.
 Schedule::job(new ConsentVersionCheckJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// WP-08 group D1 (rights), plan-WP-08 decision 30: exports past their hour expire; their files go after retention.exports.days.
+Schedule::job(new PruneExportsJob)->hourly()->withoutOverlapping();

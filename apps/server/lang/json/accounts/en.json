@@ -375,5 +375,8 @@
     "accounts.admin.toast.consent_text_drafted": "Drafts created in both languages.",
     "accounts.admin.toast.consent_text_published": "Published. The version before it is retired.",
     "accounts.admin.toast.consent_text_saved": "Draft saved.",
-    "accounts.consent_log.no_match": "No patient found for this number or person ID"
+    "accounts.consent_log.no_match": "No patient found for this number or person ID",
+    "accounts.admin.toast.hold_placed": "The legal hold is placed.",
+    "accounts.admin.toast.hold_released": "The legal hold is released.",
+    "accounts.admin.toast.request_saved": "The request is saved."
 }

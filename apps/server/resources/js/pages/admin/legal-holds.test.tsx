@@ -32,6 +32,7 @@ const rows: LegalHoldRow[] = [
         releasedByName: null,
         releasedAt: null,
         releaseReason: null,
+        otherHoldRemains: false,
         releaseUrl: '/admin/legal-holds/h1',
     },
     {
@@ -43,6 +44,7 @@ const rows: LegalHoldRow[] = [
         releasedByName: 'Rafiq Hasan',
         releasedAt: '2026-12-01T10:00:00+06:00',
         releaseReason: 'The complaint is closed',
+        otherHoldRemains: false,
         releaseUrl: null,
     },
 ];

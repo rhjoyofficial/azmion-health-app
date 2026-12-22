@@ -8,6 +8,7 @@ use App\Core\Auth\Contracts\ActingForResolver;
 use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Actions\Consent\DeletionNotJoined;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
@@ -15,11 +16,22 @@ use App\Modules\Accounts\Actions\Invitations\EndSentInvitations;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
+use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Models\LegalHold;
+use App\Modules\Accounts\Policies\DataRightsRequestPolicy;
+use App\Modules\Accounts\Policies\LegalHoldPolicy;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\Sections\CaregiverSection;
+use App\Modules\Accounts\Support\Sections\ConsentSection;
+use App\Modules\Accounts\Support\Sections\FamilySection;
+use App\Modules\Accounts\Support\Sections\ProfileSection;
+use App\Modules\Accounts\Support\Sections\RequestsSection;
+use App\Modules\Accounts\Support\Sections\SecuritySection;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -47,6 +59,10 @@ final class AccountsServiceProvider extends ServiceProvider
         // WP-08 group C (consent), plan-WP-08 decision 24: withdrawing the required tick opens a deletion request. Until
         // the data-rights Action is joined here (step 4) the stand-in refuses, so such a withdrawal writes nothing.
         $this->app->bind(DeletionOnWithdrawal::class, DeletionNotJoined::class);
+        // WP-08 group D1 (rights), plan-WP-08 decisions 30 and 31: what the platform holds about a person, part by part.
+        $this->app->tag([
+            CaregiverSection::class, ConsentSection::class, FamilySection::class, ProfileSection::class, RequestsSection::class, SecuritySection::class,
+        ], PersonDataRegistry::SECTIONS);
     }
 
     public function boot(): void
@@ -56,6 +72,10 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->make(Router::class)->aliasMiddleware('if-match', RequireIfMatch::class);
         // plan-WP-08 decisions 2, 4 and 40: `{person}` is bound only through PersonAccess, under the scope the route names.
         $this->app->make(Router::class)->aliasMiddleware('person', BindPerson::class);
+
+        // WP-08 group D1 (rights): who reaches a request of the data rights queue (decision 35), and who holds (decision 34).
+        Gate::policy(DataRightsRequest::class, DataRightsRequestPolicy::class);
+        Gate::policy(LegalHold::class, LegalHoldPolicy::class);
 
         if ($this->app->routesAreCached()) {
             return;

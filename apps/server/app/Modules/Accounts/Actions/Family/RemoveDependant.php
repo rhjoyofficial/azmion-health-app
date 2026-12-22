@@ -13,6 +13,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Families;
+use App\Modules\Accounts\Support\LostRequests;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\RemovalReason;
 use App\Modules\Accounts\Support\Scope;
@@ -32,6 +33,7 @@ final class RemoveDependant
         private readonly PersonGuard $guard,
         private readonly SensitiveAction $sensitive,
         private readonly PersonDataRegistry $registry,
+        private readonly LostRequests $requests,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -65,6 +67,8 @@ final class RemoveDependant
                 AccountNotices::sendAfterCommit($manager, 'accounts.dependant_removed', ['name' => $person->display_name], personId: $personId);
             }
             $this->families->syncRoles($groupId);
+            // A correction or a deletion asked for them ends too; an export keeps the restore window (RW8D1).
+            $this->requests->closeAbout($personId);
         }, 2);
     }
 

@@ -1,0 +1,94 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Auth\BasePolicy;
+use App\Models\User;
+use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Models\LegalHold;
+use App\Modules\Accounts\Policies\DataRightsRequestPolicy;
+use App\Modules\Accounts\Policies\LegalHoldPolicy;
+use App\Modules\Accounts\Support\DataRequests;
+use App\Modules\Admin\Policies\SettingDefinitionPolicy;
+use App\Modules\Foundation\Support\PermissionSet;
+use Illuminate\Auth\Access\Response;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\Support\AccessFixtures;
+use Tests\Support\FactorsFixtures;
+use Tests\TestCase;
+
+uses(TestCase::class, RefreshDatabase::class);
+
+/*
+ * Holding a key is necessary, never enough (plan-WP-08 decision 40, plan-WP-09 decision 55): a record Policy denies a role
+ * it has no scope rule for, also when that role was given the key. Each Policy is run against EVERY role of the catalogue
+ * with a login that is not in its own rules, with the key given by raw SQL: every method that checks the key answers no.
+ *
+ * A later WP adds its record Policies to policyScopeRows(). The last case fails when one is forgotten.
+ */
+
+/** Policies that decide about no patient record, so no role has a scope in them, each with its reason. */
+const POLICY_SCOPE_NO_RECORDS = [
+    SettingDefinitionPolicy::class => 'a setting names the key that edits it (plan-WP-09 decision 7); SettingsService asks it again',
+];
+
+/**
+ * Policy class => [its key, the roles it has a rule for, its methods and what each gets].
+ *
+ * @return array<class-string, array{0: string, 1: list<string>, 2: array<string, Closure(User): list<mixed>>}>
+ */
+function policyScopeRows(): array
+{
+    $request = static fn (User $user): array => [$user, DataRightsRequest::factory()->create(['assigned_to' => $user->id])];
+    $hold = static fn (User $user): array => [$user, LegalHold::factory()->create()];
+    $user = static fn (User $user): array => [$user];
+
+    return [
+        DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user]],
+        LegalHoldPolicy::class => [LegalHoldPolicy::KEY, ['ADM'], ['viewAny' => $user, 'create' => $user, 'release' => $hold]],
+    ];
+}
+
+it('denies every role without a scope rule, whatever key it holds', function (string $policy): void {
+    AccessFixtures::boot();
+    [$key, $ruled, $methods] = policyScopeRows()[$policy];
+    /** @var list<string> $others */
+    $others = DB::table('roles')->where('has_login', true)->whereNotIn('code', $ruled)->orderBy('code')->pluck('code')->all();
+    // The guards of the role editor would refuse most of these grants: that is the first wall, this test is the second.
+    DB::statement('ALTER TABLE role_permissions DISABLE TRIGGER USER');
+    DB::insert('INSERT INTO role_permissions (role_id, permission_id) SELECT r.id, p.id FROM roles r, permissions p WHERE p.key = ? ON CONFLICT DO NOTHING', [$key]);
+    DB::statement('ALTER TABLE role_permissions ENABLE TRIGGER USER');
+    app(PermissionSet::class)->flush();
+    $wrong = [];
+
+    foreach ($others as $role) {
+        $user = FactorsFixtures::user([$role]);
+        expect($user->can($key))->toBeTrue("the test could not give {$key} to {$role}");
+        foreach ($methods as $method => $arguments) {
+            $answer = app($policy)->{$method}(...$arguments($user));
+            if ($answer instanceof Response ? $answer->allowed() : $answer !== false) {
+                $wrong[] = "{$role} {$method}";
+            }
+        }
+    }
+
+    expect($others)->not->toBe([])->and($wrong)->toBe([]);
+})->with(array_keys(policyScopeRows()));
+
+it('holds every method of every record Policy of the modules', function (): void {
+    $found = [];
+    foreach (glob(app_path('Modules/*/Policies/*.php')) ?: [] as $file) {
+        $class = 'App\\Modules\\'.basename(dirname($file, 2)).'\\Policies\\'.basename($file, '.php');
+        if (! array_key_exists($class, POLICY_SCOPE_NO_RECORDS) && is_subclass_of($class, BasePolicy::class) && ! (new ReflectionClass($class))->isAbstract()) {
+            $own = array_filter((new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC),
+                fn (ReflectionMethod $method): bool => $method->class === $class && ! $method->isConstructor() && in_array((string) $method->getReturnType(), ['bool', Response::class], true));
+            $found[$class] = array_values(array_map(fn (ReflectionMethod $method): string => $method->name, $own));
+        }
+    }
+    $listed = array_map(fn (array $row): array => array_keys($row[2]), policyScopeRows());
+    ksort($found);
+    ksort($listed);
+
+    expect($found)->toBe($listed);
+});

@@ -375,5 +375,8 @@
     "accounts.admin.toast.consent_text_drafted": "দুই ভাষায় খসড়া তৈরি হয়েছে।",
     "accounts.admin.toast.consent_text_published": "প্রকাশ হয়েছে। আগের সংস্করণটি তুলে রাখা হয়েছে।",
     "accounts.admin.toast.consent_text_saved": "খসড়া সেভ হয়েছে।",
-    "accounts.consent_log.no_match": "এই নম্বর বা আইডিতে কোনো রোগী পাওয়া যায়নি"
+    "accounts.consent_log.no_match": "এই নম্বর বা আইডিতে কোনো রোগী পাওয়া যায়নি",
+    "accounts.admin.toast.hold_placed": "আইনি আটক বসানো হয়েছে।",
+    "accounts.admin.toast.hold_released": "আইনি আটক তুলে নেওয়া হয়েছে।",
+    "accounts.admin.toast.request_saved": "অনুরোধটি সংরক্ষণ হয়েছে।"
 }

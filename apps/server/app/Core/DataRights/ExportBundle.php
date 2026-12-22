@@ -29,6 +29,11 @@ final class ExportBundle
         return $this;
     }
 
+    /**
+     * A stored file (files.id) that belongs into the export. No export can carry one yet: the zip is built in memory, so
+     * the export FAILS when a section adds a file, rather than leave it out in silence. WP-18 (vault) replaces that
+     * refusal by streaming the files into the zip.
+     */
     public function addFile(string $section, string $fileId): self
     {
         $this->files[$section][] = $fileId;
