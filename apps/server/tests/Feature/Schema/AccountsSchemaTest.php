@@ -1134,6 +1134,18 @@ describe('WP-08 phone move support (decision 37)', function (): void {
         schemaAccepts(fn () => PhoneChangeRequest::factory()->create(['status' => 'verified']));
     })->with(['verified', 'completed']);
 
+    it('counts tries from one, and claims never below zero (RW8D2, M-4 and L-1)', function (): void {
+        $move = PhoneChangeRequest::factory()->support()->create();
+        expect(DB::table('phone_change_requests')->where('id', $move->id)->first(['tries', 'other_claims', 'other_accounts']))->toEqual((object) ['tries' => 1, 'other_claims' => 0, 'other_accounts' => 0]);
+
+        foreach (['tries = 0', 'other_claims = -1', 'other_accounts = -1'] as $set) {
+            schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET {$set} WHERE id = ?", [$move->id]), 'phone_change_requests_counts_check');
+        }
+        foreach (['tries', 'other_claims', 'other_accounts'] as $column) {
+            schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET {$column} = NULL WHERE id = ?", [$move->id]), '"'.$column.'"');
+        }
+    });
+
     it('keeps one open support move per user and per new number, pending and verified alike', function (string $status): void {
         $first = PhoneChangeRequest::factory()->create(['method' => 'support_check', 'status' => $status, 'name_matched' => true, 'birth_date_matched' => false] + MoveFixtures::facts());
         $row = ['method' => 'support_check', 'name_matched' => false, 'birth_date_matched' => false];

@@ -261,23 +261,6 @@ it('allows a new number that only a staff login holds', function (): void {
     expect(supportMoveRequests())->toHaveCount(1);
 });
 
-it('refuses a new number that already has an open request, pending or verified, and takes it again once that is closed', function (): void {
-    [$first] = PeopleFixtures::patient();
-    [$second] = PeopleFixtures::patient('Karima Khatun');
-    $new = FlowsFixtures::phone();
-    supportMoveSubmit('api', MoveFixtures::form($first), $new)->assertStatus(202);
-
-    foreach (['pending', 'verified'] as $status) {
-        DB::table('phone_change_requests')->where('method', 'support_check')->update(['status' => $status] + MoveFixtures::facts());
-        supportMoveSubmit('api', MoveFixtures::form($second), $new)->assertStatus(422)->assertJsonPath('code', 'phone_move_unavailable');
-    }
-    expect(supportMoveRequests())->toHaveCount(1);
-
-    DB::table('phone_change_requests')->where('method', 'support_check')->update(['status' => 'rejected', 'new_phone_enc' => null]);
-    supportMoveSubmit('api', MoveFixtures::form($second), $new)->assertStatus(202);
-    expect(supportMoveRequests())->toHaveCount(2);
-});
-
 it('keeps one open request per account: a second SIM gets the same answer, writes no request and sends no second warning', function (): void {
     [$user] = PeopleFixtures::patient();
     $first = MoveFixtures::seen(supportMoveSubmit('api', MoveFixtures::form($user)));

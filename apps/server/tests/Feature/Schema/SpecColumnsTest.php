@@ -42,6 +42,8 @@ const SPEC_COLUMN_DEPARTURES = [
         // the time staff refused it (M-1).
         'face_matched' => 'WP-08 37', 'old_number_answer' => 'WP-08 37', 'owner_warned_at' => 'WP-08 37',
         'refused_at' => 'WP-08 37',
+        // Second tries, other claims on the account, other accounts claimed for the number (M-4, L-1).
+        'tries' => 'WP-08 37', 'other_claims' => 'WP-08 37', 'other_accounts' => 'WP-08 37',
     ],
     // plan-WP-07: TOTP enrolment and replay protection (decision 13), the admin-opened enrolment window (R7).
     'user_two_factor' => [
