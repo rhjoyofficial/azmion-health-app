@@ -916,6 +916,8 @@ export type PhoneMovePageProps = {
         /** A request nobody decided closes itself at this time, 14 days after it was made; null once closed. */
         closesAt: IsoTime | null;
         checkedByName: string | null;
+        /** The time of the check, to the microsecond: send it back unchanged as `checked_at` of the approval. */
+        checkedAt: IsoTime | null;
         checkNote: string | null;
         /** The checker called the new number by video and the face matched the photo; null before a check. */
         faceMatched: boolean | null;
@@ -944,7 +946,10 @@ export type PhoneMovePageProps = {
          * `old_number_answer` is knows, does_not_know or no_answer, and does_not_know answers 409 phone_move_owner_does_not_know.
          */
         check: string | null;
-        /** POST { reason }: verified only, from approvableAt on, fresh step-up, never the checker; null otherwise. */
+        /**
+         * POST { reason, checked_at }: verified only, from approvableAt on, fresh step-up, never the checker; null otherwise.
+         * `checked_at` is move.checkedAt as this page got it: 409 phone_move_changed when the request was checked again since.
+         */
         approve: string | null;
         /** POST { reason }: pending or verified; null once closed. */
         refuse: string | null;

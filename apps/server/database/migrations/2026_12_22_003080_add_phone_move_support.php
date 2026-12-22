@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\DB;
  *   decide, as a CHECK that cannot pass on NULL; a support move reaches `completed` only from `verified`; one open
  *   support request per user and per new number; the queue index over pending and verified. The status and method
  *   CHECKs are not rebuilt (on main: pending, verified, rejected, completed; old_and_new_codes, support_check).
- *   After review RW8D2: a checked move carries what the calls to both numbers gave (H-3), and the row
+ *   After review RW8D2: a checked move carries its time (L-7) and what the calls to both numbers gave (H-3), and the row
  *   says when the owner was warned on the old number (M-2: the wait counts from it)
  *   and when staff refused it, so a refusal and any other closing are not one (M-1).
  *   It counts the tries of the same number (L-1), the other numbers that claim the same account (M-4) and the other
@@ -38,6 +38,7 @@ return new class extends Migration
                 ADD COLUMN objected_at timestamptz(6) NULL,
                 ADD COLUMN refused_at timestamptz(6) NULL,
                 ADD COLUMN owner_warned_at timestamptz(6) NULL,
+                ADD COLUMN checked_at timestamptz(6) NULL,
                 ADD COLUMN face_matched boolean NULL,
                 ADD COLUMN old_number_answer text NULL,
                 ADD COLUMN tries integer NOT NULL DEFAULT 1,
@@ -52,7 +53,7 @@ return new class extends Migration
                 ADD CONSTRAINT phone_change_requests_wait_hours_check CHECK ((method <> 'support_check' OR wait_hours IS NOT NULL) AND (wait_hours IS NULL OR wait_hours BETWEEN 0 AND 72)),
                 ADD CONSTRAINT phone_change_requests_counts_check CHECK (tries >= 1 AND other_claims >= 0 AND other_accounts >= 0),
                 ADD CONSTRAINT phone_change_requests_calls_check CHECK (method <> 'support_check' OR status NOT IN ('verified','completed')
-                    OR (face_matched IS TRUE AND old_number_answer IS NOT NULL AND old_number_answer <> 'does_not_know'));
+                    OR (checked_at IS NOT NULL AND face_matched IS TRUE AND old_number_answer IS NOT NULL AND old_number_answer <> 'does_not_know'));
             CREATE INDEX phone_change_requests_approved_by_index ON phone_change_requests (approved_by);
             CREATE UNIQUE INDEX phone_change_requests_support_user_unique ON phone_change_requests (user_id)
                 WHERE method = 'support_check' AND status IN ('pending','verified');
@@ -140,6 +141,7 @@ return new class extends Migration
                 DROP COLUMN IF EXISTS tries,
                 DROP COLUMN IF EXISTS old_number_answer,
                 DROP COLUMN IF EXISTS face_matched,
+                DROP COLUMN IF EXISTS checked_at,
                 DROP COLUMN IF EXISTS owner_warned_at,
                 DROP COLUMN IF EXISTS refused_at,
                 DROP COLUMN IF EXISTS objected_at,

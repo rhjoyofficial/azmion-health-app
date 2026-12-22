@@ -28,6 +28,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $objected_at
  * @property bool|null $name_matched
  * @property bool|null $birth_date_matched
+ * @property CarbonImmutable|null $checked_at when the first of the two people checked it: what an approval names
  * @property CarbonImmutable|null $refused_at staff refused it; NULL when it closed in any other way
  * @property CarbonImmutable|null $owner_warned_at the first warning the sender took to the old number; the wait counts from it
  * @property bool|null $face_matched the checker saw the face on a video call to the new number
@@ -61,6 +62,7 @@ final class PhoneChangeRequest extends Model
             'approved_at' => 'immutable_datetime',
             'objected_at' => 'immutable_datetime',
             'owner_warned_at' => 'immutable_datetime',
+            'checked_at' => 'immutable_datetime',
             'refused_at' => 'immutable_datetime',
             'name_matched' => 'boolean',
             'birth_date_matched' => 'boolean',

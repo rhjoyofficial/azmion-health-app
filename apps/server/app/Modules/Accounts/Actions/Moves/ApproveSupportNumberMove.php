@@ -27,6 +27,7 @@ use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\DeviceSessionRevoker;
 use App\Modules\Foundation\Support\TicketKind;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
@@ -41,7 +42,8 @@ use Illuminate\Support\Facades\DB;
  *  2. the checker: still allowed to decide, asked as of the approver (MoveDeciders). One who was locked, or lost the role or
  *     the key, since the check sends the request BACK to pending (their check no longer counts): that is committed, then
  *     answered 409 `phone_move_check_again`;
- *  3. the request: still `verified` (an objection of the owner closed it), moved by a conditional UPDATE;
+ *  3. the request: still `verified` (an objection of the owner closed it), by the same check the approver has read (review
+ *     RW8D2, L-7: a page left open would else approve a newer check unread), moved by a conditional UPDATE;
  *  4. the wait (CR-33): the `wait_hours` the request was opened with (L-6) since the owner was warned on the old number, by the server clock,
  *     else 409 `phone_move_too_early` with the time from which it is possible; a move whose owner was never warned is 409
  *     `phone_move_not_warned` (review RW8D2, M-2);
@@ -76,8 +78,12 @@ final class ApproveSupportNumberMove
         private readonly PhoneMoveNotices $notices,
     ) {}
 
-    /** @throws AccountsProblem|AuthProblem|AuthorizationException */
-    public function handle(User $approver, string $requestId, string $reason): void
+    /**
+     * @param  CarbonImmutable  $checkedAt  the time of the check the approver has read (phone_change_requests.checked_at)
+     *
+     * @throws AccountsProblem|AuthProblem|AuthorizationException
+     */
+    public function handle(User $approver, string $requestId, string $reason, CarbonImmutable $checkedAt): void
     {
         if (! $this->stepUp->isFresh()) {
             throw AuthProblem::stepUpRequired();
@@ -88,7 +94,7 @@ final class ApproveSupportNumberMove
         }
 
         try {
-            $sentBack = DB::transaction(fn (): bool => $this->decide($approver, $requestId, $reason), 2);
+            $sentBack = DB::transaction(fn (): bool => $this->decide($approver, $requestId, $reason, $checkedAt), 2);
         } catch (UniqueConstraintViolationException $taken) {
             // A sign-up took the new number between the check and the switch: everything rolled back.
             if (! str_contains($taken->getMessage(), 'users_phone_hash_kind_unique')) {
@@ -102,9 +108,12 @@ final class ApproveSupportNumberMove
     }
 
     /** True when the request went back to be checked again; false when the account moved. */
-    private function decide(User $approver, string $requestId, string $reason): bool
+    private function decide(User $approver, string $requestId, string $reason, CarbonImmutable $checkedAt): bool
     {
         $request = $this->decision->take($approver, $requestId, ['verified']);
+        if ($request->checked_at?->equalTo($checkedAt) !== true) {
+            throw new AccountsProblem('phone_move_changed', 409);
+        }
         if ($request->checked_by === $approver->id) {
             throw new AccountsProblem('phone_move_same_person', 403);
         }

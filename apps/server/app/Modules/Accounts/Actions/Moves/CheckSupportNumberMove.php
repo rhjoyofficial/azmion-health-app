@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Actions\Moves;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\MoveDecision;
@@ -29,6 +30,7 @@ final class CheckSupportNumberMove
 
     public function __construct(
         private readonly MoveDecision $decision,
+        private readonly Clock $clock,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -50,7 +52,7 @@ final class CheckSupportNumberMove
 
                 return false;
             }
-            $request->forceFill(['status' => 'verified', 'checked_by' => $checker->id, 'check_note' => $note,
+            $request->forceFill(['status' => 'verified', 'checked_by' => $checker->id, 'checked_at' => $this->clock->now(), 'check_note' => $note,
                 'face_matched' => true, 'old_number_answer' => $oldNumberAnswer])->save();
             $this->audit->audit('phone_move.checked', $request, ['status' => 'pending'],
                 ['status' => 'verified', 'checked_by' => $checker->id, 'old_number_answer' => $oldNumberAnswer], $reason);

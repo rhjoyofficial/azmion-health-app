@@ -21,6 +21,7 @@ use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\RefuseSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\ShowMoveNumbers;
 use App\Modules\Accounts\Actions\Moves\WarnMoveOwner;
+use App\Modules\Accounts\Http\Requests\ApproveNumberMoveRequest;
 use App\Modules\Accounts\Http\Requests\CheckNumberMoveRequest;
 use App\Modules\Accounts\Http\Requests\WrittenReasonRequest;
 use App\Modules\Accounts\Models\Person;
@@ -117,6 +118,8 @@ final class PhoneMoveController
                 'approvableAt' => self::iso($approvableAt),
                 'closesAt' => self::iso($closesAt),
                 'checkedByName' => $found->checker === null ? null : $this->names->for($found->checker),
+                // With its microseconds: the approval sends it back, and it must name this check and no other.
+                'checkedAt' => $found->checked_at === null ? null : DhakaTime::toDhaka($found->checked_at)->format('Y-m-d\TH:i:s.uP'),
                 'checkNote' => $found->check_note,
                 'faceMatched' => $found->face_matched,
                 'oldNumberAnswer' => $found->old_number_answer,
@@ -186,9 +189,9 @@ final class PhoneMoveController
     }
 
     /** @throws AccountsProblem */
-    public function approve(WrittenReasonRequest $request, string $move, ApproveSupportNumberMove $approve): RedirectResponse
+    public function approve(ApproveNumberMoveRequest $request, string $move, ApproveSupportNumberMove $approve): RedirectResponse
     {
-        $approve->handle(self::viewer($request), self::find($move)->id, $request->reason());
+        $approve->handle(self::viewer($request), self::find($move)->id, (string) $request->validated('reason'), $request->checkedAt());
 
         return self::done($move, 'accounts.phone_move.toast.approved');
     }
