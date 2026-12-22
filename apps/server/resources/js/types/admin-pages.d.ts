@@ -735,12 +735,395 @@ export type CmsImageUploadAnswer = {
     deleteUrl: string;
 };
 
+// ---------------------------------------------------------------- Accounts (WP-08; plan-WP-08 step 1, the lead)
+// The nine WP-08 admin pages (plan-WP-08 Files, Web; Interfaces 7). The rules at the top of this file hold.
+// No page here shows clinical data. Every write takes a written reason. When a write needs a fresh
+// step-up, the server answers 403 step_up_required and the shared admin prompts open the dialog.
+// ASSUMPTION: that is why these pages carry no `write` rules of their own.
+
+/** A patient relationship (plan-WP-08 decision 13). */
+export type FamilyRelationship =
+    | 'son'
+    | 'daughter'
+    | 'father'
+    | 'mother'
+    | 'grandparent'
+    | 'grandchild'
+    | 'spouse'
+    | 'sibling'
+    | 'other';
+
+/** One family group of a looked-up account, read-only (decision 36, R26): names, roles, relationships, dates. */
+export type LookedUpFamily = {
+    groupId: string;
+    name: string;
+    members: {
+        name: string;
+        role: 'holder' | 'adult' | 'dependant';
+        relationship: FamilyRelationship | null;
+        joinedAt: IsoTime;
+    }[];
+};
+
+/** The one account an exact phone found (decision 36). */
+export type LookedUpAccount = {
+    userId: string;
+    name: string;
+    phoneMasked: string;
+    kind: 'patient' | 'doctor' | 'partner' | 'staff';
+    status: 'active' | 'locked' | 'closed' | 'erased';
+    createdAt: IsoTime;
+    lastSignInAt: IsoTime | null;
+    deviceCount: number;
+    openDataRequests: number;
+    /** Empty for an account that is in no group (and for every account kind but patient). */
+    families: LookedUpFamily[];
+    actions: {
+        /** POST { reason } (foundation.users.lock); null when already locked, for a non-patient account, or without the key. */
+        lock: string | null;
+        /** POST { reason } (foundation.users.unlock, ADM); null unless locked, for a non-patient account, or without the key. */
+        unlock: string | null;
+        /** POST { reason }: every device signed out; null for a non-patient account. */
+        signOutAll: string | null;
+        /** GET the record history page (type `account`). */
+        history: string;
+    };
+};
+
+/** component `admin/accounts/lookup`: AD-09, GET /admin/accounts?phone=&reason= (accounts.patient_lookup; exact phone only). */
+export type AccountLookupPageProps = {
+    /** A search was made (phone and reason given); with `account` null it found nothing. */
+    searched: boolean;
+    /**
+     * Null before a search and when nothing matched. ASSUMPTION: the typed phone and reason are not
+     * sent back (the field starts empty again); the masked phone of the result is shown instead.
+     */
+    account: LookedUpAccount | null;
+    actions: {
+        /** GET { phone, reason } (reason 10 to 300): this page again, with the result. */
+        search: string;
+        /** GET the queue of open number moves (AD-09 only links to it, decision 36); null without accounts.phone_move.approve. */
+        phoneMoves: string | null;
+    };
+};
+
+/** One open support number move in the queue (decision 37). */
+export type PhoneMoveRow = {
+    requestId: string;
+    accountName: string;
+    /** The account's number (the old one), masked. */
+    oldPhoneMasked: string;
+    newPhoneMasked: string;
+    status: 'pending' | 'verified';
+    nameMatched: boolean;
+    birthDateMatched: boolean;
+    createdAt: IsoTime;
+    url: string;
+};
+
+/** component `admin/accounts/phone-moves`: GET /admin/phone-moves (accounts.phone_move.approve), pending and verified, oldest first. */
+export type PhoneMovesPageProps = {
+    moves: Paginated<PhoneMoveRow>;
+};
+
+/** One evidence image of a move: served only to staff working the request, each view logged (decision 37). */
+export type PhoneMoveEvidence = {
+    evidenceId: string;
+    kind: 'nid_photo' | 'birth_certificate';
+    /** GET /admin/phone-moves/{req}/evidence/{evidence}. */
+    url: string;
+};
+
+/** component `admin/accounts/phone-move`: GET /admin/phone-moves/{req} (two different people decide, decision 37). */
+export type PhoneMovePageProps = {
+    move: {
+        requestId: string;
+        accountName: string;
+        /** The account's number while the move is open; null once it is closed. */
+        oldPhoneMasked: string | null;
+        /** `new_phone_enc` is cleared at completion or refusal, so null then. */
+        newPhoneMasked: string | null;
+        status: 'pending' | 'verified' | 'completed' | 'rejected';
+        nameMatched: boolean;
+        birthDateMatched: boolean;
+        /** The owner said "This was not me" (the request is then rejected); null otherwise. */
+        objectedAt: IsoTime | null;
+        createdAt: IsoTime;
+        checkedByName: string | null;
+        checkNote: string | null;
+        approvedByName: string | null;
+        approvedAt: IsoTime | null;
+        completedAt: IsoTime | null;
+        evidence: PhoneMoveEvidence[];
+    };
+    /** This admin checked the move, so the approval is not theirs to give. */
+    viewerIsChecker: boolean;
+    actions: {
+        /** POST { note, reason }: pending only; null otherwise. */
+        check: string | null;
+        /** POST { reason }: verified only, fresh step-up, never the checker; null otherwise. */
+        approve: string | null;
+        /** POST { reason }: pending or verified; null once closed. */
+        refuse: string | null;
+        back: string;
+    };
+};
+
+export type DataRequestTypeCode = 'export' | 'correction' | 'deletion';
+
+export type DataRequestStatusCode =
+    | 'received'
+    | 'in_progress'
+    | 'waiting_patient'
+    | 'done'
+    | 'refused'
+    | 'cancelled';
+
+export type DataRequestOriginCode =
+    | 'request'
+    | 'consent_withdrawal'
+    | 'operations';
+
+/** One row of the AD-23 queue (decision 35), sorted by `due_at`. */
+export type AdminDataRequestRow = {
+    requestId: string;
+    personName: string;
+    type: DataRequestTypeCode;
+    status: DataRequestStatusCode;
+    origin: DataRequestOriginCode;
+    assignedToName: string | null;
+    createdAt: IsoTime;
+    dueAt: IsoTime;
+    overdue: boolean;
+    url: string;
+};
+
+/** component `admin/data-rights/index`: AD-23, GET /admin/data-requests (OPS, ADM; DOC and ML see only requests assigned to them). */
+export type DataRequestsPageProps = {
+    requests: Paginated<AdminDataRequestRow>;
+    filters: {
+        status: string | null;
+        type: string | null;
+        overdue: boolean;
+        mine: boolean;
+    };
+    actions: {
+        /**
+         * POST { person_id, type, reason } (reason 10 to 300): a request for a dependant removed longer
+         * ago than the restore window (decision 49), `origin = 'operations'`; null for DOC and ML.
+         */
+        openForRemoved: string | null;
+    };
+};
+
+/** component `admin/data-rights/show`: GET /admin/data-requests/{req}. Opening it writes an access_logs row (the details are decrypted). */
+export type DataRequestPageProps = {
+    request: {
+        requestId: string;
+        type: DataRequestTypeCode;
+        status: DataRequestStatusCode;
+        origin: DataRequestOriginCode;
+        requester: { name: string; phoneMasked: string };
+        person: { personId: string; name: string };
+        /** What the patient wrote (a correction), decrypted for this reader; null when none. */
+        details: string | null;
+        outcome: string | null;
+        assignedToName: string | null;
+        createdAt: IsoTime;
+        dueAt: IsoTime;
+        overdue: boolean;
+        closedAt: IsoTime | null;
+        /** An export: the state of its file (decision 30); null for other types. */
+        export: {
+            status: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
+            expiresAt: IsoTime | null;
+        } | null;
+    };
+    /**
+     * A correction of a profile field: the person's fields operations may fix through UpdateProfile
+     * (decision 32), with the row version; null for other types and for a clinical item (assigned to
+     * its doctor). ASSUMPTION: the upazila is not offered here (the patient fixes the area).
+     */
+    correction: {
+        version: string;
+        name: string;
+        birthDate: string | null;
+        sex: 'female' | 'male' | 'other' | 'unknown';
+        preferredLanguage: 'bn' | 'en';
+        bloodGroup: string | null;
+    } | null;
+    /** The statuses this reader may move the request to from here (decision 35). */
+    nextStatuses: ('in_progress' | 'waiting_patient' | 'done' | 'refused')[];
+    // ASSUMPTION: a refused run-deletion (409 erasure_blocked with its list of data types) answers the
+    // JSON request of the run, so the list is not a page prop.
+    actions: {
+        /** PATCH { status, note, outcome, correction fields with version }; null once closed. */
+        update: string | null;
+        /** PATCH { assign: 'me' } on the same route (ASSUMPTION: the plan names no route of its own); null when assigned to this reader. */
+        assignToMe: string | null;
+        /** POST { last3 } (the typed last 3 digits of the masked phone), fresh step-up: a deletion in_progress only; null otherwise (decision 33). */
+        runDeletion: string | null;
+        /** PATCH { retry_export: true } (ASSUMPTION: the plan names no route of its own): a failed export only; null otherwise. */
+        retryExport: string | null;
+        /** GET the record history page (type `data_request`). */
+        history: string;
+        back: string;
+    };
+};
+
+export type ConsentAudience = 'patient' | 'doctor' | 'invitee' | 'partner';
+
+export type ConsentPurposeCode =
+    | 'terms'
+    | 'privacy'
+    | 'recording'
+    | 'ai_listening'
+    | 'improvement'
+    | 'offers'
+    | 'consult'
+    | 'sharing';
+
+/** One version of a consent text key, both languages (decision 25). */
+export type ConsentTextVersionRow = {
+    version: number;
+    status: 'draft' | 'published' | 'retired';
+    publishedAt: IsoTime | null;
+    /** GET the edit page of this version (a draft edits; a published or retired version reads). */
+    url: string;
+};
+
+/** One key and its versions, newest first. */
+export type ConsentTextKeyRow = {
+    key: string;
+    audience: ConsentAudience;
+    signupTick: 1 | 2 | null;
+    required: boolean;
+    purposes: ConsentPurposeCode[];
+    versions: ConsentTextVersionRow[];
+};
+
+/** component `admin/consent-texts/index`: AD-36, GET /admin/consent-texts (ADM, accounts.consent_texts.publish). */
+export type ConsentTextsPageProps = {
+    /** Every key of every audience. ASSUMPTION: a small fixed set, so one list without server pages. */
+    keys: ConsentTextKeyRow[];
+    actions: {
+        /** POST { key, purposes, title, body, reason }: a new draft version of a key, a pair in bn and en. */
+        create: string;
+    };
+};
+
+/** One language of a consent text version. */
+export type ConsentTextLanguage = {
+    documentId: string;
+    title: string;
+    /** The whole text as stored (1 to 50,000 characters). */
+    body: string;
+    /** PUT /admin/consent-texts/{doc} { title, body, purposes, reason }; null unless draft. */
+    updateUrl: string | null;
+};
+
+/**
+ * component `admin/consent-texts/edit`: GET /admin/consent-texts/{key}/{version} (ASSUMPTION: the plan
+ * names the PUT on {doc} and the publish on {key}/{version}, not this GET). One version, both languages.
+ */
+export type ConsentTextEditPageProps = {
+    key: string;
+    version: number;
+    status: 'draft' | 'published' | 'retired';
+    audience: ConsentAudience;
+    signupTick: 1 | 2 | null;
+    required: boolean;
+    purposes: ConsentPurposeCode[];
+    /** The purposes of the latest earlier version: a later version may add a purpose, never drop one (the version guard). */
+    lockedPurposes: ConsentPurposeCode[];
+    texts: { bn: ConsentTextLanguage; en: ConsentTextLanguage };
+    actions: {
+        /** POST /admin/consent-texts/{key}/{version}/publish { reason }, fresh step-up: a draft with both languages filled; null otherwise. */
+        publish: string | null;
+        back: string;
+    };
+};
+
+/** One consent row in the log (decision 28), newest first. */
+export type ConsentLogRow = {
+    id: string;
+    documentKey: string;
+    version: number;
+    locale: 'bn' | 'en';
+    /** A row about one purpose (the AI listening switch) names it; null for a whole-text row. */
+    purpose: ConsentPurposeCode | null;
+    action: 'given' | 'withdrawn';
+    method:
+        | 'in_app_tick'
+        | 'caregiver_on_behalf'
+        | 'doctor_verbal'
+        | 'patient_otp';
+    context: string;
+    givenByName: string;
+    recordedAt: IsoTime;
+};
+
+/** component `admin/consent-log`: AD-57, GET /admin/consent-log (ADM any person; OPS only with a written reason, decision 28). */
+export type ConsentLogPageProps = {
+    /**
+     * The person id of the result and the other filters. ASSUMPTION: the typed phone is not sent back;
+     * the person found by it is shown in `person`.
+     */
+    filters: {
+        personId: string | null;
+        key: string | null;
+        from: string | null;
+        to: string | null;
+    };
+    /** OPS must write a reason (10 to 300) before rows show; false for ADM. */
+    needsReason: boolean;
+    /** Null until a person is found (by exact phone or person id). */
+    person: { personId: string; name: string } | null;
+    /** Null until a person is found and, for OPS, a reason given. */
+    records: Paginated<ConsentLogRow> | null;
+    actions: {
+        /** GET { phone or person_id, key, from, to, reason }. */
+        search: string;
+    };
+};
+
+/** One legal hold (decision 34): on a person or on a consult, exactly one. */
+export type LegalHoldRow = {
+    holdId: string;
+    /** `label`: the person's display name; for a consult, the name of the consult's person. */
+    subject: { type: 'person' | 'consult'; id: string; label: string };
+    reason: string;
+    placedByName: string;
+    placedAt: IsoTime;
+    releasedByName: string | null;
+    releasedAt: IsoTime | null;
+    releaseReason: string | null;
+    /** DELETE { reason }, fresh step-up; null once released. Every active admin is told (lead decision O7). */
+    releaseUrl: string | null;
+};
+
+/** component `admin/legal-holds`: GET /admin/legal-holds (ADM, foundation.legal_holds.manage), live holds first. */
+export type LegalHoldsPageProps = {
+    holds: Paginated<LegalHoldRow>;
+    actions: {
+        /** POST { person_id or consult_id, reason (20 characters or more) }, fresh step-up. */
+        place: string;
+    };
+};
+
 // ---------------------------------------------------------------- Record history (decision 48; lead, step 4)
 
-/** component `admin/history` (roles, staff, rule data, areas, CMS entries) */
+/** component `admin/history` (roles, staff, rule data, areas, CMS entries; WP-08: data requests, accounts) */
 export type RecordHistoryPageProps = {
     subject: {
-        type: 'role' | 'staff' | 'rule_set' | 'area' | 'cms_entry';
+        type:
+            | 'role'
+            | 'staff'
+            | 'rule_set'
+            | 'area'
+            | 'cms_entry'
+            | 'data_request'
+            | 'account';
         label: string;
     };
     /** Cursor mode, newest first (AuditTrailReader::forModel()). */
@@ -748,7 +1131,7 @@ export type RecordHistoryPageProps = {
     actions: { back: string };
 };
 
-/** Every WP-09 Inertia component and its props: the arbiter for the step-4 wiring test. */
+/** Every WP-09 and WP-08 admin Inertia component and its props: the arbiter for the step-4 wiring tests. */
 export type AdminPageComponents = {
     'admin/settings/index': SettingsIndexPageProps;
     'admin/settings/show': SettingShowPageProps;
@@ -767,4 +1150,14 @@ export type AdminPageComponents = {
     'admin/cms/index': CmsIndexPageProps;
     'admin/cms/edit': CmsEditPageProps;
     'admin/history': RecordHistoryPageProps;
+    // WP-08 (plan-WP-08 Files, Web)
+    'admin/accounts/lookup': AccountLookupPageProps;
+    'admin/accounts/phone-moves': PhoneMovesPageProps;
+    'admin/accounts/phone-move': PhoneMovePageProps;
+    'admin/data-rights/index': DataRequestsPageProps;
+    'admin/data-rights/show': DataRequestPageProps;
+    'admin/consent-texts/index': ConsentTextsPageProps;
+    'admin/consent-texts/edit': ConsentTextEditPageProps;
+    'admin/consent-log': ConsentLogPageProps;
+    'admin/legal-holds': LegalHoldsPageProps;
 };
