@@ -10,9 +10,11 @@ use Illuminate\Database\Eloquent\Builder;
 
 /**
  * Who answers for a dependant that was removed and not brought back, however long ago (plan-WP-08, decisions after review
- * RW8D1: H1 and M4): the managers of the group the person was removed from, who are still in it. They have no access to
- * the record any more (PersonAccess says null past the restore window). This one reader says who takes an export that
- * operations opened, and who hears of a deletion of the record; nothing else may ask it for access.
+ * RW8D1: H1 and M4): the managers of the group the person was removed from, who manage it today and managed it at that
+ * moment (decision 49). Somebody who left and came back has a new row, and the older one still speaks for them; somebody
+ * who came in afterwards gets nothing. They have no access to the record any more (PersonAccess says null past the restore
+ * window). This one reader says who takes an export that operations opened, and who hears of a deletion of the record;
+ * nothing else may ask it for access.
  */
 final class FormerFamily
 {
@@ -28,6 +30,12 @@ final class FormerFamily
               AND removed.deleted_at IS NOT NULL AND removed.erased_at IS NULL AND removed.user_id IS NULL
               AND m.member_role IN ('holder', 'adult') AND m.left_at IS NULL AND m.can_manage_dependants
               AND mp.user_id = %2$s AND mp.erased_at IS NULL
+              AND EXISTS (
+                  SELECT 1 FROM family_members then_in
+                  WHERE then_in.family_group_id = d.family_group_id AND then_in.person_id = m.person_id
+                    AND then_in.member_role IN ('holder', 'adult') AND then_in.can_manage_dependants
+                    AND then_in.joined_at <= d.left_at AND (then_in.left_at IS NULL OR then_in.left_at >= d.left_at)
+              )
         )
         SQL;
 
