@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Modules\Foundation\Actions\DecideStaffApproval;
 use App\Modules\Foundation\Http\Requests\Admin\ApproveStaffApprovalRequest;
 use App\Modules\Foundation\Models\StaffApproval;
+use App\Modules\Foundation\Support\StaffApprovals;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -79,7 +80,8 @@ final class StaffApprovalController
     }
 
     /**
-     * The rows as the pages show them, for $viewer: names in two queries, whatever the count (no N+1).
+     * The rows as the pages show them, for $viewer: names in two queries and the requesters' admin state in one,
+     * whatever the count (no N+1).
      *
      * @param  list<StaffApproval>  $approvals
      * @return array<string, array<string, mixed>> approval id => row
@@ -97,12 +99,18 @@ final class StaffApprovalController
             $phones[$user->id] = is_string($user->phone_enc) && $user->phone_enc !== '' ? BdPhone::mask($user->phone_enc) : '';
         }
         $name = fn (string $id): string => isset($names[$id]) ? (string) $names[$id] : ($phones[$id] ?? '');
+        // Which requesters are still active admins, in one query for the page (WP-09 follow-up 2).
+        $activeAdmins = array_flip(app(StaffApprovals::class)->activeAdminsAmong(
+            array_values(array_unique(array_map(fn (StaffApproval $approval): string => $approval->requested_by, $approvals)))));
 
         $rows = [];
         foreach ($approvals as $approval) {
             $base = "/admin/staff-approvals/{$approval->id}";
             $mine = $approval->requested_by === $viewer->id;
             $decides = ! $mine && $approval->target_user_id !== $viewer->id;
+            // A requester locked, or no longer ADM, since asking: the approval would answer 403 (StaffApprovals::
+            // isActiveAdmin, LockedRequesterApprovalTest), so Approve is closed and the row says why; Refuse stays.
+            $inactive = ! isset($activeAdmins[$approval->requested_by]);
             $rows[$approval->id] = [
                 'approvalId' => $approval->id,
                 'action' => $approval->action,
@@ -117,7 +125,8 @@ final class StaffApprovalController
                 'isMine' => $mine,
                 'createdAt' => DhakaTime::toDhaka($approval->created_at)->toIso8601String(),
                 'expiresAt' => DhakaTime::toDhaka($approval->expires_at)->toIso8601String(),
-                'approveUrl' => $decides ? PublicUrl::to("{$base}/approve") : null,
+                'requesterInactive' => $inactive,
+                'approveUrl' => $decides && ! $inactive ? PublicUrl::to("{$base}/approve") : null,
                 'refuseUrl' => $decides ? PublicUrl::to("{$base}/refuse") : null,
                 'cancelUrl' => $mine ? PublicUrl::to("{$base}/cancel") : null,
             ];

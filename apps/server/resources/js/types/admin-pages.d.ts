@@ -577,7 +577,13 @@ export type StaffApprovalRow = {
     isMine: boolean;
     createdAt: IsoTime;
     expiresAt: IsoTime;
-    /** POST, step-up; null for the requester and for the account itself. */
+    /**
+     * The requester is locked or no longer an admin (StaffApprovals::isActiveAdmin), so the
+     * request cannot be approved: approveUrl is null and the row says why; refuse stays. The
+     * server sends it on every row (optional only for older fixtures; absent reads as false).
+     */
+    requesterInactive?: boolean;
+    /** POST, step-up; null for the requester, for the account itself and when requesterInactive. */
     approveUrl: string | null;
     /** POST, step-up; null for the requester and for the account itself. */
     refuseUrl: string | null;

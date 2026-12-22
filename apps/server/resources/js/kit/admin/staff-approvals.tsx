@@ -6,6 +6,8 @@
 // step-up through `run`; the server checks every rule again. Used on the list page and on the
 // account's own page. Approving a phone change needs the full new number, asked of the staff
 // member on a number already known (the row shows only the masked number); the server compares it.
+// A request whose requester is locked or no longer an admin cannot be approved (the server sends
+// requesterInactive and no approveUrl): the row says why and offers Refuse only (WP-09 follow-up 2).
 import { Link } from '@inertiajs/react';
 import { Check, X } from 'lucide-react';
 import { useState } from 'react';
@@ -139,9 +141,16 @@ export function StaffApprovalList({
                             <p className="text-small text-text-secondary">
                                 {row.reason}
                             </p>
+                            {row.requesterInactive ? (
+                                <p className="text-small text-text-warning">
+                                    {t(
+                                        'admin_staff.approval.requester_inactive',
+                                    )}
+                                </p>
+                            ) : null}
                         </div>
                         <div className="flex flex-wrap items-center gap-2">
-                            {row.approveUrl ? (
+                            {row.approveUrl && !row.requesterInactive ? (
                                 <Button
                                     icon={Check}
                                     onClick={() =>

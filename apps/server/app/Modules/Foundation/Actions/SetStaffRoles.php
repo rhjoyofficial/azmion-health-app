@@ -47,11 +47,13 @@ use Illuminate\Support\Facades\DB;
  * (ActiveAdmins::othersThan: active, ADM, enrolled; the target never approves its own grant). Decided under the locks;
  * nothing changes, and once the locks are let go a pending staff_approvals request (staff_roles_admin_grant) is opened
  * for the whole requested set: the codes, and in the payload hash the roles version just checked. handle() returns that
- * request. Another admin approves it (DecideStaffApproval), which calls handle() again as the requester with that
- * admin's consent: the same checks and locks, then the requester must still be an active admin (StaffApprovals::
- * isActiveAdmin; a requester locked, or no longer ADM, since asking answers 403 and the request stays pending, as their
- * phone change or reset does; verifier round 3, R3-L1), then the roles version is checked against the request (a role
- * set changed since then answers approval_stale, 409, and changes nothing) and the request is spent before the grants.
+ * request. Only an active admin (StaffApprovals::isActiveAdmin) opens one: any other actor is refused there with 403
+ * in the words of a role grant, nothing written (follow-up 3). Another admin approves it (DecideStaffApproval), which
+ * calls handle() again as the requester with that admin's consent: the same checks and locks, then the requester must
+ * still be an active admin (StaffApprovals::isActiveAdmin; a requester locked, or no longer ADM, since asking answers
+ * 403 and the request stays pending, as their phone change or reset does; verifier round 3, R3-L1), then the roles
+ * version is checked against the request (a role set changed since then answers approval_stale, 409, and changes
+ * nothing) and the request is spent before the grants.
  * A company with one usable admin grants alone, as before, unless that admin lowered the count lately (item 8 of
  * decision B: they locked an admin, or took ADM away, within auth.admin_grant_cooldown_hours; 409 admin_grant_cooling,
  * nothing changes; AdminGrantCooling reads it from the append-only audit trail).
@@ -80,7 +82,11 @@ final class SetStaffRoles
      */
     public function handle(User $actor, User $target, array $codes, ?string $rolesVersion, string $reason, ?SecondAdminApproval $approval = null): ?StaffApproval
     {
-        $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason);
+        // On an approval the actor is the requester: one whose ADM was revoked since asking no longer holds the
+        // permission, and is answered in the words of a role grant, as a locked one is under the locks (follow-up 1,
+        // R3C-L1). The normal path keeps its permission sentence.
+        $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason,
+            refusal: $approval === null ? null : 'admin_access.forbidden.admin_grant_needs_active_admin');
         $this->guard->staffTarget($target);
         if ($target->account_kind !== 'staff') {
             // A partner account: its users and their roles come with the partner (WP-22), never a staff role here.
@@ -133,6 +139,13 @@ final class SetStaffRoles
             }
             if ($approval === null && array_intersect($added, $power) !== []) {
                 if ($this->admins->othersThan($actor->id, $target->id) > 0) {
+                    // The approval runs this save as the requester, who must be an active admin then (above): one who is
+                    // not now (a holder of foundation.roles.manage without ADM, possible only by SQL) opens no request
+                    // that can never be approved; refused in the same words, before any write (follow-up 3).
+                    if (! $this->approvals->isActiveAdmin($actor->id)) {
+                        throw new AuthorizationException(Words::get('admin_access.forbidden.admin_grant_needs_active_admin'));
+                    }
+
                     // Decision B: admin power waits for another admin. Nothing changes here; the request is opened after commit.
                     return $version;
                 }

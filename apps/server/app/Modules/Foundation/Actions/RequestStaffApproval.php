@@ -22,10 +22,11 @@ use Illuminate\Validation\ValidationException;
 /**
  * The first admin's half of a guarded change to an ADMIN account (WP-09 security review 19 Dec, departure FIX-1):
  * a phone change (plan-WP-09 decision 54) or a second step reset (plan-WP-07 decision 16). The same checks as the
- * change itself (permission, fresh step-up, reason, staff or partner account, never one's own, for a phone change a
- * valid number that holds no account of that kind), then a pending staff_approvals row and a notice to every other
- * admin. Nothing on the account changes; a second admin decides it (DecideStaffApproval). An account that holds no ADM
- * needs no approval: the controller calls the change directly.
+ * change itself (permission, fresh step-up, reason, staff or partner account, the actor an active admin as the
+ * approval will ask (403 in the words of the change), never one's own, for a phone change a valid number that holds
+ * no account of that kind), then a pending staff_approvals row and a notice to every other admin. Nothing on the
+ * account changes; a second admin decides it (DecideStaffApproval). An account that holds no ADM needs no approval:
+ * the controller calls the change directly.
  */
 final class RequestStaffApproval
 {
@@ -39,6 +40,12 @@ final class RequestStaffApproval
     {
         $reason = $this->guard->check($actor, PermissionKeys::ROLES_MANAGE, $reason);
         $this->guard->staffTarget($target);
+        // The approval runs the change as the requester, who must be an active admin then (ChangeStaffPhone): one who
+        // is not now (a holder of the permission without ADM, possible only by SQL) is refused before any write, in the
+        // same words, rather than leaving a request that can never be approved (follow-up 3).
+        if (! $this->approvals->isActiveAdmin($actor->id)) {
+            throw new AuthorizationException(Words::get('admin_access.forbidden.phone_change_needs_active_admin'));
+        }
         if ($actor->id === $target->id) {
             throw new AccessProblem('cannot_change_own_phone', 403, 'phone');
         }
