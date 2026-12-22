@@ -4,10 +4,13 @@
 // may search without a reason; operations must write one (10 to 300 characters), and until then
 // the page shows neither the person nor a row. A search that finds nobody comes back through the
 // shared `errors` in the one no-match sentence of AD-09. The rows are a server-paged table; the
-// text key filter lives in the address of the result, which holds no phone.
+// filters (the text, chosen from the keys that exist, and the days) live in the address of the
+// result, which holds no phone.
 import { usePage } from '@inertiajs/react';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
+import { consentPlace, consentTextName } from '@/kit/accounts/consent-words';
+import { PersonId } from '@/kit/accounts/person-id';
 import { Button } from '@/kit/actions/button';
 import type { RunAction } from '@/kit/auth/step-up-dialog';
 import { DataTable } from '@/kit/data/data-table';
@@ -157,6 +160,7 @@ function SearchForm({
             ) : (
                 <FormField
                     label={t('accounts.admin.requests.open.person')}
+                    hint={t('accounts.admin.holds.person_hint')}
                     error={errors.person_id}
                     required
                 >
@@ -204,6 +208,7 @@ function SearchForm({
 }
 
 export default function ConsentLog({
+    textKeys,
     needsReason,
     person,
     records,
@@ -231,12 +236,20 @@ export default function ConsentLog({
             priority: 1,
             cell: (row) => (
                 <span className="flex flex-col">
-                    <span className="text-mono">{row.documentKey}</span>
+                    {consentTextName(t, row.documentKey)}
                     {row.purpose ? (
                         <span className="text-small text-text-secondary">
                             {t(`accounts.admin.purpose.${row.purpose}`)}
                         </span>
                     ) : null}
+                    <span className="text-small text-text-secondary">
+                        {t('accounts.admin.log.version', {
+                            n: row.version,
+                            language: t(
+                                `accounts.admin.text.lang.${row.locale}`,
+                            ),
+                        })}
+                    </span>
                 </span>
             ),
         },
@@ -251,22 +264,13 @@ export default function ConsentLog({
             ),
         },
         {
-            key: 'version',
-            header: t('accounts.admin.log.column.version'),
-            cell: (row) =>
-                t('accounts.admin.log.version', {
-                    n: row.version,
-                    language: t(`accounts.admin.text.lang.${row.locale}`),
-                }),
-        },
-        {
             key: 'method',
             header: t('accounts.admin.log.column.method'),
             cell: (row) => (
                 <span className="flex flex-col">
                     {t(`accounts.admin.log.method.${row.method}`)}
                     <span className="text-small text-text-secondary">
-                        {row.context}
+                        {consentPlace(t, row.context)}
                     </span>
                 </span>
             ),
@@ -286,9 +290,23 @@ export default function ConsentLog({
 
     const filters: FilterDef[] = [
         {
-            kind: 'search',
+            kind: 'select',
             name: 'key',
             label: t('accounts.admin.log.filter.key'),
+            options: textKeys.map((key) => ({
+                value: key,
+                label: consentTextName(t, key),
+            })),
+        },
+        {
+            kind: 'date',
+            name: 'from',
+            label: t('accounts.admin.log.filter.from'),
+        },
+        {
+            kind: 'date',
+            name: 'to',
+            label: t('accounts.admin.log.filter.to'),
         },
     ];
 
@@ -323,6 +341,7 @@ export default function ConsentLog({
                     ))}
                     {person !== null && records !== null ? (
                         <AdminCard title={person.name}>
+                            <PersonId id={person.personId} name={person.name} />
                             <DataTable
                                 prop="records"
                                 data={records}
