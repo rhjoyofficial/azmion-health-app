@@ -48,6 +48,8 @@ const SPEC_COLUMN_DEPARTURES = [
         'checked_at' => 'WP-08 37',
         // The wait the request was opened with (L-6).
         'wait_hours' => 'WP-08 37',
+        // The way back after a wrong move (H-1).
+        'returns' => 'WP-08 37',
         // Second tries, other claims on the account, other accounts claimed for the number (M-4, L-1).
         'tries' => 'WP-08 37', 'other_claims' => 'WP-08 37', 'other_accounts' => 'WP-08 37',
     ],

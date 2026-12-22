@@ -181,6 +181,22 @@ final class MoveFixtures
         $user->refresh();
     }
 
+    /** $user was moved away from $old by this kind of move, and the link that $old got locked the account; the move. */
+    public static function wrongMove(User $user, string $method = 'support_check', string $ago = '1 hour'): PhoneChangeRequest
+    {
+        $old = (string) $user->phone_hash;
+        $move = self::moved($user, FlowsFixtures::phone(), $method, $ago);
+        self::freeze($user, $old);
+
+        return $move;
+    }
+
+    /** The holder of $old asks for the account back by the real guest path. */
+    public static function wayBack(User $user, string $old, array $form = []): TestResponse
+    {
+        return self::submit('api', self::ticket($old), self::form($user, $form + ['old_phone' => $old]))->assertStatus(202);
+    }
+
     /** What a check leaves on the row, for a row a test writes itself. @return array<string, mixed> */
     public static function facts(): array
     {

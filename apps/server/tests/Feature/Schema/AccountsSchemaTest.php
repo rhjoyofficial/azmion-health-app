@@ -1160,6 +1160,20 @@ describe('WP-08 phone move support (decision 37)', function (): void {
         expect(DB::scalar("SELECT indexdef FROM pg_indexes WHERE indexname = 'users_frozen_phone_hash_index'"))->toContain('WHERE (frozen_phone_hash IS NOT NULL)');
     });
 
+    it('takes a way back only as a support move to another number, and lets its check stand on any answer (RW8D2, H-1)', function (): void {
+        $move = PhoneChangeRequest::factory()->support()->create(['checked_by' => User::factory()->create()->id] + MoveFixtures::facts());
+        expect($move->refresh()->returns)->toBeFalse();
+        schemaRefuses(fn () => DB::update('UPDATE phone_change_requests SET returns = NULL WHERE id = ?', [$move->id]), '"returns"');
+        schemaRefuses(fn () => DB::update('UPDATE phone_change_requests SET returns = true, new_phone_hash = old_phone_hash WHERE id = ?', [$move->id]), 'phone_change_requests_returns_check');
+        $codes = PhoneChangeRequest::factory()->create();
+        schemaRefuses(fn () => DB::update('UPDATE phone_change_requests SET returns = true WHERE id = ?', [$codes->id]), 'phone_change_requests_returns_check');
+
+        $verify = "UPDATE phone_change_requests SET status = 'verified', old_number_answer = 'does_not_know'";
+        schemaRefuses(fn () => DB::update("{$verify} WHERE id = ?", [$move->id]), 'phone_change_requests_calls_check');
+        schemaAccepts(fn () => DB::update("{$verify}, returns = true WHERE id = ?", [$move->id]));
+        schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET status = 'verified', returns = true, old_number_answer = NULL WHERE id = ?", [$move->id]), 'phone_change_requests_calls_check');
+    });
+
     it('keeps the wait on the row of every support move, 0 to 72 hours (RW8D2, L-6)', function (): void {
         $move = PhoneChangeRequest::factory()->support()->create();
         foreach (['NULL', '-1', '73'] as $hours) {
