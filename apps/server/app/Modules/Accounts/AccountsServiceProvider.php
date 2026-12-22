@@ -54,5 +54,7 @@ final class AccountsServiceProvider extends ServiceProvider
 
         Route::middleware('web')->group(__DIR__.'/routes/web.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
+        // plan-WP-08 group D2: the admin pages of the module (web routes; there is no admin API).
+        Route::middleware('web')->group(__DIR__.'/routes/admin.php');
     }
 }
