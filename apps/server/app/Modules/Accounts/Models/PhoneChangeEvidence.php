@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * branches, with `request_id` NULL at first, so the answer never depends on a match. PurgePhoneMoveEvidenceJob deletes
  * it when its time is up, unless LegalHolds::blocks() says to keep it.
  *
+ * @property string $id
  * @property string|null $request_id
  * @property string $file_id
  * @property string $kind nid_photo|birth_certificate

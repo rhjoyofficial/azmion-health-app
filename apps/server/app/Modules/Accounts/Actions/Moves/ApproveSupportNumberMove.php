@@ -4,7 +4,126 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Actions\Moves;
 
+use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\MoveDecision;
+use App\Modules\Accounts\Support\PhoneMoveNotices;
+use App\Modules\Accounts\Support\PhoneSwitch;
+use App\Modules\Foundation\Actions\ConsumeTicket;
+use App\Modules\Foundation\Actions\RecordSecurityEvent;
+use App\Modules\Foundation\Support\AuthProblem;
+use App\Modules\Foundation\Support\DeviceSessionRevoker;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\UniqueConstraintViolationException;
+use Illuminate\Support\Facades\DB;
+
 /**
- * An Action (plan-WP-08 Files). Empty since step 1; one owner: group D (rights), who builds it test first.
+ * The second person approves a checked support number move, and the account moves (plan-WP-08 decision 37). This is the step
+ * that hands an account to a SIM, so every rule is asked again here, under the locks of the account and of the request, and
+ * none of them trusts what the page showed:
+ *
+ *  1. the approver: a fresh step-up, active, still holding the key, not the checker, and the new number not their own;
+ *  2. the checker: still active. One who was locked since sends the request BACK to pending (their check no longer counts):
+ *     that is committed, then answered 409 `phone_move_check_again`;
+ *  3. the request: still `verified` (an objection of the owner closed it), moved by a conditional UPDATE;
+ *  4. the account: still on the number the request was made for, and not closed or erased;
+ *  5. the new number: no patient account holds it (409 `phone_move_unavailable`, nothing written, for staff to refuse).
+ *
+ * Then, in the same transaction: the number is switched (PhoneSwitch, as in the move with both codes), every device session
+ * ends with its app tokens, every open ticket of the account is spent, `phone_changed` is recorded. The old number is held
+ * back from new sign-ups by WP-07's reuse block, which reads the completed request. A lock on the account stays.
  */
-final class ApproveSupportNumberMove {}
+final class ApproveSupportNumberMove
+{
+    public const string CHECKER_GONE = 'the checker is no longer active';
+
+    public function __construct(
+        private readonly MoveDecision $decision,
+        private readonly StepUpGate $stepUp,
+        private readonly PhoneSwitch $phones,
+        private readonly DeviceSessionRevoker $devices,
+        private readonly ConsumeTicket $tickets,
+        private readonly RecordSecurityEvent $events,
+        private readonly Clock $clock,
+        private readonly AuditLogger $audit,
+        private readonly PhoneMoveNotices $notices,
+    ) {}
+
+    /** @throws AccountsProblem|AuthProblem|AuthorizationException */
+    public function handle(User $approver, string $requestId, string $reason): void
+    {
+        if (! $this->stepUp->isFresh()) {
+            throw AuthProblem::stepUpRequired();
+        }
+
+        try {
+            $sentBack = DB::transaction(fn (): bool => $this->decide($approver, $requestId, $reason), 2);
+        } catch (UniqueConstraintViolationException $taken) {
+            // A sign-up took the new number between the check and the switch: everything rolled back.
+            if (! str_contains($taken->getMessage(), 'users_phone_hash_kind_unique')) {
+                throw $taken;
+            }
+            throw new AccountsProblem('phone_move_unavailable', 409);
+        }
+        if ($sentBack) {
+            throw new AccountsProblem('phone_move_check_again', 409);
+        }
+    }
+
+    /** True when the request went back to be checked again; false when the account moved. */
+    private function decide(User $approver, string $requestId, string $reason): bool
+    {
+        $request = $this->decision->take($approver, $requestId, ['verified']);
+        if ($request->checked_by === $approver->id) {
+            throw new AccountsProblem('phone_move_same_person', 403);
+        }
+        $this->decision->refuseOwnNumber($approver, $request);
+
+        if ($request->checked_by === null || ! User::query()->whereKey($request->checked_by)->where('status', 'active')->exists()) {
+            $request->forceFill(['status' => 'pending', 'checked_by' => null, 'check_note' => null])->save();
+            $this->audit->audit('phone_move.sent_back', $request, ['status' => 'verified'], ['status' => 'pending'], self::CHECKER_GONE);
+
+            return true;
+        }
+
+        $user = User::query()->findOrFail($request->user_id);
+        $new = $request->new_phone_enc;
+        $oldHash = $request->getAttribute('old_phone_hash');
+        if ($new === null || ! in_array($user->status, OpenSupportNumberMoveJob::STATUSES, true)
+            || ! is_string($user->phone_hash) || ! is_string($oldHash) || ! hash_equals($oldHash, $user->phone_hash)) {
+            throw new AccountsProblem('phone_move_account_changed', 409);
+        }
+        if (! $this->phones->isFree((string) $request->getAttribute('new_phone_hash'), $user->account_kind)) {
+            throw new AccountsProblem('phone_move_unavailable', 409);
+        }
+
+        $old = (string) $user->phone_enc;
+        $this->complete($request, $approver);
+        $this->phones->to($user, $new);
+        // Nothing won before the move acts after it: the tickets first, then the devices, as a staff lock does it.
+        $this->tickets->voidAll($user->id);
+        $this->devices->revokeAll($user->id, null, $approver->id);
+        $this->events->handle($user, 'phone_changed');
+        $this->audit->audit('phone_move.completed', $request, ['status' => 'verified'], ['status' => 'completed', 'approved_by' => $approver->id], $reason);
+        $this->notices->completedAfterCommit($request, $user, $old, $new);
+
+        return false;
+    }
+
+    /** One conditional UPDATE: a request that is no longer `verified` completes nothing, whatever was read before. */
+    private function complete(PhoneChangeRequest $request, User $approver): void
+    {
+        $now = $this->clock->now()->format('Y-m-d H:i:s.uP');
+        $done = PhoneChangeRequest::query()->whereKey($request->id)->where('status', 'verified')->update([
+            'status' => 'completed', 'approved_by' => $approver->id, 'approved_at' => $now, 'completed_at' => $now, 'new_phone_enc' => null,
+        ]);
+        if ($done !== 1) {
+            throw new AccountsProblem('phone_move_changed', 409);
+        }
+    }
+}

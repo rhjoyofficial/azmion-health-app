@@ -76,6 +76,7 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.patient_lookup_high' => ['অনেক বেশি রোগী খোঁজা হয়েছে', '{{staff}} আজ {{count}} বার রোগীর অ্যাকাউন্ট খুঁজেছেন, যা দৈনিক সতর্কতার সংখ্যার বেশি। রেকর্ড ইতিহাসে দেখুন।', 'Many patient look-ups', '{{staff}} made {{count}} patient look-ups today, more than the daily alert count. Check the record history.'],
         // Decision 37, the support number move: the warning to the owner, and to the staff who may decide that one waits.
         'accounts.phone_move_requested' => ['আপনার ফোন নম্বর বদলের অনুরোধ এসেছে', 'কেউ আপনার অ্যাকাউন্ট অন্য একটি ফোন নম্বরে নিতে চেয়েছেন। আপনি না হলে এখনই "এটা আমি নই" চাপুন।', 'Someone asked to change your phone number', 'Someone asked to move your account to another phone number. If this was not you, press "This was not me" now.'],
+        'accounts.phone_move_decided' => ['আপনার ফোন নম্বর বদলানো হয়েছে', 'সাপোর্ট যাচাই করে আপনার অ্যাকাউন্ট এই নতুন নম্বরে এনেছে। সব ডিভাইস থেকে সাইন আউট করা হয়েছে। আপনি না চাইলে এখনই সাপোর্টে জানান।', 'Your phone number was changed', 'Support checked your request and moved your account to this new number. Every device was signed out. If you did not ask for this, tell support now.'],
         'accounts.phone_move_objected' => ['মালিক নম্বর বদল থামিয়েছেন', 'অ্যাকাউন্টের মালিক জানিয়েছেন, নম্বর বদলের অনুরোধটি তাঁর নয়। অনুরোধটি বন্ধ হয়েছে। নতুন অনুরোধ এলে বাড়তি সতর্ক থাকুন।', 'The owner stopped a number move', 'The owner of the account said the number move was not theirs. The request is closed. Take extra care if a new one comes.'],
         'accounts.phone_move_received' => ['নম্বর বদলের একটি অনুরোধ অপেক্ষায় আছে', 'পুরোনো নম্বর হারানো একজন রোগী অ্যাকাউন্ট নতুন নম্বরে নিতে চেয়েছেন। নম্বর বদলের পাতায় অনুরোধটি যাচাই করুন।', 'A number move waits', 'A patient who lost the old number asked to move the account to a new one. Check the request on the number moves page.'],
     ];
@@ -95,6 +96,19 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.phone_move_requested' => [
             '{{brand}}: কেউ আপনার অ্যাকাউন্ট অন্য একটি নম্বরে নিতে চেয়েছেন। আপনি না হলে {{hours}} ঘণ্টার মধ্যে এখানে জানান: {{link}}',
             '{{brand}}: someone asked to move your account to another number. If this was not you, tell us within {{hours}} hours here: {{link}}',
+        ],
+        // After the decision: the new number hears yes or no (never which detail did not match), the old one that it is replaced.
+        'accounts.phone_move_decided' => [
+            '{{brand}}: আপনার অ্যাকাউন্ট এখন এই নম্বরে। এই নম্বর ও আপনার পিন দিয়ে সাইন ইন করুন।',
+            '{{brand}}: your account now uses this number. Sign in with this number and your PIN.',
+        ],
+        'accounts.phone_move_refused' => [
+            '{{brand}}: অ্যাকাউন্টটি আপনার কি না আমরা নিশ্চিত হতে পারিনি, তাই এই নম্বরে আনা হয়নি। সাহায্য লাগলে সাপোর্টে যোগাযোগ করুন।',
+            '{{brand}}: we could not confirm that the account is yours, so it was not moved to this number. Contact support if you need help.',
+        ],
+        'accounts.phone_move_old_number' => [
+            '{{brand}}: আপনার অ্যাকাউন্ট আর এই নম্বর ব্যবহার করছে না। আপনি না চাইলে এখনই সাপোর্টে জানান।',
+            '{{brand}}: your account no longer uses this number. If you did not ask for this, tell support now.',
         ],
     ];
 
