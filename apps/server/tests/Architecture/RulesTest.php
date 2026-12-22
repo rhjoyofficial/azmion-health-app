@@ -378,3 +378,34 @@ test('only UiPreferences::localeCookie() makes the locale cookie (plan-WP-10 dec
     expect(SourceScan::cookiesMade($others, ['locale'], ['LOCALE_COOKIE']))->toBe([])
         ->and(SourceScan::cookiesMade([$home], ['locale'], ['LOCALE_COOKIE']))->toHaveCount(1);
 });
+
+/*
+ * plan-WP-10 decision 9: the public website never sends a visitor where the request says. The addresses built from the
+ * Host header are OutboundLinksTest's; this is the rest: back(), previous() and the Referer header.
+ *
+ * @param  list<string>  $files
+ * @return list<string>
+ */
+function archRefererUse(array $files): array
+{
+    return [
+        ...SourceScan::globalCalls($files, ['back']),
+        ...SourceScan::staticCalls($files, ['Redirect'], ['back']),
+        ...SourceScan::methodCalls($files, ['back', 'previous', 'previouspath']),
+        ...SourceScan::literals($files, ['Referer', 'referer', 'HTTP_REFERER']),
+    ];
+}
+
+test('the no-Referer rule finds every planted way, and only those (plan-WP-10 decision 9)', function (): void {
+    $found = archRefererUse([dirname(__DIR__).'/Fixtures/Architecture/RefererRedirects.php']);
+    $names = array_map(fn (string $hit): string => (string) preg_replace('/^.*:\d+ /', '', $hit), $found);
+
+    expect($names)->toEqualCanonicalizing(['back()', 'Redirect::back()', '->back()', '->previous()', "'Referer'", "'HTTP_REFERER'"]);
+});
+
+test('no code of the Web module redirects back or reads the Referer (plan-WP-10 decision 9)', function (): void {
+    $files = SourceScan::serverFiles(['app/Modules/Web']);
+
+    expect(count($files))->toBeGreaterThan(10)
+        ->and(archRefererUse($files))->toBe([]);
+});

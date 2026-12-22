@@ -38,11 +38,13 @@ function uiPropsOf(TestResponse $response): array
 }
 
 beforeEach(function (): void {
-    Route::middleware('web')->get('/_ui-test/admin', fn () => Inertia::render('website/holding'))->defaults('surface', 'admin');
+    // `/` is the website's redirect and carries no web group (plan-WP-10 decision 5): a page of the web group stands in.
+    Route::middleware('web')->get('/_ui-test/page', fn () => Inertia::render('website/error'));
+    Route::middleware('web')->get('/_ui-test/admin', fn () => Inertia::render('website/error'))->defaults('surface', 'admin');
 });
 
 it('shares exactly the allow-listed keys and nothing else', function (): void {
-    $props = uiPropsOf($this->get('/')->assertOk());
+    $props = uiPropsOf($this->get('/_ui-test/page')->assertOk());
 
     // `name` and `sidebarOpen` left with the starter shell (plan-WP-09 decision 47).
     // `stepUp` and `problem` (lead change L-1, plan-WP-09 step 4) are null off the signed-in admin surface.
@@ -57,7 +59,7 @@ it('shares only five user keys: no phone, PIN, email or secret (plan-WP-07 decis
     $user = User::factory()->withPhone('+8801712345678')->create();
     UserRole::factory()->code('PAT')->create(['user_id' => $user->id]);
 
-    $response = $this->actingAs($user)->get('/')->assertOk();
+    $response = $this->actingAs($user)->get('/_ui-test/page')->assertOk();
     $props = uiPropsOf($response);
 
     expect(array_keys($props['auth']))->toEqualCanonicalizing(['user', 'permissions'])
@@ -76,8 +78,8 @@ it('shares only active role codes, and the active role only while the user still
     UserRole::factory()->code('FIN')->create(['user_id' => $staff->id]);
     UserRole::factory()->code('CE')->create(['user_id' => $staff->id, 'revoked_at' => now()]);
 
-    $chosen = uiPropsOf($this->actingAs($staff)->withSession([SharedUiProps::ACTIVE_ROLE_SESSION_KEY => 'FIN'])->get('/'))['auth']['user'];
-    $stale = uiPropsOf($this->actingAs($staff)->withSession([SharedUiProps::ACTIVE_ROLE_SESSION_KEY => 'CE'])->get('/'))['auth']['user'];
+    $chosen = uiPropsOf($this->actingAs($staff)->withSession([SharedUiProps::ACTIVE_ROLE_SESSION_KEY => 'FIN'])->get('/_ui-test/page'))['auth']['user'];
+    $stale = uiPropsOf($this->actingAs($staff)->withSession([SharedUiProps::ACTIVE_ROLE_SESSION_KEY => 'CE'])->get('/_ui-test/page'))['auth']['user'];
 
     expect($chosen['roles'])->toBe(['FIN', 'OPS'])
         ->and($chosen['active_role'])->toBe('FIN')
@@ -96,15 +98,15 @@ it('shares the permissions the bound lookup answers (fail closed by default)', f
         }
     });
 
-    expect(uiPropsOf($this->actingAs($user)->get('/'))['auth']['permissions'])->toBe(['accounts.devices.manage_own']);
+    expect(uiPropsOf($this->actingAs($user)->get('/_ui-test/page'))['auth']['permissions'])->toBe(['accounts.devices.manage_own']);
 });
 
 it('shares a null user for a guest', function (): void {
-    expect(uiPropsOf($this->get('/'))['auth'])->toBe(['user' => null, 'permissions' => []]);
+    expect(uiPropsOf($this->get('/_ui-test/page'))['auth'])->toBe(['user' => null, 'permissions' => []]);
 });
 
 it('uses the brand defaults while no setting definition exists (before WP-05)', function (): void {
-    $brand = uiPropsOf($this->get('/'))['brand'];
+    $brand = uiPropsOf($this->get('/_ui-test/page'))['brand'];
 
     expect($brand['name_en'])->toBe('Dorodi')
         ->and($brand['name_bn'])->toBe('দরদী')
@@ -115,27 +117,21 @@ it('uses the brand defaults while no setting definition exists (before WP-05)', 
 });
 
 it('names the brand in the language of the page', function (): void {
-    expect(uiPropsOf($this->get('/'))['brand']['name'])->toBe('দরদী')
-        ->and(uiPropsOf($this->withUnencryptedCookie('locale', 'en')->get('/'))['brand']['name'])->toBe('Dorodi');
-});
-
-it('shows the holding page at / until WP-10 builds the website home (plan-WP-09 decision 47)', function (): void {
-    $this->get('/')->assertOk()->assertInertia(fn ($page) => $page->component('website/holding'));
-
-    expect(route('home', absolute: false))->toBe('/');
+    expect(uiPropsOf($this->get('/_ui-test/page'))['brand']['name'])->toBe('দরদী')
+        ->and(uiPropsOf($this->withUnencryptedCookie('locale', 'en')->get('/_ui-test/page'))['brand']['name'])->toBe('Dorodi');
 });
 
 it('shows the English name on Bangla pages when the admin cleared the Bangla name', function (): void {
     uiPropsDefine('brand.name_bn', 'text', '');
 
-    expect(uiPropsOf($this->get('/'))['brand']['name'])->toBe('Dorodi');
+    expect(uiPropsOf($this->get('/_ui-test/page'))['brand']['name'])->toBe('Dorodi');
 });
 
 it('falls back per key on a wrong type or a file id it cannot turn into a link (R13)', function (): void {
     uiPropsDefine('brand.name_en', 'text', 42);
     uiPropsDefine('brand.logo_file', 'file', '0193b6f2-7c1a-7000-8000-000000000001');
 
-    $brand = uiPropsOf($this->withUnencryptedCookie('locale', 'en')->get('/'))['brand'];
+    $brand = uiPropsOf($this->withUnencryptedCookie('locale', 'en')->get('/_ui-test/page'))['brand'];
 
     expect($brand['name_en'])->toBe('Dorodi')
         ->and($brand['logo_url'])->toBe('/brand/dorodi-mark-full-colour.svg');
@@ -144,13 +140,13 @@ it('falls back per key on a wrong type or a file id it cannot turn into a link (
 it('treats a null logo as the bundled mark', function (): void {
     uiPropsDefine('brand.logo_file', 'file', null);
 
-    expect(uiPropsOf($this->get('/'))['brand']['logo_url'])->toBe('/brand/dorodi-mark-full-colour.svg');
+    expect(uiPropsOf($this->get('/_ui-test/page'))['brand']['logo_url'])->toBe('/brand/dorodi-mark-full-colour.svg');
 });
 
 it('carries an admin primary colour and its derived scale into brand.css_vars', function (): void {
     uiPropsDefine('brand.colour_tokens', 'json', ['primary' => '#6B3FA0']);
 
-    $vars = uiPropsOf($this->get('/'))['brand']['css_vars'];
+    $vars = uiPropsOf($this->get('/_ui-test/page'))['brand']['css_vars'];
 
     expect($vars['--dorodi-primary-600'])->toBe('#6B3FA0')
         ->and($vars['--dorodi-primary-50'])->not->toBe('#E7F5F3')
@@ -160,7 +156,7 @@ it('carries an admin primary colour and its derived scale into brand.css_vars', 
 it('falls back to the design value for an invalid colour and drops an unknown token name', function (): void {
     uiPropsDefine('brand.colour_tokens', 'json', ['primary' => 'purple', 'glow' => '#123456']);
 
-    $vars = uiPropsOf($this->get('/'))['brand']['css_vars'];
+    $vars = uiPropsOf($this->get('/_ui-test/page'))['brand']['css_vars'];
 
     expect($vars['--dorodi-primary-600'])->toBe('#0E7C74')
         ->and(json_encode($vars))->not->toContain('123456');
@@ -169,7 +165,7 @@ it('falls back to the design value for an invalid colour and drops an unknown to
 it('falls back as a pair when an admin pair fails contrast', function (): void {
     uiPropsDefine('brand.colour_tokens', 'json', ['text' => '#BBBBBB', 'surface' => '#FFFFFF', 'danger' => '#B00020']);
 
-    $vars = uiPropsOf($this->get('/'))['brand']['css_vars'];
+    $vars = uiPropsOf($this->get('/_ui-test/page'))['brand']['css_vars'];
 
     expect($vars['--text-primary'])->toBe('#0F1B2A')
         ->and($vars['--surface-card'])->toBe('#FFFFFF')
@@ -189,7 +185,7 @@ it('reads digits, low data and large text from the settings (R1)', function (): 
     uiPropsDefine('ui.large_text_default', 'bool', true);
     uiPropsDefine('lang.number_grouping', 'enum', 'international');
 
-    $prefs = uiPropsOf($this->get('/'))['prefs'];
+    $prefs = uiPropsOf($this->get('/_ui-test/page'))['prefs'];
 
     expect($prefs['digits'])->toBe('bangla')
         ->and($prefs['low_data'])->toBeTrue()
@@ -198,7 +194,7 @@ it('reads digits, low data and large text from the settings (R1)', function (): 
 });
 
 it('defaults to latin digits, lakh grouping, light theme, no large text and no low data', function (): void {
-    $prefs = uiPropsOf($this->get('/'))['prefs'];
+    $prefs = uiPropsOf($this->get('/_ui-test/page'))['prefs'];
 
     expect($prefs)->toMatchArray([
         'locale' => 'bn', 'locales' => ['bn', 'en'], 'digits' => 'latin', 'number_grouping' => 'lakh',
@@ -209,36 +205,36 @@ it('defaults to latin digits, lakh grouping, light theme, no large text and no l
 it('lets the large text, low data and theme cookies win over the defaults, allow-listed (R23)', function (): void {
     $prefs = uiPropsOf($this->withUnencryptedCookies([
         'dorodi_large_text' => '1', 'dorodi_low_data' => '1', 'appearance' => 'dark',
-    ])->get('/'))['prefs'];
+    ])->get('/_ui-test/page'))['prefs'];
 
     expect($prefs['large_text'])->toBeTrue()->and($prefs['low_data'])->toBeTrue()->and($prefs['theme'])->toBe('dark');
 
     $odd = uiPropsOf($this->withUnencryptedCookies([
         'dorodi_large_text' => 'yes', 'appearance' => "dark';alert(1)//",
-    ])->get('/'))['prefs'];
+    ])->get('/_ui-test/page'))['prefs'];
 
     expect($odd['large_text'])->toBeFalse()->and($odd['theme'])->toBe('light');
 });
 
 it('shares the sidebar state from the dorodi_sidebar cookie, allow-listed', function (): void {
-    expect(uiPropsOf($this->get('/'))['sidebar'])->toBe('expanded')
-        ->and(uiPropsOf($this->withUnencryptedCookie('dorodi_sidebar', 'rail')->get('/'))['sidebar'])->toBe('rail')
-        ->and(uiPropsOf($this->withUnencryptedCookie('dorodi_sidebar', '<b>')->get('/'))['sidebar'])->toBe('expanded');
+    expect(uiPropsOf($this->get('/_ui-test/page'))['sidebar'])->toBe('expanded')
+        ->and(uiPropsOf($this->withUnencryptedCookie('dorodi_sidebar', 'rail')->get('/_ui-test/page'))['sidebar'])->toBe('rail')
+        ->and(uiPropsOf($this->withUnencryptedCookie('dorodi_sidebar', '<b>')->get('/_ui-test/page'))['sidebar'])->toBe('expanded');
 });
 
 it('shares sample mode: on by default, off when the setting says so', function (): void {
-    expect(uiPropsOf($this->get('/'))['sampleMode'])->toBeTrue();
+    expect(uiPropsOf($this->get('/_ui-test/page'))['sampleMode'])->toBeTrue();
 
     uiPropsDefine('system.sample_mode', 'bool', false);
 
-    expect(uiPropsOf($this->get('/'))['sampleMode'])->toBeFalse();
+    expect(uiPropsOf($this->get('/_ui-test/page'))['sampleMode'])->toBeFalse();
 });
 
 it('keeps flash on the page object, not in the shared props (Inertia 3, R2)', function (): void {
     Route::middleware('web')->get('/_ui-test/flash', function () {
         Inertia::flash('toast', ['type' => 'success', 'message' => 'Saved']);
 
-        return Inertia::render('website/holding');
+        return Inertia::render('website/error');
     });
 
     $page = $this->get('/_ui-test/flash')->viewData('page');
@@ -274,7 +270,7 @@ it('shares no step-up prompt and no problem to a guest or off the admin surface 
     $guest = uiPropsOf($this->withSession($flash)->get('/_ui-test/admin')->assertOk());
 
     $doctor = User::factory()->kind('doctor')->create();
-    $console = uiPropsOf($this->actingAs($doctor)->withSession([...$flash, ...FlowsFixtures::webSession($doctor, Surface::Console)])->get('/')->assertOk());
+    $console = uiPropsOf($this->actingAs($doctor)->withSession([...$flash, ...FlowsFixtures::webSession($doctor, Surface::Console)])->get('/_ui-test/page')->assertOk());
 
     expect($guest['stepUp'])->toBeNull()->and($guest['problem'])->toBeNull()
         ->and($console['stepUp'])->toBeNull()->and($console['problem'])->toBeNull();

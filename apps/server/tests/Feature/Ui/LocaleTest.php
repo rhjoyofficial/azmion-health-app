@@ -26,25 +26,27 @@ function uiLocaleOf(TestResponse $response): string
 }
 
 beforeEach(function (): void {
-    Route::middleware('web')->get('/_ui-test/admin', fn () => Inertia::render('website/holding'))->defaults('surface', 'admin');
-    Route::middleware('web')->get('/_ui-test/console', fn () => Inertia::render('website/holding'))->defaults('surface', 'console');
-    Route::middleware('web')->get('/_ui-test/lite', fn () => Inertia::render('website/holding'))->defaults('surface', 'lite');
+    // A patient page of the web group; `/` is the website's redirect now (plan-WP-10 decision 5).
+    Route::middleware('web')->get('/_ui-test/page', fn () => Inertia::render('website/error'));
+    Route::middleware('web')->get('/_ui-test/admin', fn () => Inertia::render('website/error'))->defaults('surface', 'admin');
+    Route::middleware('web')->get('/_ui-test/console', fn () => Inertia::render('website/error'))->defaults('surface', 'console');
+    Route::middleware('web')->get('/_ui-test/lite', fn () => Inertia::render('website/error'))->defaults('surface', 'lite');
 });
 
 it('defaults patient pages to Bangla and staff pages to English', function (): void {
-    expect(uiLocaleOf($this->get('/')))->toBe('bn')
+    expect(uiLocaleOf($this->get('/_ui-test/page')))->toBe('bn')
         ->and(uiLocaleOf($this->get('/_ui-test/admin')))->toBe('en')
         ->and(uiLocaleOf($this->get('/_ui-test/console')))->toBe('en')
         ->and(uiLocaleOf($this->get('/_ui-test/lite')))->toBe('en');
 });
 
 it('lets the locale cookie win over the surface default', function (): void {
-    expect(uiLocaleOf($this->withUnencryptedCookie('locale', 'en')->get('/')))->toBe('en')
+    expect(uiLocaleOf($this->withUnencryptedCookie('locale', 'en')->get('/_ui-test/page')))->toBe('en')
         ->and(uiLocaleOf($this->withUnencryptedCookie('locale', 'bn')->get('/_ui-test/admin')))->toBe('bn');
 });
 
 it('ignores an unsupported cookie value', function (): void {
-    expect(uiLocaleOf($this->withUnencryptedCookie('locale', 'fr')->get('/')))->toBe('bn')
+    expect(uiLocaleOf($this->withUnencryptedCookie('locale', 'fr')->get('/_ui-test/page')))->toBe('bn')
         ->and(uiLocaleOf($this->withUnencryptedCookie('locale', '"><script>')->get('/_ui-test/admin')))->toBe('en');
 });
 
@@ -58,7 +60,7 @@ it('follows the surface default settings', function (): void {
     uiLocaleDefine('lang.patient_default', 'enum', 'en');
     uiLocaleDefine('lang.staff_default', 'enum', 'bn');
 
-    expect(uiLocaleOf($this->get('/')))->toBe('en')
+    expect(uiLocaleOf($this->get('/_ui-test/page')))->toBe('en')
         ->and(uiLocaleOf($this->get('/_ui-test/admin')))->toBe('bn');
 });
 
@@ -72,8 +74,8 @@ it('sets the application locale, so __() answers in the page language', function
 it('respects lang.enabled: a language that is off is never used (R14)', function (): void {
     uiLocaleDefine('lang.enabled', 'text_list', ['en']);
 
-    expect(uiLocaleOf($this->get('/')))->toBe('en')
-        ->and(uiLocaleOf($this->withUnencryptedCookie('locale', 'bn')->get('/')))->toBe('en');
+    expect(uiLocaleOf($this->get('/_ui-test/page')))->toBe('en')
+        ->and(uiLocaleOf($this->withUnencryptedCookie('locale', 'bn')->get('/_ui-test/page')))->toBe('en');
 
     $this->from('/')->post('/locale', ['locale' => 'bn'])->assertSessionHasErrors('locale')->assertCookieMissing('locale');
 });
