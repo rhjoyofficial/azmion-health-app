@@ -58,6 +58,12 @@ final class ConsentsController
                 'aiListening' => "{$base}/ai-listening",
                 'withdrawOptional' => $optional ? "{$base}/consents/signup_optional/withdraw" : null,
                 'withdrawRequired' => $required ? "{$base}/consents/signup_required/withdraw" : null,
+                // The way back after the required tick was withdrawn, or never given (review W8E1, M10).
+                'agree' => match (true) {
+                    $required => null,
+                    BindPerson::basis($request) === PersonBasis::Own => '/app/consent/renew',
+                    default => "{$base}/consents/renew",
+                },
                 'dataRights' => '/app/account/data-rights',
             ],
         ]);
@@ -72,7 +78,7 @@ final class ConsentsController
         $document = ConsentDocument::query()->whereKey(strtolower((string) $request->route('doc')))
             ->where('audience', 'patient')->whereIn('status', ['published', 'retired'])->first() ?? throw new NotFoundHttpException;
 
-        return response()->json(['title' => (string) $document->title, 'body' => (string) $document->body]);
+        return response()->json(['title' => (string) $document->title, 'body' => ConsentPages::paragraphs((string) $document->body)]);
     }
 
     /**

@@ -38,14 +38,15 @@ final class ConsentController
         private readonly SignInFlow $flow,
     ) {}
 
-    public function showGate(Request $request): Response|RedirectResponse
+    public function showGate(Request $request, AiListeningStatus $listening): Response|RedirectResponse
     {
         $user = $this->gateUser($request);
         if ($user === null) {
             return AuthPages::restart($request, Surface::PatientWeb);
         }
 
-        return $this->page($request, $user, '/app/sign-in/gates/consent');
+        // Still a guest: every page of the signed-in links leads back to sign-in, and a dependant is nobody's business yet.
+        return $this->page($request, $user, '/app/sign-in/gates/consent', $listening);
     }
 
     public function submitGate(ConsentTicksRequest $request): RedirectResponse
@@ -75,12 +76,9 @@ final class ConsentController
         $personId = $this->consent->personId($user);
 
         // plan-WP-08 decisions 24 and 50: what stays open while the consent waits, and each dependant who is due as well.
-        // At the sign-in gate nobody is signed in yet, so that page has none of these.
-        return $this->page($request, $user, '/app/consent/renew', [
-            'aiListeningOff' => $personId !== null && $listening->withdrawnAlone($personId),
-            ...($personId === null ? [] : ['links' => ['consentHistory' => "/app/people/{$personId}/consents", 'devices' => '/app/settings/devices', 'signOut' => '/sign-out']]),
-            'dependantsDue' => $dependants->all($user),
-        ]);
+        return $this->page($request, $user, '/app/consent/renew', $listening,
+            links: $personId === null ? null : ['consentHistory' => "/app/people/{$personId}/consents", 'devices' => '/app/settings/devices', 'signOut' => '/sign-out'],
+            dependantsDue: $dependants->all($user));
     }
 
     public function submitRenew(ConsentTicksRequest $request, SignOut $signOut, DueDependants $dependants): RedirectResponse
@@ -103,15 +101,22 @@ final class ConsentController
         return redirect($dependants->nextUrl($user) ?? '/app', 303);
     }
 
-    /** @param  array<string, mixed>  $more  the props of the signed-in page alone */
-    private function page(Request $request, User $user, string $submit, array $more = []): Response
+    /**
+     * @param  array{consentHistory: string, devices: string, signOut: string}|null  $links  null for a guest at the gate
+     * @param  list<array{personId: string, name: string, consentUrl: string}>  $dependantsDue
+     */
+    private function page(Request $request, User $user, string $submit, AiListeningStatus $listening, ?array $links = null, array $dependantsDue = []): Response
     {
+        $personId = $this->consent->personId($user);
+
         return AuthPages::render('patient/auth/renew-consent', [
             'documents' => ConsentPages::documents($this->consent->due($user, app()->getLocale()), true),
             'dataRightsUrl' => '/app/account/data-rights',
             'problem' => AuthPages::problem($request),
             'actions' => ['submit' => $submit],
-            ...$more,
+            'aiListeningOff' => $personId !== null && $listening->withdrawnAlone($personId),
+            'links' => $links,
+            'dependantsDue' => $dependantsDue,
         ]);
     }
 

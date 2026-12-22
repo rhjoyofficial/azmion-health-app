@@ -27,12 +27,22 @@ final class ConsentPages
                 'version' => $doc->version,
                 'required' => $doc->is_required,
                 'title' => (string) $doc->title,
-                'body' => array_values(array_filter(array_map('trim', preg_split('/\R{2,}/', $body) ?: []), fn (string $p): bool => $p !== '')),
+                'body' => self::paragraphs($body),
                 'isDraft' => str_contains($body, self::DRAFT_MARK),
             ];
 
             return $withChanges ? $row + ['changes' => []] : $row;
         })->all());
+    }
+
+    /**
+     * The words of a text as the pages take them: one entry a paragraph, cut at empty lines. The one place that splits.
+     *
+     * @return list<string>
+     */
+    public static function paragraphs(string $body): array
+    {
+        return array_values(array_filter(array_map('trim', preg_split('/\R{2,}/', $body) ?: []), fn (string $p): bool => $p !== ''));
     }
 
     /**
