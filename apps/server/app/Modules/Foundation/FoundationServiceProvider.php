@@ -19,6 +19,7 @@ use App\Modules\Foundation\Http\Middleware\EnsureSurface;
 use App\Modules\Foundation\Http\Middleware\EnsureTokenFresh;
 use App\Modules\Foundation\Http\Middleware\GuestSurface;
 use App\Modules\Foundation\Http\Middleware\IdleTimeout;
+use App\Modules\Foundation\Http\Middleware\Landing;
 use App\Modules\Foundation\Http\Middleware\NoStore;
 use App\Modules\Foundation\Models\Permission;
 use App\Modules\Foundation\Models\Role;
@@ -156,6 +157,7 @@ final class FoundationServiceProvider extends ServiceProvider
         $router->aliasMiddleware('idle', IdleTimeout::class);
         $router->aliasMiddleware('token-fresh', EnsureTokenFresh::class);
         $router->aliasMiddleware('auth-page', NoStore::class);
+        $router->aliasMiddleware('landing', Landing::class);
 
         Event::listen(function (TokenAuthenticated $event): void {
             // A never-used token is measured from its creation (finding 5); neither readable leaves null (refused).
