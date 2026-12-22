@@ -179,3 +179,16 @@ it('is closed to a caregiver, also one who may read the rows', function (string 
     PeopleFixtures::form('delete', "/app/people/{$person->id}/{$path}/{$id}")->assertNotFound();
     expect(DB::table($table)->count())->toBe(1);
 })->with(['allergies', 'conditions']);
+
+it('keeps a condition a doctor wrote read-only, known by who recorded it (the table has no source column)', function (string $method): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $id = alcRow('conditions', $person, FactorsFixtures::user(['DOC']));
+    PeopleFixtures::web($user);
+
+    [, $props] = PeopleFixtures::page('/app/account');
+    expect($props['person']['conditions'][0])->toMatchArray(['source' => 'doctor', 'updateUrl' => null, 'removeUrl' => null]);
+
+    $answer = PeopleFixtures::form($method, "/app/people/{$person->id}/conditions/{$id}", alcKind('conditions')[1]);
+    expect(PeopleFixtures::errors($answer))->toBe(['form' => __('accounts_errors.record_read_only')])
+        ->and(PersonCondition::query()->whereKey($id)->value('status'))->toBe('active');
+})->with(['put', 'delete']);

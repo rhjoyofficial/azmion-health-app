@@ -378,3 +378,14 @@ it('loads the profile page in a fixed number of queries, whatever the lists hold
     // The recorders' kinds of the conditions are one query more, never one a row.
     expect($count())->toBeLessThanOrEqual($empty + 1);
 });
+
+it('saves an upazila outside coverage (BR-14): one switched off first, for every seeded one is in coverage', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    PeopleFixtures::web($user);
+    $outside = AccountsFlowsFixtures::upazila();
+    DB::table('areas')->where('id', $outside)->update(['in_coverage' => false]);
+
+    PeopleFixtures::form('put', "/app/people/{$person->id}/profile", prfForm($person, ['upazila_id' => $outside]))->assertSessionHasNoErrors();
+
+    expect($person->fresh()->upazila_id)->toBe($outside);
+});
