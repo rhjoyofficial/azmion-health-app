@@ -8,7 +8,8 @@ use Tests\Support\PeopleFixtures;
 
 /*
  * Security review RW8A-SEC, M4: a refused form keeps nothing secret in the session store. Laravel flashes what was typed
- * as "old input" until the next request; a NID, an address, a phone number or a code must never be a second copy there.
+ * as "old input" until the next request; a NID, an address, a phone number or a code must never be a second copy there,
+ * nor a word about someone's health (review RW8AF, F4).
  */
 
 beforeEach(function (): void {
@@ -39,11 +40,15 @@ it('keeps no NID, address, phone or code in the session after a refused form', f
     'an adult invitation' => ['post', '/app/family/{group}/invitations', ['phone' => '01711000321', 'confirmed' => false, 'relationship' => 'spouse'], ['01711000321']],
     'a caregiver invitation' => ['post', '/app/people/{person}/caregivers', ['phone' => '01711000321', 'confirmed' => true, 'scopes' => ['nothing'], 'end_preset_days' => null], ['01711000321']],
     'an answer to an invitation' => ['post', '/app/invitations/{id}/accept', ['code' => '482913', 'ticks' => 'none', 'versions' => 'none'], ['482913']],
+    'a wrong allergy (F4)' => ['post', '/app/people/{person}/allergies', ['substance' => 'Penicillin', 'generic_name' => 'Amoxicillin', 'reaction' => 'Swollen face', 'severity' => 'deadly'], ['Penicillin', 'Amoxicillin', 'Swollen face', 'deadly']],
+    'a wrong condition (F4)' => ['post', '/app/people/{person}/conditions', ['condition' => 'Hepatitis B', 'onset_date' => '31/12/2098', 'status' => 'dormant'], ['Hepatitis B', '2098', 'dormant']],
+    'a profile with a blood group (F4)' => ['put', '/app/people/{person}/profile', ['name' => '', 'blood_group' => 'AB-'], ['AB-']],
     'a PIN change' => ['put', '/app/settings/pin', ['current_pin' => '482913', 'pin' => '739164', 'pin_confirmation' => ''], ['482913', '739164']],
 ]);
 
-it('keeps no PIN, code or ticket of any web form as old input, and still keeps an ordinary field', function (): void {
-    $secret = ['nid', 'address', 'phone', 'code', 'pin', 'pin_confirmation', 'current_pin', 'old_code', 'new_code', 'totp_code', 'recovery_code', 'ticket'];
+it('keeps no PIN, code, ticket or health word of any web form as old input, and still keeps an ordinary field', function (): void {
+    $secret = ['nid', 'address', 'phone', 'code', 'pin', 'pin_confirmation', 'current_pin', 'old_code', 'new_code', 'totp_code', 'recovery_code', 'ticket',
+        'substance', 'generic_name', 'reaction', 'severity', 'condition', 'onset_date', 'status', 'blood_group'];
     Route::post('srs-probe', fn () => request()->validate(['missing' => 'required']))->middleware('web');
 
     $this->post('srs-probe', ['name' => 'Rahima', ...array_fill_keys($secret, '482913')])->assertSessionHasErrors('missing');
