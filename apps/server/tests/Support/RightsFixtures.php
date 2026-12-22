@@ -9,8 +9,10 @@ use App\Core\Files\Models\StoredFile;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\CaregiverLink;
+use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Foundation\Models\ExportJob;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
@@ -86,22 +88,7 @@ final class RightsFixtures
      */
     public static function zip(string $fileId): array
     {
-        $path = (string) tempnam(sys_get_temp_dir(), 'd1-export-');
-        file_put_contents($path, app(FileStore::class)->read(StoredFile::query()->findOrFail($fileId)));
-        $zip = new ZipArchive;
-        if ($zip->open($path) !== true) {
-            unlink($path);
-            throw new RuntimeException('the export is not a zip');
-        }
-        $files = [];
-        for ($index = 0; $index < $zip->numFiles; $index++) {
-            $files[(string) $zip->getNameIndex($index)] = (string) $zip->getFromIndex($index);
-        }
-        $zip->close();
-        unlink($path);
-        ksort($files);
-
-        return $files;
+        return self::unzip(app(FileStore::class)->read(StoredFile::query()->findOrFail($fileId)));
     }
 
     /** What S3 really holds for a file (ciphertext for an export). */
@@ -119,5 +106,36 @@ final class RightsFixtures
         foreach (StoredFile::query()->get() as $file) {
             Storage::build(['bucket' => $file->bucket->s3Name(), 'throw' => true] + config('filesystems.disks.s3'))->delete($file->object_key);
         }
+    }
+
+    /** Asks for an export of $person as $user through the page (with a step-up). @return array{0: DataRightsRequest, 1: ExportJob} the newest of both */
+    public static function export(User $user, Person $person): array
+    {
+        PeopleFixtures::web($user, stepUp: true);
+        PeopleFixtures::form('post', "/app/people/{$person->id}/data-requests", ['type' => 'export'], '/app/account/data-rights')->assertStatus(303)->assertSessionHasNoErrors();
+        $request = DataRightsRequest::query()->where('person_id', $person->id)->where('type', 'export')->latest('id')->firstOrFail();
+
+        return [$request, ExportJob::query()->findOrFail($request->export_job_id)];
+    }
+
+    /** The files of a zip given as bytes, by name. @return array<string, string> */
+    public static function unzip(string $bytes): array
+    {
+        $path = (string) tempnam(sys_get_temp_dir(), 'd1-export-');
+        file_put_contents($path, $bytes);
+        $zip = new ZipArchive;
+        if ($zip->open($path) !== true) {
+            unlink($path);
+            throw new RuntimeException('the export is not a zip');
+        }
+        $files = [];
+        for ($index = 0; $index < $zip->numFiles; $index++) {
+            $files[(string) $zip->getNameIndex($index)] = (string) $zip->getFromIndex($index);
+        }
+        $zip->close();
+        unlink($path);
+        ksort($files);
+
+        return $files;
     }
 }

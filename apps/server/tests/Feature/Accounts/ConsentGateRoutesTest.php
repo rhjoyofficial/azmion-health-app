@@ -43,6 +43,8 @@ const CONSENT_GATE_OPEN = [
     'POST api/v1/profiles/{person}/data-requests' => 'ask for a dependant',
     'GET api/v1/profiles/{person}/data-requests' => 'the requests of a dependant',
     'POST api/v1/me/data-requests/{req}/cancel' => 'stop a request, a deletion above all',
+    'GET app/data-requests/{req}/download' => 'take the export home',
+    'GET api/v1/me/data-requests/{req}/download' => 'take the export home',
 ];
 
 /** Signed-in routes no patient account can pass, so the patient gate has nothing to hold there. */
