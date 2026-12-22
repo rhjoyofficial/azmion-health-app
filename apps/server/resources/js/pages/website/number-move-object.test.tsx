@@ -2,7 +2,7 @@
 // object"): opening the link from the SMS changes nothing; "This was not me" POSTs to the URL from
 // the props and stops the move. It says first what will happen. Done and invalid states.
 import { router } from '@inertiajs/react';
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { looks, useLooks, wear } from '@/kit/test/accounts';
@@ -170,12 +170,10 @@ describe('number move objection', () => {
 
             expect(screen.getByText(title)).toBeVisible();
             expect(screen.getByText(body)).toBeVisible();
-            // The two language buttons of the site (aria-pressed) are the only ones.
+            // The header of the site has its own buttons.
             expect(
-                screen
-                    .getAllByRole('button')
-                    .filter((button) => !button.hasAttribute('aria-pressed')),
-            ).toEqual([]);
+                within(screen.getByRole('main')).queryByRole('button'),
+            ).toBeNull();
             expect(screen.getByRole('link', { name: home })).toHaveAttribute(
                 'href',
                 '/',
