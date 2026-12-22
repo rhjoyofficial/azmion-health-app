@@ -83,6 +83,10 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.data_request_new' => ['নতুন তথ্যের অনুরোধ', 'একটি নতুন তথ্যের অনুরোধ এসেছে। তথ্যের অনুরোধের তালিকা দেখুন।', 'A new data request', 'A new data request has come in. See the list of data requests.'],
         // To whoever can still cancel it: a deletion never starts unannounced (decision 29).
         'accounts.deletion_in_progress' => ['মুছে ফেলার কাজ শুরু হয়েছে', 'আপনার মুছে ফেলার অনুরোধ নিয়ে কাজ শুরু হয়েছে। এখনো "আমার তথ্য" পাতা থেকে এটি বাতিল করতে পারেন।', 'Work on your deletion request has started', 'We have started work on your deletion request. You can still cancel it on My data.'],
+        // The same for a dependant the family removed: they cannot cancel it themselves (review RW8D1, M4).
+        'accounts.removed_deletion_in_progress' => ['একজন সদস্যের তথ্য মোছার অনুরোধ', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য মুছে ফেলার অনুরোধ আমরা দেখছি। রাখতে চাইলে আমাদের জানান।', 'A request to delete a record', 'We are looking at a request to delete the record of a removed family member. To keep it, contact us.'],
+        // To operations: work on such a deletion has started and nobody of the family is left to hear it.
+        'accounts.removed_deletion_untold' => ['মোছার কাজের কথা জানানোর কেউ নেই', 'বাদ দেওয়া একজন সদস্যের তথ্য মোছার কাজ শুরু হয়েছে, কিন্তু জানানোর মতো পরিবারের কোনো ব্যবস্থাপক নেই। তথ্যের অনুরোধের তালিকা দেখুন।', 'A deletion nobody could be told of', 'Work on the deletion of a removed dependant has started, and no manager of the family is left to tell. See the list of data requests.'],
         'accounts.export_failed' => ['একটি তথ্যের কপি তৈরি হয়নি', 'তিনবার চেষ্টার পরও একটি তথ্যের কপি তৈরি হয়নি। তথ্যের অনুরোধের তালিকা দেখুন।', 'An export failed', 'A data export failed after three tries. See the list of data requests.'],
     ];
 
@@ -96,6 +100,10 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.deletion_in_progress' => [
             '{{brand}}: আপনার মুছে ফেলার অনুরোধ নিয়ে কাজ শুরু হয়েছে। এখনো এটি বাতিল করতে পারেন।',
             '{{brand}}: We have started work on your deletion request. You can still cancel it.',
+        ],
+        'accounts.removed_deletion_in_progress' => [
+            '{{brand}}: পরিবারের একজনের তথ্য মোছার অনুরোধ দেখছি। রাখতে জানান।',
+            '{{brand}}: We are looking at a request to delete the record of a removed family member. To keep it, contact us.',
         ],
         'accounts.invitation_received' => [
             '{{brand}}: আপনার একটি আমন্ত্রণ আছে। দেখতে এই নম্বর দিয়ে সাইন ইন করুন।',

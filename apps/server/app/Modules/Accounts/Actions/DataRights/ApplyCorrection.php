@@ -40,8 +40,9 @@ final class ApplyCorrection
     /**
      * @param  array<string, string|null>  $fields  column => value, checked by the Form Request; birth_date is Y-m-d
      * @param  string|null  $version  the version of the person the form was opened with
+     * @return list<string> the fields it changed, by name
      */
-    public function handle(DataRightsRequest $request, array $fields, ?string $version): void
+    public function handle(DataRightsRequest $request, array $fields, ?string $version): array
     {
         if (DB::transactionLevel() === 0) {
             throw new LogicException('a correction is applied inside the transaction that moves its request');
@@ -52,10 +53,15 @@ final class ApplyCorrection
 
         ETag::check('persons', $request->person_id, $version);
         $person = Person::query()->findOrFail($request->person_id);
+        if ($person->erased_at !== null) {
+            throw new AccountsProblem('field_not_allowed');
+        }
         $changed = array_filter($fields, fn (?string $value, string $field): bool => $value !== self::now($person, $field), ARRAY_FILTER_USE_BOTH);
         if ($changed === []) {
-            return;
+            return [];
         }
+        $names = array_keys($changed);
+        sort($names);
         if (array_key_exists('birth_date', $changed)) {
             if ($changed['birth_date'] === null) {
                 throw new AccountsProblem('birth_date_impossible', 422, 'birth_date');
@@ -80,6 +86,8 @@ final class ApplyCorrection
         $person->forceFill(['completeness_pct' => $pct])->save();
         $this->audit->audit('person.updated', $person, before: $before, after: $changed, reason: "data request {$request->id}");
         ETag::touch('persons', $person->id);
+
+        return $names;
     }
 
     private static function now(Person $person, string $field): ?string

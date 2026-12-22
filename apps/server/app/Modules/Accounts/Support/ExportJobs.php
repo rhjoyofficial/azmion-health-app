@@ -4,8 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
+use App\Core\Files\Bucket;
+use App\Core\Files\Models\StoredFile;
 use App\Core\Time\Clock;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -143,6 +147,36 @@ final class ExportJobs
             ->orderBy('j.id')->limit($limit)->get(['j.id', 'j.person_id', 'j.file_id'])->all();
 
         return $rows;
+    }
+
+    /**
+     * Live files of this export that it does not name: what a worker left that was stopped between storing the file and
+     * naming it (the object key holds the id of the export). A further try deletes them first.
+     *
+     * @return list<StoredFile>
+     */
+    public function leftovers(string $id): array
+    {
+        return array_values($this->unnamedFiles()->where('object_key', 'like', "exports/{$id}/%")->orderBy('id')->get()->all());
+    }
+
+    /**
+     * Live files in the exports bucket, stored at or before $before, that no export of any kind names: nobody can take
+     * them and no other rule would find them again.
+     *
+     * @return list<StoredFile>
+     */
+    public function unnamedOlderThan(CarbonImmutable $before, int $limit, ?string $after): array
+    {
+        return array_values($this->unnamedFiles()->where('created_at', '<=', $before->format(self::TIME))->when($after !== null, fn (Builder $files) => $files->where('id', '>', $after))
+            ->orderBy('id')->limit($limit)->get()->all());
+    }
+
+    /** @return Builder<StoredFile> */
+    private function unnamedFiles(): Builder
+    {
+        return StoredFile::query()->where('bucket', Bucket::Exports)->whereNull('deleted_at')
+            ->whereNotExists(fn (QueryBuilder $named) => $named->selectRaw('1')->from('export_jobs')->whereColumn('export_jobs.file_id', 'files.id'));
     }
 
     /** The file is about to be deleted by the retention rule: whatever the export said, it is expired now. */

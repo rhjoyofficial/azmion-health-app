@@ -38,6 +38,7 @@
     "accounts_export.value.condition.active": "active",
     "accounts_export.value.condition.resolved": "resolved",
     "accounts_export.value.condition.unknown": "not known",
+    "accounts_export.value.former_member": "a former member",
     "accounts_export.value.invite.accepted": "accepted",
     "accounts_export.value.invite.cancelled": "cancelled",
     "accounts_export.value.invite.declined": "declined",

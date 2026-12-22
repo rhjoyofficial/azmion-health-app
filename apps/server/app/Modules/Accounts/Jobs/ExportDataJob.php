@@ -8,6 +8,7 @@ use App\Core\Audit\AuditLogger;
 use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Files\FileStore;
+use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
@@ -40,7 +41,7 @@ use Throwable;
  * Safe to run twice: only a `queued` or `running` export is built, and it becomes `ready` under the person row lock
  * only while the person is not erased, the request is still open and the one who asked still may (the same question is
  * asked before anything is read); otherwise the export is `expired` and the file deleted again. A section that gives something ExportFile does not write fails the export: nothing is left out in
- * silence. After 3 tries the export is `failed`, operations are told, and the request stays open for them.
+ * silence. Every try first deletes what an earlier one left in the store. After 3 tries the export is `failed`, operations are told, and the request stays open for them.
  */
 final class ExportDataJob implements ShouldQueue
 {
@@ -83,6 +84,15 @@ final class ExportDataJob implements ShouldQueue
             return;
         }
 
+        // Under the person row lock, as the last step below: a try that is still running either has named its file, and then it
+        // is no leftover, or finds it deleted and stops.
+        DB::transaction(function () use ($jobs, $requests, $files, $job): void {
+            $requests->lockPerson($job->person_id);
+            foreach ($jobs->leftovers($job->id) as $left) {
+                $files->delete($left, 'an earlier try of this export was stopped');
+            }
+        }, 2);
+
         $bundle = new ExportBundle;
         $ownLogin = $person->user_id !== null && $person->user_id === $job->requested_by;
         foreach ($registry->sections() as $section) {
@@ -105,6 +115,9 @@ final class ExportDataJob implements ShouldQueue
                 if ($request === null) {
                     return false;
                 }
+                if (StoredFile::query()->whereKey($file->id)->whereNull('deleted_at')->lockForUpdate()->doesntExist()) {
+                    throw new RuntimeException('another try of this export deleted its file');
+                }
                 $expiresAt = $clock->now()->addHours($settings->int('data_rights.export_link_hours'));
                 if (! $jobs->ready($job->id, $file->id, $built['resources'], $shape, $expiresAt)) {
                     return false;
@@ -123,6 +136,13 @@ final class ExportDataJob implements ShouldQueue
                 return true;
             }, 2);
         } catch (Throwable $problem) {
+            $now = $jobs->find($job->id);
+            if ($now?->status === 'ready' && $now->file_id === $file->id) {
+                // It has committed and only a notice after it failed: the page offers this file, so it stays.
+                report($problem);
+
+                return;
+            }
             $files->delete($file, 'the export was not finished');
             throw $problem;
         }

@@ -38,6 +38,7 @@
     "accounts_export.value.condition.active": "চলছে",
     "accounts_export.value.condition.resolved": "সেরে গেছে",
     "accounts_export.value.condition.unknown": "জানা নেই",
+    "accounts_export.value.former_member": "পরিবারের একজন প্রাক্তন সদস্য",
     "accounts_export.value.invite.accepted": "গ্রহণ করা হয়েছে",
     "accounts_export.value.invite.cancelled": "বাতিল",
     "accounts_export.value.invite.declined": "ফিরিয়ে দেওয়া হয়েছে",

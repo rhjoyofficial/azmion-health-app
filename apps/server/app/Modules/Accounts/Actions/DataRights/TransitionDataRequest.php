@@ -78,7 +78,7 @@ final class TransitionDataRequest
 
     /**
      * @param  string|null  $note  for the record of the request (its audit row)
-     * @param  string|null  $outcome  what the patient reads; needed to wait for the patient, to close and to refuse
+     * @param  string|null  $outcome  what the patient reads; needed to wait for the patient, to close, to refuse and with a changed field
      * @param  array<string, string|null>  $fields  the corrected profile fields, column => value; empty when none was changed
      * @param  string|null  $version  the version of the person those fields were typed on
      */
@@ -91,16 +91,22 @@ final class TransitionDataRequest
             if ($outcome === null && in_array($status, self::WITH_OUTCOME, true)) {
                 throw new AccountsProblem('outcome_required', 422, 'outcome');
             }
+            $corrected = [];
             if ($fields !== []) {
                 if ($status === 'refused') {
                     throw new AccountsProblem('correction_with_refusal', 422, 'status');
                 }
-                $this->correction->handle($request, $fields, $version);
+                $corrected = $this->correction->handle($request, $fields, $version);
+                if ($corrected !== [] && $outcome === null) {
+                    // A changed record always comes with words for the patient; this undoes the change with the transaction.
+                    throw new AccountsProblem('outcome_required', 422, 'outcome');
+                }
             }
 
             $before = $request->status;
             $request->forceFill(['status' => $status, ...($outcome === null ? [] : ['outcome_enc' => $outcome])])->save();
-            $this->audit->audit('data_request.updated', $request, before: ['status' => $before], after: ['status' => $status], reason: $note);
+            $this->audit->audit('data_request.updated', $request, before: ['status' => $before],
+                after: ['status' => $status, ...($corrected === [] ? [] : ['corrected_fields' => implode(', ', $corrected)])], reason: $note);
 
             if ($request->type === 'deletion' && $status === 'in_progress') {
                 $this->deletionNotices->started($request);
