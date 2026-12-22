@@ -145,7 +145,7 @@ final class DataRequestController
             'actions' => [
                 'update' => $next === [] ? null : $url,
                 'assignToMe' => $open && $row->assigned_to !== $reader->id ? $url : null,
-                'retryExport' => $open && ExportJobs::restartable($job) && $this->requests->askerRight($row) !== AskerRight::Lost ? $url : null,
+                'retryExport' => $open && ExportJobs::restartable($job) && $this->requests->askerRight($row) === AskerRight::Holds ? $url : null,
                 // Group F puts the address of its run-deletion route here (decision 33).
                 'runDeletion' => null,
                 'history' => $url.'/history',
