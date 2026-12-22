@@ -23,7 +23,9 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-08 decision 47: the ten new definitions join with their definitions (the four limiters are read at run time
 // by name; the six others leave as the WP-08 code that reads them lands, step 1 and waves 1 and 2): 178 to 188.
 // plan-WP-08 decision 49: PersonAccess reads accounts.dependant_restore_days (the restore window): 188 to 187.
-const SETTINGS_NOT_READ_YET_MAX = 187;
+// plan-WP-08 step 2 group A: family.max_members, accounts.invite_valid_days, caregiver.may_share_recordings and
+// caregiver.link_end_presets_days are read now: 187 to 183.
+const SETTINGS_NOT_READ_YET_MAX = 183;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -35,12 +37,12 @@ const SETTINGS_NOT_READ_YET = [
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
     'booking.hold_minutes', 'booking.max_days_ahead', 'booking.max_reschedules', 'booking.reschedule_min_hours',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
-    'calls.sms_fallback_seconds', 'calls.token_minutes', 'caregiver.may_share_recordings', 'complaints.resolve_days',
+    'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
     'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'data_rights.response_days', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka', 'doctors.approval_checklist', 'doctors.credential_warn_days',
     'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
-    'family.max_members', 'followup.report_window_days', 'fraud.max_accounts_per_device',
+    'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'intake.voice_note.max_seconds', 'invite.reward_tokens', 'invite.reward_tokens_new_user',
@@ -83,7 +85,7 @@ const SETTINGS_NOT_READ_YET = [
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
-    'accounts.invite_valid_days', 'caregiver.link_end_presets_days', 'data_rights.export_link_hours',
+    'data_rights.export_link_hours',
     'data_rights.export_max_downloads', 'accounts.patient_lookup_daily_alert',
 ];
 
