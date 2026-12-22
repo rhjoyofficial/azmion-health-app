@@ -2,7 +2,10 @@
 // may show health words: what the patient wrote and, for a correction, the blood group; the server
 // logs every open. Work on it: assign to me, move it to a next status with a note and an outcome,
 // fix profile fields of a correction (sent with the row version, so a stale save comes back as the
-// fresh page), make a failed export file again. Running a deletion says in plain words what happens
+// fresh page), make a failed export file again. The correction form and the version it sends are
+// ONE snapshot of the profile: a visit that keeps the page (assign to me, a retry) and brings a
+// newer profile never puts the new version beside old values. An untouched form goes on from the
+// fresh values; a form with typing keeps its own version, says so, and the server refuses it. Running a deletion says in plain words what happens
 // and to whom, asks for the last 3 digits of the masked phone, and goes through the step-up; a
 // refusal comes back under `runDeletion`: the message first, then one line per blocking data type.
 import { Link, router, usePage } from '@inertiajs/react';
@@ -50,6 +53,16 @@ function formOf(correction: Correction | null): CorrectionForm {
     };
 }
 
+function sameValues(a: CorrectionForm, b: CorrectionForm): boolean {
+    return (
+        a.name.trim() === b.name.trim() &&
+        a.birthDate === b.birthDate &&
+        a.sex === b.sex &&
+        a.preferredLanguage === b.preferredLanguage &&
+        a.bloodGroup === b.bloodGroup
+    );
+}
+
 /** The lines of a server refusal: one string per line, or a list of strings. */
 function linesOf(raw: unknown): string[] {
     if (raw === undefined || raw === null || raw === '') {
@@ -81,6 +94,8 @@ export default function DataRequest({
     const [next, setNext] = useState<NextStatus | ''>('');
     const [note, setNote] = useState('');
     const [outcome, setOutcome] = useState('');
+    // The profile the form was filled from: its values and its version go together.
+    const [base, setBase] = useState<Correction | null>(correction);
     const [fields, setFields] = useState<CorrectionForm>(() =>
         formOf(correction),
     );
@@ -92,21 +107,34 @@ export default function DataRequest({
     const refusal = linesOf(shared.runDeletion);
     const stale =
         typeof shared.stale_write === 'string' ? shared.stale_write : null;
-    const start = formOf(correction);
     const corrected =
         correction !== null &&
-        (fields.name.trim() !== start.name ||
-            fields.birthDate !== start.birthDate ||
-            fields.sex !== start.sex ||
-            fields.preferredLanguage !== start.preferredLanguage ||
-            fields.bloodGroup !== start.bloodGroup);
+        base !== null &&
+        !sameValues(fields, formOf(base));
+    // A newer profile came under the form, on a visit that kept the page.
+    const moved =
+        correction !== null &&
+        (base === null || correction.version !== base.version);
+    // What was typed would be lost by taking the fresh values, so the form keeps its own snapshot.
+    const outdated =
+        moved && corrected && !sameValues(fields, formOf(correction));
+    const refill = () => {
+        setBase(correction);
+        setFields(formOf(correction));
+    };
+
+    if (moved && !outdated) {
+        // Nothing typed is lost: the form goes on from the fresh values and their version.
+        refill();
+    }
+
     const phoneEnd = request.requester.phoneMasked.slice(-3);
 
     const patch = (
         url: string,
         data: Record<string, string | boolean | null>,
         kind: 'update' | 'assign' | 'retry',
-        onSuccess?: () => void,
+        onSuccess?: (page: { props: unknown }) => void,
     ) => {
         setBusy(kind);
         router.visit(url, {
@@ -141,13 +169,15 @@ export default function DataRequest({
             return;
         }
 
+        const sendsCorrection = corrected && base !== null;
+
         patch(
             actions.update,
             {
                 status: next,
                 note: note.trim(),
                 outcome: outcome.trim(),
-                ...(corrected && correction !== null
+                ...(sendsCorrection
                     ? {
                           name: fields.name.trim(),
                           birth_date: fields.birthDate,
@@ -157,15 +187,26 @@ export default function DataRequest({
                               fields.bloodGroup === ''
                                   ? null
                                   : fields.bloodGroup,
-                          version: correction.version,
+                          // The version these values were typed on, never a newer one.
+                          version: base.version,
                       }
                     : {}),
             },
             'update',
-            () => {
+            (page) => {
                 setNext('');
                 setNote('');
                 setOutcome('');
+
+                if (sendsCorrection) {
+                    // The server took the correction: go on from what it saved.
+                    const saved =
+                        (page.props as Partial<DataRequestPageProps>)
+                            .correction ?? null;
+
+                    setBase(saved);
+                    setFields(formOf(saved));
+                }
             },
         );
     };
@@ -389,6 +430,30 @@ export default function DataRequest({
                                         'accounts.admin.request.correction.hint',
                                     )}
                                 </p>
+                                {outdated ? (
+                                    <Alert
+                                        tone="warning"
+                                        title={t(
+                                            'accounts.admin.request.correction.changed',
+                                        )}
+                                        announce
+                                    >
+                                        <div className="flex flex-col items-start gap-2">
+                                            {t(
+                                                'accounts.admin.request.correction.changed_body',
+                                            )}
+                                            <Button
+                                                variant="secondary"
+                                                size="sm"
+                                                onClick={refill}
+                                            >
+                                                {t(
+                                                    'accounts.admin.request.correction.reload',
+                                                )}
+                                            </Button>
+                                        </div>
+                                    </Alert>
+                                ) : null}
                                 <div className="grid gap-4 sm:grid-cols-2">
                                     <FormField
                                         label={t(
