@@ -910,17 +910,15 @@ describe('group A after the security review', function (): void {
             'accept' => accountsRaceAccept($caregiver, $invitation),
         ][$what];
 
-        // The first side holds the family row (by the removal, or by the bare lock when nothing changes) until the manager's
-        // write waits for it: the write has passed its first check by then and must ask again under the lock.
-        $results = accountsRaceOverlap($isolation, $removed
-            ? fn () => app(RemoveFamilyAdult::class)->handle($holder, $family['group'], $member->id)
-            : fn () => FamilyGroup::query()->whereKey($family['group'])->lockForUpdate()->firstOrFail(), accountsRaceMayAct($work));
+        // The first side holds the family row until the manager's write waits for it: the write has passed its first check, and
+        // the accept its code check, by then and must ask again under the lock. Only then the removal runs, if there is one.
+        $results = accountsRaceOverlap($isolation,
+            fn () => FamilyGroup::query()->whereKey($family['group'])->lockForUpdate()->firstOrFail(), accountsRaceMayAct($work),
+            $removed ? fn () => app(RemoveFamilyAdult::class)->handle($holder, $family['group'], $member->id) : null);
 
         expect($results)->toBe(['ok', $removed ? ($what === 'accept' ? 'invitation_ended' : 'not_found') : 'ok'])
             ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM access_grants WHERE person_id = ? AND scope = 'payments' AND revoked_at IS NULL", [$child]))->toBe($what === 'widen' && ! $removed ? 1 : 0)
-            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM account_invitations WHERE person_id = ? AND status = 'pending'", [$child]))->toBe(match ($what) {
-                'widen' => 0, 'invite' => $removed ? 1 : 2, default => $removed ? 1 : 0,
-            });
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM account_invitations WHERE person_id = ? AND status = 'pending'", [$child]))->toBe($what === 'invite' && ! $removed ? 2 : 0);
     })->with(['widen', 'invite', 'accept'])->with(['the manager is removed' => [true], 'the manager stays' => [false]])->with(ACCOUNTS_RACE_LEVELS);
 });
 
@@ -1077,6 +1075,28 @@ describe('group A after the review of the fix round', function (): void {
             ->and(accountsRaceValue($this->a, 'SELECT pin_reset_at IS NOT NULL FROM users WHERE id = ?', [$sender->id]))->toBeTrue()
             ->and((int) accountsRaceValue($this->a, 'SELECT count(*) FROM caregiver_links WHERE caregiver_user_id = ?', [$invitee->id]))->toBe($in ? 1 : 0);
     })->with(['accept first', 'reset first', 'reset after the code check'])->with(ACCOUNTS_RACE_LEVELS);
+
+    it('an adult leaves or is removed while their account is locked: no deadlock over the invitations still waiting', function (string $way): void {
+        $family = accountsRaceFamily(6, adults: 1, dependants: 1);
+        $holder = User::on('accounts_race_a')->findOrFail($family['holderUser']);
+        $member = FamilyMember::on('accounts_race_a')->where('family_group_id', $family['group'])->where('member_role', 'adult')->sole();
+        $child = (string) FamilyMember::on('accounts_race_a')->where('family_group_id', $family['group'])->where('member_role', 'dependant')->value('person_id');
+        $adult = User::on('accounts_race_a')->findOrFail(Person::on('accounts_race_a')->findOrFail($member->person_id)->user_id);
+        [$carer] = accountsRaceLogin();
+        $invitation = accountsRaceInvitation($carer, ['kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $child, 'scopes' => ['bookings'], 'invited_by' => $adult->id]);
+
+        // The lock has the user row, the other side waits for it; the lock then goes on to the invitations. One attempt each.
+        $results = accountsRaceOverlap('READ COMMITTED',
+            fn () => app(SecondStepLock::class)->lockUser($adult->id),
+            accountsRaceOnce(fn () => $way === 'leaves'
+                ? app(LeaveFamily::class)->handle($adult, $family['group'])
+                : app(RemoveFamilyAdult::class)->handle($holder, $family['group'], $member->id)),
+            fn () => app(LockAccount::class)->byOwnerLink($adult->id));
+
+        expect($results)->toBe(['ok', 'ok'])
+            ->and(accountsRaceValue($this->a, 'SELECT status FROM account_invitations WHERE id = ?', [$invitation->id]))->toBe('cancelled')
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM audit_logs WHERE action = 'invitation.cancelled' AND subject_id = ?", [$invitation->id]))->toBe(1);
+    })->with(['leaves', 'is removed']);
 
     it('two adds at 199 rows: one gets the last place', function (string $what, string $isolation): void {
         [$user, $person] = accountsRaceLogin();
