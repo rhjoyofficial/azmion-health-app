@@ -7,6 +7,8 @@ use App\Models\User;
 use App\Modules\Accounts\Support\SensitiveAction;
 use App\Modules\Foundation\Support\AuthProblem;
 use Carbon\CarbonImmutable;
+use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Support\Facades\Route;
 use Tests\Support\AccessFixtures;
 use Tests\Support\FactorsFixtures;
 
@@ -79,3 +81,74 @@ it('passes with a fresh step-up and no cool-off, and again once the cool-off has
 
     expect(sulCheck($user->refresh()))->toBeNull();
 });
+
+/*
+ * W8S2-14, closed by the lead's decision of 22 Dec 2026: the guard throws Foundation's AuthProblem('cooloff_active'),
+ * whose API title reads lang/json/auth_errors only. auth_errors therefore holds the key, with the meaning of
+ * accounts_errors.cooloff_active, so the API answer carries words in Bangla and in English, never the bare code. An
+ * Inertia page gets the code and the minutes in the `auth_problem` flash and shows the words of the same key
+ * (problemText in kit/auth/code-step.tsx reads `auth_errors.<code>` with `{m}`).
+ */
+
+const SUL_COOLOFF_WORDS = [
+    'bn' => 'আপনার পিন কিছুক্ষণ আগে রিসেট করা হয়েছে। 30 মিনিট পরে এটি করতে পারবেন।',
+    'en' => 'Your PIN was reset recently. You can do this in 30 minutes.',
+];
+
+/** A patient whose PIN was reset 23 hours and 30 minutes ago (30 minutes of the 24-hour cool-off left), step-up fresh. */
+function sulCooloffUser(): User
+{
+    sulFresh(true);
+    $user = FactorsFixtures::user(['PAT']);
+    $user->forceFill(['pin_reset_at' => CarbonImmutable::now()->subHours(23)->subMinutes(30)])->save();
+
+    return $user->refresh();
+}
+
+/** Probe routes that run the guard for $user: one in the api group (problem+json), one in the web group (Inertia). */
+function sulCooloffProbes(User $user): void
+{
+    Route::middleware('api')->post('/api/v1/_test/cooloff', function () use ($user) {
+        app(SensitiveAction::class)->check($user);
+
+        return response()->noContent();
+    });
+    Route::middleware('web')->post('/_test/cooloff', function () use ($user) {
+        app(SensitiveAction::class)->check($user);
+
+        return response()->noContent();
+    });
+}
+
+it('answers cooloff_active on the API with the words of the language asked for, not the code', function (string $locale): void {
+    sulCooloffProbes(sulCooloffUser());
+
+    $answer = $this->postJson('/api/v1/_test/cooloff', [], ['Accept-Language' => $locale]);
+
+    $answer->assertStatus(409)->assertHeader('Content-Type', 'application/problem+json')
+        ->assertJsonPath('code', 'cooloff_active')
+        ->assertJsonPath('minutes', 30)
+        ->assertJsonPath('title', SUL_COOLOFF_WORDS[$locale]);
+    expect($answer->json('title'))->not->toBe('cooloff_active');
+})->with(['bn', 'en']);
+
+it('gives cooloff_active the same English words as accounts_errors.cooloff_active (the decision: reuse its words)', function (): void {
+    $accounts = str_replace('{m}', '30', (string) trans('accounts_errors.cooloff_active', [], 'en'));
+
+    expect(SUL_COOLOFF_WORDS['en'])->toBe($accounts)
+        ->and(trans('auth_errors.cooloff_active', [], 'en'))->toBe(trans('accounts_errors.cooloff_active', [], 'en'));
+});
+
+it('sends an Inertia page back with cooloff_active and the minutes, and the page has the words for that code in bn and en', function (string $locale): void {
+    sulCooloffProbes(sulCooloffUser());
+    $this->withoutMiddleware(ValidateCsrfToken::class);
+
+    $this->from('/app/account')->post('/_test/cooloff', [], ['X-Inertia' => 'true'])
+        ->assertStatus(303)->assertRedirect('/app/account')
+        ->assertSessionHas(AuthProblem::FLASH, ['code' => 'cooloff_active', 'minutes' => 30]);
+
+    $key = 'auth_errors.cooloff_active';
+    $words = trans($key, [], $locale);
+    expect($words)->toBeString()->not->toBe($key)->toContain('{m}')
+        ->and(str_replace('{m}', '30', (string) $words))->toBe(SUL_COOLOFF_WORDS[$locale]);
+})->with(['bn', 'en']);
