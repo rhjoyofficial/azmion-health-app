@@ -34,6 +34,15 @@ const CONSENT_GATE_OPEN = [
     'POST api/v1/me/step-up' => 'the PIN check itself (as on the web)',
     'GET api/v1/me/devices' => 'see where the account is signed in',
     'DELETE api/v1/me/devices/{device}' => 'sign one device out',
+    // WP-08 group D1 (rights), plan-WP-08 decision 24: the data rights stay reachable after a tick-1 withdrawal.
+    'GET app/account/data-rights' => 'My data rights: the page the re-consent page links to',
+    'POST app/people/{person}/data-requests' => 'ask for an export, a correction or a deletion',
+    'POST app/data-requests/{req}/cancel' => 'stop a request, a deletion above all',
+    'POST api/v1/me/data-requests' => 'ask for an export, a correction or a deletion (own person)',
+    'GET api/v1/me/data-requests' => 'the own requests',
+    'POST api/v1/profiles/{person}/data-requests' => 'ask for a dependant',
+    'GET api/v1/profiles/{person}/data-requests' => 'the requests of a dependant',
+    'POST api/v1/me/data-requests/{req}/cancel' => 'stop a request, a deletion above all',
 ];
 
 /** Signed-in routes no patient account can pass, so the patient gate has nothing to hold there. */
