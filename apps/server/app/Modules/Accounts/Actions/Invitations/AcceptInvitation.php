@@ -14,7 +14,6 @@ use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyMember;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\CaregiverLinks;
@@ -87,11 +86,12 @@ final class AcceptInvitation
         $this->families->lock($groupId);
         $person = $this->families->ownPerson($invitee);
         $inviter = $this->liveInviter($invitee, $invitation, $this->families->adultUserIds($groupId));
-        $live = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult']);
-        // An inviter who left the family meanwhile (or a dissolved one) can no longer let anyone in.
-        if ((clone $live)->whereIn('person_id', Person::query()->select('id')->where('user_id', $inviter->id))->doesntExist()) {
+        // Only the holder lets an adult in, who then manages every dependant: one who has handed the family over or left it
+        // does not any more. Asked under the group lock, as the send asks it.
+        if (! $this->families->mayInviteAdults($inviter, $groupId)) {
             throw new AccountsProblem('invitation_ended', 409);
         }
+        $live = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult']);
         if ($live->where('person_id', $person->id)->exists()) {
             throw new AccountsProblem('already_member', 409);
         }

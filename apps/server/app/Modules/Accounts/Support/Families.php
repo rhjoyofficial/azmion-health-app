@@ -13,6 +13,7 @@ use App\Modules\Accounts\Models\Person;
 use Closure;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use LogicException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -68,6 +69,17 @@ final class Families
         $row = $this->adult($actor, $groupId);
 
         return $row->member_role === 'holder' ? $row : throw new NotFoundHttpException;
+    }
+
+    /**
+     * May $user let an adult into this family: its live holder, with the permission of the invite routes. The one answer for
+     * the send and for the accept, where $user is not the caller; so it writes nothing into the audit context.
+     */
+    public function mayInviteAdults(User $user, string $groupId): bool
+    {
+        return FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->where('member_role', 'holder')
+            ->whereIn('person_id', Person::query()->select('id')->where('user_id', $user->id)->whereNull('deleted_at')->whereNull('erased_at'))
+            ->exists() && Gate::forUser($user)->allows(AccountPermissions::FAMILY);
     }
 
     /** A holder, or an adult with can_manage_dependants. */
