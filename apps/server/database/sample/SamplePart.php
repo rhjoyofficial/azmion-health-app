@@ -92,14 +92,19 @@ abstract class SamplePart implements SampleData
     /**
      * An approved, bookable sample doctor with a verified BMDC credential expiring $credentialDays after $today.
      *
+     * The order is the database's (plan-WP-11 decision 24): the doctor starts not bookable, the verified registration
+     * gives the end date through its trigger, and only then can the doctor be made bookable. A doctor an earlier seed
+     * made is left as it is now, bookable or not.
+     *
      * @param  list<string>  $specialities  slugs, the first is primary
      */
     protected function doctor(SampleTally $tally, string $userId, string $bmdc, string $name, string $sex, array $specialities, string $today, int $credentialDays): string
     {
         $now = $this->clock->now();
+        $isNew = DB::table('doctors')->where('bmdc_number', $bmdc)->doesntExist();
         $doctorId = $this->ensure($tally, 'doctors', ['bmdc_number' => $bmdc], [
             'user_id' => $userId, 'full_name' => $name, 'title' => 'Dr.', 'sex' => $sex, 'languages' => self::textArray(['bn', 'en']),
-            'bio_en' => 'Sample doctor for testing.', 'bio_bn' => 'পরীক্ষার জন্য নমুনা ডাক্তার।', 'status' => 'approved', 'is_bookable' => true,
+            'bio_en' => 'Sample doctor for testing.', 'bio_bn' => 'পরীক্ষার জন্য নমুনা ডাক্তার।', 'status' => 'approved', 'is_bookable' => false,
             'approved_at' => $now, 'approved_by' => SystemActor::ID, 'is_sample' => true,
         ]);
         foreach ($specialities as $index => $slug) {
@@ -110,22 +115,31 @@ abstract class SamplePart implements SampleData
             $this->ensureKeyed($tally, 'doctor_specialities', ['doctor_id' => $doctorId, 'speciality_id' => $specialityId], ['is_primary' => $index === 0]);
         }
 
-        $objectKey = "sample/credentials/{$bmdc}.pdf";
-        $fileId = $this->ensure($tally, 'files', ['bucket' => 'clinical-docs', 'object_key' => $objectKey], [
-            'mime' => 'application/pdf', 'size_bytes' => 1024, 'sha256' => Bytea::literal(hash('sha256', $objectKey, true)),
-            'encryption' => 'bucket',
-        ]);
-        $day = CarbonImmutable::parse($today);
-        $this->ensure($tally, 'doctor_credentials', ['doctor_id' => $doctorId, 'type' => 'bmdc_registration', 'replaces_id' => null], [
-            'number' => $bmdc, 'issued_on' => $day->subYears(5)->toDateString(), 'expires_on' => $day->addDays($credentialDays)->toDateString(),
-            'file_id' => $fileId, 'status' => 'verified', 'verified_by' => SystemActor::ID, 'verified_at' => $now,
-        ]);
+        $this->ensureKeyed($tally, 'doctor_calendars', ['doctor_id' => $doctorId]);
+
+        if ($isNew) {
+            // A picture row in the vault, as a real upload makes one (a row only: no object is stored).
+            $objectKey = "sample/credentials/{$bmdc}.jpg";
+            $fileId = $this->ensure($tally, 'files', ['bucket' => 'vault', 'object_key' => $objectKey], [
+                'mime' => 'image/jpeg', 'size_bytes' => 1024, 'sha256' => Bytea::literal(hash('sha256', $objectKey, true)),
+                'encryption' => 'bucket',
+            ]);
+            $day = CarbonImmutable::parse($today);
+            $credentialId = $this->ensure($tally, 'doctor_credentials', ['doctor_id' => $doctorId, 'type' => 'bmdc_registration', 'replaces_id' => null], [
+                'number' => $bmdc, 'issued_on' => $day->subYears(5)->toDateString(), 'expires_on' => $day->addDays($credentialDays)->toDateString(),
+                'file_id' => $fileId, 'status' => 'verified', 'verified_by' => SystemActor::ID, 'verified_at' => $now,
+            ]);
+            $this->ensure($tally, 'doctor_credential_files', ['credential_id' => $credentialId, 'sort' => 1], ['file_id' => $fileId]);
+            DB::table('doctors')->where('id', $doctorId)->update(['is_bookable' => true]);
+        }
 
         return $doctorId;
     }
 
     /**
-     * Remove the doctor rows of these sample users: shifts they sit on, credentials and their files, specialities.
+     * Remove the doctor rows of these sample users and all that hangs on them, children first (plan-WP-11 decision 49).
+     * The frozen tables among them (offers, fees, reviews, history, consent, duty events) let a row go only while the
+     * reset runs through SampleRunner, which holds their door open.
      *
      * @param  array<array-key, mixed>  $users
      */
@@ -133,14 +147,26 @@ abstract class SamplePart implements SampleData
     {
         $doctors = DB::table('doctors')->whereIn('user_id', $users)->where('is_sample', true)->pluck('id')->all();
         $shifts = DB::table('duty_shift_members')->whereIn('doctor_id', $doctors)->distinct()->pluck('duty_shift_id')->all();
-        $files = DB::table('doctor_credentials')->whereIn('doctor_id', $doctors)->pluck('file_id')->all();
+        $credentials = DB::table('doctor_credentials')->whereIn('doctor_id', $doctors)->pluck('file_id', 'id')->all();
+        $files = DB::table('doctor_credential_files')->whereIn('credential_id', array_keys($credentials))->pluck('file_id')
+            ->merge($credentials)->unique()->values()->all();
+        $ofDoctors = fn (Builder $q): Builder => $q->whereIn('doctor_id', $doctors);
 
-        $this->delete($tally, 'duty_shift_members', fn (Builder $q) => $q->whereIn('doctor_id', $doctors));
+        $this->delete($tally, 'duty_shift_swap_requests', fn (Builder $q) => $q->whereIn('duty_shift_id', $shifts)
+            ->orWhereIn('to_doctor_id', $doctors)->orWhereIn('replaced_by_doctor_id', $doctors));
+        $this->delete($tally, 'duty_status_events', fn (Builder $q) => $q->whereIn('duty_shift_member_id',
+            fn (Builder $m) => $m->from('duty_shift_members')->select('id')->whereIn('doctor_id', $doctors)));
+        $this->delete($tally, 'duty_shift_members', $ofDoctors);
         $this->delete($tally, 'duty_shifts', fn (Builder $q) => $q->whereIn('id', $shifts)
             ->whereNotExists(fn (Builder $m) => $m->from('duty_shift_members')->whereColumn('duty_shift_members.duty_shift_id', 'duty_shifts.id')));
-        $this->delete($tally, 'doctor_credentials', fn (Builder $q) => $q->whereIn('doctor_id', $doctors));
+        $this->delete($tally, 'doctor_fee_offers', $ofDoctors);
+        $this->delete($tally, 'fee_schedules', $ofDoctors);
+        $this->delete($tally, 'doctor_credential_files', fn (Builder $q) => $q->whereIn('credential_id', array_keys($credentials)));
+        foreach (['doctor_credentials', 'doctor_approval_reviews', 'doctor_status_history', 'doctor_consent_records', 'slots',
+            'schedule_exceptions', 'schedule_templates', 'doctor_calendars', 'doctor_specialities', 'doctor_qualifications'] as $table) {
+            $this->delete($tally, $table, $ofDoctors);
+        }
         $this->delete($tally, 'files', fn (Builder $q) => $q->whereIn('id', $files));
-        $this->delete($tally, 'doctor_specialities', fn (Builder $q) => $q->whereIn('doctor_id', $doctors));
         $this->delete($tally, 'doctors', fn (Builder $q) => $q->whereIn('id', $doctors));
     }
 

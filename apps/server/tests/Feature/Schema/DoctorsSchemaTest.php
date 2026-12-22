@@ -32,7 +32,13 @@ function doctorsAt(string $time): CarbonImmutable
 /** A slot of $doctor from $time for $minutes, in $status. */
 function doctorsMakeSlot(Doctor $doctor, string $time, int $minutes = 30, string $status = 'open'): Slot
 {
-    return Slot::factory()->at(doctorsAt($time), $minutes)->create([
+    $slot = Slot::factory()->at(doctorsAt($time), $minutes);
+    if ($status === 'booked') {
+        // A booked slot names its booking (plan-WP-11 decision 34): the factory makes the booking and books the slot.
+        return $slot->booked()->create(['doctor_id' => $doctor->id]);
+    }
+
+    return $slot->create([
         'doctor_id' => $doctor->id,
         'status' => $status,
         'hold_expires_at' => $status === 'held' ? doctorsAt($time)->addMinutes(10) : null,
@@ -68,7 +74,7 @@ describe('doctors', function (): void {
         $doctor = Doctor::factory()->create();
 
         schemaRefuses(fn () => Doctor::factory()->create(['user_id' => $doctor->user_id]), 'doctors_user_id_unique');
-        schemaRefuses(fn () => Doctor::factory()->create(['bmdc_number' => $doctor->bmdc_number]), 'doctors_bmdc_number_unique');
+        schemaRefuses(fn () => Doctor::factory()->create(['bmdc_number' => $doctor->bmdc_number]), 'doctors_bmdc_number_key_unique');
     });
 
     it('gives every sample doctor a SAMPLE- BMDC number, and real doctors any number', function (): void {
@@ -134,7 +140,7 @@ describe('doctor_credentials', function (): void {
     it('refuses types and statuses outside the spec lists', function (string $column, string $value, string $constraint): void {
         schemaRefuses(fn () => DoctorCredential::factory()->create([$column => $value]), $constraint);
     })->with([
-        ['type', 'passport', 'doctor_credentials_type_check'],
+        ['type', 'passport', 'doctor_credentials_type_foreign'],
         ['status', 'approved', 'doctor_credentials_status_check'],
     ]);
 
@@ -388,10 +394,7 @@ describe('duty_shifts and duty_shift_members', function (): void {
         $shift = doctorsMakeShift('09:00', '13:00');
         $member = DutyShiftMember::factory()->create(['duty_shift_id' => $shift->id, 'doctor_id' => $doctor->id]);
         // Spec/02: the slot side is kept clean by GenerateSlotsJob and roster publish, not by this trigger.
-        DB::table('slots')->insert([
-            'doctor_id' => $doctor->id, 'starts_at' => doctorsAt('10:00'), 'ends_at' => doctorsAt('10:30'),
-            'modes' => '{video}', 'status' => 'booked',
-        ]);
+        doctorsMakeSlot($doctor, '10:00', 30, 'booked');
 
         schemaAccepts(fn () => $member->update(['availability' => 'available', 'checked_in_at' => doctorsAt('09:00')]));
     });

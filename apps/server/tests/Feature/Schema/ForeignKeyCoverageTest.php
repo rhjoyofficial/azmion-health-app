@@ -57,6 +57,7 @@ const FK_COVERAGE_EXCEPTIONS = [
     // Kit cache, framework tables, and device sessions (pruned by retention while the records stay).
     'ledger_balances.last_entry_id' => 'cache of the journal',
     'consent_records.device_session_id' => 'device sessions are pruned, consents kept',
+    'doctor_consent_records.device_session_id' => 'device sessions are pruned, consents kept (plan-WP-11 decision 9)',
     'prescription_versions.signed_device_session_id' => 'device sessions are pruned, prescriptions kept',
     'sessions.user_id' => 'framework session table',
     // Arrays cannot carry a FK.
