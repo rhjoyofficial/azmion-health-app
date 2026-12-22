@@ -1,4 +1,5 @@
 {
+    "accounts.admin.no_match": "No account for this number",
     "accounts.admin.toast.consent_text_drafted": "Drafts created in both languages.",
     "accounts.admin.toast.consent_text_published": "Published. The version before it is retired.",
     "accounts.admin.toast.consent_text_saved": "Draft saved.",
