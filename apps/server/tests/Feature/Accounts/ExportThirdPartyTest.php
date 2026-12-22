@@ -113,3 +113,17 @@ it('writes the last digits of an invited number only while the invitation waits,
         ->and($page)->not->toContain('· 603')
         ->and($page)->toContain('declined');
 });
+
+it('never writes the digits of the number a dependant is moved to: no page shows them to another manager', function (): void {
+    [$first, $second, $child] = xtpTwoManagers();
+    $group = (string) DB::table('family_members')->where('person_id', $child->id)->whereNull('left_at')->value('family_group_id');
+    AccountInvitation::factory()->create([
+        'kind' => 'own_account', 'person_id' => $child->id, 'family_group_id' => $group, 'invite_code_hash' => null,
+        'invited_by' => $first->id, 'phone_last3' => '714', 'expires_at' => CarbonImmutable::now()->addDay(),
+    ]);
+
+    [, $job] = RightsFixtures::export($second, $child);
+    $page = RightsFixtures::zip((string) $job->file_id)['summary.html'];
+
+    expect($page)->not->toContain('· 714')->and($page)->not->toContain('number ending');
+});
