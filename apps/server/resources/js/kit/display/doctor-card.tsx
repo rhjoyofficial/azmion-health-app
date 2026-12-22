@@ -99,7 +99,7 @@ export function DoctorCard({
         <article
             aria-labelledby={headingId}
             className={cn(
-                'flex flex-col gap-3 rounded-md border border-border-default bg-surface-card p-4 shadow-card',
+                'flex min-w-0 flex-col gap-3 rounded-md border border-border-default bg-surface-card p-4 shadow-card',
                 className,
             )}
         >
@@ -125,7 +125,7 @@ export function DoctorCard({
                             ) : (
                                 <Link
                                     href={href}
-                                    className="inline-block min-h-touch content-center text-text-link hover:underline"
+                                    className="inline-block min-h-touch max-w-full content-center text-text-link hover:underline"
                                 >
                                     {name}
                                 </Link>
