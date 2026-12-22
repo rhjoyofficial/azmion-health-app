@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Audit\AuditContext;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
 use App\Core\DataRights\ErasureRun;
@@ -9,8 +10,10 @@ use App\Core\Notify\Sms\SmsBinding;
 use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\ConfirmPhoneChange;
 use App\Modules\Accounts\Actions\FreezeFromLink;
 use App\Modules\Accounts\Actions\Moves\ObjectToNumberMove;
+use App\Modules\Accounts\Actions\StartPhoneChange;
 use App\Modules\Accounts\Actions\Support\SignOutPatientDevices;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\Person;
@@ -18,6 +21,8 @@ use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\MoveDecision;
+use App\Modules\Accounts\Support\StaffLookupPage;
+use App\Modules\Accounts\Support\StaffLookups;
 use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\Actions\TombstoneLogin;
 use App\Modules\Foundation\Actions\UnlockAccount;
@@ -33,9 +38,14 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
+use Illuminate\Http\Request;
+use Illuminate\Session\ArraySessionHandler;
+use Illuminate\Session\Store;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
+use Tests\Support\AccountsFlowsFixtures;
 use Tests\Support\MoveFixtures;
 use Tests\Support\RaceTurn;
 
@@ -482,3 +492,84 @@ it('gives nothing back to an account that is erased, and erases one that was jus
     expect($results)->toBe($approvalFirst ? ['ok', 'ok'] : ['ok', 'phone_move_account_changed'])
         ->and(d2RaceReturned($this->pdo, $request))->toBe([$approvalFirst ? 'completed' : 'verified', 'erased', false, false]);
 })->with(D2_RACE_LEVELS)->with(['the approval first' => [true], 'the erasure first' => [false]]);
+
+/*
+ * The guards no test saw (review RW8D2, section 9): each case below fails when its one guard is taken out.
+ */
+it('U2: an approval and the owner\'s own move with both codes take the account first, and never close a circle', function (string $isolation): void {
+    $own = d2RacePhone();
+    $started = d2RaceCommitted(fn (): array => app(StartPhoneChange::class)->handle($this->user->refresh(), Surface::PatientApp, $own, 'en'));
+    [$oldCode, $newCode] = d2RaceCommitted(fn (): array => [AccountsFlowsFixtures::codeFor((string) $this->user->phone_enc), AccountsFlowsFixtures::codeFor($own)]);
+    $request = d2RaceChecked($this->user, $this->checker, $this->new);
+    [$user, $approver] = [$this->user, $this->approver];
+
+    $results = d2RaceOverlap($isolation, $this->turn,
+        fn () => app(MoveDecision::class)->take($approver, $request->id, ['verified']),
+        fn () => MoveFixtures::approve($approver, $request->id),
+        d2RaceOnce($isolation, fn () => app(ConfirmPhoneChange::class)->handle($user, Surface::PatientApp, $started['ticket'], $started['requestId'], $oldCode, $newCode, null)));
+
+    expect($results[0])->toBe('ok')
+        ->and($results[1])->not->toBe('ok')
+        ->and($results[1])->not->toStartWith('error')
+        ->and(d2RaceState($this->pdo, $request, $this->new))->toBe(['completed', true, 1, 0]);
+})->with(D2_RACE_LEVELS);
+
+it('U5: a sign-up that takes the new number in the same moment makes the approval a 409 that writes nothing', function (string $isolation): void {
+    $request = d2RaceChecked($this->user, $this->checker, $this->new);
+    [$approver, $new] = [$this->approver, $this->new];
+
+    $results = d2RaceOverlap($isolation, $this->turn,
+        fn () => User::factory()->create(['phone_enc' => $new, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $new), 'account_kind' => 'patient']),
+        fn () => null,
+        fn () => MoveFixtures::approve($approver, $request->id));
+
+    expect($results)->toBe(['ok', 'phone_move_unavailable'])
+        ->and(d2RaceState($this->pdo, $request, $new))->toBe(['verified', false, 0, 0])
+        ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM auth_tickets WHERE user_id = ? AND consumed_at IS NOT NULL', [$request->user_id]))->toBe(0);
+})->with(D2_RACE_LEVELS);
+
+it('U11: an objection by the link waits for an approval in flight before it takes its ticket, and then says the account has moved', function (string $isolation): void {
+    $request = d2RaceChecked($this->user, $this->checker, $this->new);
+    [$approver, $phone] = [$this->approver, (string) $this->user->phone_enc];
+    $text = d2RaceCommitted(fn (): string => AccessFixtures::texts($phone, 'accounts.phone_move_requested')[0]);
+    preg_match('~/phone-move/object/([A-Za-z0-9_-]{43})~', $text, $found);
+
+    $results = d2RaceOverlap($isolation, $this->turn,
+        fn () => app(MoveDecision::class)->take($approver, $request->id, ['verified']),
+        fn () => MoveFixtures::approve($approver, $request->id),
+        d2RaceOnce($isolation, function () use ($found): void {
+            $state = app(ObjectToNumberMove::class)->byLink($found[1]);
+            if ($state !== ObjectToNumberMove::MOVED) {
+                throw new RuntimeException('the link says '.$state);
+            }
+        }));
+
+    expect($results)->toBe(['ok', 'ok'])
+        ->and(d2RaceState($this->pdo, $request, $this->new))->toBe(['completed', true, 1, 0]);
+})->with(D2_RACE_LEVELS);
+
+it('U12: two look-ups of one staff user at the line tell the admins exactly once', function (string $isolation): void {
+    $staff = $this->checker;
+    [$patient, $line] = [$this->user, 10];
+    $person = d2RaceCommitted(fn (): Person => Person::query()->where('user_id', $patient->id)->firstOrFail());
+    $search = function () use ($staff, $patient, $person): void {
+        Auth::setUser($staff);
+        app(AuditContext::class)->setActorRole('OPS');
+        $request = Request::create('/admin/accounts/search', 'POST');
+        $request->setLaravelSession(new Store('dorodi_session', new ArraySessionHandler(120)));
+        $request->setUserResolver(fn (): User => $staff);
+        app(StaffLookups::class)->open($request, StaffLookupPage::Accounts, $patient, $person, 'A caller gave this number on the phone');
+    };
+    d2RaceCommitted(function () use ($line, $search): void {
+        MoveFixtures::setting('accounts.patient_lookup_daily_alert', $line);
+        foreach (range(1, $line - 1) as $n) {
+            $search();
+        }
+    });
+
+    $results = d2RaceOverlap($isolation, $this->turn, $search, fn () => null, $search);
+
+    expect($results)->toBe(['ok', 'ok'])
+        ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM audit_logs WHERE action = ? AND actor_user_id = ?', [StaffLookups::SEARCHED_ACCOUNT, $staff->id]))->toBe($line + 1)
+        ->and((int) d2RaceValue($this->pdo, 'SELECT count(*) FROM audit_logs WHERE action = ? AND subject_id = ?', [StaffLookups::ALERTED, $staff->id]))->toBe(1);
+})->with(D2_RACE_LEVELS);
