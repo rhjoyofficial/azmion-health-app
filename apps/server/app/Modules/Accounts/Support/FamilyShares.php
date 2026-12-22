@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Support;
 
 use App\Models\User;
 use App\Modules\Accounts\Actions\Access\RevokeAccess;
+use App\Modules\Accounts\Actions\Invitations\EndSentInvitations;
 use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\Person;
 use Illuminate\Database\Query\Builder;
@@ -19,7 +20,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class FamilyShares
 {
-    public function __construct(private readonly RevokeAccess $revoke) {}
+    public function __construct(private readonly RevokeAccess $revoke, private readonly EndSentInvitations $invitations) {}
 
     public function end(User $actor, string $groupId, Person $leaver, User $leaverUser): void
     {
@@ -36,6 +37,12 @@ final class FamilyShares
         foreach ($held->orderBy('id')->get()->concat($given->orderBy('id')->get()) as $grant) {
             $this->revoke->handle($actor, $grant, 'left_family');
         }
+    }
+
+    /** The caregivers the leaver has asked for the group's people. By itself and later than end(): after the user rows (EndSentInvitations). */
+    public function endInvitations(string $groupId, User $leaverUser): void
+    {
+        $this->invitations->endCaregiversOf($leaverUser->id, $groupId);
     }
 
     /** Everyone who is in the group now. */
