@@ -4,7 +4,151 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Actions\Moves;
 
+use App\Core\Audit\AuditLogger;
+use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\PhoneMoveNotices;
+use App\Modules\Foundation\Actions\ConsumeTicket;
+use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\CodeProblem;
+use App\Modules\Foundation\Support\SecondStepLock;
+use App\Modules\Foundation\Support\TicketKind;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
+
 /**
- * An Action (plan-WP-08 Files). Empty since step 1; one owner: group D (rights), who builds it test first.
+ * "This was not me" of a support number move (plan-WP-08 decision 37, R16 b): the owner of the account stops it, from the
+ * app where they are signed in or with the link in the SMS to the OLD number. The request is rejected with `objected_at`,
+ * and the staff who decide hear it. The account is not locked: the owner still has it.
+ *
+ * Rows in the lock order ConfirmPhoneChange owns: the account (1), the link's ticket (2), the request (3). The approval
+ * takes 1 first too, so an objection and an approval never overlap: whichever comes second finds the other's status.
+ *
+ * The link is judged by the REQUEST, not by its ticket having been spent: ConsumeTicket::voidAll spends every ticket of an
+ * account that staff lock, and an owner must be able to stop a move of an account that was locked too. The link still
+ * ends 72 hours after it was sent, and once the request is closed there is nothing left for it to do.
  */
-final class ObjectToNumberMove {}
+final class ObjectToNumberMove
+{
+    /** What the page of the link shows (types/accounts-pages.d.ts, NumberMoveObjectPageProps). */
+    public const string CONFIRM = 'confirm';
+
+    public const string DONE = 'done';
+
+    public const string INVALID = 'invalid';
+
+    public function __construct(
+        private readonly SecondStepLock $lock,
+        private readonly ConsumeTicket $tickets,
+        private readonly Clock $clock,
+        private readonly AuditLogger $audit,
+        private readonly PhoneMoveNotices $notices,
+    ) {}
+
+    /**
+     * The signed-in owner. A move that is already stopped stays as it is and answers the same.
+     *
+     * @throws AccountsProblem 409 phone_move_closed, when it was already completed
+     */
+    public function bySignedIn(User $owner, PhoneChangeRequest $request): void
+    {
+        DB::transaction(function () use ($owner, $request): void {
+            $this->lock->lockUser($owner->id);
+            $open = $this->locked($owner->id, $request->id);
+            if ($open?->status === 'completed') {
+                throw new AccountsProblem('phone_move_closed', 409);
+            }
+            if ($open !== null) {
+                $this->reject($open);
+            }
+        }, 2);
+    }
+
+    /** What the link can still do. Reads only: opening a link (or a message app previewing it) changes nothing. */
+    public function linkState(string $token): string
+    {
+        $link = $this->link($token);
+        if ($link === null) {
+            return self::INVALID;
+        }
+        $request = PhoneChangeRequest::query()->where('id', $link['request'])->where('user_id', $link['user'])->first();
+
+        return match (true) {
+            $request === null || $request->status === 'completed' => self::INVALID,
+            $request->status === 'rejected' => $request->objected_at === null ? self::INVALID : self::DONE,
+            default => self::CONFIRM,
+        };
+    }
+
+    /** The holder of the link confirmed. @return string the state of the page after it */
+    public function byLink(string $token): string
+    {
+        $link = $this->link($token);
+        if ($link === null) {
+            return self::INVALID;
+        }
+
+        return DB::transaction(function () use ($token, $link): string {
+            $this->lock->lockUser($link['user']);
+            // Under the lock of the account: a twin of this press waits here, then finds the request stopped.
+            $this->tickets->lockForStep($token, TicketKind::MoveObjection, Surface::PatientWeb, userId: $link['user']);
+            $open = $this->locked($link['user'], $link['request']);
+            if ($open === null || $open->status === 'completed') {
+                return self::INVALID;
+            }
+            if ($open->status === 'rejected') {
+                return $open->objected_at === null ? self::INVALID : self::DONE;
+            }
+            try {
+                $this->tickets->consume($token, TicketKind::MoveObjection, Surface::PatientWeb, userId: $link['user']);
+            } catch (CodeProblem) {
+                // Spent by a staff lock: the open request decides (the class comment).
+            }
+            $this->reject($open);
+
+            return self::DONE;
+        }, 2);
+    }
+
+    /**
+     * The account and request a live link names, or null. The row lock of lockForStep ends with this small transaction, so
+     * no path here waits for the account while it holds the ticket.
+     *
+     * @return array{user: string, request: string}|null
+     */
+    private function link(string $token): ?array
+    {
+        try {
+            $row = DB::transaction(fn () => $this->tickets->lockForStep($token, TicketKind::MoveObjection, Surface::PatientWeb));
+        } catch (CodeProblem) {
+            return null;
+        }
+        $expires = $row->getAttribute('expires_at');
+        $state = $row->getAttribute('state_enc');
+        $user = $row->getAttribute('user_id');
+        if (! $expires instanceof CarbonInterface || ! $expires->greaterThan($this->clock->now()) || ! is_string($user) || ! is_array($state) || ! is_string($state['request_id'] ?? null)) {
+            return null;
+        }
+
+        return ['user' => $user, 'request' => $state['request_id']];
+    }
+
+    private function locked(string $userId, string $requestId): ?PhoneChangeRequest
+    {
+        return PhoneChangeRequest::query()->where('id', $requestId)->where('user_id', $userId)->where('method', 'support_check')->lockForUpdate()->first();
+    }
+
+    /** Stops an open request (locked by the caller); one that is already stopped is left alone. */
+    private function reject(PhoneChangeRequest $request): void
+    {
+        if (! in_array($request->status, ['pending', 'verified'], true)) {
+            return;
+        }
+        $before = $request->status;
+        $request->forceFill(['status' => 'rejected', 'objected_at' => $this->clock->now(), 'new_phone_enc' => null])->save();
+        $this->audit->audit('phone_move.objected', $request, ['status' => $before], ['status' => 'rejected']);
+        $this->notices->objected($request);
+    }
+}

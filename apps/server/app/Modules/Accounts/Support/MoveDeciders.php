@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Support;
+
+use App\Models\User;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Support\Collection;
+
+/**
+ * The staff who may check, approve or refuse a support number move: an active account with a live role that holds the key
+ * (plan-WP-08 decision 37, O4). Read from the tables on every call, never from the cached permission set, so an Action that
+ * asks under the request's lock sees a role taken away a moment ago.
+ */
+final class MoveDeciders
+{
+    public const string KEY = 'accounts.phone_move.approve';
+
+    /** @return Collection<int, User> */
+    public static function all(): Collection
+    {
+        return self::query()->orderBy('id')->get();
+    }
+
+    public static function mayDecide(string $userId): bool
+    {
+        return self::query()->whereKey($userId)->exists();
+    }
+
+    /** @return Builder<User> */
+    private static function query(): Builder
+    {
+        return User::query()->where('status', 'active')->whereIn('id', fn ($holders) => $holders->select('user_roles.user_id')->from('user_roles')
+            ->join('role_permissions', 'role_permissions.role_id', '=', 'user_roles.role_id')
+            ->join('permissions', 'permissions.id', '=', 'role_permissions.permission_id')
+            ->where('permissions.key', self::KEY)->whereNull('user_roles.revoked_at'));
+    }
+}

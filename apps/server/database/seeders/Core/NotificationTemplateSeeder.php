@@ -74,6 +74,10 @@ final class NotificationTemplateSeeder extends Seeder
         // plan-WP-08 group D2 (support, decisions 36 and 37). To every active admin when one staff user passes the daily
         // look-up count: the staff name and the count, never a patient.
         'accounts.patient_lookup_high' => ['অনেক বেশি রোগী খোঁজা হয়েছে', '{{staff}} আজ {{count}} বার রোগীর অ্যাকাউন্ট খুঁজেছেন, যা দৈনিক সতর্কতার সংখ্যার বেশি। রেকর্ড ইতিহাসে দেখুন।', 'Many patient look-ups', '{{staff}} made {{count}} patient look-ups today, more than the daily alert count. Check the record history.'],
+        // Decision 37, the support number move: the warning to the owner, and to the staff who may decide that one waits.
+        'accounts.phone_move_requested' => ['আপনার ফোন নম্বর বদলের অনুরোধ এসেছে', 'কেউ আপনার অ্যাকাউন্ট অন্য একটি ফোন নম্বরে নিতে চেয়েছেন। আপনি না হলে এখনই "এটা আমি নই" চাপুন।', 'Someone asked to change your phone number', 'Someone asked to move your account to another phone number. If this was not you, press "This was not me" now.'],
+        'accounts.phone_move_objected' => ['মালিক নম্বর বদল থামিয়েছেন', 'অ্যাকাউন্টের মালিক জানিয়েছেন, নম্বর বদলের অনুরোধটি তাঁর নয়। অনুরোধটি বন্ধ হয়েছে। নতুন অনুরোধ এলে বাড়তি সতর্ক থাকুন।', 'The owner stopped a number move', 'The owner of the account said the number move was not theirs. The request is closed. Take extra care if a new one comes.'],
+        'accounts.phone_move_received' => ['নম্বর বদলের একটি অনুরোধ অপেক্ষায় আছে', 'পুরোনো নম্বর হারানো একজন রোগী অ্যাকাউন্ট নতুন নম্বরে নিতে চেয়েছেন। নম্বর বদলের পাতায় অনুরোধটি যাচাই করুন।', 'A number move waits', 'A patient who lost the old number asked to move the account to a new one. Check the request on the number moves page.'],
     ];
 
     /**
@@ -86,6 +90,11 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.invitation_received' => [
             '{{brand}}: আপনার একটি আমন্ত্রণ আছে। দেখতে এই নম্বর দিয়ে সাইন ইন করুন।',
             'You have an invitation on {{brand}}. Sign in with this number to see it.',
+        ],
+        // plan-WP-08 group D2 (decision 37): to the OLD number, with the single-use objection link. No name, no number.
+        'accounts.phone_move_requested' => [
+            '{{brand}}: কেউ আপনার অ্যাকাউন্ট অন্য একটি নম্বরে নিতে চেয়েছেন। আপনি না হলে {{hours}} ঘণ্টার মধ্যে এখানে জানান: {{link}}',
+            '{{brand}}: someone asked to move your account to another number. If this was not you, tell us within {{hours}} hours here: {{link}}',
         ],
     ];
 

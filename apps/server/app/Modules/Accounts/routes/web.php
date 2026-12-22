@@ -10,6 +10,7 @@ use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
 use App\Modules\Accounts\Http\Controllers\Web\HealthRowsController;
 use App\Modules\Accounts\Http\Controllers\Web\InvitationController;
 use App\Modules\Accounts\Http\Controllers\Web\LostNumberController;
+use App\Modules\Accounts\Http\Controllers\Web\NumberMoveObjectionController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
@@ -130,4 +131,13 @@ Route::prefix('app/lost-number')->middleware(['guest-surface:app', 'auth-page', 
     Route::post('code', [LostNumberController::class, 'sendCode'])->middleware('throttle:otp_send')->name('.code');
     Route::post('verify', [LostNumberController::class, 'verify'])->middleware('throttle:otp_verify')->name('.verify');
     Route::post('change-number', [LostNumberController::class, 'changeNumber'])->name('.change-number');
+    // `upload` counts before the photo is read: a picture inside every limit still costs the server its size.
+    Route::post('/', [LostNumberController::class, 'submit'])->middleware('throttle:upload')->name('.submit');
 });
+// "This was not me": the owner's button (no consent-current: a take-over is stopped first, decision 24) and the link in the
+// SMS to the old number, public by design like the freeze link: GET asks, POST (CSRF) objects. {move} is read by the
+// controller among the caller's own requests (404 for any other).
+Route::post('app/phone-moves/{move}/object', [NumberMoveObjectionController::class, 'object'])->whereUuid('move')
+    ->middleware(['auth', 'device-session', 'surface:app', 'idle', 'can:'.AccountPermissions::PHONE_CHANGE, 'throttle:api'])->name('app.phone-moves.object');
+Route::get('phone-move/object/{token}', [NumberMoveObjectionController::class, 'show'])->middleware(['auth-page', 'throttle:public'])->name('phone-move.object');
+Route::post('phone-move/object/{token}', [NumberMoveObjectionController::class, 'confirm'])->middleware(['auth-page', 'throttle:public'])->name('phone-move.object.submit');

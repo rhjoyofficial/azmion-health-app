@@ -31,6 +31,7 @@
     "accounts_errors.nid_limit": "Too many NID tries. Try again in {m} minutes.",
     "accounts_errors.nid_unavailable": "This NID cannot be saved here. Contact support if it is yours.",
     "accounts_errors.own_account_move_refused": "This account cannot take the record. Sign in with the young person's own new number and try again.",
+    "accounts_errors.phone_move_closed": "This number move is already finished and cannot be stopped here. Contact support now.",
     "accounts_errors.phone_move_own_number": "This request moves an account to your own number. Another person must check it.",
     "accounts_errors.phone_move_unavailable": "This number cannot be used for a move. Contact support.",
     "accounts_errors.precondition_required": "This change could not be sent. Open the page again and try once more.",

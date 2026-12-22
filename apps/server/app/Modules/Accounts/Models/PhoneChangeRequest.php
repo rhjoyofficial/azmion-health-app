@@ -7,6 +7,7 @@ namespace App\Modules\Accounts\Models;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Accounts\PhoneChangeRequestFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -17,6 +18,15 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A request to move a login to a new phone number (spec/02 phone_change_requests, FR-ACC-14). Both numbers are kept
  * only as blind indexes (BlindIndex::PHONE).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * The columns of the support move (plan-WP-08 decision 37, migration 003080):
+ *
+ * @property string|null $new_phone_enc the new number, cleared when the move closes
+ * @property string|null $approved_by
+ * @property CarbonImmutable|null $approved_at
+ * @property CarbonImmutable|null $objected_at
+ * @property bool|null $name_matched
+ * @property bool|null $birth_date_matched
  */
 #[UseFactory(PhoneChangeRequestFactory::class)]
 final class PhoneChangeRequest extends Model
@@ -58,5 +68,11 @@ final class PhoneChangeRequest extends Model
     public function checker(): BelongsTo
     {
         return $this->belongsTo(User::class, 'checked_by');
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function approver(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'approved_by');
     }
 }

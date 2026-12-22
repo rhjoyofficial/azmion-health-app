@@ -16,4 +16,7 @@ final class AccountPermissions
     public const string CAREGIVERS = 'accounts.caregivers.link';
 
     public const string ACTING_FOR = 'accounts.acting_for.use';
+
+    /** Group D2 (decision 37): the owner stops a support move of their own account. */
+    public const string PHONE_CHANGE = 'accounts.phone.change_own';
 }

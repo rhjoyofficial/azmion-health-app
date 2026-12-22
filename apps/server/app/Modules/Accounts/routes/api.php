@@ -79,4 +79,9 @@ Route::patch('me/preferences', PreferencesController::class)
 Route::prefix('phone-change-requests')->middleware('throttle:public')->name('api.phone-change-requests')->group(function (): void {
     Route::post('code', [NumberMoveController::class, 'code'])->middleware('throttle:otp_send')->name('.code');
     Route::post('verify', [NumberMoveController::class, 'verify'])->middleware('throttle:otp_verify')->name('.verify');
+    Route::post('/', [NumberMoveController::class, 'submit'])->middleware('throttle:upload')->name('.submit');
 });
+// The owner's "This was not me" in the app, without consent-current (decision 24), as on the web.
+Route::post('me/phone-change-requests/{move}/object', [NumberMoveController::class, 'object'])->whereUuid('move')
+    ->middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'can:'.AccountPermissions::PHONE_CHANGE, 'throttle:api'])
+    ->name('api.me.phone-change-requests.object');

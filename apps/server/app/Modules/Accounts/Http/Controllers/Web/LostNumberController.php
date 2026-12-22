@@ -9,6 +9,10 @@ use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Accounts\Actions\Moves\CheckNumberMoveCode;
 use App\Modules\Accounts\Actions\Moves\RequestNumberMoveCode;
+use App\Modules\Accounts\Actions\Moves\StartSupportNumberMove;
+use App\Modules\Accounts\Http\Requests\NumberMoveRequest;
+use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\EvidenceRefused;
 use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Foundation\Http\Controllers\Web\SignInController;
 use App\Modules\Foundation\Http\Requests\CodeRequest;
@@ -89,6 +93,29 @@ final class LostNumberController
         $issued = $codes->handle(Surface::PatientWeb, $phone, (string) $request->input('code'));
         $session->put(RateLimits::SESSION_TICKET, $issued->ticket);
         $session->put(WebSignIn::STEP, 'move_form');
+
+        return self::page();
+    }
+
+    /**
+     * The ticket works once, so whatever the Action answers it is let go: a refusal starts over at the number step.
+     *
+     * @throws CodeProblem|AccountsProblem|EvidenceRefused
+     */
+    public function submit(NumberMoveRequest $request, StartSupportNumberMove $moves): RedirectResponse
+    {
+        $ticket = $request->session()->pull(RateLimits::SESSION_TICKET);
+        if ($this->step($request) !== 'move_form' || ! is_string($ticket)) {
+            return $this->restart($request, 'code_required');
+        }
+        try {
+            $moves->handle(Surface::PatientWeb, $ticket, $request->oldPhone(), $request->typed(), (string) $request->validated('evidence_kind'), $request->photo());
+        } catch (CodeProblem|AccountsProblem|EvidenceRefused $refused) {
+            $request->session()->forget(WebSignIn::PROGRESS_KEYS);
+
+            throw $refused;
+        }
+        $request->session()->put(WebSignIn::STEP, 'move_done');
 
         return self::page();
     }

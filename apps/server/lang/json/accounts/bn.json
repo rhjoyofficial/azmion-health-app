@@ -1,6 +1,8 @@
 {
     "accounts.admin.toast.signed_out_all": "সব ডিভাইস থেকে সাইন আউট করা হয়েছে।",
     "accounts.family.default_name": "{name}-এর পরিবার",
+    "accounts.phone_move.received": "আপনার অনুরোধ পেয়েছি। সাপোর্ট নতুন নম্বরে আপনার সাথে যোগাযোগ করবে।",
+    "accounts.phone_move.toast.objected": "নম্বর বদল থামানো হয়েছে। আপনার অ্যাকাউন্ট আগের মতোই আছে।",
     "accounts.tabs.access_log": "কে আমার তথ্য দেখেছে",
     "accounts.tabs.caregivers": "পরিচর্যাকারী",
     "accounts.tabs.consents": "সম্মতি",

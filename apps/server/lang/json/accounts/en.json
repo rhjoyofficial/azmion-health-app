@@ -1,6 +1,8 @@
 {
     "accounts.admin.toast.signed_out_all": "Signed out of every device.",
     "accounts.family.default_name": "{name}'s family",
+    "accounts.phone_move.received": "Request received. Support will contact you on the new number.",
+    "accounts.phone_move.toast.objected": "The number move was stopped. Your account stays as it was.",
     "accounts.tabs.access_log": "Who saw my record",
     "accounts.tabs.caregivers": "Caregivers",
     "accounts.tabs.consents": "Consents",
