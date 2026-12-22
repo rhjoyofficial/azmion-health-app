@@ -10,7 +10,7 @@ import { RequestStatus, isOpenRequest } from './request-status';
 import type { RequestStatusCode } from './request-status';
 
 const words: Record<RequestStatusCode, { en: string; bn: string }> = {
-    received: { en: 'Received', bn: 'গ্রহণ করা হয়েছে' },
+    received: { en: 'Received', bn: 'অনুরোধ এসেছে' },
     in_progress: { en: 'In progress', bn: 'কাজ চলছে' },
     waiting_patient: {
         en: 'We need an answer from you',
@@ -168,6 +168,28 @@ describe('request status', () => {
 
         expect(screen.getByText('File ready')).toBeInTheDocument();
     });
+
+    it.each([
+        ['en', 'Other status'],
+        ['bn', 'অন্য অবস্থা'],
+    ] as const)(
+        'a status it does not know yet gets a plain badge, %s',
+        (locale, text) => {
+            renderKit(
+                <RequestStatus
+                    status={'switched_off' as RequestStatusCode}
+                    dueAt="2026-12-01T12:00:00+06:00"
+                    overdue
+                />,
+                { locale },
+            );
+
+            expect(
+                screen.getByText(text).closest('[data-tone]'),
+            ).toHaveAttribute('data-tone', 'neutral');
+            expect(screen.queryByText(/switched_off/)).toBeNull();
+        },
+    );
 
     it('knows which statuses are open', () => {
         expect(isOpenRequest('received')).toBe(true);

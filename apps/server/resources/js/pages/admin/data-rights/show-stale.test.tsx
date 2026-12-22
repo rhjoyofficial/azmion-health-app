@@ -159,19 +159,28 @@ describe('data rights request, a newer profile under a kept form', () => {
             ),
         ).toBeInTheDocument();
 
-        await saveWith(user, 'done');
-        // "done" needs an outcome: type it and save again.
+        // Old values are never sent again: the save waits until the fresh profile is loaded.
+        expect(
+            screen.getByRole('button', { name: 'Save change' }),
+        ).toBeDisabled();
+
+        await user.click(
+            screen.getByRole('button', { name: 'Load the fresh values' }),
+        );
+        await user.selectOptions(
+            screen.getByRole('combobox', { name: /^Blood group/ }),
+            'O+',
+        );
         await user.type(
             screen.getByRole('textbox', { name: /^Outcome for the patient/ }),
             'Blood group corrected',
         );
-        await user.click(screen.getByRole('button', { name: 'Save change' }));
+        await saveWith(user, 'done');
 
         const data = lastSent();
 
-        // The version the values came from: the server answers with a stale save, never a quiet overwrite.
-        expect(data.version).toBe('v-7');
-        expect(data.name).toBe('Rafi Ahmed');
+        expect(data.version).toBe('v-8');
+        expect(data.name).toBe('Rafi Ahmed Khan');
         expect(data.blood_group).toBe('O+');
     });
 
