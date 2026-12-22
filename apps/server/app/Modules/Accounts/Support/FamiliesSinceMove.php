@@ -226,7 +226,7 @@ final class FamiliesSinceMove
      * A family that cannot stay with the account or with whom it gave it to: the adult who stays and was there longest holds
      * it, and one with no other adult closes, its dependants removed as RemoveDependant removes them (the records are kept).
      *
-     * @throws AccountsProblem 409 member_holds_family: every adult who stays holds a family of their own; one of them must give it up first
+     * @throws AccountsProblem 409 phone_move_family_without_holder: every adult who stays holds a family of their own; one must hand theirs over first
      */
     private function settle(User $staff, User $account, Person $own, FamilyGroup $group, CarbonImmutable $since, CarbonImmutable $at): void
     {
@@ -235,7 +235,7 @@ final class FamiliesSinceMove
         $staying = (clone $live)->whereIn('member_role', self::ADULTS)->whereNotIn('id', $leaving->pluck('id')->all())->where('person_id', '<>', $own->id);
         if ($staying->exists()) {
             $heir = $staying->whereNotIn('person_id', FamilyMember::query()->select('person_id')->where('member_role', 'holder')->whereNull('left_at'))
-                ->orderBy('joined_at')->orderBy('id')->first() ?? throw new AccountsProblem('member_holds_family', 409);
+                ->orderBy('joined_at')->orderBy('id')->first() ?? throw new AccountsProblem('phone_move_family_without_holder', 409);
             (clone $live)->where('member_role', 'holder')->update(['member_role' => 'adult', 'updated_at' => $at->format(self::TIME)]);
             $heir->forceFill(['member_role' => 'holder', 'can_manage_dependants' => true, 'updated_at' => $at])->save();
             $this->pointAt($group, $heir, $at);

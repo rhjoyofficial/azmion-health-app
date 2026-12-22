@@ -37,6 +37,7 @@
     "accounts_errors.phone_move_check_again": "The check of this request no longer counts: the person who made it may not decide any more. It must be checked again.",
     "accounts_errors.phone_move_closed": "This number move is already finished and cannot be stopped here. Contact support now.",
     "accounts_errors.phone_move_expired": "This request is older than 14 days and closes by itself. Refuse it, or ask the person to send a new one.",
+    "accounts_errors.phone_move_family_without_holder": "This account also holds a second family, and no other adult in it can take it over: each of them holds a family of their own. Ask one of them to hand theirs over, then approve again. Nothing has changed.",
     "accounts_errors.phone_move_first_checker": "You checked the move that this request undoes. Two other people must decide.",
     "accounts_errors.phone_move_needs_admin": "Somebody disputes this account, so only an admin can approve this move.",
     "accounts_errors.phone_move_needs_unlock": "This approval also opens a locked account, so somebody who may unlock accounts must give it.",
