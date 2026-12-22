@@ -766,6 +766,7 @@ spec/02: `account_invitations` (one table for family, caregiver and own-account 
 - Retention sweep across every module (time-based deletion, the final removal of a removed dependant's record included), the off-site deletion log and its replay after a restore, backups, fraud signals with the family-on-one-phone exclusion and the queue that shows the NID-tries flag of decision 7, consult legal holds in use: **WP-25**.
 - The antivirus scan and PDF rewrite of uploads (spec/03 8.5); until then no WP-08 route accepts a PDF: **WP-18**.
 - The account switcher on one phone, the app lock, the patient app screens PA-*: **WP-28**.
+- The API gives the app the text and version of `caregiver_link`, `dependant_permission` and `family_membership`, by key, before the app sends those versions (`Http/Controllers/Api/ConsentTextsController.php`; review RW8AF, F8): **WP-28**.
 - A real SMS gateway: not in this build (K6).
 - A delivery report of a text that clears `last_notice_at` when the text did not arrive: with the real SMS service (K6; decision 51).
 - A notice to staff about a growing row of due deletions, and a filter "stopped" on AD-23: left out by the lead (22 Dec 2026); a stop tells staff once and shows on its row.
@@ -980,6 +981,18 @@ Decisions on the open points, each the lead's decision under Joy's word of 21 De
 - L16: `remove_nid` on the identity save removes the NID, with the step-up and cool-off of the save; an empty box still leaves it. It counts as no try of a number. Decision 7.
 - W8A-8: the page and the API show the percentage computed at the read, as the missing fields are; the stored column stays what the last save computed. Decision 6.
 - L11, NOT built now, a named item for group F: when an account is erased, its display name in the notices of other people (a caregiver's name in `accounts.caregiver_link_active` and the like) must go too; the erasure row report names these rows. Decisions 31 and 33.
+
+22 Dec 2026, lead's decisions after review RW8AF (`H:/WORK/AZMION/wp08-scratch/review-W8AF/REPORT.md`), built in the round W8AF2:
+- F1, F10: a lock of an account (staff lock or the owner's freeze link) ends every invitation it has sent, of every kind, in the transaction of the lock: status `cancelled`, audit row `invitation.cancelled` with the reason `account_locked`. The unlock does it once more, for a send that committed in the instant after the lock. Invitations the account has received stay. Foundation asks through the Core contract `Auth\Contracts\SentInvitations`. Decision 14.
+- Lock order, completed: groups, persons, users, then invitation rows. `LeaveFamily` ends the waiting invitations of a dissolved family after the user rows.
+- F3: leaving a family is audited with the role FAD. Decision 4.
+- F4: `dontFlash` also holds every field of the allergy and condition forms and the blood group.
+- F5: the accept of a caregiver invitation asks the sender's `accounts.acting_for.use` when the sender manages a dependant; without it the invitation answers `invitation_ended`. Decisions 4 and 21.
+- F6: GET `/api/v1/profiles` lists the own person alone to a viewer without `accounts.acting_for.use`. Decision 4.
+- F7: the cap of 200 rows holds at both isolation levels: the person row is locked by a no-op UPDATE. Decision 9.
+- F9: an accept locks all user rows it will touch once, in id order.
+- Only the holder lets an adult in, at the send and at the accept: one reader (`Families::mayInviteAdults`: the live holder, with `accounts.family_adults.manage`) answers both, the accept under the group lock; otherwise `invitation_ended`. A hand-over ends the open family-adult invitations of the group in its own transaction, after the user rows: status `cancelled`, reason `holder_transferred`. Caregiver invitations of the old holder stay: their accept asks whether the sender still manages the person. Decisions 14, 16 and 21.
+- F2 is built by group B; F8 is on the list "Not in WP-08" for WP-28.
 
 ## Changes of 22 Dec 2026: deletion with a wait (CR-28)
 
