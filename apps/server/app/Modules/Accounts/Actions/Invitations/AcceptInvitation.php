@@ -110,14 +110,15 @@ final class AcceptInvitation
 
     /**
      * The caregiver's side of decision 21: the link, its grants until the link's end date, the CG role, the notice that
-     * names who came in. The managing side must still be one: an invitation does not outlive the right to send it.
+     * names who came in. The managing side must still be one, with the permission the send asked (review RW8AF, F5): an
+     * invitation does not outlive the right to send it.
      */
     private function openLink(User $caregiver, AccountInvitation $invitation): void
     {
         $person = $this->guard->lock((string) $invitation->person_id);
         $own = $this->families->ownPerson($caregiver);
         $inviter = $this->liveInviter($caregiver, $invitation);
-        if ($this->access->basis($inviter, $person->id, Scope::Manage) === null) {
+        if ($this->guard->basisOf($inviter, $person->id, Scope::Manage) === null) {
             throw new AccountsProblem('invitation_ended', 409);
         }
         if ($this->access->basis($caregiver, $person->id, Scope::Manage) !== null) {

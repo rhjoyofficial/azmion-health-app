@@ -36,8 +36,9 @@ final class LeaveFamily
 
         DB::transaction(function () use ($actor, $groupId): void {
             $group = $this->families->lock($groupId);
-            $row = $this->families->adult($actor, $groupId);
+            // The person first: adult() then names FAD, the role this is done in (decision 4).
             $person = $this->families->ownPerson($actor);
+            $row = $this->families->adult($actor, $groupId);
             $others = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereKeyNot($row->id)->pluck('member_role');
             $adultsStay = $others->contains(fn (string $role): bool => $role !== 'dependant');
             if (! $adultsStay && $others->isNotEmpty()) {
