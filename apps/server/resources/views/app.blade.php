@@ -1,6 +1,6 @@
 @php($ui = \App\Core\Ui\SharedUiProps::forView(request()))
 <!DOCTYPE html>
-<html lang="{{ $ui['locale'] }}" @class(['dark' => $ui['theme'] === 'dark', 'large-text' => $ui['large_text']])>
+<html lang="{{ $ui['locale'] }}" @class(['dark' => $ui['theme'] === 'dark', 'large-text' => $ui['large_text']]){{ $ui['low_data'] ? ' data-low-data' : '' }}>
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">

@@ -79,7 +79,7 @@ final class SharedUiProps
     /**
      * What the Blade root view needs, from the same request-scoped reads as the props.
      *
-     * @return array{locale: string, theme: string, large_text: bool, title: string, brand_style: string}
+     * @return array{locale: string, theme: string, large_text: bool, low_data: bool, title: string, brand_style: string}
      */
     public static function forView(Request $request): array
     {
@@ -90,6 +90,7 @@ final class SharedUiProps
             'locale' => $preferences->locale(),
             'theme' => $preferences->theme(),
             'large_text' => $preferences->largeText(),
+            'low_data' => $preferences->lowData(),
             'title' => $brand->name($preferences->locale()),
             'brand_style' => $brand->style(),
         ];
