@@ -63,6 +63,7 @@
     "settings_catalogue.group.pass": "পাস",
     "settings_catalogue.group.dues": "বকেয়া",
     "settings_catalogue.group.videos": "স্বাস্থ্য ভিডিও",
+    "settings_catalogue.group.site": "ওয়েবসাইট",
     "settings_catalogue.brand.name_en.label": "পণ্যের নাম (ইংরেজি)",
     "settings_catalogue.brand.name_en.description": "ইংরেজিতে পণ্যের নাম, প্রতিটি স্ক্রিন, বার্তা ও পিডিএফে দেখানো হয়।",
     "settings_catalogue.brand.name_bn.label": "পণ্যের নাম (বাংলা)",
@@ -494,5 +495,7 @@
     "settings_catalogue.auth.staff_approval_minutes.label": "দ্বিতীয় অ্যাডমিনের অনুমোদনের সময়",
     "settings_catalogue.auth.staff_approval_minutes.description": "অ্যাডমিন অ্যাকাউন্টের ফোন বদল বা দ্বিতীয় ধাপ রিসেটের অনুরোধ মেয়াদ শেষের আগে কত মিনিট দ্বিতীয় অ্যাডমিনের অপেক্ষায় থাকে (WP-09 নিরাপত্তা পর্যালোচনা)।",
     "settings_catalogue.auth.admin_grant_cooldown_hours.label": "একা অ্যাডমিন ক্ষমতা দেওয়ার আগে অপেক্ষা",
-    "settings_catalogue.auth.admin_grant_cooldown_hours.description": "একজন অ্যাডমিন অন্য অ্যাডমিন অ্যাকাউন্ট লক করলে বা অ্যাডমিন ক্ষমতা সরালে কত ঘণ্টা তিনি একা অ্যাডমিন ক্ষমতা দিতে পারবেন না, যখন অনুমোদনের জন্য অন্য কোনো অ্যাডমিন নেই।"
+    "settings_catalogue.auth.admin_grant_cooldown_hours.description": "একজন অ্যাডমিন অন্য অ্যাডমিন অ্যাকাউন্ট লক করলে বা অ্যাডমিন ক্ষমতা সরালে কত ঘণ্টা তিনি একা অ্যাডমিন ক্ষমতা দিতে পারবেন না, যখন অনুমোদনের জন্য অন্য কোনো অ্যাডমিন নেই।",
+    "settings_catalogue.site.indexing_enabled.label": "সার্চ ইঞ্জিনে ওয়েবসাইট দেখানো",
+    "settings_catalogue.site.indexing_enabled.description": "সার্চ ইঞ্জিন (গুগল ও অন্যান্য) পাবলিক ওয়েবসাইট দেখাতে পারবে। শুরুতে বন্ধ। নমুনা মোড চালু থাকলে এখানে যা-ই থাকুক, ওয়েবসাইট সার্চ ইঞ্জিনের জন্য বন্ধ থাকে। বদলাতে স্টেপ-আপ লাগে।"
 }
