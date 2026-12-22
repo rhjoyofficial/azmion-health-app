@@ -55,6 +55,31 @@ final class ConsentStatus
         return $this->due($user, $user->locale)->filter(fn (ConsentDocument $doc): bool => $doc->is_required)->isEmpty();
     }
 
+    /** The person's latest whole-text answer on a text: 'given', 'withdrawn', or null when there is none. */
+    public function stateOf(string $personId, string $key): ?string
+    {
+        $action = DB::table('consent_current')->where('person_id', $personId)->where('key', $key)->whereNull('purpose')->value('action');
+
+        return is_string($action) ? $action : null;
+    }
+
+    /**
+     * May this purpose be used for the person now (plan-WP-08 decision 24)? Yes when the latest whole-text answer on a
+     * sign-up text that names the purpose is `given`, and the purpose itself is not withdrawn alone (that choice stays
+     * until it is given back, also through a re-consent). Read from the rows at every call: a withdrawal counts at once.
+     */
+    public function allows(string $personId, string $purpose): bool
+    {
+        $rows = DB::table('consent_current')->where('person_id', $personId)->whereIn('key', self::SIGN_UP_KEYS)->where('audience', 'patient')
+            ->where(fn ($query) => $query->whereNull('purpose')->orWhere('purpose', $purpose))
+            ->whereRaw('? = ANY (purposes)', [$purpose])->get(['key', 'purpose', 'action']);
+        if ($rows->isEmpty() || $rows->contains(fn (object $row): bool => $row->action !== 'given')) {
+            return false;
+        }
+
+        return $rows->contains(fn (object $row): bool => $row->purpose === null);
+    }
+
     /**
      * The sign-up documents the person has not accepted in their latest version (required ones first).
      *
