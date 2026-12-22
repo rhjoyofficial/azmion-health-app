@@ -36,7 +36,7 @@ it('stores every page of a signed-in person encrypted', function (Closure $login
 })->with([
     'patient' => [fn (): User => FlowsFixtures::patient(), Surface::PatientWeb, ['/app', '/app/account', '/app/family']],
     'doctor' => [fn (): User => FlowsFixtures::login(['DOC']), Surface::Console, ['/console']],
-    'admin' => [fn (): User => FlowsFixtures::login(['ADM']), Surface::Admin, ['/admin', '/admin/users', '/admin/settings']],
+    'admin' => [fn (): User => FlowsFixtures::login(['ADM']), Surface::Admin, ['/admin', '/admin/staff', '/admin/settings']],
 ]);
 
 it('throws the key away on the sign-in page, whichever way the session ended', function (string $surface): void {
