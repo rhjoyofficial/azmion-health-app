@@ -31,7 +31,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - caregiver: an active link (person, viewer) whose valid_until is NULL or future, AND a live grant of that link for
  *   exactly the scope asked (RL-05). No scope implies another; manage is never a caregiver's.
  * - shared: a live family_share grant for the scope while the two still share a family (the viewer an active holder or
- *   adult of a group where the person is an active member), or a live doctor_share of the viewer's own doctor row.
+ *   adult of a group where the person is an active member, their own profile not removed), or a live doctor_share of the
+ *   viewer's own doctor row.
+ * - an account that is locked or closed holds nothing but its own record (the way back of CR-28): a request is stopped long
+ *   before this class, a job or a notice that asks here is not.
  * - otherwise null; erased and removed persons answer null to everyone (removed_record aside).
  *
  * It also answers the two Core questions (bound in AccountsServiceProvider): acting for is family_manager or caregiver,
@@ -99,6 +102,26 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         return match (true) {
             in_array($key, $facts['caregiver'], true) => PersonBasis::Caregiver,
             in_array($key, $facts['shared'], true) => PersonBasis::Shared,
+            default => null,
+        };
+    }
+
+    /**
+     * Why $viewer may touch anything of this person at all, whatever the scope, or null: the question of PrivacyFilter
+     * (decision 18). It opens nothing: each read still asks for its own scope. A plain read, as basis().
+     */
+    public function anyBasis(User $viewer, string $personId): ?PersonBasis
+    {
+        $facts = $this->facts($viewer, $personId);
+        if ($facts === null || $facts['erased_at'] !== null || $facts['deleted_at'] !== null) {
+            return null;
+        }
+
+        return match (true) {
+            $facts['user_id'] === $viewer->id => PersonBasis::Own,
+            $facts['manages'] => PersonBasis::FamilyManager,
+            $facts['caregiver'] !== [] => PersonBasis::Caregiver,
+            $facts['shared'] !== [] => PersonBasis::Shared,
             default => null,
         };
     }
@@ -238,6 +261,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
 
         $row = DB::selectOne(<<<'SQL'
             SELECT p.user_id, p.deleted_at, p.erased_at,
+                EXISTS (SELECT 1 FROM users vu WHERE vu.id = :viewer8 AND vu.status = 'active') AS viewer_active,
                 EXISTS (
                     SELECT 1 FROM family_members d
                     JOIN family_members m ON m.family_group_id = d.family_group_id
@@ -275,7 +299,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
                             SELECT 1 FROM family_members vm
                             JOIN persons vp ON vp.id = vm.person_id
                             JOIN family_members pm ON pm.family_group_id = vm.family_group_id
-                            WHERE vp.user_id = :viewer6 AND vp.erased_at IS NULL
+                            WHERE vp.user_id = :viewer6 AND vp.erased_at IS NULL AND vp.deleted_at IS NULL
                               AND vm.member_role IN ('holder', 'adult') AND vm.left_at IS NULL
                               AND pm.person_id = p.id AND pm.left_at IS NULL
                          ))
@@ -287,19 +311,21 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             WHERE p.id = :person
             SQL, [
             'viewer1' => $viewer->id, 'viewer2' => $viewer->id, 'viewer3' => $viewer->id, 'viewer4' => $viewer->id,
-            'viewer5' => $viewer->id, 'viewer6' => $viewer->id, 'viewer7' => $viewer->id,
+            'viewer5' => $viewer->id, 'viewer6' => $viewer->id, 'viewer7' => $viewer->id, 'viewer8' => $viewer->id,
             'now1' => $now, 'now2' => $now, 'now3' => $now, 'now4' => $now, 'now5' => $now,
             'person' => $personId,
         ]);
+
+        $active = $row !== null && (bool) $row->viewer_active;
 
         return $this->facts[$memo] = $row === null ? null : [
             'user_id' => $row->user_id === null ? null : (string) $row->user_id,
             'deleted_at' => $row->deleted_at === null ? null : (string) $row->deleted_at,
             'erased_at' => $row->erased_at === null ? null : (string) $row->erased_at,
-            'manages' => (bool) $row->manages,
-            'manages_removed' => (bool) $row->manages_removed,
-            'caregiver' => self::textArray($row->caregiver),
-            'shared' => self::textArray($row->shared),
+            'manages' => $active && (bool) $row->manages,
+            'manages_removed' => $active && (bool) $row->manages_removed,
+            'caregiver' => $active ? self::textArray($row->caregiver) : [],
+            'shared' => $active ? self::textArray($row->shared) : [],
         ];
     }
 

@@ -12,7 +12,19 @@ use Illuminate\Support\Facades\Route;
  */
 
 /** The routes that carry `if-match` (decision 8): the two profile PATCHes and the sharing PUT, added with them. */
-const ACCOUNTS_IF_MATCH_ROUTES = ['PATCH api/v1/me/profile', 'PATCH api/v1/profiles/{person}'];
+const ACCOUNTS_IF_MATCH_ROUTES = ['PATCH api/v1/me/profile', 'PATCH api/v1/profiles/{person}', 'PUT api/v1/profiles/{person}/sharing'];
+
+/**
+ * Group B (decisions 17, 18, 20, 46): who may call each route, its limiter, the person's scope and the step-up, in the
+ * order they run after the sign-in checks. RouteCoverageTest asks for some `can:`; this names which one.
+ */
+const ACCOUNTS_ACCESS_ROUTES = [
+    'GET /sharing' => ['can:accounts.caregivers.link', 'throttle:api', 'person:manage'],
+    'PUT /sharing' => ['can:accounts.caregivers.link', 'throttle:api', 'person:manage'],
+    'POST /hidden-items' => ['can:accounts.caregivers.link', 'throttle:api', 'person:manage'],
+    'DELETE /hidden-items/{rule}' => ['can:accounts.caregivers.link', 'throttle:api', 'person:manage', 'step_up'],
+    'GET /access-log' => ['can:foundation.access_log.read_own', 'throttle:api', 'person:manage'],
+];
 
 beforeEach(function (): void {
     Route::put('/api/v1/_test/if-match', fn () => response()->json(['ran' => true]))->middleware('if-match');
@@ -53,3 +65,20 @@ it('puts if-match on exactly the versioned Accounts writes and on no other route
 
     expect($carrying)->toBe(ACCOUNTS_IF_MATCH_ROUTES);
 });
+
+it('guards each route of sharing, hidden items and the access log with its own permission, limiter, scope and step-up', function (string $route, array $guards): void {
+    [$method, $path] = explode(' ', $route);
+    $uris = $path === '/access-log'
+        ? ['app/account/access-log', 'api/v1/me/access-log', 'api/v1/profiles/{person}/access-log']
+        : ["app/people/{person}{$path}", "api/v1/profiles/{person}{$path}"];
+    $found = [];
+    foreach (Route::getRoutes()->getRoutes() as $candidate) {
+        if (in_array($method, $candidate->methods(), true) && in_array($candidate->uri(), $uris, true)) {
+            $found[$candidate->uri()] = array_values(array_filter($candidate->gatherMiddleware(), fn (string $guard): bool => preg_match('/^(can:|throttle:|person:|step_up$)/', $guard) === 1));
+        }
+    }
+
+    ksort($found);
+    sort($uris);
+    expect($found)->toBe(array_fill_keys($uris, $guards));
+})->with(array_map(fn (string $route): array => [$route, ACCOUNTS_ACCESS_ROUTES[$route]], array_combine(array_keys(ACCOUNTS_ACCESS_ROUTES), array_keys(ACCOUNTS_ACCESS_ROUTES))));

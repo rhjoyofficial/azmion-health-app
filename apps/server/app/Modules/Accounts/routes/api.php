@@ -3,17 +3,20 @@
 declare(strict_types=1);
 
 use App\Core\Http\Middleware\Idempotency;
+use App\Modules\Accounts\Http\Controllers\Api\AccessLogController;
 use App\Modules\Accounts\Http\Controllers\Api\CaregiverLinksController;
 use App\Modules\Accounts\Http\Controllers\Api\ConsentsController;
 use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
 use App\Modules\Accounts\Http\Controllers\Api\DataRequestsController;
 use App\Modules\Accounts\Http\Controllers\Api\FamiliesController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
+use App\Modules\Accounts\Http\Controllers\Api\HiddenItemsController;
 use App\Modules\Accounts\Http\Controllers\Api\InvitationsController;
 use App\Modules\Accounts\Http\Controllers\Api\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Api\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Api\ProfilesController;
 use App\Modules\Accounts\Http\Controllers\Api\RegisterController;
+use App\Modules\Accounts\Http\Controllers\Api\SharingController;
 use App\Modules\Accounts\Http\Middleware\BindDataSubject;
 use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Accounts\Support\ConsentPermissions;
@@ -94,6 +97,21 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         });
         Route::put('profiles/{person}/ai-listening', [ConsentsController::class, 'aiListening'])
             ->middleware(['can:'.ConsentPermissions::AI_LISTENING, 'throttle:api', 'person:manage'])->name('profiles.ai-listening');
+    });
+
+// WP-08 group B (access): sharing, hidden items and "who opened my record" of the patient app (plan-WP-08 decisions 17, 18, 20).
+Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'consent-current'])
+    ->name('api.')->whereUuid(['person'])->group(function (): void {
+        Route::middleware(['can:'.AccountPermissions::CAREGIVERS, 'throttle:api'])->group(function (): void {
+            Route::get('profiles/{person}/sharing', [SharingController::class, 'show'])->middleware('person:manage')->name('profiles.sharing');
+            Route::put('profiles/{person}/sharing', [SharingController::class, 'update'])->middleware(['if-match', 'person:manage'])->name('profiles.sharing.update');
+            Route::post('profiles/{person}/hidden-items', [HiddenItemsController::class, 'store'])->middleware('person:manage')->name('profiles.hidden-items.store');
+            Route::delete('profiles/{person}/hidden-items/{rule}', [HiddenItemsController::class, 'destroy'])->whereUuid('rule')->middleware(['person:manage', 'step_up'])->name('profiles.hidden-items.destroy');
+        });
+        Route::middleware(['can:'.AccountPermissions::ACCESS_LOG, 'throttle:api', 'person:manage'])->group(function (): void {
+            Route::get('me/access-log', AccessLogController::class)->name('me.access-log');
+            Route::get('profiles/{person}/access-log', AccessLogController::class)->name('profiles.access-log');
+        });
     });
 
 // Decision 10: the display choices of any signed-in account, from both apps. The key every role holds for its own account is the gate.

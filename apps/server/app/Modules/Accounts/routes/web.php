@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Http\Controllers\Web\AccessLogController;
 use App\Modules\Accounts\Http\Controllers\Web\CaregiverController;
 use App\Modules\Accounts\Http\Controllers\Web\ConsentController;
 use App\Modules\Accounts\Http\Controllers\Web\ConsentsController;
@@ -10,10 +11,12 @@ use App\Modules\Accounts\Http\Controllers\Web\DependantController;
 use App\Modules\Accounts\Http\Controllers\Web\FamilyController;
 use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
 use App\Modules\Accounts\Http\Controllers\Web\HealthRowsController;
+use App\Modules\Accounts\Http\Controllers\Web\HiddenItemController;
 use App\Modules\Accounts\Http\Controllers\Web\InvitationController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
+use App\Modules\Accounts\Http\Controllers\Web\SharingController;
 use App\Modules\Accounts\Http\Controllers\Web\SignUpController;
 use App\Modules\Accounts\Http\Middleware\BindDataSubject;
 use App\Modules\Accounts\Support\AccountPermissions;
@@ -145,6 +148,20 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
     ->name('app.')->whereUuid(['person'])->group(function (): void {
         Route::get('people/{person}/consents/optional', [ConsentsController::class, 'showOptional'])->name('people.consents.optional');
         Route::post('people/{person}/consents/optional', [ConsentsController::class, 'submitOptional'])->name('people.consents.optional.submit');
+    });
+
+// WP-08 group B (access): sharing, hidden items and "who opened my record" (plan-WP-08 decisions 17, 18, 20). All of it under
+// `manage`: a caregiver or an adult with a share gets 404. Showing an item again asks for a
+// step-up; of the saves only sharing more does, so SetSharing asks itself (decision 46).
+Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page'])
+    ->name('app.')->whereUuid(['person'])->group(function (): void {
+        Route::middleware(['can:'.AccountPermissions::CAREGIVERS, 'throttle:api', 'person:manage'])->group(function (): void {
+            Route::get('people/{person}/sharing', [SharingController::class, 'show'])->name('people.sharing');
+            Route::put('people/{person}/sharing', [SharingController::class, 'update'])->name('people.sharing.update');
+            Route::post('people/{person}/hidden-items', [HiddenItemController::class, 'store'])->name('people.hidden-items.store');
+            Route::delete('people/{person}/hidden-items/{rule}', [HiddenItemController::class, 'destroy'])->whereUuid('rule')->middleware('step_up')->name('people.hidden-items.destroy');
+        });
+        Route::get('account/access-log', AccessLogController::class)->middleware(['can:'.AccountPermissions::ACCESS_LOG, 'throttle:api', 'person:manage'])->name('account.access-log');
     });
 
 // Decision 10: the display choices of any signed-in account, one route a surface. The key every role holds for its own account is the gate.

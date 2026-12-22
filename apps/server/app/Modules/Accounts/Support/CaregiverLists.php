@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\CaregiverLink;
+use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use Illuminate\Support\Collection;
 
@@ -24,7 +25,7 @@ final class CaregiverLists
 
     public function __construct(private readonly CaregiverLinks $links, private readonly PeopleLists $people, private readonly Clock $clock) {}
 
-    /** @return array{given: list<array<string, mixed>>, pending: list<array<string, mixed>>, caringFor: list<array<string, mixed>>, people: list<array<string, mixed>>} */
+    /** @return array{given: list<array<string, mixed>>, pending: list<array<string, mixed>>, caringFor: list<array<string, mixed>>, formerCaringFor: list<array{linkId: string, relationship: string|null, removeUrl: string}>, people: list<array<string, mixed>>} */
     public function forPage(User $viewer): array
     {
         $managed = $this->people->managed($viewer, self::ON_PAGE);
@@ -67,8 +68,31 @@ final class CaregiverLists
                 'personUrl' => "/app/people/{$link->person_id}",
                 'removeUrl' => "/app/caregiver-links/{$link->id}",
             ])->all()),
+            'formerCaringFor' => $this->former($viewer),
             'people' => array_map(fn (array $ref): array => $ref + ['inviteUrl' => "/app/people/{$ref['personId']}/caregivers/new"], $managed),
         ];
+    }
+
+    /**
+     * The viewer's live links to people who were removed from their family. The caregiver may still end such a link, so that
+     * a restore finds none; the row names the relation and nothing else of the person.
+     *
+     * @return list<array{linkId: string, relationship: string|null, removeUrl: string}>
+     */
+    private function former(User $viewer): array
+    {
+        $links = $this->links->live()->where('caregiver_user_id', $viewer->id)
+            ->whereIn('person_id', Person::query()->select('id')->whereNotNull('deleted_at')->whereNull('erased_at'))
+            ->orderByDesc('accepted_at')->orderBy('id')->limit(self::ON_PAGE)->get();
+        // The last row wins: the newest membership of each person.
+        $relations = FamilyMember::query()->whereIn('person_id', $links->pluck('person_id'))->where('member_role', 'dependant')
+            ->orderBy('joined_at')->orderBy('id')->pluck('relationship', 'person_id');
+
+        return array_values($links->map(fn (CaregiverLink $link): array => [
+            'linkId' => $link->id,
+            'relationship' => $relations->get((string) $link->person_id),
+            'removeUrl' => "/app/caregiver-links/{$link->id}",
+        ])->all());
     }
 
     public static function until(CaregiverLink $link): ?string

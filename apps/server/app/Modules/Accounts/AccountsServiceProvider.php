@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts;
 
 use App\Core\Auth\Contracts\ActingForResolver;
+use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
@@ -22,7 +23,9 @@ use App\Modules\Accounts\Policies\DataRightsRequestPolicy;
 use App\Modules\Accounts\Policies\LegalHoldPolicy;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
+use App\Modules\Accounts\Support\PatientDisplayNames;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PrivacyFilter;
 use App\Modules\Accounts\Support\Sections\CaregiverSection;
 use App\Modules\Accounts\Support\Sections\ConsentSection;
 use App\Modules\Accounts\Support\Sections\FamilySection;
@@ -63,6 +66,10 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->tag([
             CaregiverSection::class, ConsentSection::class, FamilySection::class, ProfileSection::class, RequestsSection::class, SecuritySection::class,
         ], PersonDataRegistry::SECTIONS);
+
+        // Group B (access), plan-WP-08 decision 45: the names of patient accounts, for Core's display-name contracts.
+        $this->app->singleton(PatientDisplayNames::class);
+        $this->app->tag([PatientDisplayNames::class], DisplayNamesForKind::TAG);
     }
 
     public function boot(): void
@@ -76,6 +83,8 @@ final class AccountsServiceProvider extends ServiceProvider
         // WP-08 group D1 (rights): who reaches a request of the data rights queue (decision 35), and who holds (decision 34).
         Gate::policy(DataRightsRequest::class, DataRightsRequestPolicy::class);
         Gate::policy(LegalHold::class, LegalHoldPolicy::class);
+        // Group B (access), plan-WP-08 decision 18: every module's list of a person's items asks this, `->withoutHiddenFor($viewer, $personId)`.
+        PrivacyFilter::registerScope();
 
         if ($this->app->routesAreCached()) {
             return;

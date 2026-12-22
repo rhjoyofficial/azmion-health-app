@@ -58,5 +58,7 @@
     "accounts_errors.requester_locked": "The login of the person who asked is locked. Unlock it first; the request stays open.",
     "accounts_errors.requester_without_right": "This request was closed: the person who asked no longer manages this record.",
     "accounts_errors.scope_needs_consults": "To let them agree to a consult, also let them join the consults.",
-    "accounts_errors.scope_not_offered": "One of these permissions cannot be given now. Open the page again and choose."
+    "accounts_errors.scope_not_offered": "One of these permissions cannot be given now. Open the page again and choose.",
+    "accounts_errors.hidden_list_full": "The list of hidden items is full. Show one again before you hide a new one.",
+    "accounts_errors.hide_from_unknown": "This person cannot be chosen now. Open the page again and choose."
 }

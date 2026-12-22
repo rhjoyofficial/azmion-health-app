@@ -16,4 +16,7 @@ final class AccountPermissions
     public const string CAREGIVERS = 'accounts.caregivers.link';
 
     public const string ACTING_FOR = 'accounts.acting_for.use';
+
+    /** "Who opened my record": the own person and the dependants of the family. */
+    public const string ACCESS_LOG = 'foundation.access_log.read_own';
 }

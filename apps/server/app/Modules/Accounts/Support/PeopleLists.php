@@ -39,14 +39,18 @@ final class PeopleLists
     public function __construct(private readonly Clock $clock) {}
 
     /**
-     * The people the viewer answers for (Scope::Manage): the own person first, then the dependants, by name.
+     * The people the viewer answers for (Scope::Manage): the own person first, then the dependants, by name; without
+     * `accounts.acting_for.use` the own person alone, as in people().
      *
      * @return list<array{personId: string, name: string}>
      */
     public function managed(User $viewer, int $limit): array
     {
+        $actsForOthers = Gate::forUser($viewer)->allows(AccountPermissions::ACTING_FOR);
+
         return array_values(Person::query()->whereNull('deleted_at')->whereNull('erased_at')
-            ->where(fn ($people) => $people->where('user_id', $viewer->id)->orWhereRaw(self::MANAGES, [$viewer->id]))
+            ->where(fn ($people) => $people->where('user_id', $viewer->id)
+                ->when($actsForOthers, fn ($people) => $people->orWhereRaw(self::MANAGES, [$viewer->id])))
             ->orderByRaw('(user_id IS NOT DISTINCT FROM ?) DESC', [$viewer->id])->orderBy('display_name')->orderBy('id')->limit($limit)
             ->get(['id', 'display_name'])->map(fn (Person $person): array => ['personId' => $person->id, 'name' => $person->display_name])->all());
     }

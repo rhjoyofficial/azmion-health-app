@@ -8,6 +8,7 @@ use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use Database\Factories\Accounts\PersonFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -44,6 +45,17 @@ final class Person extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * A person who can be shown or picked: not removed and not erased. Every query that puts a person in front of somebody
+     * else takes this scope and never filters the columns by hand, so a new state (CR-28) is added here once.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeOpen(Builder $query): void
+    {
+        $query->whereNull($this->qualifyColumn('deleted_at'))->whereNull($this->qualifyColumn('erased_at'));
     }
 
     /** @return BelongsTo<User, $this> */
