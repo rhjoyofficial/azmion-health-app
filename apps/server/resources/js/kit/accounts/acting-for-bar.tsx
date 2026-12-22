@@ -2,9 +2,11 @@
 // stays under the top bar of every page while the picked person is not the viewer's own, so nobody
 // forgets whose record they are in. The picked person comes from ONE shared prop, `pickedPerson`
 // (`{ personId, name }`, or null), which the server checks again on every request; this bar gives
-// no access and reads nothing else. Same fixed ink on a light tint as the kit's other bars.
+// no access and reads nothing else. Same fixed ink on a light tint as the kit's other bars. It is
+// a region of its own, because it stands outside the header and the main part of the page.
 import { Link, usePage } from '@inertiajs/react';
 import { UserRoundCheck } from 'lucide-react';
+import { useId } from 'react';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
@@ -41,9 +43,11 @@ export function ActingForPersonBar({
     className?: string;
 }) {
     const { t } = useI18n();
+    const wordsId = useId();
 
     return (
-        <div
+        <section
+            aria-labelledby={wordsId}
             data-acting-for="person"
             className={cn(
                 'flex flex-wrap items-center gap-x-3 gap-y-1 bg-surface-info-subtle px-6 py-1.5 text-body text-text-primary max-md:px-4',
@@ -51,7 +55,10 @@ export function ActingForPersonBar({
             )}
         >
             <Icon icon={UserRoundCheck} className="text-text-info" />
-            <p className="min-w-0 flex-1 text-body-strong">
+            <p
+                id={wordsId}
+                className="min-w-0 flex-1 text-body-strong break-words"
+            >
                 {t('accounts.acting_for.bar', { name })}
             </p>
             {backHref ? (
@@ -64,7 +71,7 @@ export function ActingForPersonBar({
                     {t('accounts.acting_for.back')}
                 </Link>
             ) : null}
-        </div>
+        </section>
     );
 }
 

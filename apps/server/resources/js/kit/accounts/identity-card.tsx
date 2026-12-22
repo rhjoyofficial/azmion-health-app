@@ -136,7 +136,7 @@ export function IdentityCard({
                 <Button
                     variant="secondary"
                     icon={Pencil}
-                    className="self-start"
+                    className="h-auto max-w-full self-start py-2 whitespace-normal"
                     data-edit=""
                     onClick={() => setEditing(true)}
                 >
