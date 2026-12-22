@@ -14,7 +14,7 @@ import {
     useRef,
     useState,
 } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { ProblemAlert, problemOf, usePageErrors } from '@/kit/auth/code-step';
 import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { sendAction, useStepUp } from '@/kit/auth/step-up-dialog';
@@ -23,12 +23,39 @@ import { Alert } from '@/kit/feedback/alert';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
+import { ActingForPersonBar } from './acting-for-bar';
 import type {
     AccountStepUp,
     AccountTab,
     AccountTabKey,
 } from '@/types/accounts-pages';
 import type { AuthProblem } from '@/types/auth-pages';
+
+/**
+ * The viewer's own person among the people a page lists. The server puts the own person first in
+ * every such list (people of data rights and of the consent pages): the one place that relies on it.
+ */
+export function ownPersonOf<T extends { personId: string }>(
+    people: T[],
+): T | undefined {
+    return people[0];
+}
+
+/**
+ * Brings an element into view when `news` arrives or changes: a send keeps the scroll place, and
+ * on a phone its answer stands a screen or more above the button that asked for it.
+ */
+export function useIntoView(news: unknown): RefObject<HTMLDivElement | null> {
+    const target = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        if (news) {
+            target.current?.scrollIntoView?.({ block: 'center' });
+        }
+    }, [news]);
+
+    return target;
+}
 
 /**
  * A refusal that comes back as the page problem (the cool-off after a PIN reset, a 303 the Inertia
@@ -162,6 +189,7 @@ export function AccountPage({
     tabs,
     activeTab,
     back,
+    personName,
     problem,
     dialog,
     children,
@@ -175,6 +203,12 @@ export function AccountPage({
     activeTab?: AccountTabKey;
     /** The way back of a page under a tab (a form, one person, one link). */
     back?: { href: string; label: string };
+    /**
+     * The person the page is about when it is not the viewer: the "Acting for" bar names them. Left
+     * out or null = the viewer's own page, no bar. Never the person picked on the home page: an
+     * Account page does not follow that pick.
+     */
+    personName?: string | null;
     /** The page problem (auth_errors); the step-up request is the dialog's and is not shown. */
     problem?: AuthProblem | null;
     /** The step-up dialog of `useAccountRun()`. */
@@ -202,7 +236,14 @@ export function AccountPage({
     }, [shown]);
 
     return (
-        <AuthWorkArea surface="patient_web" title={title} activeKey="account">
+        <AuthWorkArea
+            surface="patient_web"
+            title={title}
+            activeKey="account"
+            actingFor={
+                personName ? <ActingForPersonBar name={personName} /> : null
+            }
+        >
             <Head title={title} />
             <div className="mx-auto flex w-full max-w-3xl min-w-0 flex-col gap-6">
                 {tabs && tabs.length > 0 ? (

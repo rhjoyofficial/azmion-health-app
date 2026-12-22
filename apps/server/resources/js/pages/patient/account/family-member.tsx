@@ -98,6 +98,8 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
         <AccountPage
             title={person.name}
             back={{ href: actions.back, label: t('accounts.member.back') }}
+            // Only while the viewer may change something for them: a reader acts for nobody.
+            personName={actions.saveProfile ? person.name : null}
             problem={props.problem}
             dialog={dialog}
         >
@@ -294,6 +296,7 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
                         rows={person.allergies}
                         addUrl={actions.addAllergy}
                         run={run}
+                        correctionHref={actions.corrections}
                     />
                 </AccountCard>
             ) : null}
@@ -307,6 +310,7 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
                         rows={person.conditions}
                         addUrl={actions.addCondition}
                         run={run}
+                        correctionHref={actions.corrections}
                     />
                 </AccountCard>
             ) : null}

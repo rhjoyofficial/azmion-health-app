@@ -69,6 +69,7 @@ export default function OwnAccount(props: OwnAccountPageProps) {
     return (
         <AccountPage
             title={t('accounts.own_account.title')}
+            personName={name}
             back={{
                 href: props.actions.back,
                 label: t('accounts.own_account.back'),

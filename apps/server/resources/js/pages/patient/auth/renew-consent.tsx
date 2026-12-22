@@ -24,25 +24,10 @@ import { useI18n } from '@/kit/i18n/i18n';
 import type { RenewConsentPageProps } from '@/types/auth-pages';
 import { ConsentDocumentBlock, consentPayload } from './sign-up-consent';
 
-/**
- * What WP-08 adds. NOT in the page contract yet (types/auth-pages.d.ts RenewConsentPageProps):
- * the lead adds these keys when the gate page is wired (plan-WP-08 step 4).
- */
-export type RenewConsentAccountsProps = {
-    /** AI listening was withdrawn alone and stays off across versions (decision 24). */
-    aiListeningOff?: boolean;
-    /** Pages without `consent-current` (decision 24); `signOut` is a POST. */
-    links?: { consentHistory: string; devices: string; signOut: string };
-    /** Each managed dependant whose consent is due, with its own consent page (decision 50). */
-    dependantsDue?: { personId: string; name: string; consentUrl: string }[];
-};
-
 const linkClass =
     'inline-flex min-h-touch items-center text-body-strong text-text-link underline underline-offset-4';
 
-export default function RenewConsent(
-    props: RenewConsentPageProps & RenewConsentAccountsProps,
-) {
+export default function RenewConsent(props: RenewConsentPageProps) {
     const { t } = useI18n();
     const errors = usePageErrors();
     const { busy, submit, submits } = useAuthSubmit();

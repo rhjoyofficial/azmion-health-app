@@ -12,6 +12,7 @@ import { useAccountList } from '@/kit/accounts/account-list';
 import {
     AccountCard,
     AccountPage,
+    ownPersonOf,
     useAccountRun,
     useBusy,
 } from '@/kit/accounts/account-page';
@@ -61,8 +62,8 @@ export default function Consents(props: ConsentsPageProps) {
     const [asking, setAsking] = useState<Asking | null>(null);
     const [reading, setReading] = useState<string | null>(null);
     const name = props.person.name;
-    // The own person comes first in the list. A dependant has no login: "your account" would be false.
-    const own = props.person.personId === props.people[0]?.personId;
+    // A dependant has no login: "your account" would be false.
+    const own = props.person.personId === ownPersonOf(props.people)?.personId;
     const { withdrawRequired, withdrawOptional } = props.actions;
 
     const askAiListening = (enabled: boolean) =>
@@ -95,6 +96,7 @@ export default function Consents(props: ConsentsPageProps) {
             intro={t('accounts.consents.intro', { name })}
             tabs={props.tabs}
             activeTab="consents"
+            personName={own ? null : name}
             problem={props.problem}
             dialog={dialog}
         >

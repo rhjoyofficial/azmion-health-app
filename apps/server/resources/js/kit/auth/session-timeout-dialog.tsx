@@ -180,11 +180,17 @@ export function AuthWorkArea({
     surface,
     title,
     activeKey,
+    actingFor,
     children,
 }: {
     surface: AuthSurface;
     title: string;
     activeKey: 'home' | 'account' | 'security';
+    /**
+     * Patient web only, the bar above the page: left out = the person picked on the home page,
+     * `null` = no bar, a node = that bar (PatientWebLayout says the same).
+     */
+    actingFor?: ReactNode;
     children: ReactNode;
 }) {
     const { t } = useI18n();
@@ -225,7 +231,11 @@ export function AuthWorkArea({
     );
 
     if (surface === 'patient_web') {
-        return <PatientWebLayout {...common}>{body}</PatientWebLayout>;
+        return (
+            <PatientWebLayout {...common} actingFor={actingFor}>
+                {body}
+            </PatientWebLayout>
+        );
     }
 
     if (surface === 'console') {

@@ -7,21 +7,21 @@
 import type { Page } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
 import { Download } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import type { FormEvent } from 'react';
+import { useAccountList } from '@/kit/accounts/account-list';
 import {
     AccountCard,
     AccountPage,
+    ownPersonOf,
     useAccountRun,
     useBusy,
+    useIntoView,
 } from '@/kit/accounts/account-page';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { StepUpDialog, needsStepUp } from '@/kit/auth/step-up-dialog';
 import type { PendingAction } from '@/kit/auth/step-up-dialog';
-import { isPageMeta } from '@/kit/data/list-query';
-import { Pagination } from '@/kit/data/pagination';
-import { useListVisit } from '@/kit/data/use-list';
 import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
 import { DateText } from '@/kit/display/text';
@@ -44,9 +44,6 @@ const DETAILS_MAX = 1000;
 
 /** A button whose words may wrap: a long Bangla label must not push a 360 px screen wide. */
 const wrap = 'h-auto max-w-full py-2 text-center whitespace-normal';
-
-/** The list has no filter and no sort: only its pages go to the server. */
-const NO_QUERY = { filters: [], sorts: [] } as const;
 
 const statusTone: Record<DataRequestStatus, BadgeTone> = {
     received: 'info',
@@ -89,6 +86,7 @@ function RequestRow({
     const { t } = useI18n();
     const { downloadUrl, cancelUrl } = request;
     const file = request.export;
+    const waiting = request.status === 'waiting_patient';
 
     return (
         <li className="flex flex-col gap-2 py-4">
@@ -145,12 +143,26 @@ function RequestRow({
             {request.outcome ? (
                 <div className="flex flex-col gap-0.5 rounded-sm bg-surface-sunken p-3">
                     <p className="text-small text-text-secondary">
-                        {t('accounts.data_rights.outcome')}
+                        {t(
+                            waiting
+                                ? 'accounts.data_rights.needed'
+                                : 'accounts.data_rights.outcome',
+                        )}
                     </p>
                     <p className="text-body break-words text-text-primary">
                         {request.outcome}
                     </p>
                 </div>
+            ) : null}
+            {waiting ? (
+                <p className="text-body text-text-primary">
+                    {t(
+                        // The words go only to the person who asked; another manager gets none.
+                        request.outcome
+                            ? 'accounts.data_rights.support_contacts'
+                            : 'accounts.data_rights.support_contacts_asker',
+                    )}
+                </p>
             ) : null}
             {file && (file.status === 'queued' || file.status === 'running') ? (
                 <p className="text-body text-text-secondary">
@@ -276,33 +288,62 @@ function CorrectionForm({
     );
 }
 
+/**
+ * Reads the requests again after a download, once, when the window is back in front: the browser
+ * takes the file and leaves this page as it was, with the old "Downloads left" on the row.
+ */
+function useReloadAfterFile(reload: () => void): (waiting: boolean) => void {
+    const [waiting, setWaiting] = useState(false);
+    const back = useEffectEvent(() => {
+        setWaiting(false);
+        reload();
+    });
+
+    useEffect(() => {
+        if (!waiting) {
+            return;
+        }
+
+        const onFocus = () => back();
+
+        window.addEventListener('focus', onFocus);
+
+        return () => window.removeEventListener('focus', onFocus);
+    }, [waiting]);
+
+    return setWaiting;
+}
+
 /** What the confirm dialog is asking about right now. */
 type Ask =
     | { kind: 'export' }
     | { kind: 'deletion' }
-    | { kind: 'cancel'; url: string };
+    | { kind: 'cancel'; url: string; request: DataRequestRow };
 
 export default function DataRights(props: DataRightsPageProps) {
     const { t } = useI18n();
     const { run, dialog } = useAccountRun(props.stepUp);
     const { busy, send } = useBusy(run);
-    const list = useListVisit('requests', NO_QUERY, props.requests);
-    const [personId, setPersonId] = useState(props.people[0]?.personId ?? '');
+    const list = useAccountList<DataRequestRow>('requests', props.requests);
+    const setFileTaken = useReloadAfterFile(list.retry);
+    const me = ownPersonOf(props.people);
+    // A link may name the person (`?person=`), as "Ask for a correction" on a member's page does.
+    const [personId, setPersonId] = useState(
+        props.selectedPersonId ?? me?.personId ?? '',
+    );
     // A new key empties the correction box after the request went in.
     const [formKey, setFormKey] = useState(0);
     const [received, setReceived] = useState(false);
+    const good = useIntoView(received);
     // What is asked stays while the dialog closes, so its words do not vanish under the fade.
     const [ask, setAsk] = useState<Ask | null>(null);
     const [open, setOpen] = useState(false);
     // A download the server wants the second step for: the URL waits here, never in the address bar.
     const [downloadWaiting, setDownloadWaiting] = useState<string | null>(null);
     const [downloading, setDownloading] = useState(false);
-    const person =
-        props.people.find((one) => one.personId === personId) ??
-        props.people[0];
-    const { meta } = props.requests;
-    // The own person comes first in the list. The words name a dependant: "my account" would be false.
-    const own = person?.personId === props.people[0]?.personId;
+    const person = props.people.find((one) => one.personId === personId) ?? me;
+    // The words name a dependant: "my account" would be false.
+    const own = person?.personId === me?.personId;
     const deletionSentence = own
         ? t('accounts.data_rights.deletion_sentence')
         : t('accounts.data_rights.deletion_sentence_for', {
@@ -342,6 +383,9 @@ export default function DataRights(props: DataRightsPageProps) {
      * step with the file's location, which the browser then opens as a download.
      */
     const download = (url: string) => {
+        // Stays so when the visit ends without a page: the browser took the file.
+        let file = true;
+
         setDownloading(true);
         router.get(
             url,
@@ -350,11 +394,19 @@ export default function DataRights(props: DataRightsPageProps) {
                 preserveScroll: true,
                 preserveState: true,
                 onSuccess: (page: Page) => {
+                    file = false;
+
                     if (needsStepUp(page)) {
                         setDownloadWaiting(url);
                     }
                 },
-                onFinish: () => setDownloading(false),
+                onError: () => {
+                    file = false;
+                },
+                onFinish: () => {
+                    setDownloading(false);
+                    setFileTaken(file);
+                },
             },
         );
     };
@@ -365,6 +417,8 @@ export default function DataRights(props: DataRightsPageProps) {
         } else if (ask?.kind === 'deletion') {
             request('deletion', null);
         } else if (ask?.kind === 'cancel') {
+            // It may be the very request the green line speaks of.
+            setReceived(false);
             send(
                 { method: 'post', url: ask.url },
                 {
@@ -402,8 +456,13 @@ export default function DataRights(props: DataRightsPageProps) {
               : ask?.kind === 'cancel'
                 ? {
                       title: t('accounts.data_rights.cancel_title'),
-                      body: t('accounts.data_rights.cancel_body'),
-                      more: null,
+                      body: t('accounts.data_rights.cancel_which', {
+                          type: t(
+                              `accounts.data_rights.type.${ask.request.type}`,
+                          ),
+                          name: ask.request.person.name,
+                      }),
+                      more: t('accounts.data_rights.cancel_body'),
                       confirm: t('accounts.data_rights.cancel'),
                   }
                 : null;
@@ -423,13 +482,15 @@ export default function DataRights(props: DataRightsPageProps) {
             dialog={dialog}
         >
             {received ? (
-                <Alert
-                    tone="success"
-                    announce
-                    title={t('accounts.data_rights.received')}
-                >
-                    {t('accounts.data_rights.received_body')}
-                </Alert>
+                <div ref={good}>
+                    <Alert
+                        tone="success"
+                        announce
+                        title={t('accounts.data_rights.received')}
+                    >
+                        {t('accounts.data_rights.received_body')}
+                    </Alert>
+                </div>
             ) : null}
             {props.people.length > 1 ? (
                 <FormField label={t('accounts.data_rights.for_whom')}>
@@ -438,9 +499,10 @@ export default function DataRights(props: DataRightsPageProps) {
                             {...control}
                             placeholder={false}
                             value={person?.personId ?? ''}
-                            onChange={(event) =>
-                                setPersonId(event.target.value)
-                            }
+                            onChange={(event) => {
+                                setPersonId(event.target.value);
+                                setReceived(false);
+                            }}
                             options={props.people.map((one) => ({
                                 value: one.personId,
                                 label: one.removed
@@ -476,11 +538,18 @@ export default function DataRights(props: DataRightsPageProps) {
             ) : null}
             {person && !person.removed ? (
                 <AccountCard
-                    title={t('accounts.data_rights.correction_title')}
+                    title={
+                        own
+                            ? t('accounts.data_rights.correction_title')
+                            : t('accounts.data_rights.correction_title_for', {
+                                  name: person.name,
+                              })
+                    }
                     description={t('accounts.data_rights.correction_body')}
                 >
                     <CorrectionForm
-                        key={formKey}
+                        // Words about one person never go out for another.
+                        key={`${person.personId}-${formKey}`}
                         busy={busy && !open}
                         onSubmit={(text) =>
                             request('correction', text, () =>
@@ -511,7 +580,7 @@ export default function DataRights(props: DataRightsPageProps) {
             <AccountCard title={t('accounts.data_rights.list_title')}>
                 {list.failed ? (
                     <StateBlock kind="error" onRetry={list.retry} />
-                ) : props.requests.data.length === 0 ? (
+                ) : list.rows.length === 0 ? (
                     <StateBlock
                         kind="empty"
                         title={t('accounts.data_rights.empty_title')}
@@ -519,7 +588,7 @@ export default function DataRights(props: DataRightsPageProps) {
                     />
                 ) : (
                     <ul className="flex flex-col divide-y divide-border-default">
-                        {props.requests.data.map((row) => (
+                        {list.rows.map((row) => (
                             <RequestRow
                                 key={row.requestId}
                                 request={row}
@@ -532,6 +601,7 @@ export default function DataRights(props: DataRightsPageProps) {
                                         openAsk({
                                             kind: 'cancel',
                                             url: one.cancelUrl,
+                                            request: one,
                                         });
                                     }
                                 }}
@@ -539,15 +609,7 @@ export default function DataRights(props: DataRightsPageProps) {
                         ))}
                     </ul>
                 )}
-                {isPageMeta(meta) && meta.last_page > 1 ? (
-                    <Pagination
-                        meta={meta}
-                        label={t('accounts.data_rights.pages')}
-                        className="px-0"
-                        onPage={(page) => list.visit({ page })}
-                        onLimit={(limit) => list.visit({ limit })}
-                    />
-                ) : null}
+                {list.footer}
             </AccountCard>
             {ask && shown ? (
                 <ConfirmDialog

@@ -42,7 +42,7 @@ export default function AccessLog(props: AccessLogPageProps) {
                             <Select
                                 {...control}
                                 placeholder={false}
-                                value={props.filters.person ?? ''}
+                                value={list.state.filters.person ?? ''}
                                 onChange={(event) =>
                                     list.visit({
                                         filters: {

@@ -83,6 +83,11 @@ export default function Sharing(props: SharingPageProps) {
     const [widenOpen, setWidenOpen] = useState(false);
     const [showing, setShowing] = useState<HiddenItemRow | null>(null);
     const day = (moment: string) => formatDate(moment, { digits });
+    // The server names the viewer's own person in the address of their sharing tab.
+    const own = props.tabs.some(
+        (tab) =>
+            tab.key === 'sharing' && tab.href.includes(props.person.personId),
+    );
 
     // Who would get more than they had when the form was opened, and what.
     const added = snapshot.grantees
@@ -125,6 +130,7 @@ export default function Sharing(props: SharingPageProps) {
             intro={t('accounts.sharing.intro', { name: props.person.name })}
             tabs={props.tabs}
             activeTab="sharing"
+            personName={own ? null : props.person.name}
             back={{
                 href: props.actions.back,
                 label: t('accounts.sharing.back'),

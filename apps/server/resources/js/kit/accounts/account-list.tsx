@@ -5,7 +5,7 @@
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { isPageMeta } from '@/kit/data/list-query';
-import type { ListChange, Paginated } from '@/kit/data/list-query';
+import type { ListChange, ListState, Paginated } from '@/kit/data/list-query';
 import { Pagination } from '@/kit/data/pagination';
 import { useCursorList, useListVisit } from '@/kit/data/use-list';
 import { Alert } from '@/kit/feedback/alert';
@@ -21,6 +21,11 @@ export function useAccountList<T>(
     allowed: { filters?: readonly string[]; sorts?: readonly string[] } = {},
 ): {
     rows: T[];
+    /**
+     * What the rows show, from the page URL. Not the page's own `filters` prop: a list visit asks
+     * for `only: [prop]`, so that prop keeps its old value.
+     */
+    state: ListState;
     /** Changes a filter, the page or the size: one visit, the URL keeps the state. */
     visit: (change: ListChange) => void;
     busy: boolean;
@@ -76,6 +81,7 @@ export function useAccountList<T>(
 
     return {
         rows: isPageMeta(meta) ? data.data : more.rows,
+        state: list.state,
         visit: list.visit,
         busy: list.busy,
         failed: list.failed,

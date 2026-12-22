@@ -8,6 +8,7 @@ import { Phone } from 'lucide-react';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { useI18n } from '@/kit/i18n/i18n';
+import { useIntoView } from './account-page';
 
 export function NumberConfirmDialog({
     open,
@@ -47,27 +48,34 @@ export function NumberConfirmDialog({
 
 export function IssuedCode({ code }: { code: string | null }) {
     const { t } = useI18n();
+    const box = useIntoView(code);
 
     if (!code) {
         return null;
     }
 
     return (
-        <Alert tone="success" announce title={t('accounts.invitation.sent')}>
-            <div className="flex flex-col gap-2">
-                <p className="text-label text-text-primary">
-                    {t('accounts.invitation.code_label')}
-                </p>
-                <p
-                    dir="ltr"
-                    translate="no"
-                    className="self-start rounded-sm bg-surface-card px-3 py-1 text-h1 tracking-[0.3em] text-text-primary tabular-nums"
-                >
-                    {code}
-                </p>
-                <p>{t('accounts.invitation.code_tell')}</p>
-                <p>{t('accounts.invitation.code_once')}</p>
-            </div>
-        </Alert>
+        <div ref={box}>
+            <Alert
+                tone="success"
+                announce
+                title={t('accounts.invitation.sent')}
+            >
+                <div className="flex flex-col gap-2">
+                    <p className="text-label text-text-primary">
+                        {t('accounts.invitation.code_label')}
+                    </p>
+                    <p
+                        dir="ltr"
+                        translate="no"
+                        className="self-start rounded-sm bg-surface-card px-3 py-1 text-h1 tracking-[0.3em] text-text-primary tabular-nums"
+                    >
+                        {code}
+                    </p>
+                    <p>{t('accounts.invitation.code_tell')}</p>
+                    <p>{t('accounts.invitation.code_once')}</p>
+                </div>
+            </Alert>
+        </div>
     );
 }
