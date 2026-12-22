@@ -8,6 +8,7 @@ use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Actions\Family\AddDependant;
 use App\Modules\Accounts\Actions\Family\RemoveDependant;
+use App\Modules\Accounts\Actions\Family\RestoreDependant;
 use App\Modules\Accounts\Http\Requests\DependantRequest;
 use App\Modules\Accounts\Http\Requests\ReasonRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
@@ -52,7 +53,15 @@ final class DependantController
 
     public function destroy(ReasonRequest $request, RemoveDependant $remove): RedirectResponse
     {
-        $remove->handle(AccountPages::user($request), (string) self::groupId($request), (string) $request->route('dependant'), $request->reason());
+        $remove->handle(AccountPages::user($request), (string) self::groupId($request), strtolower((string) $request->route('dependant')), $request->reason());
+
+        return redirect()->to(self::FAMILY, 303);
+    }
+
+    /** Decision 49: undo a removal, while the window is open. */
+    public function restore(Request $request, RestoreDependant $restore): RedirectResponse
+    {
+        $restore->handle(AccountPages::user($request), (string) self::groupId($request), strtolower((string) $request->route('dependant')));
 
         return redirect()->to(self::FAMILY, 303);
     }

@@ -9,6 +9,7 @@ use App\Core\Http\ListQuery;
 use App\Core\Http\Paginated;
 use App\Modules\Accounts\Actions\Family\AddDependant;
 use App\Modules\Accounts\Actions\Family\RemoveDependant;
+use App\Modules\Accounts\Actions\Family\RestoreDependant;
 use App\Modules\Accounts\Actions\Profile\UpdateProfile;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Requests\DependantRequest;
@@ -78,6 +79,14 @@ final class ProfilesController
         $remove->handle(AccountPages::user($request), null, BindPerson::person($request)->id, $request->reason());
 
         return response()->noContent();
+    }
+
+    /** Undoes a removal inside the restore window (decision 49). */
+    public function restore(Request $request, RestoreDependant $restore): JsonResponse
+    {
+        $person = $restore->handle(AccountPages::user($request), null, strtolower((string) $request->route('dependant')));
+
+        return $this->answer($person->refresh(), ['id' => $person->id, 'name' => $person->display_name]);
     }
 
     /** @param  array<string, mixed>  $body */

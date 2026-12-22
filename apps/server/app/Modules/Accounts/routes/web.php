@@ -84,6 +84,7 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::post('family/{group}/dependants', [DependantController::class, 'store'])->name('family.dependants.store');
             // {dependant}, not {person}: the Action loads the person through the group, and asks PersonAccess itself.
             Route::delete('family/{group}/dependants/{dependant}', [DependantController::class, 'destroy'])->middleware('step_up')->name('family.dependants.destroy');
+            Route::post('family/{group}/dependants/{dependant}/restore', [DependantController::class, 'restore'])->name('family.dependants.restore');
         });
     });
 

@@ -42,6 +42,8 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         Route::patch('profiles/{person}', [ProfilesController::class, 'update'])->middleware([$profile, 'throttle:api', 'if-match', 'person:manage,act_for'])->name('profiles.update');
         Route::post('profiles', [ProfilesController::class, 'store'])->middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api'])->name('profiles.store');
         Route::delete('profiles/{person}', [ProfilesController::class, 'destroy'])->middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api', 'person:manage', 'step_up'])->name('profiles.destroy');
+        // {dependant}: a removed person is reached under `removed_record`, which RestoreDependant asks itself (decision 49).
+        Route::post('profiles/{dependant}/restore', [ProfilesController::class, 'restore'])->whereUuid('dependant')->middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api'])->name('profiles.restore');
 
         Route::middleware(['can:'.AccountPermissions::FAMILY, 'throttle:api'])->group(function (): void {
             Route::get('families/mine', [FamiliesController::class, 'mine'])->name('families.mine');
