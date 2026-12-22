@@ -11,6 +11,7 @@ use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\Support\AuthProblem;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsPagesContract;
@@ -107,6 +108,8 @@ it('offers and takes recordings only while the setting is on', function (): void
     expect(array_keys(PeopleFixtures::errors(PeopleFixtures::form('post', "/app/people/{$rahima->id}/caregivers", $form))))->toBe(['scopes'])
         ->and(AccountInvitation::query()->count())->toBe(0);
 
+    // The system actor may not change a setting while a request is served; the one above is over.
+    app()->instance('request', Request::create('/'));
     app(SettingsService::class)->asSystem()->set('caregiver.may_share_recordings', true, SettingScope::global(), 'Test');
     [, $props] = PeopleFixtures::page("/app/people/{$rahima->id}/caregivers/new");
     expect($props['scopesOffered'])->toContain('recordings');
@@ -245,6 +248,8 @@ it('does not open a link whose basis is gone', function (string $how): void {
     [$patient, $rahima] = PeopleFixtures::patient('Rahima Begum');
     [$caregiver, $nasrin] = PeopleFixtures::patient('Nasrin');
     $group = PeopleFixtures::group($rahima);
+    // A second adult, so the inviter can be taken out: the database keeps no dependant without an adult.
+    PeopleFixtures::adult($group, PeopleFixtures::patient('Karim Ali')[1]);
     $child = PeopleFixtures::dependant($group);
     [$row, $code] = cgvInvite($patient, $child, $caregiver, ['end_preset_days' => null]);
     match ($how) {
@@ -428,11 +433,7 @@ it('links, changes and ends from the app', function (): void {
     expect($link->refresh()->status)->toBe('revoked');
 });
 
-/*
- * Two cases above are wrong as committed and stay so: "offers and takes recordings" changes a setting as the system after
- * an HTTP request, and "does not open a link whose basis is gone (the inviter no longer manages the person)" takes the only
- * adult out of a family with a dependant, which the database refuses. These say the same rightly.
- */
+/* The recordings setting on and off each on its own, and an inviter who left through the real leave. */
 
 it('offers and takes recordings once the setting is on', function (): void {
     app(SettingsService::class)->asSystem()->set('caregiver.may_share_recordings', true, SettingScope::global(), 'Test');

@@ -142,7 +142,7 @@ it('repairs a side role that disagrees with the memberships and links', function
     [$stale] = PeopleFixtures::patient('Stale');
     // As if a sync had been lost: a parent without FAD, and an account with a CG that no link gives.
     DB::table('user_roles')->where('user_id', $parent->id)->whereIn('role_id', DB::table('roles')->where('code', 'FAD')->pluck('id'))->update(['revoked_at' => now()]);
-    DB::table('user_roles')->insert(['id' => (string) Str::uuid7(), 'user_id' => $stale->id, 'role_id' => DB::table('roles')->where('code', 'CG')->value('id'), 'granted_by' => $stale->id, 'granted_at' => now()]);
+    DB::table('user_roles')->insert(['id' => (string) Str::uuid7(), 'user_id' => $stale->id, 'role_id' => DB::table('roles')->where('code', 'CG')->value('id'), 'granted_by' => $stale->id]);
 
     dispatch_sync(new $job);
 
@@ -155,7 +155,7 @@ it('runs both jobs every hour, never two of one at a time', function (string $jo
     expect($event)->not->toBeNull()->and($event->expression)->toBe('0 * * * *')->and($event->withoutOverlapping)->toBeTrue();
 })->with([ExpireInvitationsJob::class, ExpireCaregiverLinksJob::class]);
 
-/* "repairs a side role" above inserts into a column user_roles does not have (granted_at): wrong as committed. The same, rightly: */
+/* The repair again with the wrong roles checked first, and a second run that changes nothing back. */
 it('gives a lost family role back and takes a caregiver role no link gives', function (string $job): void {
     [$parent, $karim] = PeopleFixtures::patient('Karim Ali');
     PeopleFixtures::dependant(PeopleFixtures::group($karim));
