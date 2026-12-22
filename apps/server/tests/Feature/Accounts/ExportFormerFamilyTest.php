@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Accounts\Jobs\ExportDataJob;
+use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
@@ -214,3 +215,74 @@ it('closes the door again once the record is erased', function (): void {
 
     expect(xffRows($father))->toBe([])->and(xffDownload($father, $request))->toBe(404);
 });
+
+/*
+ * Who managed at the removal (plan-WP-08 decision 49, security check of 23 Dec): the managers of today who already managed
+ * the group when the child was removed. The invitations are real ones, so a return makes the row the product makes.
+ */
+
+/** $holder invites $invitee, who joins the group with the code. */
+function xffJoin(User $holder, FamilyGroup $group, User $invitee): void
+{
+    PeopleFixtures::web($holder, stepUp: true);
+    PeopleFixtures::form('post', "/app/family/{$group->id}/invitations", ['phone' => (string) $invitee->refresh()->phone_enc, 'confirmed' => true, 'relationship' => 'spouse'], '/app/family/invite')
+        ->assertStatus(303)->assertSessionHasNoErrors();
+    $code = (string) PeopleFixtures::page('/app/family/invite')[1]['issuedCode'];
+    $invitation = AccountInvitation::query()->where('family_group_id', $group->id)->where('status', 'pending')->sole();
+    PeopleFixtures::web($invitee);
+    PeopleFixtures::form('post', "/app/invitations/{$invitation->id}/accept", ['code' => $code, 'ticks' => ['family_membership' => true], 'versions' => ['family_membership' => 1]], '/app/invitations')
+        ->assertStatus(303)->assertSessionHasNoErrors();
+}
+
+function xffLeave(User $user, FamilyGroup $group, Person $own): void
+{
+    $member = FamilyMember::query()->where('family_group_id', $group->id)->where('person_id', $own->id)->whereNull('left_at')->sole();
+    PeopleFixtures::web($user);
+    PeopleFixtures::form('delete', "/app/family/{$group->id}/members/{$member->id}", [], '/app/family')->assertStatus(303)->assertSessionHasNoErrors();
+}
+
+it('gives nothing to a manager who did not manage the family when the child was removed', function (string $who): void {
+    [$father, , $group, $child] = RightsFixtures::family();
+    [$aunt, $own] = PeopleFixtures::patient('Salma Khatun');
+    if ($who !== 'joined afterwards') {
+        PeopleFixtures::adult($group, $own, manages: $who !== 'was in it without managing');
+    }
+    $this->clock->advance('1 hour');
+    if ($who === 'left before and came back after') {
+        xffLeave($aunt, $group, $own);
+        $this->clock->advance('1 hour');
+    }
+    RightsFixtures::remove($father, $group, $child);
+    $this->clock->advance('31 days');
+    if ($who === 'was in it without managing') {
+        xffLeave($aunt, $group, $own);
+        $this->clock->advance('1 hour');
+    }
+    xffJoin($father, $group, $aunt);
+
+    $request = xffOpen(AccessFixtures::staff(['OPS'], 'Ops One'), $child);
+
+    expect(FamilyMember::query()->where('person_id', $own->id)->whereNull('left_at')->sole()->can_manage_dependants)->toBeTrue()
+        ->and(xffRows($aunt))->toBe([])
+        ->and(AccessFixtures::notices($aunt, 'accounts.export_ready'))->toBe(0)
+        ->and(xffDownload($aunt, $request))->toBe(404)
+        ->and(AccessFixtures::notices($father, 'accounts.export_ready'))->toBe(1)
+        ->and(xffDownload($father, $request))->toBe(200);
+    PeopleFixtures::api('get', "/api/v1/profiles/{$child->id}/data-requests", [], PeopleFixtures::app($aunt))->assertNotFound();
+})->with(['joined afterwards', 'left before and came back after', 'was in it without managing']);
+
+it('keeps it for a manager who managed then, also after leaving and coming back', function (bool $cameBack): void {
+    [$father, $aunt, $group, $child, $own] = xffRemoved();
+    if ($cameBack) {
+        xffLeave($aunt, $group, $own);
+        $this->clock->advance('1 hour');
+        xffJoin($father, $group, $aunt);
+    }
+
+    $request = xffOpen(AccessFixtures::staff(['OPS'], 'Ops One'), $child);
+
+    expect(FamilyMember::query()->where('person_id', $own->id)->count())->toBe($cameBack ? 2 : 1)
+        ->and(array_column(xffRows($aunt), 'requestId'))->toBe([$request->id])
+        ->and(AccessFixtures::notices($aunt, 'accounts.export_ready'))->toBe(1)
+        ->and(xffDownload($aunt, $request))->toBe(200);
+})->with(['left and came back' => [true], 'managed all the time' => [false]]);
