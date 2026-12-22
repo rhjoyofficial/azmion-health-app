@@ -40,6 +40,10 @@ const CONSENT_GATE_OPEN = [
     'POST api/v1/profiles/{person}/consents/{consent}/withdraw' => 'as on the web, a dependant',
     'PUT app/people/{person}/ai-listening' => 'turning AI listening off is a right at any time (CR-07)',
     'PUT api/v1/profiles/{person}/ai-listening' => 'as on the web',
+    'GET app/people/{person}/consents' => 'read what was agreed to, and withdraw from there',
+    'GET app/consent-texts/{doc}' => 'read a text named in the consent history',
+    'GET api/v1/me/consents' => 'as on the web, the own person',
+    'GET api/v1/profiles/{person}/consents' => 'as on the web, a dependant',
 ];
 
 /** Signed-in routes no patient account can pass, so the patient gate has nothing to hold there. */
