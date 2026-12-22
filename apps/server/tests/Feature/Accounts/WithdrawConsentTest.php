@@ -370,3 +370,20 @@ it('takes only the two sign-up keys: a text that is ended elsewhere, or no text 
         ->and(wdcRows($child))->toBe($before);
     $this->deletions->shouldNotHaveReceived('open');
 })->with(['caregiver_link', 'family_membership', 'dependant_permission', 'no_such_text']);
+
+it('never reads the row of one purpose as the whole tick: withdrawing by an AI listening row answers 404 and closes nothing', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    // The switch alone (decision 24): a row on the required text with its purpose. Its id must not ask to delete the account.
+    $purposeRow = ConsentRecord::factory()->create([
+        'person_id' => $person->id, 'given_by_user_id' => $user->id, 'consent_document_id' => ConsentFixtures::document('signup_required')->id,
+        'action' => 'withdrawn', 'purpose' => 'ai_listening', 'context' => 'settings', 'recorded_at' => CarbonImmutable::now(),
+    ]);
+    $before = wdcRows($person);
+
+    PeopleFixtures::api('POST', "/api/v1/me/consents/{$purposeRow->id}/withdraw", [], PeopleFixtures::app($user, stepUp: true))->assertNotFound();
+
+    expect(wdcRows($person))->toBe($before)
+        ->and(wdcState($person, 'signup_required'))->toBe('given')
+        ->and($user->refresh()->consent_check_due)->toBeFalse();
+    $this->deletions->shouldNotHaveReceived('open');
+});
