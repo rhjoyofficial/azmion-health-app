@@ -475,6 +475,37 @@ describe('family page', () => {
         expect(post.mock.calls[0]?.[1]).toEqual({ member_id: 'm2' });
     });
 
+    // The notice to the new holder says the same (wp/08-a-fix3).
+    it.each([
+        [
+            'en',
+            /Make holder/,
+            'Invitations to adults that are still waiting will end. Karim Uddin can send them again.',
+        ],
+        [
+            'bn',
+            /গ্রুপ প্রধান করুন/,
+            'বড়দের যে আমন্ত্রণগুলো এখনও অপেক্ষায় আছে, সেগুলো শেষ হয়ে যাবে। Karim Uddin চাইলে আবার পাঠাতে পারবেন।',
+        ],
+    ] as const)(
+        'says before the hand-over that waiting invitations end (%s)',
+        async (locale, button, words) => {
+            const user = userEvent.setup();
+            renderKit(<Family {...props} />, { locale });
+
+            await user.click(
+                within(rowOf('Karim Uddin')).getByRole('button', {
+                    name: button,
+                }),
+            );
+
+            expect(screen.getByRole('alertdialog')).toHaveTextContent(words);
+            expect(screen.getByRole('alertdialog')).not.toHaveTextContent(
+                'প্রাপ্তবয়স্কদের',
+            );
+        },
+    );
+
     it('leaves the group only after a confirm that says what ends', async () => {
         const user = userEvent.setup();
         renderKit(<Family {...props} />);
