@@ -121,7 +121,9 @@ it('shows nobody and no row before a search, and says who must write a reason', 
     $props = consentLogPage($this, '/admin/consent-log');
 
     expect([$props['needsReason'], $props['person'], $props['records'], $props['filters']['personId']])->toBe([$needsReason, null, null, null])
-        ->and($props['actions']['search'])->toEndWith('/admin/consent-log/search');
+        ->and($props['actions']['search'])->toEndWith('/admin/consent-log/search')
+        // The key filter matches a whole key, so the page offers the keys there are and nobody types one.
+        ->and($props['textKeys'] ?? 'no list')->toBe(['caregiver_link', 'dependant_permission', 'family_membership', 'signup_optional', 'signup_required']);
 })->with([['OPS', true], ['ADM', false]]);
 
 it('gives operations no person and no row without a written reason, and writes nothing', function (?string $reason): void {
@@ -189,8 +191,9 @@ it('answers a number of a doctor, of staff or of nobody, and an unknown person i
 
     $search = consentLogSearch($this, [...$data, 'reason' => CONSENT_LOG_REASON]);
 
-    $search->assertSessionHasErrors(['search' => Words::get('accounts.admin.no_match')]);
-    expect(Words::get('accounts.admin.no_match'))->not->toBe('accounts.admin.no_match');
+    // The search takes a number or a person id, so the sentence speaks of both (review of group C, L6).
+    $search->assertSessionHasErrors(['search' => Words::get('accounts.consent_log.no_match')]);
+    expect(Words::get('accounts.consent_log.no_match'))->not->toBe('accounts.consent_log.no_match')->not->toBe(Words::get('accounts.admin.no_match'));
     $props = consentLogPage($this, consentLogPath($search));
     expect([$props['person'], $props['records'], $props['filters']['personId']])->toBe([null, null, null])
         ->and(app(StaffLookups::class)->countToday($staff->id))->toBe(1)

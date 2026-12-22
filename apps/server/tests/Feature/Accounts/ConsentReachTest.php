@@ -202,6 +202,8 @@ it('shows the consent history of the own person, newest first, in the shape the 
             'withdrawOptional' => null,
             'withdrawRequired' => "/app/people/{$person->id}/consents/signup_required/withdraw",
             'agree' => null,
+            // The optional tick is withdrawn here: its way back (review of group C, L2).
+            'agreeOptional' => "/app/people/{$person->id}/consents/optional",
             'dataRights' => '/app/account/data-rights',
         ])
         ->and($props['records']['meta']['total'])->toBe(4)
