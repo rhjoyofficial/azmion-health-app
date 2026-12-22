@@ -994,6 +994,8 @@ Decisions on the open points, each the lead's decision under Joy's word of 21 De
 - F9: an accept locks all user rows it will touch once, in id order.
 - Only the holder lets an adult in, at the send and at the accept: one reader (`Families::mayInviteAdults`: the live holder, with `accounts.family_adults.manage`) answers both, the accept under the group lock; otherwise `invitation_ended`. A hand-over ends the open family-adult invitations of the group in its own transaction, after the user rows: status `cancelled`, reason `holder_transferred`. Caregiver invitations of the old holder stay: their accept asks whether the sender still manages the person. Decisions 14, 16 and 21.
 - F2 is built by group B; F8 is on the list "Not in WP-08" for WP-28.
+- Data requests do not outlive the right to ask (siblings found by W8AF2). A step of staff to `in_progress` or `done`, and the accept of a deletion, ask under the person lock whether the one who asked still has the right they asked with (the own person with a login that is `active`, or a live manager with the permission); if not, 409 `requester_without_right` and only `refused` stays open. The staff page says "The person who asked no longer manages this record". `ExportDataJob` asks the same before it reads anything: without the right the export ends as `failed`, no file is made and no "ready" notice goes out. Steps and export: fix round of D1; the accept of a deletion: F1. Decisions 33 and 35.
+- The own-account move gets condition (h): at the accept the starter still manages the dependant, with the permission; otherwise `invitation_ended`. Built by F3. Decision 38.
 
 ## Changes of 22 Dec 2026: deletion with a wait (CR-28)
 
