@@ -426,6 +426,11 @@ describe('family page', () => {
         });
         const field = stepUpDialog.querySelector('input');
 
+        // The only one: the confirm under it is closed (an open one would be hidden, not gone).
+        expect(
+            screen.getAllByRole('alertdialog', { hidden: true }),
+        ).toHaveLength(1);
+
         await user.type(field as HTMLInputElement, '482913');
         expect(post.mock.calls[0]?.[0]).toBe('/app/step-up');
 

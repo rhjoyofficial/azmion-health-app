@@ -298,6 +298,9 @@ describe('the invitation of a caregiver', () => {
         );
         took(post.mock.calls[0]?.[2] as Options, caregiverLinkProps);
 
+        expect(
+            screen.getByRole('textbox', { name: /Caregiver's mobile number/ }),
+        ).toHaveValue('');
         expect(tick('See health records')).not.toBeChecked();
 
         for (const radio of screen.getAllByRole('radio')) {

@@ -163,6 +163,13 @@ describe('a tick belongs to the version it was put on', () => {
         const declaration = () =>
             screen.getByRole('checkbox', { name: /has agreed that I manage/ });
 
+        // The refusal of an old text can be read, also for a child (no declaration block shows it).
+        signedIn({ errors: { versions: changed } });
+        view.rerender(<AddDependant {...props(4)} />);
+        expect(screen.getByText(changed)).toBeVisible();
+        signedIn();
+        view.rerender(<AddDependant {...props(4)} />);
+
         await user.type(screen.getByLabelText(/Date of birth/), '01/06/1950');
         await user.click(agree());
         await user.click(declaration());
