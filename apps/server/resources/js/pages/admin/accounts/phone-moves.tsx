@@ -1,3 +1,100 @@
-// A page of plan-WP-08 (Files, Web). Empty since step 1; one owner: group E (screens), who builds it
-// against types/accounts-pages.d.ts with its test first.
-export {};
+// The queue of open support number moves (plan-WP-08 decision 37, linked from AD-09): requests
+// from the lost-SIM page that wait for the check (pending) or for the second person's approval
+// (verified), oldest first. Phones are masked; the two match results show as words, never the
+// typed name or birth date (they are not kept). The server pages the list.
+import { DataTable } from '@/kit/data/data-table';
+import type { Column } from '@/kit/data/data-table';
+import { Badge } from '@/kit/display/badge';
+import { useFormat } from '@/kit/i18n/hooks';
+import { useI18n } from '@/kit/i18n/i18n';
+import { AdminPage } from '@/kit/layouts/admin-page';
+import type { PhoneMoveRow, PhoneMovesPageProps } from '@/types/admin-pages';
+
+export default function PhoneMoves({ moves }: PhoneMovesPageProps) {
+    const { t } = useI18n();
+    const format = useFormat();
+
+    const match = (matched: boolean, yes: string, no: string) => (
+        <Badge tone={matched ? 'success' : 'warning'}>
+            {matched ? yes : no}
+        </Badge>
+    );
+
+    const columns: Column<PhoneMoveRow>[] = [
+        {
+            key: 'account',
+            header: t('accounts.admin.moves.column.account'),
+            priority: 1,
+            cell: (row) => row.accountName,
+        },
+        {
+            key: 'old',
+            header: t('accounts.admin.moves.column.old'),
+            priority: 3,
+            cell: (row) => (
+                <span className="text-mono">{row.oldPhoneMasked}</span>
+            ),
+        },
+        {
+            key: 'new',
+            header: t('accounts.admin.moves.column.new'),
+            cell: (row) => (
+                <span className="text-mono">{row.newPhoneMasked}</span>
+            ),
+        },
+        {
+            key: 'checks',
+            header: t('accounts.admin.moves.column.checks'),
+            cell: (row) => (
+                <span className="flex flex-wrap gap-2">
+                    {match(
+                        row.nameMatched,
+                        t('accounts.admin.moves.name_matched'),
+                        t('accounts.admin.moves.name_not_matched'),
+                    )}
+                    {match(
+                        row.birthDateMatched,
+                        t('accounts.admin.moves.birth_matched'),
+                        t('accounts.admin.moves.birth_not_matched'),
+                    )}
+                </span>
+            ),
+        },
+        {
+            key: 'status',
+            header: t('accounts.admin.moves.column.status'),
+            priority: 2,
+            cell: (row) => (
+                <Badge tone={row.status === 'verified' ? 'info' : 'warning'}>
+                    {t(`accounts.admin.moves.status.${row.status}`)}
+                </Badge>
+            ),
+        },
+        {
+            key: 'asked',
+            header: t('accounts.admin.moves.column.asked'),
+            cell: (row) => format.dateTime(row.createdAt),
+        },
+    ];
+
+    return (
+        <AdminPage
+            title={t('accounts.admin.moves.title')}
+            description={t('accounts.admin.moves.description')}
+        >
+            <DataTable
+                prop="moves"
+                data={moves}
+                columns={columns}
+                caption={t('accounts.admin.moves.caption')}
+                captionHidden
+                getRowId={(row) => row.requestId}
+                rowHref={(row) => row.url}
+                empty={{
+                    title: t('accounts.admin.moves.empty.title'),
+                    message: t('accounts.admin.moves.empty.message'),
+                }}
+            />
+        </AdminPage>
+    );
+}

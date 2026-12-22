@@ -762,6 +762,8 @@ export type LookedUpFamily = {
     groupId: string;
     name: string;
     members: {
+        /** The id the staff forms ask for (a legal hold, the consent log), shown as text to copy. */
+        personId: string;
         name: string;
         role: 'holder' | 'adult' | 'dependant';
         relationship: FamilyRelationship | null;
@@ -775,6 +777,8 @@ export type LookedUpFamily = {
  */
 export type LookedUpAccount = {
     userId: string;
+    /** The person of this login, never the user id: what the staff forms ask for, shown as text to copy. */
+    personId: string;
     name: string;
     phoneMasked: string;
     kind: 'patient';
@@ -785,6 +789,16 @@ export type LookedUpAccount = {
     openDataRequests: number;
     /** Empty for an account that is in no group. */
     families: LookedUpFamily[];
+    /**
+     * The dependants removed from the families this person manages, latest first; empty when there is none. AD-23 opens
+     * a request for one of them by `personId` (decision 49).
+     */
+    removedDependants: {
+        personId: string;
+        name: string;
+        /** The time of the removal; the page shows its day. */
+        removedOn: IsoTime;
+    }[];
     actions: {
         /** POST { reason } (foundation.users.lock); null when already locked or without the key. */
         lock: string | null;
@@ -866,6 +880,8 @@ export type PhoneMovePageProps = {
         /** The owner said "This was not me" (the request is then rejected); null otherwise. */
         objectedAt: IsoTime | null;
         createdAt: IsoTime;
+        /** The earliest time of an approval (accounts.phone_move_wait_hours); null once closed. */
+        approvableAt: IsoTime | null;
         checkedByName: string | null;
         checkNote: string | null;
         approvedByName: string | null;
@@ -1033,10 +1049,15 @@ export type ConsentTextsPageProps = {
 /** One language of a consent text version. */
 export type ConsentTextLanguage = {
     documentId: string;
+    /** ETag of this row, like AreaNode.version. Saving the other language leaves it alone; new purposes change both. */
+    version: string;
     title: string;
     /** The whole text as stored (1 to 50,000 characters). */
     body: string;
-    /** PUT /admin/consent-texts/{doc} { title, body, purposes, reason }; null unless draft. */
+    /**
+     * PUT /admin/consent-texts/{doc} { title, body, purposes, reason, version }, `version` from this language; null unless
+     * draft. A stale one writes nothing: 409 `stale_write`, and the form's page is visited again with fresh props.
+     */
     updateUrl: string | null;
 };
 
@@ -1045,8 +1066,15 @@ export type ConsentTextLanguage = {
  * names the PUT on {doc} and the publish on {key}/{version}, not this GET). One version, both languages.
  */
 export type ConsentTextEditPageProps = {
-    key: string;
+    /** The key of the text. Not `key`: React keeps that name for itself and never hands it to a page. */
+    textKey: string;
+    /** The version number of the text (1, 2, ...); not the row version. */
     version: number;
+    /**
+     * The version of the two drafts together, another one after a save of either language; null unless draft. The publish
+     * sends it as the field `version`; a stale one publishes nothing (409 `stale_write`, the page is visited again).
+     */
+    draftVersion: string | null;
     status: 'draft' | 'published' | 'retired';
     audience: ConsentAudience;
     signupTick: 1 | 2 | null;
@@ -1056,7 +1084,7 @@ export type ConsentTextEditPageProps = {
     lockedPurposes: ConsentPurposeCode[];
     texts: { bn: ConsentTextLanguage; en: ConsentTextLanguage };
     actions: {
-        /** POST /admin/consent-texts/{key}/{version}/publish { reason }, fresh step-up: a draft with both languages filled; null otherwise. */
+        /** POST /admin/consent-texts/{key}/{version}/publish { reason, version: props.draftVersion }, fresh step-up: a draft whose two languages are written, each with its own title and text; null otherwise. */
         publish: string | null;
         back: string;
     };
@@ -1097,6 +1125,8 @@ export type ConsentLogPageProps = {
         from: string | null;
         to: string | null;
     };
+    /** Every key a consent text has, in name order: the choices of the key filter (it matches a whole key). */
+    textKeys: string[];
     /** OPS must write a reason (10 to 300) before the person or any row shows; false for ADM. */
     needsReason: boolean;
     /**

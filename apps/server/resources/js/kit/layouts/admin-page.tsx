@@ -11,8 +11,15 @@ import { ArrowLeft } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { RecoveryCodeBanner } from '@/kit/auth/recovery-code-banner';
 import { SessionTimeoutDialog } from '@/kit/auth/session-timeout-dialog';
-import { sendAction, useStepUp } from '@/kit/auth/step-up-dialog';
-import type { RunAction } from '@/kit/auth/step-up-dialog';
+import { problemOf, problemText } from '@/kit/auth/code-step';
+import {
+    keepingState,
+    needsStepUp,
+    sendAction,
+    useStepUp,
+} from '@/kit/auth/step-up-dialog';
+import type { RunAction, RunOptions } from '@/kit/auth/step-up-dialog';
+import { toast } from '@/kit/feedback/toast';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { adminNav } from '@/kit/navigation/admin-nav';
@@ -53,6 +60,7 @@ export function useAdminRun(): {
     run: RunAction;
     dialog: ReactNode;
 } {
+    const { t } = useI18n();
     const stepUp = useAdminStepUp();
     const withStepUp = useStepUp({
         stepUpUrl: stepUp?.url ?? '',
@@ -60,15 +68,43 @@ export function useAdminRun(): {
         stepUpMinutes: stepUp?.minutes ?? 0,
     });
 
+    // A refusal can come back as the shared prop `problem` with no field errors at all (the server
+    // sends the page back, 303): that is no success. The words stand in a toast, so no page can
+    // miss them, and the caller hears them through onError.
+    const orRefused = (options: RunOptions): RunOptions => ({
+        ...options,
+        onSuccess: (page) => {
+            const problem = needsStepUp(page) ? null : problemOf(page);
+
+            if (problem === null) {
+                options.onSuccess?.(page);
+
+                return;
+            }
+
+            const words = problemText(t, problem);
+
+            toast.error(words);
+            options.onError?.({ form: words });
+        },
+    });
+
     if (stepUp) {
-        return { run: withStepUp.run, dialog: withStepUp.dialog };
+        return {
+            run: (action, options = {}) =>
+                withStepUp.run(action, orRefused(options)),
+            dialog: withStepUp.dialog,
+        };
     }
 
     const run: RunAction = (action, options = {}) => {
+        const { onSuccess, onError, onFinish } = orRefused(options);
+
         sendAction(action, {
-            onSuccess: (page: Page) => options.onSuccess?.(page),
-            onError: (errors) => options.onError?.(errors),
-            onFinish: () => options.onFinish?.(),
+            onSuccess: (page: Page) => onSuccess?.(page),
+            onError: (errors) => onError?.(errors),
+            onFinish: () => onFinish?.(),
+            ...keepingState(options),
         });
     };
 
