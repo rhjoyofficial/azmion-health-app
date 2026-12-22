@@ -10,6 +10,7 @@ use App\Modules\Foundation\Actions\ConsumeTicket;
 use App\Modules\Foundation\Actions\LockAccount;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\CodeProblem;
+use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\TicketKind;
 use Illuminate\Support\Facades\DB;
 
@@ -27,6 +28,7 @@ final class FreezeFromLink
         private readonly LockAccount $lock,
         private readonly OpenMoves $open,
         private readonly ReturnMark $mark,
+        private readonly SecondStepLock $rows,
     ) {}
 
     /** Is the link still good (for the confirm page)? Never throws. */
@@ -50,8 +52,14 @@ final class FreezeFromLink
     public function handle(string $token): void
     {
         DB::transaction(function () use ($token): void {
-            $row = $this->tickets->consume($token, TicketKind::Freeze, Surface::PatientWeb);
+            $row = $this->tickets->find($token, TicketKind::Freeze, Surface::PatientWeb);
             $userId = (string) $row->getAttribute('user_id');
+            // The account before the ticket: the approval of a way back spends this link while it holds the account's row. Only a
+            // patient account has one; for any other the locks of every admin come first (LockAccount::byOwnerLink).
+            if ($row->getAttribute('account_kind') === 'patient') {
+                $this->rows->lockUser($userId);
+            }
+            $this->tickets->consume($token, TicketKind::Freeze, Surface::PatientWeb);
             $this->lock->byOwnerLink($userId);
             // The number this link was sent to is the one that may get the account back (plan-WP-08 decision 37, the way back).
             $this->mark->set($userId, (string) $row->getAttribute('phone_hash'), ReturnMark::BY_LINK);
@@ -59,6 +67,6 @@ final class FreezeFromLink
             // a support move that one person has checked already (plan-WP-08 decision 37). Not a way back to the marked number:
             // whoever has the account now holds such a link too, and could end the owner's request with it.
             $this->open->reject($this->open->lock($userId)->reject(ReturnMark::stands(...)), 'the account was frozen from the owner link');
-        });
+        }, 2);
     }
 }
