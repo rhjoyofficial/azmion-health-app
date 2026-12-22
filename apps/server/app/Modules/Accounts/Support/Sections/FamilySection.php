@@ -8,16 +8,21 @@ use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataSection;
+use App\Core\Time\Clock;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
  * `accounts.family` (plan-WP-08 decisions 30 and 31): the families the person is in now, their own place in each, and
  * the other members by name, role and relationship, which is what the family page shows them, and the invitations about
- * the person. Never another member's birth date, phone, NID or health data.
+ * the person. Never another member's birth date, phone, NID or health data; the last 3 digits of an invited number only
+ * while the invitation waits, which is as long as the pages show them.
  */
 final class FamilySection implements PersonDataSection
 {
     public const string KEY = 'accounts.family';
+
+    public function __construct(private readonly Clock $clock) {}
 
     public function key(): string
     {
@@ -56,11 +61,12 @@ final class FamilySection implements PersonDataSection
         }
 
         // Invitations about the person (to care for them, to join their family, to open their own account): what was
-        // asked and how it ended, with the last 3 digits of the invited number as the family page shows them.
+        // asked and how it ended.
         $invitations = DB::table('account_invitations')->where('person_id', $personId)->orderBy('created_at')->orderBy('id')
-            ->get(['kind', 'status', 'phone_last3', 'created_at']);
+            ->get(['kind', 'status', 'phone_last3', 'expires_at', 'created_at']);
         foreach ($invitations as $invitation) {
-            $part->line('invitation', '@kind.'.$invitation->kind, '@invite.'.$invitation->status, '@number_ending', (string) $invitation->phone_last3,
+            $waits = $invitation->status === 'pending' && CarbonImmutable::parse((string) $invitation->expires_at)->greaterThan($this->clock->now());
+            $part->line('invitation', '@kind.'.$invitation->kind, '@invite.'.$invitation->status, $waits ? '@number_ending' : null, $waits ? (string) $invitation->phone_last3 : null,
                 SectionPart::day($invitation->created_at));
         }
 

@@ -36,7 +36,7 @@ final class DataRightsController
         return AccountPages::render('data-rights', [
             'tabs' => AccountPages::tabs(BindDataSubject::person($request)),
             'people' => array_map(fn (array $person): array => [...$person, 'requestUrl' => "/app/people/{$person['personId']}/data-requests"], $lists->people($viewer)),
-            'requests' => ['data' => $rows->forPage($page->data), 'meta' => $page->meta, 'links' => $page->links],
+            'requests' => ['data' => $rows->forPage($page->data, $viewer), 'meta' => $page->meta, 'links' => $page->links],
             'exportLinkHours' => $settings->int('data_rights.export_link_hours'),
             'exportMaxDownloads' => $settings->int('data_rights.export_max_downloads'),
             'stepUp' => AccountPages::stepUp(),

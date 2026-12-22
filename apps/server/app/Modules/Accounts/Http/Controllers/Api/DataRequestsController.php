@@ -31,7 +31,7 @@ final class DataRequestsController
     {
         $page = $lists->requestsOf(BindDataSubject::person($request), ListQuery::from($request));
 
-        return response()->json(['data' => $this->rows->forApiList($page->data), 'meta' => $page->meta, 'links' => $page->links])
+        return response()->json(['data' => $this->rows->forApiList($page->data, AccountPages::user($request)), 'meta' => $page->meta, 'links' => $page->links])
             ->header('Cache-Control', 'no-store');
     }
 
@@ -40,12 +40,12 @@ final class DataRequestsController
     {
         [$made, $new] = $make->handle(AccountPages::user($request), BindDataSubject::person($request)->id, $request->type(), $request->details());
 
-        return $this->answer($made)->setStatusCode($new ? 201 : 200);
+        return $this->answer($made, $request)->setStatusCode($new ? 201 : 200);
     }
 
     public function cancel(Request $request, CancelDataRequest $cancel): JsonResponse
     {
-        return $this->answer($cancel->handle(AccountPages::user($request), (string) $request->route('req')));
+        return $this->answer($cancel->handle(AccountPages::user($request), (string) $request->route('req')), $request);
     }
 
     /** The zip itself, in this answer: there is no link to it. */
@@ -54,8 +54,8 @@ final class DataRequestsController
         return $download->handle(AccountPages::user($request), (string) $request->route('req'));
     }
 
-    private function answer(DataRightsRequest $request): JsonResponse
+    private function answer(DataRightsRequest $made, Request $request): JsonResponse
     {
-        return response()->json($this->rows->forApi($request))->header('Cache-Control', 'no-store');
+        return response()->json($this->rows->forApi($made, AccountPages::user($request)))->header('Cache-Control', 'no-store');
     }
 }

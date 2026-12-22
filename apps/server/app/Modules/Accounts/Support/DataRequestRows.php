@@ -5,13 +5,15 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Core\Settings\SettingsService;
+use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 
 /**
  * A data-rights request as the patient website and the app show it (types/accounts-pages.d.ts DataRequestRow; spec/05
  * for the app). The asker's own words are never part of a row: they are read on the form that sent them and by
- * operations only. The outcome is what operations wrote for the person.
+ * operations only. The outcome is what operations wrote to the one who asked, so only that login reads it: another
+ * manager of the same dependant sees the type, the status and the dates.
  */
 final class DataRequestRows
 {
@@ -21,13 +23,13 @@ final class DataRequestRows
      * @param  list<DataRightsRequest>  $requests
      * @return list<array<string, mixed>> DataRequestRow, in the order given
      */
-    public function forPage(array $requests): array
+    public function forPage(array $requests, User $viewer): array
     {
         $names = Person::query()->whereIn('id', array_map(fn (DataRightsRequest $request): string => $request->person_id, $requests))->pluck('display_name', 'id');
         $jobs = $this->jobs($requests);
         $max = $this->maxDownloads();
 
-        return array_map(function (DataRightsRequest $request) use ($names, $jobs, $max): array {
+        return array_map(function (DataRightsRequest $request) use ($names, $jobs, $max, $viewer): array {
             $export = isset($jobs[$request->export_job_id]) ? $this->exports->view($jobs[$request->export_job_id], $max) : null;
             $open = in_array($request->status, DataRequests::OPEN, true);
 
@@ -40,7 +42,7 @@ final class DataRequestRows
                 'createdAt' => PeopleLists::iso($request->created_at),
                 'dueAt' => PeopleLists::iso($request->due_at),
                 'closedAt' => $request->closed_at === null ? null : PeopleLists::iso($request->closed_at),
-                'outcome' => $request->outcome_enc,
+                'outcome' => $request->requested_by === $viewer->id ? $request->outcome_enc : null,
                 'export' => $export === null ? null : [
                     'status' => $export['status'],
                     'expiresAt' => $export['expiresAt'] === null ? null : PeopleLists::iso($export['expiresAt']),
@@ -53,21 +55,21 @@ final class DataRequestRows
     }
 
     /** @return array<string, mixed> one request for the app */
-    public function forApi(DataRightsRequest $request): array
+    public function forApi(DataRightsRequest $request, User $viewer): array
     {
-        return $this->forApiList([$request])[0];
+        return $this->forApiList([$request], $viewer)[0];
     }
 
     /**
      * @param  list<DataRightsRequest>  $requests
      * @return list<array<string, mixed>> the requests for the app, in the order given
      */
-    public function forApiList(array $requests): array
+    public function forApiList(array $requests, User $viewer): array
     {
         $jobs = $this->jobs($requests);
         $max = $this->maxDownloads();
 
-        return array_map(function (DataRightsRequest $request) use ($jobs, $max): array {
+        return array_map(function (DataRightsRequest $request) use ($jobs, $max, $viewer): array {
             $export = isset($jobs[$request->export_job_id]) ? $this->exports->view($jobs[$request->export_job_id], $max) : null;
 
             return [
@@ -79,7 +81,7 @@ final class DataRequestRows
                 'created_at' => PeopleLists::iso($request->created_at),
                 'due_at' => PeopleLists::iso($request->due_at),
                 'closed_at' => $request->closed_at === null ? null : PeopleLists::iso($request->closed_at),
-                'outcome' => $request->outcome_enc,
+                'outcome' => $request->requested_by === $viewer->id ? $request->outcome_enc : null,
                 'export' => $export === null ? null : [
                     'status' => $export['status'],
                     'expires_at' => $export['expiresAt'] === null ? null : PeopleLists::iso($export['expiresAt']),
