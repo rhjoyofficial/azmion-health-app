@@ -79,11 +79,11 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::get('family', [FamilyController::class, 'index'])->name('family');
             Route::post('family', [FamilyController::class, 'store'])->name('family.store');
         });
-        // Inviting asks a step-up and counts on `invites`; the SMS of each invitee phone is counted inside the Action (decision 14).
+        // Inviting asks a step-up; `invites` and the SMS of each invitee phone are counted inside the Action (decision 14, review L8).
         Route::middleware(['can:'.AccountPermissions::FAMILY])->whereUuid(['group', 'invitation', 'member'])->group(function (): void {
             Route::get('family/invite', [InvitationController::class, 'create'])->middleware('throttle:api')->name('family.invite');
-            Route::post('family/invitations', [InvitationController::class, 'store'])->middleware(['step_up', 'throttle:invites'])->name('family.invitations.first');
-            Route::post('family/{group}/invitations', [InvitationController::class, 'store'])->middleware(['step_up', 'throttle:invites'])->name('family.invitations.store');
+            Route::post('family/invitations', [InvitationController::class, 'store'])->middleware(['step_up', 'throttle:api'])->name('family.invitations.first');
+            Route::post('family/{group}/invitations', [InvitationController::class, 'store'])->middleware(['step_up', 'throttle:api'])->name('family.invitations.store');
             Route::delete('family/{group}/invitations/{invitation}', [InvitationController::class, 'destroy'])->middleware('throttle:api')->name('family.invitations.destroy');
             Route::delete('family/{group}/members/{member}', [FamilyController::class, 'removeMember'])->middleware('throttle:api')->name('family.members.destroy');
             Route::post('family/{group}/holder', [FamilyController::class, 'transfer'])->middleware(['step_up', 'throttle:api'])->name('family.holder');
@@ -96,7 +96,7 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::middleware(['can:'.AccountPermissions::CAREGIVERS])->whereUuid(['link', 'invitation'])->group(function (): void {
             Route::get('caregivers', [CaregiverController::class, 'index'])->middleware('throttle:api')->name('caregivers');
             Route::get('people/{person}/caregivers/new', [CaregiverController::class, 'create'])->middleware(['throttle:api', 'person:manage'])->name('people.caregivers.create');
-            Route::post('people/{person}/caregivers', [CaregiverController::class, 'store'])->middleware(['person:manage', 'step_up', 'throttle:invites'])->name('people.caregivers.store');
+            Route::post('people/{person}/caregivers', [CaregiverController::class, 'store'])->middleware(['person:manage', 'step_up', 'throttle:api'])->name('people.caregivers.store');
             Route::delete('people/{person}/caregiver-invitations/{invitation}', [CaregiverController::class, 'cancel'])->middleware(['throttle:api', 'person:manage'])->name('people.caregiver-invitations.destroy');
             // {link} is loaded and asked for by the Actions: the managing side, or for DELETE also the caregiver. Only
             // widening needs a step-up, so ChangeCaregiverScopes asks for it, not the route (decision 46).

@@ -86,6 +86,9 @@ final class PersonResource
         $this->logHealthRead($viewer, $person, $health);
         $birth = CarbonImmutable::parse((string) $person->birth_date, 'UTC');
         $identity = in_array('nid', $fields, true) ? PersonIdentity::query()->where('person_id', $person->id)->first() : null;
+        // Computed now, both of them: the stored percentage is as old as the last save, and `accounts.profile_required_fields`
+        // may have changed since, so it could say 100 beside a missing field (review RW8A-SEC, W8A-8).
+        $complete = $this->completeness->handle($person);
 
         $groups = [];
         foreach ($fields as $field) {
@@ -96,7 +99,8 @@ final class PersonResource
                 'conditions' => $this->conditions($person),
                 'nid' => NidNumber::mask($identity?->nid_number_enc),
                 'address' => $identity?->address_enc,
-                'missing_fields' => $this->completeness->handle($person)['missing'],
+                'completeness_pct' => $complete['pct'],
+                'missing_fields' => $complete['missing'],
                 default => $person->getAttribute($field),
             };
         }

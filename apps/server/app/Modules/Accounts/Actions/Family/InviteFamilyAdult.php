@@ -12,10 +12,12 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Families;
+use App\Modules\Accounts\Support\InviteLimit;
 use App\Modules\Accounts\Support\IssuedInvitation;
 use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Accounts\Support\SensitiveAction;
 use Illuminate\Support\Facades\DB;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The holder invites an adult by phone number (plan-WP-08 decision 14, FR-ACC-03). Needs a step-up and no cool-off, for the
@@ -30,6 +32,7 @@ final class InviteFamilyAdult
         private readonly CreateFamilyGroup $createGroup,
         private readonly CreateInvitation $invitations,
         private readonly SensitiveAction $sensitive,
+        private readonly InviteLimit $limit,
     ) {}
 
     /**
@@ -42,6 +45,7 @@ final class InviteFamilyAdult
             $this->families->holder($actor, $groupId);
         }
         $this->sensitive->check($actor);
+        $this->limit->count($actor);
         $phoneHash = BlindIndex::of(BlindIndex::PHONE, $phone);
         if ($actor->phone_hash === $phoneHash) {
             throw new AccountsProblem('invite_self', 422, 'phone');
@@ -51,6 +55,9 @@ final class InviteFamilyAdult
             $groupId ??= $this->createGroup->handle($actor)->id;
             $this->families->lock($groupId);
             $this->families->holder($actor, $groupId);
+            if (! $this->families->mayInviteAdults($actor, $groupId)) {
+                throw new NotFoundHttpException;
+            }
             $isMember = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])
                 ->whereIn('person_id', Person::query()->select('id')->whereIn('user_id', User::query()->select('id')->where('phone_hash', Bytea::literal($phoneHash))))->exists();
             if ($isMember) {

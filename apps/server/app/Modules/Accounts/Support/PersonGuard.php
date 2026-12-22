@@ -35,7 +35,7 @@ final class PersonGuard
         foreach ($scopes as $scope) {
             $basis ??= $this->access->allows($viewer, $personId, $scope);
         }
-        if ($basis === null || ($basis !== PersonBasis::Own && ! Gate::forUser($viewer)->allows(AccountPermissions::ACTING_FOR))) {
+        if ($basis === null || ! self::holdsKey($viewer, $basis)) {
             throw new NotFoundHttpException;
         }
         $this->audit->setActorRole(match ($basis) {
@@ -45,6 +45,22 @@ final class PersonGuard
         });
 
         return $basis;
+    }
+
+    /**
+     * The same question about someone who is not the caller (the sender of an invitation, at its accept): the basis or
+     * null, and nothing written into the audit context, which is the caller's.
+     */
+    public function basisOf(User $someone, string $personId, Scope $scope): ?PersonBasis
+    {
+        $basis = $this->access->basis($someone, $personId, $scope);
+
+        return $basis !== null && self::holdsKey($someone, $basis) ? $basis : null;
+    }
+
+    private static function holdsKey(User $user, PersonBasis $basis): bool
+    {
+        return $basis === PersonBasis::Own || Gate::forUser($user)->allows(AccountPermissions::ACTING_FOR);
     }
 
     /**

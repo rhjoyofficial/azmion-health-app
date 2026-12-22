@@ -63,10 +63,12 @@ return Application::configure(basePath: dirname(__DIR__))
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // A refused web form flashes what was typed into the session. Never a second copy there of a NID, an address, a
-        // phone number, a PIN, a code or a ticket (review RW8A-SEC, M4). Laravel adds its own three password fields.
+        // phone number, a PIN, a code or a ticket (review RW8A-SEC, M4), nor a word about someone's health: every field of
+        // the allergy and condition forms and the blood group (review RW8AF, F4). Laravel adds its own three password fields.
         $exceptions->dontFlash([
             'nid', 'address', 'phone', 'code', 'pin', 'pin_confirmation', 'current_pin', 'old_code', 'new_code',
             'totp_code', 'recovery_code', 'ticket', 'trust_token',
+            'substance', 'generic_name', 'reaction', 'severity', 'condition', 'onset_date', 'status', 'blood_group',
         ]);
 
         $exceptions->shouldRenderJsonWhen(
