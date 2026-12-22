@@ -57,7 +57,7 @@ final class ProfilesController
     {
         $user = AccountPages::user($request);
         $person = BindPerson::person($request);
-        $update->handle($user, $person->id, $request->fields(), ETag::sent($request));
+        $update->handle($user, $person->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared());
 
         return $this->answer($person->refresh(), $resource->forApi($user, $person));
     }

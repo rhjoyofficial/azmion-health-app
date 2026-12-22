@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\Accounts\Models\ConsentRecord;
 use Illuminate\Support\Collection;
+use Illuminate\Support\Facades\DB;
 
 /**
  * The consent rows families, invitations and caregiver links write (plan-WP-08 decisions 13, 14, 21, 22, 26, 27), in ONE
@@ -45,6 +46,12 @@ final class ConsentRows
         }
 
         return $current;
+    }
+
+    /** Whether the last row of this person on the text says `given` (any version of it). */
+    public function isGiven(string $personId, string $key): bool
+    {
+        return DB::table('consent_current')->where('person_id', $personId)->where('key', $key)->whereNull('purpose')->value('action') === 'given';
     }
 
     /**

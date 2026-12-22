@@ -7,6 +7,7 @@ namespace App\Modules\Accounts\Http\Controllers\Web;
 use App\Core\Audit\AccessLogger;
 use App\Core\Http\ETag;
 use App\Core\Settings\SettingsService;
+use App\Modules\Accounts\Actions\Family\AddDependant;
 use App\Modules\Accounts\Actions\Profile\SaveIdentity;
 use App\Modules\Accounts\Actions\Profile\UpdateProfile;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
@@ -15,6 +16,8 @@ use App\Modules\Accounts\Http\Requests\ProfileRequest;
 use App\Modules\Accounts\Http\Resources\PersonResource;
 use App\Modules\Accounts\Models\PersonIdentity;
 use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Accounts\Support\ConsentPages;
+use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\PeopleLists;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonBasis;
@@ -58,7 +61,7 @@ final class ProfileController
         ]);
     }
 
-    public function show(Request $request, PersonResource $resource, PersonAccess $access, PeopleLists $lists): Response
+    public function show(Request $request, PersonResource $resource, PersonAccess $access, PeopleLists $lists, ConsentRows $consent): Response
     {
         $viewer = AccountPages::user($request);
         $person = BindPerson::person($request);
@@ -75,6 +78,7 @@ final class ProfileController
             'editable' => $editable,
             ...AccountPages::areaChoices(in_array('upazila_id', $editable, true)),
             'languages' => AccountPages::languages($request),
+            'declaration' => in_array('birth_date', $editable, true) ? ConsentPages::documents($consent->current(AddDependant::DECLARATION))[0] : null,
             'stepUp' => AccountPages::stepUp(),
             'problem' => AccountPages::problem($request),
             'actions' => [
@@ -93,7 +97,7 @@ final class ProfileController
 
     public function update(ProfileRequest $request, UpdateProfile $update): RedirectResponse
     {
-        $update->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->fields(), ETag::sent($request));
+        $update->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared());
 
         return back(303);
     }

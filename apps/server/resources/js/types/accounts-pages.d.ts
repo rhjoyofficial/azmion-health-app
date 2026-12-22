@@ -334,10 +334,19 @@ export type FamilyMemberPageProps = {
     /** Null when the viewer may not edit the upazila. */
     areas: AreaChoices | null;
     languages: ('bn' | 'en')[];
+    /**
+     * The `dependant_permission` declaration (decision 13), for a birth date that makes a dependant an adult; null for a
+     * viewer who may not change the birth date.
+     */
+    declaration: AccountConsentText | null;
     stepUp: AccountStepUp;
     problem: AuthProblem | null;
     actions: {
-        /** PUT { the editable fields, version }; null when nothing is editable. */
+        /**
+         * PUT { the editable fields, version, declaration, versions }; null when nothing is editable. `declaration: true`
+         * and `versions: { dependant_permission: declaration.version }` are asked for (error `declaration`, then
+         * `versions`) only when the new birth date reaches the own-account age and it was not declared before.
+         */
         saveProfile: string | null;
         /** PUT { nid, address }: own and family_manager only, step-up and cool-off. */
         saveIdentity: string | null;

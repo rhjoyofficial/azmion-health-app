@@ -7,9 +7,11 @@ namespace App\Modules\Accounts\Actions\Profile;
 use App\Core\Audit\AuditLogger;
 use App\Core\Http\ETag;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Family\AddDependant;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\BirthDate;
+use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\PersonAccess;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
@@ -29,22 +31,25 @@ final class UpdateProfile
         private readonly PersonAccess $access,
         private readonly BirthDate $birthDate,
         private readonly ComputeCompleteness $completeness,
+        private readonly ConsentRows $consent,
         private readonly AuditLogger $audit,
     ) {}
 
     /**
      * @param  array<string, string|null>  $fields  column => value, checked by the Form Request; birth_date is Y-m-d
      * @param  string|null  $version  the version the form was opened with
+     * @param  array<array-key, mixed>  $versions  document key => the version of the text the form showed
+     * @param  bool  $declared  the declaration that an adult dependant agreed
      * @return string the version after the save
      */
-    public function handle(User $actor, string $personId, array $fields, ?string $version): string
+    public function handle(User $actor, string $personId, array $fields, ?string $version, array $versions = [], bool $declared = false): string
     {
         $allowed = array_intersect(self::FIELDS, $this->access->editableFields($actor, $personId));
         if (array_diff(array_keys($fields), $allowed) !== []) {
             throw new AccountsProblem('field_not_allowed');
         }
 
-        return DB::transaction(function () use ($actor, $personId, $fields, $version): string {
+        return DB::transaction(function () use ($actor, $personId, $fields, $version, $versions, $declared): string {
             $current = ETag::check('persons', $personId, $version);
             $person = Person::query()->findOrFail($personId);
             $changed = array_filter($fields, fn (?string $value, string $field): bool => $value !== self::now($person, $field), ARRAY_FILTER_USE_BOTH);
@@ -53,6 +58,8 @@ final class UpdateProfile
                 $this->birthDate->assertPossible($birth);
                 if ($person->user_id === $actor->id) {
                     $this->birthDate->assertOwnAccountAge($birth);
+                } elseif ($this->birthDate->hasOwnAccountAge($birth) && ! $this->consent->isGiven($person->id, AddDependant::DECLARATION)) {
+                    $this->declare($actor, $person, $versions, $declared);
                 }
             }
 
@@ -71,6 +78,22 @@ final class UpdateProfile
 
             return ETag::touch('persons', $person->id);
         }, 2);
+    }
+
+    /**
+     * Decision 13 for an edit: the new birth date makes this dependant an adult, so whoever manages them declares, on this
+     * form and in this transaction, that they agreed; a refused save writes neither (review RW8A-SEC, M1).
+     *
+     * @param  array<array-key, mixed>  $versions
+     */
+    private function declare(User $actor, Person $person, array $versions, bool $declared): void
+    {
+        if (! $declared) {
+            throw new AccountsProblem('declaration_required', 422, 'declaration');
+        }
+        $document = $this->consent->current(AddDependant::DECLARATION)->firstOrFail();
+        ConsentRows::assertVersion($document, $versions);
+        $this->consent->write($actor, $person->id, $document, 'given', 'dependant');
     }
 
     private static function now(Person $person, string $field): ?string

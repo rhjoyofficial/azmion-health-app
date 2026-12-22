@@ -14,7 +14,8 @@ use Illuminate\Foundation\Http\FormRequest;
  * The profile fields of plan-WP-08 decision 5, each optional: name 1 to 100 (letters of any script, spaces, `.` `-` `'`),
  * birth date (web DD/MM/YYYY as typed, API YYYY-MM-DD), sex, any upazila that exists (outside coverage too, BR-14),
  * language, blood group or empty; `version` is the page's (decision 8). Which of them this reader may save is
- * UpdateProfile's question. rules() and fields() also serve the add-dependant form (decision 13).
+ * UpdateProfile's question. `declaration` and `versions` are for a birth date that makes a dependant an adult (review
+ * RW8A-SEC, M1). fieldRules() and fields() also serve the add-dependant form (decision 13).
  */
 class ProfileRequest extends FormRequest
 {
@@ -26,7 +27,23 @@ class ProfileRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
-        return self::fieldRules('sometimes', $this->is('api/*')) + ['version' => ['sometimes', 'nullable', 'string', 'max:64']];
+        return self::fieldRules('sometimes', $this->is('api/*')) + [
+            'version' => ['sometimes', 'nullable', 'string', 'max:64'],
+            'declaration' => ['sometimes', 'nullable', 'boolean'],
+            'versions' => ['sometimes', 'nullable', 'array'],
+        ];
+    }
+
+    /** @return array<array-key, mixed> document key => the version the page showed */
+    public function versions(): array
+    {
+        return $this->array('versions');
+    }
+
+    /** The `dependant_permission` declaration of decision 13; whether it is needed is the Action's question. */
+    public function declared(): bool
+    {
+        return $this->boolean('declaration');
     }
 
     /** @return array<string, list<mixed>> the rules of the six profile fields; $presence is `sometimes` or `required` */

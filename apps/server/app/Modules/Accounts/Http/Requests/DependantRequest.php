@@ -35,15 +35,4 @@ final class DependantRequest extends ProfileRequest
     {
         return array_map(fn (mixed $tick): bool => filter_var($tick, FILTER_VALIDATE_BOOLEAN), $this->array('ticks'));
     }
-
-    /** @return array<array-key, mixed> */
-    public function versions(): array
-    {
-        return $this->array('versions');
-    }
-
-    public function declared(): bool
-    {
-        return $this->boolean('declaration');
-    }
 }
