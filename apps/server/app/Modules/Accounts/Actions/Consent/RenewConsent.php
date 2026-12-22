@@ -60,6 +60,8 @@ final class RenewConsent
             // The person row lock: a renewal and a withdrawal of the same person never both read the old state.
             $this->guard->lock($personId);
             $this->guard->authorize($actor, $personId, Scope::Manage);
+            // And the texts: none is published while this answer is written.
+            $this->status->hold();
 
             $current = $this->status->shown($shownLocale);
             if ($current->isEmpty()) {

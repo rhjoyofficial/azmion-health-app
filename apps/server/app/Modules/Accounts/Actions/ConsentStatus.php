@@ -43,6 +43,17 @@ final class ConsentStatus
     }
 
     /**
+     * No sign-up text is published or retired from here to the end of this transaction (review of group C, M3): a shared
+     * lock on every version of them, so what is read next stays true until the commit. Call it after the person lock.
+     * The publisher (ConsentTexts::lock) takes the same rows for itself, in the same order, and waits for no person or
+     * account, so the two never wait for each other in a ring; people who answer at one moment do not wait at all.
+     */
+    public function hold(): void
+    {
+        DB::table('consent_documents')->whereIn('key', self::SIGN_UP_KEYS)->orderBy('id')->sharedLock()->pluck('id');
+    }
+
+    /**
      * The published sign-up texts in exactly this language, keyed by document key, the required one first: what a page
      * showed when it sends this language back (`shownLocale`). A language without a published text gives nothing; it
      * never falls back to the other one, whose words the person did not read.

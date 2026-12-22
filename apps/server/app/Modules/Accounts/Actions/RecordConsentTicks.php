@@ -13,6 +13,7 @@ use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Foundation\Support\AuthProblem;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -44,22 +45,13 @@ final class RecordConsentTicks
      */
     public function handle(User $user, string $personId, array $ticks, array $versions, string $shownLocale, string $context, ?string $deviceSessionId): array
     {
-        $current = $this->status->shown($shownLocale);
-        if ($current->isEmpty()) {
-            throw new AuthProblem('consent_required', 422);
-        }
-        // A document the page did not show (an optional one already accepted at its latest version) is left as it is.
-        $current = $current->filter(fn (ConsentDocument $doc, string $key): bool => $doc->is_required || array_key_exists($key, $versions));
-        foreach ($current as $key => $doc) {
-            if ((int) ($versions[$key] ?? 0) !== $doc->version || ($doc->is_required && ($ticks[$key] ?? false) !== true)) {
-                throw new AuthProblem('consent_required', 422);
-            }
-        }
-
-        return DB::transaction(function () use ($user, $personId, $ticks, $current, $context, $deviceSessionId): array {
+        return DB::transaction(function () use ($user, $personId, $ticks, $versions, $shownLocale, $context, $deviceSessionId): array {
             // The person row first, as WithdrawConsent does: a withdrawal at the same moment is before or after this answer,
-            // never in between, so the consent, the flag and the deletion request always agree.
+            // never in between, so the consent, the flag and the deletion request always agree. Then the texts: a version
+            // published at the same moment is before this answer (refused below) or after it (its job sets the flag again).
             $this->guard->lock($personId);
+            $this->status->hold();
+            $current = $this->asked($ticks, $versions, $shownLocale);
             $now = $this->clock->now();
             // Accepting the required tick again after withdrawing it takes the deletion request of that withdrawal back
             // (plan-WP-08 decision 24), in this transaction.
@@ -74,5 +66,31 @@ final class RecordConsentTicks
 
             return $written;
         }, 2);
+    }
+
+    /**
+     * The texts the page asked about, each in the version it showed and the required one ticked.
+     *
+     * @param  array<string, mixed>  $ticks
+     * @param  array<string, mixed>  $versions
+     * @return Collection<string, ConsentDocument>
+     *
+     * @throws AuthProblem consent_required
+     */
+    private function asked(array $ticks, array $versions, string $shownLocale): Collection
+    {
+        $current = $this->status->shown($shownLocale);
+        if ($current->isEmpty()) {
+            throw new AuthProblem('consent_required', 422);
+        }
+        // A document the page did not show (an optional one already accepted at its latest version) is left as it is.
+        $asked = $current->filter(fn (ConsentDocument $doc, string $key): bool => $doc->is_required || array_key_exists($key, $versions));
+        foreach ($asked as $key => $doc) {
+            if ((int) ($versions[$key] ?? 0) !== $doc->version || ($doc->is_required && ($ticks[$key] ?? false) !== true)) {
+                throw new AuthProblem('consent_required', 422);
+            }
+        }
+
+        return $asked;
     }
 }

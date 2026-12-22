@@ -30,6 +30,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - a code consent carries its proof, a spoken one its consult and its place in the recording.
  * The row gets the app's own time with its microseconds (Clock, so a test can order two rows) and the device; the audit
  * row is `consent.given` or `consent.withdrawn` and never holds the proof.
+ *
+ * The status asked here is the one of the model the caller hands over, not of the row: a text retired since the caller
+ * read it would pass. The caller reads it in its own transaction under a lock, as the sign-up ticks do with
+ * ConsentStatus::hold(). WP-12 and WP-16 bring their own texts: read them there with `sharedLock()` before calling.
  */
 final class RecordConsent
 {
