@@ -216,3 +216,17 @@ Gate steps after 830fcc3 (W8S3):
 | Static analysis | `<run dorodi_test_wp08> vendor/bin/phpstan analyse --no-progress --memory-limit=1G` | `[OK] No errors` |
 | PHP tests, parallel | `<run dorodi_test_wp08> php artisan test --parallel --processes=4` | **`Tests: 1 failed, 6358 passed (85280 assertions)`**, `Duration: 793.11s`, `Parallel: 4 processes`; the 1 is `AdminPagesWiringTest` above |
 | Build, spec yardsticks, no-dev autoload | in `scripts/check.ps1` only | not run in W8S3 |
+
+### After review RW8S3: the contract and plan fixes (W8S4, 22 Dec 2026)
+
+The review of the page props contract (`H:/WORK/AZMION/wp08-scratch/review-W8S3/REPORT.md`, section "Item C") found six scope leaks (L1 to L6), four other points and four of the 23 `ASSUMPTION` lines to change. The lead's decisions on them are one block in the plan's section "Changes after WP-09 merged (21 Dec 2026)". Each finding was read again on the files first; all held. Types and plan text only: no PHP, no page code, no test file changed. What they ask of the code is built and proven by groups A, C and D and in step 4; nothing of it runs yet.
+
+Outputs: `H:/WORK/AZMION/wp08-scratch/out/W8S4-*.txt`.
+
+| Check | Command | Result |
+|---|---|---|
+| Types | `pnpm run types:check` | exit 0, nothing printed |
+| The `.d.ts` files themselves | `pnpm exec tsc --noEmit --skipLibCheck false` | exit 0, 0 errors |
+| Format of the two type files | `pnpm exec vp fmt --check` on both | `All matched files use the correct format.` exit 0 |
+| The contract tests | `<run dorodi_test_wp08> php artisan test --compact tests/Feature/Accounts/AccountsPagesContractTest.php tests/Feature/Admin/AdminPagesWiringTest.php` | `Tests: 15 passed (216 assertions)`, exit 0 |
+| The whole PHP and JS suites | none | not run in W8S4 (types and text only) |

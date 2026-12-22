@@ -737,9 +737,13 @@ export type CmsImageUploadAnswer = {
 
 // ---------------------------------------------------------------- Accounts (WP-08; plan-WP-08 step 1, the lead)
 // The nine WP-08 admin pages (plan-WP-08 Files, Web; Interfaces 7). The rules at the top of this file hold.
-// No page here shows clinical data. Every write takes a written reason. When a write needs a fresh
-// step-up, the server answers 403 step_up_required and the shared admin prompts open the dialog.
-// ASSUMPTION: that is why these pages carry no `write` rules of their own.
+// Health data stands on one page only: `admin/data-rights/show` (AD-23) carries the blood group of a correction
+// (`correction.bloodGroup`) and what the patient wrote (`request.details`, which may name an allergy or a condition);
+// opening it writes an access_logs row (decision 35). No other page here carries any.
+// Every write takes a written reason. When a write needs a fresh step-up, the server answers the Inertia visit with a
+// 303 back to the page and the problem step_up_required flashed (shared prop `problem`), and the shared admin prompts
+// open the dialog (403 step_up_required is the answer to a JSON caller only).
+// ASSUMPTION (accepted 22 Dec): that is why these pages carry no `write` rules of their own.
 
 /** A patient relationship (plan-WP-08 decision 13). */
 export type FamilyRelationship =
@@ -765,42 +769,55 @@ export type LookedUpFamily = {
     }[];
 };
 
-/** The one account an exact phone found (decision 36). */
+/**
+ * The one patient account an exact phone found (decision 36). The search reads patient accounts only: a number held by
+ * a doctor, partner or staff account, or by nobody, answers exactly like no match.
+ */
 export type LookedUpAccount = {
     userId: string;
     name: string;
     phoneMasked: string;
-    kind: 'patient' | 'doctor' | 'partner' | 'staff';
+    kind: 'patient';
     status: 'active' | 'locked' | 'closed' | 'erased';
     createdAt: IsoTime;
     lastSignInAt: IsoTime | null;
     deviceCount: number;
     openDataRequests: number;
-    /** Empty for an account that is in no group (and for every account kind but patient). */
+    /** Empty for an account that is in no group. */
     families: LookedUpFamily[];
     actions: {
-        /** POST { reason } (foundation.users.lock); null when already locked, for a non-patient account, or without the key. */
+        /** POST { reason } (foundation.users.lock); null when already locked or without the key. */
         lock: string | null;
-        /** POST { reason } (foundation.users.unlock, ADM); null unless locked, for a non-patient account, or without the key. */
+        /** POST { reason } (foundation.users.unlock, ADM); null unless locked, or without the key. */
         unlock: string | null;
-        /** POST { reason }: every device signed out; null for a non-patient account. */
-        signOutAll: string | null;
-        /** GET the record history page (type `account`). */
+        /** POST { reason }: every device signed out. */
+        signOutAll: string;
+        /**
+         * GET the record history page (type `account`), under the id of this look-up and never under a user id: it
+         * works only while the look-up lives, counts against `patient_lookup` and is logged like it (decision 36).
+         */
         history: string;
     };
 };
 
-/** component `admin/accounts/lookup`: AD-09, GET /admin/accounts?phone=&reason= (accounts.patient_lookup; exact phone only). */
+/**
+ * component `admin/accounts/lookup`: AD-09 (accounts.patient_lookup; exact phone only). GET /admin/accounts is the empty
+ * form; the search is a POST that leads to GET /admin/accounts/lookups/{lookup}, a short-lived server-side id that holds
+ * no phone. The phone and the reason never sit in a URL (decision 36).
+ */
 export type AccountLookupPageProps = {
-    /** A search was made (phone and reason given); with `account` null it found nothing. */
+    /**
+     * A search was made (phone and reason given); with `account` null it found no patient account, and the page says
+     * the same words whoever else may hold the number.
+     */
     searched: boolean;
     /**
-     * Null before a search and when nothing matched. ASSUMPTION: the typed phone and reason are not
+     * Null before a search and when nothing matched. ASSUMPTION (accepted 22 Dec): the typed phone and reason are not
      * sent back (the field starts empty again); the masked phone of the result is shown instead.
      */
     account: LookedUpAccount | null;
     actions: {
-        /** GET { phone, reason } (reason 10 to 300): this page again, with the result. */
+        /** POST { phone, reason } (reason 10 to 300), never a GET: leads to this page with the result. */
         search: string;
         /** GET the queue of open number moves (AD-09 only links to it, decision 36); null without accounts.phone_move.approve. */
         phoneMoves: string | null;
@@ -942,7 +959,7 @@ export type DataRequestPageProps = {
     /**
      * A correction of a profile field: the person's fields operations may fix through UpdateProfile
      * (decision 32), with the row version; null for other types and for a clinical item (assigned to
-     * its doctor). ASSUMPTION: the upazila is not offered here (the patient fixes the area).
+     * its doctor). ASSUMPTION (accepted 22 Dec): the upazila is not offered here (the patient fixes the area).
      */
     correction: {
         version: string;
@@ -954,16 +971,17 @@ export type DataRequestPageProps = {
     } | null;
     /** The statuses this reader may move the request to from here (decision 35). */
     nextStatuses: ('in_progress' | 'waiting_patient' | 'done' | 'refused')[];
-    // ASSUMPTION: a refused run-deletion (409 erasure_blocked with its list of data types) answers the
-    // JSON request of the run, so the list is not a page prop.
+    // ASSUMPTION: run-deletion is an Inertia write through useAdminRun, like every WP-09 write (binding note 10); a
+    // refusal (409 erasure_blocked) comes back to this page as a validation error under `runDeletion`: the message,
+    // then one line per blocking data type (the RuleDataController pattern), so the list is not a page prop.
     actions: {
         /** PATCH { status, note, outcome, correction fields with version }; null once closed. */
         update: string | null;
-        /** PATCH { assign: 'me' } on the same route (ASSUMPTION: the plan names no route of its own); null when assigned to this reader. */
+        /** PATCH { assign: 'me' } on the same route (ASSUMPTION (accepted 22 Dec): the plan names no route of its own); null when assigned to this reader. */
         assignToMe: string | null;
         /** POST { last3 } (the typed last 3 digits of the masked phone), fresh step-up: a deletion in_progress only; null otherwise (decision 33). */
         runDeletion: string | null;
-        /** PATCH { retry_export: true } (ASSUMPTION: the plan names no route of its own): a failed export only; null otherwise. */
+        /** PATCH { retry_export: true } (ASSUMPTION (accepted 22 Dec): the plan names no route of its own): a failed export only; null otherwise. */
         retryExport: string | null;
         /** GET the record history page (type `data_request`). */
         history: string;
@@ -1004,7 +1022,7 @@ export type ConsentTextKeyRow = {
 
 /** component `admin/consent-texts/index`: AD-36, GET /admin/consent-texts (ADM, accounts.consent_texts.publish). */
 export type ConsentTextsPageProps = {
-    /** Every key of every audience. ASSUMPTION: a small fixed set, so one list without server pages. */
+    /** Every key of every audience. ASSUMPTION (accepted 22 Dec): a small fixed set, so one list without server pages. */
     keys: ConsentTextKeyRow[];
     actions: {
         /** POST { key, purposes, title, body, reason }: a new draft version of a key, a pair in bn and en. */
@@ -1023,7 +1041,7 @@ export type ConsentTextLanguage = {
 };
 
 /**
- * component `admin/consent-texts/edit`: GET /admin/consent-texts/{key}/{version} (ASSUMPTION: the plan
+ * component `admin/consent-texts/edit`: GET /admin/consent-texts/{key}/{version} (ASSUMPTION (accepted 22 Dec): the plan
  * names the PUT on {doc} and the publish on {key}/{version}, not this GET). One version, both languages.
  */
 export type ConsentTextEditPageProps = {
@@ -1063,11 +1081,15 @@ export type ConsentLogRow = {
     recordedAt: IsoTime;
 };
 
-/** component `admin/consent-log`: AD-57, GET /admin/consent-log (ADM any person; OPS only with a written reason, decision 28). */
+/**
+ * component `admin/consent-log`: AD-57 (ADM any person; OPS only with a written reason, decision 28). GET
+ * /admin/consent-log is the empty form; the search is a POST that leads to GET /admin/consent-log/searches/{search}, a
+ * short-lived server-side id that holds no phone; the key and date filters and the pages are the query of that URL.
+ */
 export type ConsentLogPageProps = {
     /**
-     * The person id of the result and the other filters. ASSUMPTION: the typed phone is not sent back;
-     * the person found by it is shown in `person`.
+     * The person id of the result and the other filters. ASSUMPTION (accepted 22 Dec): the typed phone is not sent back;
+     * the person found by it is shown in `person`. `personId` is null while `person` is.
      */
     filters: {
         personId: string | null;
@@ -1075,14 +1097,21 @@ export type ConsentLogPageProps = {
         from: string | null;
         to: string | null;
     };
-    /** OPS must write a reason (10 to 300) before rows show; false for ADM. */
+    /** OPS must write a reason (10 to 300) before the person or any row shows; false for ADM. */
     needsReason: boolean;
-    /** Null until a person is found (by exact phone or person id). */
+    /**
+     * Null until a person is found (by exact phone or person id) and, for OPS, a reason given: the same gate as
+     * `records`, so a phone never turns into a name without a reason. A search that finds nobody comes back through
+     * the shared `errors` in the one no-match sentence of AD-09.
+     */
     person: { personId: string; name: string } | null;
     /** Null until a person is found and, for OPS, a reason given. */
     records: Paginated<ConsentLogRow> | null;
     actions: {
-        /** GET { phone or person_id, key, from, to, reason }. */
+        /**
+         * POST { phone or person_id, reason }, never a GET: writes the access log row and counts against
+         * `patient_lookup`, like AD-09.
+         */
         search: string;
     };
 };

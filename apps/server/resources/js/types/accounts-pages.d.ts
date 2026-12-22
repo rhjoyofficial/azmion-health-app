@@ -14,10 +14,13 @@
 //   visited again with fresh props (no form code needed).
 // - A page with an action on the step-up list (decision 46) has `stepUp` (the dialog) and `problem`
 //   (step_up_required, cooloff_active from auth_errors, shown once).
-// ASSUMPTION: an Accounts refusal on a page (accounts_errors codes such as family_full or
+// ASSUMPTION (accepted 22 Dec): an Accounts refusal on a page (accounts_errors codes such as family_full or
 // field_not_allowed) comes back through Inertia's shared `errors`, so no page has a prop for it.
-// ASSUMPTION: the acting-for bar and the person picker (spec/06 section 0, PA-17, WB-17) read the
-// picked person from the patient layout (a shared prop of step 4), not from these page props.
+// ASSUMPTION: the acting-for bar and the person picker (spec/06 section 0, PA-17, WB-17) read the picked person from
+// one shared prop of the patient surface, added in step 4 through a Core contract that Accounts binds (as
+// AdminSurfacePrompts is) and named in SharedPropsTest: `{ personId, name }` of the picked person when it is not the
+// viewer's own, else null, checked through PersonAccess on every request (decision 2: the session key never decides
+// access), not from these page props.
 // Component names are the keys of AccountsPageComponents at the end of this file.
 import type { Paginated } from '@/kit/data/list-query';
 import type {
@@ -49,7 +52,7 @@ export type AccountTabKey =
     | 'security';
 
 /**
- * One tab of the Account area (WB-27 becomes tabs, each tab a page; Routes). ASSUMPTION: the server
+ * One tab of the Account area (WB-27 becomes tabs, each tab a page; Routes). ASSUMPTION (accepted 22 Dec): the server
  * sends the tabs, because two of them name the viewer's own person and the access log needs its key.
  */
 export type AccountTab = {
@@ -133,7 +136,7 @@ export type RequiredProfileField =
 
 /**
  * Every upazila, in coverage or not (decision 5, AreaTree): coverage is a booking question, so no
- * coverage flag. ASSUMPTION: the same two lists as WP-07's sign-up details page, filtered on the page
+ * coverage flag. ASSUMPTION (accepted 22 Dec): the same two lists as WP-07's sign-up details page, filtered on the page
  * by district.
  */
 export type AreaChoices = {
@@ -309,8 +312,10 @@ export type ProfilePageProps = {
 };
 
 /**
- * PA-86 open member, PA-85 for another person: GET /app/people/{person} (ASSUMPTION: the plan names
+ * PA-86 open member, PA-85 for another person: GET /app/people/{person} (ASSUMPTION (accepted 22 Dec): the plan names
  * only the PUT twin; one page for a dependant or adult of a common group and a person the viewer cares for).
+ * `{person}` is bound under Scope::Profile: a viewer whose share or link gives no `profile` scope (only
+ * `prescriptions`, say) does not get this page (404).
  */
 export type FamilyMemberPageProps = {
     person: PersonView;
@@ -351,7 +356,7 @@ export type FamilyMemberPageProps = {
     };
 };
 
-/** PA-93 language, digits, large text, low data (WB-27): GET /app/account/preferences (ASSUMPTION: the plan names only the PUT). */
+/** PA-93 language, digits, large text, low data (WB-27): GET /app/account/preferences (ASSUMPTION (accepted 22 Dec): the plan names only the PUT). */
 export type PreferencesPageProps = {
     tabs: AccountTab[];
     // The current values are the shared `prefs` (UiPreferences); this page only saves them (decision 10).
@@ -372,13 +377,19 @@ export type FamilyMemberRow = {
     relationship: Relationship | null;
     joinedAt: string;
     isMe: boolean;
-    /** A dependant whose consent is due (decision 50): the "Consent needed for {name}" badge. */
+    /**
+     * A dependant whose consent is due (decision 50): the "Consent needed for {name}" badge. False for a viewer who
+     * does not manage this dependant.
+     */
     consentNeeded: boolean;
-    /** A dependant who reached the own-account age (decision 38): the "Move to own account" entry. */
+    /**
+     * A dependant who reached the own-account age (decision 38): the "Move to own account" entry. False for a viewer
+     * who does not manage this dependant.
+     */
     ownAccountOffered: boolean;
-    /** GET the member page; null for another adult the viewer may not open. */
+    /** GET the member page; null for another adult who gives the viewer no `profile` scope (that page answers 404). */
     url: string | null;
-    /** GET the consent page of a dependant whose consent is due; null otherwise. */
+    /** GET the consent page of a dependant whose consent is due; null otherwise, and for a viewer who does not manage them. */
     consentUrl: string | null;
     /** DELETE: the holder removes an adult, a manager removes a dependant (step-up and cool-off); null otherwise. */
     removeUrl: string | null;
@@ -442,7 +453,12 @@ export type FamilyPageProps = {
     };
 };
 
-/** PA-87 Add dependant: GET /app/family/dependants/new (ASSUMPTION: the plan names only the POST). */
+/**
+ * PA-87 Add dependant: GET /app/family/{group}/dependants/new for a group the viewer holds or manages, and
+ * GET /app/family/dependants/new when the viewer holds no group (ASSUMPTION: the plan names only
+ * POST /app/family/{group}/dependants; the no-group submit is POST /app/family/dependants, which creates the group
+ * and adds the dependant in one transaction, decision 11).
+ */
 export type AddDependantPageProps = {
     /** The group the dependant joins; null when the viewer holds none yet (the add creates it, decision 11). */
     group: PersonGroupRef | null;
@@ -470,14 +486,16 @@ export type PersonGroupRef = {
     name: string;
 };
 
-/** PA-88 Invite a family adult: GET /app/family/invite (ASSUMPTION: the plan names only the POST and DELETE). */
+/** PA-88 Invite a family adult: GET /app/family/invite (ASSUMPTION (accepted 22 Dec): the plan names only the POST and DELETE). */
 export type InviteAdultPageProps = {
     /** The viewer's held group; null when none yet (the invitation creates it, decision 11). */
     group: PersonGroupRef | null;
     pending: SentInvitationRow[];
     /**
      * The 6-digit code of the invitation just sent, to pass on by voice (decision 14); null otherwise.
-     * ASSUMPTION: shown once as a prop of the page the send returns to (history-encrypted, never in a URL).
+     * ASSUMPTION: shown once, from a one-time session flash, on the page the send redirects to; that page is rendered
+     * with Inertia::encryptHistory() (as AuthPages::render does; the app turns no history encryption on by default),
+     * so sign-out's clearHistory() makes it unreadable; never in a URL, a log or a shared prop.
      */
     issuedCode: string | null;
     stepUp: AccountStepUp;
@@ -491,7 +509,7 @@ export type InviteAdultPageProps = {
 
 /**
  * One invitation to the viewer's own number (decision 14). Until it is accepted the card shows only
- * its kind, never the inviter or the person concerned. ASSUMPTION: the accept sends the code and the
+ * its kind, never the inviter or the person concerned. ASSUMPTION (accepted 22 Dec): the accept sends the code and the
  * ticks in one POST (the plan has no separate code check route).
  */
 export type ReceivedInvitationRow = {
@@ -591,7 +609,7 @@ export type CaregiversPageProps = {
 
 /**
  * PA-90 link a caregiver or change a link: GET /app/people/{person}/caregivers/new and
- * GET /app/caregiver-links/{link} (ASSUMPTION: the plan names only the POST, PUT and DELETE).
+ * GET /app/caregiver-links/{link} (ASSUMPTION (accepted 22 Dec): the plan names only the POST, PUT and DELETE).
  */
 export type CaregiverLinkPageProps = {
     person: PersonRef;
@@ -645,14 +663,18 @@ export type ShareCaregiverRow = {
 
 /**
  * One hidden item (decision 18). The item's own screen hides it; this page lists it and shows it again.
- * ASSUMPTION: no item title until the module that owns the item type adds one.
+ * ASSUMPTION (accepted 22 Dec): no item title until the module that owns the item type adds one.
  */
 export type HiddenItemRow = {
     ruleId: string;
     itemType: 'vault_item' | 'prescription' | 'consult' | 'observation';
     itemId: string;
-    /** The adult it is hidden from; null = everyone but the person and their family managers. */
-    hiddenFrom: string | null;
+    /**
+     * The one adult this rule hides it from (`hidden_from_user_id`; one rule names one adult): `id` is the user id,
+     * `name` the display name (PatientDisplayNames, decision 45). Null = everyone but the person and their family
+     * managers.
+     */
+    hiddenFrom: { id: string; name: string } | null;
     hiddenAt: string;
     /** DELETE ("Show again"). */
     unhideUrl: string;
@@ -726,7 +748,7 @@ export type ConsentHistoryRow = {
     /** Who gave it: the person, a guardian (family manager) or a caregiver, with the display name. */
     givenBy: { kind: 'self' | 'guardian' | 'caregiver'; name: string };
     recordedAt: string;
-    /** "Read the text": the frozen published text. ASSUMPTION: the plan names no route for it. */
+    /** "Read the text": the frozen published text. ASSUMPTION (accepted 22 Dec): the plan names no route for it. */
     textUrl: string;
 };
 
@@ -811,6 +833,11 @@ export type DataRightsPageProps = {
         /** POST { type, details }: step-up and cool-off for export and deletion. */
         requestUrl: string;
     })[];
+    /**
+     * The viewer's own requests: any type, for the own person and each dependant managed. For a removed dependant
+     * inside the restore window its export requests only, never a correction or a deletion (decision 49). Nobody
+     * else's.
+     */
     requests: Paginated<DataRequestRow>;
     /** `data_rights.export_link_hours` and `data_rights.export_max_downloads`, for the "ready" sentence. */
     exportLinkHours: number;
@@ -823,7 +850,7 @@ export type DataRightsPageProps = {
 
 /**
  * PA-98 "I lost my old number" (guest, three steps on one page, decision 37): GET /app/lost-number.
- * ASSUMPTION: on the web the single-use `phone_move` ticket stays in the server session (as WP-07's web
+ * ASSUMPTION (accepted 22 Dec): on the web the single-use `phone_move` ticket stays in the server session (as WP-07's web
  * sign-up ticket does), so no prop holds it; the API answer carries it.
  */
 export type LostNumberPageProps = {
