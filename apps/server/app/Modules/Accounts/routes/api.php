@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
 use App\Modules\Accounts\Http\Controllers\Api\PhoneMoveController;
+use App\Modules\Accounts\Http\Controllers\Api\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Api\ProfilesController;
 use App\Modules\Accounts\Http\Controllers\Api\RegisterController;
 use App\Modules\Accounts\Support\AccountPermissions;
@@ -39,3 +40,8 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         Route::get('profiles/{person}', [ProfilesController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('profiles.show');
         Route::patch('profiles/{person}', [ProfilesController::class, 'update'])->middleware([$profile, 'throttle:api', 'if-match', 'person:manage,act_for'])->name('profiles.update');
     });
+
+// Decision 10: the display choices of any signed-in account, from both apps. The key every role holds for its own account is the gate.
+Route::patch('me/preferences', PreferencesController::class)
+    ->middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient,app:doctor', 'consent-current', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN, 'throttle:api'])
+    ->name('api.me.preferences');

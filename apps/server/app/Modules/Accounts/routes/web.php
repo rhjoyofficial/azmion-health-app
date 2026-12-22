@@ -6,6 +6,7 @@ use App\Modules\Accounts\Http\Controllers\Web\ConsentController;
 use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
 use App\Modules\Accounts\Http\Controllers\Web\HealthRowsController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
+use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
 use App\Modules\Accounts\Http\Controllers\Web\SignUpController;
 use App\Modules\Accounts\Support\AccountPermissions;
@@ -54,6 +55,7 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         $profile = 'can:'.AccountPermissions::PROFILE;
 
         Route::get('account', [ProfileController::class, 'own'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('account');
+        Route::get('account/preferences', [PreferencesController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('account.preferences');
         Route::get('people/{person}', [ProfileController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('people.show');
         Route::put('people/{person}/profile', [ProfileController::class, 'update'])->middleware([$profile, 'throttle:api', 'person:manage,act_for'])->name('people.profile');
         // The NID tries are counted inside SaveIdentity (`nid_save`): an address alone is no try (decision 7).
@@ -69,3 +71,10 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::delete('people/{person}/conditions/{condition}', [HealthRowsController::class, 'removeCondition'])->name('people.conditions.destroy');
         });
     });
+
+// Decision 10: the display choices of any signed-in account, one route a surface. The key every role holds for its own account is the gate.
+foreach (['app', 'console', 'admin'] as $s) {
+    Route::put($s.'/account/preferences', [PreferencesController::class, 'save'])
+        ->middleware(['auth', 'device-session', 'surface:'.$s, 'idle', ...($s === 'app' ? ['consent-current'] : []), 'can:'.PermissionKeys::SECURITY_MANAGE_OWN, 'throttle:api'])
+        ->defaults('surface', $s)->name($s.'.account.preferences.save');
+}

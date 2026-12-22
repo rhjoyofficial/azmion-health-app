@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use App\Core\Database\Casts\Bytea;
+use App\Core\Database\Casts\PgArray;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -26,6 +27,7 @@ use Laravel\Sanctum\HasApiTokens;
  *
  * @property string $id
  * @property string $account_kind patient|doctor|partner|staff
+ * @property list<string> $ui_chosen the display columns the person really chose (plan-WP-08 decision 10)
  * @property string|null $phone_enc E.164 phone, encrypted
  * @property string|null $phone_hash blind index (BlindIndex::PHONE), raw bytes
  * @property string|null $pin_hash argon2id over the peppered PIN (Foundation PinHasher)
@@ -73,6 +75,7 @@ final class User extends Authenticatable
             'phone_hash' => Bytea::class,
             'low_data_mode' => 'boolean',
             'large_text' => 'boolean',
+            'ui_chosen' => PgArray::class,
             'two_factor_required' => 'boolean',
             'erased_at' => 'datetime',
             'consent_check_due' => 'boolean',
