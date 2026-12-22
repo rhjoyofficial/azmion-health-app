@@ -105,6 +105,7 @@
     "accounts.admin.move.approve.title": "{name}-এর অ্যাকাউন্ট নতুন নম্বরে সরাবেন?",
     "accounts.admin.move.approve.body": "অ্যাকাউন্টটি {old} থেকে {new} নম্বরে সরে যাবে। এরপর পুরনো নম্বর দিয়ে এই অ্যাকাউন্টে আর সাইন ইন করা যাবে না। এখান থেকে এটি আর ফেরানো যাবে না।",
     "accounts.admin.move.approve.confirm": "স্থানান্তরের অনুমোদন দিন",
+    "accounts.admin.move.approve.from": "{time} থেকে অনুমোদন করা যাবে। এর মধ্যে মালিক চাইলে এটি থামাতে পারেন।",
     "accounts.admin.move.refuse.title": "এই অনুরোধ প্রত্যাখ্যান করবেন?",
     "accounts.admin.move.refuse.body": "{name}-এর অ্যাকাউন্ট আগের নম্বরেই থাকবে। এই অনুরোধ বন্ধ হয়ে যাবে এবং আর খোলা যাবে না।",
     "accounts.admin.move.refuse.confirm": "অনুরোধ প্রত্যাখ্যান করুন",

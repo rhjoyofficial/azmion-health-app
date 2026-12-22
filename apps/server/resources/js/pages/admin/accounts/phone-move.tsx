@@ -1,7 +1,9 @@
 // One support number move (plan-WP-08 decision 37, C-07): a person who lost the old SIM asks to
 // move the account to a new number. Two different staff decide: the first marks it checked after a
 // video call (with a note), a second approves with a fresh step-up; the checker is never offered the
-// approval. Refusing closes the request. Each button says what happens and to whom before it works
+// approval. No approval before `approvableAt` (CR-33), so the owner has time to stop the move: the
+// server sends no address until then and the page says from when, without a running timer (a reload
+// brings the button). Refusing closes the request. Each button says what happens and to whom before it works
 // and takes a written reason. Phones are masked; the evidence picture opens only on a deliberate
 // click (every view is logged by the server), never by loading this page.
 import { ExternalLink } from 'lucide-react';
@@ -47,6 +49,23 @@ export default function PhoneMove({
     const [failure, setFailure] = useState<string | null>(null);
     // The approval is never the checker's (the server refuses it too).
     const approveUrl = viewerIsChecker ? null : actions.approve;
+    const [openedAt] = useState(() => Date.now());
+    // For the one who may approve the server alone decides: no address yet, so the line stands. For
+    // the checker and before the check no address tells it, so the time is compared with
+    // the moment the page was opened (no running timer).
+    const waiting =
+        move.approvableAt !== null &&
+        (move.status === 'verified' && !viewerIsChecker
+            ? actions.approve === null
+            : Date.parse(move.approvableAt) > openedAt);
+    const waitingLine =
+        waiting && move.approvableAt !== null ? (
+            <p className="text-small text-text-secondary">
+                {t('accounts.admin.move.approve.from', {
+                    time: format.dateTime(move.approvableAt),
+                })}
+            </p>
+        ) : null;
     const removed = t('accounts.admin.move.number_removed');
     const oldPhone = move.oldPhoneMasked ?? removed;
     const newPhone = move.newPhoneMasked ?? removed;
@@ -304,6 +323,7 @@ export default function PhoneMove({
                     <Button className="self-start" onClick={startCheck}>
                         {t('accounts.admin.move.check.confirm')}
                     </Button>
+                    {waitingLine}
                 </AdminCard>
             ) : null}
             {move.status === 'verified' || approveUrl ? (
@@ -326,7 +346,9 @@ export default function PhoneMove({
                         >
                             {t('accounts.admin.move.approve.confirm')}
                         </Button>
-                    ) : null}
+                    ) : (
+                        waitingLine
+                    )}
                 </AdminCard>
             ) : null}
             {actions.refuse ? (

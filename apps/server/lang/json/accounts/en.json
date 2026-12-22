@@ -105,6 +105,7 @@
     "accounts.admin.move.approve.title": "Move the account of {name} to the new number?",
     "accounts.admin.move.approve.body": "The account moves from {old} to {new}. After that the old number can no longer sign in to this account. This cannot be undone here.",
     "accounts.admin.move.approve.confirm": "Approve the move",
+    "accounts.admin.move.approve.from": "Can be approved from {time}. The owner has until then to stop the move.",
     "accounts.admin.move.refuse.title": "Refuse this request?",
     "accounts.admin.move.refuse.body": "The account of {name} stays on its number. This request is closed and cannot be opened again.",
     "accounts.admin.move.refuse.confirm": "Refuse the request",
