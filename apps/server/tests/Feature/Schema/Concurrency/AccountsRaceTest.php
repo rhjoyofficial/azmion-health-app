@@ -7,7 +7,9 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Crypto\InviteCodeMac;
 use App\Core\Time\TestClock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Caregivers\ChangeCaregiverScopes;
 use App\Modules\Accounts\Actions\Caregivers\EndCaregiverLink;
+use App\Modules\Accounts\Actions\Caregivers\InviteCaregiver;
 use App\Modules\Accounts\Actions\Family\AddDependant;
 use App\Modules\Accounts\Actions\Family\InviteFamilyAdult;
 use App\Modules\Accounts\Actions\Family\LeaveFamily;
@@ -30,6 +32,7 @@ use Database\Seeders\Accounts\ConsentDocumentSeeder;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\RaceTurn;
@@ -799,4 +802,47 @@ describe('group A after the security review', function (): void {
         expect($results)->toBe(['ok', 'ok'])
             ->and(PersonIdentity::on('accounts_race_a')->where('person_id', $person->id)->sole()->address_enc)->toBe('House 2');
     })->with(ACCOUNTS_RACE_LEVELS);
+
+    it('a manager being removed cannot widen a link, invite a caregiver or let one in', function (string $what, bool $removed, string $isolation): void {
+        $family = accountsRaceFamily(6, adults: 1, dependants: 1);
+        $holder = User::on('accounts_race_a')->findOrFail($family['holderUser']);
+        $member = FamilyMember::on('accounts_race_a')->where('family_group_id', $family['group'])->where('member_role', 'adult')->sole();
+        $child = (string) FamilyMember::on('accounts_race_a')->where('family_group_id', $family['group'])->where('member_role', 'dependant')->value('person_id');
+        $manager = User::on('accounts_race_a')->findOrFail(Person::on('accounts_race_a')->findOrFail($member->person_id)->user_id);
+        [$caregiver] = accountsRaceLogin();
+        $invitation = accountsRaceInvitation($caregiver, ['kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $child, 'scopes' => ['bookings'], 'invited_by' => $manager->id]);
+        if ($what === 'widen') {
+            expect(accountsRaceParallel('READ COMMITTED', [accountsRaceAccept($caregiver, $invitation)]))->toBe(['ok']);
+        }
+        $link = (string) accountsRaceValue($this->a, 'SELECT id FROM caregiver_links WHERE person_id = ?', [$child]);
+        $work = [
+            'widen' => fn () => app(ChangeCaregiverScopes::class)->handle($manager, $link, ['bookings', 'payments'], true, null),
+            'invite' => fn () => app(InviteCaregiver::class)->handle($manager, $child, '+8801899'.random_int(100000, 999999), ['bookings'], null, ['caregiver_link' => 1]),
+            'accept' => accountsRaceAccept($caregiver, $invitation),
+        ][$what];
+        $turn = RaceTurn::path();
+
+        $results = accountsRaceParallel($isolation, [
+            fn () => DB::transaction(function () use ($holder, $family, $member, $removed, $turn): void {
+                if ($removed) {
+                    app(RemoveFamilyAdult::class)->handle($holder, $family['group'], $member->id);
+                }
+                RaceTurn::signal($turn);
+                usleep(300_000);
+            }),
+            function () use ($work, $turn): void {
+                // The race is about the basis; the permission has its own tests (SecurityRoundRolesTest).
+                Gate::before(fn (): bool => true);
+                RaceTurn::await($turn);
+                $work();
+            },
+        ]);
+        RaceTurn::cleanUp($turn);
+
+        expect($results)->toBe(['ok', $removed ? ($what === 'accept' ? 'invitation_ended' : 'not_found') : 'ok'])
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM access_grants WHERE person_id = ? AND scope = 'payments' AND revoked_at IS NULL", [$child]))->toBe($what === 'widen' && ! $removed ? 1 : 0)
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM account_invitations WHERE person_id = ? AND status = 'pending'", [$child]))->toBe(match ($what) {
+                'widen' => 0, 'invite' => $removed ? 1 : 2, default => $removed ? 1 : 0,
+            });
+    })->with(['widen', 'invite', 'accept'])->with(['the manager is removed' => [true], 'the manager stays' => [false]])->with(ACCOUNTS_RACE_LEVELS);
 });
