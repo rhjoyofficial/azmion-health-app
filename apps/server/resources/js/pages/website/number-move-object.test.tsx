@@ -153,23 +153,33 @@ describe('number move objection', () => {
             'en',
             'Your account has already moved to another number',
             'Open the newest text message on this phone to lock the account, or contact support.',
+            'Go to the home page',
         ],
         [
             'bn',
             'আপনার অ্যাকাউন্ট ইতিমধ্যে অন্য একটি নম্বরে চলে গেছে',
             'অ্যাকাউন্টটি লক করতে এই ফোনে আসা সবচেয়ে নতুন এসএমএসটি খুলুন, অথবা সাপোর্টে যোগাযোগ করুন।',
+            'হোম পাতায় যান',
         ],
     ] as const)(
         'moved, %s: says so and what still helps, with no button',
-        (locale, title, body) => {
+        (locale, title, body, home) => {
             renderKit(<NumberMoveObject state="moved" actions={closed} />, {
                 locale,
             });
 
             expect(screen.getByText(title)).toBeVisible();
             expect(screen.getByText(body)).toBeVisible();
-            expect(screen.queryByRole('button')).toBeNull();
-            expect(screen.getByRole('link')).toHaveAttribute('href', '/');
+            // The two language buttons of the site (aria-pressed) are the only ones.
+            expect(
+                screen
+                    .getAllByRole('button')
+                    .filter((button) => !button.hasAttribute('aria-pressed')),
+            ).toEqual([]);
+            expect(screen.getByRole('link', { name: home })).toHaveAttribute(
+                'href',
+                '/',
+            );
         },
     );
 

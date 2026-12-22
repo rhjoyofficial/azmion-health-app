@@ -101,6 +101,7 @@ describe('a tick belongs to the version it was put on', () => {
         expect(post.mock.calls[0]?.[1]).toEqual({
             ticks: { signup_required: true },
             versions: { signup_required: 5 },
+            shownLocale: 'en',
         });
     });
 
