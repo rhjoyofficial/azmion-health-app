@@ -40,6 +40,8 @@ final class AccountsFlowsFixtures
             'ticket' => $ticket,
             'ticks' => ['signup_required' => true, 'signup_optional' => false],
             'versions' => self::versions(),
+            // The language of the texts the app showed (WP-08, consent): one text per key, version and language.
+            'shownLocale' => 'bn',
             'name' => 'Rahima Begum',
             'birth_date' => '1990-04-12',
             'sex' => 'female',

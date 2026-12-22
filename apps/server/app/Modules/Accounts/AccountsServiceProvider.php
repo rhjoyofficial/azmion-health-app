@@ -9,6 +9,8 @@ use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Settings\SettingsService;
+use App\Modules\Accounts\Actions\Consent\DeletionNotJoined;
+use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Actions\Invitations\EndSentInvitations;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
@@ -42,6 +44,9 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->bind(SentInvitations::class, EndSentInvitations::class);
         // plan-WP-08 decision 47: an export link never outlives its file.
         $this->app->tag([ExportLinkWithinRetention::class], SettingsService::CROSS_CHECKS);
+        // WP-08 group C (consent), plan-WP-08 decision 24: withdrawing the required tick opens a deletion request. Until
+        // the data-rights Action is joined here (step 4) the stand-in refuses, so such a withdrawal writes nothing.
+        $this->app->bind(DeletionOnWithdrawal::class, DeletionNotJoined::class);
     }
 
     public function boot(): void
@@ -57,6 +62,7 @@ final class AccountsServiceProvider extends ServiceProvider
         }
 
         Route::middleware('web')->group(__DIR__.'/routes/web.php');
+        Route::middleware('web')->group(__DIR__.'/routes/admin.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
     }
 }

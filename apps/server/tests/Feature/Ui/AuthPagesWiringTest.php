@@ -159,7 +159,7 @@ it('the sign-up consent and details pages (WB-15)', function (): void {
     $consent = wiringPage($this->get('/app/sign-up/consent'), 'patient/auth/sign-up-consent', 'SignUpConsentPageProps');
     expect($consent['documents'])->not->toBe([]);
 
-    $this->post('/app/sign-up/consent', ['ticks' => ['signup_required' => true, 'signup_optional' => false], 'versions' => AccountsFlowsFixtures::versions()])
+    $this->post('/app/sign-up/consent', ['ticks' => ['signup_required' => true, 'signup_optional' => false], 'versions' => AccountsFlowsFixtures::versions(), 'shownLocale' => 'bn'])
         ->assertRedirect('/app/sign-up/details');
     $details = wiringPage($this->get('/app/sign-up/details'), 'patient/auth/sign-up-details', 'SignUpDetailsPageProps');
     expect($details['districts'])->not->toBe([])->and($details['upazilas'])->not->toBe([]);

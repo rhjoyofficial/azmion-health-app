@@ -143,10 +143,10 @@ it('the web sign-up walks consent, then details, then signs in; no step can be s
 
     $this->get('/app/sign-up/details')->assertRedirect('/app/sign-up/consent');
     $this->get('/app/sign-up/consent')->assertOk()->assertInertia(fn ($page) => $page->component('patient/auth/sign-up-consent'));
-    $this->post('/app/sign-up/consent', ['ticks' => ['signup_required' => true], 'versions' => AccountsFlowsFixtures::versions()])
+    $this->post('/app/sign-up/consent', ['ticks' => ['signup_required' => true], 'versions' => AccountsFlowsFixtures::versions(), 'shownLocale' => 'bn'])
         ->assertRedirect('/app/sign-up/details');
     $this->get('/app/sign-up/details')->assertOk()->assertInertia(fn ($page) => $page->component('patient/auth/sign-up-details'));
-    $body = collect(AccountsFlowsFixtures::registerBody('x', ['birth_date' => '12/04/1990']))->except(['ticket', 'ticks', 'versions'])->all();
+    $body = collect(AccountsFlowsFixtures::registerBody('x', ['birth_date' => '12/04/1990']))->except(['ticket', 'ticks', 'versions', 'shownLocale'])->all();
     $this->post('/app/sign-up/details', $body)->assertRedirect('/app');
 
     $user = registerPatientUser($phone);
@@ -161,7 +161,7 @@ it('the web consent step refuses without the required tick (consent_required)', 
     $this->post('/app/sign-in/code', ['phone' => $phone]);
     $this->post('/app/sign-in/verify', ['code' => FlowsFixtures::code($phone)]);
 
-    $this->postJson('/app/sign-up/consent', ['ticks' => ['signup_required' => false], 'versions' => AccountsFlowsFixtures::versions()])
+    $this->postJson('/app/sign-up/consent', ['ticks' => ['signup_required' => false], 'versions' => AccountsFlowsFixtures::versions(), 'shownLocale' => 'bn'])
         ->assertStatus(422)->assertJsonPath('code', 'consent_required');
     $this->get('/app/sign-up/details')->assertRedirect('/app/sign-up/consent');
 });

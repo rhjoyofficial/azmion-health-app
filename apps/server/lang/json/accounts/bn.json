@@ -371,5 +371,9 @@
     "accounts.tabs.preferences": "পছন্দ",
     "accounts.tabs.profile": "প্রোফাইল",
     "accounts.tabs.sharing": "শেয়ার",
-    "accounts.title": "আমার অ্যাকাউন্ট"
+    "accounts.title": "আমার অ্যাকাউন্ট",
+    "accounts.admin.toast.consent_text_drafted": "দুই ভাষায় খসড়া তৈরি হয়েছে।",
+    "accounts.admin.toast.consent_text_published": "প্রকাশ হয়েছে। আগের সংস্করণটি তুলে রাখা হয়েছে।",
+    "accounts.admin.toast.consent_text_saved": "খসড়া সেভ হয়েছে।",
+    "accounts.consent_log.no_match": "এই নম্বর বা আইডিতে কোনো রোগী পাওয়া যায়নি"
 }

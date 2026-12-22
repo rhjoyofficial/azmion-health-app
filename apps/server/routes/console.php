@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Audit\SealAuditDay;
 use App\Core\Http\Models\IdempotencyKey;
+use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
 use App\Modules\Accounts\Jobs\ExpireCaregiverLinksJob;
 use App\Modules\Accounts\Jobs\ExpireInvitationsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
@@ -38,3 +39,6 @@ Schedule::job(new PromoteScheduledCms)->everyMinute()->withoutOverlapping();
 // Accounts (plan-WP-08 decision 15): tidy up passed invitations and caregiver links, and repair the FAD and CG roles.
 Schedule::job(new ExpireInvitationsJob)->hourly()->withoutOverlapping();
 Schedule::job(new ExpireCaregiverLinksJob)->hourly()->withoutOverlapping();
+
+// WP-08 group C (consent), plan-WP-08 decision 25: ask again whoever a lost publish job missed.
+Schedule::job(new ConsentVersionCheckJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();

@@ -371,5 +371,9 @@
     "accounts.tabs.preferences": "Preferences",
     "accounts.tabs.profile": "Profile",
     "accounts.tabs.sharing": "Sharing",
-    "accounts.title": "My account"
+    "accounts.title": "My account",
+    "accounts.admin.toast.consent_text_drafted": "Drafts created in both languages.",
+    "accounts.admin.toast.consent_text_published": "Published. The version before it is retired.",
+    "accounts.admin.toast.consent_text_saved": "Draft saved.",
+    "accounts.consent_log.no_match": "No patient found for this number or person ID"
 }

@@ -225,6 +225,8 @@ export type AccountConsentText = {
         | 'caregiver_link'
         | 'dependant_permission';
     version: number;
+    /** The language of this text (as ConsentDocument). */
+    locale: 'bn' | 'en';
     required: boolean;
     title: string;
     /** Plain text paragraphs in the page language; carries the legal draft mark until AD-36 replaces it. */
@@ -781,7 +783,10 @@ export type ConsentsPageProps = {
     /** The own person and each dependant managed, each with its own consent page. */
     people: (PersonRef & { url: string })[];
     records: Paginated<ConsentHistoryRow>;
-    /** AiListeningStatus::allowed for the person (decision 24). */
+    /**
+     * AiListeningStatus::allowed for the person (decision 24): false also while the required consent is not current. PUT
+     * { enabled: true } answers 409 consent_required_for_person (field `enabled`) then; turning it off is always open.
+     */
     aiListening: boolean;
     /** The person's latest whole-text row on each sign-up tick is `given`. */
     requiredGiven: boolean;
@@ -797,15 +802,22 @@ export type ConsentsPageProps = {
         withdrawRequired: string | null;
         /** GET: give the required consent again (own: the renew page; a dependant: decision 50); null while it is given. */
         agree: string | null;
+        /** GET: the optional text, to give it (back); null while it is given, and while the required consent is not current. */
+        agreeOptional: string | null;
         /** GET PA-97. */
         dataRights: string;
     };
 };
 
-/** Consent for a dependant (decision 50): GET /app/people/{person}/consents/renew (manage scope). */
+/**
+ * Consent for one person (manage scope), one component for two pages:
+ * - GET /app/people/{person}/consents/renew (decision 50): the texts due for a dependant;
+ * - GET /app/people/{person}/consents/optional (`actions.agreeOptional`): the optional text alone, for the own person or a
+ *   dependant. `documents` then has no required text, so there is no required tick; the tick of the text is still needed.
+ */
 export type ConsentRenewPersonPageProps = {
     person: PersonRef;
-    /** The sign-up texts due for this person, with what changed (the shape of WP-07's renew page). */
+    /** The sign-up texts asked of this person, with what changed (the shape of WP-07's renew page). */
     documents: (ConsentDocument & {
         changes: string[];
     })[];
@@ -813,7 +825,7 @@ export type ConsentRenewPersonPageProps = {
     aiListeningOff: boolean;
     problem: AuthProblem | null;
     actions: {
-        /** POST { ticks, versions }: rows with context `reconsent`, the manager as giver. */
+        /** POST { ticks, versions, shownLocale: documents[0].locale }: rows on the texts of this page, the viewer as giver. */
         submit: string;
         back: string;
     };

@@ -9,6 +9,7 @@ use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Actions\RegisterPatient;
 use App\Modules\Accounts\Http\Requests\ConsentTicksRequest;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Http\Requests\SignUpDetailsRequest;
 use App\Modules\Accounts\Support\ConsentPages;
 use App\Modules\Foundation\Http\AuthPages;
@@ -23,8 +24,8 @@ use Inertia\Response;
 
 /**
  * WB-15 patient sign-up on the website (FL-01, plan-WP-07 decision 36): after the code, the two ticks, then the
- * details step. The sign-up ticket stays in the encrypted session; the ticks wait there between the two steps and are
- * written with the account in RegisterPatient's single transaction.
+ * details step. The sign-up ticket stays in the encrypted session; the ticks, their versions and the language of the
+ * texts shown wait there between the two steps (the language may be switched on either page) and are written with the account in RegisterPatient's single transaction.
  */
 final class SignUpController
 {
@@ -49,14 +50,13 @@ final class SignUpController
         if (! $this->inSignUp($request)) {
             return AuthPages::restart($request, Surface::PatientWeb);
         }
-        $current = $this->consent->current(app()->getLocale());
-        $required = $current->get('signup_required');
+        $required = $this->consent->shown($request->shownLocale())->get('signup_required');
         $ticks = $request->ticks();
         $versions = $request->versions();
         if ($required === null || ($ticks['signup_required'] ?? false) !== true || ($versions['signup_required'] ?? 0) !== $required->version) {
             throw new AuthProblem('consent_required', 422);
         }
-        $request->session()->put(WebSignIn::SIGN_UP_TICKS, ['ticks' => $ticks, 'versions' => $versions]);
+        $request->session()->put(WebSignIn::SIGN_UP_TICKS, ['ticks' => $ticks, 'versions' => $versions, ShownLocale::FIELD => $request->shownLocale()]);
         $request->session()->put(WebSignIn::STEP, SignInStep::SignUpDetails->value);
 
         return redirect('/app/sign-up/details', 303);
@@ -87,7 +87,12 @@ final class SignUpController
         if ($ticket === null || ! is_array($ticks) || ! $this->inSignUp($request, SignInStep::SignUpDetails)) {
             return AuthPages::restart($request, Surface::PatientWeb);
         }
-        $result = $register->handle(Surface::PatientWeb, $ticket, $request->details(), (array) $ticks['ticks'], (array) $ticks['versions'],
+        $shownLocale = $ticks[ShownLocale::FIELD] ?? null;
+        if (! is_string($shownLocale)) {
+            // Ticks kept before the page sent its language: nobody can say which text was read, so it is shown again.
+            return $this->back($request);
+        }
+        $result = $register->handle(Surface::PatientWeb, $ticket, $request->details(), (array) $ticks['ticks'], (array) $ticks['versions'], $shownLocale,
             DeviceInfo::fromRequest($request, Surface::PatientWeb));
 
         return AuthPages::follow($request, Surface::PatientWeb, $result);
