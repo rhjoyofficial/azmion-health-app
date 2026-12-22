@@ -4,6 +4,7 @@
 import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { Check } from 'lucide-react';
 import {
     afterEach,
     beforeEach,
@@ -14,7 +15,7 @@ import {
 } from 'vite-plus/test';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
-import { LanguageToggle, LargeTextToggle } from './preferences';
+import { LanguageToggle, LargeTextToggle, LowDataToggle } from './preferences';
 
 const mocked = vi.mocked(router);
 const hrefs = { bn: '/bn/faq', en: '/en/faq' };
@@ -82,6 +83,19 @@ describe('LanguageToggle with links', () => {
         expect(english).toHaveAttribute('href', '/en/faq');
         expect(english).toHaveAttribute('hreflang', 'en');
         expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    });
+
+    it('inline: each name is marked with its own language, for a screen reader', () => {
+        renderKit(<LanguageToggle variant="inline" hrefs={hrefs} />);
+
+        expect(screen.getByRole('link', { name: 'বাংলা' })).toHaveAttribute(
+            'lang',
+            'bn',
+        );
+        expect(screen.getByRole('link', { name: 'English' })).toHaveAttribute(
+            'lang',
+            'en',
+        );
     });
 
     it.each(['link', 'inline'] as const)(
@@ -173,6 +187,28 @@ describe('LargeTextToggle', () => {
         ]);
     });
 });
+
+it.each([
+    ['Low data', LowDataToggle, 'low_data'],
+    ['Large text', LargeTextToggle, 'large_text'],
+] as const)(
+    '%s says "on" with a check mark, not by colour alone',
+    (_name, Toggle, pref) => {
+        const icon = (on: boolean) => {
+            setPageProps({ prefs: prefs({ [pref]: on }) });
+            const { container, unmount } = renderKit(<Toggle />);
+            const drawn = container.querySelector('svg')!.innerHTML;
+            unmount();
+
+            return drawn;
+        };
+        const { container } = renderKit(<Check />);
+        const check = container.querySelector('svg')!.innerHTML;
+
+        expect(icon(true)).toBe(check);
+        expect(icon(false)).not.toBe(check);
+    },
+);
 
 describe.each(['en', 'bn'] as const)('axe, %s', (locale) => {
     it('the switches', async () => {

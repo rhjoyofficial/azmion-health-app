@@ -20,8 +20,8 @@ const GLOSSARY: [key: string, english: string, bangla: string][] = [
     ['site.blog.heading', 'Health blog', 'স্বাস্থ্য ব্লগ'],
     ['nav.footer.legal', 'Legal information', 'আইনি তথ্য'],
     ['site.legal.heading', 'Legal information', 'আইনি তথ্য'],
-    ['nav.footer.consent', 'Consent texts', 'সম্মতির লেখা'],
-    ['site.legal.consent_heading', 'Consent texts', 'সম্মতির লেখা'],
+    ['nav.footer.consent', 'Consent texts', 'সম্মতিপত্র'],
+    ['site.legal.consent_heading', 'Consent texts', 'সম্মতিপত্র'],
     ['data.draft', 'Draft', 'খসড়া'],
     [
         'site.legal.draft_line',
@@ -39,7 +39,8 @@ const GLOSSARY: [key: string, english: string, bangla: string][] = [
     ['site.common.link_copied', 'Link copied', 'লিংক কপি হয়েছে'],
     ['site.common.print', 'Print', 'প্রিন্ট করুন'],
     ['site.doctors.search_name', 'Search by name', 'নাম দিয়ে খুঁজুন'],
-    ['site.doctors.speciality', 'Speciality', 'বিশেষত্ব'],
+    ['site.doctors.speciality', 'Speciality', 'কোন বিষয়ের ডাক্তার'],
+    ['site.doctors.strip_heading', 'Our doctors', 'আমাদের ডাক্তাররা'],
     ['site.doctors.language', 'Language', 'ভাষা'],
     ['site.doctors.female', 'Female doctor', 'নারী ডাক্তার'],
     ['site.doctors.male', 'Male doctor', 'পুরুষ ডাক্তার'],
@@ -69,7 +70,7 @@ const GLOSSARY: [key: string, english: string, bangla: string][] = [
     ['site.home.coming_soon', 'Coming soon', 'শিগগির আসছে'],
     ['nav.large_text.label', 'Large text', 'বড় লেখা'],
     ['site.faq.search', 'Search the questions', 'প্রশ্ন খুঁজুন'],
-    ['site.seo.not_found_title', 'Page not found', 'পাতাটি পাওয়া যায়নি'],
+    ['site.seo.not_found_title', 'Page not found', 'পাতাটি খুঁজে পাওয়া যায়নি'],
     ['site.legal.version', 'Version {n}', 'সংস্করণ {n}'],
 ];
 
@@ -87,11 +88,20 @@ describe('the words of the website', () => {
             ].join(joint);
 
         expect(both(en, '. ')).toBe(
-            'Too many requests. Please wait a minute and try again.',
+            'Please wait a moment. Pages were opened many times in a short while. Try again in a minute.',
         );
         expect(both(bn, '। ')).toBe(
-            'অনেক বেশি অনুরোধ এসেছে। এক মিনিট পরে আবার চেষ্টা করুন।',
+            'একটু অপেক্ষা করুন। অল্প সময়ে অনেকবার পাতা খোলা হয়েছে। এক মিনিট পরে আবার চেষ্টা করুন।',
         );
+    });
+
+    it('one thing has one name: the page that is not there, and the home page', () => {
+        expect(bn['feedback.error_page.404.title']).toBe(
+            bn['site.seo.not_found_title'],
+        );
+        for (const key of ['feedback.error_page.home', 'auth.freeze.home']) {
+            expect(bn[key]).toContain(bn['site.home.heading']);
+        }
     });
 
     it('site, nav and feedback hold no Bangla digit and no long dash', () => {

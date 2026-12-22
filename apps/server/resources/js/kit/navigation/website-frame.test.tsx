@@ -126,6 +126,20 @@ describe('links of the server', () => {
         expect(hrefsOf(columns)).toEqual(['/en/legal/terms']);
     });
 
+    it('lead the logo to the home address of the server, not to the fallback', () => {
+        renderKit(
+            <WebsiteLayout homeHref="/en/start">
+                <p>Page</p>
+            </WebsiteLayout>,
+        );
+
+        expect(
+            within(screen.getByRole('banner')).getByRole('link', {
+                name: 'Dorodi',
+            }),
+        ).toHaveAttribute('href', '/en/start');
+    });
+
     it('make the language a link in the top bar, the footer and the phone menu', async () => {
         const user = userEvent.setup();
         renderKit(page);

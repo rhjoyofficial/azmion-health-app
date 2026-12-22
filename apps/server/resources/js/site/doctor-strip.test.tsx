@@ -15,7 +15,6 @@ const doctor: DoctorCardData = {
     qualificationLine: null,
     bmdcNumber: 'SAMPLE-0001',
     languages: ['bn'],
-    sex: 'female',
     feeFromTaka: 500,
     nextFreeAt: null,
     isSample: true,
@@ -35,4 +34,7 @@ it('shows each doctor with a link to the address of the server', () => {
     expect(
         screen.getByRole('link', { name: 'Dr. Rahima Akter' }),
     ).toHaveAttribute('href', '/en/doctors/0195b3c6');
+    expect(
+        screen.getByRole('heading', { level: 2, name: 'Our doctors' }),
+    ).toBeInTheDocument();
 });

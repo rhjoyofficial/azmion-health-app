@@ -20,9 +20,35 @@ import { SiteShell } from './site-shell';
 // A site page never gets the work-area props.
 const props = { sidebar: undefined };
 const words = {
-    bn: { open: 'মেনু খুলুন', menu: 'মেনু', large: 'বড় লেখা' },
-    en: { open: 'Open the menu', menu: 'Menu', large: 'Large text' },
+    bn: {
+        open: 'মেনু খুলুন',
+        menu: 'মেনু',
+        large: 'বড় লেখা',
+        book: 'ডাক্তার বুক করুন',
+        signIn: 'সাইন ইন',
+        other: 'English',
+    },
+    en: {
+        open: 'Open the menu',
+        menu: 'Menu',
+        large: 'Large text',
+        book: 'Book a doctor',
+        signIn: 'Sign in',
+        other: 'বাংলা',
+    },
 };
+
+/** The menu at its full size (plan-WP-10 decision 19): eight links, health videos last. */
+const fullMenu = [
+    'nav.website.find_doctor',
+    'nav.website.services',
+    'nav.website.how_it_works',
+    'nav.website.faq',
+    'nav.website.for_doctors',
+    'nav.website.perks',
+    'nav.website.blog',
+    'nav.patient.videos',
+].map((labelKey) => ({ href: `/x/${labelKey}`, labelKey }));
 
 /** The click is seen, the test page stays. */
 const stay = (event: Event) => event.preventDefault();
@@ -41,10 +67,27 @@ afterEach(() => {
 
 function shell() {
     return (
-        <SiteShell frame={{ languageHrefs: { bn: '/bn/faq', en: '/en/faq' } }}>
+        <SiteShell
+            frame={{
+                menu: fullMenu,
+                languageHrefs: { bn: '/bn/faq', en: '/en/faq' },
+            }}
+        >
             <h1 className="px-4 text-title text-text-primary">Page</h1>
         </SiteShell>
     );
+}
+
+/** Every control that is seen and smaller than a finger, 44 px (plan-WP-10 decision 38). */
+function smallControls(root: ParentNode): string[] {
+    return [...root.querySelectorAll<HTMLElement>('a, button')]
+        .map((element) => ({
+            name: element.textContent ?? '',
+            box: element.getBoundingClientRect(),
+        }))
+        .filter(({ box }) => box.width > 1 && box.height > 1)
+        .filter(({ box }) => box.height < 43.9)
+        .map(({ name, box }) => `${name} ${Math.round(box.height)}`);
 }
 
 /** No two neighbours of the top bar stand on each other, and no menu word breaks its line box. */
@@ -111,6 +154,130 @@ describe.each(combinations)('SiteShell: $theme, $locale', (combo) => {
         expectFits(360);
         await expectNoAxeViolationsAll();
     });
+});
+
+describe.each(['bn', 'en'] as const)('the open phone menu, %s', (locale) => {
+    it.each([
+        [640, false],
+        [560, false],
+        [640, true],
+        [560, true],
+    ])(
+        'at 360x%i, large text %s: every line can be reached',
+        async (height, largeText) => {
+            const { open, book, signIn, large } = words[locale];
+            await page.viewport(360, height);
+            await renderKitPage(shell(), { locale, largeText, props });
+            await userEvent.click(screen.getByRole('button', { name: open }));
+            const sheet = await screen.findByRole('dialog');
+
+            expect(sheet.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+                height,
+            );
+            for (const control of [
+                within(sheet).getByRole('link', { name: book }),
+                within(sheet).getByRole('link', { name: signIn }),
+                within(sheet).getByRole('button', { name: large }),
+            ]) {
+                control.scrollIntoView({ block: 'nearest' });
+                const box = control.getBoundingClientRect();
+                expect(box.bottom).toBeLessThanOrEqual(height);
+                // What stands at its middle is the control itself: nothing lies over it.
+                expect(
+                    control.contains(
+                        document.elementFromPoint(
+                            box.left + box.width / 2,
+                            box.top + box.height / 2,
+                        ),
+                    ),
+                ).toBe(true);
+            }
+            expectFits(360);
+        },
+    );
+
+    it('every control is 44 px, the close button too', async () => {
+        await page.viewport(360, 900);
+        await renderKitPage(shell(), { locale, props });
+        await userEvent.click(
+            screen.getByRole('button', { name: words[locale].open }),
+        );
+        const sheet = await screen.findByRole('dialog');
+        const close = within(sheet).getAllByRole('button').at(-1)!;
+
+        expect(smallControls(sheet)).toEqual([]);
+        expect(close.getBoundingClientRect().width).toBeGreaterThan(43.9);
+    });
+});
+
+describe.each(['bn', 'en'] as const)('the frame, %s', (locale) => {
+    it.each([360, 768, 1280])(
+        'every control of the bar is 44 px at %i px',
+        async (width) => {
+            await page.viewport(width, 900);
+            await renderKitPage(shell(), { locale, props });
+
+            expect(smallControls(screen.getByRole('banner'))).toEqual([]);
+        },
+    );
+
+    it('every control of the footer is 44 px on a phone, the switches at every width', async () => {
+        await page.viewport(360, 900);
+        await renderKitPage(shell(), { locale, props });
+        const footer = screen.getByRole('contentinfo');
+        expect(smallControls(footer)).toEqual([]);
+
+        await page.viewport(1280, 900);
+        const switches = within(footer).getByRole('group').parentElement!;
+        expect(smallControls(switches)).toEqual([]);
+        // Dense rows are for a mouse only: a tablet is touched at these widths too.
+        expect(window.matchMedia('(pointer: fine)').matches).toBe(true);
+        for (const link of footer.querySelectorAll('nav a')) {
+            expect(link.className).not.toMatch(/(^|\s)md:min-h-8/);
+        }
+    });
+
+    it.each([
+        [360, false, false],
+        [360, true, false],
+        [767, false, false],
+        [768, false, true],
+        [768, true, true],
+        [1440, true, true],
+    ])(
+        'at %i px, large text %s: language and menu stay; Sign in and Book: %s',
+        async (width, largeText, both) => {
+            const { open, menu, other, signIn, book } = words[locale];
+            await page.viewport(width, 900);
+            await renderKitPage(shell(), { locale, largeText, props });
+            const bar = within(screen.getByRole('banner'));
+
+            expect(bar.getByRole('link', { name: other })).toBeVisible();
+            expect(bar.getByRole('button', { name: open })).toBeVisible();
+            expect(bar.getByText(menu)).toBeVisible();
+            for (const name of [signIn, book]) {
+                expect(bar.queryAllByRole('link', { name })).toHaveLength(
+                    both ? 1 : 0,
+                );
+            }
+            expectFits(width);
+            expectNoOverlap();
+        },
+    );
+});
+
+it('Bangla uses three weights of its font, not four: captions stand at 400', async () => {
+    await page.viewport(360, 900);
+    await renderKitPage(shell(), { locale: 'bn', props });
+    await userEvent.click(screen.getByRole('button', { name: words.bn.open }));
+    await screen.findByRole('dialog');
+
+    const medium = [...document.querySelectorAll<HTMLElement>('body *')].filter(
+        (element) =>
+            element.textContent !== '' &&
+            getComputedStyle(element).fontWeight === '500',
+    );
+    expect(medium.map((element) => element.textContent)).toEqual([]);
 });
 
 describe.each(['bn', 'en'] as const)('the top menu, %s', (locale) => {
