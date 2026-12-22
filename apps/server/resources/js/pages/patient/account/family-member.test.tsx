@@ -175,7 +175,7 @@ function details() {
 }
 
 function sent(index = 0) {
-    return (visit.mock.calls[index]?.[1] as { data: unknown }).data;
+    return (visit.mock.calls[index]![1] as { data: unknown }).data;
 }
 
 useLooks();

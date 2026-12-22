@@ -479,14 +479,16 @@ describe('consents page', () => {
 
     it('"Read the text" opens the frozen text of that row', async () => {
         const user = userEvent.setup();
-        const fetchMock = vi.fn(async () => ({
-            ok: true,
-            status: 200,
-            json: async () => ({
-                title: 'Terms, privacy and recording',
-                body: ['We keep your records safe.'],
+        const fetchMock = vi.fn<(url: string) => Promise<unknown>>(
+            async () => ({
+                ok: true,
+                status: 200,
+                json: async () => ({
+                    title: 'Terms, privacy and recording',
+                    body: ['We keep your records safe.'],
+                }),
             }),
-        }));
+        );
         vi.stubGlobal('fetch', fetchMock);
         renderKit(<Consents {...props} />);
 

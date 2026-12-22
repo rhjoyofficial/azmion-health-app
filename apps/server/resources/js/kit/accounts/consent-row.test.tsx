@@ -42,7 +42,7 @@ afterEach(() => {
 });
 
 function answer(body: unknown, ok = true) {
-    const fetchMock = vi.fn(async () => ({
+    const fetchMock = vi.fn<(url: string) => Promise<unknown>>(async () => ({
         ok,
         status: ok ? 200 : 404,
         json: async () => body,

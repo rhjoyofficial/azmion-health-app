@@ -437,12 +437,12 @@ describe('caregiver link page, invite', () => {
         expect(within(box).getByText('481205')).toBeVisible();
         expect(document.title).toBe(before);
         expect(window.location.href).not.toContain('481205');
-        expect(JSON.stringify({ ...window.localStorage })).not.toContain(
-            '481205',
-        );
-        expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(
-            '481205',
-        );
+        expect(
+            JSON.stringify(Object.entries(window.localStorage)),
+        ).not.toContain('481205');
+        expect(
+            JSON.stringify(Object.entries(window.sessionStorage)),
+        ).not.toContain('481205');
         expect(document.cookie).not.toContain('481205');
 
         // The next page has no code: nothing of it stays on the screen.

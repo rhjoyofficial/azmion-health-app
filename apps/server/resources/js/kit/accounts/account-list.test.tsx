@@ -159,7 +159,7 @@ describe('useAccountList', () => {
 
         await user.click(screen.getByRole('button', { name: 'Next page' }));
         act(() => {
-            (get.mock.calls[0]?.[2] as Callbacks).onNetworkError?.();
+            (get.mock.calls[0]![2] as Callbacks).onNetworkError?.();
         });
 
         await user.click(screen.getByRole('button', { name: 'failed, retry' }));

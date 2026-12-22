@@ -44,7 +44,7 @@ function Card({
 }
 
 function answer(body: unknown, ok = true, status = ok ? 200 : 403) {
-    const fetchMock = vi.fn(async () => ({
+    const fetchMock = vi.fn<(url: string) => Promise<unknown>>(async () => ({
         ok,
         status,
         json: async () => body,
@@ -122,12 +122,12 @@ describe('IdentityCard', () => {
 
         expect(document.title).not.toContain('1234567894321');
         expect(window.location.href).not.toContain('1234567894321');
-        expect(JSON.stringify({ ...window.localStorage })).not.toContain(
-            '1234567894321',
-        );
-        expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(
-            '1234567894321',
-        );
+        expect(
+            JSON.stringify(Object.entries(window.localStorage)),
+        ).not.toContain('1234567894321');
+        expect(
+            JSON.stringify(Object.entries(window.sessionStorage)),
+        ).not.toContain('1234567894321');
     });
 
     it('says so when the number cannot be shown', async () => {

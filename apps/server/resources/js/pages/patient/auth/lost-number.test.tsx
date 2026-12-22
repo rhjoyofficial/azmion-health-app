@@ -367,8 +367,8 @@ describe('lost number, the code step', () => {
         );
 
         const kept = JSON.stringify([
-            { ...window.localStorage },
-            { ...window.sessionStorage },
+            Object.entries(window.localStorage),
+            Object.entries(window.sessionStorage),
             document.cookie,
             window.location.href,
         ]);
@@ -574,8 +574,8 @@ describe('lost number, the form step', () => {
         await fill(container);
 
         const kept = JSON.stringify([
-            { ...window.localStorage },
-            { ...window.sessionStorage },
+            Object.entries(window.localStorage),
+            Object.entries(window.sessionStorage),
             document.cookie,
             window.location.href,
         ]);

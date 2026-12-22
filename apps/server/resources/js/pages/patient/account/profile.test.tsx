@@ -197,7 +197,7 @@ describe('profile page', () => {
         expect(visit).toHaveBeenCalledTimes(1);
         expect(visit.mock.calls[0]?.[0]).toBe('/app/account');
         expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: 'put' });
-        expect((visit.mock.calls[0]?.[1] as { data: unknown }).data).toEqual({
+        expect((visit.mock.calls[0]![1] as { data: unknown }).data).toEqual({
             name: 'Rahima Begum',
             birth_date: '09/03/1980',
             sex: 'female',
@@ -224,7 +224,7 @@ describe('profile page', () => {
         await user.click(within(form).getByRole('radio', { name: 'English' }));
         await user.click(within(form).getByRole('button', { name: 'Save' }));
 
-        expect((visit.mock.calls[0]?.[1] as { data: unknown }).data).toEqual({
+        expect((visit.mock.calls[0]![1] as { data: unknown }).data).toEqual({
             preferred_language: 'en',
             blood_group: null,
             version: 'v-7',
@@ -346,11 +346,13 @@ describe('profile page', () => {
     });
 
     it('shows the whole NID only after "Show", from the URL of the props', async () => {
-        const fetchMock = vi.fn(async () => ({
-            ok: true,
-            status: 200,
-            json: async () => ({ nid: '1234567894321' }),
-        }));
+        const fetchMock = vi.fn<(url: string) => Promise<unknown>>(
+            async () => ({
+                ok: true,
+                status: 200,
+                json: async () => ({ nid: '1234567894321' }),
+            }),
+        );
         vi.stubGlobal('fetch', fetchMock);
 
         const user = userEvent.setup();

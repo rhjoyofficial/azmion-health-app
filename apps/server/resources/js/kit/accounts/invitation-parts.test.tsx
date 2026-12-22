@@ -81,12 +81,12 @@ describe('IssuedCode', () => {
 
         expect(document.title).toBe(before);
         expect(window.location.href).not.toContain('481205');
-        expect(JSON.stringify({ ...window.localStorage })).not.toContain(
-            '481205',
-        );
-        expect(JSON.stringify({ ...window.sessionStorage })).not.toContain(
-            '481205',
-        );
+        expect(
+            JSON.stringify(Object.entries(window.localStorage)),
+        ).not.toContain('481205');
+        expect(
+            JSON.stringify(Object.entries(window.sessionStorage)),
+        ).not.toContain('481205');
         expect(document.cookie).not.toContain('481205');
     });
 

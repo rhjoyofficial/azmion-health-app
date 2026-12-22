@@ -332,7 +332,7 @@ describe('sharing page', () => {
         expect(post.mock.calls[0]?.[0]).toBe('/app/step-up');
         expect(post.mock.calls[0]?.[1]).toEqual({ pin: '482913' });
         act(() => {
-            (post.mock.calls[0]?.[2] as Callbacks).onSuccess?.(pageWith(null));
+            (post.mock.calls[0]![2] as Callbacks).onSuccess?.(pageWith(null));
         });
 
         expect(visit).toHaveBeenCalledTimes(2);
