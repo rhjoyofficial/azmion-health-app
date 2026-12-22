@@ -76,6 +76,31 @@ describe.each(looks)('PersonPicker, %s, %s', (locale, theme) => {
     });
 });
 
+// The correct form of the open-menu axe check above: the menu is in a portal at the end of <body>,
+// outside every landmark of this test, so it is checked on its own (as kit/navigation/parts.test.tsx
+// does for AccountSwitcher), and the page part is checked through its container.
+describe.each(looks)('PersonPicker open, %s, %s', (locale, theme) => {
+    it('has no axe violation in the page part and in the open menu', async () => {
+        wear(theme);
+
+        const user = userEvent.setup();
+        const { container } = renderKit(
+            <main>
+                <PersonPicker
+                    people={people}
+                    currentId="p1"
+                    addHref="/app/family"
+                />
+            </main>,
+            { locale },
+        );
+
+        await expectNoAxeViolations(container);
+        await user.click(screen.getByRole('button', { name: /Rahima Begum/ }));
+        await expectNoAxeViolations(await screen.findByRole('menu'));
+    });
+});
+
 describe('PersonPicker', () => {
     it('says who each person is: me, a dependant with the relation, a person I care for', async () => {
         const user = userEvent.setup();
