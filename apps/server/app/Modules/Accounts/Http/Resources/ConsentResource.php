@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Resources;
 
+use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PeopleLists;
@@ -30,14 +31,17 @@ final class ConsentResource
     {
         $records->loadMissing('document');
         $givers = $this->giverNames($records);
+        $caregivers = $this->caregiversOfLinks($records);
         $people = Person::query()->whereIn('id', $records->pluck('person_id')->unique()->values()->all())->pluck('display_name', 'id');
 
-        return array_values($records->map(function (ConsentRecord $record) use ($givers, $people): array {
+        return array_values($records->map(function (ConsentRecord $record) use ($givers, $caregivers, $people): array {
             $document = $record->document;
             $giver = $givers[$record->given_by_user_id] ?? null;
             // A spoken consent and a code consent are the person's own, whoever typed them in.
             $kind = match (true) {
                 $record->method === 'caregiver_on_behalf' => 'caregiver',
+                // A caregiver who gave their own link up (RecordConsent::endOfLink), not the manager who ended it.
+                $record->target_type === 'caregiver_link' && ($caregivers[$record->target_id] ?? null) === $record->given_by_user_id => 'caregiver',
                 $giver !== null && $giver['person_id'] === $record->person_id, in_array($record->method, ['doctor_verbal', 'patient_otp'], true) => 'self',
                 default => 'guardian',
             };
@@ -54,8 +58,22 @@ final class ConsentResource
                 'context' => $record->context,
                 'given_by' => ['kind' => $kind, 'name' => (string) ($kind === 'self' ? $people[$record->person_id] ?? '' : $giver['name'] ?? '')],
                 'recorded_at' => PeopleLists::iso($record->recorded_at),
+                'document_id' => $record->consent_document_id,
             ];
         })->all());
+    }
+
+    /**
+     * Who the caregiver of each link named by these rows is, in one query and only when a row names one.
+     *
+     * @param  Collection<int, ConsentRecord>  $records
+     * @return array<string, string> link id => user id
+     */
+    private function caregiversOfLinks(Collection $records): array
+    {
+        $links = $records->where('target_type', 'caregiver_link')->pluck('target_id')->unique()->values()->all();
+
+        return $links === [] ? [] : CaregiverLink::query()->whereIn('id', $links)->pluck('caregiver_user_id', 'id')->all();
     }
 
     /**

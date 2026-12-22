@@ -121,6 +121,11 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
 // these routes stay reachable while the required consent is not current (decision 24, ConsentGateRoutesTest).
 Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'auth-page'])
     ->name('app.')->whereUuid(['person'])->group(function (): void {
+        Route::get('people/{person}/consents', [ConsentsController::class, 'index'])
+            ->middleware(['can:'.ConsentPermissions::HISTORY, 'throttle:api', 'person:manage'])->name('people.consents');
+        // "Read the text" of a row: any signed-in patient-side account; patient texts that are or were published only.
+        Route::get('consent-texts/{doc}', [ConsentsController::class, 'text'])->whereUuid('doc')
+            ->middleware(['can:'.ConsentPermissions::HISTORY, 'throttle:api'])->name('consent-texts.show');
         // Tick 1 asks its step-up and the cool-off in WithdrawConsent: tick 2 on the same route needs neither.
         Route::post('people/{person}/consents/{key}/withdraw', [ConsentsController::class, 'withdraw'])->where('key', '[a-z_]{1,64}')
             ->middleware(['can:'.ConsentPermissions::MANAGE_OWN, 'throttle:api', 'person:manage'])->name('people.consents.withdraw');

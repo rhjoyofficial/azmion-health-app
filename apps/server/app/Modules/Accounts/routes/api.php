@@ -74,6 +74,10 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
 // No `consent-current` here: these routes stay reachable while the required consent is not current (decision 24).
 Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient'])
     ->name('api.')->whereUuid(['person', 'consent'])->group(function (): void {
+        Route::middleware(['can:'.ConsentPermissions::HISTORY, 'throttle:api', 'person:manage'])->group(function (): void {
+            Route::get('me/consents', [ConsentsController::class, 'index'])->name('me.consents.index');
+            Route::get('profiles/{person}/consents', [ConsentsController::class, 'index'])->name('profiles.consents.index');
+        });
         // A consent row is loaded through its person; tick 1 asks its step-up and the cool-off in WithdrawConsent.
         Route::middleware(['can:'.ConsentPermissions::MANAGE_OWN, 'throttle:api', 'person:manage'])->group(function (): void {
             Route::post('me/consents/{consent}/withdraw', [ConsentsController::class, 'withdraw'])->name('me.consents.withdraw');

@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Http\Middleware;
 
 use App\Core\Http\ProblemDetails;
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -23,12 +25,21 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class EnsureConsentCurrent
 {
-    public function __construct(private readonly ConsentStatus $consent) {}
+    public function __construct(private readonly ConsentStatus $consent, private readonly Clock $clock) {}
 
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if (! $user instanceof User || $user->account_kind !== 'patient' || ! $user->consent_check_due || $this->consent->isCurrent($user)) {
+        if (! $user instanceof User || $user->account_kind !== 'patient' || ! $user->consent_check_due) {
+            return $next($request);
+        }
+        if ($this->consent->isCurrent($user)) {
+            // plan-WP-08 decision 25: the flag is cleared as soon as the person is found current, so the consent queries
+            // do not run on every later request of every patient after one publish.
+            DB::table('users')->where('id', $user->id)->where('consent_check_due', true)
+                ->update(['consent_check_due' => false, 'updated_at' => $this->clock->now()->format('Y-m-d H:i:s.uP')]);
+            $user->setAttribute('consent_check_due', false)->syncOriginalAttribute('consent_check_due');
+
             return $next($request);
         }
         if ($request->is('api/*')) {

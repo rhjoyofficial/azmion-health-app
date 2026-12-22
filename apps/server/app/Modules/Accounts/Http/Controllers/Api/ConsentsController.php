@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Controllers\Api;
 
+use App\Core\Http\ListQuery;
+use App\Core\Http\Paginated;
 use App\Modules\Accounts\Actions\Consent\SetAiListening;
 use App\Modules\Accounts\Actions\Consent\WithdrawConsent;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
@@ -11,6 +13,7 @@ use App\Modules\Accounts\Http\Requests\AiListeningRequest;
 use App\Modules\Accounts\Http\Resources\ConsentResource;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Accounts\Support\ConsentHistory;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -21,6 +24,16 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class ConsentsController
 {
+    /**
+     * `GET /me/consents` and `GET /profiles/{id}/consents` (decision 28): the person's rows, newest first, by cursor.
+     *
+     * @return Paginated<array<string, mixed>>
+     */
+    public function index(Request $request, ConsentHistory $history): Paginated
+    {
+        return $history->forApi(BindPerson::person($request), BindPerson::basis($request), ListQuery::from($request));
+    }
+
     /** `PUT /profiles/{id}/ai-listening` (CR-07): the answer is what holds for the person now. */
     public function aiListening(AiListeningRequest $request, SetAiListening $set): JsonResponse
     {
