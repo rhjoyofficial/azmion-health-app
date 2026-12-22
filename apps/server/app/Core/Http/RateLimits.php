@@ -9,6 +9,7 @@ use App\Core\Phone\BdPhone;
 use App\Core\Settings\Checks\RateLimitShape;
 use App\Core\Settings\SettingsService;
 use App\Core\Ui\UiPreferences;
+use App\Core\Ui\Words;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\Exceptions\ThrottleRequestsException;
@@ -148,9 +149,9 @@ final class RateLimits
             throw new ThrottleRequestsException('Too Many Attempts.', null, $headers);
         }
 
-        $text = self::waitText(self::secondsToWait($headers), UiPreferences::for($request)->locale());
+        app()->setLocale(UiPreferences::for($request)->locale());
 
-        return (new PlainResponse($text."\n", 429, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-store']))
+        return (new PlainResponse(self::waitText(self::secondsToWait($headers))."\n", 429, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-store']))
             ->withHeaders($headers);
     }
 
@@ -162,11 +163,9 @@ final class RateLimits
         return max(1, is_numeric($retry) ? (int) $retry : 60);
     }
 
-    private static function waitText(int $seconds, ?string $locale = null): string
+    private static function waitText(int $seconds): string
     {
-        $text = __('auth_errors.too_many_attempts', [], $locale);
-
-        return str_replace('{m}', (string) max(1, intdiv($seconds + 59, 60)), is_string($text) ? $text : 'too_many_attempts');
+        return Words::get('auth_errors.too_many_attempts', ['m' => max(1, intdiv($seconds + 59, 60))]);
     }
 
     /** A pair counted by IP, answered by tooManyOnSite(). */
