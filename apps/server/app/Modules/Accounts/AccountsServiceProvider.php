@@ -9,6 +9,7 @@ use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Settings\SettingsService;
+use App\Models\User;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
@@ -16,7 +17,10 @@ use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\PatientDisplayNames;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PrivacyFilter;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -53,6 +57,12 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->make(Router::class)->aliasMiddleware('if-match', RequireIfMatch::class);
         // plan-WP-08 decisions 2, 4 and 40: `{person}` is bound only through PersonAccess, under the scope the route names.
         $this->app->make(Router::class)->aliasMiddleware('person', BindPerson::class);
+
+        // Group B (access), plan-WP-08 decision 18: every module's list of a person's items asks this, `->withoutHiddenFor($viewer, $personId)`.
+        Builder::macro('withoutHiddenFor', function (User $viewer, string $personId): Builder {
+            /** @var Builder<Model> $this */
+            return app(PrivacyFilter::class)->apply($this, $viewer, $personId);
+        });
 
         if ($this->app->routesAreCached()) {
             return;

@@ -31,7 +31,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - caregiver: an active link (person, viewer) whose valid_until is NULL or future, AND a live grant of that link for
  *   exactly the scope asked (RL-05). No scope implies another; manage is never a caregiver's.
  * - shared: a live family_share grant for the scope while the two still share a family (the viewer an active holder or
- *   adult of a group where the person is an active member), or a live doctor_share of the viewer's own doctor row.
+ *   adult of a group where the person is an active member, their own profile not removed, their account not locked or
+ *   closed), or a live doctor_share of the viewer's own doctor row.
  * - otherwise null; erased and removed persons answer null to everyone (removed_record aside).
  *
  * It also answers the two Core questions (bound in AccountsServiceProvider): acting for is family_manager or caregiver,
@@ -99,6 +100,26 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         return match (true) {
             in_array($key, $facts['caregiver'], true) => PersonBasis::Caregiver,
             in_array($key, $facts['shared'], true) => PersonBasis::Shared,
+            default => null,
+        };
+    }
+
+    /**
+     * Why $viewer may touch anything of this person at all, whatever the scope, or null: the question of PrivacyFilter
+     * (decision 18). It opens nothing: each read still asks for its own scope. A plain read, as basis().
+     */
+    public function anyBasis(User $viewer, string $personId): ?PersonBasis
+    {
+        $facts = $this->facts($viewer, $personId);
+        if ($facts === null || $facts['erased_at'] !== null || $facts['deleted_at'] !== null) {
+            return null;
+        }
+
+        return match (true) {
+            $facts['user_id'] === $viewer->id => PersonBasis::Own,
+            $facts['manages'] => PersonBasis::FamilyManager,
+            $facts['caregiver'] !== [] => PersonBasis::Caregiver,
+            $facts['shared'] !== [] => PersonBasis::Shared,
             default => null,
         };
     }
@@ -274,8 +295,9 @@ final class PersonAccess implements ActingForResolver, ShareResolver
                          AND EXISTS (
                             SELECT 1 FROM family_members vm
                             JOIN persons vp ON vp.id = vm.person_id
+                            JOIN users vu ON vu.id = vp.user_id
                             JOIN family_members pm ON pm.family_group_id = vm.family_group_id
-                            WHERE vp.user_id = :viewer6 AND vp.erased_at IS NULL
+                            WHERE vp.user_id = :viewer6 AND vp.erased_at IS NULL AND vp.deleted_at IS NULL AND vu.status = 'active'
                               AND vm.member_role IN ('holder', 'adult') AND vm.left_at IS NULL
                               AND pm.person_id = p.id AND pm.left_at IS NULL
                          ))

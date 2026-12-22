@@ -8,10 +8,12 @@ use App\Modules\Accounts\Http\Controllers\Web\DependantController;
 use App\Modules\Accounts\Http\Controllers\Web\FamilyController;
 use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
 use App\Modules\Accounts\Http\Controllers\Web\HealthRowsController;
+use App\Modules\Accounts\Http\Controllers\Web\HiddenItemController;
 use App\Modules\Accounts\Http\Controllers\Web\InvitationController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
+use App\Modules\Accounts\Http\Controllers\Web\SharingController;
 use App\Modules\Accounts\Http\Controllers\Web\SignUpController;
 use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Foundation\Support\PermissionKeys;
@@ -112,6 +114,18 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             // {dependant}, not {person}: the Action loads the person through the group, and asks PersonAccess itself.
             Route::delete('family/{group}/dependants/{dependant}', [DependantController::class, 'destroy'])->middleware('step_up')->name('family.dependants.destroy');
             Route::post('family/{group}/dependants/{dependant}/restore', [DependantController::class, 'restore'])->name('family.dependants.restore');
+        });
+    });
+
+// WP-08 group B (access): sharing, hidden items and "who opened my record" (plan-WP-08 decisions 17, 18, 20). All of it under
+// `manage`: a caregiver or an adult with a share gets 404. Only sharing more asks for a step-up, so SetSharing asks (decision 46).
+Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page'])
+    ->name('app.')->whereUuid(['person'])->group(function (): void {
+        Route::middleware(['can:'.AccountPermissions::CAREGIVERS, 'throttle:api', 'person:manage'])->group(function (): void {
+            Route::get('people/{person}/sharing', [SharingController::class, 'show'])->name('people.sharing');
+            Route::put('people/{person}/sharing', [SharingController::class, 'update'])->name('people.sharing.update');
+            Route::post('people/{person}/hidden-items', [HiddenItemController::class, 'store'])->name('people.hidden-items.store');
+            Route::delete('people/{person}/hidden-items/{rule}', [HiddenItemController::class, 'destroy'])->whereUuid('rule')->name('people.hidden-items.destroy');
         });
     });
 

@@ -6,11 +6,13 @@ use App\Modules\Accounts\Http\Controllers\Api\CaregiverLinksController;
 use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
 use App\Modules\Accounts\Http\Controllers\Api\FamiliesController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
+use App\Modules\Accounts\Http\Controllers\Api\HiddenItemsController;
 use App\Modules\Accounts\Http\Controllers\Api\InvitationsController;
 use App\Modules\Accounts\Http\Controllers\Api\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Api\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Api\ProfilesController;
 use App\Modules\Accounts\Http\Controllers\Api\RegisterController;
+use App\Modules\Accounts\Http\Controllers\Api\SharingController;
 use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
@@ -66,6 +68,17 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         });
         // The invitee has no link yet, so the invitation's own guard decides (the number and the code, decision 14).
         Route::post('caregiver-links/{invitation}/accept', [CaregiverLinksController::class, 'accept'])->whereUuid('invitation')->middleware([$profile, 'throttle:api'])->name('caregiver-links.accept');
+    });
+
+// WP-08 group B (access): sharing, hidden items and "who opened my record" of the patient app (plan-WP-08 decisions 17, 18, 20).
+Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'consent-current'])
+    ->name('api.')->whereUuid(['person'])->group(function (): void {
+        Route::middleware(['can:'.AccountPermissions::CAREGIVERS, 'throttle:api'])->group(function (): void {
+            Route::get('profiles/{person}/sharing', [SharingController::class, 'show'])->middleware('person:manage')->name('profiles.sharing');
+            Route::put('profiles/{person}/sharing', [SharingController::class, 'update'])->middleware(['if-match', 'person:manage'])->name('profiles.sharing.update');
+            Route::post('profiles/{person}/hidden-items', [HiddenItemsController::class, 'store'])->middleware('person:manage')->name('profiles.hidden-items.store');
+            Route::delete('profiles/{person}/hidden-items/{rule}', [HiddenItemsController::class, 'destroy'])->whereUuid('rule')->middleware('person:manage')->name('profiles.hidden-items.destroy');
+        });
     });
 
 // Decision 10: the display choices of any signed-in account, from both apps. The key every role holds for its own account is the gate.
