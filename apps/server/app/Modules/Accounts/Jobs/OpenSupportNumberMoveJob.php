@@ -13,7 +13,9 @@ use App\Models\User;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\MoveWait;
+use App\Modules\Accounts\Support\OpenMoves;
 use App\Modules\Accounts\Support\PhoneMoveNotices;
+use App\Modules\Accounts\Support\ReturnMark;
 use App\Modules\Foundation\Support\SecondStepLock;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -54,7 +56,10 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
     /** @var list<int> */
     public array $backoff = [5, 30, 60];
 
-    /** @param  string|null  $userId  the account found by the old number at submit; null when none was */
+    /**
+     * @param  string|null  $userId  the account found at submit; null when none was
+     * @param  bool  $returns  the way back: the old number typed is the new one proven, and the account was found by its mark
+     */
     public function __construct(
         public readonly string $evidenceId,
         public readonly ?string $userId,
@@ -62,11 +67,12 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
         public readonly string $newPhone,
         public readonly bool $nameMatched,
         public readonly bool $birthDateMatched,
+        public readonly bool $returns = false,
     ) {
         $this->onQueue('default');
     }
 
-    public function handle(SecondStepLock $lock, AuditLogger $audit, PhoneMoveNotices $notices, SettingsService $settings): void
+    public function handle(SecondStepLock $lock, AuditLogger $audit, PhoneMoveNotices $notices, SettingsService $settings, OpenMoves $open): void
     {
         if ($this->userId === null) {
             return;
@@ -75,7 +81,7 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
         PublicUrl::base();
 
         try {
-            $request = DB::transaction(fn (): ?PhoneChangeRequest => $this->open($this->userId, $lock, $audit, $notices, $settings), 2);
+            $request = DB::transaction(fn (): ?PhoneChangeRequest => $this->open($this->userId, $lock, $audit, $notices, $settings, $open), 2);
         } catch (UniqueConstraintViolationException $busy) {
             if (! str_contains($busy->getMessage(), 'phone_change_requests_support_new_phone_unique')) {
                 throw $busy;
@@ -91,16 +97,19 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
             $notices->opened($request);
         }
         // Last: a warning that cannot be sent fails this run, and the queue tries again (review RW8D2, M-2).
-        $notices->warnOwner($request, $this->oldPhone);
+        $notices->warnOwner($request, $this->returns ? (string) User::query()->findOrFail($request->user_id)->phone_enc : $this->oldPhone);
     }
 
     /** The open request of this evidence, made now or by an earlier run of this job; null when this submit opens none. */
-    private function open(string $userId, SecondStepLock $lock, AuditLogger $audit, PhoneMoveNotices $notices, SettingsService $settings): ?PhoneChangeRequest
+    private function open(string $userId, SecondStepLock $lock, AuditLogger $audit, PhoneMoveNotices $notices, SettingsService $settings, OpenMoves $open): ?PhoneChangeRequest
     {
         $lock->lockUser($userId);
         $user = User::query()->findOrFail($userId);
         $oldHash = BlindIndex::of(BlindIndex::PHONE, $this->oldPhone);
-        if ($user->account_kind !== 'patient' || ! in_array($user->status, self::STATUSES, true) || ! is_string($user->phone_hash) || ! hash_equals($user->phone_hash, $oldHash)) {
+        // While an account is marked, the way back to that number is the only request it takes: whoever has it now would else
+        // hold its one place (review RW8D2, H-1).
+        $found = $this->returns ? $user->frozen_phone_hash : ($user->frozen_phone_hash === null ? $user->phone_hash : null);
+        if ($user->account_kind !== 'patient' || ! in_array($user->status, self::STATUSES, true) || $user->phone_hash === null || $found === null || ! hash_equals($found, $oldHash)) {
             return null;
         }
         $evidence = PhoneChangeEvidence::query()->find($this->evidenceId);
@@ -113,6 +122,11 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
 
         $newHash = BlindIndex::of(BlindIndex::PHONE, $this->newPhone);
         $waiting = self::waiting()->where('user_id', $userId)->lockForUpdate()->first();
+        if ($waiting !== null && $waiting->returns && ! ReturnMark::stands($waiting)) {
+            // An admin unlocked the account: that way back can never be approved, and must not hold the one place.
+            $open->reject($waiting->newCollection([$waiting]), 'the account was unlocked');
+            $waiting = null;
+        }
         if ($waiting !== null) {
             hash_equals((string) $waiting->getAttribute('new_phone_hash'), $newHash)
                 ? $this->secondTry($waiting, $evidence, $audit)
@@ -124,10 +138,11 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
         $request = new PhoneChangeRequest;
         $request->forceFill([
             'user_id' => $userId,
-            'old_phone_hash' => $oldHash,
+            'old_phone_hash' => $user->phone_hash,
             'new_phone_hash' => $newHash,
             'new_phone_enc' => $this->newPhone,
             'method' => 'support_check',
+            'returns' => $this->returns,
             'status' => 'pending',
             'name_matched' => $this->nameMatched,
             'birth_date_matched' => $this->birthDateMatched,

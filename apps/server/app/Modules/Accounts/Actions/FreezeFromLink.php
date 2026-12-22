@@ -56,8 +56,9 @@ final class FreezeFromLink
             // The number this link was sent to is the one that may get the account back (plan-WP-08 decision 37, the way back).
             $this->mark->set($userId, (string) $row->getAttribute('phone_hash'), ReturnMark::BY_LINK);
             // B-N9: a phone move still open (started after the one this link belongs to) is stopped with the freeze, and so is
-            // a support move that one person has checked already (plan-WP-08 decision 37).
-            $this->open->reject($this->open->lock($userId), 'the account was frozen from the owner link');
+            // a support move that one person has checked already (plan-WP-08 decision 37). Not a way back to the marked number:
+            // whoever has the account now holds such a link too, and could end the owner's request with it.
+            $this->open->reject($this->open->lock($userId)->reject(ReturnMark::stands(...)), 'the account was frozen from the owner link');
         });
     }
 }

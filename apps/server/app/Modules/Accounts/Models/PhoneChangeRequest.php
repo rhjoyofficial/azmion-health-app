@@ -71,6 +71,8 @@ final class PhoneChangeRequest extends Model
             'tries' => 'integer',
             'other_claims' => 'integer',
             'other_accounts' => 'integer',
+            // The way back: the holder of a number the account left asks for it.
+            'returns' => 'boolean',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];

@@ -67,14 +67,25 @@ final class StartSupportNumberMove
             $file = $this->files->storeGenerated(ObjectPath::identityEvidence($evidenceId), $picture->bytes, $picture->mime);
             (new PhoneChangeEvidence)->forceFill(['id' => $evidenceId, 'request_id' => null, 'file_id' => $file->id, 'kind' => $kind])->save();
 
-            $account = User::query()->leftJoin('persons', 'persons.user_id', '=', 'users.id')
-                ->where('users.phone_hash', Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $oldPhone)))
-                ->where('users.account_kind', 'patient')->whereIn('users.status', OpenSupportNumberMoveJob::STATUSES)
-                ->toBase()->first(['users.id', 'persons.display_name', 'persons.birth_date']);
+            // Both on every submit, so the work tells nobody which of them found an account. The second is the way back: the
+            // number that was typed is the one just proven, and a locked account is marked with it (ReturnMark).
+            $byNumber = $this->account('users.phone_hash', $oldPhone);
+            $byMark = $this->account('users.frozen_phone_hash', $new);
+            $returns = hash_equals($new, $oldPhone);
+            $account = $returns ? $byMark : $byNumber;
             $matches = $typed->matches($account?->display_name, $account === null ? null : substr((string) $account->birth_date, 0, 10));
 
-            OpenSupportNumberMoveJob::dispatch($evidenceId, $account?->id, $oldPhone, $new, $matches['name'], $matches['birth_date'])->afterCommit();
+            OpenSupportNumberMoveJob::dispatch($evidenceId, $account?->id, $oldPhone, $new, $matches['name'], $matches['birth_date'], $returns)->afterCommit();
         });
+    }
+
+    /** The patient account that has this number in $column, with the name and birth date of its person. */
+    private function account(string $column, string $phone): ?object
+    {
+        return User::query()->leftJoin('persons', 'persons.user_id', '=', 'users.id')
+            ->where($column, Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $phone)))
+            ->where('users.account_kind', 'patient')->whereIn('users.status', OpenSupportNumberMoveJob::STATUSES)
+            ->orderBy('users.id')->toBase()->first(['users.id', 'persons.display_name', 'persons.birth_date']);
     }
 
     /**

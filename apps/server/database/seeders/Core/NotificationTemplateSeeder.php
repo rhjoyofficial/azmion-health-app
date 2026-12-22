@@ -81,6 +81,9 @@ final class NotificationTemplateSeeder extends Seeder
         // To every active admin when the wait of a number move is set to less than a day.
         'accounts.phone_move_wait_short' => ['নম্বর বদলের অপেক্ষা কমানো হয়েছে', 'হারানো নম্বর বদলের আগে অপেক্ষা এখন {{hours}} ঘণ্টা। মালিক এই সময়েই ভুয়া অনুরোধ থামাতে পারেন। আপনারা না চাইলে সেটিংস থেকে আবার বাড়ান।', 'The wait before a number move is shorter', 'A lost-number move now waits {{hours}} hours. This is the time an owner has to stop a false request. If this was not intended, raise it again in the settings.'],
         'accounts.phone_move_objected' => ['মালিক নম্বর বদল থামিয়েছেন', 'অ্যাকাউন্টের মালিক জানিয়েছেন, নম্বর বদলের অনুরোধটি তাঁর নয়। অনুরোধটি বন্ধ হয়েছে। নতুন অনুরোধ এলে বাড়তি সতর্ক থাকুন।', 'The owner stopped a number move', 'The owner of the account said the number move was not theirs. The request is closed. Take extra care if a new one comes.'],
+        // The way back after a wrong move (decision 37): to the staff who may decide.
+        'accounts.phone_return_received' => ['পুরোনো নম্বরের মালিক অ্যাকাউন্ট ফেরত চান', 'একটি অ্যাকাউন্ট যে নম্বর ছেড়ে গেছে, সেই নম্বর থেকে অ্যাকাউন্টটি ফেরত চাওয়া হয়েছে। অ্যাকাউন্টটি লক করা আছে। তিনি মালিক হতে পারেন, আবার মালিকের পুরোনো ফোন যার হাতে তিনিও হতে পারেন। দুই নম্বরেই ফোন করুন।', 'An account is asked back', 'The holder of a number that an account has left asks for the account back. The account is locked. They may be the owner, or somebody who has the owner\'s old phone. Call both numbers.'],
+        'accounts.phone_return_objected' => ['দুই পক্ষই অ্যাকাউন্ট নিজের বলছেন', 'যে অ্যাকাউন্ট ফেরত চাওয়া হয়েছে, তার এখনকার নম্বর থেকে জানানো হয়েছে যে অ্যাকাউন্টটি তাঁর। অনুরোধটি খোলা আছে এবং আবার যাচাই করতে হবে। দুই পক্ষের সাথেই কথা বলুন।', 'Both sides say the account is theirs', 'An account is asked back, and the number it has now says the account is theirs. The request stays open and must be checked again. Speak to both sides.'],
         'accounts.phone_move_received' => ['নম্বর বদলের একটি অনুরোধ অপেক্ষায় আছে', 'পুরোনো নম্বর হারানো একজন রোগী অ্যাকাউন্ট নতুন নম্বরে নিতে চেয়েছেন। নম্বর বদলের পাতায় অনুরোধটি যাচাই করুন।', 'A number move waits', 'A patient who lost the old number asked to move the account to a new one. Check the request on the number moves page.'],
     ];
 
@@ -99,6 +102,11 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.phone_move_requested' => [
             '{{brand}}: কেউ আপনার অ্যাকাউন্ট অন্য একটি নম্বরে নিতে চেয়েছেন। আপনি না হলে এখনই এখানে থামান: {{link}}',
             '{{brand}}: someone asked to move your account to another number. If this was not you, stop it here now: {{link}}',
+        ],
+        // The way back: to the number the account has NOW. It names no owner: staff do not know yet who that is.
+        'accounts.phone_return_requested' => [
+            '{{brand}}: আপনার অ্যাকাউন্টের আগের একটি নম্বর থেকে অ্যাকাউন্টটি ফেরত চাওয়া হয়েছে। অ্যাকাউন্টটি আপনার হলে এখানে জানান: {{link}}',
+            '{{brand}}: an earlier number of your account asks to have the account back. If the account is yours, tell us here: {{link}}',
         ],
         // After the decision: the new number hears yes or no (never which detail did not match), the old one that it is
         // replaced, with the freeze link of WP-07 (72 hours, once).

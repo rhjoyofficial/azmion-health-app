@@ -47,6 +47,13 @@ final class ReturnMark
         $this->events->handle($account, $by);
     }
 
+    /** An open way back whose number is still the mark: only this kind of request opens, waits or is decided while the mark stands. */
+    public static function stands(PhoneChangeRequest $request): bool
+    {
+        return $request->returns && in_array($request->status, ['pending', 'verified'], true)
+            && User::query()->whereKey($request->user_id)->where('frozen_phone_hash', Bytea::literal((string) $request->getAttribute('new_phone_hash')))->exists();
+    }
+
     /** The move by which the account left this number (the last one, when it left it more than once). */
     public static function moveFrom(string $userId, string $phoneHash): ?PhoneChangeRequest
     {

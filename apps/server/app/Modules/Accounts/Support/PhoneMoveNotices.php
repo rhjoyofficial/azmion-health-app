@@ -44,6 +44,12 @@ final class PhoneMoveNotices
     /** A request was opened: the owner hears it on the app, and the staff who may decide it hear that one waits. */
     public function opened(PhoneChangeRequest $request): void
     {
+        if ($request->returns) {
+            // The account is locked, so the app shows its holder nothing: they hear it by the text of warnOwner.
+            $this->toStaff('accounts.phone_return_received', $request);
+
+            return;
+        }
         AccountNotices::sendAfterCommit(User::query()->findOrFail($request->user_id), 'accounts.phone_move_requested', link: new NotificationLink(self::LINK, $request->id));
         $this->toStaff('accounts.phone_move_received', $request);
     }
@@ -60,7 +66,7 @@ final class PhoneMoveNotices
         $owner = User::query()->findOrFail($request->user_id);
         $ticket = $this->tickets->handle(TicketKind::MoveObjection, Surface::PatientWeb, (string) $request->getAttribute('old_phone_hash'),
             'patient', $owner->id, state: ['request_id' => $request->id])->ticket;
-        if (! $this->text($oldPhone, 'accounts.phone_move_requested', $owner->locale, ['link' => PublicUrl::to('/phone-move/object/'.$ticket)])) {
+        if (! $this->text($oldPhone, $request->returns ? 'accounts.phone_return_requested' : 'accounts.phone_move_requested', $owner->locale, ['link' => PublicUrl::to('/phone-move/object/'.$ticket)])) {
             throw SmsUnavailable::noGateway();
         }
         DB::transaction(function () use ($request): void {
@@ -89,6 +95,12 @@ final class PhoneMoveNotices
     public function objected(PhoneChangeRequest $request): void
     {
         $this->toStaff('accounts.phone_move_objected', $request);
+    }
+
+    /** The number the account has now objects to a way back: both sides say the account is theirs, and the request goes on. */
+    public function bothClaim(PhoneChangeRequest $request): void
+    {
+        $this->toStaff('accounts.phone_return_objected', $request);
     }
 
     /** Approved: the account's new number and its notices hear it; the old number that it is replaced, with $freezeLink. */

@@ -48,7 +48,7 @@ final class LockForReturn
             $this->lock->handle($admin, $userId, $reason);
             $this->mark->set($userId, (string) $move->getAttribute('old_phone_hash'), ReturnMark::BY_ADMIN);
             // As the link does: a move that waits was asked for by whoever has the account now, or replaces the way back.
-            $this->open->reject($this->open->lock($userId), 'the account was locked for the number it left');
+            $this->open->reject($this->open->lock($userId)->reject(ReturnMark::stands(...)), 'the account was locked for the number it left');
         }, 2);
     }
 }

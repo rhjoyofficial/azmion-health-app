@@ -45,6 +45,8 @@ return new class extends Migration
                 ADD COLUMN other_claims integer NOT NULL DEFAULT 0,
                 ADD COLUMN other_accounts integer NOT NULL DEFAULT 0,
                 ADD COLUMN wait_hours integer NULL,
+                ADD COLUMN returns boolean NOT NULL DEFAULT false,
+                ADD CONSTRAINT phone_change_requests_returns_check CHECK (NOT returns OR (method = 'support_check' AND old_phone_hash <> new_phone_hash)),
                 ADD CONSTRAINT phone_change_requests_support_match_check CHECK (method <> 'support_check'
                     OR (name_matched IS NOT NULL AND birth_date_matched IS NOT NULL)),
                 ADD CONSTRAINT phone_change_requests_two_person_check CHECK (status <> 'completed' OR method <> 'support_check'
@@ -53,7 +55,7 @@ return new class extends Migration
                 ADD CONSTRAINT phone_change_requests_wait_hours_check CHECK ((method <> 'support_check' OR wait_hours IS NOT NULL) AND (wait_hours IS NULL OR wait_hours BETWEEN 0 AND 72)),
                 ADD CONSTRAINT phone_change_requests_counts_check CHECK (tries >= 1 AND other_claims >= 0 AND other_accounts >= 0),
                 ADD CONSTRAINT phone_change_requests_calls_check CHECK (method <> 'support_check' OR status NOT IN ('verified','completed')
-                    OR (checked_at IS NOT NULL AND face_matched IS TRUE AND old_number_answer IS NOT NULL AND old_number_answer <> 'does_not_know'));
+                    OR (checked_at IS NOT NULL AND face_matched IS TRUE AND old_number_answer IS NOT NULL AND (returns OR old_number_answer <> 'does_not_know')));
             CREATE INDEX phone_change_requests_approved_by_index ON phone_change_requests (approved_by);
             CREATE UNIQUE INDEX phone_change_requests_support_user_unique ON phone_change_requests (user_id)
                 WHERE method = 'support_check' AND status IN ('pending','verified');
@@ -156,11 +158,13 @@ return new class extends Migration
             DROP INDEX IF EXISTS phone_change_requests_approved_by_index;
             ALTER TABLE phone_change_requests
                 DROP CONSTRAINT IF EXISTS phone_change_requests_calls_check,
+                DROP CONSTRAINT IF EXISTS phone_change_requests_returns_check,
                 DROP CONSTRAINT IF EXISTS phone_change_requests_counts_check,
                 DROP CONSTRAINT IF EXISTS phone_change_requests_wait_hours_check,
                 DROP CONSTRAINT IF EXISTS phone_change_requests_old_number_answer_check,
                 DROP CONSTRAINT IF EXISTS phone_change_requests_two_person_check,
                 DROP CONSTRAINT IF EXISTS phone_change_requests_support_match_check,
+                DROP COLUMN IF EXISTS returns,
                 DROP COLUMN IF EXISTS wait_hours,
                 DROP COLUMN IF EXISTS other_accounts,
                 DROP COLUMN IF EXISTS other_claims,
