@@ -23,6 +23,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'users' => [
         'pin_locked_until' => 'WP-07 12', 'pin_reset_required' => 'WP-07 12', 'pin_changed_at' => 'WP-07 12', 'pin_reset_at' => 'WP-07 12',
         'ui_chosen' => 'WP-08 10',
+        // Review RW8D2, H-1: the number whose link locked the account.
+        'frozen_phone_hash' => 'WP-08 37',
     ],
     // plan-WP-08: the holder member row as the single truth of a group (decision 12).
     'family_groups' => ['holder_member_id' => 'WP-08 12'],

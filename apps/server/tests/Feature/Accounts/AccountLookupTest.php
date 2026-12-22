@@ -92,12 +92,13 @@ function accountLookupRoutes(): array
     return $found;
 }
 
-it('has the seven AD-09 routes, each signed in on the admin surface, behind its key and its limiter', function (): void {
+it('has the eight AD-09 routes, each signed in on the admin surface, behind its key and its limiter', function (): void {
     $routes = accountLookupRoutes();
     $expected = [
         'GET admin/accounts' => ['can:accounts.patient_lookup', 'throttle:api'],
         'GET admin/accounts/lookups/{lookup}' => ['can:accounts.patient_lookup', 'throttle:api'],
         'GET admin/accounts/lookups/{lookup}/history' => ['can:accounts.patient_lookup', 'throttle:patient_lookup'],
+        'POST admin/accounts/lookups/{lookup}/lock-for-return' => ['can:foundation.users.unlock', 'throttle:api'],
         'POST admin/accounts/search' => ['can:accounts.patient_lookup', 'throttle:patient_lookup'],
         'POST admin/accounts/{user}/lock' => ['can:foundation.users.lock', 'throttle:api'],
         'POST admin/accounts/{user}/sign-out-all' => ['can:accounts.patient_lookup', 'throttle:api'],
@@ -190,7 +191,7 @@ it('finds a patient by the exact phone and shows the account, with the reason on
         ->and($account['deviceCount'])->toBe(2)
         ->and($account['openDataRequests'])->toBe(1)
         ->and($account['families'])->toBe([])
-        ->and(array_keys($account['actions']))->toEqualCanonicalizing(['lock', 'unlock', 'signOutAll', 'history'])
+        ->and(array_keys($account['actions']))->toEqualCanonicalizing(['lock', 'unlock', 'lockForReturn', 'signOutAll', 'history'])
         ->and($account['actions']['lock'])->toEndWith("/admin/accounts/{$patient->id}/lock")
         // OPS does not hold the unlock key, and the account is not locked.
         ->and($account['actions']['unlock'])->toBeNull()

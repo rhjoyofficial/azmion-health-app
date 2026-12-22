@@ -4,17 +4,21 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Crypto\BlindIndex;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\Accounts\Actions\FreezeFromLink;
 use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\Actions\RequestCode;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\CodePurpose;
+use App\Modules\Foundation\Support\TicketKind;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
@@ -152,6 +156,29 @@ final class MoveFixtures
         $at = PhoneChangeRequest::query()->findOrFail($requestId)->checked_at ?? app(Clock::class)->now();
 
         return DhakaTime::toDhaka($at)->format('Y-m-d\TH:i:s.uP');
+    }
+
+    /** $user left its number of now for $new, $ago ago, by a move of this kind; the completed row. */
+    public static function moved(User $user, string $new, string $method = 'support_check', string $ago = '1 hour'): PhoneChangeRequest
+    {
+        $row = PhoneChangeRequest::factory()->when($method === 'support_check', fn ($factory) => $factory->support())->create([
+            'user_id' => $user->id, 'status' => 'verified', 'method' => $method,
+            'old_phone_hash' => $user->phone_hash, 'new_phone_hash' => BlindIndex::of(BlindIndex::PHONE, $new),
+            'checked_by' => AccessFixtures::staff(['OPS'], 'First Checker')->id, 'approved_by' => AccessFixtures::staff(['OPS'], 'First Approver')->id,
+            'check_note' => 'The first call',
+        ] + self::facts());
+        $row->forceFill(['status' => 'completed', 'completed_at' => app(Clock::class)->now()->sub($ago), 'new_phone_enc' => null])->save();
+        $user->forceFill(['phone_enc' => $new, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $new)])->save();
+
+        return $row->refresh();
+    }
+
+    /** Presses the link to lock the account that the number of $phoneHash got after a move. */
+    public static function freeze(User $user, string $phoneHash): void
+    {
+        $link = app(IssueTicket::class)->handle(TicketKind::Freeze, Surface::PatientWeb, $phoneHash, 'patient', $user->id)->ticket;
+        app(FreezeFromLink::class)->handle($link);
+        $user->refresh();
     }
 
     /** What a check leaves on the row, for a row a test writes itself. @return array<string, mixed> */

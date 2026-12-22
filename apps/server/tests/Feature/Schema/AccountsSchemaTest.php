@@ -1146,6 +1146,20 @@ describe('WP-08 phone move support (decision 37)', function (): void {
         }
     });
 
+    it('keeps the number that may get an account back on a locked account only, as a hash of 32 bytes (RW8D2, H-1)', function (): void {
+        $user = User::factory()->create(['status' => 'locked']);
+        $hash = str_repeat('ab', 32);
+
+        schemaRefuses(fn () => DB::update("UPDATE users SET frozen_phone_hash = decode('abcd', 'hex') WHERE id = ?", [$user->id]), 'users_frozen_phone_hash_check');
+        schemaAccepts(fn () => DB::update("UPDATE users SET frozen_phone_hash = decode('{$hash}', 'hex') WHERE id = ?", [$user->id]));
+        DB::update("UPDATE users SET frozen_phone_hash = decode('{$hash}', 'hex') WHERE id = ?", [$user->id]);
+        foreach (['active', 'closed'] as $status) {
+            schemaRefuses(fn () => DB::update('UPDATE users SET status = ? WHERE id = ?', [$status, $user->id]), 'users_frozen_phone_locked_check');
+        }
+        schemaAccepts(fn () => DB::update("UPDATE users SET status = 'active', frozen_phone_hash = NULL WHERE id = ?", [$user->id]));
+        expect(DB::scalar("SELECT indexdef FROM pg_indexes WHERE indexname = 'users_frozen_phone_hash_index'"))->toContain('WHERE (frozen_phone_hash IS NOT NULL)');
+    });
+
     it('keeps the wait on the row of every support move, 0 to 72 hours (RW8D2, L-6)', function (): void {
         $move = PhoneChangeRequest::factory()->support()->create();
         foreach (['NULL', '-1', '73'] as $hours) {
