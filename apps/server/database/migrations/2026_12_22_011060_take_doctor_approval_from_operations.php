@@ -117,6 +117,7 @@ return new class extends Migration
 
     private function nameTheCopies(): void
     {
+        /** @var list<object{code: string, name_en: string}> $copies */
         $copies = DB::select(
             "SELECT r.code, r.name_en FROM roles r JOIN roles o ON o.id = r.based_on_role_id AND o.code = 'OPS'
               WHERE EXISTS (SELECT 1 FROM role_permissions rp JOIN permissions p ON p.id = rp.permission_id
