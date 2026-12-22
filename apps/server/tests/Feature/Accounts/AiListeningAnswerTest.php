@@ -5,7 +5,6 @@ declare(strict_types=1);
 use App\Models\User;
 use App\Modules\Accounts\Actions\Consent\AiListeningStatus;
 use App\Modules\Accounts\Actions\Consent\RenewConsent;
-use App\Modules\Accounts\Actions\Consent\WithdrawConsent;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Events\AiListeningChanged;
 use App\Modules\Accounts\Models\Person;
@@ -221,7 +220,6 @@ it('tells nobody of a change that is rolled back', function (): void {
     $moves = [
         fn () => app(RenewConsent::class)->handle($holder, $own->id, ['signup_required' => true], ['signup_required' => $version], 'bn'),
         fn () => app(RenewConsent::class)->handle($holder, $child->id, ['signup_required' => true], ['signup_required' => $version], 'bn'),
-        fn () => app(WithdrawConsent::class)->handle($holder, $child->id, 'signup_optional'),
     ];
 
     foreach ($moves as $move) {

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Time\TestClock;
@@ -9,17 +10,26 @@ use App\Models\User;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Actions\Consent\DraftConsentText;
 use App\Modules\Accounts\Actions\Consent\PublishConsentText;
+use App\Modules\Accounts\Actions\Consent\RenewConsent;
 use App\Modules\Accounts\Actions\Consent\WithdrawConsent;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Actions\RecordConsentTicks;
+use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
+use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Models\FamilyGroup;
+use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Foundation\Support\AuthProblem;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Accounts\ConsentDocumentSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\RaceTurn;
 
@@ -112,7 +122,7 @@ function consentRaceChild(mixed $socket, Closure $work): never
         try {
             $work();
             $result = 'ok';
-        } catch (AccountsProblem $problem) {
+        } catch (AccountsProblem|AuthProblem $problem) {
             $result = $problem->problem;
         } catch (NotFoundHttpException) {
             $result = 'not_found';
@@ -217,6 +227,67 @@ function consentRacePatient(): array
     });
 }
 
+/** A committed dependant of $holder with the required consent given by the holder a minute ago. */
+function consentRaceChildOf(User $holder, Person $own): Person
+{
+    return consentRaceCommitted(function () use ($holder, $own): Person {
+        $group = FamilyGroup::factory()->create();
+        FamilyMember::factory()->holder()->create(['family_group_id' => $group->id, 'person_id' => $own->id]);
+        $child = Person::factory()->dependant()->create(['created_by' => $holder->id]);
+        FamilyMember::factory()->dependant()->create(['family_group_id' => $group->id, 'person_id' => $child->id]);
+        consentRaceRow($child->id, $holder->id, 'given', 60);
+
+        return $child;
+    });
+}
+
+/** A row on the published Bangla text of `signup_required`, $secondsAgo old. */
+function consentRaceRow(string $person, string $giver, string $action, int $secondsAgo, ?string $purpose = null): void
+{
+    DB::table('consent_records')->insert([
+        'id' => (string) Str::uuid7(), 'person_id' => $person, 'given_by_user_id' => $giver, 'method' => 'in_app_tick', 'purpose' => $purpose,
+        'consent_document_id' => ConsentDocument::query()->where(['key' => 'signup_required', 'locale' => 'bn', 'status' => 'published'])->value('id'),
+        'action' => $action, 'context' => 'signup', 'recorded_at' => CarbonImmutable::now()->subSeconds($secondsAgo)->format('Y-m-d H:i:s.uP'),
+    ]);
+}
+
+/** The work as the manager's own request: what the manager may do has its own tests, no role is seeded here. */
+function consentRaceMayAct(Closure $work): Closure
+{
+    return function () use ($work): void {
+        app()->instance(PermissionLookup::class, new class implements PermissionLookup
+        {
+            public function permissionsFor(User $user): array
+            {
+                return [AccountPermissions::ACTING_FOR];
+            }
+        });
+        $work();
+    };
+}
+
+/** One request of this account through the gate; 'ok' when it was let in, else the problem `gate_closed`. */
+function consentRaceGate(User $user): Closure
+{
+    return function () use ($user): void {
+        $request = Request::create('/app/account');
+        $request->setUserResolver(fn (): User => User::query()->findOrFail($user->id));
+        $answer = app(EnsureConsentCurrent::class)->handle($request, fn (): Response => new Response('in'));
+        if ($answer->getStatusCode() !== 200) {
+            throw new AccountsProblem('gate_closed', 403);
+        }
+    };
+}
+
+/** $work a second later than the other side: the newest consent row is the answer that holds. */
+function consentRaceLater(Closure $work): Closure
+{
+    return function () use ($work): void {
+        TestClock::install(CarbonImmutable::now('UTC')->addSecond()->format('Y-m-d H:i:s'));
+        $work();
+    };
+}
+
 /** A committed admin, and version 2 of `signup_required` as a pair of drafts when $drafts. */
 function consentRaceAdmin(bool $drafts): User
 {
@@ -296,3 +367,73 @@ it('two admins starting a new version at once: one pair of drafts', function (st
     expect($results)->toBe(['ok', 'consent_draft_open'])
         ->and(consentRaceTexts($this->a))->toBe(['1 bn published', '1 en published', '2 bn draft', '2 en draft']);
 })->with(CONSENT_RACE_LEVELS);
+
+/*
+ * Review of the consent group, M3 (plan-WP-08 decisions 24 and 25): a publish, a withdrawal and an answer at one moment
+ * never leave a person past the gate whose consent is not current. The published texts are read inside the transaction
+ * under a shared lock, after the person lock; the publisher locks the same rows and waits for nobody else.
+ */
+
+it('a new text published while the person answers the old one: the person is asked again, in both orders', function (string $goesFirst, string $isolation): void {
+    $admin = consentRaceAdmin(drafts: true);
+    [$user, $person] = consentRacePatient();
+    $moves = [
+        'publish' => fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, 'Signed off'),
+        'answer' => fn () => app(RecordConsentTicks::class)->handle($user, $person->id, ['signup_required' => true], ['signup_required' => 1], 'bn', 'reconsent', null),
+    ];
+    $before = (int) consentRaceValue($this->a, 'SELECT count(*) FROM consent_records WHERE person_id = ?', [$person->id]);
+
+    $results = consentRaceInTurn($isolation, $moves[$goesFirst], consentRaceLater($moves[$goesFirst === 'publish' ? 'answer' : 'publish']));
+
+    $rows = (int) consentRaceValue($this->a, 'SELECT count(*) FROM consent_records WHERE person_id = ?', [$person->id]);
+    // The answer that comes after the publish names a text that is not published any more: refused, and no row.
+    expect([$results, $rows - $before])->toBe($goesFirst === 'publish' ? [['ok', 'consent_required'], 0] : [['ok', 'ok'], 1])
+        ->and((int) consentRaceValue($this->a, "SELECT version FROM consent_current WHERE person_id = ? AND key = 'signup_required' AND purpose IS NULL", [$person->id]))->toBe(1)
+        ->and(consentRaceValue($this->a, 'SELECT consent_check_due FROM users WHERE id = ?', [$user->id]))->toBeTrue();
+})->with(['publish', 'answer'])->with(CONSENT_RACE_LEVELS);
+
+it('a new text published while a manager answers the old one for a dependant: refused after it, written before it', function (string $goesFirst, string $isolation): void {
+    $admin = consentRaceAdmin(drafts: true);
+    [$holder, $own] = consentRacePatient();
+    $child = consentRaceChildOf($holder, $own);
+    $moves = [
+        'publish' => fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, 'Signed off'),
+        'answer' => consentRaceMayAct(fn () => app(RenewConsent::class)->handle($holder, $child->id, ['signup_required' => true], ['signup_required' => 1], 'bn')),
+    ];
+
+    $results = consentRaceInTurn($isolation, $moves[$goesFirst], consentRaceLater($moves[$goesFirst === 'publish' ? 'answer' : 'publish']));
+
+    expect($results)->toBe($goesFirst === 'publish' ? ['ok', 'consent_text_changed'] : ['ok', 'ok'])
+        ->and((int) consentRaceValue($this->a, 'SELECT count(*) FROM consent_records WHERE person_id = ?', [$child->id]))->toBe($goesFirst === 'publish' ? 1 : 2);
+})->with(['publish', 'answer'])->with(CONSENT_RACE_LEVELS);
+
+it('a withdrawal of the required tick while another request of the person clears the flag: the gate stands', function (string $goesFirst, string $isolation): void {
+    [$user, $person] = consentRacePatient();
+    // Flagged although current: the next request clears it (decision 25).
+    consentRaceCommitted(fn () => DB::table('users')->where('id', $user->id)->update(['consent_check_due' => true]));
+    $moves = [
+        'withdraw' => fn () => app(WithdrawConsent::class)->handle($user, $person->id, 'signup_required'),
+        'request' => consentRaceGate($user),
+    ];
+
+    $results = consentRaceInTurn($isolation, $moves[$goesFirst], $moves[$goesFirst === 'withdraw' ? 'request' : 'withdraw']);
+
+    expect($results)->toBe($goesFirst === 'withdraw' ? ['ok', 'gate_closed'] : ['ok', 'ok'])
+        ->and(consentRaceValue($this->a, "SELECT action FROM consent_current WHERE person_id = ? AND key = 'signup_required' AND purpose IS NULL", [$person->id]))->toBe('withdrawn')
+        ->and(consentRaceValue($this->a, 'SELECT consent_check_due FROM users WHERE id = ?', [$user->id]))->toBeTrue();
+})->with(['withdraw', 'request'])->with(CONSENT_RACE_LEVELS);
+
+it('a new text published while a request of the person clears the flag: the gate stands', function (string $goesFirst, string $isolation): void {
+    $admin = consentRaceAdmin(drafts: true);
+    [$user] = consentRacePatient();
+    consentRaceCommitted(fn () => DB::table('users')->where('id', $user->id)->update(['consent_check_due' => true]));
+    $moves = [
+        'publish' => fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, 'Signed off'),
+        'request' => consentRaceGate($user),
+    ];
+
+    $results = consentRaceInTurn($isolation, $moves[$goesFirst], $moves[$goesFirst === 'publish' ? 'request' : 'publish']);
+
+    expect($results)->toBe($goesFirst === 'publish' ? ['ok', 'gate_closed'] : ['ok', 'ok'])
+        ->and(consentRaceValue($this->a, 'SELECT consent_check_due FROM users WHERE id = ?', [$user->id]))->toBeTrue();
+})->with(['publish', 'request'])->with(CONSENT_RACE_LEVELS);
