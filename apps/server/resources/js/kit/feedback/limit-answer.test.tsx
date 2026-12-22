@@ -63,12 +63,14 @@ const toastOf = async (words: string) =>
 
 beforeAll(() => {
     // jsdom has no <dialog> methods; Inertia's own dialog opens with them.
-    HTMLDialogElement.prototype.showModal ??= function showModal() {
-        this.setAttribute('open', '');
-    };
-    HTMLDialogElement.prototype.close ??= function close() {
-        this.removeAttribute('open');
-    };
+    Object.assign(HTMLDialogElement.prototype, {
+        showModal(this: HTMLDialogElement) {
+            this.setAttribute('open', '');
+        },
+        close(this: HTMLDialogElement) {
+            this.removeAttribute('open');
+        },
+    });
     http.setClient({
         request: (config) => {
             sent.push({

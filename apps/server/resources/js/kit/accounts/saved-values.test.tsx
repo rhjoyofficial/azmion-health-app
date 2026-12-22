@@ -97,7 +97,7 @@ describe('IdentityCard, fresh props', () => {
         await user.click(screen.getByRole('button', { name: 'Save' }));
 
         // Not even the newer one: the server leaves alone what is not sent.
-        expect((visit.mock.calls[0]?.[1] as { data: object }).data).toEqual({
+        expect(visit.mock.calls[0]?.[1]?.data).toEqual({
             nid: '1234567890',
         });
     });

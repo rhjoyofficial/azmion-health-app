@@ -177,7 +177,7 @@ describe('IdentityCard', () => {
         expect(visit).toHaveBeenCalledTimes(1);
         expect(visit.mock.calls[0]?.[0]).toBe('/app/people/p1/identity');
         expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: 'put' });
-        expect((visit.mock.calls[0]?.[1] as { data: object }).data).toEqual({
+        expect(visit.mock.calls[0]?.[1]?.data).toEqual({
             nid: '1234567890',
         });
     });
@@ -193,7 +193,7 @@ describe('IdentityCard', () => {
         await user.clear(screen.getByLabelText(/Address/));
         await user.click(screen.getByRole('button', { name: 'Save' }));
 
-        expect((visit.mock.calls[0]?.[1] as { data: object }).data).toEqual({
+        expect(visit.mock.calls[0]?.[1]?.data).toEqual({
             nid: '1234567890',
             address: null,
         });
