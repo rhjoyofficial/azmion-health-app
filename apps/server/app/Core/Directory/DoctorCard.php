@@ -10,7 +10,7 @@ use InvalidArgumentException;
 
 /**
  * One public doctor as a list shows it (PublicDoctorDirectory). The kit card `kit/display/doctor-card.tsx` takes
- * exactly these fields (its type DoctorCardData; toArray() gives that shape). Texts are in the language asked.
+ * exactly what toArray() gives (its type DoctorCardData): every field but `sex`. Texts are in the language asked.
  */
 final readonly class DoctorCard
 {
@@ -27,7 +27,7 @@ final readonly class DoctorCard
      * @param  string|null  $qualificationLine  the degrees on one line ("MBBS, FCPS (Medicine)")
      * @param  string  $bmdcNumber  as registered; a sample doctor's reads `SAMPLE-...`
      * @param  list<string>  $languages  language codes (`bn`, `en`, ...)
-     * @param  string  $sex  `female`, `male` or `other`
+     * @param  string  $sex  `female`, `male` or `other`; for the filter only, never sent to a page
      * @param  int|null  $feeFromTaka  the lowest scheduled fee in whole taka, or null
      * @param  bool  $isSample  true for a sample doctor: every screen shows the "Sample" tag
      */
@@ -60,11 +60,11 @@ final readonly class DoctorCard
 
     /**
      * The card as page props, with the field names of this class (the kit's DoctorCardData). The time is an
-     * ISO 8601 UTC string; the kit shows it in Dhaka time.
+     * ISO 8601 UTC string; the kit shows it in Dhaka time. The sex stays behind: no page shows it.
      *
      * @return array{id: string, name: string, title: string|null, photoUrl: string|null, photoSmallUrl: string|null,
      *     specialities: list<string>, qualificationLine: string|null, bmdcNumber: string, languages: list<string>,
-     *     sex: string, feeFromTaka: int|null, nextFreeAt: string|null, isSample: bool}
+     *     feeFromTaka: int|null, nextFreeAt: string|null, isSample: bool}
      */
     public function toArray(): array
     {
@@ -78,7 +78,6 @@ final readonly class DoctorCard
             'qualificationLine' => $this->qualificationLine,
             'bmdcNumber' => $this->bmdcNumber,
             'languages' => $this->languages,
-            'sex' => $this->sex,
             'feeFromTaka' => $this->feeFromTaka,
             'nextFreeAt' => $this->nextFreeAt?->format('Y-m-d\TH:i:s\Z'),
             'isSample' => $this->isSample,

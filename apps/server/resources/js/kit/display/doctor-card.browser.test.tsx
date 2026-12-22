@@ -18,7 +18,6 @@ const doctor: DoctorCardData = {
     qualificationLine: 'MBBS, FCPS (Medicine)',
     bmdcNumber: `SAMPLE-${'A'.repeat(50)}`,
     languages: ['bn', 'en'],
-    sex: 'female',
     feeFromTaka: 1200,
     nextFreeAt: '2027-01-15T09:30:00Z',
     isSample: true,
