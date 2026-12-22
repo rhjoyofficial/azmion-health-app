@@ -12,7 +12,8 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * Sign-up details (decision 36): name 1 to 100, birth date (web: DD/MM/YYYY as typed; API: YYYY-MM-DD), sex, an
  * upazila that exists (level upazila; outside coverage is allowed, RL-15), language, the PIN twice (its rules are
- * PinPolicy's, in SetPin). The API also carries the ticks and versions.
+ * PinPolicy's, in SetPin). The API also carries the ticks, the versions and the language of the texts shown;
+ * the website keeps them from the tick page.
  */
 final class SignUpDetailsRequest extends FormRequest
 {
@@ -42,6 +43,7 @@ final class SignUpDetailsRequest extends FormRequest
             'ticks.*' => ['boolean'],
             'versions' => [$api ? 'required' : 'prohibited', 'array:signup_required,signup_optional'],
             'versions.*' => ['integer', 'min:1'],
+            ShownLocale::FIELD => $api ? ShownLocale::rules() : ['prohibited'],
         ];
     }
 

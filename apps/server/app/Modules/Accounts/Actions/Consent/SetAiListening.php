@@ -46,7 +46,7 @@ final class SetAiListening
         return DB::transaction(function () use ($actor, $personId, $enabled): bool {
             $this->guard->lock($personId);
             $this->guard->authorize($actor, $personId, Scope::Manage);
-            $document = $this->status->current($actor->locale)->get(AiListeningStatus::KEY);
+            $document = $this->status->current(app()->getLocale())->get(AiListeningStatus::KEY);
             // Asked first: also a person who never turned it off alone is not "on" while the whole text is not given.
             if ($enabled && $this->status->stateOf($personId, AiListeningStatus::KEY) !== 'given') {
                 throw new AccountsProblem('consent_required_for_person', 409, 'enabled');

@@ -17,8 +17,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * Writes the sign-up and re-consent ticks (FR-ACC-06, 08, plan-WP-07 decisions 33, 36): one append-only
  * `consent_records` row per sign-up document, `given` or `withdrawn`, method `in_app_tick`, pinned to the exact
- * document the page showed (the version the browser sends must be the current one, so a person never agrees to a
- * text they did not see). The required tick refused = 422 `consent_required`. Clears `users.consent_check_due`.
+ * document the page showed (key, version and language: the version the browser sends must be the current one, and the
+ * language is the one it showed, so a person never agrees to a text they did not see). The required tick refused = 422 `consent_required`. Clears `users.consent_check_due`.
  * Every row goes through the one writer, `Consent\RecordConsent` (plan-WP-08 decision 23).
  */
 final class RecordConsentTicks
@@ -34,14 +34,15 @@ final class RecordConsentTicks
     /**
      * @param  array<string, mixed>  $ticks  document key => bool
      * @param  array<string, mixed>  $versions  document key => the version the page showed
+     * @param  string  $shownLocale  the language of the texts the page showed
      * @param  'signup'|'reconsent'  $context
      * @return list<ConsentRecord> the rows written
      *
      * @throws AuthProblem consent_required
      */
-    public function handle(User $user, string $personId, array $ticks, array $versions, string $context, ?string $deviceSessionId): array
+    public function handle(User $user, string $personId, array $ticks, array $versions, string $shownLocale, string $context, ?string $deviceSessionId): array
     {
-        $current = $this->status->current($user->locale);
+        $current = $this->status->shown($shownLocale);
         if ($current->isEmpty()) {
             throw new AuthProblem('consent_required', 422);
         }

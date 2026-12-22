@@ -225,6 +225,8 @@ export type AccountConsentText = {
         | 'caregiver_link'
         | 'dependant_permission';
     version: number;
+    /** The language of this text (as ConsentDocument). */
+    locale: 'bn' | 'en';
     required: boolean;
     title: string;
     /** Plain text paragraphs in the page language; carries the legal draft mark until AD-36 replaces it. */
@@ -813,7 +815,7 @@ export type ConsentRenewPersonPageProps = {
     aiListeningOff: boolean;
     problem: AuthProblem | null;
     actions: {
-        /** POST { ticks, versions }: rows with context `reconsent`, the manager as giver. */
+        /** POST { ticks, versions, shownLocale: documents[0].locale }: rows with context `reconsent`, the manager as giver. */
         submit: string;
         back: string;
     };

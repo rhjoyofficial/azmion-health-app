@@ -42,6 +42,25 @@ final class ConsentStatus
         return $current;
     }
 
+    /**
+     * The published sign-up texts in exactly this language, keyed by document key, the required one first: what a page
+     * showed when it sends this language back (`shownLocale`). A language without a published text gives nothing; it
+     * never falls back to the other one, whose words the person did not read.
+     *
+     * @return Collection<string, ConsentDocument>
+     */
+    public function shown(string $locale): Collection
+    {
+        /** @var Collection<int, ConsentDocument> $rows */
+        $rows = ConsentDocument::query()->whereIn('key', self::SIGN_UP_KEYS)->where('audience', 'patient')
+            ->where('status', 'published')->where('locale', $locale)->orderBy('id')->get();
+
+        /** @var Collection<string, ConsentDocument> $shown */
+        $shown = $rows->sortByDesc(fn (ConsentDocument $doc): bool => $doc->is_required)->keyBy('key');
+
+        return $shown;
+    }
+
     /** The account's own person row (sign-up made it); null for an account without one (staff). */
     public function personId(User $user): ?string
     {

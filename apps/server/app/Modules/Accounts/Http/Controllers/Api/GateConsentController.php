@@ -25,7 +25,7 @@ final class GateConsentController
         $ticket = RateLimits::currentTicket($request) ?? throw CodeProblem::ticketInvalid();
         $user = $flow->atGate(Surface::PatientApp, $ticket, SignInStep::GateConsent);
         $personId = $consent->personId($user) ?? throw new AuthProblem('consent_required', 422);
-        $record->handle($user, $personId, $request->ticks(), $request->versions(), 'reconsent', null);
+        $record->handle($user, $personId, $request->ticks(), $request->versions(), $request->shownLocale(), 'reconsent', null);
 
         return SignInController::answer($flow->continueAfterGate(Surface::PatientApp, $ticket, DeviceInfo::fromRequest($request, Surface::PatientApp), SignInStep::GateConsent));
     }

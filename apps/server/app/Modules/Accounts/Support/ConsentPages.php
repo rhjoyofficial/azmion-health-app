@@ -16,7 +16,7 @@ final class ConsentPages
 
     /**
      * @param  Collection<string, ConsentDocument>  $documents
-     * @return list<array{key: string, version: int, required: bool, title: string, body: list<string>, isDraft: bool}>
+     * @return list<array{key: string, version: int, locale: string, required: bool, title: string, body: list<string>, isDraft: bool}>
      */
     public static function documents(Collection $documents, bool $withChanges = false): array
     {
@@ -25,6 +25,8 @@ final class ConsentPages
             $row = [
                 'key' => (string) $doc->key,
                 'version' => $doc->version,
+                // Sent back as `shownLocale` with the ticks: the consent names the words in this language.
+                'locale' => (string) $doc->locale,
                 'required' => $doc->is_required,
                 'title' => (string) $doc->title,
                 'body' => self::paragraphs($body),

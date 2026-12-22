@@ -60,7 +60,7 @@ final class ConsentController
             return AuthPages::restart($request, Surface::PatientWeb, 'consent_required');
         }
         $personId = $this->consent->personId($user) ?? throw new AuthProblem('consent_required', 422);
-        $this->record->handle($user, $personId, $request->ticks(), $request->versions(), 'reconsent', null);
+        $this->record->handle($user, $personId, $request->ticks(), $request->versions(), $request->shownLocale(), 'reconsent', null);
 
         return AuthPages::follow($request, Surface::PatientWeb,
             $this->flow->continueAfterGate(Surface::PatientWeb, $ticket, DeviceInfo::fromRequest($request, Surface::PatientWeb), SignInStep::GateConsent));
@@ -95,7 +95,7 @@ final class ConsentController
         }
         $personId = $this->consent->personId($user) ?? throw new AuthProblem('consent_required', 422);
         $deviceSessionId = $request->session()->get(SignInFlow::SESSION_DEVICE);
-        $this->record->handle($user, $personId, $request->ticks(), $request->versions(), 'reconsent', is_string($deviceSessionId) ? $deviceSessionId : null);
+        $this->record->handle($user, $personId, $request->ticks(), $request->versions(), $request->shownLocale(), 'reconsent', is_string($deviceSessionId) ? $deviceSessionId : null);
 
         // plan-WP-08 decision 50: a dependant whose consent is due is offered next; it may be left for later.
         return redirect($dependants->nextUrl($user) ?? '/app', 303);

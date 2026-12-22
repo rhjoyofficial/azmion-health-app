@@ -43,7 +43,7 @@ final class ConsentsController
      */
     public function store(ConsentTicksRequest $request, RenewConsent $renew, ConsentResource $resource): JsonResponse
     {
-        $written = $renew->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->ticks(), $request->versions());
+        $written = $renew->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->ticks(), $request->versions(), $request->shownLocale());
 
         return response()->json(['data' => $resource->rows(new Collection($written))], 201)->header('Cache-Control', 'no-store');
     }

@@ -23,7 +23,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * consents"): by the person for themself, or by a family manager for a dependant; a caregiver never.
  * - The own person goes through WP-07's RecordConsentTicks (it clears the re-consent flag of the login).
  * - A dependant: the rows are written by RecordConsent with the manager as giver and the context `reconsent`. The
- *   required tick is needed; the versions must be the ones the page showed. No login is flagged or cleared: the gate
+ *   required tick is needed; the versions and the language must be the ones the page showed. No login is flagged or cleared: the gate
  *   follows the manager's own consent only.
  * Giving the required tick back after it was withdrawn takes the deletion request of that withdrawal back, in the same
  * transaction (decision 24).
@@ -42,24 +42,25 @@ final class RenewConsent
     /**
      * @param  array<string, bool>  $ticks  key => ticked
      * @param  array<string, int>  $versions  key => the version the page showed
+     * @param  string  $shownLocale  the language of the texts the page showed
      * @return list<ConsentRecord> the rows written
      *
      * @throws NotFoundHttpException the actor does not manage this person
      * @throws AccountsProblem consent_tick_required (422), consent_text_changed (409): a dependant
      * @throws AuthProblem consent_required (422): the own person
      */
-    public function handle(User $actor, string $personId, array $ticks, array $versions): array
+    public function handle(User $actor, string $personId, array $ticks, array $versions, string $shownLocale): array
     {
         if ($this->guard->authorize($actor, $personId, Scope::Manage) === PersonBasis::Own) {
-            return $this->ownTicks->handle($actor, $personId, $ticks, $versions, 'reconsent', $this->context->deviceSessionId());
+            return $this->ownTicks->handle($actor, $personId, $ticks, $versions, $shownLocale, 'reconsent', $this->context->deviceSessionId());
         }
 
-        return DB::transaction(function () use ($actor, $personId, $ticks, $versions): array {
+        return DB::transaction(function () use ($actor, $personId, $ticks, $versions, $shownLocale): array {
             // The person row lock: a renewal and a withdrawal of the same person never both read the old state.
             $this->guard->lock($personId);
             $this->guard->authorize($actor, $personId, Scope::Manage);
 
-            $current = $this->status->current($actor->locale);
+            $current = $this->status->shown($shownLocale);
             if ($current->isEmpty()) {
                 throw new AccountsProblem('consent_text_changed', 409, 'versions');
             }

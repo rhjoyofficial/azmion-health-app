@@ -57,7 +57,7 @@ final class WithdrawConsent
             // The person row lock: two taps, or a tap and a renewal, never both read "given".
             $person = $this->guard->lock($personId);
             $this->guard->authorize($actor, $personId, Scope::Manage);
-            $document = $this->status->current($actor->locale)->get($key);
+            $document = $this->status->current(app()->getLocale())->get($key);
             if ($document === null || $this->status->stateOf($personId, $key) !== 'given') {
                 return null;
             }

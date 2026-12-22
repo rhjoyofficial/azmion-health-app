@@ -111,7 +111,7 @@ final class ConsentsController
         if (BindPerson::basis($request) === PersonBasis::Own) {
             return redirect('/app/consent/renew', 303);
         }
-        $renew->handle($viewer, BindPerson::person($request)->id, $request->ticks(), $request->versions());
+        $renew->handle($viewer, BindPerson::person($request)->id, $request->ticks(), $request->versions(), $request->shownLocale());
 
         return redirect($dependants->nextUrl($viewer) ?? '/app/family', 303);
     }

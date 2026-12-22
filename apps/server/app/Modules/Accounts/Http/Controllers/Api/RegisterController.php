@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Http\Controllers\Api;
 
 use App\Core\Http\RateLimits;
 use App\Modules\Accounts\Actions\RegisterPatient;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Http\Requests\SignUpDetailsRequest;
 use App\Modules\Foundation\Http\Controllers\Api\SignInController;
 use App\Modules\Foundation\SignIn\DeviceInfo;
@@ -20,7 +21,7 @@ final class RegisterController
     {
         $ticket = RateLimits::currentTicket($request) ?? throw CodeProblem::ticketInvalid();
         $result = $register->handle(Surface::PatientApp, $ticket, $request->details(), (array) $request->input('ticks'),
-            (array) $request->input('versions'), DeviceInfo::fromRequest($request, Surface::PatientApp));
+            (array) $request->input('versions'), (string) $request->input(ShownLocale::FIELD), DeviceInfo::fromRequest($request, Surface::PatientApp));
 
         return SignInController::answer($result, 201);
     }
