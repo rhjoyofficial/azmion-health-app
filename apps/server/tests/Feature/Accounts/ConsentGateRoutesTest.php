@@ -34,6 +34,9 @@ const CONSENT_GATE_OPEN = [
     'POST api/v1/me/step-up' => 'the PIN check itself (as on the web)',
     'GET api/v1/me/devices' => 'see where the account is signed in',
     'DELETE api/v1/me/devices/{device}' => 'sign one device out',
+    // WP-08 group D2 (decision 37): the owner stops a take-over of the account; it changes nothing else.
+    'POST app/phone-moves/{move}/object' => 'stop a move of the account to another number (plan-WP-08 decision 24)',
+    'POST api/v1/me/phone-change-requests/{move}/object' => 'stop a move of the account to another number (as on the web)',
 ];
 
 /** Signed-in routes no patient account can pass, so the patient gate has nothing to hold there. */
