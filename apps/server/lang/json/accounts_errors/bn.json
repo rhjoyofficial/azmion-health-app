@@ -4,7 +4,7 @@
     "accounts_errors.already_manages": "এই নম্বরটি আগে থেকেই পরিবারে এই মানুষটির দেখাশোনা করে।",
     "accounts_errors.already_member": "এই নম্বরটি আগে থেকেই এই পরিবারের একজন প্রাপ্তবয়স্ক সদস্যের।",
     "accounts_errors.consent_required_for_person": "এই মানুষটির জন্য আগে নতুন শর্তে সম্মতি দিতে হবে। তাঁর সম্মতির পাতা খুলুন।",
-    "accounts_errors.cooloff_active": "আপনার পিন কিছুক্ষণ আগে বদলানো হয়েছে। {m} মিনিট পরে এটি করতে পারবেন।",
+    "accounts_errors.cooloff_active": "আপনার পিন কিছুক্ষণ আগে রিসেট করা হয়েছে। {m} মিনিট পরে এটি করতে পারবেন।",
     "accounts_errors.erasure_blocked": "এই অ্যাকাউন্ট এখনই মুছে ফেলা যাবে না। এর কিছু তথ্য এখনও রাখতে হবে।",
     "accounts_errors.evidence_refused": "এই ছবিটি ব্যবহার করা যাচ্ছে না। আবার ছবি হিসেবে সংরক্ষণ করে আবার পাঠান।",
     "accounts_errors.evidence_refused_reason.image_too_large": "ছবিটি অনেক বড়। ছোট আকারে আবার তুলে আবার পাঠান।",
