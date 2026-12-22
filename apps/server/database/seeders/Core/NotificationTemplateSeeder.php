@@ -101,8 +101,8 @@ final class NotificationTemplateSeeder extends Seeder
         // After the decision: the new number hears yes or no (never which detail did not match), the old one that it is
         // replaced, with the freeze link of WP-07 (72 hours, once).
         'accounts.phone_move_decided' => [
-            '{{brand}}: আপনার অ্যাকাউন্ট এখন এই নম্বরে। এই নম্বর ও আপনার পিন দিয়ে সাইন ইন করুন।',
-            '{{brand}}: your account now uses this number. Sign in with this number and your PIN.',
+            '{{brand}}: আপনার অ্যাকাউন্ট এখন এই নম্বরে। এই নম্বর দিয়ে সাইন ইন করে নতুন পিন দিন।',
+            '{{brand}}: your account now uses this number. Sign in with this number and choose a new PIN.',
         ],
         'accounts.phone_move_refused' => [
             '{{brand}}: অ্যাকাউন্টটি আপনার কি না আমরা নিশ্চিত হতে পারিনি, তাই এই নম্বরে আনা হয়নি। সাহায্য লাগলে সাপোর্টে যোগাযোগ করুন।',

@@ -50,7 +50,8 @@ use Illuminate\Support\Facades\DB;
  *
  * Then, in the same transaction: the number is switched (PhoneSwitch, as in the move with both codes), every device session
  * ends with its app tokens, every open ticket of the account is spent, `phone_changed` is recorded. The old number is held
- * back from new sign-ups by WP-07's reuse block, which reads the completed request. A lock on the account stays.
+ * back from new sign-ups by WP-07's reuse block, which reads the completed request. A lock on the account stays. The person
+ * must choose a new PIN, so the cool-off after a PIN reset starts for every move (review RW8D2, M-5).
  *
  * The owner's way back: the old number gets WP-07's freeze link (R12: 72 hours, once; FreezeFromLink), because two staff may
  * approve before the owner reads the first warning. If no such link can be made (PublicUrl) or no text sent, nothing moves.
@@ -138,6 +139,9 @@ final class ApproveSupportNumberMove
 
         $old = (string) $user->phone_enc;
         $this->complete($request, $approver);
+        // A new PIN before anything else (review RW8D2, M-5): somebody who has seen the old one could go straight in, and the
+        // cool-off of decision 46 runs only after a reset.
+        $user->forceFill(['pin_reset_required' => true]);
         $this->phones->to($user, $new);
         // Nothing won before the move acts after it: the tickets first, then the devices, as a staff lock does it.
         $this->tickets->voidAll($user->id);
