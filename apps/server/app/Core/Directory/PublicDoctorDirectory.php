@@ -45,6 +45,8 @@ use InvalidArgumentException;
  *   read as wildcards.
  * - `speciality` (a slug) matches ANY speciality of the doctor, not only the primary one.
  * - `feeMinTaka` and `feeMaxTaka` are held against `feeFromTaka`.
+ * - `sex` is a value from options(): `female` and `male` only. `other` is never offered; a doctor with `other`
+ *   stands in the plain list and in every other filter.
  * - `availableFrom` (the start of a Dhaka day, as a UTC moment) means: has a free time on or after that day.
  *
  * COST
@@ -56,6 +58,7 @@ use InvalidArgumentException;
  * - Times are UTC. `nextFreeAt` is null when the doctor has no free time listed: never an invented time (FR-BKG-04).
  * - `isSample` is true for sample doctors (their BMDC numbers read `SAMPLE-...`).
  * - Photo addresses are same-origin paths or null.
+ * - `sex` is in the card for the filter only: DoctorCard::toArray() never sends it.
  * - NEVER in the contract: the contact phone, a credential fact beyond the BMDC number, the status history,
  *   anything about a document.
  */
@@ -83,8 +86,8 @@ interface PublicDoctorDirectory
     public function find(string $idOrSlug, string $locale): ?DoctorProfile;
 
     /**
-     * What the filters of the list offer: only specialities that have at least one public doctor, and the languages
-     * and sexes in use among public doctors.
+     * What the filters of the list offer: only specialities that have at least one public doctor, the languages
+     * in use among public doctors, and the sexes in use among `female` and `male`.
      */
     public function options(string $locale): DirectoryOptions;
 
