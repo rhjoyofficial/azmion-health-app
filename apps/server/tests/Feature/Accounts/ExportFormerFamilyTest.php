@@ -137,7 +137,7 @@ it('asks the former managers for the same step-up, cool-off, count and hours', f
     PeopleFixtures::api('get', "/api/v1/me/data-requests/{$request->id}/download", [], PeopleFixtures::app($father, stepUp: $case !== 'no step-up'))
         ->assertStatus($status)->assertJsonPath('code', $code);
 })->with([
-    ['no step-up', 403, 'step_up_required'], ['cool-off', 403, 'cooloff_active'], ['used up', 410, 'export_gone'], ['past its hour', 410, 'export_gone'],
+    ['no step-up', 403, 'step_up_required'], ['cool-off', 409, 'cooloff_active'], ['used up', 410, 'export_gone'], ['past its hour', 410, 'export_gone'],
 ]);
 
 it('shows, tells and gives nothing to anybody else', function (string $who): void {

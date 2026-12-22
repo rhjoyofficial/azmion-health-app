@@ -417,18 +417,18 @@ it('answers 404 to a cancel by a caregiver, a stranger and for an unknown reques
     expect($request->refresh()->status)->toBe('received');
 });
 
-it('does not let a removed dependant\'s old deletion request be cancelled or seen under removed_record, only its export', function (): void {
+it('closes the correction of a removed dependant with the removal; under removed_record only the export can be cancelled', function (): void {
     [$user, , $group, $child] = drqFamily();
     $export = DataRightsRequest::factory()->create(['person_id' => $child->id, 'requested_by' => $user->id, 'type' => 'export']);
     $correction = DataRightsRequest::factory()->create(['person_id' => $child->id, 'requested_by' => $user->id, 'type' => 'correction', 'details_enc' => 'x']);
     drqRemove($user, $group, $child);
+    expect($correction->refresh()->status)->toBe('cancelled');
 
     PeopleFixtures::web($user);
     PeopleFixtures::form('post', "/app/data-requests/{$correction->id}/cancel", [], '/app/account/data-rights')->assertNotFound();
     PeopleFixtures::form('post', "/app/data-requests/{$export->id}/cancel", [], '/app/account/data-rights')->assertStatus(303)->assertSessionHasNoErrors();
 
-    expect($correction->refresh()->status)->toBe('received')
-        ->and($export->refresh()->status)->toBe('cancelled');
+    expect($export->refresh()->status)->toBe('cancelled');
 });
 
 it('serves the app: the own request, a dependant\'s request, the lists and the cancel', function (): void {
