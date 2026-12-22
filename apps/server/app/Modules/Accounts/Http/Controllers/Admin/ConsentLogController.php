@@ -109,7 +109,9 @@ final class ConsentLogController
         $profiles = Person::query()->whereIn('user_id', $givers->keys()->all())->pluck('display_name', 'user_id');
         $names = app(AccountDisplayName::class);
 
-        return new Paginated(array_map(function (ConsentRecord $row) use ($givers, $profiles, $names): array {
+        // A template type is not widened on return: state the element type.
+        /** @var Paginated<array<string, mixed>> $rows */
+        $rows = new Paginated(array_map(function (ConsentRecord $row) use ($givers, $profiles, $names): array {
             $giver = $givers->get($row->given_by_user_id);
             $name = trim((string) $profiles->get($row->given_by_user_id));
 
@@ -126,6 +128,8 @@ final class ConsentLogController
                 'recordedAt' => DhakaTime::toDhaka($row->recorded_at)->toIso8601String(),
             ];
         }, $page->data), $page->meta, $page->links);
+
+        return $rows;
     }
 
     /** @param  callable(string): CarbonImmutable  $edge */

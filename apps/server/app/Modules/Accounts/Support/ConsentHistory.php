@@ -31,7 +31,9 @@ final class ConsentHistory
         $page = $list->defaultSort('-recorded_at')->pages($this->query($person));
         $this->logRead($person, $basis, $page->data);
 
-        return new Paginated(array_map(fn (array $row): array => [
+        // A template type is not widened on return: state the element type.
+        /** @var Paginated<array<string, mixed>> $rows */
+        $rows = new Paginated(array_map(fn (array $row): array => [
             'id' => $row['id'],
             'documentKey' => $row['document_key'],
             'version' => $row['version'],
@@ -45,6 +47,8 @@ final class ConsentHistory
             'recordedAt' => $row['recorded_at'],
             'textUrl' => "/app/consent-texts/{$row['document_id']}",
         ], $this->resource->rows(new Collection($page->data))), $page->meta, $page->links);
+
+        return $rows;
     }
 
     /** @return Paginated<array<string, mixed>> rows of the app (spec/05 M02 `/me/consents`) */
