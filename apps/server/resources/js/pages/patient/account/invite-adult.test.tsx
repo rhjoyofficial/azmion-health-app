@@ -422,3 +422,39 @@ describe('invite a family adult', () => {
         );
     });
 });
+
+// The correct form of two cases above (they stay as they were committed): both looked for the code
+// box as THE status region of the page, but the patient frame always has an empty live region of
+// its own (kit/feedback/banner). The box is the status region around the words "Invitation sent".
+describe('invite a family adult: corrected cases', () => {
+    it('shows the code once, read out, and keeps it out of title, URL and stores', () => {
+        const before = document.title;
+        renderKit(<InviteAdult {...props} issuedCode="481205" />);
+
+        const box = screen
+            .getByText('Invitation sent')
+            .closest('[role="status"]');
+
+        expect(box).not.toBeNull();
+        expect(within(box as HTMLElement).getByText('481205')).toBeVisible();
+        expect(
+            within(box as HTMLElement).getByText(
+                'Tell this code to the person you invited. They type it to accept.',
+            ),
+        ).toBeVisible();
+        expect(document.title).toBe(before);
+        expect(window.location.href).not.toContain('481205');
+        expect(stored(window.localStorage)).not.toContain('481205');
+        expect(stored(window.sessionStorage)).not.toContain('481205');
+        expect(document.cookie).not.toContain('481205');
+        expect(post).not.toHaveBeenCalled();
+        expect(visit).not.toHaveBeenCalled();
+    });
+
+    it('shows no code box without a code', () => {
+        renderKit(<InviteAdult {...props} />);
+
+        expect(screen.queryByText('Invitation sent')).toBeNull();
+        expect(screen.queryByText('Invitation code')).toBeNull();
+    });
+});

@@ -570,3 +570,31 @@ describe('sharing page', () => {
         expect(screen.getByRole('region', { name: 'লুকানো' })).toBeVisible();
     });
 });
+
+// The correct form of the case above named 'is the "Privacy and sharing" tab and names the person':
+// there the words of the tab link are asked to be the page title, but the tab words are the shared
+// `accounts.tabs.sharing` of the account pages, not a word of this page. Same checks, the tab asked
+// by its own word.
+describe('sharing page, its tab', () => {
+    it('has the page title, marks the sharing tab as the current page and names the person', () => {
+        renderKit(<Sharing {...props} />);
+
+        expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+            'Privacy and sharing',
+        );
+        expect(
+            within(
+                screen.getByRole('navigation', { name: 'Account pages' }),
+            ).getByRole('link', { current: 'page' }),
+        ).toHaveTextContent(messagesFor('en')['accounts.tabs.sharing']);
+        expect(
+            screen.getByText(
+                /other people may see of the record of Rahima Begum/,
+            ),
+        ).toBeVisible();
+        expect(screen.getByRole('link', { name: 'Go back' })).toHaveAttribute(
+            'href',
+            '/app/account',
+        );
+    });
+});
