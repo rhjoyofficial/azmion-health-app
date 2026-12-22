@@ -840,7 +840,7 @@ const shots: Shot[] = [
         guest: true,
         render: () => <LostNumber {...lostNumber(step)} />,
     })),
-    ...(['confirm', 'done', 'invalid'] as const).map((state) => ({
+    ...(['confirm', 'done', 'moved', 'invalid'] as const).map((state) => ({
         name: `number-move-object (${state})`,
         guest: true,
         render: () => (
