@@ -51,9 +51,10 @@ final class FreezeFromLink
             $row = $this->tickets->consume($token, TicketKind::Freeze, Surface::PatientWeb);
             $userId = (string) $row->getAttribute('user_id');
             $this->lock->byOwnerLink($userId);
-            // B-N9: a phone move still open (started after the one this link belongs to) is stopped with the freeze.
-            foreach (PhoneChangeRequest::query()->where('user_id', $userId)->where('status', 'pending')->lockForUpdate()->get() as $open) {
-                $open->forceFill(['status' => 'rejected', 'check_note' => 'the account was frozen from the owner link'])->save();
+            // B-N9: a phone move still open (started after the one this link belongs to) is stopped with the freeze, and so is
+            // a support move that one person has checked already (plan-WP-08 decision 37).
+            foreach (PhoneChangeRequest::query()->where('user_id', $userId)->whereIn('status', ['pending', 'verified'])->lockForUpdate()->get() as $open) {
+                $open->forceFill(['status' => 'rejected', 'check_note' => 'the account was frozen from the owner link', 'new_phone_enc' => null])->save();
                 $this->audit->audit('phone_change.cancelled', $open, after: ['status' => 'rejected']);
             }
         });

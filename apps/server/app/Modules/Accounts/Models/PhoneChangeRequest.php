@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string|null $new_phone_enc the new number, cleared when the move closes
  * @property string|null $approved_by
  * @property CarbonImmutable|null $approved_at
+ * @property CarbonImmutable|null $completed_at
  * @property CarbonImmutable|null $objected_at
  * @property bool|null $name_matched
  * @property bool|null $birth_date_matched

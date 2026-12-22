@@ -12,12 +12,15 @@ use App\Core\Notify\Sms\SmsSender;
 use App\Core\Notify\Sms\SmsUnavailable;
 use App\Core\Notify\TemplateRenderer;
 use App\Core\Ui\BrandTheme;
+use App\Core\Ui\UiPreferences;
+use App\Core\Ui\UiSettings;
 use App\Models\User;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\TicketKind;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Who hears what about a support number move (plan-WP-08 decisions 37 and 42). Every text leaves out names, numbers and
@@ -31,6 +34,7 @@ final class PhoneMoveNotices
         private readonly IssueTicket $tickets,
         private readonly SmsSender $sms,
         private readonly TemplateRenderer $renderer,
+        private readonly UiSettings $settings,
     ) {}
 
     /**
@@ -55,6 +59,24 @@ final class PhoneMoveNotices
     public function objected(PhoneChangeRequest $request): void
     {
         $this->toStaff('accounts.phone_move_objected', $request);
+    }
+
+    /** Approved: the account's new number and its notices hear it, and the old number that it is replaced. */
+    public function completedAfterCommit(PhoneChangeRequest $request, User $owner, string $oldPhone, string $newPhone): void
+    {
+        AccountNotices::sendAfterCommit($owner, 'accounts.phone_move_decided', link: new NotificationLink(self::LINK, $request->id));
+        DB::afterCommit(function () use ($owner, $oldPhone, $newPhone): void {
+            $this->text($newPhone, 'accounts.phone_move_decided', $owner->locale);
+            $this->text($oldPhone, 'accounts.phone_move_old_number', $owner->locale);
+        });
+    }
+
+    /** Refused by staff: the number the request came from hears that nothing moved, in words that tell nothing of the account. */
+    public function refusedAfterCommit(string $newPhone): void
+    {
+        // The language of the account would be a detail of it: the patient default of the platform.
+        $locale = $this->settings->oneOf('lang.patient_default', 'bn', UiPreferences::LOCALES);
+        DB::afterCommit(fn () => $this->text($newPhone, 'accounts.phone_move_refused', $locale));
     }
 
     /**
