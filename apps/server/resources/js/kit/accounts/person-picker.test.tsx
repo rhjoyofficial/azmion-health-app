@@ -9,7 +9,7 @@ import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import { PersonPicker } from './person-picker';
 import type { PickerPerson } from './person-picker';
-import { looks, signedIn, useLooks, wear } from './test-support';
+import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);

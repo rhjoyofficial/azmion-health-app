@@ -9,7 +9,7 @@ import { messagesFor, renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { CaregiverScope, FamilyShareScope } from '@/types/accounts-pages';
 import { ScopePicker, withScopeRules } from './scope-picker';
-import { looks, useLooks, wear } from './test-support';
+import { looks, useLooks, wear } from '@/kit/test/accounts';
 
 const caregiverScopes: CaregiverScope[] = [
     'bookings',

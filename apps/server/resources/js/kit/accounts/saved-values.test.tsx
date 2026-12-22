@@ -11,7 +11,7 @@ import type { AllergyRow, ConditionRow } from '@/types/accounts-pages';
 import { usePlainRun } from './account-page';
 import { AllergyList, ConditionList } from './health-lists';
 import { IdentityCard } from './identity-card';
-import { signedIn } from './test-support';
+import { signedIn } from '@/kit/test/accounts';
 
 // oxlint-disable-next-line typescript/unbound-method
 const visit = vi.mocked(router.visit);

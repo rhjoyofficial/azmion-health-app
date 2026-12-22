@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it } from 'vite-plus/test';
 import { messagesFor, renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import { AccountCard, AccountPage } from './account-page';
-import { looks, signedIn, tabs, useLooks, wear } from './test-support';
+import { looks, signedIn, tabs, useLooks, wear } from '@/kit/test/accounts';
 
 useLooks();
 

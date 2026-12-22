@@ -21,7 +21,7 @@ import {
     tabs,
     useLooks,
     wear,
-} from '@/kit/accounts/test-support';
+} from '@/kit/test/accounts';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { ProfilePageProps } from '@/types/accounts-pages';

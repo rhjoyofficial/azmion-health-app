@@ -8,7 +8,7 @@ import { router } from '@inertiajs/react';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { signedIn, stepUp } from '@/kit/accounts/test-support';
+import { signedIn, stepUp } from '@/kit/test/accounts';
 import { renderKit } from '@/kit/test/render';
 import RenewConsent from '@/pages/patient/auth/renew-consent';
 import type {

@@ -7,7 +7,7 @@ import { router } from '@inertiajs/react';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { signedIn, stepUp, tabs } from '@/kit/accounts/test-support';
+import { signedIn, stepUp, tabs } from '@/kit/test/accounts';
 import { renderKit } from '@/kit/test/render';
 import type {
     CaregiverLinkPageProps,

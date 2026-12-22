@@ -10,7 +10,7 @@ import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { AllergyRow, ConditionRow } from '@/types/accounts-pages';
 import { usePlainRun } from './account-page';
 import { AllergyList, ConditionList } from './health-lists';
-import { looks, signedIn, useLooks, wear } from './test-support';
+import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 
 // oxlint-disable-next-line typescript/unbound-method
 const post = vi.mocked(router.post);

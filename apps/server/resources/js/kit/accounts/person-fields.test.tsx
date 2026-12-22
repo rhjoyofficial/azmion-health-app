@@ -20,7 +20,7 @@ import {
     youngerThan,
 } from './person-fields';
 import type { PersonDraft, PersonFieldKey } from './person-fields';
-import { looks, useLooks, wear } from './test-support';
+import { looks, useLooks, wear } from '@/kit/test/accounts';
 
 const areas: AreaChoices = {
     districts: [

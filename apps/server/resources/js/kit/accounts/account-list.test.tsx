@@ -10,7 +10,7 @@ import type { Paginated } from '@/kit/data/list-query';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import { useAccountList } from './account-list';
-import { looks, useLooks, wear } from './test-support';
+import { looks, useLooks, wear } from '@/kit/test/accounts';
 
 // oxlint-disable-next-line typescript/unbound-method
 const get = vi.mocked(router.get);

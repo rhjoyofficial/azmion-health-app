@@ -5,7 +5,7 @@ import { router } from '@inertiajs/react';
 import { act, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { looks, useLooks, wear } from '@/kit/accounts/test-support';
+import { looks, useLooks, wear } from '@/kit/test/accounts';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import type { NumberMoveObjectPageProps } from '@/types/accounts-pages';

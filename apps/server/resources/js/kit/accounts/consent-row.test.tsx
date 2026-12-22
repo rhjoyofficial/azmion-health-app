@@ -8,7 +8,7 @@ import { messagesFor, renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { ConsentHistoryRow } from '@/types/accounts-pages';
 import { ConsentRow, ConsentTextDialog } from './consent-row';
-import { looks, useLooks, wear } from './test-support';
+import { looks, useLooks, wear } from '@/kit/test/accounts';
 
 const given: ConsentHistoryRow = {
     id: 'c1',

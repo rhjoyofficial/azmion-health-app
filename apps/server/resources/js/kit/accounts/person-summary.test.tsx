@@ -8,7 +8,7 @@ import { messagesFor, renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { AreaChoices } from '@/types/accounts-pages';
 import { PersonSummary, useAgeAndSex } from './person-summary';
-import { looks, useLooks, wear } from './test-support';
+import { looks, useLooks, wear } from '@/kit/test/accounts';
 
 const areas: AreaChoices = {
     districts: [{ id: 'd1', name: 'Barguna' }],

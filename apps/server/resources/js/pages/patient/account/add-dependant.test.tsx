@@ -6,7 +6,7 @@ import { router } from '@inertiajs/react';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
-import { looks, signedIn, useLooks, wear } from '@/kit/accounts/test-support';
+import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { AddDependantPageProps } from '@/types/accounts-pages';

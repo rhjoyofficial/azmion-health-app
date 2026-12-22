@@ -15,7 +15,7 @@ import {
     tabs,
     useLooks,
     wear,
-} from '@/kit/accounts/test-support';
+} from '@/kit/test/accounts';
 import { messagesFor, renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { SharingPageProps } from '@/types/accounts-pages';

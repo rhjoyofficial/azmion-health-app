@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import { IssuedCode, NumberConfirmDialog } from './invitation-parts';
-import { looks, useLooks, wear } from './test-support';
+import { looks, useLooks, wear } from '@/kit/test/accounts';
 
 useLooks();
 

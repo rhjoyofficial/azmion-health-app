@@ -6,7 +6,7 @@ import { messagesFor, renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { RequiredProfileField } from '@/types/accounts-pages';
 import { CompletenessBar } from './completeness-bar';
-import { looks, useLooks, wear } from './test-support';
+import { looks, useLooks, wear } from '@/kit/test/accounts';
 
 const every: RequiredProfileField[] = [
     'name',

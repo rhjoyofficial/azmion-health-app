@@ -7,7 +7,7 @@ import { PatientWebLayout } from '@/kit/layouts/work-area-layouts';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import { ActingForPersonBar, PickedPersonBar } from './acting-for-bar';
-import { looks, signedIn, useLooks, wear } from './test-support';
+import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 
 useLooks();
 

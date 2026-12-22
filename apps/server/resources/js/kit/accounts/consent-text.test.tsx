@@ -8,7 +8,7 @@ import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { AccountConsentText } from '@/types/accounts-pages';
 import { ConsentTextBlock, consentTextPayload } from './consent-text';
-import { looks, useLooks, wear } from './test-support';
+import { looks, useLooks, wear } from '@/kit/test/accounts';
 
 const family: AccountConsentText = {
     key: 'family_membership',

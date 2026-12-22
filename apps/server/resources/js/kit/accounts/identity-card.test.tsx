@@ -17,7 +17,7 @@ import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import { usePlainRun } from './account-page';
 import { IdentityCard } from './identity-card';
-import { looks, signedIn, useLooks, wear } from './test-support';
+import { looks, signedIn, useLooks, wear } from '@/kit/test/accounts';
 
 // oxlint-disable-next-line typescript/unbound-method
 const visit = vi.mocked(router.visit);
