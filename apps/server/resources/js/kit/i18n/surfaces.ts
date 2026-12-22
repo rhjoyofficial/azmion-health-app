@@ -14,8 +14,8 @@ export const SITE_WORDS: readonly string[] = [
     'site',
 ];
 
-/** They stand in the website's frame but belong to the accounts, or are leaving. */
-const OUTSIDE_THE_SITE = ['website/freeze', 'website/holding'];
+/** They stand in the website's frame but belong to the accounts. */
+const OUTSIDE_THE_SITE = ['website/freeze'];
 
 /** The surface of a page component, by its Inertia name ("website/home"). */
 export function wordSurfaceOf(page: string): WordSurface {
