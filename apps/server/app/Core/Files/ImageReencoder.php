@@ -95,10 +95,11 @@ final class ImageReencoder
     /**
      * Inside PHP's memory_limit (GD allocates through PHP): GD keeps 4 bytes a pixel; while it reads a PNG it also
      * holds every raw row (up to 4 more). One spare each. Measured on 4000 x 3000: JPEG 3.9, PNG 6.8 bytes a pixel.
+     * Public: ImageVariants counts a decode by the same numbers.
      */
-    private const array DECODE_BYTES_PER_PIXEL = ['image/jpeg' => 5, 'image/png' => 9];
+    public const array DECODE_BYTES_PER_PIXEL = ['image/jpeg' => 5, 'image/png' => 9];
 
-    private const int SPARE_BYTES = 4 * 1024 * 1024;
+    public const int SPARE_BYTES = 4 * 1024 * 1024;
 
     /** GD's file reaches PixelsOnly in pieces of about this size, so it never stands in an output buffer whole. */
     private const int WRITE_PIECE = 65536;
