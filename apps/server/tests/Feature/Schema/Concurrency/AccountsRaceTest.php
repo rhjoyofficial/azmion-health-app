@@ -17,9 +17,11 @@ use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
 use App\Modules\Accounts\Actions\Invitations\CancelInvitation;
 use App\Modules\Accounts\Actions\Profile\SaveIdentity;
 use App\Modules\Accounts\Models\AccountInvitation;
+use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PersonIdentity;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Relationship;
 use App\Modules\Calls\Models\Consult;
@@ -737,5 +739,64 @@ describe('group A, the real Actions', function (): void {
 
         sort($results);
         expect($results)->toBe(['nid_unavailable', 'ok']);
+    })->with(ACCOUNTS_RACE_LEVELS);
+});
+
+/*
+ * Security review RW8A-SEC: the retries and the moment between "may I" and the write. Same children, same fixtures.
+ */
+describe('group A after the security review', function (): void {
+    beforeEach(function (): void {
+        accountsRaceCommitted(function (): void {
+            (new SettingDefinitionSeeder)->run();
+            (new ConsentDocumentSeeder)->run();
+            (new NotificationTemplateSeeder)->run();
+        });
+        $pdo = $this->a;
+        $this->beforeApplicationDestroyed(fn () => $pdo->exec('DELETE FROM setting_definitions'));
+    });
+
+    it('adds the dependant on the second attempt after a serialization failure', function (string $isolation): void {
+        $family = accountsRaceFamily(6);
+        $holder = User::on('accounts_race_a')->findOrFail($family['holderUser']);
+        $add = accountsRaceDependant($holder, $family['group']);
+
+        $results = accountsRaceParallel($isolation, [function () use ($add): void {
+            $failed = false;
+            ConsentRecord::creating(function () use (&$failed): void {
+                if (! $failed) {
+                    $failed = true;
+                    DB::statement("DO $$ BEGIN RAISE EXCEPTION 'could not serialize access' USING ERRCODE = 'serialization_failure'; END $$");
+                }
+            });
+            $add();
+            throw_unless($failed, RuntimeException::class, 'the first attempt did not fail');
+        }]);
+
+        expect($results)->toBe(['ok'])
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM family_members WHERE family_group_id = ? AND member_role = 'dependant'", [$family['group']]))->toBe(1)
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM persons WHERE display_name = 'Tuni' AND id >= ?", [$this->marker]))->toBe(1);
+    })->with(ACCOUNTS_RACE_LEVELS);
+
+    it('two first saves of one person never blame the NID', function (string $isolation): void {
+        [$user, $person] = accountsRaceLogin();
+        $save = fn (string $address): Closure => fn () => app(SaveIdentity::class)->handle($user, $person->id, ['address' => $address]);
+        $turn = RaceTurn::path();
+
+        $results = accountsRaceParallel($isolation, [
+            fn () => DB::transaction(function () use ($save, $turn): void {
+                $save('House 1')();
+                RaceTurn::signal($turn);
+                usleep(300_000);
+            }),
+            function () use ($save, $turn): void {
+                RaceTurn::await($turn);
+                $save('House 2')();
+            },
+        ]);
+        RaceTurn::cleanUp($turn);
+
+        expect($results)->toBe(['ok', 'ok'])
+            ->and(PersonIdentity::on('accounts_race_a')->where('person_id', $person->id)->sole()->address_enc)->toBe('House 2');
     })->with(ACCOUNTS_RACE_LEVELS);
 });
