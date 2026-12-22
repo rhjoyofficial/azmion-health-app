@@ -22,7 +22,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * The person, or who manages them, invites a caregiver by phone number with the scopes they tick (plan-WP-08 decision
  * 21). Nothing opens yet: the link and its grants come with the accept. Sending it is the consent to share, written
- * on the `caregiver_link` text with the invitation as its target. Step-up and cool-off (decision 46).
+ * on the `caregiver_link` text with the invitation as its target; the accept writes it again for the link. Step-up and
+ * cool-off (decision 46).
  */
 final class InviteCaregiver
 {
@@ -40,9 +41,9 @@ final class InviteCaregiver
     /**
      * @param  string  $phone  E.164
      * @param  list<string>  $scopes  as CaregiverLinks::ordered() gives them
-     * @param  array<array-key, mixed>  $versions  the version of the text the form showed, when it says so
+     * @param  array<array-key, mixed>  $versions  document key => the version of the text the form showed
      */
-    public function handle(User $actor, string $personId, string $phone, array $scopes, ?int $endPresetDays, array $versions = []): IssuedInvitation
+    public function handle(User $actor, string $personId, string $phone, array $scopes, ?int $endPresetDays, array $versions): IssuedInvitation
     {
         $this->guard->authorize($actor, $personId, Scope::Manage);
         $this->sensitive->check($actor);
@@ -51,9 +52,7 @@ final class InviteCaregiver
             throw new AccountsProblem('invite_self', 422, 'phone');
         }
         $document = $this->consent->current(self::CONSENT)->firstOrFail();
-        if ($versions !== []) {
-            ConsentRows::assertVersion($document, $versions);
-        }
+        ConsentRows::assertVersion($document, $versions);
 
         return DB::transaction(function () use ($actor, $personId, $phone, $phoneHash, $scopes, $endPresetDays, $document): IssuedInvitation {
             $person = Person::query()->whereKey($personId)->lockForUpdate()->firstOrFail();

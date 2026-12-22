@@ -15,7 +15,8 @@ use Illuminate\Validation\Rule;
 
 /**
  * Linking a caregiver (with a phone) and changing a link (without one), plan-WP-08 decisions 21 and 22: the scopes on
- * offer now, `consult_on_behalf` only with `consults`, one of the end presets or no end date.
+ * offer now, `consult_on_behalf` only with `consults`, one of the end presets or no end date. Linking is the consent to
+ * share, so it names the version of the text the form showed (review RW8A-SEC, M2).
  */
 final class CaregiverRequest extends FormRequest
 {
@@ -26,7 +27,7 @@ final class CaregiverRequest extends FormRequest
     {
         $offered = $links->offered();
 
-        return ($this->isMethod('post') ? InviteAdultRequest::phoneRules() + ['versions' => ['sometimes', 'nullable', 'array']] : []) + [
+        return ($this->isMethod('post') ? InviteAdultRequest::phoneRules() + ['versions' => ['required', 'array']] : []) + [
             'scopes' => ['bail', 'present', 'array', function (string $attribute, mixed $value, Closure $fail) use ($offered): void {
                 $scopes = (array) $value;
                 $known = array_filter($scopes, fn (mixed $scope): bool => is_string($scope) && in_array($scope, $offered, true));

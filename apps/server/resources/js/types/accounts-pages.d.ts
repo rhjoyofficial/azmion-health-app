@@ -633,7 +633,8 @@ export type CaregiverLinkPageProps = {
     problem: AuthProblem | null;
     actions: {
         /**
-         * Invite: POST { phone, confirmed: true, scopes, end_preset_days } (step-up and cool-off).
+         * Invite: POST { phone, confirmed: true, scopes, end_preset_days, versions } (step-up and cool-off). `versions`
+         * is required: { caregiver_link: document.version }, the text the form showed.
          * Change: PUT { scopes, end_preset_days } (step-up only when widening, checked in the Action).
          */
         submit: string;

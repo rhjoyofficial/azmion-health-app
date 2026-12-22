@@ -76,6 +76,28 @@ final class ConsentRows
     }
 
     /**
+     * The consent given for an invitation, once more for the caregiver link that came of it (decision 21): the same text,
+     * giver and device as the row it repeats, so that the row of the link and its later withdrawal are one pair. The
+     * caregiver who accepts gives no consent here.
+     */
+    public function carryToLink(string $invitationId, string $linkId): void
+    {
+        $given = ConsentRecord::query()->where('target_type', 'account_invitation')->where('target_id', $invitationId)->where('action', 'given')->first();
+        if ($given === null) {
+            return;
+        }
+        $document = ConsentDocument::query()->findOrFail($given->consent_document_id);
+        $record = new ConsentRecord;
+        $record->forceFill([
+            ...$given->only(['person_id', 'given_by_user_id', 'method', 'purpose', 'consent_document_id', 'action', 'context', 'device_session_id']),
+            'target_type' => 'caregiver_link',
+            'target_id' => $linkId,
+            'recorded_at' => $this->clock->now(),
+        ])->save();
+        $this->audit->audit('consent.recorded', $record, after: ['key' => $document->key, 'version' => $document->version, 'action' => 'given', 'context' => 'caregiver_link']);
+    }
+
+    /**
      * @param  'given'|'withdrawn'  $action
      * @param  'dependant'|'family'|'caregiver_link'  $context
      * @param  'account_invitation'|'caregiver_link'|null  $targetType  what the consent is for (decision 21), with its id

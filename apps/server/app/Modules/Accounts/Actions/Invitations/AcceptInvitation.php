@@ -84,7 +84,7 @@ final class AcceptInvitation
         $groupId = (string) $invitation->family_group_id;
         $this->families->lock($groupId);
         $person = $this->families->ownPerson($invitee);
-        $inviter = User::query()->findOrFail($invitation->invited_by);
+        $inviter = $this->liveInviter($invitee, $invitation);
         $live = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult']);
         // An inviter who left the family meanwhile (or a dissolved one) can no longer let anyone in.
         if ((clone $live)->whereIn('person_id', Person::query()->select('id')->where('user_id', $inviter->id))->doesntExist()) {
@@ -114,7 +114,7 @@ final class AcceptInvitation
     {
         $person = Person::query()->whereKey($invitation->person_id)->lockForUpdate()->firstOrFail();
         $own = $this->families->ownPerson($caregiver);
-        $inviter = User::query()->findOrFail($invitation->invited_by);
+        $inviter = $this->liveInviter($caregiver, $invitation);
         if ($this->access->basis($inviter, $person->id, Scope::Manage) === null) {
             throw new AccountsProblem('invitation_ended', 409);
         }
@@ -134,14 +134,28 @@ final class AcceptInvitation
         } catch (UniqueConstraintViolationException) {
             throw new AccountsProblem('already_linked', 409);
         }
-        $scopes = CaregiverLinks::ordered($invitation->scopes ?? []);
+        // Only what is still on offer: a scope switched off since the invitation (recordings) opens nothing (review L4).
+        $scopes = CaregiverLinks::ordered(array_intersect($invitation->scopes ?? [], $this->links->offered()));
         $this->audit->audit('caregiver_link.accepted', $link, after: ['person_id' => $person->id, 'caregiver_user_id' => $caregiver->id, 'scopes' => $scopes]);
+        $this->consent->carryToLink($invitation->id, (string) $link->id);
         $this->links->open($inviter, $link, $scopes);
         foreach ($this->families->managersOf($person) as $manager) {
             AccountNotices::sendAfterCommit($manager, 'accounts.caregiver_link_active', ['caregiver' => $own->display_name, 'name' => $person->display_name],
                 new NotificationLink('caregiver_link', (string) $link->id), $person->id);
         }
         $this->roles->handle($caregiver);
+    }
+
+    /**
+     * The inviter, their account active and staying so until this commits: an invitation sent from a stolen phone ends
+     * with the freeze of the account (review L14). Both user rows are locked in id order, as the role sync takes them.
+     */
+    private function liveInviter(User $invitee, AccountInvitation $invitation): User
+    {
+        $users = User::query()->whereKey([$invitee->id, $invitation->invited_by])->orderBy('id')->lock('for no key update')->get();
+        $inviter = $users->firstOrFail('id', $invitation->invited_by);
+
+        return $inviter->status === 'active' ? $inviter : throw new AccountsProblem('invitation_ended', 409);
     }
 
     /** One conditional UPDATE: of two accepts, or an accept and a cancel, one wins. */
