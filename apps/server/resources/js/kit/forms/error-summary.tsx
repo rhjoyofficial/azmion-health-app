@@ -15,8 +15,8 @@ export function ErrorSummary({
 }: {
     /** field name => message, as Inertia's `errors` gives them. */
     errors: Record<string, string | undefined>;
-    /** field name => input id, when the id is not the field name. */
-    fieldIds?: Record<string, string>;
+    /** field name => input id, when the id is not the field name; null = not on the page, so no link. */
+    fieldIds?: Record<string, string | null>;
     /** Changes on every submit (for example a submit counter), so focus returns each time. */
     focusKey?: unknown;
     className?: string;
@@ -69,18 +69,30 @@ export function ErrorSummary({
                 {t('common.errors.summary_title', { count })}
             </p>
             <ul className="mt-2 flex list-disc flex-col gap-1 pl-8">
-                {entries.map(([field, message]) => (
-                    <li key={field}>
-                        <a
-                            href={`#${fieldIds[field] ?? field}`}
-                            className="text-body text-text-danger underline"
-                        >
-                            {digits === 'bangla'
-                                ? applyDigits(message, 'bangla')
-                                : message}
-                        </a>
-                    </li>
-                ))}
+                {entries.map(([field, message]) => {
+                    const id = field in fieldIds ? fieldIds[field] : field;
+                    const words =
+                        digits === 'bangla'
+                            ? applyDigits(message, 'bangla')
+                            : message;
+
+                    return (
+                        <li key={field}>
+                            {id === null ? (
+                                <span className="text-body text-text-danger">
+                                    {words}
+                                </span>
+                            ) : (
+                                <a
+                                    href={`#${id}`}
+                                    className="text-body text-text-danger underline"
+                                >
+                                    {words}
+                                </a>
+                            )}
+                        </li>
+                    );
+                })}
             </ul>
         </div>
     );

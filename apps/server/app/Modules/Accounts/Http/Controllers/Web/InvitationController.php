@@ -56,7 +56,10 @@ final class InvitationController
 
     public function index(Request $request, ReceivedInvitations $received): Response
     {
-        return AccountPages::render('invitations', ['invitations' => $received->forPage(AccountPages::user($request))]);
+        return AccountPages::render('invitations', [
+            'invitations' => $received->forPage(AccountPages::user($request)),
+            'actions' => ['back' => '/app/family'],
+        ]);
     }
 
     public function accept(AcceptInvitationRequest $request, AcceptInvitation $accept): RedirectResponse

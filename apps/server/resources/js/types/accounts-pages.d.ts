@@ -551,6 +551,10 @@ export type ReceivedInvitationRow = {
 /** PA-89 Accept invitation: GET /app/invitations (only invitations whose phone is the viewer's). */
 export type InvitationsPageProps = {
     invitations: ReceivedInvitationRow[];
+    actions: {
+        /** GET PA-86, the page that links here. */
+        back: string;
+    };
 };
 
 /** PA-92 Move to own account: GET /app/people/{person}/own-account (a managing adult; the dependant at the age). */
@@ -929,9 +933,12 @@ export type LostNumberPageProps = {
     };
 };
 
-/** The old-number objection link (decision 37): GET /phone-move/object/{token} asks, POST (CSRF) objects. */
+/**
+ * The old-number objection link (decision 37): GET /phone-move/object/{token} asks, POST (CSRF) objects. `moved`: support
+ * approved the move before the owner objected; nothing is stopped here any more, the newest text message can lock the account.
+ */
 export type NumberMoveObjectPageProps = {
-    state: 'confirm' | 'done' | 'invalid';
+    state: 'confirm' | 'done' | 'moved' | 'invalid';
     actions: {
         /** POST; null unless state is confirm. */
         confirm: string | null;
