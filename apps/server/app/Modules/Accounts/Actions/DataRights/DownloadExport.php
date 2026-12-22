@@ -24,7 +24,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * One download of a ready export (plan-WP-08 decision 30; FL-31 step 3). Who: the person, a family manager, or the
- * manager of a dependant removed inside the restore window (decision 49); anyone else 404. Then a fresh step-up and the
+ * manager of a dependant removed inside the restore window (decision 49), and for an export operations opened after it
+ * the managers of the group the person was removed from (review RW8D1, H1); anyone else 404. Then a fresh step-up and the
  * PIN-reset cool-off (decision 46): the file is the whole record, so a stolen session alone never gets it.
  *
  * A download is taken by one conditional UPDATE (ready, not past its hour, below `data_rights.export_max_downloads`),
@@ -104,7 +105,7 @@ final class DownloadExport
     private function allowed(User $actor, string $requestId): array
     {
         $request = $this->requests->find($requestId);
-        $basis = $this->requests->authorize($actor, $request->person_id, 'export');
+        $basis = $this->requests->authorizeExport($actor, $request);
         if ($request->type !== 'export' || $request->export_job_id === null) {
             throw new NotFoundHttpException;
         }

@@ -11,7 +11,6 @@ use App\Core\Files\FileStore;
 use App\Core\Files\ObjectPath;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
-use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
@@ -109,9 +108,8 @@ final class ExportDataJob implements ShouldQueue
                 }
                 $request->forceFill(['status' => 'done', 'updated_at' => $clock->now()])->save();
                 $audit->audit('data_request.updated', $request, before: ['status' => $before], after: ['status' => 'done']);
-                $requester = User::query()->find($request->requested_by);
-                if ($requester !== null) {
-                    AccountNotices::sendAfterCommit($requester, 'accounts.export_ready', personId: $person->id);
+                foreach ($requests->readersOf($request) as $reader) {
+                    AccountNotices::sendAfterCommit($reader, 'accounts.export_ready', personId: $person->id);
                 }
 
                 return true;

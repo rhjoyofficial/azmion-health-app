@@ -25,17 +25,19 @@ final class DataRequestRows
      */
     public function forPage(array $requests, User $viewer): array
     {
-        $names = Person::query()->whereIn('id', array_map(fn (DataRightsRequest $request): string => $request->person_id, $requests))->pluck('display_name', 'id');
+        $people = Person::query()->whereIn('id', array_map(fn (DataRightsRequest $request): string => $request->person_id, $requests))->get(['id', 'display_name', 'deleted_at'])->keyBy('id');
         $jobs = $this->jobs($requests);
         $max = $this->maxDownloads();
 
-        return array_map(function (DataRightsRequest $request) use ($names, $jobs, $max, $viewer): array {
+        return array_map(function (DataRightsRequest $request) use ($people, $jobs, $max, $viewer): array {
             $export = isset($jobs[$request->export_job_id]) ? $this->exports->view($jobs[$request->export_job_id], $max) : null;
-            $open = in_array($request->status, DataRequests::OPEN, true);
+            $person = $people->get($request->person_id);
+            // What operations opened for a removed dependant is shown to the former family, not theirs to stop.
+            $cancels = in_array($request->status, DataRequests::OPEN, true) && ($person?->deleted_at === null || $request->getAttribute('origin') !== 'operations');
 
             return [
                 'requestId' => $request->id,
-                'person' => ['personId' => $request->person_id, 'name' => (string) ($names[$request->person_id] ?? '')],
+                'person' => ['personId' => $request->person_id, 'name' => (string) $person?->display_name],
                 'type' => $request->type,
                 'status' => $request->status,
                 'origin' => (string) $request->getAttribute('origin'),
@@ -48,7 +50,7 @@ final class DataRequestRows
                     'expiresAt' => $export['expiresAt'] === null ? null : PeopleLists::iso($export['expiresAt']),
                     'downloadsLeft' => $export['downloadsLeft'],
                 ],
-                'cancelUrl' => $open ? "/app/data-requests/{$request->id}/cancel" : null,
+                'cancelUrl' => $cancels ? "/app/data-requests/{$request->id}/cancel" : null,
                 'downloadUrl' => $export !== null && $export['status'] === 'ready' && $export['downloadsLeft'] > 0 ? "/app/data-requests/{$request->id}/download" : null,
             ];
         }, $requests);

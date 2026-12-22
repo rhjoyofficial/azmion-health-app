@@ -20,7 +20,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * have taken the manager's last dependant and with it the role that holds `accounts.acting_for.use`, and the export of
  * the removed record must stay possible (the same reason RestoreDependant asks PersonAccess alone). Anyone else gets 404,
  * before any other middleware of the route looks at the request; so does a correction or a deletion asked for a removed
- * dependant. The Action asks again under the person row lock.
+ * dependant. A list opens also to the managers of the group a person was removed from, once operations opened an export
+ * for them (review RW8D1, H1). The Action asks again under the person row lock.
  */
 final class BindDataSubject
 {
@@ -42,9 +43,13 @@ final class BindDataSubject
             throw new NotFoundHttpException;
         }
         $id = strtolower($id);
-        // A POST names what it asks for: the ask is refused here, before the route looks at anything else of the request.
-        $type = $request->isMethod('POST') ? $request->input('type') : null;
-        $this->requests->authorize($viewer, $id, is_string($type) && in_array($type, DataRequests::TYPES, true) ? $type : 'export');
+        if ($request->isMethod('POST')) {
+            // A POST names what it asks for: the ask is refused here, before the route looks at anything else of the request.
+            $type = $request->input('type');
+            $this->requests->authorize($viewer, $id, is_string($type) && in_array($type, DataRequests::TYPES, true) ? $type : 'export');
+        } else {
+            $this->requests->authorizeList($viewer, $id);
+        }
         $request->attributes->set(self::PERSON, Person::query()->findOrFail($id));
 
         return $next($request);

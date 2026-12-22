@@ -34,6 +34,7 @@ final class DataRequests
     public function __construct(
         private readonly PersonGuard $guard,
         private readonly PersonAccess $access,
+        private readonly FormerFamily $former,
         private readonly AuditContext $audit,
     ) {}
 
@@ -53,6 +54,51 @@ final class DataRequests
         }
 
         return $this->guard->authorize($actor, $personId, Scope::Manage);
+    }
+
+    /**
+     * Who may take the file of this export: whoever may ask for one, and for the export operations opened for a removed
+     * dependant the managers of the group they were removed from (review RW8D1, H1). That door leads to this one request.
+     */
+    public function authorizeExport(User $actor, DataRightsRequest $request): PersonBasis
+    {
+        return $this->openedForFamily($request) && $this->former->manages($actor, $request->person_id)
+            ? $this->asFormerManager($request->person_id)
+            : $this->authorize($actor, $request->person_id, 'export');
+    }
+
+    /** Who may list the requests of one person: as authorize() for an export, and the former managers once there is an export for them. */
+    public function authorizeList(User $actor, string $personId): PersonBasis
+    {
+        $forFamily = $this->access->basis($actor, $personId, Scope::RemovedRecord) === null && $this->former->manages($actor, $personId)
+            && DataRightsRequest::query()->where('person_id', $personId)->where('type', 'export')->where('origin', 'operations')->exists();
+
+        return $forFamily ? $this->asFormerManager($personId) : $this->authorize($actor, $personId, 'export');
+    }
+
+    /**
+     * Who hears that this export is ready. Never the staff account that opened one: it may not take the file.
+     *
+     * @return list<User>
+     */
+    public function readersOf(DataRightsRequest $request): array
+    {
+        return $this->openedForFamily($request)
+            ? $this->former->managersOf($request->person_id)
+            : array_values(User::query()->whereKey($request->requested_by)->where('account_kind', 'patient')->get()->all());
+    }
+
+    private function openedForFamily(DataRightsRequest $request): bool
+    {
+        return $request->type === 'export' && $request->getAttribute('origin') === 'operations';
+    }
+
+    /** What a former manager does is done in the family role for that person, and the audit rows say so. */
+    private function asFormerManager(string $personId): PersonBasis
+    {
+        $this->audit->setActorRole('FAD')->setActingForPersonId($personId);
+
+        return PersonBasis::FamilyManager;
     }
 
     /**

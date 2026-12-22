@@ -839,7 +839,7 @@ export type DataRequestRow = {
         expiresAt: string | null;
         downloadsLeft: number;
     } | null;
-    /** POST: any open status, no step-up; null once closed. */
+    /** POST: any open status, no step-up; null once closed, and for a copy operations asked for of a removed family member. */
     cancelUrl: string | null;
     /** GET: step-up and cool-off; null unless the export is ready with downloads left. */
     downloadUrl: string | null;
@@ -861,8 +861,9 @@ export type DataRightsPageProps = {
     selectedPersonId: string | null;
     /**
      * The viewer's own requests: any type, for the own person and each dependant managed. For a removed dependant
-     * inside the restore window its export requests only, never a correction or a deletion (decision 49). Nobody
-     * else's.
+     * inside the restore window its export requests only, never a correction or a deletion (decision 49). To a manager
+     * of the group a dependant was removed from, also the exports operations asked for them, past the window too
+     * (decision 30 after review RW8D1). Nobody else's.
      */
     requests: Paginated<DataRequestRow>;
     /** `data_rights.export_link_hours` and `data_rights.export_max_downloads`, for the "ready" sentence. */
