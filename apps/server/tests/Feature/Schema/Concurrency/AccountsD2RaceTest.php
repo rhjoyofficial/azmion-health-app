@@ -43,6 +43,7 @@ use Carbon\CarbonImmutable;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
+use Illuminate\Database\Events\TransactionBeginning;
 use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Http\Request;
 use Illuminate\Session\ArraySessionHandler;
@@ -192,19 +193,30 @@ function d2RaceOverlap(string $isolation, string $turn, Closure $first, Closure 
 
 /**
  * At READ COMMITTED one attempt only: a deadlock the Action would try again after is an error here; at REPEATABLE READ a
- * second view is the rule. Counted by the rollbacks and not by a transaction around $work: an Action that looks something up
- * in a short transaction of its own first would else hold those locks to the end, and close a circle it never closes.
+ * second view is the rule. Seen by a transaction that begins after one was rolled back, also when the second try ends in a
+ * refusal, and not by a transaction around $work: an Action that looks something up in a short transaction of its own first
+ * would else hold those locks to the end, and close a circle it never closes.
  */
 function d2RaceOnce(string $isolation, Closure $work): Closure
 {
     return function () use ($isolation, $work): void {
-        $rolledBack = false;
+        [$rolledBack, $again] = [false, false];
         Event::listen(TransactionRolledBack::class, function () use (&$rolledBack): void {
             $rolledBack = true;
         });
-        $work();
-        if ($rolledBack && $isolation === 'READ COMMITTED') {
-            throw new RuntimeException('d2RaceOnce: it took a second attempt');
+        Event::listen(TransactionBeginning::class, function () use (&$rolledBack, &$again): void {
+            $again = $again || $rolledBack;
+        });
+        $answer = null;
+        try {
+            $work();
+        } catch (Throwable $answer) {
+        }
+        if ($again && $isolation === 'READ COMMITTED') {
+            throw new RuntimeException('d2RaceOnce: it took a second attempt', previous: $answer);
+        }
+        if ($answer !== null) {
+            throw $answer;
         }
     };
 }
