@@ -96,9 +96,11 @@ it('a send whose own session is signed out before it writes answers 401 and writ
             return;
         }
         $done = true;
-        $what === 'session'
-            ? DB::table('device_sessions')->where('user_id', $user->id)->update(['revoked_at' => now()])
-            : DB::table('users')->where('id', $user->id)->update(['status' => 'locked']);
+        match ($what) {
+            'device signed out from elsewhere' => DB::table('device_sessions')->where('user_id', $user->id)->update(['revoked_at' => now()]),
+            'signed out here' => DB::table('device_sessions')->where('user_id', $user->id)->update(['ended_at' => now()]),
+            'account locked' => DB::table('users')->where('id', $user->id)->update(['status' => 'locked']),
+        };
     });
 
     $answer = soiSend($user, $for, $invitee, $kind, $headers);
@@ -106,4 +108,4 @@ it('a send whose own session is signed out before it writes answers 401 and writ
     expect($done)->toBeTrue();
     $answer->assertUnauthorized();
     expect(AccountInvitation::query()->count())->toBe(0);
-})->with(['caregiver', 'family_adult'])->with(['session', 'account']);
+})->with(['caregiver', 'family_adult'])->with(['device signed out from elsewhere', 'signed out here', 'account locked']);
