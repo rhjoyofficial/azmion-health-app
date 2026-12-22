@@ -740,7 +740,7 @@ export type AccessLogRow = {
     id: string;
     occurredAt: string;
     person: PersonRef;
-    /** Display label of who opened it (decision 45; null = no name to give), and the role code they acted in. */
+    /** Display label of who opened it (decision 45; null when nobody names the account: show the role alone), and the role code they acted in. */
     viewerLabel: string | null;
     viewerRole: string;
     basis:
@@ -831,7 +831,7 @@ export type ConsentRenewPersonPageProps = {
     aiListeningOff: boolean;
     problem: AuthProblem | null;
     actions: {
-        /** POST { ticks, versions, shownLocale: documents[0].locale }: rows with context `reconsent`, the manager as giver. */
+        /** POST { ticks, versions, shownLocale: documents[0].locale }: rows on the texts of this page, the viewer as giver. */
         submit: string;
         back: string;
     };
