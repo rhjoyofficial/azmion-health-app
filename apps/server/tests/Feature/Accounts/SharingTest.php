@@ -222,6 +222,7 @@ it('gives the app the same answer with its ETag', function (): void {
     $answer = PeopleFixtures::api('GET', "/api/v1/profiles/{$f['tuni']->id}/sharing", headers: PeopleFixtures::app($f['rafiq']))->assertOk();
 
     $answer->assertHeader('ETag', shaVersion($f['tuni']));
+    expect($answer->headers->get('Cache-Control'))->toContain('no-store');
     expect($answer->json())->toBe([
         'person_id' => $f['tuni']->id,
         'grantees' => [['user_id' => $f['salma']->id, 'name' => 'Salma Ali', 'scopes' => ['consults']]],
@@ -337,12 +338,15 @@ it('shares only with an adult of a common family whose account is active, and sa
         'a dependant' => [$f['karimP'], $f['tuni']->id],
         'a person id' => [$f['karimP'], $f['salmaP']->id],
         'a manager of the dependant' => [$f['tuni'], $f['rafiq']->id],
-        'an adult who left' => [$f['karimP'], $f['salma']->id],
+        'an adult who left', 'an adult whose profile was removed' => [$f['karimP'], $f['salma']->id],
         'a locked account', 'a closed account' => [$f['karimP'], $f['salma']->id],
         'a caregiver' => [$f['karimP'], ActingFor::asCaregiver($f['karimP'], ['bookings'])->id],
     };
     if ($who === 'an adult who left') {
         $f['salmaRow']->forceFill(['left_at' => CarbonImmutable::now()])->save();
+    }
+    if ($who === 'an adult whose profile was removed') {
+        DB::table('persons')->where('id', $f['salmaP']->id)->update(['deleted_at' => CarbonImmutable::now()]);
     }
     if (in_array($who, ['a locked account', 'a closed account'], true)) {
         shaOff($f['salma'], $who === 'a locked account' ? 'locked' : 'closed');
@@ -356,7 +360,7 @@ it('shares only with an adult of a common family whose account is active, and sa
     expect(array_keys($answer->json('errors')))->toBe(['grants'])
         ->and(array_keys(PeopleFixtures::errors($web)))->toBe(['grants'])
         ->and(AccessGrant::query()->count())->toBe($grants);
-})->with(['a stranger', 'nobody', 'oneself', 'a dependant', 'a person id', 'a manager of the dependant', 'an adult who left', 'a locked account', 'a closed account', 'a caregiver']);
+})->with(['a stranger', 'nobody', 'oneself', 'a dependant', 'a person id', 'a manager of the dependant', 'an adult who left', 'an adult whose profile was removed', 'a locked account', 'a closed account', 'a caregiver']);
 
 it('refuses a wrong form on its field', function (mixed $grants): void {
     $f = shaFamily();
@@ -553,7 +557,7 @@ it('lets no other account kind and no guest in', function (string $role): void {
     expect(shaLive($f['karimP']))->toBe([]);
 })->with(['guest', 'OPS', 'ADM', 'DOC']);
 
-it('gives nothing at once to an adult who left, was removed, is locked or is erased', function (string $what): void {
+it('gives nothing at once to an adult who left, was removed, is locked, closed or erased', function (string $what): void {
     $f = shaFamily();
     PeopleFixtures::share($f['karimP'], $f['salma'], ['profile', 'prescriptions']);
     $url = "/app/people/{$f['karimP']->id}";
@@ -568,6 +572,7 @@ it('gives nothing at once to an adult who left, was removed, is locked or is era
         'removed by the holder' => app(RemoveFamilyAdult::class)->handle($f['karim'], $f['group']->id, $f['salmaRow']->id),
         'locked' => app(LockAccount::class)->handle(AccessFixtures::actor(['ADM']), $f['salma']->id, 'Reported stolen phone'),
         'locked by the row alone' => DB::table('users')->where('id', $f['salma']->id)->update(['status' => 'locked']),
+        'closed' => shaOff($f['salma'], 'closed'),
         'the profile was removed' => DB::table('persons')->where('id', $f['salmaP']->id)->update(['deleted_at' => CarbonImmutable::now()]),
         'erased' => DB::table('persons')->where('id', $f['salmaP']->id)->update(['erased_at' => CarbonImmutable::now()]),
     };
@@ -580,7 +585,7 @@ it('gives nothing at once to an adult who left, was removed, is locked or is era
     test()->actingAs($f['salma'])->withSession($session);
     expect(PeopleFixtures::visit($url)->getStatusCode())->toBeIn([302, 303, 401, 404])
         ->and(PeopleFixtures::api('GET', "/api/v1/profiles/{$f['karimP']->id}", headers: $app)->getStatusCode())->toBeIn([401, 403, 404, 423]);
-})->with(['left', 'removed by the holder', 'locked', 'locked by the row alone', 'the profile was removed', 'erased']);
+})->with(['left', 'removed by the holder', 'locked', 'locked by the row alone', 'closed', 'the profile was removed', 'erased']);
 
 it('answers no basis for a viewer whose account is locked or closed, also to a job that has no request; only the own record stays', function (string $basis, string $status): void {
     $f = shaFamily();

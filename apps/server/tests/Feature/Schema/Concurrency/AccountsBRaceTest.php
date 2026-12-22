@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
@@ -10,12 +11,15 @@ use App\Models\User;
 use App\Modules\Accounts\Actions\Access\GrantAccess;
 use App\Modules\Accounts\Actions\Access\HideItem;
 use App\Modules\Accounts\Actions\Access\SetSharing;
+use App\Modules\Accounts\Actions\Access\UnhideItem;
 use App\Modules\Accounts\Actions\Family\RemoveFamilyAdult;
 use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Accounts\Support\AccessLock;
+use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Scope;
 use Carbon\CarbonImmutable;
@@ -94,7 +98,7 @@ function accountsBRaceSecondWaits(string $isolation, Closure $first, Closure $se
         }),
         function () use ($second, $turn): void {
             // Loading the classes takes longer than the first child waits: before the turn, not inside it.
-            array_map(app(...), [SetSharing::class, HideItem::class, RemoveFamilyAdult::class, GrantAccess::class]);
+            array_map(app(...), [SetSharing::class, HideItem::class, UnhideItem::class, RemoveFamilyAdult::class, GrantAccess::class]);
             RaceTurn::await($turn);
             $second();
         },
@@ -261,6 +265,50 @@ it('a save against the removal of the adult: nothing is left open to somebody wh
 
     expect($answers)->toBe(['ok', 'scope_not_offered'])->and(accountsBRaceLive($family['person']))->toBe([]);
 })->with(ACCOUNTS_B_RACE_LEVELS);
+
+it('a manager who is being removed cannot save the sharing, hide or show again: not found, and nothing written', function (string $what, bool $removed, string $isolation): void {
+    [$karim, $rafiq, $child, $salma, $group, $member, $rule] = accountsBRaceCommitted(function (): array {
+        [$karim, $rafiq, $salma] = User::factory()->count(3)->create()->all();
+        $group = FamilyGroup::factory()->create();
+        FamilyMember::factory()->holder()->create(['family_group_id' => $group->id, 'person_id' => Person::factory()->create(['user_id' => $karim->id])->id]);
+        $member = FamilyMember::factory()->adult()->create(['family_group_id' => $group->id, 'person_id' => Person::factory()->create(['user_id' => $rafiq->id])->id, 'can_manage_dependants' => true]);
+        FamilyMember::factory()->adult()->create(['family_group_id' => $group->id, 'person_id' => Person::factory()->create(['user_id' => $salma->id])->id, 'can_manage_dependants' => false]);
+        $child = Person::factory()->dependant()->create(['created_by' => $karim->id])->id;
+        FamilyMember::factory()->dependant()->create(['family_group_id' => $group->id, 'person_id' => $child]);
+        $rule = PrivacyRule::factory()->create(['person_id' => $child, 'item_type' => 'consult', 'hidden_from_user_id' => null]);
+
+        return [$karim, $rafiq, $child, $salma->id, $group->id, $member->id, $rule->id];
+    });
+    $version = accountsBRaceVersion($child);
+    $work = [
+        'save' => fn () => app(SetSharing::class)->handle($rafiq, $child, [$salma => ['profile']], $version),
+        'hide' => fn () => app(HideItem::class)->handle($rafiq, $child, 'consult', strtolower((string) Str::uuid7())),
+        'show again' => fn () => app(UnhideItem::class)->handle($rafiq, $child, $rule),
+    ][$what];
+
+    $answers = accountsBRaceSecondWaits($isolation,
+        fn () => $removed ? app(RemoveFamilyAdult::class)->handle($karim, $group, $member) : null,
+        function () use ($work): void {
+            // The race is about the basis; the permission has its own tests (SecurityRoundRolesTest) and no catalogue here.
+            app()->instance(PermissionLookup::class, new class implements PermissionLookup
+            {
+                public function permissionsFor(User $user): array
+                {
+                    return [AccountPermissions::ACTING_FOR];
+                }
+            });
+            $work();
+        });
+
+    // With the manager still there the same call passes, so the refusal is the removal's and not the fixture's.
+    $wrote = fn (string $action): int => $what === $action && ! $removed ? 1 : 0;
+    expect($answers)->toBe(['ok', $removed ? 'not_found' : 'ok'])
+        ->and(accountsBRaceLive($child))->toBe($wrote('save') === 1 ? ['profile'] : [])
+        ->and(accountsBRaceCount('SELECT count(*) FROM privacy_rules WHERE person_id = ?', [$child]))->toBe(1 + $wrote('hide') - $wrote('show again'))
+        ->and(accountsBRaceCount("SELECT count(*) FROM audit_logs WHERE acting_for_person_id = ? AND action ~ '^(sharing|access_grant|privacy_rule)'", [$child]))->toBe(match (true) {
+            $removed => 0, $what === 'save' => 2, default => 1,
+        });
+})->with(['save', 'hide', 'show again'])->with(['the manager is removed' => [true], 'the manager stays' => [false]])->with(ACCOUNTS_B_RACE_LEVELS);
 
 /**
  * Takes the AccessLock of $person on a connection of its own; whenever it has read the families of the person, $join runs

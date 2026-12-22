@@ -86,7 +86,9 @@ it('answers the app: /me for the own person, /profiles for a dependant', functio
         'viewer_label' => 'Rafiq Ali', 'viewer_role' => 'FAD', 'basis' => 'share', 'reviewed_at' => null,
     ]])
         ->and(array_column($tuni->json('data'), 'id'))->toBe([$hers])
-        ->and(array_keys($me->json()))->toBe(['data', 'meta', 'links']);
+        ->and(array_keys($me->json()))->toBe(['data', 'meta', 'links'])
+        ->and($me->headers->get('Cache-Control'))->toContain('no-store')
+        ->and($tuni->headers->get('Cache-Control'))->toContain('no-store');
 });
 
 it('leaves out the person\'s own openings', function (): void {
@@ -158,6 +160,17 @@ it('filters on one person, and answers 404 for a person the viewer does not mana
     foreach ([$strangerP->id, $f['rafiqP']->id, strtolower((string) Str::uuid7()), 'tuni'] as $id) {
         PeopleFixtures::visit(ALP_PAGE."?filter[person]={$id}")->assertNotFound();
     }
+});
+
+it('offers a manager without the permission to act for others nobody else on the caregivers page', function (): void {
+    $f = alpFamily();
+    ActingFor::asCaregiver($f['tuni'], ['bookings']);
+    DB::table('user_roles')->where('user_id', $f['rafiq']->id)->whereIn('role_id', DB::table('roles')->select('id')->where('code', 'FAD'))->update(['revoked_at' => CarbonImmutable::now()]);
+    PeopleFixtures::web($f['rafiq']);
+
+    [, $props] = PeopleFixtures::page('/app/caregivers');
+
+    expect($props['given'])->toBe([])->and(array_column($props['people'], 'personId'))->toBe([$f['rafiqP']->id]);
 });
 
 it('shows a manager without the permission to act for others their own log alone, on the page as in the app', function (): void {

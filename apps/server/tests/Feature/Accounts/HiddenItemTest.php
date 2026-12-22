@@ -229,13 +229,16 @@ it('names only somebody who could see the item: an adult of the family or a care
     $f = hidFamily();
     $id = match ($who) {
         'an adult', 'a locked adult', 'a closed adult' => $f['salma']->id,
-        'a caregiver', 'a removed caregiver' => $f['nasrin']->id,
+        'a caregiver', 'a removed caregiver', 'a caregiver whose link ended' => $f['nasrin']->id,
         'oneself' => $f['karim']->id,
         'a stranger' => PeopleFixtures::patient('Stranger')[0]->id,
         'nobody' => hidUuid(),
     };
     if ($who === 'a removed caregiver') {
         DB::table('persons')->where('user_id', $id)->update(['deleted_at' => CarbonImmutable::now()]);
+    }
+    if ($who === 'a caregiver whose link ended') {
+        DB::table('caregiver_links')->where('caregiver_user_id', $id)->update(['status' => 'revoked', 'revoked_at' => CarbonImmutable::now(), 'ended_by' => $f['karim']->id]);
     }
     if ($who === 'a locked adult' || $who === 'a closed adult') {
         // Off for now: the account may come back, and what is hidden today must be hidden then.
@@ -255,6 +258,7 @@ it('names only somebody who could see the item: an adult of the family or a care
 })->with([
     'an adult' => ['an adult', true], 'a locked adult' => ['a locked adult', true], 'a closed adult' => ['a closed adult', true], 'a caregiver' => ['a caregiver', true], 'oneself' => ['oneself', false],
     'a stranger' => ['a stranger', false], 'nobody' => ['nobody', false], 'a caregiver whose profile was removed' => ['a removed caregiver', false],
+    'a caregiver whose link ended' => ['a caregiver whose link ended', false],
 ]);
 
 it('refuses one more rule than the cap, in words of its own', function (string $locale): void {
@@ -402,6 +406,15 @@ it('gives each viewer the same answer as a list of ids, as a query scope and for
     'a caregiver' => ['nasrin', ['salma', 'open']],
     'a stranger' => ['stranger', []],
 ]);
+
+it('knows a hidden item by its id in capital letters too', function (): void {
+    $f = hidFamily();
+    $rows = hidThree($f);
+    $filter = app(PrivacyFilter::class);
+
+    expect($filter->hides($f['salma'], $f['karimP']->id, 'observation', strtoupper($rows['all']->id)))->toBeTrue()
+        ->and($filter->hides($f['salma'], $f['karimP']->id, 'observation', strtoupper($rows['open']->id)))->toBeFalse();
+});
 
 it('shows a dependant\'s hidden items to a manager and marks them; nobody else learns that something is hidden', function (): void {
     $f = hidFamily();

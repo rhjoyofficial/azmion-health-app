@@ -61,6 +61,15 @@ it('lists the openings of these people by somebody else, the newest first, and n
         ->and($page->data[0]['occurred_at']->equalTo(CarbonImmutable::now()->subMinutes(5)))->toBeTrue();
 });
 
+it('leaves an opening written as the person\'s own out, also when it is not told who the person\'s user is', function (): void {
+    $user = User::factory()->create();
+    $person = Person::factory()->create(['user_id' => $user->id]);
+    alrRow($person->id, $user->id, 'own', 5);
+    $other = alrRow($person->id, User::factory()->create()->id, 'share', 6);
+
+    expect(array_column(app(AccessLogReader::class)->forPeople([$person->id => null], alrList())->data, 'id'))->toBe([$other]);
+});
+
 it('gives nothing for nobody, and pages by cursor', function (): void {
     $person = Person::factory()->create();
     $doctor = User::factory()->create();
