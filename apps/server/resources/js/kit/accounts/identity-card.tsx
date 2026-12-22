@@ -1,0 +1,238 @@
+// NID and address of a person (plan-WP-08 decision 7; identity data, the most restricted class).
+// The NID reaches the page masked to its last 4 digits. "Show" asks the server once (GET JSON
+// `{ nid }`, which writes the access log when the reader is not the person) and the whole number
+// lives only in this component's state until "Hide" or the page is left: never in a URL, the
+// title, a store or a log. Saving goes through `run` (a fresh step-up, refused in the cool-off);
+// the NID box never starts filled, and an empty box leaves the saved NID as it is.
+import { Eye, EyeOff, Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from '@/kit/actions/button';
+import { requestJson } from '@/kit/admin/request-json';
+import { usePageErrors } from '@/kit/auth/code-step';
+import type { RunAction } from '@/kit/auth/step-up-dialog';
+import { FormField } from '@/kit/forms/form-field';
+import { TextInput } from '@/kit/forms/text-input';
+import { Textarea } from '@/kit/forms/textarea';
+import { useI18n } from '@/kit/i18n/i18n';
+import { useBusy } from './account-page';
+
+export function IdentityCard({
+    nidMasked,
+    address,
+    showUrl,
+    saveUrl,
+    run,
+}: {
+    /** The NID masked to its last 4 digits; null when none is saved. */
+    nidMasked: string | null;
+    address: string | null;
+    /** GET JSON { nid }; null when there is no NID or the reader may not see it whole. */
+    showUrl: string | null;
+    /** PUT { nid, address }; null for a reader. */
+    saveUrl: string | null;
+    run: RunAction;
+}) {
+    const { t } = useI18n();
+    const errors = usePageErrors();
+    const { busy, send } = useBusy(run);
+    const [whole, setWhole] = useState<string | null>(null);
+    const [asking, setAsking] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const [editing, setEditing] = useState(false);
+    const [nid, setNid] = useState('');
+    const [newAddress, setNewAddress] = useState(address ?? '');
+
+    const show = async () => {
+        if (!showUrl || asking) {
+            return;
+        }
+
+        setAsking(true);
+        setFailed(false);
+
+        const result = await requestJson<{ nid?: unknown }>(showUrl, {
+            method: 'GET',
+        });
+
+        setAsking(false);
+
+        if (result.ok && typeof result.data?.nid === 'string') {
+            setWhole(result.data.nid);
+        } else {
+            setFailed(true);
+        }
+    };
+
+    return (
+        <div className="flex min-w-0 flex-col gap-4">
+            <dl className="flex flex-col gap-3">
+                <div className="flex flex-col gap-1">
+                    <dt className="text-small text-text-secondary">
+                        {t('accounts.identity.nid')}
+                    </dt>
+                    <dd className="flex flex-wrap items-center gap-3 text-body text-text-primary">
+                        {nidMasked ? (
+                            <span
+                                dir="ltr"
+                                translate="no"
+                                className="tabular-nums"
+                            >
+                                {whole ?? nidMasked}
+                            </span>
+                        ) : (
+                            <span className="text-text-secondary">
+                                {t('accounts.identity.none')}
+                            </span>
+                        )}
+                        {nidMasked && showUrl ? (
+                            whole === null ? (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    icon={Eye}
+                                    className="min-h-touch"
+                                    loading={asking}
+                                    onClick={() => void show()}
+                                >
+                                    {t('accounts.identity.show')}
+                                </Button>
+                            ) : (
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    icon={EyeOff}
+                                    className="min-h-touch"
+                                    onClick={() => setWhole(null)}
+                                >
+                                    {t('accounts.identity.hide')}
+                                </Button>
+                            )
+                        ) : null}
+                    </dd>
+                    {failed ? (
+                        <p role="alert" className="text-body text-text-danger">
+                            {t('accounts.identity.show_failed')}
+                        </p>
+                    ) : null}
+                </div>
+                <div className="flex flex-col gap-1">
+                    <dt className="text-small text-text-secondary">
+                        {t('accounts.identity.address')}
+                    </dt>
+                    <dd className="text-body break-words text-text-primary">
+                        {address ?? (
+                            <span className="text-text-secondary">
+                                {t('accounts.identity.none')}
+                            </span>
+                        )}
+                    </dd>
+                </div>
+            </dl>
+            {saveUrl && !editing ? (
+                <Button
+                    variant="secondary"
+                    icon={Pencil}
+                    className="self-start"
+                    data-edit=""
+                    onClick={() => setEditing(true)}
+                >
+                    {t('accounts.identity.change')}
+                </Button>
+            ) : null}
+            {saveUrl && editing ? (
+                <form
+                    noValidate
+                    className="flex flex-col gap-4"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+
+                        const typed = nid.trim();
+
+                        send(
+                            {
+                                method: 'put',
+                                url: saveUrl,
+                                data: {
+                                    // An empty box is not sent: the saved NID stays.
+                                    ...(typed === '' ? {} : { nid: typed }),
+                                    address:
+                                        newAddress.trim() === ''
+                                            ? null
+                                            : newAddress.trim(),
+                                },
+                            },
+                            {
+                                onSuccess: () => {
+                                    setEditing(false);
+                                    setNid('');
+                                    setWhole(null);
+                                },
+                            },
+                        );
+                    }}
+                >
+                    <FormField
+                        id="nid"
+                        label={t('accounts.identity.nid_field')}
+                        hint={
+                            nidMasked
+                                ? t('accounts.identity.nid_keep')
+                                : t('accounts.identity.nid_hint')
+                        }
+                        error={errors.nid}
+                        optional
+                    >
+                        {(control) => (
+                            <TextInput
+                                {...control}
+                                inputMode="numeric"
+                                autoComplete="off"
+                                maxLength={40}
+                                value={nid}
+                                onChange={(event) => setNid(event.target.value)}
+                            />
+                        )}
+                    </FormField>
+                    <FormField
+                        id="address"
+                        label={t('accounts.identity.address')}
+                        error={errors.address}
+                        optional
+                    >
+                        {(control) => (
+                            <Textarea
+                                {...control}
+                                rows={2}
+                                maxLength={300}
+                                autoComplete="off"
+                                value={newAddress}
+                                onChange={(event) =>
+                                    setNewAddress(event.target.value)
+                                }
+                            />
+                        )}
+                    </FormField>
+                    <p className="text-small text-text-secondary">
+                        {t('accounts.identity.step_up_note')}
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                        <Button type="submit" loading={busy}>
+                            {t('common.actions.save')}
+                        </Button>
+                        <Button
+                            variant="secondary"
+                            disabled={busy}
+                            onClick={() => {
+                                setEditing(false);
+                                setNid('');
+                                setNewAddress(address ?? '');
+                            }}
+                        >
+                            {t('common.actions.cancel')}
+                        </Button>
+                    </div>
+                </form>
+            ) : null}
+        </div>
+    );
+}

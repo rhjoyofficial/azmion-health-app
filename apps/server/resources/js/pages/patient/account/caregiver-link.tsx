@@ -1,3 +1,327 @@
-// A page of plan-WP-08 (Files, Web). Empty since step 1; one owner: group E (screens), who builds it
-// against types/accounts-pages.d.ts with its test first.
-export {};
+// PA-90 link a caregiver, or change a link (plan-WP-08 decisions 14, 21, 22 and 46, FL-40).
+// Invite (`link` is null): the number, the ticks, how long, and the `caregiver_link` text to agree
+// to. The number is confirmed once, in a dialog that says what will happen; the write names the
+// version of the text the form showed. The invitation code comes back once and is only printed.
+// Change (`link` is set): the ticks and the end of a live link, and "Remove link" after a confirm.
+// Creating a link and widening one ask for a fresh second step (the server decides; the dialog
+// opens and the same write is sent again); narrowing and removing never do.
+import { useState } from 'react';
+import {
+    AccountCard,
+    AccountPage,
+    useAccountRun,
+    useBusy,
+} from '@/kit/accounts/account-page';
+import { ConsentTextBlock } from '@/kit/accounts/consent-text';
+import {
+    IssuedCode,
+    NumberConfirmDialog,
+} from '@/kit/accounts/invitation-parts';
+import { ScopePicker } from '@/kit/accounts/scope-picker';
+import { Button } from '@/kit/actions/button';
+import { usePageErrors } from '@/kit/auth/code-step';
+import type { FieldErrors } from '@/kit/auth/code-step';
+import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { ErrorSummary } from '@/kit/forms/error-summary';
+import { FormField } from '@/kit/forms/form-field';
+import type { FieldResult } from '@/kit/forms/parsed-field';
+import { PhoneInput } from '@/kit/forms/phone-input';
+import { RadioGroup } from '@/kit/forms/radio-group';
+import { formatDate } from '@/kit/i18n/format';
+import { useI18n } from '@/kit/i18n/i18n';
+import type {
+    CaregiverLinkPageProps,
+    CaregiverScope,
+} from '@/types/accounts-pages';
+
+/** "keep" = leave the end of the link as it is; "none" = no end date; else the days of a preset. */
+type EndChoice = 'keep' | 'none' | `days:${number}`;
+
+const TICK_ID = 'consent-caregiver_link';
+
+export default function CaregiverLink(props: CaregiverLinkPageProps) {
+    const { t, digits } = useI18n();
+    const errors = usePageErrors();
+    const { run, dialog } = useAccountRun(props.stepUp);
+    const { busy, send } = useBusy(run);
+    const link = props.link;
+    const [phone, setPhone] = useState<FieldResult<string>>({
+        value: null,
+        text: '',
+    });
+    const [scopes, setScopes] = useState<CaregiverScope[]>(link?.scopes ?? []);
+    const [end, setEnd] = useState<EndChoice | undefined>(
+        link === null ? undefined : link.validUntil === null ? 'none' : 'keep',
+    );
+    const [agreed, setAgreed] = useState(false);
+    const [clientErrors, setClientErrors] = useState<FieldErrors>({});
+    const [submits, setSubmits] = useState(0);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const [removeOpen, setRemoveOpen] = useState(false);
+    const day = (moment: string) => formatDate(moment, { digits });
+
+    // What the server refused, by field; the whole-form refusal is the frame's.
+    const shown: FieldErrors = {
+        phone: clientErrors.phone ?? errors.phone ?? errors.confirmed,
+        scopes: errors.scopes,
+        end_preset_days: clientErrors.end_preset_days ?? errors.end_preset_days,
+        versions: clientErrors.versions ?? errors.versions,
+    };
+
+    const endOptions: { value: EndChoice; label: string }[] = [
+        ...(link !== null && link.validUntil !== null
+            ? [
+                  {
+                      value: 'keep' as const,
+                      label: t('accounts.caregiver_link.end.keep', {
+                          date: day(link.validUntil),
+                      }),
+                  },
+              ]
+            : []),
+        ...props.endPresetsDays.map((days) => ({
+            value: `days:${days}` as const,
+            label: t('accounts.caregiver_link.end.days', { count: days }),
+        })),
+        { value: 'none', label: t('accounts.caregiver_link.end.none') },
+    ];
+
+    /** `end_preset_days` as the server takes it; left out when the end is kept as it is. */
+    const endPayload = (): { end_preset_days?: number | null } => {
+        if (end === undefined || end === 'keep') {
+            return {};
+        }
+
+        return {
+            end_preset_days: end === 'none' ? null : Number(end.slice(5)),
+        };
+    };
+
+    const checkInvite = (): boolean => {
+        const found: FieldErrors = {};
+
+        if (phone.value === null) {
+            found.phone = phone.error ?? t('forms.required');
+        }
+
+        if (end === undefined) {
+            found.end_preset_days = t('accounts.caregiver_link.end.required');
+        }
+
+        if (props.document !== null && !agreed) {
+            found.versions = t('accounts.caregiver_link.agree_required');
+        }
+
+        setClientErrors(found);
+        setSubmits((count) => count + 1);
+
+        return Object.keys(found).length === 0;
+    };
+
+    const sendInvite = () => {
+        send(
+            {
+                method: 'post',
+                url: props.actions.submit,
+                data: {
+                    phone: phone.value,
+                    confirmed: true,
+                    scopes,
+                    ...endPayload(),
+                    ...(props.document === null
+                        ? {}
+                        : {
+                              versions: {
+                                  caregiver_link: props.document.version,
+                              },
+                          }),
+                },
+            },
+            {
+                onSuccess: () => {
+                    // Sent: the form starts clean, so the same number is not sent twice.
+                    setConfirmOpen(false);
+                    setPhone({ value: null, text: '' });
+                    setAgreed(false);
+                },
+                onError: () => setConfirmOpen(false),
+                // The second step takes over: its dialog must be the only one open.
+                onDeferred: () => setConfirmOpen(false),
+            },
+        );
+    };
+
+    const saveChange = () => {
+        setClientErrors({});
+        setSubmits((count) => count + 1);
+        send({
+            method: 'put',
+            url: props.actions.submit,
+            data: { scopes, ...endPayload() },
+        });
+    };
+
+    const removeUrl = props.actions.remove;
+
+    return (
+        <AccountPage
+            title={
+                link === null
+                    ? t('accounts.caregiver_link.title_new')
+                    : t('accounts.caregiver_link.title_change')
+            }
+            intro={
+                link === null
+                    ? t('accounts.caregiver_link.intro_new', {
+                          name: props.person.name,
+                      })
+                    : t('accounts.caregiver_link.intro_change', {
+                          caregiver: link.caregiverName,
+                          person: props.person.name,
+                          date: day(link.acceptedAt),
+                      })
+            }
+            back={{
+                href: props.actions.back,
+                label: t('accounts.caregiver_link.back'),
+            }}
+            problem={props.problem}
+            dialog={dialog}
+        >
+            <IssuedCode code={props.issuedCode} />
+            <AccountCard
+                title={
+                    link === null
+                        ? t('accounts.caregiver_link.card_new')
+                        : t('accounts.caregiver_link.card_change')
+                }
+            >
+                <ErrorSummary
+                    errors={shown}
+                    fieldIds={{ versions: TICK_ID }}
+                    focusKey={submits}
+                />
+                <form
+                    noValidate
+                    className="flex flex-col gap-6"
+                    onSubmit={(event) => {
+                        event.preventDefault();
+
+                        if (busy) {
+                            return;
+                        }
+
+                        if (link !== null) {
+                            saveChange();
+                        } else if (checkInvite()) {
+                            setConfirmOpen(true);
+                        }
+                    }}
+                >
+                    {link === null ? (
+                        <FormField
+                            id="phone"
+                            label={t('accounts.caregiver_link.phone')}
+                            hint={t('accounts.caregiver_link.phone_hint')}
+                            error={shown.phone}
+                            required
+                        >
+                            {(control) => (
+                                <PhoneInput
+                                    {...control}
+                                    value={phone.value}
+                                    onValueChange={setPhone}
+                                />
+                            )}
+                        </FormField>
+                    ) : null}
+                    {/* The ids are where the error summary's links land. */}
+                    <div id="scopes">
+                        <ScopePicker<CaregiverScope>
+                            legend={t('accounts.caregiver_link.scopes')}
+                            hint={t('accounts.caregiver_link.scopes_hint')}
+                            offered={props.scopesOffered}
+                            value={scopes}
+                            onChange={setScopes}
+                            error={shown.scopes}
+                        />
+                    </div>
+                    <div id="end_preset_days">
+                        <RadioGroup<EndChoice>
+                            label={t('accounts.caregiver_link.end.label')}
+                            hint={
+                                link === null
+                                    ? undefined
+                                    : t('accounts.caregiver_link.more_hint')
+                            }
+                            options={endOptions}
+                            value={end}
+                            onChange={setEnd}
+                            error={shown.end_preset_days}
+                            required
+                        />
+                    </div>
+                    {props.document !== null && link === null ? (
+                        <ConsentTextBlock
+                            text={props.document}
+                            checked={agreed}
+                            onCheckedChange={setAgreed}
+                            error={shown.versions}
+                        />
+                    ) : null}
+                    <Button type="submit" block loading={busy && !confirmOpen}>
+                        {link === null
+                            ? t('accounts.caregiver_link.send')
+                            : t('accounts.caregiver_link.save')}
+                    </Button>
+                </form>
+            </AccountCard>
+
+            {link !== null && removeUrl !== null ? (
+                <AccountCard
+                    title={t('accounts.caregiver_link.remove_section')}
+                    description={t('accounts.caregiver_link.remove_hint')}
+                >
+                    <Button
+                        variant="danger"
+                        className="self-start"
+                        onClick={() => setRemoveOpen(true)}
+                    >
+                        {t('accounts.caregiver_link.remove')}
+                    </Button>
+                    <ConfirmDialog
+                        open={removeOpen}
+                        onOpenChange={setRemoveOpen}
+                        tone="danger"
+                        title={t('accounts.caregiver_link.remove_title', {
+                            name: link.caregiverName,
+                        })}
+                        description={t('accounts.caregiver_link.remove_body', {
+                            caregiver: link.caregiverName,
+                            person: props.person.name,
+                        })}
+                        confirmLabel={t('accounts.caregiver_link.remove')}
+                        cancelLabel={t('accounts.caregiver_link.keep')}
+                        busy={busy}
+                        onConfirm={() =>
+                            send(
+                                { method: 'delete', url: removeUrl },
+                                { onSuccess: () => setRemoveOpen(false) },
+                            )
+                        }
+                    />
+                </AccountCard>
+            ) : null}
+
+            <NumberConfirmDialog
+                open={confirmOpen}
+                onOpenChange={setConfirmOpen}
+                phone={phone.value ?? ''}
+                description={t('accounts.caregiver_link.confirm_body')}
+                confirmLabel={t('accounts.caregiver_link.send')}
+                busy={busy}
+                onConfirm={sendInvite}
+            />
+        </AccountPage>
+    );
+}

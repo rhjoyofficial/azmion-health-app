@@ -735,3 +735,49 @@ describe('my data rights: the requests', () => {
         expect(get.mock.calls[0]?.[2]).toMatchObject({ only: ['requests'] });
     });
 });
+
+// The correct form of two cases above (they stay as they were committed):
+// - "marks the data rights tab" expected the page title on the tab; the tab word is the lead's
+//   `accounts.tabs.data_rights` ("My data"), so the open tab is told by its link.
+// - 'says "Request received" when the request went in' asked that no status region exists before
+//   the request; the patient frame always has an empty live region (kit/feedback/banner), so the
+//   words are looked for, and the region that reads them out is the one around them.
+describe('my data rights: corrected cases', () => {
+    it('marks the data rights tab by its link', () => {
+        renderKit(<DataRights {...props} />);
+
+        expect(
+            within(
+                screen.getByRole('navigation', { name: 'Account pages' }),
+            ).getByRole('link', { current: 'page' }),
+        ).toHaveAttribute('href', '/app/tab/data_rights');
+    });
+
+    it('says "Request received", read out, only after the request went in', async () => {
+        const user = userEvent.setup();
+        renderKit(<DataRights {...alone} />);
+
+        expect(screen.queryByText('Request received')).toBeNull();
+
+        await user.click(
+            screen.getByRole('button', { name: 'Prepare my data' }),
+        );
+        await user.click(
+            within(screen.getByRole('alertdialog')).getByRole('button', {
+                name: 'Prepare my data',
+            }),
+        );
+
+        const callbacks = post.mock.calls[0]?.[2] as Callbacks;
+
+        act(() => {
+            callbacks.onSuccess?.(pageWith(null));
+            callbacks.onFinish?.();
+        });
+
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(
+            screen.getByText('Request received').closest('[role="status"]'),
+        ).not.toBeNull();
+    });
+});
