@@ -1,12 +1,20 @@
 // One support number move (plan-WP-08 decision 37): two different people decide. The check needs
 // a note and a reason; the approval says in plain words what happens and to whom before its button
 // works, and is never offered to the checker; a refusal takes a reason; a closed request offers
-// nothing. The evidence picture is a link, never loaded with the page. Both languages, Light and
+// nothing. No approval before the waiting time is over (CR-33): the page says from when, and the
+// server decides. The evidence picture is a link, never loaded with the page. Both languages, Light and
 // Night, axe clean.
 import { router } from '@inertiajs/react';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
@@ -27,6 +35,7 @@ const pending: PhoneMovePageProps = {
         birthDateMatched: false,
         objectedAt: null,
         createdAt: '2026-12-20T10:00:00+06:00',
+        approvableAt: '2026-12-21T10:00:00+06:00',
         checkedByName: null,
         checkNote: null,
         approvedByName: null,
@@ -79,8 +88,18 @@ async function giveReason(
     return dialog;
 }
 
+/** Only the date is fake, so typing and waiting work as always. */
+function itIs(time: string) {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date(time) });
+}
+
+afterEach(() => {
+    vi.useRealTimers();
+});
+
 beforeEach(() => {
     vi.clearAllMocks();
+    itIs('2026-12-22T09:00:00+06:00');
     setAdminPage('/admin/phone-moves/m1', {
         permissions: ['accounts.phone_move.approve'],
     });
@@ -321,6 +340,7 @@ describe('number move request', () => {
                 move={{
                     ...verified.move,
                     status: 'completed',
+                    approvableAt: null,
                     oldPhoneMasked: null,
                     newPhoneMasked: null,
                     approvedByName: 'Rafiq Hasan',
@@ -365,6 +385,7 @@ describe('number move request', () => {
                 move={{
                     ...pending.move,
                     status: 'rejected',
+                    approvableAt: null,
                     objectedAt: '2026-12-20T15:00:00+06:00',
                 }}
                 actions={{
@@ -394,5 +415,114 @@ describe('number move request', () => {
             'href',
             '/admin/phone-moves',
         );
+    });
+});
+
+describe('number move request, the waiting time before an approval', () => {
+    const line = {
+        en: 'Can be approved from 21/12/2026 10:00 am. The owner has until then to stop the move.',
+        bn: /^21\/12\/2026 .*10:00.* থেকে অনুমোদন করা যাবে। এর মধ্যে মালিক চাইলে এটি থামাতে পারেন।$/,
+    };
+    /** A checked request as the server sends it before the time: no address to approve. */
+    const early: PhoneMovePageProps = {
+        ...verified,
+        actions: { ...verified.actions, approve: null },
+    };
+
+    it.each(['en', 'bn'] as const)(
+        'a checked request says from when, in place of the button, %s',
+        async (locale) => {
+            itIs('2026-12-20T18:00:00+06:00');
+            const { container } = renderKit(<PhoneMove {...early} />, {
+                locale,
+            });
+
+            expect(screen.getByText(line[locale])).toBeInTheDocument();
+            expect(
+                screen.queryByRole('button', {
+                    name:
+                        locale === 'en'
+                            ? 'Approve the move'
+                            : 'স্থানান্তরের অনুমোদন দিন',
+                }),
+            ).toBeNull();
+            await expectNoAxeViolations(container);
+        },
+    );
+
+    it('a request can be refused during the waiting time', () => {
+        itIs('2026-12-20T18:00:00+06:00');
+        renderKit(<PhoneMove {...early} />);
+
+        expect(
+            screen.getByRole('button', { name: 'Refuse the request' }),
+        ).toBeEnabled();
+    });
+
+    it('a request that waits for its check says it too, and can be checked', () => {
+        itIs('2026-12-20T18:00:00+06:00');
+        renderKit(<PhoneMove {...pending} />);
+
+        expect(screen.getByText(line.en)).toBeInTheDocument();
+        expect(
+            screen.getByRole('button', { name: 'Mark as checked' }),
+        ).toBeEnabled();
+    });
+
+    it('the checker reads it beside the words that another must approve', () => {
+        itIs('2026-12-20T18:00:00+06:00');
+        renderKit(<PhoneMove {...early} viewerIsChecker />);
+
+        expect(screen.getByText(line.en)).toBeInTheDocument();
+        expect(
+            screen.getByText('Another staff member must approve it.'),
+        ).toBeInTheDocument();
+    });
+
+    it('after the time the line is gone and the button is there', () => {
+        const { rerender } = renderKit(<PhoneMove {...verified} />);
+
+        expect(
+            screen.getByRole('button', { name: 'Approve the move' }),
+        ).toBeInTheDocument();
+        expect(screen.queryByText(line.en)).toBeNull();
+
+        rerender(<PhoneMove {...pending} />);
+        expect(screen.queryByText(line.en)).toBeNull();
+
+        rerender(<PhoneMove {...early} viewerIsChecker />);
+        expect(screen.queryByText(line.en)).toBeNull();
+    });
+
+    it('the server decides: without its address the line stays, whatever this clock says', () => {
+        renderKit(<PhoneMove {...early} />);
+
+        expect(screen.getByText(line.en)).toBeInTheDocument();
+        expect(
+            screen.queryByRole('button', { name: 'Approve the move' }),
+        ).toBeNull();
+    });
+
+    it('an approval the server calls too early shows as an error, never as done', async () => {
+        const user = userEvent.setup();
+        renderKit(<PhoneMove {...verified} />);
+
+        await user.click(
+            screen.getByRole('button', { name: 'Approve the move' }),
+        );
+        const dialog = await giveReason(user, 'Second check agrees');
+        await user.click(
+            within(dialog).getByRole('button', { name: 'Approve the move' }),
+        );
+        const sent = post.mock.calls[0]?.[2] as unknown as {
+            onError: (errors: Record<string, string>) => void;
+        };
+        act(() => sent.onError({ form: 'It is too early to approve.' }));
+
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'It is too early to approve.',
+        );
+        expect(screen.queryByText('Moved')).toBeNull();
     });
 });
