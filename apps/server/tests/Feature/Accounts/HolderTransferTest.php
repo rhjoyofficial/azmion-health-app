@@ -55,6 +55,20 @@ it('hands the family over: both rows swap, the group follows, the new holder is 
     expect($notice->user_id)->toBe($adult->id)->and($notice->body_enc)->toContain($group->name);
 })->with(['who managed dependants' => [true], 'who did not' => [false]]);
 
+it('tells the new holder, in their language, that the waiting invitations have ended and can be sent again', function (string $locale, string $words): void {
+    [$group, $holder, , $adult, $member] = htrFamily();
+    DB::table('users')->where('id', $adult->id)->update(['locale' => $locale]);
+    PeopleFixtures::web($holder, stepUp: true);
+
+    PeopleFixtures::form('post', "/app/family/{$group->id}/holder", ['member_id' => $member->id])->assertSessionHasNoErrors();
+
+    $body = PeopleFixtures::notice('accounts.holder_transferred')->body_enc;
+    expect($body)->toContain($group->name)->and($body)->toEndWith($words);
+})->with([
+    'bn' => ['bn', 'বড়দের যে আমন্ত্রণগুলো অপেক্ষায় ছিল, সেগুলো শেষ হয়ে গেছে। আপনি চাইলে আবার পাঠাতে পারবেন।'],
+    'en' => ['en', 'Invitations to adults that were still waiting have ended. You can send them again.'],
+]);
+
 it('moves the holder rights with it: the old holder may leave, the new one invites', function (): void {
     [$group, $holder, $karim, $adult, $member] = htrFamily();
     PeopleFixtures::web($holder, stepUp: true);
