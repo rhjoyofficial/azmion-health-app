@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Http\Controllers\Web\CaregiverController;
 use App\Modules\Accounts\Http\Controllers\Web\ConsentController;
 use App\Modules\Accounts\Http\Controllers\Web\DependantController;
 use App\Modules\Accounts\Http\Controllers\Web\FamilyController;
@@ -91,6 +92,17 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::get('invitations', [InvitationController::class, 'index'])->name('invitations');
             Route::post('invitations/{invitation}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
             Route::post('invitations/{invitation}/decline', [InvitationController::class, 'decline'])->name('invitations.decline');
+        });
+        Route::middleware(['can:'.AccountPermissions::CAREGIVERS])->whereUuid(['link', 'invitation'])->group(function (): void {
+            Route::get('caregivers', [CaregiverController::class, 'index'])->middleware('throttle:api')->name('caregivers');
+            Route::get('people/{person}/caregivers/new', [CaregiverController::class, 'create'])->middleware(['throttle:api', 'person:manage'])->name('people.caregivers.create');
+            Route::post('people/{person}/caregivers', [CaregiverController::class, 'store'])->middleware(['person:manage', 'step_up', 'throttle:invites'])->name('people.caregivers.store');
+            Route::delete('people/{person}/caregiver-invitations/{invitation}', [CaregiverController::class, 'cancel'])->middleware(['throttle:api', 'person:manage'])->name('people.caregiver-invitations.destroy');
+            // {link} is loaded and asked for by the Actions: the managing side, or for DELETE also the caregiver. Only
+            // widening needs a step-up, so ChangeCaregiverScopes asks for it, not the route (decision 46).
+            Route::get('caregiver-links/{link}', [CaregiverController::class, 'show'])->middleware('throttle:api')->name('caregiver-links.show');
+            Route::put('caregiver-links/{link}', [CaregiverController::class, 'update'])->middleware('throttle:api')->name('caregiver-links.update');
+            Route::delete('caregiver-links/{link}', [CaregiverController::class, 'destroy'])->middleware('throttle:api')->name('caregiver-links.destroy');
         });
         Route::middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api'])->whereUuid(['group', 'dependant'])->group(function (): void {
             Route::get('family/dependants/new', [DependantController::class, 'create'])->name('family.dependants.first');

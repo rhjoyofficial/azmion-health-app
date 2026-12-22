@@ -4,7 +4,115 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Controllers\Web;
 
-/**
- * A web controller (plan-WP-08 Files). Empty since step 1; one owner: group A (people), who builds it test first.
- */
-final class CaregiverController {}
+use App\Modules\Accounts\Actions\Caregivers\ChangeCaregiverScopes;
+use App\Modules\Accounts\Actions\Caregivers\EndCaregiverLink;
+use App\Modules\Accounts\Actions\Caregivers\InviteCaregiver;
+use App\Modules\Accounts\Actions\Invitations\CancelInvitation;
+use App\Modules\Accounts\Http\Middleware\BindPerson;
+use App\Modules\Accounts\Http\Requests\CaregiverRequest;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Accounts\Support\CaregiverLinks;
+use App\Modules\Accounts\Support\CaregiverLists;
+use App\Modules\Accounts\Support\ConsentPages;
+use App\Modules\Accounts\Support\ConsentRows;
+use App\Modules\Accounts\Support\Families;
+use App\Modules\Accounts\Support\IssuedCode;
+use App\Modules\Accounts\Support\PeopleLists;
+use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\Scope;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Response;
+
+/** Caregivers (plan-WP-08 decisions 21 and 22, PA-90): the lists, linking one by phone, changing and ending a link. */
+final class CaregiverController
+{
+    private const string LIST = '/app/caregivers';
+
+    public function index(Request $request, CaregiverLists $lists, Families $families): Response
+    {
+        $user = AccountPages::user($request);
+
+        return AccountPages::render('caregivers', ['tabs' => AccountPages::tabs($families->ownPerson($user))] + $lists->forPage($user));
+    }
+
+    public function create(Request $request, CaregiverLinks $links, ConsentRows $consent): Response
+    {
+        $person = BindPerson::person($request);
+
+        return $this->form($request, $links, $person, [
+            'link' => null,
+            'document' => ConsentPages::documents($consent->current(InviteCaregiver::CONSENT))[0],
+            'issuedCode' => IssuedCode::take($request, IssuedCode::CAREGIVER),
+            'actions' => ['submit' => "/app/people/{$person->id}/caregivers", 'remove' => null, 'back' => self::LIST],
+        ]);
+    }
+
+    public function store(CaregiverRequest $request, InviteCaregiver $invite): RedirectResponse
+    {
+        $person = BindPerson::person($request);
+        $issued = $invite->handle(AccountPages::user($request), $person->id, $request->phone(), $request->scopes(), $request->endPresetDays(), $request->versions());
+        IssuedCode::put($request, IssuedCode::CAREGIVER, $issued);
+
+        return redirect()->to("/app/people/{$person->id}/caregivers/new", 303);
+    }
+
+    public function cancel(Request $request, CancelInvitation $cancel): RedirectResponse
+    {
+        $cancel->caregiver(AccountPages::user($request), BindPerson::person($request)->id, strtolower((string) $request->route('invitation')));
+
+        return back(303);
+    }
+
+    public function show(Request $request, CaregiverLinks $links, PersonAccess $access): Response
+    {
+        $link = $links->find(self::linkId($request));
+        $access->authorize(AccountPages::user($request), (string) $link->person_id, Scope::Manage);
+        $url = "/app/caregiver-links/{$link->id}";
+
+        return $this->form($request, $links, Person::query()->findOrFail($link->person_id), [
+            'link' => [
+                'linkId' => $link->id,
+                'caregiverName' => (string) Person::query()->where('user_id', $link->caregiver_user_id)->value('display_name'),
+                'scopes' => $links->scopesOf($link),
+                'validUntil' => CaregiverLists::until($link),
+                'acceptedAt' => PeopleLists::iso($link->accepted_at),
+            ],
+            'document' => null,
+            'issuedCode' => null,
+            'actions' => ['submit' => $url, 'remove' => $url, 'back' => self::LIST],
+        ]);
+    }
+
+    public function update(CaregiverRequest $request, ChangeCaregiverScopes $change): RedirectResponse
+    {
+        $change->handle(AccountPages::user($request), self::linkId($request), $request->scopes(), $request->keepsEnd(), $request->endPresetDays());
+
+        return redirect()->to(self::LIST, 303);
+    }
+
+    public function destroy(Request $request, EndCaregiverLink $end): RedirectResponse
+    {
+        $end->handle(AccountPages::user($request), self::linkId($request));
+
+        return redirect()->to(self::LIST, 303);
+    }
+
+    /** @param  array<string, mixed>  $props */
+    private function form(Request $request, CaregiverLinks $links, Person $person, array $props): Response
+    {
+        return AccountPages::render('caregiver-link', $props + [
+            'person' => ['personId' => $person->id, 'name' => $person->display_name],
+            'scopesOffered' => $links->offered(),
+            'endPresetsDays' => $links->endPresets(),
+            'stepUp' => AccountPages::stepUp(),
+            'problem' => AccountPages::problem($request),
+        ]);
+    }
+
+    private static function linkId(Request $request): string
+    {
+        return strtolower((string) $request->route('link'));
+    }
+}

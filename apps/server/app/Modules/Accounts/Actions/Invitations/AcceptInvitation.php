@@ -6,17 +6,24 @@ namespace App\Modules\Accounts\Actions\Invitations;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Crypto\InviteCodeMac;
+use App\Core\Notify\NotificationLink;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\AccountInvitation;
+use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\Families;
+use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\ReceivedInvitations;
+use App\Modules\Accounts\Support\Scope;
+use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use SensitiveParameter;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -36,6 +43,9 @@ final class AcceptInvitation
         private readonly ReceivedInvitations $received,
         private readonly Families $families,
         private readonly ConsentRows $consent,
+        private readonly PersonAccess $access,
+        private readonly CaregiverLinks $links,
+        private readonly SyncPatientSideRoles $roles,
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
@@ -62,7 +72,7 @@ final class AcceptInvitation
         return DB::transaction(function () use ($invitee, $invitation): AccountInvitation {
             match ($invitation->kind) {
                 'family_adult' => $this->joinFamily($invitee, $invitation),
-                default => throw new NotFoundHttpException,
+                default => $this->openLink($invitee, $invitation),
             };
 
             return $invitation->refresh();
@@ -92,8 +102,46 @@ final class AcceptInvitation
         ]));
         $this->audit->audit('family_member.added', $member, after: ['member_role' => 'adult', 'relationship' => $invitation->relationship]);
         $this->consent->write($invitee, $person->id, $this->consent->current(self::MEMBERSHIP)->firstOrFail(), 'given', 'family');
-        AccountNotices::sendAfterCommit($inviter, 'accounts.invitation_accepted', ['name' => $person->display_name], personId: $person->id);
+        AccountNotices::sendAfterCommit($inviter, 'accounts.invitation_accepted', ['name' => $person->display_name], new NotificationLink('family_member', $member->id), $person->id);
         $this->families->syncRoles($groupId);
+    }
+
+    /**
+     * The caregiver's side of decision 21: the link, its grants until the link's end date, the CG role, the notice that
+     * names who came in. The managing side must still be one: an invitation does not outlive the right to send it.
+     */
+    private function openLink(User $caregiver, AccountInvitation $invitation): void
+    {
+        $person = Person::query()->whereKey($invitation->person_id)->lockForUpdate()->firstOrFail();
+        $own = $this->families->ownPerson($caregiver);
+        $inviter = User::query()->findOrFail($invitation->invited_by);
+        if ($this->access->basis($inviter, $person->id, Scope::Manage) === null) {
+            throw new AccountsProblem('invitation_ended', 409);
+        }
+        if ($this->access->basis($caregiver, $person->id, Scope::Manage) !== null) {
+            throw new AccountsProblem('already_manages', 409);
+        }
+        $this->links->expirePassed($person->id, $caregiver->id);
+        $this->take($caregiver, $invitation);
+
+        $now = $this->clock->now();
+        try {
+            $link = DB::transaction(fn (): CaregiverLink => CaregiverLink::query()->create([
+                'person_id' => $person->id, 'caregiver_user_id' => $caregiver->id, 'status' => 'active', 'invited_by' => $inviter->id,
+                'invite_code_hash' => bin2hex((string) $invitation->invite_code_hash), 'accepted_at' => $now, 'valid_until' => $invitation->link_valid_until,
+                'created_at' => $now, 'updated_at' => $now,
+            ]));
+        } catch (UniqueConstraintViolationException) {
+            throw new AccountsProblem('already_linked', 409);
+        }
+        $scopes = CaregiverLinks::ordered($invitation->scopes ?? []);
+        $this->audit->audit('caregiver_link.accepted', $link, after: ['person_id' => $person->id, 'caregiver_user_id' => $caregiver->id, 'scopes' => $scopes]);
+        $this->links->open($inviter, $link, $scopes);
+        foreach ($this->families->managersOf($person) as $manager) {
+            AccountNotices::sendAfterCommit($manager, 'accounts.caregiver_link_active', ['caregiver' => $own->display_name, 'name' => $person->display_name],
+                new NotificationLink('caregiver_link', (string) $link->id), $person->id);
+        }
+        $this->roles->handle($caregiver);
     }
 
     /** One conditional UPDATE: of two accepts, or an accept and a cancel, one wins. */
@@ -110,7 +158,9 @@ final class AcceptInvitation
 
     private function assertOpen(AccountInvitation $invitation): void
     {
-        if ($invitation->status !== 'pending' || $invitation->expires_at->lessThanOrEqualTo($this->clock->now())) {
+        $now = $this->clock->now();
+        $linkOver = $invitation->link_valid_until !== null && $invitation->link_valid_until->lessThanOrEqualTo($now);
+        if ($invitation->status !== 'pending' || $invitation->expires_at->lessThanOrEqualTo($now) || $linkOver) {
             throw new AccountsProblem('invitation_ended', 409);
         }
     }

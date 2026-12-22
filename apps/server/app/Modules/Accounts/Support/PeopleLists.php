@@ -24,7 +24,31 @@ final class PeopleLists
         'profile', 'bookings', 'consults', 'consult_on_behalf', 'prescriptions', 'vault_all', 'payments', 'recordings', 'act_for', 'manage',
     ];
 
+    /** The user (one placeholder) is a live holder or managing adult of the family this person is a dependant of. */
+    private const string MANAGES = <<<'SQL'
+        EXISTS (
+            SELECT 1 FROM family_members d
+            JOIN family_members m ON m.family_group_id = d.family_group_id
+            JOIN persons mp ON mp.id = m.person_id
+            WHERE d.person_id = persons.id AND d.member_role = 'dependant' AND d.left_at IS NULL
+              AND m.member_role IN ('holder', 'adult') AND m.left_at IS NULL AND m.can_manage_dependants AND mp.user_id = ?
+        )
+        SQL;
+
     public function __construct(private readonly Clock $clock) {}
+
+    /**
+     * The people the viewer answers for (Scope::Manage): the own person first, then the dependants, by name.
+     *
+     * @return list<array{personId: string, name: string}>
+     */
+    public function managed(User $viewer, int $limit): array
+    {
+        return array_values(Person::query()->whereNull('deleted_at')->whereNull('erased_at')
+            ->where(fn ($people) => $people->where('user_id', $viewer->id)->orWhereRaw(self::MANAGES, [$viewer->id]))
+            ->orderByRaw('(user_id IS NOT DISTINCT FROM ?) DESC', [$viewer->id])->orderBy('display_name')->orderBy('id')->limit($limit)
+            ->get(['id', 'display_name'])->map(fn (Person $person): array => ['personId' => $person->id, 'name' => $person->display_name])->all());
+    }
 
     /**
      * GET /profiles (spec/05): the own person first, then the dependants the viewer manages and the people they care for,
@@ -35,15 +59,7 @@ final class PeopleLists
     public function people(User $viewer, ListQuery $list): Paginated
     {
         $now = $this->clock->now()->format('Y-m-d H:i:s.uP');
-        $manages = <<<'SQL'
-            EXISTS (
-                SELECT 1 FROM family_members d
-                JOIN family_members m ON m.family_group_id = d.family_group_id
-                JOIN persons mp ON mp.id = m.person_id
-                WHERE d.person_id = persons.id AND d.member_role = 'dependant' AND d.left_at IS NULL
-                  AND m.member_role IN ('holder', 'adult') AND m.left_at IS NULL AND m.can_manage_dependants AND mp.user_id = ?
-            )
-            SQL;
+        $manages = self::MANAGES;
         $scopes = <<<'SQL'
             (SELECT string_agg(DISTINCT g.scope, ',' ORDER BY g.scope) FROM access_grants g
                 JOIN caregiver_links l ON l.id = g.caregiver_link_id

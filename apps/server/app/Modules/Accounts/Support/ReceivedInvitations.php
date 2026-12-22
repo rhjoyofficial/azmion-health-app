@@ -37,7 +37,9 @@ final class ReceivedInvitations
     /** @return list<array<string, mixed>> ReceivedInvitationRow of types/accounts-pages.d.ts, the oldest first */
     public function forPage(User $user): array
     {
-        $rows = $this->to($user)->where('status', 'pending')->where('expires_at', '>', $this->clock->now())
+        $now = $this->clock->now();
+        $rows = $this->to($user)->where('status', 'pending')->where('expires_at', '>', $now)
+            ->where(fn (Builder $q) => $q->whereNull('link_valid_until')->orWhere('link_valid_until', '>', $now))
             ->orderBy('created_at')->orderBy('id')->limit(self::ON_PAGE)->get();
         $membership = $rows->contains('kind', 'family_adult') ? ConsentPages::documents($this->consent->current('family_membership')) : [];
 

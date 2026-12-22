@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Http\Controllers\Api\CaregiverLinksController;
 use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
 use App\Modules\Accounts\Http\Controllers\Api\FamiliesController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
@@ -58,6 +59,13 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
             Route::post('family-invitations/{invitation}/accept', [InvitationsController::class, 'accept'])->name('family-invitations.accept');
             Route::post('family-invitations/{invitation}/decline', [InvitationsController::class, 'decline'])->name('family-invitations.decline');
         });
+        Route::middleware(['can:'.AccountPermissions::CAREGIVERS])->group(function (): void {
+            Route::post('caregiver-links', [CaregiverLinksController::class, 'store'])->middleware(['step_up', 'throttle:invites'])->name('caregiver-links.store');
+            Route::patch('caregiver-links/{link}', [CaregiverLinksController::class, 'update'])->whereUuid('link')->middleware('throttle:api')->name('caregiver-links.update');
+            Route::delete('caregiver-links/{link}', [CaregiverLinksController::class, 'destroy'])->whereUuid('link')->middleware('throttle:api')->name('caregiver-links.destroy');
+        });
+        // The invitee has no link yet, so the invitation's own guard decides (the number and the code, decision 14).
+        Route::post('caregiver-links/{invitation}/accept', [CaregiverLinksController::class, 'accept'])->whereUuid('invitation')->middleware([$profile, 'throttle:api'])->name('caregiver-links.accept');
     });
 
 // Decision 10: the display choices of any signed-in account, from both apps. The key every role holds for its own account is the gate.

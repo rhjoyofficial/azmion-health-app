@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Accounts\CaregiverLinkFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -16,6 +17,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A caregiver invited for a person (spec/02 caregiver_links, FR-ACC-03, FR-ACC-04). What the caregiver may see is in
  * access_grants with the caregiver as grantee.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property CarbonImmutable|null $valid_until the optional end date (003020)
  */
 #[UseFactory(CaregiverLinkFactory::class)]
 final class CaregiverLink extends Model

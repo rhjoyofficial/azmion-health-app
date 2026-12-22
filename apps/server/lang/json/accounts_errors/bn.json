@@ -1,7 +1,7 @@
 {
     "accounts_errors.already_holds_family": "আপনার নিজের একটি পরিবার আগে থেকেই আছে। সেই পরিবারেই সদস্য যোগ করুন।",
     "accounts_errors.already_invited": "এই নম্বরে একটি আমন্ত্রণ আগে থেকেই অপেক্ষায় আছে। নতুন পাঠাতে আগেরটি বাতিল করুন।",
-    "accounts_errors.already_linked": "এই নম্বরটি আগে থেকেই এই মানুষটির দেখাশোনাকারীর।",
+    "accounts_errors.already_linked": "এই নম্বরটি আগে থেকেই এই মানুষটির পরিচর্যাকারীর।",
     "accounts_errors.already_manages": "এই নম্বরটি আগে থেকেই পরিবারে এই মানুষটির দেখাশোনা করে।",
     "accounts_errors.already_member": "এই নম্বরটি আগে থেকেই এই পরিবারের একজন প্রাপ্তবয়স্ক সদস্যের।",
     "accounts_errors.birth_date_impossible": "জন্ম তারিখটি দেখে নিন। এটি ভবিষ্যতের বা 120 বছরের বেশি আগের হতে পারে না।",
@@ -35,5 +35,7 @@
     "accounts_errors.phone_move_unavailable": "এই নম্বরে স্থানান্তর করা যাবে না। সাপোর্টে যোগাযোগ করুন।",
     "accounts_errors.precondition_required": "এই পরিবর্তনটি পাঠানো যায়নি। পাতাটি আবার খুলে আরেকবার চেষ্টা করুন।",
     "accounts_errors.record_read_only": "এটি ডাক্তারের লেখা। এখানে বদলানো যায় না, সংশোধনের আবেদন করুন।",
-    "accounts_errors.request_cancelled": "এই অনুরোধটি বাতিল হয়েছে। কিছুই করা হয়নি।"
+    "accounts_errors.request_cancelled": "এই অনুরোধটি বাতিল হয়েছে। কিছুই করা হয়নি।",
+    "accounts_errors.scope_needs_consults": "পরামর্শে সম্মতি দেওয়ার অনুমতি দিতে হলে পরামর্শে যোগ দেওয়ার অনুমতিও দিতে হবে।",
+    "accounts_errors.scope_not_offered": "এই অনুমতিগুলোর একটি এখন দেওয়া যায় না। পাতাটি আবার খুলে বেছে নিন।"
 }

@@ -140,4 +140,22 @@ final class Families
                 ->whereIn('member_role', ['holder', 'adult'])->where('can_manage_dependants', true)))
             ->orderBy('id')->get()->all());
     }
+
+    /**
+     * Whoever answers for this person (decisions 21, 22): the person's own account, else every live manager of the family
+     * they are a dependant of.
+     *
+     * @return list<User>
+     */
+    public function managersOf(Person $person): array
+    {
+        if ($person->user_id !== null) {
+            return array_values(User::query()->whereKey($person->user_id)->get()->all());
+        }
+
+        return array_values(User::query()->where('status', 'active')->whereIn('id', Person::query()->select('user_id')->whereNotNull('user_id')
+            ->whereIn('id', FamilyMember::query()->select('person_id')->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])->where('can_manage_dependants', true)
+                ->whereIn('family_group_id', FamilyMember::query()->select('family_group_id')->where('person_id', $person->id)->where('member_role', 'dependant')->whereNull('left_at'))))
+            ->orderBy('id')->get()->all());
+    }
 }

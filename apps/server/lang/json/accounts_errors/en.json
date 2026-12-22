@@ -35,5 +35,7 @@
     "accounts_errors.phone_move_unavailable": "This number cannot be used for a move. Contact support.",
     "accounts_errors.precondition_required": "This change could not be sent. Open the page again and try once more.",
     "accounts_errors.record_read_only": "A doctor wrote this. It cannot be changed here. Ask for a correction.",
-    "accounts_errors.request_cancelled": "This request was cancelled. Nothing was done."
+    "accounts_errors.request_cancelled": "This request was cancelled. Nothing was done.",
+    "accounts_errors.scope_needs_consults": "To let them agree to a consult, also let them join the consults.",
+    "accounts_errors.scope_not_offered": "One of these permissions cannot be given now. Open the page again and choose."
 }

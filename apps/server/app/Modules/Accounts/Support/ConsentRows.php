@@ -78,8 +78,9 @@ final class ConsentRows
     /**
      * @param  'given'|'withdrawn'  $action
      * @param  'dependant'|'family'|'caregiver_link'  $context
+     * @param  'account_invitation'|'caregiver_link'|null  $targetType  what the consent is for (decision 21), with its id
      */
-    public function write(User $givenBy, string $personId, ConsentDocument $doc, string $action, string $context): void
+    public function write(User $givenBy, string $personId, ConsentDocument $doc, string $action, string $context, ?string $targetType = null, ?string $targetId = null): void
     {
         $record = new ConsentRecord;
         $record->forceFill([
@@ -90,6 +91,8 @@ final class ConsentRows
             'consent_document_id' => $doc->getKey(),
             'action' => $action,
             'context' => $context,
+            'target_type' => $targetType,
+            'target_id' => $targetId,
             'device_session_id' => $this->context->deviceSessionId(),
             'recorded_at' => $this->clock->now(),
         ])->save();
