@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support;
 
+use App\Core\Audit\AuditContext;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\FamilyGroup;
@@ -23,7 +24,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class Families
 {
-    public function __construct(private readonly SyncPatientSideRoles $roles) {}
+    public function __construct(private readonly SyncPatientSideRoles $roles, private readonly AuditContext $audit) {}
 
     /**
      * The group, its row locked by the same no-op UPDATE the member triggers make, so two member changes of one group
@@ -48,9 +49,12 @@ final class Families
             throw new NotFoundHttpException;
         }
 
-        return FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])
+        $row = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])
             ->whereIn('person_id', Person::query()->select('id')->where('user_id', $actor->id)->whereNull('deleted_at')->whereNull('erased_at'))
             ->first() ?? throw new NotFoundHttpException;
+        $this->actAs('FAD');
+
+        return $row;
     }
 
     public function holder(User $actor, string $groupId): FamilyMember
@@ -71,7 +75,18 @@ final class Families
     /** The person row of an account; 404 for an account without one. */
     public function ownPerson(User $actor): Person
     {
-        return Person::query()->where('user_id', $actor->id)->whereNull('deleted_at')->whereNull('erased_at')->first() ?? throw new NotFoundHttpException;
+        $person = Person::query()->where('user_id', $actor->id)->whereNull('deleted_at')->whereNull('erased_at')->first() ?? throw new NotFoundHttpException;
+        $this->actAs('PAT');
+
+        return $person;
+    }
+
+    /** The role the audit and access rows name: the web's own middleware set one already, an app call has none yet. */
+    private function actAs(string $role): void
+    {
+        if ($this->audit->actorRole() === null) {
+            $this->audit->setActorRole($role);
+        }
     }
 
     /**

@@ -4,7 +4,98 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Actions\Family;
 
+use App\Core\Audit\AuditLogger;
+use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Accounts\Actions\ConsentStatus;
+use App\Modules\Accounts\Actions\Profile\ComputeCompleteness;
+use App\Modules\Accounts\Models\FamilyMember;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\BirthDate;
+use App\Modules\Accounts\Support\ConsentRows;
+use App\Modules\Accounts\Support\Families;
+use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\Relationship;
+use App\Modules\Accounts\Support\Scope;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
 /**
- * An Action (plan-WP-08 Files). Empty since step 1; one owner: group A (people), who builds it test first.
+ * Adds a dependant of any age to a family (plan-WP-08 decision 13, FR-ACC-03): the person without a login, the member
+ * row, the sign-up consent the adult ticks for them, and at or over the own-account age the declaration that they agreed.
+ * With no group named, the actor's first group is made in the same transaction (decision 11). All or nothing.
  */
-final class AddDependant {}
+final class AddDependant
+{
+    public const string DECLARATION = 'dependant_permission';
+
+    public function __construct(
+        private readonly Families $families,
+        private readonly CreateFamilyGroup $createGroup,
+        private readonly PersonAccess $access,
+        private readonly BirthDate $birthDate,
+        private readonly ComputeCompleteness $completeness,
+        private readonly ConsentRows $consent,
+        private readonly AuditLogger $audit,
+        private readonly Clock $clock,
+    ) {}
+
+    /**
+     * @param  string|null  $groupId  null: the actor holds no group yet
+     * @param  array<string, string|null>  $fields  column => value of the profile fields, checked by the Form Request; birth_date is Y-m-d
+     * @param  array<array-key, mixed>  $ticks
+     * @param  array<array-key, mixed>  $versions
+     * @return array{person: Person, groupId: string}
+     */
+    public function handle(User $actor, ?string $groupId, array $fields, Relationship $relationship, array $ticks, array $versions, bool $declared): array
+    {
+        $birth = CarbonImmutable::parse((string) $fields['birth_date'], 'UTC');
+        $this->birthDate->assertPossible($birth);
+        $needsDeclaration = $this->birthDate->hasOwnAccountAge($birth);
+        if ($groupId !== null) {
+            $this->families->manager($actor, $groupId);
+        }
+
+        return DB::transaction(function () use ($actor, $groupId, $fields, $relationship, $ticks, $versions, $declared, $needsDeclaration): array {
+            $documents = $this->consent->current(...ConsentStatus::SIGN_UP_KEYS);
+            $this->consent->assertTicked($documents, $ticks, $versions);
+            $declaration = null;
+            if ($needsDeclaration) {
+                $declaration = $this->consent->current(self::DECLARATION)->firstOrFail();
+                if (! $declared) {
+                    throw new AccountsProblem('declaration_required', 422, 'declaration');
+                }
+                ConsentRows::assertVersion($declaration, $versions);
+            }
+
+            $groupId ??= $this->createGroup->handle($actor)->id;
+            $this->families->lock($groupId);
+            // Read again under the lock: the actor may have been removed while this request waited for it.
+            $this->families->manager($actor, $groupId);
+
+            $now = $this->clock->now();
+            $person = new Person;
+            $person->forceFill([...$fields, 'user_id' => null, 'created_by' => $actor->id, 'created_at' => $now, 'updated_at' => $now]);
+            $person->forceFill(['completeness_pct' => $this->completeness->handle($person)['pct']])->save();
+            $member = $this->families->mapped(fn (): FamilyMember => FamilyMember::query()->create([
+                'family_group_id' => $groupId, 'person_id' => $person->id, 'member_role' => 'dependant', 'relationship' => $relationship->value,
+                'can_manage_dependants' => false, 'joined_at' => $now, 'created_at' => $now, 'updated_at' => $now,
+            ]));
+
+            // From here the actor manages the person: every row below says who was acted for.
+            $this->access->authorize($actor, $person->id, Scope::Manage);
+            $this->audit->audit('person.created', $person, after: ['own_profile' => false]);
+            $this->audit->audit('family_member.added', $member, after: ['member_role' => 'dependant', 'relationship' => $relationship->value]);
+            foreach ($documents as $key => $doc) {
+                $this->consent->write($actor, $person->id, $doc, ($ticks[$key] ?? null) === true ? 'given' : 'withdrawn', 'dependant');
+            }
+            if ($declaration !== null) {
+                $this->consent->write($actor, $person->id, $declaration, 'given', 'dependant');
+            }
+            $this->families->syncRoles($groupId);
+
+            return ['person' => $person, 'groupId' => $groupId];
+        }, 2);
+    }
+}

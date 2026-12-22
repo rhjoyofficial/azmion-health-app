@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Accounts\Http\Controllers\Web\ConsentController;
+use App\Modules\Accounts\Http\Controllers\Web\DependantController;
 use App\Modules\Accounts\Http\Controllers\Web\FamilyController;
 use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
 use App\Modules\Accounts\Http\Controllers\Web\HealthRowsController;
@@ -75,6 +76,14 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::middleware(['can:'.AccountPermissions::FAMILY, 'throttle:api'])->group(function (): void {
             Route::get('family', [FamilyController::class, 'index'])->name('family');
             Route::post('family', [FamilyController::class, 'store'])->name('family.store');
+        });
+        Route::middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api'])->whereUuid(['group', 'dependant'])->group(function (): void {
+            Route::get('family/dependants/new', [DependantController::class, 'create'])->name('family.dependants.first');
+            Route::post('family/dependants', [DependantController::class, 'store'])->name('family.dependants.first.store');
+            Route::get('family/{group}/dependants/new', [DependantController::class, 'create'])->name('family.dependants.create');
+            Route::post('family/{group}/dependants', [DependantController::class, 'store'])->name('family.dependants.store');
+            // {dependant}, not {person}: the Action loads the person through the group, and asks PersonAccess itself.
+            Route::delete('family/{group}/dependants/{dependant}', [DependantController::class, 'destroy'])->middleware('step_up')->name('family.dependants.destroy');
         });
     });
 

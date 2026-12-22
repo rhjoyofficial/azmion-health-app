@@ -7,9 +7,13 @@ namespace App\Modules\Accounts\Http\Controllers\Api;
 use App\Core\Http\ETag;
 use App\Core\Http\ListQuery;
 use App\Core\Http\Paginated;
+use App\Modules\Accounts\Actions\Family\AddDependant;
+use App\Modules\Accounts\Actions\Family\RemoveDependant;
 use App\Modules\Accounts\Actions\Profile\UpdateProfile;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
+use App\Modules\Accounts\Http\Requests\DependantRequest;
 use App\Modules\Accounts\Http\Requests\ProfileRequest;
+use App\Modules\Accounts\Http\Requests\ReasonRequest;
 use App\Modules\Accounts\Http\Resources\PersonResource;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountPages;
@@ -17,6 +21,7 @@ use App\Modules\Accounts\Support\PeopleLists;
 use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 /** The app's profile rows of spec/05 M02 (`/me`, `/me/profile`, `/profiles`, `/profiles/{id}`): ETAG on the two PATCHes. */
 final class ProfilesController
@@ -54,6 +59,25 @@ final class ProfilesController
         $update->handle($user, $person->id, $request->fields(), ETag::sent($request));
 
         return $this->answer($person->refresh(), $resource->forApi($user, $person));
+    }
+
+    /** Adds a dependant (decision 13): to `family_id`, or without one to a first group made with them (decision 11). */
+    public function store(DependantRequest $request, AddDependant $add, PersonResource $resource): JsonResponse
+    {
+        $user = AccountPages::user($request);
+        $groupId = $request->input('family_id');
+        $added = $add->handle($user, is_string($groupId) ? strtolower($groupId) : null, $request->fields(), $request->relationship(),
+            $request->ticks(), $request->versions(), $request->declared());
+
+        return $this->answer($added['person']->refresh(), [...$resource->forApi($user, $added['person']), 'family_id' => $added['groupId']])->setStatusCode(201);
+    }
+
+    /** Removes a dependant (decision 13); own and cared-for people answer 404. */
+    public function destroy(ReasonRequest $request, RemoveDependant $remove): Response
+    {
+        $remove->handle(AccountPages::user($request), null, BindPerson::person($request)->id, $request->reason());
+
+        return response()->noContent();
     }
 
     /** @param  array<string, mixed>  $body */

@@ -53,6 +53,26 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * The in-app notices of families, invitations and caregivers (plan-WP-08 decision 42, group A), sent by AccountNotices.
+     * A name, never a phone, a NID or a health word (T13).
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}> key => [bn title, bn body, en title, en body]
+     */
+    public const array ACCOUNTS = [
+        'accounts.dependant_removed' => ['পরিবার থেকে একজনকে সরানো হয়েছে', '{{name}}-কে পরিবার থেকে সরানো হয়েছে। পরিবারের পাতা থেকে কিছুদিন পর্যন্ত ফিরিয়ে আনা যাবে।', 'Someone was removed from the family', '{{name}} was removed from the family. You can bring them back from the family page for some days.'],
+        'accounts.dependant_restored' => ['পরিবারে একজনকে ফেরানো হয়েছে', '{{name}} আবার পরিবারে আছেন।', 'Someone is back in the family', '{{name}} is back in the family.'],
+        'accounts.family_member_left' => ['একজন পরিবার ছেড়েছেন', '{{name}} আপনার পরিবার ছেড়ে গেছেন।', 'Someone left the family', '{{name}} left your family.'],
+        'accounts.family_member_removed' => ['আপনি আর এই পরিবারে নেই', 'পরিবারের প্রধান আপনাকে "{{family}}" থেকে সরিয়েছেন। আপনার নিজের তথ্য আগের মতোই আছে।', 'You are no longer in this family', 'The holder removed you from "{{family}}". Your own record stays as it was.'],
+        'accounts.holder_transferred' => ['এখন আপনি পরিবারের প্রধান', 'আপনি এখন "{{family}}" পরিবারের প্রধান। আপনি বড়দের আমন্ত্রণ জানাতে ও সরাতে পারবেন।', 'You are now the family holder', 'You are now the holder of "{{family}}". You can invite and remove adults.'],
+        'accounts.invitation_accepted' => ['আমন্ত্রণ গ্রহণ করা হয়েছে', '{{name}} আপনার পরিবারে যোগ দিয়েছেন। ভুল মানুষ হলে পরিবারের পাতা থেকে এখনই সরিয়ে দিন।', 'Invitation accepted', '{{name}} joined your family. If this is the wrong person, remove them now from the family page.'],
+        'accounts.invitation_declined' => ['আমন্ত্রণ ফিরিয়ে দেওয়া হয়েছে', 'শেষ তিন সংখ্যা {{last3}} নম্বরে পাঠানো আমন্ত্রণটি ফিরিয়ে দেওয়া হয়েছে।', 'Invitation declined', 'The invitation to the number ending in {{last3}} was declined.'],
+        'accounts.invitation_void' => ['আমন্ত্রণ বাতিল হয়েছে', 'শেষ তিন সংখ্যা {{last3}} নম্বরের আমন্ত্রণে অনেকবার ভুল কোড দেওয়া হয়েছে, তাই সেটি বাতিল। নতুন আমন্ত্রণ পাঠান।', 'Invitation stopped', 'Too many wrong codes were typed for the invitation to the number ending in {{last3}}, so it was stopped. Send a new one.'],
+        'accounts.caregiver_link_active' => ['দেখাশোনাকারী যুক্ত হয়েছেন', '{{caregiver}} এখন {{name}}-এর দেখাশোনাকারী। ভুল মানুষ হলে দেখাশোনাকারীর পাতা থেকে এখনই সরিয়ে দিন।', 'Caregiver linked', '{{caregiver}} is now a caregiver for {{name}}. If this is the wrong person, remove them now from the caregivers page.'],
+        'accounts.caregiver_link_changed' => ['দেখাশোনার অনুমতি বদলেছে', '{{name}}-এর জন্য আপনি কী কী করতে পারবেন তা বদলানো হয়েছে।', 'Caregiver access changed', 'What you may do for {{name}} was changed.'],
+        'accounts.caregiver_link_ended' => ['দেখাশোনা শেষ হয়েছে', '{{name}}-এর জন্য {{caregiver}}-এর দেখাশোনার অনুমতি শেষ হয়েছে।', 'Caregiver link ended', '{{caregiver}} is no longer a caregiver for {{name}}.'],
+    ];
+
+    /**
      * The text messages of the staff pages (plan-WP-09 decisions 36 and 54), key => [bn body, en body]. Sent by
      * StaffTexts through the SmsSender to a staff number: the invite, and after a phone change one to the old number and
      * one to the new. Brand first; no code, PIN or phone number; {{hours}} is the 24 hour sign-in window, {{link}} the
@@ -134,7 +154,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach (self::SECURITY as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::ACCOUNTS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
