@@ -33,6 +33,8 @@
     "feedback.error_page.419.title": "পাতার মেয়াদ শেষ",
     "feedback.error_page.422.message": "লিংকটি তালিকার কাছে এমন কিছু চাইছে যা তালিকায় নেই। মেনু থেকে তালিকাটি আবার খুলুন।",
     "feedback.error_page.422.title": "এই তালিকার লিংকটি কাজ করছে না",
+    "feedback.error_page.429.message": "এক মিনিট পরে আবার চেষ্টা করুন।",
+    "feedback.error_page.429.title": "অনেক বেশি অনুরোধ এসেছে",
     "feedback.error_page.500.message": "আমাদের দিকে কিছু একটা ভেঙেছে। আমরা খবর পেয়েছি। একটু পরে আবার চেষ্টা করুন।",
     "feedback.error_page.500.title": "কিছু একটা সমস্যা হয়েছে",
     "feedback.error_page.503.message": "আমরা পরিকল্পিত কাজ করছি। কয়েক মিনিট পরে আবার চেষ্টা করুন।",

@@ -33,6 +33,8 @@
     "feedback.error_page.419.title": "This page has expired",
     "feedback.error_page.422.message": "The link asks the list for something it does not have. Open the list again from the menu.",
     "feedback.error_page.422.title": "This list link does not work",
+    "feedback.error_page.429.message": "Please wait a minute and try again.",
+    "feedback.error_page.429.title": "Too many requests",
     "feedback.error_page.500.message": "Something broke on our side. We have been told. Please try again in a moment.",
     "feedback.error_page.500.title": "Something went wrong",
     "feedback.error_page.503.message": "We are doing planned work. Please try again in a few minutes.",
