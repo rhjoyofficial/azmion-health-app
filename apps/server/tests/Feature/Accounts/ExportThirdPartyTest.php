@@ -127,3 +127,26 @@ it('never writes the digits of the number a dependant is moved to: no page shows
 
     expect($page)->not->toContain('· 714')->and($page)->not->toContain('number ending');
 });
+
+it('names a caregiver only while they care for the person: an ended link keeps its scopes and dates, without the name', function (string $how): void {
+    [$first, $second, $child] = xtpTwoManagers();
+    RightsFixtures::caregiver($child, 'Nasrin Akter');
+    RightsFixtures::caregiver($child, 'Former Carer');
+    $former = DB::table('caregiver_links as l')->join('persons as p', 'p.user_id', '=', 'l.caregiver_user_id')->where('p.display_name', 'Former Carer')->value('l.id');
+    DB::table('caregiver_links')->where('id', $former)->update(['accepted_at' => '2027-01-05 06:00:00+00', ...match ($how) {
+        'ended by hand' => ['status' => 'revoked', 'revoked_at' => '2027-01-12 06:00:00+00'],
+        'expired' => ['status' => 'expired', 'valid_until' => '2027-01-12 06:00:00+00'],
+        // The page stops showing it at its last moment, before the job has said so.
+        'past its end' => ['valid_until' => '2027-01-12 06:00:00+00'],
+    }]);
+    DB::table('access_grants')->where('caregiver_link_id', $former)->update(['revoked_at' => '2027-01-12 06:00:00+00']);
+
+    [, $job] = RightsFixtures::export($second, $child);
+    $zip = RightsFixtures::zip((string) $job->file_id);
+
+    expect(implode("\n", $zip))->not->toContain('Former Carer')
+        ->and($zip['summary.html'])->toContain('Nasrin Akter · active')
+        ->and($zip['summary.html'])->toMatch('/<dd>ended · since · 2027-01-05 · until · 2027-01-12 · [^<]+<\/dd>/')
+        ->and($zip['data.json'])->toContain((string) $former)
+        ->and($job->refresh()->status)->toBe('ready');
+})->with(['ended by hand', 'expired', 'past its end']);
