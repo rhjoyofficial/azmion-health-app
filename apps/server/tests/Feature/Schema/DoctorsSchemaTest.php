@@ -71,6 +71,23 @@ describe('doctors', function (): void {
         schemaRefuses(fn () => Doctor::factory()->create(['bmdc_number' => $doctor->bmdc_number]), 'doctors_bmdc_number_unique');
     });
 
+    // plan-WP-10 T9 (P2): the id is the address of the public profile; a version 7 id would tell the millisecond of the application.
+    it('has a random id, which does not tell when the doctor applied, made by the factory and by the model alike', function (): void {
+        $user = User::factory()->kind('doctor')->create();
+        $made = [
+            'factory' => Doctor::factory()->create(),
+            'model' => Doctor::query()->create([
+                'user_id' => $user->id, 'full_name' => 'Dr. Model', 'bmdc_number' => 'A-2', 'sex' => 'female',
+                'languages' => ['bn'], 'status' => 'applied',
+            ]),
+        ];
+
+        foreach ($made as $how => $doctor) {
+            expect($doctor->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/', "the id of a doctor made by the {$how} tells no time")
+                ->and(Doctor::query()->whereKey($doctor->id)->exists())->toBeTrue();
+        }
+    });
+
     it('gives every sample doctor a SAMPLE- BMDC number, and real doctors any number', function (): void {
         schemaRefuses(fn () => Doctor::factory()->create(['bmdc_number' => 'A-12345']), 'doctors_sample_bmdc_check');
         schemaAccepts(fn () => Doctor::factory()->create(['bmdc_number' => 'A-12345', 'is_sample' => false]));

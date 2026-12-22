@@ -127,3 +127,64 @@ The two store addresses of decision 36 are class `role` in the WP-10 plan since 
 - CI: whether its `gd` has WebP is seen on the first CI run (the first test of `ImageVariantsTest` is red by name if not).
 - The contract against real rows: WP-11's adapter runs `DoctorDirectoryContract` with its own world. The rules for `availableFrom`, the speciality, language, sex and fee filters are held for the in-memory reference only; the adapter tests its own.
 - The Bangla words of the card need the native read of Joy's answer W12, like the rest of the glossary.
+
+## Second round: base privacy (branch `wp/10-11-base-privacy`, cut from `main` ea370d9f)
+
+Why: the privacy review of the page contract, points P2 and P3, accepted word for word (plan-WP-10 "Lead decisions on the page contract", T9). Same worktree and test database as above.
+
+| Pair | Red commit (tests alone) | Code commit | Test files in the code commit |
+|---|---|---|---|
+| P1 Ids that hold no time (review P2) | 2f52afde | ada239f2 | 0 |
+| P2 No sex on the card, `other` never offered (review P3) | 0dc08499 | 82320d81 | 0 |
+
+What changed:
+
+- `FileStore::keep()`: a file of `public-media` gets a version 4 id; every private bucket keeps version 7 made from the Clock.
+- `Doctor::newUniqueId()`: a version 4 id. The column default stays `uuidv7()`.
+- `DoctorCard::toArray()` and the kit's `DoctorCardData` have no `sex`. The value object keeps the field and the filter works as before.
+- `options()` offers the sexes in use among `female` and `male`. The rule stands in the doc block of the contract and in `DoctorDirectoryContract`.
+
+### Does anything rely on the order of these ids as the order in time? Checked before the code: no
+
+- Files: `FileStore::duplicates()` sorts by `created_at`; the id only breaks a tie. `DeleteCmsImage` and `PublishCmsVersion` sort ids only to lock rows in one fixed order. All other readers look a file up by its id.
+- Doctors: `DoctorScopeTargets` sorts by name, the directory by free time and name; the id only breaks a tie. There is no "newest" and no keyset on a doctor id.
+- Routes (`whereUuid`), `Str::isUuid`, `ObjectPath` and the route binding take every version. No constraint, trigger or test asked for version 7 on these two tables, except that `SchemaConventionsTest` pins the column default.
+
+### Why each red run was red
+
+Both red runs had all the new tests in the tree and the code of both pairs held outside it; the same files were green with the code right after.
+
+| Run | Result | Reason |
+|---|---|---|
+| PHP: `FileStoreTest`, `DoctorsSchemaTest`, both Directory folders | 11 failed, 241 passed | 3 public files and 1 doctor had a version 7 id; 5 cases found `sex` in `toArray()`; 2 rules were not in the doc block |
+| `doctor-card.test.tsx` | 1 failed, 18 passed | the server sent one field more (`sex`) than the card's type |
+| The two new contract cases, with the old `options()` of the fake put back | 2 failed | the fake offered `other` |
+
+The fake `ArrayDoctorDirectory` is a test file, so its new rule went into the red commit and the third run proves the two cases. "Private files keep a version 7 id" is a guard: green before and after.
+
+### Existing test lines changed (all for P3, all in 0dc08499)
+
+- `DoctorDirectoryValuesTest`: the keys of `toArray()` are the fields without `sex`; the expected card loses its `sex` line; two rules join the list held against the doc block.
+- `doctor-card.test.tsx`: the fixture and the field list lose `sex`. `doctor-card.browser.test.tsx`: the fixture loses it.
+- `ArrayDoctorDirectory::options()` offers `female` and `male` only. `DoctorDirectoryWorld::publicDoctor()` and `ArrayDoctorWorld` take an optional third argument `$sex`; WP-11's own world must take it too.
+
+### Final numbers
+
+| Check | Result |
+|---|---|
+| `tests/Unit/Core/Directory`, `tests/Feature/Core/Directory`, `Core/Files`, `Core/Ids`, `CmsImageTest`, `LiveCmsImageTest`, `PublicFileTest`, `BrandLogoTest`, `BrandSaveTest`, `SettingScopeTargetsTest`, `DoctorsSchemaTest`, `SchemaConventionsTest` | 372 passed (1,244 assertions) |
+| `tests/Architecture` | 54 passed (867 assertions) |
+| Larastan, whole project | 0 errors |
+| Pint, whole project | 0 changes (1,329 files) |
+| vitest: `doctor-card.test.tsx`, `pages/dev` | 6 files, 37 passed |
+| `doctor-card.browser.test.tsx` | 2 passed |
+| types, lint, format | clean |
+
+The first try of the PHP run was cut by its own limit of 7 minutes on a full PC, with no failure up to there. It ran again whole, in two calls; the numbers are of that run, on 82320d81.
+
+### Left as it is
+
+- Rows written past the model take the column default, so they keep a version 7 id: the sample doctors (`SamplePart::doctor()` inserts with the query builder) and raw SQL. They are no real people. WP-11's sign-up must create the doctor through the model.
+- Files and doctors that exist already keep their ids. There is no real data yet.
+- The sentence for spec/02 section 1 (F1) that the review asks for is not in this branch; it belongs to the lead's CR list.
+- The whole PHP suite, the whole `test:browser` and the build are the lead's gate and were not run.
