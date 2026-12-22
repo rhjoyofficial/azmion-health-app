@@ -73,19 +73,29 @@ final class StartSupportNumberMove
             $byMark = $this->account('users.frozen_phone_hash', $new);
             $returns = hash_equals($new, $oldPhone);
             $account = $returns ? $byMark : $byNumber;
-            $matches = $typed->matches($account?->display_name, $account === null ? null : substr((string) $account->birth_date, 0, 10));
+            $matches = $typed->matches($account['name'] ?? null, $account['birth_date'] ?? null);
 
-            OpenSupportNumberMoveJob::dispatch($evidenceId, $account?->id, $oldPhone, $new, $matches['name'], $matches['birth_date'], $returns)->afterCommit();
+            OpenSupportNumberMoveJob::dispatch($evidenceId, $account['id'] ?? null, $oldPhone, $new, $matches['name'], $matches['birth_date'], $returns)->afterCommit();
         });
     }
 
-    /** The patient account that has this number in $column, with the name and birth date of its person. */
-    private function account(string $column, string $phone): ?object
+    /**
+     * The patient account that has this number in $column, with the name and birth date of its person.
+     *
+     * @return array{id: string, name: string|null, birth_date: string|null}|null
+     */
+    private function account(string $column, string $phone): ?array
     {
-        return User::query()->leftJoin('persons', 'persons.user_id', '=', 'users.id')
+        $row = User::query()->leftJoin('persons', 'persons.user_id', '=', 'users.id')
             ->where($column, Bytea::literal(BlindIndex::of(BlindIndex::PHONE, $phone)))
             ->where('users.account_kind', 'patient')->whereIn('users.status', OpenSupportNumberMoveJob::STATUSES)
             ->orderBy('users.id')->toBase()->first(['users.id', 'persons.display_name', 'persons.birth_date']);
+        if ($row === null) {
+            return null;
+        }
+        $born = data_get($row, 'birth_date');
+
+        return ['id' => (string) data_get($row, 'id'), 'name' => data_get($row, 'display_name'), 'birth_date' => $born === null ? null : substr((string) $born, 0, 10)];
     }
 
     /**

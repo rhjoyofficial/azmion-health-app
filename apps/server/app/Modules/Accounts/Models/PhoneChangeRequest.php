@@ -26,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property CarbonImmutable|null $approved_at
  * @property CarbonImmutable|null $completed_at
  * @property CarbonImmutable|null $objected_at
+ * @property bool $returns the way back after a wrong move: the holder of a number the account left asks for it
  * @property bool|null $name_matched
  * @property bool|null $birth_date_matched
  * @property CarbonImmutable|null $checked_at when the first of the two people checked it: what an approval names

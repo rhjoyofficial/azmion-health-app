@@ -172,7 +172,7 @@ final class FamiliesSinceMove
      */
     private function takeOut(User $staff, FamilyGroup $group, Collection $leaving, CarbonImmutable $at): void
     {
-        $people = FamilyMember::query()->where('family_group_id', $group->id)->where('member_role', 'dependant')->pluck('person_id')->map(strval(...))->values()->all();
+        $people = array_values(FamilyMember::query()->where('family_group_id', $group->id)->where('member_role', 'dependant')->pluck('person_id')->map(strval(...))->all());
         $gone = [];
         foreach ($leaving as $row) {
             $person = Person::query()->findOrFail($row->person_id);
