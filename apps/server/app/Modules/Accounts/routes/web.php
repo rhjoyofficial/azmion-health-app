@@ -129,10 +129,11 @@ foreach (['app', 'console', 'admin'] as $s) {
 // (decision 24): these stay reachable after the required consent was withdrawn. An export and a deletion ask a step-up in
 // the Action (a correction needs none, so the route cannot); a request is found only through its person (404).
 // BindDataSubject, not `person:`: a dependant removed inside the restore window is reached here too (decision 49).
+// A download is limited per file (`data_rights.export_max_downloads`), so it does not use up the requests of the day.
 Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'auth-page', 'can:'.DataRequests::ASK])
     ->name('app.')->whereUuid(['person', 'req'])->group(function (): void {
         Route::get('account/data-rights', [DataRightsController::class, 'index'])->middleware(['throttle:api', BindDataSubject::class])->name('account.data-rights');
         Route::post('people/{person}/data-requests', [DataRightsController::class, 'store'])->middleware(['throttle:exports', BindDataSubject::class])->name('people.data-requests.store');
         Route::post('data-requests/{req}/cancel', [DataRightsController::class, 'cancel'])->middleware('throttle:api')->name('data-requests.cancel');
-        Route::get('data-requests/{req}/download', [DataRightsController::class, 'download'])->middleware('throttle:exports')->name('data-requests.download');
+        Route::get('data-requests/{req}/download', [DataRightsController::class, 'download'])->middleware('throttle:api')->name('data-requests.download');
     });

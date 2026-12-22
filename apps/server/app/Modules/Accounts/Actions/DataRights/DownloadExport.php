@@ -10,10 +10,12 @@ use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
+use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\ExportJobs;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonBasis;
 use App\Modules\Accounts\Support\SensitiveAction;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\HeaderUtils;
@@ -43,32 +45,37 @@ final class DownloadExport
     ) {}
 
     /**
+     * Every check of a download and nothing else: no count, no access log row, no audit row. For the page's own request,
+     * which cannot save a file and is only sent on to the plain GET; that GET asks everything again. Throws as handle().
+     */
+    public function check(User $actor, string $requestId): void
+    {
+        [$request] = $this->allowed($actor, $requestId);
+        $job = $this->exports->find($request->export_job_id) ?? throw new NotFoundHttpException;
+        $view = $this->exports->view($job, $this->settings->int('data_rights.export_max_downloads'));
+        if ($view['status'] !== 'ready' || $view['downloadsLeft'] === 0) {
+            throw self::refusal($job->status);
+        }
+        self::file($job->file_id);
+    }
+
+    /**
      * @throws NotFoundHttpException not the actor's to see, or not an export
      * @throws AccountsProblem export_not_ready (409) while the file is being made; export_gone (410) once the export failed,
      *                         its hour passed, its downloads are used up or its file was deleted
      */
     public function handle(User $actor, string $requestId): StreamedResponse
     {
-        $request = $this->requests->find($requestId);
-        $basis = $this->requests->authorize($actor, $request->person_id, 'export');
-        if ($request->type !== 'export' || $request->export_job_id === null) {
-            throw new NotFoundHttpException;
-        }
-        $this->sensitive->check($actor);
+        [$request, $basis] = $this->allowed($actor, $requestId);
 
         [$file, $chunks] = DB::transaction(function () use ($request, $basis): array {
             $job = $this->exports->find($request->export_job_id) ?? throw new NotFoundHttpException;
             $count = $this->exports->takeDownload($job->id, $this->settings->int('data_rights.export_max_downloads'));
             if ($count === null) {
-                throw in_array($job->status, ['queued', 'running'], true)
-                    ? new AccountsProblem('export_not_ready', 409)
-                    : new AccountsProblem('export_gone', 410);
+                throw self::refusal($job->status);
             }
-            $file = $job->file_id === null ? null : StoredFile::query()->find($job->file_id);
-            if ($file === null || $file->isDeleted()) {
-                // Rolls the taken download back with the transaction.
-                throw new AccountsProblem('export_gone', 410);
-            }
+            // A refusal here rolls the taken download back with the transaction.
+            $file = self::file($job->file_id);
             $this->accessLog->log($request->person_id, $request, PersonAccess::accessBasis($basis));
             $this->audit->audit('export.downloaded', $request, after: ['export_job_id' => $job->id, 'download_count' => $count]);
 
@@ -91,5 +98,30 @@ final class DownloadExport
             'Cache-Control' => 'private, no-store',
             'Content-Security-Policy' => "default-src 'none'; sandbox",
         ]);
+    }
+
+    /** @return array{DataRightsRequest, PersonBasis} the export request, once the actor may take it here and now */
+    private function allowed(User $actor, string $requestId): array
+    {
+        $request = $this->requests->find($requestId);
+        $basis = $this->requests->authorize($actor, $request->person_id, 'export');
+        if ($request->type !== 'export' || $request->export_job_id === null) {
+            throw new NotFoundHttpException;
+        }
+        $this->sensitive->check($actor);
+
+        return [$request, $basis];
+    }
+
+    private static function refusal(string $jobStatus): AccountsProblem
+    {
+        return in_array($jobStatus, ['queued', 'running'], true) ? new AccountsProblem('export_not_ready', 409) : new AccountsProblem('export_gone', 410);
+    }
+
+    private static function file(?string $fileId): StoredFile
+    {
+        $file = $fileId === null ? null : StoredFile::query()->find($fileId);
+
+        return $file === null || $file->isDeleted() ? throw new AccountsProblem('export_gone', 410) : $file;
     }
 }

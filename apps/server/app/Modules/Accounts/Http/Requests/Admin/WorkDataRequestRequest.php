@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Http\Requests\Admin;
 
 use App\Core\Http\ProblemValidation;
+use App\Modules\Accounts\Actions\DataRights\TransitionDataRequest;
 use App\Modules\Accounts\Http\Requests\ProfileRequest;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -42,7 +43,7 @@ final class WorkDataRequestRequest extends FormRequest
         return [
             'assign' => ['sometimes', 'string', 'in:me'],
             'retry_export' => ['sometimes', 'accepted'],
-            'status' => ['required_without_all:assign,retry_export', 'string', 'in:in_progress,waiting_patient,done,refused'],
+            'status' => ['required_without_all:assign,retry_export', 'string', 'in:'.implode(',', TransitionDataRequest::statuses())],
             'note' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'outcome' => ['sometimes', 'nullable', 'string', 'max:1000'],
             'version' => ['sometimes', 'nullable', 'string', 'max:64'],
