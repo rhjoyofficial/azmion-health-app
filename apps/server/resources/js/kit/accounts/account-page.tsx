@@ -112,10 +112,28 @@ function AccountTabs({
     active?: AccountTabKey;
 }) {
     const { t } = useI18n();
+    const row = useRef<HTMLUListElement>(null);
+
+    // The row is wider than a phone and scrolls sideways: the open tab must be in view, not off the
+    // edge. Only this row moves, never the page.
+    useEffect(() => {
+        const open = row.current?.querySelector('[aria-current="page"]');
+
+        if (row.current && open) {
+            const frame = row.current.getBoundingClientRect();
+            const tab = open.getBoundingClientRect();
+
+            row.current.scrollLeft +=
+                tab.left + tab.width / 2 - (frame.left + frame.width / 2);
+        }
+    }, [active]);
 
     return (
         <nav aria-label={t('accounts.tabs.label')}>
-            <ul className="flex gap-1 overflow-x-auto border-b border-border-default">
+            <ul
+                ref={row}
+                className="flex gap-1 overflow-x-auto border-b border-border-default"
+            >
                 {tabs.map((tab) => (
                     <li key={tab.key} className="shrink-0">
                         <Link
@@ -124,7 +142,7 @@ function AccountTabs({
                                 tab.key === active ? 'page' : undefined
                             }
                             className={cn(
-                                '-mb-px inline-flex min-h-touch items-center border-b-2 border-transparent px-3 text-label text-text-primary transition-colors hover:text-text-link motion-reduce:transition-none',
+                                'inline-flex min-h-touch items-center border-b-2 border-transparent px-3 text-label text-text-primary transition-colors hover:text-text-link motion-reduce:transition-none',
                                 tab.key === active &&
                                     'border-surface-primary text-text-link',
                             )}
