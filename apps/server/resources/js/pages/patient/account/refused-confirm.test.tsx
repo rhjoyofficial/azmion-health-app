@@ -179,6 +179,7 @@ const dataRights: DataRightsPageProps = {
         ],
     },
     exportLinkHours: 24,
+    selectedPersonId: null,
     exportMaxDownloads: 3,
     stepUp,
     problem: null,
@@ -198,6 +199,7 @@ const consents: ConsentsPageProps = {
         aiListening: '/app/people/p1/ai-listening',
         withdrawOptional: '/app/people/p1/consents/withdraw-optional',
         withdrawRequired: '/app/people/p1/consents/withdraw-required',
+        agree: null,
         dataRights: '/app/account/data-rights',
     },
 };

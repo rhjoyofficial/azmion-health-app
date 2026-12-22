@@ -77,6 +77,7 @@ const dataRights: DataRightsPageProps = {
         links: {},
     },
     exportLinkHours: 24,
+    selectedPersonId: null,
     exportMaxDownloads: 3,
     stepUp,
     problem: null,

@@ -240,6 +240,7 @@ const member: FamilyMemberPageProps = {
         sharing: '/app/people/p2/sharing',
         consents: '/app/people/p2/consents',
         ownAccount: '/app/people/p2/own-account',
+        corrections: null,
         back: '/app/family',
     },
 };
@@ -609,6 +610,7 @@ const consents: ConsentsPageProps = {
         aiListening: '/app/people/p1/ai-listening',
         withdrawOptional: '/app/people/p1/consents/optional/withdraw',
         withdrawRequired: '/app/people/p1/consents/required/withdraw',
+        agree: null,
         dataRights: '/app/account/data-rights',
     },
 };
@@ -694,6 +696,7 @@ const dataRights: DataRightsPageProps = {
         links: noLinks,
     },
     exportLinkHours: 72,
+    selectedPersonId: null,
     exportMaxDownloads: 3,
     stepUp,
     problem: null,

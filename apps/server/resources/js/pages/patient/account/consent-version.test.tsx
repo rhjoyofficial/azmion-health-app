@@ -238,6 +238,7 @@ describe('a tick belongs to the version it was put on', () => {
                 sharing: null,
                 consents: null,
                 ownAccount: null,
+                corrections: null,
                 back: '/app/family',
             },
         });

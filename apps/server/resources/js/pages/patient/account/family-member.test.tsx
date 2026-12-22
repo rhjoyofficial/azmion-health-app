@@ -85,6 +85,7 @@ const managed: FamilyMemberPageProps = {
         sharing: '/app/people/p2/sharing',
         consents: '/app/people/p2/consents',
         ownAccount: null,
+        corrections: null,
         back: '/app/family',
     },
 };
@@ -130,6 +131,7 @@ const caredFor: FamilyMemberPageProps = {
         sharing: null,
         consents: null,
         ownAccount: null,
+        corrections: null,
         back: '/app/caregivers',
     },
 };
@@ -160,6 +162,7 @@ const reader: FamilyMemberPageProps = {
         sharing: null,
         consents: null,
         ownAccount: null,
+        corrections: null,
         back: '/app/family',
     },
 };

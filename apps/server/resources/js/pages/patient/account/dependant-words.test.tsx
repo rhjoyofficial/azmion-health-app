@@ -40,6 +40,7 @@ const consents: ConsentsPageProps = {
         aiListening: '/app/people/p2/ai-listening',
         withdrawOptional: '/app/people/p2/consents/withdraw-optional',
         withdrawRequired: '/app/people/p2/consents/withdraw-required',
+        agree: null,
         dataRights: '/app/account/data-rights',
     },
 };
@@ -56,6 +57,7 @@ const dataRights: DataRightsPageProps = {
     ],
     requests: none,
     exportLinkHours: 24,
+    selectedPersonId: null,
     exportMaxDownloads: 3,
     stepUp,
     problem: null,

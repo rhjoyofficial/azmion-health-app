@@ -61,6 +61,7 @@ function Harness({ data }: { data: Paginated<Row> }) {
                     failed, retry
                 </button>
             ) : null}
+            <output>{JSON.stringify(list.state.filters)}</output>
             {list.footer}
         </main>
     );
@@ -104,6 +105,17 @@ describe('useAccountList', () => {
         expect(screen.getByText('Second')).toBeVisible();
         expect(screen.queryByRole('navigation')).toBeNull();
         expect(screen.queryByRole('button', { name: 'Load more' })).toBeNull();
+    });
+
+    it('tells the state of the list from the page URL, which a partial reload always brings', () => {
+        const view = renderKit(<Harness data={paged(1, 1)} />);
+
+        expect(screen.getByText('{"person":"p1"}')).toBeVisible();
+
+        setPageProps({}, '/app/account/access-log');
+        view.rerender(<Harness data={cursor(null)} />);
+
+        expect(screen.getByText('{}')).toBeVisible();
     });
 
     it('asks for the next page with the filters of the URL kept, only this prop', async () => {

@@ -9,7 +9,7 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import { IssuedCode, NumberConfirmDialog } from './invitation-parts';
-import { looks, useLooks, wear } from '@/kit/test/accounts';
+import { looks, useBroughtIntoView, useLooks, wear } from '@/kit/test/accounts';
 
 useLooks();
 
@@ -94,6 +94,28 @@ describe('IssuedCode', () => {
         const { container } = renderKit(<IssuedCode code={null} />);
 
         expect(container).toBeEmptyDOMElement();
+    });
+});
+
+// The code is shown once and the button that sends stands a screen lower on a phone.
+describe('IssuedCode, where the reader looks', () => {
+    const seen = useBroughtIntoView();
+
+    it('comes into view when the code arrives, and not again for the same code', () => {
+        const view = renderKit(<IssuedCode code={null} />);
+
+        expect(seen).toEqual([]);
+
+        view.rerender(<IssuedCode code="481205" />);
+        expect(seen).toHaveLength(1);
+        expect(seen[0]).toContain('481205');
+
+        view.rerender(<IssuedCode code="481205" />);
+        expect(seen).toHaveLength(1);
+
+        view.rerender(<IssuedCode code="730016" />);
+        expect(seen).toHaveLength(2);
+        expect(seen[1]).toContain('730016');
     });
 });
 

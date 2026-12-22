@@ -1,7 +1,7 @@
 // What every Account page and kit/accounts test shares (plan-WP-08 group E): the four looks an axe
 // check runs in (bn and en, Light and Night), the signed-in shared props, and the small props that
 // repeat on every page (the tabs, the step-up data). Test files only: no page imports this.
-import { afterEach } from 'vite-plus/test';
+import { afterEach, beforeEach } from 'vite-plus/test';
 import { setPageProps } from '@/kit/test/setup';
 import type {
     AccountStepUp,
@@ -70,3 +70,23 @@ export const stepUp: AccountStepUp = {
     method: 'pin',
     minutes: 10,
 };
+
+/**
+ * What the page brought into view, as text, in order. jsdom has no scrollIntoView of its own: call
+ * this once in a `describe`; it puts one there for each test and takes it away again.
+ */
+export function useBroughtIntoView(): string[] {
+    const seen: string[] = [];
+
+    beforeEach(() => {
+        seen.length = 0;
+        Element.prototype.scrollIntoView = function (this: Element) {
+            seen.push(this.textContent ?? '');
+        };
+    });
+    afterEach(() => {
+        Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+    });
+
+    return seen;
+}
