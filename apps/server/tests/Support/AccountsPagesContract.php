@@ -35,10 +35,12 @@ final class AccountsPagesContract
         return self::reader()->mismatches(self::components()[$component], $props);
     }
 
-    /** Whether the page type of $component names $key itself (so a shared prop of that name is the page's own). */
+    /** Whether the page type of $component names $key itself (so a shared prop of that name is the page's own). An admin page is not listed here: no. */
     public static function declares(string $component, string $key): bool
     {
-        return self::reader()->declares(self::components()[$component], $key);
+        $type = self::components()[$component] ?? null;
+
+        return $type !== null && self::reader()->declares($type, $key);
     }
 
     /**
