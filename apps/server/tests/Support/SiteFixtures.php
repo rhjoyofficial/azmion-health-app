@@ -4,10 +4,15 @@ declare(strict_types=1);
 
 namespace Tests\Support;
 
+use App\Core\Directory\DoctorProfile;
 use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
+use App\Modules\Admin\Models\CmsEntry;
+use App\Modules\Admin\Models\CmsTopic;
+use Carbon\CarbonInterface;
+use Closure;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -89,16 +94,92 @@ final class SiteFixtures
             }
         }
 
-        // ArrayDoctorWorld makes a new id each time; the addresses in PAGES need one that is known.
-        Str::createUuidsUsing(fn () => Uuid::fromString(self::DOCTOR));
+        self::siteFakeDoctors();
+    }
+
+    /**
+     * Binds a directory of $count public doctors and gives it back, so that a test can add more or read what was asked.
+     * Their names and free times put them in the order they are made in ("Test Doctor", "Test Doctor 2", ...): the first
+     * has the id self::DOCTOR and no free time while it is alone; of several, each is free one hour after the one before.
+     */
+    public static function siteFakeDoctors(int $count = 1): ArrayDoctorDirectory
+    {
+        $now = app(Clock::class)->now();
+        $directory = new ArrayDoctorDirectory(app(Clock::class));
+        for ($number = 1; $number <= $count; $number++) {
+            $directory->add(self::doctor(
+                self::doctorId($number),
+                $number === 1 ? 'Test Doctor' : "Test Doctor {$number}",
+                $count === 1 ? null : $now->addHours($number),
+                $number,
+            ));
+        }
+        app()->instance(PublicDoctorDirectory::class, $directory);
+
+        return $directory;
+    }
+
+    /** The id of the doctor siteFakeDoctors() makes at this place; the first is self::DOCTOR. */
+    public static function doctorId(int $number): string
+    {
+        return substr(self::DOCTOR, 0, -4).sprintf('%04x', hexdec(substr(self::DOCTOR, -4)) + $number - 1);
+    }
+
+    /**
+     * A blog topic; $over changes its names, order or active flag.
+     *
+     * @param  array<string, mixed>  $over
+     */
+    public static function topic(string $slug, array $over = []): CmsTopic
+    {
+        return CmsTopic::factory()->create(['slug' => $slug, 'name_bn' => "বিষয় {$slug}", 'name_en' => "Topic {$slug}", ...$over]);
+    }
+
+    /** Puts topics on a post in this order, by the table: the first at place 1. Give both rows of a pair to do both. */
+    public static function putTopics(CmsEntry $entry, CmsTopic ...$topics): void
+    {
+        foreach (array_values($topics) as $index => $topic) {
+            DB::table('cms_entry_topics')->insert(['entry_id' => $entry->id, 'topic_id' => $topic->id, 'position' => $index + 1]);
+        }
+    }
+
+    /** A stored small copy of a CMS picture as a row only (no object): this wide, this many bytes. */
+    public static function imageCopy(string $fileId, int $width, int $bytes = 20000): void
+    {
+        DB::insert(
+            "INSERT INTO files (id, bucket, object_key, mime, size_bytes, sha256, encryption)
+             SELECT uuidv4(), bucket, ?, 'image/webp', ?, sha256, encryption FROM files WHERE id = ?",
+            ["cms-variants/{$fileId}/w{$width}", $bytes, $fileId],
+        );
+    }
+
+    /**
+     * The SQL $read sends to the database, in order: for the query ceilings of decision 35 and for "selects no blocks".
+     *
+     * @return list<string>
+     */
+    public static function queries(Closure $read): array
+    {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
         try {
-            $profile = ArrayDoctorWorld::profile('Test Doctor', null);
+            $read();
+
+            return array_values(array_column(DB::getQueryLog(), 'query'));
+        } finally {
+            DB::disableQueryLog();
+        }
+    }
+
+    private static function doctor(string $id, string $name, ?CarbonInterface $nextFreeAt, int $number): DoctorProfile
+    {
+        // ArrayDoctorWorld makes a new id each time; the addresses in PAGES need one that is known.
+        Str::createUuidsUsing(fn () => Uuid::fromString($id));
+        try {
+            return ArrayDoctorWorld::profile($name, $nextFreeAt, $number);
         } finally {
             Str::createUuidsNormally();
         }
-        $directory = new ArrayDoctorDirectory(app(Clock::class));
-        $directory->add($profile);
-        app()->instance(PublicDoctorDirectory::class, $directory);
     }
 
     /** Changes the value of a setting for the next request. */

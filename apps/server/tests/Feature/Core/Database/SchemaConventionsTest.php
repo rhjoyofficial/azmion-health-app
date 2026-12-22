@@ -90,6 +90,7 @@ it('keys every app table by a uuid id made by uuidv7(), or by a composite key na
         'doctor_daily_stats', // PK (doctor_id, day) (spec/02 M10, plan-WP-05 decision 16)
         'daily_metrics', // PK (day, metric, dimension) (spec/02 M11, plan-WP-05 decision 16)
         'staff_profiles', // PK user_id: one profile per staff or partner account (plan-WP-09 decision 35)
+        'cms_entry_topics', // PK (entry_id, topic_id): the topics of a post (plan-WP-10 decision 22a)
     ];
     $problems = [];
 

@@ -31,6 +31,7 @@ use App\Models\User;
 use App\Modules\AI\Settings\AdapterIsActiveVendor;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Education\Settings\LowDataBelowStandard;
+use App\Modules\Web\Settings\StoreAddress;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Support\Facades\DB;
@@ -86,6 +87,8 @@ it('registers the spec/08 section 4 checks and the format checks in the Core pro
         AdapterIsActiveVendor::class, LowDataBelowStandard::class,
         // AdminServiceProvider: brand.logo_file names a live uploaded logo (plan-WP-09 decision 25).
         BrandLogoFile::class,
+        // WebServiceProvider: the store addresses of the app are links to the two stores (plan-WP-10 decision 36).
+        StoreAddress::class,
     ]);
 });
 
@@ -265,7 +268,7 @@ it('checks both languages are filled on the bilingual texts', function (string $
     crossCheckSave($key, ['bn' => 'ভরা', 'en' => 'Filled']);
 
     expect($this->settings->json($key))->toEqual(['bn' => 'ভরা', 'en' => 'Filled']);
-})->with(['coverage.outside_text', 'ai.helper.rule_text', 'videos.disclaimer_text']);
+})->with(['coverage.outside_text', 'ai.helper.rule_text', 'videos.disclaimer_text', 'site.health_note_text']);
 
 it('checks the gateway addresses are IPv4 or CIDR', function (): void {
     crossCheckRefused('payments.sslcommerz_ipn_ips', ['103.26.139.0/33'], 'may hold only IPv4 addresses or CIDR blocks, not 103.26.139.0/33');
