@@ -336,14 +336,19 @@ it('gives up after a few starts when the families change every time, holding not
     $joins = 0;
     $ran = false;
 
-    expect(fn () => accountsBRaceLockWhile($family['person'],
-        function () use ($family, &$joins): void {
-            throw_if(++$joins > 20, RuntimeException::class, 'it never gives up');
-            accountsBRaceJoin($family['person']);
-        },
-        function () use (&$ran): void {
-            $ran = true;
-        }))->toThrow(StaleWrite::class);
+    // No arrow function here: it would count on a copy of $joins.
+    $attempt = function () use ($family, &$joins, &$ran): void {
+        accountsBRaceLockWhile($family['person'],
+            function () use ($family, &$joins): void {
+                throw_if(++$joins > 20, RuntimeException::class, 'it never gives up');
+                accountsBRaceJoin($family['person']);
+            },
+            function () use (&$ran): void {
+                $ran = true;
+            });
+    };
+
+    expect($attempt)->toThrow(StaleWrite::class);
 
     expect($ran)->toBeFalse()->and($joins)->toBeGreaterThan(2)->and(accountsBRaceHeld($family['group']))->toBeFalse();
 });
