@@ -108,6 +108,21 @@ export function useConsentTicks(
     };
 }
 
+/**
+ * { shownLocale } of the texts on the screen, for the consent row. It is the language the server
+ * says the texts are in, never the toggle of the page. Nothing when the texts name no language or
+ * two: one field cannot say that, and a guess would be a false word in a consent row.
+ */
+export function shownLocaleOf(texts: { locale?: 'bn' | 'en' }[]): {
+    shownLocale?: 'bn' | 'en';
+} {
+    const first = texts[0]?.locale;
+
+    return first !== undefined && texts.every((text) => text.locale === first)
+        ? { shownLocale: first }
+        : {};
+}
+
 /** The tick payload: { ticks: { key: boolean }, versions: { key: number } }, the versions shown. */
 export function consentTextPayload(
     texts: ConsentTextLike[],

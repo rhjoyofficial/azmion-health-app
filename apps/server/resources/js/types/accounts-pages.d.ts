@@ -829,7 +829,7 @@ export type ConsentRenewPersonPageProps = {
     aiListeningOff: boolean;
     problem: AuthProblem | null;
     actions: {
-        /** POST { ticks, versions }: rows with context `reconsent`, the manager as giver. */
+        /** POST { ticks, versions, shownLocale }: rows with context `reconsent`, the manager as giver. */
         submit: string;
         back: string;
     };

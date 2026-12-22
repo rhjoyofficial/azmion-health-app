@@ -65,6 +65,8 @@ export type SignInPageProps = {
 export type ConsentDocument = {
     key: 'signup_required' | 'signup_optional';
     version: number;
+    /** The language of this text, sent back as `shownLocale` with the ticks. Optional until group C sends it. */
+    locale?: 'bn' | 'en';
     required: boolean;
     title: string;
     /** Plain text paragraphs in the page language; carries the legal draft mark until AD-36 replaces it. */
@@ -176,7 +178,7 @@ export type RenewConsentPageProps = {
     /** Each managed dependant whose consent is due, with its own page (decision 50); empty at the sign-in gate. */
     dependantsDue?: { personId: string; name: string; consentUrl: string }[];
     problem: AuthProblem | null;
-    /** POST { ticks, versions }; declining the required tick signs the person out. */
+    /** POST { ticks, versions, shownLocale }; declining the required tick signs the person out. */
     actions: { submit: string };
 };
 

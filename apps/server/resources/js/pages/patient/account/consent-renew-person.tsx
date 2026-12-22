@@ -15,6 +15,7 @@ import {
 import {
     ConsentTextBlock,
     consentTextPayload,
+    shownLocaleOf,
     useConsentTicks,
 } from '@/kit/accounts/consent-text';
 import { Button } from '@/kit/actions/button';
@@ -127,10 +128,13 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
                                 send({
                                     method: 'post',
                                     url: props.actions.submit,
-                                    data: consentTextPayload(
-                                        props.documents,
-                                        ticks,
-                                    ),
+                                    data: {
+                                        ...consentTextPayload(
+                                            props.documents,
+                                            ticks,
+                                        ),
+                                        ...shownLocaleOf(props.documents),
+                                    },
                                 });
                             }
                         }}

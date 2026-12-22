@@ -9,7 +9,7 @@
 // left for later and nothing is sent for a dependant from this page.
 import { Head, Link } from '@inertiajs/react';
 import { useId, useState } from 'react';
-import { useConsentTicks } from '@/kit/accounts/consent-text';
+import { shownLocaleOf, useConsentTicks } from '@/kit/accounts/consent-text';
 import { Button } from '@/kit/actions/button';
 import {
     AuthFrame,
@@ -35,7 +35,10 @@ export default function RenewConsent(props: RenewConsentPageProps) {
     const { ticks, setTick } = useConsentTicks(props.documents);
     const [declineOpen, setDeclineOpen] = useState(false);
     const familyId = useId();
-    const payload = consentPayload(props.documents, ticks);
+    const payload = {
+        ...consentPayload(props.documents, ticks),
+        ...shownLocaleOf(props.documents),
+    };
     const declinesRequired = props.documents.some(
         (document) => document.required && ticks[document.key] !== true,
     );
