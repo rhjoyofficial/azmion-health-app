@@ -319,3 +319,27 @@ it('is closed to guests', function (): void {
     $this->get('/app/family')->assertRedirect('/app/sign-in');
     $this->postJson('/api/v1/families', ['name' => 'x'])->assertUnauthorized();
 });
+
+it('reads three groups in as many queries as one, the permission cache warm both times', function (): void {
+    [$user, $person] = PeopleFixtures::patient('Karim Ali');
+    PeopleFixtures::dependant(PeopleFixtures::group($person));
+    PeopleFixtures::web($user);
+    $count = function (): int {
+        PeopleFixtures::page('/app/family');
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        PeopleFixtures::page('/app/family');
+        DB::disableQueryLog();
+
+        return count(DB::getQueryLog());
+    };
+    $one = $count();
+    foreach (['Second', 'Third'] as $name) {
+        [, $holder] = PeopleFixtures::patient($name);
+        $more = PeopleFixtures::group($holder);
+        PeopleFixtures::adult($more, $person);
+        PeopleFixtures::dependant($more, "{$name} child");
+    }
+
+    expect($count())->toBe($one);
+});
