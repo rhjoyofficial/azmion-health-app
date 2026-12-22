@@ -1,0 +1,19 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core\Queues;
+
+/**
+ * Every queue the app sends work to (spec/01 section 7). A job says `$this->onQueue(QueueName::Maintenance)`; a job
+ * that names none goes to Default.
+ *
+ * To add a queue (`critical` for urgent alerts comes next): add its case here, then let a supervisor under `defaults`
+ * in config/horizon.php read it. Work that may not wait, or that may take long, gets a supervisor of its own, so no
+ * other queue can hold its workers. tests/Architecture/QueuesTest.php fails while a name in use is read by nobody.
+ */
+enum QueueName: string
+{
+    case Default = 'default';
+    case Maintenance = 'maintenance';
+}

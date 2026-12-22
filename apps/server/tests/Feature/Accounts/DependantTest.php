@@ -240,7 +240,7 @@ it('removes a dependant: the record kept, the access gone, the other manager tol
     PeopleFixtures::adult($group, $adult);
     PeopleFixtures::web($user, stepUp: true);
 
-    PeopleFixtures::form('delete', "/app/family/{$group->id}/dependants/{$child->id}", ['reason' => 'Moved to her aunt'], '/app/family')
+    PeopleFixtures::form('delete', "/app/family/{$group->id}/dependants/{$child->id}", ['reason' => 'no_longer_managed'], '/app/family')
         ->assertStatus(303)->assertSessionHasNoErrors();
 
     $row = FamilyMember::query()->where('person_id', $child->id)->sole();

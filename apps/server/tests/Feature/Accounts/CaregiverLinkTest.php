@@ -42,7 +42,7 @@ it('reads the end date of a link as a time and names who ended it', function ():
 /** The invite form as the page posts it. */
 function cgvForm(string $phone, array $change = []): array
 {
-    return array_replace(['phone' => $phone, 'confirmed' => true, 'scopes' => ['bookings', 'consults'], 'end_preset_days' => 30], $change);
+    return array_replace(['phone' => $phone, 'confirmed' => true, 'scopes' => ['bookings', 'consults'], 'end_preset_days' => 30, 'versions' => ['caregiver_link' => 1]], $change);
 }
 
 /** $user (step-up done) invites $caregiver for $person. @return array{0: AccountInvitation, 1: string} the invitation and its code */
@@ -385,7 +385,8 @@ it('ends a link at once from either side, and touches no other grant', function 
         ->and(cgvScopes($link))->toBe([])
         ->and(AccessGrant::query()->where('source', 'family_share')->whereNull('revoked_at')->count())->toBe(1)
         ->and(cgvHoldsCg($caregiver))->toBeFalse()
-        ->and(cgvConsents($rahima))->toBe(['given', 'withdrawn']);
+        // The invitation's consent, the link's (decision 21: the target is the invitation, then the link), and its end.
+        ->and(cgvConsents($rahima))->toBe(['given', 'given', 'withdrawn']);
     $notice = PeopleFixtures::notice('accounts.caregiver_link_ended');
     expect($notice->user_id)->toBe($side === 'patient' ? $caregiver->id : $patient->id);
     // Ended is ended: no second end, no change, no way in.
@@ -418,11 +419,12 @@ it('lets no stranger end a link', function (): void {
 it('links, changes and ends from the app', function (): void {
     [$patient, $rahima] = PeopleFixtures::patient('Rahima Begum');
     [$caregiver] = PeopleFixtures::patient('Nasrin');
-    $form = cgvForm((string) $caregiver->phone_enc, ['person_id' => $rahima->id]);
+    $form = cgvForm((string) $caregiver->phone_enc);
+    $url = "/api/v1/profiles/{$rahima->id}/caregiver-links";
 
-    PeopleFixtures::api('POST', '/api/v1/caregiver-links', $form, PeopleFixtures::app($patient))->assertForbidden()->assertJsonPath('code', 'step_up_required');
-    PeopleFixtures::api('POST', '/api/v1/caregiver-links', $form, PeopleFixtures::app($caregiver, stepUp: true))->assertNotFound();
-    $sent = PeopleFixtures::api('POST', '/api/v1/caregiver-links', $form, PeopleFixtures::app($patient, stepUp: true))->assertCreated();
+    PeopleFixtures::api('POST', $url, $form, PeopleFixtures::app($patient))->assertForbidden()->assertJsonPath('code', 'step_up_required');
+    PeopleFixtures::api('POST', $url, $form, PeopleFixtures::app($caregiver, stepUp: true))->assertNotFound();
+    $sent = PeopleFixtures::api('POST', $url, $form, PeopleFixtures::app($patient, stepUp: true))->assertCreated();
     $id = PeopleFixtures::api('POST', "/api/v1/caregiver-links/{$sent->json('id')}/accept", ['code' => $sent->json('code')], PeopleFixtures::app($caregiver))->assertOk()->json('id');
     $link = CaregiverLink::query()->sole();
     expect($id)->toBe($link->id);

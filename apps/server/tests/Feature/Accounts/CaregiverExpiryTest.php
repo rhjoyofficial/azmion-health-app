@@ -109,7 +109,7 @@ it('takes a new link for the same two people while the passed one still waits fo
     $old = cgxLink($rahima, $caregiver, CarbonImmutable::now()->addDay());
     $this->clock->advance('2 days');
     PeopleFixtures::web($patient, stepUp: true);
-    PeopleFixtures::form('post', "/app/people/{$rahima->id}/caregivers", ['phone' => $caregiver->phone_enc, 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => null])->assertSessionHasNoErrors();
+    PeopleFixtures::form('post', "/app/people/{$rahima->id}/caregivers", ['phone' => $caregiver->phone_enc, 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => null, 'versions' => ['caregiver_link' => 1]])->assertSessionHasNoErrors();
     [, $props] = PeopleFixtures::page("/app/people/{$rahima->id}/caregivers/new");
     PeopleFixtures::web($caregiver);
 

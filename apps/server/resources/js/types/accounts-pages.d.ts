@@ -364,6 +364,8 @@ export type FamilyMemberPageProps = {
         consents: string | null;
         /** GET PA-92: a dependant at the own-account age, for a managing adult. */
         ownAccount: string | null;
+        /** GET PA-97 with `?person={uuid}`, so the page starts on this person; for a manager only. */
+        corrections: string | null;
         back: string;
     };
 };
@@ -777,7 +779,10 @@ export type ConsentHistoryRow = {
     /** Who gave it: the person, a guardian (family manager) or a caregiver, with the display name. */
     givenBy: { kind: 'self' | 'guardian' | 'caregiver'; name: string };
     recordedAt: string;
-    /** "Read the text": the frozen published text. ASSUMPTION (accepted 22 Dec): the plan names no route for it. */
+    /**
+     * "Read the text": the frozen published text. ASSUMPTION (accepted 22 Dec): the plan names no route for it.
+     * GET JSON { title: string, body: string[] }: the body as paragraphs, like ConsentDocument.
+     */
     textUrl: string;
 };
 
@@ -802,6 +807,8 @@ export type ConsentsPageProps = {
         withdrawOptional: string | null;
         /** POST: tick 1, step-up and cool-off, opens the deletion request (decision 24); null when withdrawn. */
         withdrawRequired: string | null;
+        /** GET: give the required consent again (own: the renew page; a dependant: decision 50); null while it is given. */
+        agree: string | null;
         /** GET PA-97. */
         dataRights: string;
     };
@@ -862,6 +869,8 @@ export type DataRightsPageProps = {
         /** POST { type, details }: step-up and cool-off for export and deletion. */
         requestUrl: string;
     })[];
+    /** `?person={uuid}` when that person is in `people`, else null; the page starts on this person. `people[0]` is the own person. */
+    selectedPersonId: string | null;
     /**
      * The viewer's own requests: any type, for the own person and each dependant managed. For a removed dependant
      * inside the restore window its export requests only, never a correction or a deletion (decision 49). Nobody
