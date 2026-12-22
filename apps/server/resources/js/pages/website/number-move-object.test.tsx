@@ -29,7 +29,7 @@ beforeEach(() => {
 });
 
 describe.each(looks)('number move objection, %s, %s', (locale, theme) => {
-    it.each(['confirm', 'done', 'invalid'] as const)(
+    it.each(['confirm', 'done', 'moved', 'invalid'] as const)(
         '%s: one h1, no axe violation',
         async (state) => {
             wear(theme);
@@ -146,6 +146,32 @@ describe('number move objection', () => {
             screen.queryByRole('button', { name: /This was not me/ }),
         ).toBeNull();
     });
+
+    // Support approved the move before the owner pressed: nothing is stopped here any more.
+    it.each([
+        [
+            'en',
+            'Your account has already moved to another number',
+            'Open the newest text message on this phone to lock the account, or contact support.',
+        ],
+        [
+            'bn',
+            'আপনার অ্যাকাউন্ট ইতিমধ্যে অন্য একটি নম্বরে চলে গেছে',
+            'অ্যাকাউন্টটি লক করতে এই ফোনে আসা সবচেয়ে নতুন এসএমএসটি খুলুন, অথবা সাপোর্টে যোগাযোগ করুন।',
+        ],
+    ] as const)(
+        'moved, %s: says so and what still helps, with no button',
+        (locale, title, body) => {
+            renderKit(<NumberMoveObject state="moved" actions={closed} />, {
+                locale,
+            });
+
+            expect(screen.getByText(title)).toBeVisible();
+            expect(screen.getByText(body)).toBeVisible();
+            expect(screen.queryByRole('button')).toBeNull();
+            expect(screen.getByRole('link')).toHaveAttribute('href', '/');
+        },
+    );
 
     it('invalid: says the link does not work, with no button', () => {
         renderKit(<NumberMoveObject state="invalid" actions={closed} />);

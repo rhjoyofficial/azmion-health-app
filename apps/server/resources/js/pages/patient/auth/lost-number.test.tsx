@@ -554,6 +554,47 @@ describe('lost number, the form step', () => {
         ).toBeNull();
     });
 
+    // The single-use ticket is spent, so the server starts over: the page says why.
+    it.each([
+        [
+            'en',
+            'Your request was not sent. Start again: type your new number and we will send a new code.',
+        ],
+        [
+            'bn',
+            'আপনার অনুরোধ পাঠানো হয়নি। আবার শুরু করুন: আপনার নতুন নম্বরটি লিখুন, আমরা নতুন একটি কোড পাঠাব।',
+        ],
+    ] as const)(
+        'after a refused photo the number step says why it is back, %s',
+        (locale, words) => {
+            const fresh = renderKit(<LostNumber {...props} />, { locale });
+
+            expect(screen.queryByText(words)).toBeNull();
+            fresh.unmount();
+
+            setPageProps({
+                errors: {
+                    evidence: 'Send a JPEG or PNG photo. A PDF cannot be used.',
+                },
+            });
+            renderKit(<LostNumber {...props} />, { locale });
+
+            expect(screen.getByText(words)).toBeVisible();
+        },
+    );
+
+    it.each([
+        ['en', 'We check every request. It takes at least one day.'],
+        ['bn', 'আমরা প্রতিটি অনুরোধ যাচাই করি। এতে অন্তত এক দিন লাগে।'],
+    ] as const)(
+        'after sending: says that it takes at least a day, %s',
+        (locale, words) => {
+            renderKit(<LostNumber {...props} step="done" />, { locale });
+
+            expect(screen.getByText(words)).toBeVisible();
+        },
+    );
+
     it('shows the refusals of the server at their fields and for the whole form', () => {
         setPageProps({
             errors: {
