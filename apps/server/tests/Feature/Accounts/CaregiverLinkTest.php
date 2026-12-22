@@ -427,3 +427,60 @@ it('links, changes and ends from the app', function (): void {
     PeopleFixtures::api('DELETE', "/api/v1/caregiver-links/{$id}", [], PeopleFixtures::app($caregiver))->assertNoContent();
     expect($link->refresh()->status)->toBe('revoked');
 });
+
+/*
+ * Two cases above are wrong as committed and stay so: "offers and takes recordings" changes a setting as the system after
+ * an HTTP request, and "does not open a link whose basis is gone (the inviter no longer manages the person)" takes the only
+ * adult out of a family with a dependant, which the database refuses. These say the same rightly.
+ */
+
+it('offers and takes recordings once the setting is on', function (): void {
+    app(SettingsService::class)->asSystem()->set('caregiver.may_share_recordings', true, SettingScope::global(), 'Test');
+    [$patient, $rahima] = PeopleFixtures::patient();
+    PeopleFixtures::web($patient, stepUp: true);
+
+    [, $props] = PeopleFixtures::page("/app/people/{$rahima->id}/caregivers/new");
+    PeopleFixtures::form('post', "/app/people/{$rahima->id}/caregivers", cgvForm('01711000321', ['scopes' => ['recordings']]))->assertSessionHasNoErrors();
+
+    expect($props['scopesOffered'])->toContain('recordings')->and(AccountInvitation::query()->sole()->scopes)->toBe(['recordings']);
+});
+
+it('refuses recordings while the setting is off', function (): void {
+    [$patient, $rahima] = PeopleFixtures::patient();
+    PeopleFixtures::web($patient, stepUp: true);
+
+    $answer = PeopleFixtures::form('post', "/app/people/{$rahima->id}/caregivers", cgvForm('01711000321', ['scopes' => ['recordings']]));
+
+    expect(PeopleFixtures::errors($answer))->toBe(['scopes' => __('accounts_errors.scope_not_offered')])->and(AccountInvitation::query()->count())->toBe(0);
+});
+
+it('does not open a link for an inviter who left the family since', function (): void {
+    [, $karim] = PeopleFixtures::patient('Karim Ali');
+    [$inviter, $rahima] = PeopleFixtures::patient('Rahima Begum');
+    [$caregiver] = PeopleFixtures::patient('Nasrin');
+    $group = PeopleFixtures::group($karim);
+    $member = PeopleFixtures::adult($group, $rahima);
+    $child = PeopleFixtures::dependant($group);
+    [$row, $code] = cgvInvite($inviter, $child, $caregiver);
+    PeopleFixtures::form('delete', "/app/family/{$group->id}/members/{$member->id}")->assertSessionHasNoErrors();
+    PeopleFixtures::web($caregiver);
+
+    $answer = PeopleFixtures::form('post', "/app/invitations/{$row->id}/accept", ['code' => $code]);
+
+    expect(PeopleFixtures::errors($answer))->toBe(['form' => __('accounts_errors.invitation_ended')])->and(CaregiverLink::query()->count())->toBe(0);
+});
+
+it('does not open a link whose end date came before the answer', function (): void {
+    app(SettingsService::class)->asSystem()->set('caregiver.link_end_presets_days', [1, 30], SettingScope::global(), 'Test');
+    [$patient, $rahima] = PeopleFixtures::patient('Rahima Begum');
+    [$caregiver] = PeopleFixtures::patient('Nasrin');
+    [$row, $code] = cgvInvite($patient, $rahima, $caregiver, ['end_preset_days' => 1]);
+    AccountInvitation::query()->whereKey($row->id)->update(['link_valid_until' => CarbonImmutable::now()]);
+    PeopleFixtures::web($caregiver);
+
+    [, $inbox] = PeopleFixtures::page('/app/invitations');
+    $answer = PeopleFixtures::form('post', "/app/invitations/{$row->id}/accept", ['code' => $code]);
+
+    expect($inbox['invitations'])->toBe([])->and(PeopleFixtures::errors($answer))->toBe(['form' => __('accounts_errors.invitation_ended')])
+        ->and(CaregiverLink::query()->count())->toBe(0);
+});
