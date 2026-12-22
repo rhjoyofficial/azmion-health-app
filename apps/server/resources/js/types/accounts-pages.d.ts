@@ -613,12 +613,24 @@ export type CaredForRow = {
     removeUrl: string;
 };
 
+/**
+ * A link to somebody who was removed from their family (decisions 22 and 49): shown as the relation and "no longer in the
+ * family", with the end action only. No name, no link to the person, nothing of the record.
+ */
+export type FormerCaredForRow = {
+    linkId: string;
+    relationship: Relationship | null;
+    /** DELETE: the caregiver may end the link, so that a restore finds none. */
+    removeUrl: string;
+};
+
 /** PA-90 Caregivers (WB-27): GET /app/caregivers (links I gave, people I care for). */
 export type CaregiversPageProps = {
     tabs: AccountTab[];
     given: CaregiverLinkRow[];
     pending: SentCaregiverInvitationRow[];
     caringFor: CaredForRow[];
+    formerCaringFor: FormerCaredForRow[];
     /** The own person and the dependants the viewer manages, each with its "Link a caregiver" page. */
     people: (PersonRef & { inviteUrl: string })[];
 };
