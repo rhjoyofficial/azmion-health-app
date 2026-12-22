@@ -252,7 +252,7 @@ describe('consent log', () => {
         const sent = post.mock.calls[0]?.[2] as unknown as {
             onError: (errors: Record<string, string>) => void;
         };
-        act(() => sent.onError({ phone: 'No account for this number' }));
+        act(() => sent.onError({ search: 'No account for this number' }));
 
         expect(
             screen.getByText('No account for this number'),

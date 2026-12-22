@@ -68,6 +68,9 @@ const second: DataRequestPageProps = {
     actions: { ...first.actions, assignToMe: null },
 };
 
+/** What the patient reads; the server refuses to wait for the patient without it. */
+const ASK = 'Which blood group is right? Please send the paper.';
+
 type Sent = { method?: string; data?: Record<string, unknown> };
 
 function lastSent(): Record<string, unknown> {
@@ -84,6 +87,14 @@ async function saveWith(
         screen.getByRole('combobox', { name: /^Next step/ }),
         status,
     );
+
+    if (status === 'waiting_patient') {
+        await user.type(
+            screen.getByRole('textbox', { name: /^Outcome for the patient/ }),
+            ASK,
+        );
+    }
+
     await user.click(screen.getByRole('button', { name: 'Save change' }));
 }
 
@@ -111,7 +122,7 @@ describe('data rights request, a newer profile under a kept form', () => {
         expect(data).toEqual({
             status: 'waiting_patient',
             note: '',
-            outcome: '',
+            outcome: ASK,
         });
     });
 
@@ -228,7 +239,7 @@ describe('data rights request, a newer profile under a kept form', () => {
         expect(lastSent()).toEqual({
             status: 'waiting_patient',
             note: '',
-            outcome: '',
+            outcome: ASK,
         });
     });
 });

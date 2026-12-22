@@ -252,7 +252,7 @@ describe('data rights request', () => {
         expect(screen.getByText('Choose the next step.')).toBeInTheDocument();
     });
 
-    it('asks the patient with a note, without correction fields', async () => {
+    it('asks the patient with the words the patient reads and a note, without correction fields', async () => {
         const user = userEvent.setup();
         renderKit(<DataRequest {...correction} />);
 
@@ -264,6 +264,11 @@ describe('data rights request', () => {
             screen.getByRole('textbox', { name: /^Note/ }),
             'Asked for a lab report',
         );
+        // The server refuses this step without an outcome: it is what the patient reads.
+        await user.type(
+            screen.getByRole('textbox', { name: /^Outcome for the patient/ }),
+            'Which blood group is right? Please send the paper.',
+        );
         await user.click(screen.getByRole('button', { name: 'Save change' }));
 
         expect(visit).toHaveBeenCalledWith(
@@ -273,7 +278,8 @@ describe('data rights request', () => {
                 data: {
                     status: 'waiting_patient',
                     note: 'Asked for a lab report',
-                    outcome: '',
+                    outcome:
+                        'Which blood group is right? Please send the paper.',
                 },
             }),
         );
