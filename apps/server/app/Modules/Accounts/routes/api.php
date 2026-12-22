@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\Middleware\Idempotency;
 use App\Modules\Accounts\Http\Controllers\Api\CaregiverLinksController;
 use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
+use App\Modules\Accounts\Http\Controllers\Api\DataRequestsController;
 use App\Modules\Accounts\Http\Controllers\Api\FamiliesController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
 use App\Modules\Accounts\Http\Controllers\Api\InvitationsController;
@@ -11,7 +13,9 @@ use App\Modules\Accounts\Http\Controllers\Api\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Api\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Api\ProfilesController;
 use App\Modules\Accounts\Http\Controllers\Api\RegisterController;
+use App\Modules\Accounts\Http\Middleware\BindDataSubject;
 use App\Modules\Accounts\Support\AccountPermissions;
+use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
@@ -72,3 +76,17 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
 Route::patch('me/preferences', PreferencesController::class)
     ->middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient,app:doctor', 'consent-current', 'can:'.PermissionKeys::SECURITY_MANAGE_OWN, 'throttle:api'])
     ->name('api.me.preferences');
+
+// WP-08 group D1 (rights): the data rights of the patient app (spec/05 M02; plan-WP-08 decisions 29 and 30). No
+// `consent-current` (decision 24). `/me/...` is the caller's own person, `/profiles/{person}/...` a dependant; an export
+// and a deletion ask a step-up in the Action; IDEM on the two POSTs that make a request, after the person so a stranger's
+// id answers 404 before any key is looked at.
+// BindDataSubject, not `person:`: a dependant removed inside the restore window is reached here too (decision 49).
+Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'can:'.DataRequests::ASK])
+    ->name('api.')->whereUuid(['person', 'req'])->group(function (): void {
+        Route::post('me/data-requests', [DataRequestsController::class, 'store'])->middleware(['throttle:exports', BindDataSubject::class, Idempotency::class])->name('me.data-requests.store');
+        Route::get('me/data-requests', [DataRequestsController::class, 'index'])->middleware(['throttle:api', BindDataSubject::class])->name('me.data-requests.index');
+        Route::post('profiles/{person}/data-requests', [DataRequestsController::class, 'store'])->middleware(['throttle:exports', BindDataSubject::class, Idempotency::class])->name('profiles.data-requests.store');
+        Route::get('profiles/{person}/data-requests', [DataRequestsController::class, 'index'])->middleware(['throttle:api', BindDataSubject::class])->name('profiles.data-requests.index');
+        Route::post('me/data-requests/{req}/cancel', [DataRequestsController::class, 'cancel'])->middleware('throttle:api')->name('me.data-requests.cancel');
+    });

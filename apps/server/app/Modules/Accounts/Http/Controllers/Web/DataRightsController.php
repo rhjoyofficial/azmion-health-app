@@ -4,7 +4,53 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Http\Controllers\Web;
 
+use App\Core\Http\ListQuery;
+use App\Core\Settings\SettingsService;
+use App\Modules\Accounts\Actions\DataRights\CancelDataRequest;
+use App\Modules\Accounts\Actions\DataRights\MakeDataRequest;
+use App\Modules\Accounts\Http\Middleware\BindDataSubject;
+use App\Modules\Accounts\Http\Requests\DataRequestRequest;
+use App\Modules\Accounts\Support\AccountPages;
+use App\Modules\Accounts\Support\DataRequestRows;
+use App\Modules\Accounts\Support\DataRightsLists;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Inertia\Response;
+
 /**
- * A web controller (plan-WP-08 Files). Empty since step 1; one owner: group D (rights), who builds it test first.
+ * PA-97 "My data rights" of the patient website (plan-WP-08 decisions 29, 30 and 49). Thin: BindDataSubject and the Actions
+ * decide who may ask for whom; the lists show the requests about the people the viewer may ask for. These routes carry
+ * no `consent-current` (decision 24): the data rights stay reachable after the required consent was withdrawn.
  */
-final class DataRightsController {}
+final class DataRightsController
+{
+    public function index(Request $request, DataRightsLists $lists, DataRequestRows $rows, SettingsService $settings): Response
+    {
+        $viewer = AccountPages::user($request);
+        $page = $lists->requests($viewer, ListQuery::from($request));
+
+        return AccountPages::render('data-rights', [
+            'tabs' => AccountPages::tabs(BindDataSubject::person($request)),
+            'people' => array_map(fn (array $person): array => [...$person, 'requestUrl' => "/app/people/{$person['personId']}/data-requests"], $lists->people($viewer)),
+            'requests' => ['data' => $rows->forPage($page->data), 'meta' => $page->meta, 'links' => $page->links],
+            'exportLinkHours' => $settings->int('data_rights.export_link_hours'),
+            'exportMaxDownloads' => $settings->int('data_rights.export_max_downloads'),
+            'stepUp' => AccountPages::stepUp(),
+            'problem' => AccountPages::problem($request),
+        ]);
+    }
+
+    public function store(DataRequestRequest $request, MakeDataRequest $make): RedirectResponse
+    {
+        $make->handle(AccountPages::user($request), BindDataSubject::person($request)->id, $request->type(), $request->details());
+
+        return back(303);
+    }
+
+    public function cancel(Request $request, CancelDataRequest $cancel): RedirectResponse
+    {
+        $cancel->handle(AccountPages::user($request), (string) $request->route('req'));
+
+        return back(303);
+    }
+}

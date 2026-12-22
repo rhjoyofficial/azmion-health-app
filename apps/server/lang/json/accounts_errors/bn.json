@@ -9,6 +9,7 @@
     "accounts_errors.consent_text_changed": "লেখাটি বদলেছে। পাতাটি আবার খুলে নতুন লেখা পড়ে টিক দিন।",
     "accounts_errors.consent_tick_required": "চালিয়ে যেতে শর্তের ঘরে টিক দিন।",
     "accounts_errors.cooloff_active": "আপনার পিন কিছুক্ষণ আগে রিসেট করা হয়েছে। {m} মিনিট পরে এটি করতে পারবেন।",
+    "accounts_errors.data_request_closed": "এই অনুরোধটি আগেই বন্ধ হয়েছে। কিছুই বদলানো হয়নি।",
     "accounts_errors.declaration_required": "প্রাপ্তবয়স্ক মানুষের জন্য এই ঘোষণায় টিক দিতে হবে।",
     "accounts_errors.dependant_has_live_items": "তাঁর একটি বুকিং বা কাজ এখনো চলছে। সেটি শেষ বা বাতিল হলে সরানো যাবে।",
     "accounts_errors.erasure_blocked": "এই অ্যাকাউন্ট এখনই মুছে ফেলা যাবে না। এর কিছু তথ্য এখনও রাখতে হবে।",
