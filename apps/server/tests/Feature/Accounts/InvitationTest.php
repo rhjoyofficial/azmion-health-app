@@ -290,6 +290,7 @@ it('shows the invitee only the kind until it is accepted', function (): void {
 
     expect($component)->toBe('patient/account/invitations')
         ->and(AccountsPagesContract::mismatches($component, $props))->toBe([])
+        ->and($props['actions'])->toBe(['back' => '/app/family'])
         ->and($props['invitations'])->toHaveCount(1)
         ->and($props['invitations'][0])->toMatchArray([
             'invitationId' => $row->id, 'kind' => 'family_adult', 'codeLength' => 6, 'turnsOnTwoStep' => false,

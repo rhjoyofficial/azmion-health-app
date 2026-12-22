@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\AccountInvitation;
@@ -394,6 +395,19 @@ it('ends a link at once from either side, and touches no other grant', function 
     PeopleFixtures::web($patient, stepUp: true);
     PeopleFixtures::form('put', "/app/caregiver-links/{$link->id}", ['scopes' => ['bookings']])->assertNotFound();
 })->with(['patient', 'caregiver']);
+
+// Both land on the list, away from the button that was pressed: the answer goes with them, and names nobody.
+it('says on the list that the link was changed or removed, and nothing after a refusal', function (): void {
+    [$patient, , , $link] = cgvLinked();
+    $url = "/app/caregiver-links/{$link->id}";
+    PeopleFixtures::web($patient);
+
+    PeopleFixtures::form('put', $url, ['scopes' => ['nonsense']], $url)->assertSessionHasErrors()->assertSessionMissing('inertia.flash_data.toast');
+    PeopleFixtures::form('put', $url, ['scopes' => ['bookings']], $url)->assertRedirect('/app/caregivers')
+        ->assertSessionHas('inertia.flash_data.toast', ['type' => 'success', 'message' => Words::get('accounts.caregivers.toast.changed')]);
+    PeopleFixtures::form('delete', $url, [], $url)->assertRedirect('/app/caregivers')
+        ->assertSessionHas('inertia.flash_data.toast', ['type' => 'success', 'message' => Words::get('accounts.caregivers.toast.removed')]);
+});
 
 it('closes the record to the caregiver on the next request after the link ends', function (): void {
     [$patient, $rahima, $caregiver, $link] = cgvLinked();
