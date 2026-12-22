@@ -480,3 +480,19 @@ it('says a decline and a stopped invitation with three digits and no name', func
         ->and([$notice->user_id, $notice->person_id])->toBe([$holder->id, null])
         ->and($notice->body_enc)->toContain($row->phone_last3)->not->toContain('Salma');
 })->with(['accounts.invitation_declined', 'accounts.invitation_void']);
+
+it('sends one SMS for ten invitations to one number from two accounts, and leaves its sign-in budget whole (decision 14)', function (): void {
+    foreach (['Karim', 'Salma'] as $name) {
+        [$holder, $person] = PeopleFixtures::patient($name);
+        $group = PeopleFixtures::group($person);
+        foreach (range(1, 5) as $round) {
+            [$row] = invSend($holder, $group, '01711000321');
+            PeopleFixtures::form('delete', "/app/family/{$group->id}/invitations/{$row->id}")->assertSessionHasNoErrors();
+        }
+    }
+
+    expect(AccountInvitation::query()->where('status', 'cancelled')->count())->toBe(10)
+        ->and(AccountInvitation::query()->whereNotNull('sms_sent_at')->count())->toBe(1)
+        ->and(invTexts('+8801711000321'))->toHaveCount(1)
+        ->and(RateLimiter::attempts('otp_send:per_phone:'.bin2hex(BlindIndex::of(BlindIndex::PHONE, '+8801711000321'))))->toBe(0);
+});
