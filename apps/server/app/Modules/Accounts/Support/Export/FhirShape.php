@@ -84,7 +84,8 @@ final class FhirShape
                 }
                 break;
             case 'RelatedPerson':
-                if (! self::texts($resource['name'] ?? null)) {
+                // Somebody who no longer cares for the person is given without a name: then the relationship says who it was.
+                if (! self::texts($resource[array_key_exists('name', $resource) ? 'name' : 'relationship'] ?? null)) {
                     $wrong[] = 'name';
                 }
                 break;

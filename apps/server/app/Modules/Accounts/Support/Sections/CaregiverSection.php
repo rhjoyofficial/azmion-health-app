@@ -9,11 +9,14 @@ use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataSection;
 use App\Core\Time\Clock;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
 /**
  * `accounts.caregivers` (plan-WP-08 decisions 30 and 31): who cares for the person or was given a share of their record,
- * with what they may do and from when to when. The other side by name only, never their phone.
+ * with what they may do and from when to when. The other side by name only, never their phone, and by name only while the
+ * link lives: the export shows no more about others than the caregivers page does. An ended link keeps its dates and the
+ * scopes it had when it ended.
  */
 final class CaregiverSection implements PersonDataSection
 {
@@ -38,18 +41,23 @@ final class CaregiverSection implements PersonDataSection
             ->where('l.person_id', $personId)->whereIn('l.status', ['active', 'revoked', 'expired'])->orderBy('l.created_at')->orderBy('l.id')
             ->get(['l.id', 'l.status', 'l.accepted_at', 'l.valid_until', 'l.revoked_at', 'p.display_name']);
         foreach ($links as $link) {
-            $scopes = DB::table('access_grants')->where('caregiver_link_id', $link->id)->whereNull('revoked_at')->orderBy('scope')->distinct()->pluck('scope');
-            $name = (string) ($link->display_name ?? '');
-            $part->resource([
+            // Live as the page reads it (CaregiverLinks::live), also between the last moment of a link and the job that says so.
+            $end = $link->revoked_at ?? $link->valid_until;
+            $lives = $link->status === 'active' && ($end === null || CarbonImmutable::parse((string) $end)->greaterThan($this->clock->now()));
+            $scopes = DB::table('access_grants')->where('caregiver_link_id', $link->id)
+                ->where(fn ($held) => $held->whereNull('revoked_at')->when(! $lives, fn ($grants) => $grants->orWhere('revoked_at', '>=', $end)))
+                ->orderBy('scope')->distinct()->pluck('scope');
+            $name = $lives ? (string) ($link->display_name ?? '') : null;
+            $part->resource(array_filter([
                 'resourceType' => 'RelatedPerson',
                 'id' => (string) $link->id,
                 'patient' => ['reference' => "Patient/{$personId}"],
-                'name' => [['text' => $name]],
+                'name' => $name === null ? null : [['text' => $name]],
                 'relationship' => [['text' => 'caregiver']],
-                'active' => $link->status === 'active',
-            ]);
-            $part->line('caregiver', $name, '@link.'.$link->status, '@since', SectionPart::day($link->accepted_at),
-                $link->valid_until === null && $link->revoked_at === null ? null : '@until', SectionPart::day($link->revoked_at ?? $link->valid_until),
+                'active' => $lives,
+            ], fn (mixed $value): bool => $value !== null));
+            $part->line('caregiver', $name, '@link.'.($link->status === 'active' && ! $lives ? 'expired' : $link->status), '@since', SectionPart::day($link->accepted_at),
+                $end === null ? null : '@until', SectionPart::day($end),
                 ...array_map(fn (mixed $scope): string => '@scope.'.$scope, $scopes->all()));
         }
 
