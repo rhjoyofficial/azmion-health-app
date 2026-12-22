@@ -306,7 +306,7 @@ describe('profile page', () => {
         ).toHaveAttribute('href', '/app/settings/security');
     });
 
-    it('saves NID and address through the step-up dialog', async () => {
+    it('saves a typed NID through the step-up dialog, without the address nobody changed', async () => {
         const user = userEvent.setup();
         renderKit(<Profile {...props} />);
 
@@ -322,10 +322,8 @@ describe('profile page', () => {
         await user.click(within(card).getByRole('button', { name: 'Save' }));
 
         expect(visit.mock.calls[0]?.[0]).toBe('/app/account/identity');
-        expect(visit.mock.calls[0]?.[1]).toMatchObject({
-            method: 'put',
-            data: { nid: '1234567890', address: 'House 12, Amtali' },
-        });
+        expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: 'put' });
+        expect(visit.mock.calls[0]?.[1]?.data).toEqual({ nid: '1234567890' });
 
         const callbacks = visit.mock.calls[0]?.[1] as Callbacks;
 

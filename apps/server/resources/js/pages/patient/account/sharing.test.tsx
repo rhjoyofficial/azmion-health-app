@@ -478,10 +478,11 @@ describe('sharing page', () => {
         const user = userEvent.setup();
         renderKit(<Sharing {...props} />);
 
+        // An open dialog hides the page behind it from screen readers: `hidden` still finds the row.
         const item = () =>
-            within(screen.getByRole('region', { name: 'Hidden' })).getAllByRole(
-                'listitem',
-            )[0];
+            within(
+                screen.getByRole('region', { name: 'Hidden', hidden: true }),
+            ).getAllByRole('listitem', { hidden: true })[0];
 
         await user.click(
             within(item()).getByRole('button', { name: 'Show again' }),

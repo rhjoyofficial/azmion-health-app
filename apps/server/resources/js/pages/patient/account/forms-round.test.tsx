@@ -129,7 +129,8 @@ describe('a save says that it saved', () => {
             expect(saved()).toBeNull();
             took(options(), props);
 
-            expect(saved()?.closest('[role="status"]')).not.toBeNull();
+            expect(saved()).not.toBeNull();
+            expect(saved()!.closest('[role="status"]')).not.toBeNull();
 
             await user.type(name(), ' A');
             expect(saved()).toBeNull();
@@ -161,7 +162,8 @@ describe('a save says that it saved', () => {
         await user.click(screen.getByRole('button', { name: 'Save sharing' }));
         took(options(), sharingProps);
 
-        expect(saved()?.closest('[role="status"]')).not.toBeNull();
+        expect(saved()).not.toBeNull();
+        expect(saved()!.closest('[role="status"]')).not.toBeNull();
 
         await user.click(
             screen.getByRole('checkbox', { name: 'Book consults' }),

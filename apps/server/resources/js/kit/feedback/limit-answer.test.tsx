@@ -196,7 +196,9 @@ describe('a used-up limit', () => {
 
         expect(await toastOf(LIMIT)).toHaveAttribute('data-tone', 'error');
         expect(document.querySelector('iframe')).toBeNull();
-        expect(sent).toEqual([{ method: 'patch', url: '/admin/areas/u1' }]);
+        expect(
+            sent.map(({ method, url }) => [method, new URL(url).pathname]),
+        ).toEqual([['patch', '/admin/areas/u1']]);
         // Not closed (that is what a success does), and Save answers a second press.
         expect(screen.getByRole('dialog')).toBeVisible();
 

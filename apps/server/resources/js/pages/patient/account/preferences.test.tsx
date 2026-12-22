@@ -191,6 +191,30 @@ describe('preferences', () => {
         expect(screen.queryByText('Your choices are saved.')).toBeNull();
     });
 
+    // The refusal comes back as a page the client calls a success (a 303 with `problem`).
+    it('never says the choices are saved for a save the server refused', async () => {
+        const user = userEvent.setup();
+        renderKit(<Preferences {...props} />);
+
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+
+        const options = visit.mock.calls[0]?.[1];
+        act(() => {
+            options?.onSuccess?.({
+                props: {
+                    errors: {},
+                    problem: { code: 'cooloff_active', minutes: 90 },
+                },
+            } as never);
+            options?.onFinish?.({} as never);
+        });
+
+        expect(screen.queryByText('Your choices are saved.')).toBeNull();
+        expect(
+            screen.getByRole('button', { name: 'Save' }),
+        ).not.toHaveAttribute('aria-busy');
+    });
+
     it('shows the error of each field as the server sent it', () => {
         signedIn(
             {

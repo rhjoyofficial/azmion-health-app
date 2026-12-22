@@ -985,6 +985,15 @@ describe('WP-08 patient account pages on a small phone', () => {
 
             expect(open).not.toBeNull();
 
+            // Large text and the web font come after the first paint, and widen every tab.
+            await expect
+                .poll(
+                    () =>
+                        open!.getBoundingClientRect().right -
+                        row!.getBoundingClientRect().right,
+                )
+                .toBeLessThanOrEqual(0.5);
+
             const tab = open!.getBoundingClientRect();
             const frame = row!.getBoundingClientRect();
 
