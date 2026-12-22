@@ -89,6 +89,8 @@ it('keeps a look-up that found a patient in the session under a random id, and w
             'person_id' => $person->id,
             'reason' => 'The patient called about a locked account',
             'ends_at' => $this->clock->now()->addMinutes(10)->getTimestamp(),
+            'others' => [],
+            'left_by' => null,
         ])
         ->and(json_encode($request->session()->all()))->not->toContain(substr($phone, -6));
 
@@ -128,6 +130,8 @@ it('answers a look-up that found nobody alike: an id, the audit row and the coun
             'person_id' => null,
             'reason' => 'A caller gave this number on the phone',
             'ends_at' => $this->clock->now()->addMinutes(10)->getTimestamp(),
+            'others' => [],
+            'left_by' => null,
         ]);
 
     // The row stands on the staff user who searched (there is nobody else to name) and says only "no match".
