@@ -16,6 +16,7 @@ use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\MoveDeciders;
 use App\Modules\Accounts\Support\MoveDecision;
+use App\Modules\Accounts\Support\MoveHistory;
 use App\Modules\Accounts\Support\MoveWait;
 use App\Modules\Accounts\Support\PhoneMoveNotices;
 use App\Modules\Accounts\Support\PhoneSwitch;
@@ -35,7 +36,8 @@ use Illuminate\Support\Facades\DB;
  * that hands an account to a SIM, so every rule is asked again here, under the locks of the account and of the request, and
  * none of them trusts what the page showed:
  *
- *  1. the approver: a fresh step-up, active, still holding the key, not the checker, and the new number not their own;
+ *  1. the approver: a fresh step-up, active, still holding the key, not the checker, and the new number not their own; an
+ *     admin when the owner stopped another request in the last 30 days (MoveHistory, review RW8D2 M-1);
  *  2. the checker: still allowed to decide, asked as of the approver (MoveDeciders). One who was locked, or lost the role or
  *     the key, since the check sends the request BACK to pending (their check no longer counts): that is committed, then
  *     answered 409 `phone_move_check_again`;
@@ -62,6 +64,7 @@ final class ApproveSupportNumberMove
     public function __construct(
         private readonly MoveDecision $decision,
         private readonly MoveWait $wait,
+        private readonly MoveHistory $history,
         private readonly StepUpGate $stepUp,
         private readonly PhoneSwitch $phones,
         private readonly DeviceSessionRevoker $devices,
@@ -106,6 +109,9 @@ final class ApproveSupportNumberMove
             throw new AccountsProblem('phone_move_same_person', 403);
         }
         $this->decision->refuseOwnNumber($approver, $request);
+        if ($this->history->needsAdmin($request) && ! MoveDeciders::mayDecideAsAdmin($approver->id)) {
+            throw new AccountsProblem('phone_move_needs_admin', 403);
+        }
 
         if ($request->checked_by === null || ! MoveDeciders::mayDecide($request->checked_by)) {
             $active = User::query()->whereKey($request->checked_by)->where('status', 'active')->exists();

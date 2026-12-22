@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Actions\Moves;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\MoveDecision;
@@ -21,6 +22,7 @@ final class RefuseSupportNumberMove
 {
     public function __construct(
         private readonly MoveDecision $decision,
+        private readonly Clock $clock,
         private readonly AuditLogger $audit,
         private readonly PhoneMoveNotices $notices,
     ) {}
@@ -32,7 +34,7 @@ final class RefuseSupportNumberMove
             $request = $this->decision->take($staff, $requestId, ['pending', 'verified'], pastItsTime: true);
             $before = $request->status;
             $new = $request->new_phone_enc;
-            $request->forceFill(['status' => 'rejected', 'new_phone_enc' => null])->save();
+            $request->forceFill(['status' => 'rejected', 'refused_at' => $this->clock->now(), 'new_phone_enc' => null])->save();
             $this->audit->audit('phone_move.refused', $request, ['status' => $before], ['status' => 'rejected'], $reason);
             if ($new !== null) {
                 $this->notices->refusedAfterCommit($new);

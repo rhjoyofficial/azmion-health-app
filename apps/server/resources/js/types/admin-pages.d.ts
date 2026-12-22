@@ -845,6 +845,15 @@ export type AccountLookupPageProps = {
     };
 };
 
+/** What became of the other requests for the same account in the last 90 days (decision 37). */
+export type EarlierMoves = {
+    /** The owner stopped so many of them. */
+    objected: number;
+    /** Staff refused so many of them. */
+    refused: number;
+    lastObjectedAt: IsoTime | null;
+};
+
 /** One open support number move in the queue (decision 37). */
 export type PhoneMoveRow = {
     requestId: string;
@@ -855,6 +864,8 @@ export type PhoneMoveRow = {
     status: 'pending' | 'verified';
     nameMatched: boolean;
     birthDateMatched: boolean;
+    /** Mark a row whose counts are not 0: this request is not the first for the account. */
+    earlier: EarlierMoves;
     createdAt: IsoTime;
     url: string;
 };
@@ -884,6 +895,9 @@ export type PhoneMovePageProps = {
         status: 'pending' | 'verified' | 'completed' | 'rejected';
         nameMatched: boolean;
         birthDateMatched: boolean;
+        earlier: EarlierMoves;
+        /** Only an admin may approve: the owner stopped another request in the last 30 days. */
+        needsAdmin: boolean;
         /** The owner said "This was not me" (the request is then rejected); null otherwise. */
         objectedAt: IsoTime | null;
         createdAt: IsoTime;

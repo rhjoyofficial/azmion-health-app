@@ -27,6 +27,8 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\MoveDeciders;
+use App\Modules\Accounts\Support\MoveHistory;
 use App\Modules\Accounts\Support\MoveWait;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\JsonResponse;
@@ -52,7 +54,10 @@ final class PhoneMoveController
 
     private const string BASE = '/admin/phone-moves';
 
-    public function __construct(private readonly AccountDisplayName $names) {}
+    public function __construct(
+        private readonly AccountDisplayName $names,
+        private readonly MoveHistory $history,
+    ) {}
 
     /** Pending and verified requests, the oldest first. */
     public function index(Request $request): Response
@@ -61,6 +66,7 @@ final class PhoneMoveController
             ->where('method', 'support_check')->whereIn('status', ['pending', 'verified']));
         $people = Person::query()->whereIn('user_id', array_map(fn (PhoneChangeRequest $move): string => $move->user_id, $moves->data))
             ->pluck('display_name', 'user_id');
+        $earlier = $this->history->ofAll($moves->data);
 
         return Inertia::render('admin/accounts/phone-moves', ['moves' => $moves->through(fn (PhoneChangeRequest $move): array => [
             'requestId' => $move->id,
@@ -70,6 +76,7 @@ final class PhoneMoveController
             'status' => $move->status,
             'nameMatched' => $move->name_matched === true,
             'birthDateMatched' => $move->birth_date_matched === true,
+            'earlier' => $earlier[$move->id],
             'createdAt' => self::iso($move->created_at),
             'url' => PublicUrl::to(self::BASE.'/'.$move->id),
         ])]);
@@ -84,6 +91,7 @@ final class PhoneMoveController
         // Past its 14 days only a refusal is left to it, whether or not the job that closes it came round.
         $alive = $closesAt !== null && $clock->now()->lessThan($closesAt);
         $isChecker = $found->checked_by === $viewer->id;
+        $needsAdmin = $open && $this->history->needsAdmin($found);
         $base = self::BASE.'/'.$found->id;
         $approvableAt = $open ? $wait->until($found) : null;
         $waited = $alive && $approvableAt !== null && ! $clock->now()->lessThan($approvableAt);
@@ -97,6 +105,8 @@ final class PhoneMoveController
                 'status' => $found->status,
                 'nameMatched' => $found->name_matched === true,
                 'birthDateMatched' => $found->birth_date_matched === true,
+                'earlier' => $this->history->of($found),
+                'needsAdmin' => $needsAdmin,
                 'objectedAt' => self::iso($found->objected_at),
                 'createdAt' => self::iso($found->created_at),
                 'ownerWarnedAt' => self::iso($found->owner_warned_at),
@@ -116,7 +126,7 @@ final class PhoneMoveController
                 'numbers' => $alive ? PublicUrl::to($base.'/numbers') : null,
                 'warn' => $alive && $found->owner_warned_at === null ? PublicUrl::to($base.'/warn') : null,
                 'check' => $alive && $found->status === 'pending' ? PublicUrl::to($base.'/check') : null,
-                'approve' => $found->status === 'verified' && ! $isChecker && $waited ? PublicUrl::to($base.'/approve') : null,
+                'approve' => $found->status === 'verified' && ! $isChecker && $waited && (! $needsAdmin || MoveDeciders::mayDecideAsAdmin($viewer->id)) ? PublicUrl::to($base.'/approve') : null,
                 'refuse' => $open ? PublicUrl::to($base.'/refuse') : null,
                 'back' => PublicUrl::to(self::BASE),
             ],

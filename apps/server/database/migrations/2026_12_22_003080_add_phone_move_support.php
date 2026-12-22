@@ -14,7 +14,8 @@ use Illuminate\Support\Facades\DB;
  *   support request per user and per new number; the queue index over pending and verified. The status and method
  *   CHECKs are not rebuilt (on main: pending, verified, rejected, completed; old_and_new_codes, support_check).
  *   After review RW8D2: a checked move carries what the calls to both numbers gave (H-3), and the row
- *   says when the owner was warned on the old number (M-2: the wait counts from it).
+ *   says when the owner was warned on the old number (M-2: the wait counts from it)
+ *   and when staff refused it, so a refusal and any other closing are not one (M-1).
  * - phone_change_evidence: the re-encoded ID photo of a guest request, written on both branches (request_id NULL at
  *   first, so the answer never depends on a match).
  * - auth_tickets: kinds move_objection (the owner's link in the SMS to the old number) and phone_move (the guest's
@@ -33,6 +34,7 @@ return new class extends Migration
                 ADD COLUMN name_matched boolean NULL,
                 ADD COLUMN birth_date_matched boolean NULL,
                 ADD COLUMN objected_at timestamptz(6) NULL,
+                ADD COLUMN refused_at timestamptz(6) NULL,
                 ADD COLUMN owner_warned_at timestamptz(6) NULL,
                 ADD COLUMN face_matched boolean NULL,
                 ADD COLUMN old_number_answer text NULL,
@@ -125,6 +127,7 @@ return new class extends Migration
                 DROP COLUMN IF EXISTS old_number_answer,
                 DROP COLUMN IF EXISTS face_matched,
                 DROP COLUMN IF EXISTS owner_warned_at,
+                DROP COLUMN IF EXISTS refused_at,
                 DROP COLUMN IF EXISTS objected_at,
                 DROP COLUMN IF EXISTS birth_date_matched,
                 DROP COLUMN IF EXISTS name_matched,

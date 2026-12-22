@@ -37,6 +37,7 @@
     "accounts_errors.phone_move_check_again": "The check of this request no longer counts: the person who made it may not decide any more. It must be checked again.",
     "accounts_errors.phone_move_closed": "This number move is already finished and cannot be stopped here. Contact support now.",
     "accounts_errors.phone_move_expired": "This request is older than 14 days and closes by itself. Refuse it, or ask the person to send a new one.",
+    "accounts_errors.phone_move_needs_admin": "Somebody disputes this account, so only an admin can approve this move.",
     "accounts_errors.phone_move_not_warned": "The old number has not had the warning yet, so this move cannot be approved. Send the warning; the waiting time starts then.",
     "accounts_errors.phone_move_own_number": "This request moves an account to your own number. Another person must check it.",
     "accounts_errors.phone_move_owner_does_not_know": "The person on the old number does not know of this move, so the check is not saved. Refuse the request, or call again if you reached the wrong person.",
