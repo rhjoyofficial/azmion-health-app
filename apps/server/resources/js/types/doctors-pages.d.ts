@@ -862,8 +862,9 @@ export type DoctorsIndexPageProps = {
     /** For the speciality filter. */
     specialities: SpecialityChoice[];
     /**
-     * R9 (a), for a PIN reset of an applicant who never sent anything. POST { phone, reason } with the EXACT number: it
-     * goes on to that one page, or says "nothing found"; never a list. Null without `foundation.second_step.reset`.
+     * R9 (a), for a PIN reset of an applicant who never sent anything. POST { phone, reason } with the EXACT sign-in number
+     * of a doctor account: it goes on to that one page, or says "nothing found", also for the number of a patient, a staff
+     * member or an erased application; never a list. Null without `foundation.second_step.reset`.
      */
     findByPhone: StaffWrite | null;
 };
