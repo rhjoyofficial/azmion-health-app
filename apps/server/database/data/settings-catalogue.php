@@ -50,7 +50,7 @@ declare(strict_types=1);
  * - NEW rate_limits.media [1200, 1] per IP: the limiter of the picture routes (decision 28, plan-WP-10 R5), so
  *   pictures never spend the `public` bucket; spec_row rate_limits.<limiter>, sensitive like its siblings, class none.
  *
- * Named departures of plan-WP-08 (decisions 6 and 47, by CR; 216 definitions become 226):
+ * Named departures of plan-WP-08 (decisions 6 and 47, by CR; 216 definitions become 226; 227 with the shared base below):
  * - accounts.profile_required_fields loses `photo` from its allowed list (decision 6): no persons column and no screen
  *   hold a photo, so an admin could otherwise keep every profile below 100%. The default is unchanged.
  * - NEW, spec_row null, not sensitive: accounts.invite_valid_days (7, 1 to 30, class none), caregiver.link_end_presets_days
@@ -63,6 +63,13 @@ declare(strict_types=1);
  *   inviter), rate_limits.invite_sms ({per_phone: [1, 1440]}, counted only by the Action through hitPhone, never by a
  *   route), rate_limits.nid_save ([3, 1440] per account), all class none; rate_limits.patient_lookup ([30, 60] per staff
  *   user, class role, O2).
+ *
+ * Named departure of the shared base of WP-10 and WP-11 (plan-WP-10 decision 12, lead decisions O4 and O5 of 22 Dec;
+ * spec_row null, not sensitive): NEW site.indexing_enabled (bool, false). Search engines stay out of the public
+ * website until it is on AND system.sample_mode is off (Core\Http\IndexingRule). It changes what the public sees,
+ * so it needs step-up, class role (lead decision of 22 Dec, in place of O5's class brand): the settings editor refuses
+ * every key of class brand and /admin/brand writes the brand.* keys only, so no page could have switched it on. The
+ * other website settings of plan-WP-10 decision 36 join it in WP-10.
  */
 
 return [
@@ -1893,5 +1900,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Disclaimer shown with every health video, in Bangla and English.',
+    ],
+    // Public website (plan-WP-10 decisions 12 and 36; no spec/08 section: named departures)
+    [
+        'key' => 'site.indexing_enabled', 'spec_row' => null, 'type' => 'bool',
+        'default' => false,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Search engines (Google and others) may show the public website. Off by default. While sample mode is on the website stays closed to search engines whatever this says. Change needs step-up.',
     ],
 ];

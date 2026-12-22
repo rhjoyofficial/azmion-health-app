@@ -63,6 +63,7 @@
     "settings_catalogue.group.pass": "পাস",
     "settings_catalogue.group.dues": "বকেয়া",
     "settings_catalogue.group.videos": "স্বাস্থ্য ভিডিও",
+    "settings_catalogue.group.site": "ওয়েবসাইট",
     "settings_catalogue.brand.name_en.label": "পণ্যের নাম (ইংরেজি)",
     "settings_catalogue.brand.name_en.description": "ইংরেজিতে পণ্যের নাম, প্রতিটি স্ক্রিন, বার্তা ও পিডিএফে দেখানো হয়।",
     "settings_catalogue.brand.name_bn.label": "পণ্যের নাম (বাংলা)",
@@ -514,5 +515,7 @@
     "settings_catalogue.rate_limits.nid_save.label": "এনআইডি সংরক্ষণের চেষ্টা",
     "settings_catalogue.rate_limits.nid_save.description": "একটি অ্যাকাউন্ট কতবার জাতীয় পরিচয়পত্র নম্বর সংরক্ষণের চেষ্টা করতে পারে: কত মিনিটে কতবার।",
     "settings_catalogue.rate_limits.patient_lookup.label": "প্রতি স্টাফের রোগী খোঁজা",
-    "settings_catalogue.rate_limits.patient_lookup.description": "একজন স্টাফ কতবার রোগী খুঁজতে পারেন: কত মিনিটে কতবার।"
+    "settings_catalogue.rate_limits.patient_lookup.description": "একজন স্টাফ কতবার রোগী খুঁজতে পারেন: কত মিনিটে কতবার।",
+    "settings_catalogue.site.indexing_enabled.label": "সার্চ ইঞ্জিনে ওয়েবসাইট দেখানো",
+    "settings_catalogue.site.indexing_enabled.description": "সার্চ ইঞ্জিন (গুগল ও অন্যান্য) পাবলিক ওয়েবসাইট দেখাতে পারবে। শুরুতে বন্ধ। নমুনা মোড চালু থাকলে এখানে যা-ই থাকুক, ওয়েবসাইট সার্চ ইঞ্জিনের জন্য বন্ধ থাকে। বদলাতে স্টেপ-আপ লাগে।"
 }

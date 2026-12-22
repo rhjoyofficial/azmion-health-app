@@ -31,6 +31,8 @@ use App\Core\Database\PartitionsCommand;
 use App\Core\DataRights\Defaults\NoBlockers;
 use App\Core\DataRights\Defaults\NothingLive;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Directory\EmptyDoctorDirectory;
+use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Files\FileStore;
 use App\Core\Http\Middleware\CanAny;
 use App\Core\Notify\ChannelRegistry;
@@ -147,6 +149,10 @@ final class CoreServiceProvider extends ServiceProvider
         // the two tags always resolve; WP-12 and WP-13 tag their own beside them.
         $this->app->tag([NoBlockers::class], PersonDataRegistry::BLOCKERS);
         $this->app->tag([NothingLive::class], PersonDataRegistry::REMOVAL_CHECKS);
+
+        // The public read of doctors (shared base of WP-10 and WP-11; plan-WP-10 decision 27): no doctor is public
+        // until the Doctors module binds its adapter. bindIf, so that binding wins whichever provider registers first.
+        $this->app->bindIf(PublicDoctorDirectory::class, EmptyDoctorDirectory::class);
 
         // Sign-in contracts (plan-WP-07 decision 25, R9): fail-closed answers until Foundation and Accounts bind the
         // real ones. Scoped where the real answer depends on the request (step-up freshness, the signed-in user).
