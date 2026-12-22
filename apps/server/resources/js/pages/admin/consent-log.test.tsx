@@ -54,6 +54,7 @@ const rows: ConsentLogRow[] = [
 
 const empty: ConsentLogPageProps = {
     filters: { personId: null, key: null, from: null, to: null },
+    textKeys: ['signup_optional', 'signup_required'],
     needsReason: false,
     person: null,
     records: null,
@@ -276,10 +277,10 @@ describe('consent log', () => {
         renderKit(<ConsentLog {...found} />);
         const table = within(screen.getByRole('table'));
         const withdrawn = within(
-            table.getByRole('row', { name: /signup_required/ }),
+            table.getByRole('row', { name: /Terms and privacy/ }),
         );
         const given = within(
-            table.getByRole('row', { name: /signup_optional/ }),
+            table.getByRole('row', { name: /Service improvement and offers/ }),
         );
 
         expect(withdrawn.getByText('AI listening')).toBeInTheDocument();
