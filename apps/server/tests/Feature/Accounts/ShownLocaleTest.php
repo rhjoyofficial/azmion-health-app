@@ -173,6 +173,19 @@ it('believes the page and not the request: the browser may have changed its lang
     expect(ConsentFixtures::last($own->id)->locale)->toBe('bn');
 });
 
+it('believes the page and not the request for a dependant too', function (): void {
+    [$holder, , $child, $version] = shlFamily();
+    PeopleFixtures::web($holder);
+    $url = "/app/people/{$child->id}/consents/renew";
+    shlLanguage('bn');
+    PeopleFixtures::visit($url)->assertOk();
+    shlLanguage('en');
+
+    PeopleFixtures::form('post', $url, shlBody($version, 'bn'), $url)->assertStatus(303)->assertSessionHasNoErrors();
+
+    expect(ConsentFixtures::last($child->id)->locale)->toBe('bn');
+});
+
 it('writes the sign-up of the app on the text the app was given, not on the language chosen in the details form', function (): void {
     [, $ticket] = AccountsFlowsFixtures::signUpTicket();
 
