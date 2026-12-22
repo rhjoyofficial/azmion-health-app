@@ -2,6 +2,14 @@
 
 App versions for the "please update" screen (spec/02 section 16, FR-WEB-05, FR-WEB-08). WP-05 built the table and a plain model; the endpoint the apps call at start comes with its feature work package. Website pages, blog and legal pages live in `cms_entries` (M11 Admin); patient web booking uses the Booking and Calls tables.
 
+## The public website (plan-WP-10)
+
+- Every page carries the middleware group `site`, the two feeds `site-feed`, `/` its own pair (`bootstrap/app.php`; the order is explained there). None starts a session, sets a cookie or asks who is reading. A new page goes into one of `routes/site-*.php`, or into the group `site` from its own module.
+- The language is the first part of the address (`Http/Middleware/SiteLocale`); the `locale` cookie only decides where `/` goes. `UiPreferences::localeCookie()` is the one place that makes that cookie.
+- Shared props: `SharedUiProps::forSite()`, an explicit list. Errors: `website/error`, also for paths no route knows (`site.fallback`). A first path part that belongs to another surface is listed in `SiteNotFoundController`.
+- No address comes from the request: `Core/Http/PublicUrl`. No `back()`, no `Referer` (architecture test).
+- Limits, all per IP: `rate_limits.site` (pages), `rate_limits.site_search` (doctor list with search text), `rate_limits.media` (pictures).
+
 ## What the database already refuses
 
 - `app_versions`: an app other than `patient_app` / `doctor_app`, a platform other than `android` / `ios`, a version that is not `x.y.z`, a minimum above the latest (compared as numbers: 1.9.0 < 1.10.0), a store link that is not https, and a second row for the same app and platform.

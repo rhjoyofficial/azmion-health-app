@@ -12,6 +12,7 @@ use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Lang;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
@@ -44,6 +45,11 @@ class AppServiceProvider extends ServiceProvider
 
         // R15: web errors render the kit's ErrorPage (App\Http\Errors\ErrorPages).
         Inertia::handleExceptionsUsing(ErrorPages::handle(...));
+
+        // plan-WP-10 decision 9: script and style addresses are /build/..., never built from the Host header of the
+        // request. Not app.asset_url: Inertia would hash that text instead of the build, and a new build would no longer
+        // reload an open page.
+        Vite::createAssetPathsUsing(fn (string $path): string => '/'.ltrim($path, '/'));
     }
 
     /**

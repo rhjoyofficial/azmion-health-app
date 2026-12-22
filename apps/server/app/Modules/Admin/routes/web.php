@@ -9,3 +9,4 @@ require __DIR__.'/settings.php';
 require __DIR__.'/rules.php';
 require __DIR__.'/content.php';
 require __DIR__.'/cms.php';
+require __DIR__.'/cms-topics.php';

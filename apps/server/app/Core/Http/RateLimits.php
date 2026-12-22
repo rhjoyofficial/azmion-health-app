@@ -8,9 +8,12 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Phone\BdPhone;
 use App\Core\Settings\Checks\RateLimitShape;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\UiPreferences;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as PlainResponse;
 use Illuminate\Support\Facades\RateLimiter;
 use LogicException;
 use Symfony\Component\HttpFoundation\Response;
@@ -37,7 +40,8 @@ use Symfony\Component\HttpFoundation\Response;
  * The per-IP count of otp_send, otp_verify, pin_verify, second_step and two_factor is the setting's own `per_ip` member,
  * never the per-phone or per-account number (B-A5: carrier NAT puts many people behind one address); a value without
  * it counts DEFAULT_PER_IP. A pair value (the spec shape) is read as the per-phone or per-account part.
- * Over the limit: 429 problem+json `too_many_attempts` with `Retry-After` and `retry_after_seconds` (spec/05 1.4).
+ * Over the limit: 429 problem+json `too_many_attempts` with `Retry-After` and `retry_after_seconds` (spec/05 1.4);
+ * `site` and `site_search` answer a visitor instead (tooManyOnSite(), plan-WP-10 decision 41).
  * Keys never hold a phone number, a device id or a ticket in plain text.
  */
 final class RateLimits
@@ -89,8 +93,9 @@ final class RateLimits
             'hw_lookup' => [self::pair($value['per_user'] ?? null, self::callerKey($request))],
             // By IP only (plan-WP-09 decision 28, plan-WP-10 decision 10): the key never asks for the user, which would wake
             // the session guard and its remember-me cookie on a picture or website route that has no session.
-            'media', 'site' => [self::pair($value, 'ip:'.self::ip($request))],
-            'site_search' => self::hasSearchText($request) ? [self::pair($value, 'ip:'.self::ip($request))] : [],
+            'media' => [self::pair($value, 'ip:'.self::ip($request))],
+            'site' => [self::sitePair($value, $request)],
+            'site_search' => self::hasSearchText($request) ? [self::sitePair($value, $request)] : [],
             default => [self::pair($value, self::callerKey($request))],
         };
 
@@ -118,13 +123,57 @@ final class RateLimits
     /** @param  array<array-key, mixed>  $headers  Laravel's Retry-After and X-RateLimit-* headers (text or whole numbers) */
     public static function tooMany(Request $request, array $headers): Response
     {
-        $retry = $headers['Retry-After'] ?? null;
-        $seconds = max(1, is_numeric($retry) ? (int) $retry : 60);
-        $text = __('auth_errors.too_many_attempts');
-        $title = str_replace('{m}', (string) max(1, intdiv($seconds + 59, 60)), is_string($text) ? $text : 'too_many_attempts');
+        $seconds = self::secondsToWait($headers);
 
-        return ProblemDetails::response($request, 429, 'too_many_attempts', $title, extensions: ['retry_after_seconds' => $seconds])
+        return ProblemDetails::response($request, 429, 'too_many_attempts', self::waitText($seconds), extensions: ['retry_after_seconds' => $seconds])
             ->withHeaders($headers);
+    }
+
+    /**
+     * The answer of `site` and `site_search` (plan-WP-10 decision 41): a visitor behind a busy address reads a page, not
+     * JSON. A call that asks for JSON keeps the problem answer. On a website page the framework's own exception goes on
+     * to ErrorPages, which renders the website's error page; `/` and the feeds have no page to show and answer in plain
+     * text, in the visitor's language. The same headers in all three.
+     *
+     * @param  array<array-key, mixed>  $headers  Laravel's Retry-After and X-RateLimit-* headers (text or whole numbers)
+     *
+     * @throws ThrottleRequestsException on a website page
+     */
+    public static function tooManyOnSite(Request $request, array $headers): Response
+    {
+        if ($request->expectsJson()) {
+            return self::tooMany($request, $headers);
+        }
+        if (SiteRequest::isPage($request)) {
+            throw new ThrottleRequestsException('Too Many Attempts.', null, $headers);
+        }
+
+        $text = self::waitText(self::secondsToWait($headers), UiPreferences::for($request)->locale());
+
+        return (new PlainResponse($text."\n", 429, ['Content-Type' => 'text/plain; charset=utf-8', 'Cache-Control' => 'no-store']))
+            ->withHeaders($headers);
+    }
+
+    /** @param  array<array-key, mixed>  $headers */
+    private static function secondsToWait(array $headers): int
+    {
+        $retry = $headers['Retry-After'] ?? null;
+
+        return max(1, is_numeric($retry) ? (int) $retry : 60);
+    }
+
+    private static function waitText(int $seconds, ?string $locale = null): string
+    {
+        $text = __('auth_errors.too_many_attempts', [], $locale);
+
+        return str_replace('{m}', (string) max(1, intdiv($seconds + 59, 60)), is_string($text) ? $text : 'too_many_attempts');
+    }
+
+    /** A pair counted by IP, answered by tooManyOnSite(). */
+    private static function sitePair(mixed $value, Request $request): Limit
+    {
+        return self::pair($value, 'ip:'.self::ip($request))
+            ->response(fn (Request $refused, array $headers): Response => self::tooManyOnSite($refused, $headers));
     }
 
     /** Search text as it was sent, before any validation, so a search that is refused later is counted too. */

@@ -17,6 +17,11 @@ use Symfony\Component\HttpFoundation\Cookie;
  * (locale, digits, low_data_mode, large_text) are NOT read yet: their database defaults would beat
  * the settings for everyone (R1). WP-08 turns them on behind an explicit "chosen" marker.
  * Every cookie value is allow-listed before it is used anywhere (R23).
+ *
+ * On the public website the language in the address wins over all of it (plan-WP-10 decision 4): SiteLocale puts it on the
+ * request as ADDRESS_LOCALE. And on a request that carries the site mark (SiteRobotsHeader::isSiteRequest()) nothing here
+ * may ever call $request->user() (decision 5): these pages are the same for everyone, and the question alone wakes the
+ * session guard and its remember-me cookie. SiteGroupTest counts the calls.
  */
 final class UiPreferences
 {
@@ -26,6 +31,9 @@ final class UiPreferences
     public const array STAFF_SURFACES = ['console', 'admin', 'lite'];
 
     public const string LOCALE_COOKIE = 'locale';
+
+    /** The request attribute that holds the language of a website address, set by the Web module's SiteLocale. */
+    public const string ADDRESS_LOCALE = 'core.address_locale';
 
     public const string SIDEBAR_COOKIE = 'dorodi_sidebar';
 
@@ -105,6 +113,12 @@ final class UiPreferences
 
     public function locale(): string
     {
+        // Read at each call, before the kept value: something may have asked for the language before SiteLocale ran.
+        $address = $this->request->attributes->get(self::ADDRESS_LOCALE);
+        if (is_string($address) && in_array($address, $this->locales(), true)) {
+            return $address;
+        }
+
         return $this->memo['locale'] ??= (function (): string {
             $enabled = $this->locales();
 

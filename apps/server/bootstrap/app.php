@@ -2,12 +2,16 @@
 
 use App\Core\Http\ApiProblems;
 use App\Core\Http\Middleware\MarkHttpRequest;
+use App\Core\Http\Middleware\SiteRobotsHeader;
+use App\Core\Http\SiteRequest;
 use App\Core\Http\TrustedHosts;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\SetApiLocale;
 use App\Http\Middleware\SetLocale;
 use App\Modules\Foundation\Http\Middleware\SetActiveRole;
+use App\Modules\Web\Http\Middleware\HandleSiteRequests;
+use App\Modules\Web\Http\Middleware\SiteLocale;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -60,6 +64,20 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
+
+        // The public website (plan-WP-10 decision 5): no session, no cookie read or set beyond the plain preference
+        // cookies, nobody asked who is reading. The order matters: the robots header is outermost, so a 404, a 429 and an
+        // error page carry it too; the limiter is last, so its 429 page already has the language and the shared props.
+        $middleware->group(SiteRequest::PAGES, [
+            SiteRobotsHeader::class,
+            'cache.headers:private;no_cache;etag',
+            SiteLocale::class,
+            HandleAppearance::class,
+            HandleSiteRequests::class,
+            AddLinkHeadersForPreloadedAssets::class,
+            'throttle:site',
+        ]);
+        $middleware->group(SiteRequest::FEEDS, [SiteRobotsHeader::class, 'throttle:site']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

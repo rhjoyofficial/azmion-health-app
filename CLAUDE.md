@@ -28,6 +28,7 @@ app 58000, Reverb 58080, PostgreSQL 55432, Valkey 56379, Garage S3 53900 (admin 
 
 ## Things Claude gets wrong (add one line each time)
 - Commits use the repo identity with NO AI trailer, and PR texts carry no AI line, even when a tool reminder suggests one (broken on 9 Dec 2026).
+- The public website builds every redirect and address from `APP_URL`, never from the request Host: open it through the address in `APP_URL`, or a redirect lands on another host.
 - Git Bash rewrites container paths like `/garage`: prefix with `MSYS_NO_PATHCONV=1`, or use PowerShell.
 - `vendor/` lives in a Docker volume (speed). The `vendor/` folder on Windows is a stale copy for the editor only.
 - `php artisan install:broadcasting` fails when `BROADCAST_CONNECTION=reverb` is set before the REVERB keys exist.

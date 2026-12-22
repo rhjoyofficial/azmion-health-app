@@ -54,4 +54,10 @@ final class PublicFileController
 
         return $this->files->servePublic($request, $row, fn (StoredFile $stored): bool => true, self::MEDIA_MAX_AGE);
     }
+
+    /** GET /media/{file}/{width}: a smaller copy. Stub of round 1 of plan-WP-10: no copy exists yet, so always a 404. */
+    public function variant(string $file, string $width): never
+    {
+        abort(404);
+    }
 }

@@ -15,6 +15,8 @@ use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Inertia\AlwaysProp;
+use Inertia\Inertia;
 use Throwable;
 
 /**
@@ -48,6 +50,30 @@ final class SharedUiProps
             // `notices` (plan-WP-07 decision 14, B-V4, N8) is the one shared prop that is not in this list: its value
             // depends on the page being built, so RecoveryCodeNotice provides it (HandleInertiaRequests::handle).
         ];
+    }
+
+    /**
+     * The shared props of the public website (plan-WP-10 decision 5): the same for everyone who opens the page. Its own
+     * list, never share() minus some keys, so a prop added to share() later never reaches the website by itself. It
+     * never asks for the user, the session or a permission. SiteGroupTest pins the exact key set.
+     *
+     * @return array<string, mixed>
+     */
+    public static function forSite(Request $request): array
+    {
+        return [
+            // The website has no session, so there is never an error to show; the page type still expects the key.
+            'errors' => self::noErrors(),
+            'brand' => fn (): array => BrandTheme::for($request)->toProp(UiPreferences::for($request)->locale()),
+            'prefs' => fn (): array => UiPreferences::for($request)->toArray(),
+            'auth' => ['user' => null, 'permissions' => []],
+            'sampleMode' => fn (): bool => self::sampleMode(),
+        ];
+    }
+
+    private static function noErrors(): AlwaysProp
+    {
+        return Inertia::always((object) []);
     }
 
     /**
