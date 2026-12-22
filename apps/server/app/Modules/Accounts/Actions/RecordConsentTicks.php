@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Actions\Consent\RecordConsent;
 use App\Modules\Accounts\Models\ConsentDocument;
+use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Foundation\Support\AuthProblem;
 use Illuminate\Support\Facades\DB;
@@ -34,10 +35,11 @@ final class RecordConsentTicks
      * @param  array<string, mixed>  $ticks  document key => bool
      * @param  array<string, mixed>  $versions  document key => the version the page showed
      * @param  'signup'|'reconsent'  $context
+     * @return list<ConsentRecord> the rows written
      *
      * @throws AuthProblem consent_required
      */
-    public function handle(User $user, string $personId, array $ticks, array $versions, string $context, ?string $deviceSessionId): void
+    public function handle(User $user, string $personId, array $ticks, array $versions, string $context, ?string $deviceSessionId): array
     {
         $current = $this->status->current($user->locale);
         if ($current->isEmpty()) {
@@ -51,7 +53,7 @@ final class RecordConsentTicks
             }
         }
 
-        DB::transaction(function () use ($user, $personId, $ticks, $current, $context, $deviceSessionId): void {
+        return DB::transaction(function () use ($user, $personId, $ticks, $current, $context, $deviceSessionId): array {
             // The person row first, as WithdrawConsent does: a withdrawal at the same moment is before or after this answer,
             // never in between, so the consent, the flag and the deletion request always agree.
             $this->guard->lock($personId);
@@ -60,14 +62,17 @@ final class RecordConsentTicks
             // (plan-WP-08 decision 24), in this transaction.
             $takesBack = ($ticks['signup_required'] ?? false) === true && $current->has('signup_required')
                 && $this->status->stateOf($personId, 'signup_required') === 'withdrawn';
+            $written = [];
             foreach ($current as $key => $doc) {
-                $this->record->handle($personId, $doc, ($ticks[$key] ?? false) === true ? 'given' : 'withdrawn', 'in_app_tick', $context, $user,
+                $written[] = $this->record->handle($personId, $doc, ($ticks[$key] ?? false) === true ? 'given' : 'withdrawn', 'in_app_tick', $context, $user,
                     deviceSessionId: $deviceSessionId);
             }
             if ($takesBack) {
                 $this->deletions->cancel($user, $personId);
             }
             DB::table('users')->where('id', $user->id)->update(['consent_check_due' => false, 'updated_at' => $now->format('Y-m-d H:i:s.uP')]);
+
+            return $written;
         }, 2);
     }
 }

@@ -6,10 +6,12 @@ namespace App\Modules\Accounts\Http\Controllers\Web;
 
 use App\Core\Http\RateLimits;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Consent\AiListeningStatus;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Actions\RecordConsentTicks;
 use App\Modules\Accounts\Http\Requests\ConsentTicksRequest;
 use App\Modules\Accounts\Support\ConsentPages;
+use App\Modules\Accounts\Support\DueDependants;
 use App\Modules\Foundation\Http\AuthPages;
 use App\Modules\Foundation\SignIn\DeviceInfo;
 use App\Modules\Foundation\SignIn\SignInFlow;
@@ -63,17 +65,25 @@ final class ConsentController
             $this->flow->continueAfterGate(Surface::PatientWeb, $ticket, DeviceInfo::fromRequest($request, Surface::PatientWeb), SignInStep::GateConsent));
     }
 
-    public function showRenew(Request $request): Response|RedirectResponse
+    public function showRenew(Request $request, AiListeningStatus $listening, DueDependants $dependants): Response|RedirectResponse
     {
         $user = $request->user();
         if (! $user instanceof User || $this->consent->isCurrent($user)) {
             return redirect('/app', 303);
         }
 
-        return $this->page($request, $user, '/app/consent/renew');
+        $personId = $this->consent->personId($user);
+
+        // plan-WP-08 decisions 24 and 50: what stays open while the consent waits, and each dependant who is due as well.
+        // At the sign-in gate nobody is signed in yet, so that page has none of these.
+        return $this->page($request, $user, '/app/consent/renew', [
+            'aiListeningOff' => $personId !== null && $listening->withdrawnAlone($personId),
+            ...($personId === null ? [] : ['links' => ['consentHistory' => "/app/people/{$personId}/consents", 'devices' => '/app/settings/devices', 'signOut' => '/sign-out']]),
+            'dependantsDue' => $dependants->all($user),
+        ]);
     }
 
-    public function submitRenew(ConsentTicksRequest $request, SignOut $signOut): RedirectResponse
+    public function submitRenew(ConsentTicksRequest $request, SignOut $signOut, DueDependants $dependants): RedirectResponse
     {
         $user = $request->user();
         if (! $user instanceof User) {
@@ -89,16 +99,19 @@ final class ConsentController
         $deviceSessionId = $request->session()->get(SignInFlow::SESSION_DEVICE);
         $this->record->handle($user, $personId, $request->ticks(), $request->versions(), 'reconsent', is_string($deviceSessionId) ? $deviceSessionId : null);
 
-        return redirect('/app', 303);
+        // plan-WP-08 decision 50: a dependant whose consent is due is offered next; it may be left for later.
+        return redirect($dependants->nextUrl($user) ?? '/app', 303);
     }
 
-    private function page(Request $request, User $user, string $submit): Response
+    /** @param  array<string, mixed>  $more  the props of the signed-in page alone */
+    private function page(Request $request, User $user, string $submit, array $more = []): Response
     {
         return AuthPages::render('patient/auth/renew-consent', [
             'documents' => ConsentPages::documents($this->consent->due($user, app()->getLocale()), true),
-            'dataRightsUrl' => '/app/settings/privacy',
+            'dataRightsUrl' => '/app/account/data-rights',
             'problem' => AuthPages::problem($request),
             'actions' => ['submit' => $submit],
+            ...$more,
         ]);
     }
 

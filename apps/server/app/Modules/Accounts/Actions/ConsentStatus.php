@@ -50,9 +50,38 @@ final class ConsentStatus
         return is_string($id) ? $id : null;
     }
 
-    public function isCurrent(User $user): bool
+    /**
+     * Of these people, the ones whose required sign-up consent is not current, in the order given. One query for all.
+     *
+     * @param  list<string>  $personIds
+     * @return list<string>
+     */
+    public function dueAmong(array $personIds): array
     {
-        return $this->due($user, $user->locale)->filter(fn (ConsentDocument $doc): bool => $doc->is_required)->isEmpty();
+        $required = $this->current('bn')->filter(fn (ConsentDocument $doc): bool => $doc->is_required);
+        if ($personIds === [] || $required->isEmpty()) {
+            return $personIds;
+        }
+        $accepted = [];
+        foreach (DB::table('consent_current')->whereIn('person_id', $personIds)->whereNull('purpose')->whereIn('key', $required->keys()->all())
+            ->get(['person_id', 'key', 'version', 'action']) as $row) {
+            $doc = $required->get((string) $row->key);
+            if ($doc !== null && (int) $row->version >= $doc->version && $row->action === 'given') {
+                $accepted[(string) $row->person_id][(string) $row->key] = true;
+            }
+        }
+
+        return array_values(array_filter($personIds, fn (string $id): bool => count($accepted[$id] ?? []) < $required->count()));
+    }
+
+    /**
+     * No published text at all: fail closed, the required consent reads as due.
+     *
+     * @return Collection<string, ConsentDocument>
+     */
+    private function nothingPublished(): Collection
+    {
+        return collect(['signup_required' => new ConsentDocument(['key' => 'signup_required', 'is_required' => true])]);
     }
 
     /**
@@ -84,18 +113,51 @@ final class ConsentStatus
         return $rows->contains(fn (object $row): bool => $row->purpose === null);
     }
 
+    /** The account's own required consent is current (the thin call of decision 50 on the own person). */
+    public function isCurrent(User $user): bool
+    {
+        return $this->due($user, $user->locale)->filter(fn (ConsentDocument $doc): bool => $doc->is_required)->isEmpty();
+    }
+
     /**
-     * The sign-up documents the person has not accepted in their latest version (required ones first).
+     * The sign-up documents the account's own person has not accepted in their latest version (required ones first).
      *
      * @return Collection<string, ConsentDocument>
      */
     public function due(User $user, string $locale): Collection
     {
-        $current = $this->current($locale);
         $personId = $this->personId($user);
-        if ($personId === null || $current->isEmpty()) {
-            // Fail closed: an account with no profile, or no published text, cannot show its consent as current.
-            return $current->isEmpty() ? collect(['signup_required' => new ConsentDocument(['key' => 'signup_required', 'is_required' => true])]) : $current;
+        if ($personId === null) {
+            // Fail closed: an account with no profile cannot show its consent as current.
+            $current = $this->current($locale);
+
+            return $current->isEmpty() ? $this->nothingPublished() : $current;
+        }
+
+        return $this->dueFor($personId, $locale);
+    }
+
+    /**
+     * Is this person's required sign-up consent current (plan-WP-08 decision 50)? The rule WP-12 and WP-16 read for the
+     * person a booking, a queue entry or a consult is for; a dependant's answer comes from the rows a family manager
+     * gave. A person with no row, or who does not exist, is not current.
+     */
+    public function isCurrentFor(string $personId): bool
+    {
+        return $this->dueFor($personId, 'bn')->filter(fn (ConsentDocument $doc): bool => $doc->is_required)->isEmpty();
+    }
+
+    /**
+     * The sign-up documents this person has not accepted in their latest version (required ones first): no row, an
+     * older version, or the required tick withdrawn. Patient texts only (decision 25): a text for doctors is never due.
+     *
+     * @return Collection<string, ConsentDocument>
+     */
+    public function dueFor(string $personId, string $locale): Collection
+    {
+        $current = $this->current($locale);
+        if ($current->isEmpty()) {
+            return $this->nothingPublished();
         }
 
         $accepted = DB::table('consent_current')->where('person_id', $personId)->whereNull('purpose')

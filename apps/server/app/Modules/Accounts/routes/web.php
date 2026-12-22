@@ -123,6 +123,11 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
     ->name('app.')->whereUuid(['person'])->group(function (): void {
         Route::get('people/{person}/consents', [ConsentsController::class, 'index'])
             ->middleware(['can:'.ConsentPermissions::HISTORY, 'throttle:api', 'person:manage'])->name('people.consents');
+        // A dependant's consent given again by a family manager (decision 50); the own person is sent to WP-07's page.
+        Route::middleware(['can:'.ConsentPermissions::GIVE_FOR_DEPENDANT, 'throttle:api', 'person:manage'])->group(function (): void {
+            Route::get('people/{person}/consents/renew', [ConsentsController::class, 'showRenew'])->name('people.consents.renew');
+            Route::post('people/{person}/consents/renew', [ConsentsController::class, 'submitRenew'])->name('people.consents.renew.submit');
+        });
         // "Read the text" of a row: any signed-in patient-side account; patient texts that are or were published only.
         Route::get('consent-texts/{doc}', [ConsentsController::class, 'text'])->whereUuid('doc')
             ->middleware(['can:'.ConsentPermissions::HISTORY, 'throttle:api'])->name('consent-texts.show');

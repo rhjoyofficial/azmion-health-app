@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Http\Middleware\Idempotency;
 use App\Modules\Accounts\Http\Controllers\Api\CaregiverLinksController;
 use App\Modules\Accounts\Http\Controllers\Api\ConsentsController;
 use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
@@ -78,6 +79,11 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
             Route::get('me/consents', [ConsentsController::class, 'index'])->name('me.consents.index');
             Route::get('profiles/{person}/consents', [ConsentsController::class, 'index'])->name('profiles.consents.index');
         });
+        // IDEM (spec/05 1.6): the same Idempotency-Key answers the first answer again and writes once.
+        Route::post('me/consents', [ConsentsController::class, 'store'])
+            ->middleware([Idempotency::class, 'can:'.ConsentPermissions::MANAGE_OWN, 'throttle:api', 'person:manage'])->name('me.consents.store');
+        Route::post('profiles/{person}/consents', [ConsentsController::class, 'store'])
+            ->middleware([Idempotency::class, 'can:'.ConsentPermissions::GIVE_FOR_DEPENDANT, 'throttle:api', 'person:manage'])->name('profiles.consents.store');
         // A consent row is loaded through its person; tick 1 asks its step-up and the cool-off in WithdrawConsent.
         Route::middleware(['can:'.ConsentPermissions::MANAGE_OWN, 'throttle:api', 'person:manage'])->group(function (): void {
             Route::post('me/consents/{consent}/withdraw', [ConsentsController::class, 'withdraw'])->name('me.consents.withdraw');

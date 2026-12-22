@@ -6,17 +6,22 @@ namespace App\Modules\Accounts\Http\Controllers\Web;
 
 use App\Core\Http\ListQuery;
 use App\Modules\Accounts\Actions\Consent\AiListeningStatus;
+use App\Modules\Accounts\Actions\Consent\RenewConsent;
 use App\Modules\Accounts\Actions\Consent\SetAiListening;
 use App\Modules\Accounts\Actions\Consent\WithdrawConsent;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Requests\AiListeningRequest;
+use App\Modules\Accounts\Http\Requests\ConsentTicksRequest;
 use App\Modules\Accounts\Http\Requests\WithdrawConsentRequest;
 use App\Modules\Accounts\Models\ConsentDocument;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\ConsentHistory;
+use App\Modules\Accounts\Support\ConsentPages;
+use App\Modules\Accounts\Support\DueDependants;
 use App\Modules\Accounts\Support\PeopleLists;
+use App\Modules\Accounts\Support\PersonBasis;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -68,6 +73,41 @@ final class ConsentsController
             ->where('audience', 'patient')->whereIn('status', ['published', 'retired'])->first() ?? throw new NotFoundHttpException;
 
         return response()->json(['title' => (string) $document->title, 'body' => (string) $document->body]);
+    }
+
+    /**
+     * Consent for a dependant again (decision 50): the sign-up texts that are due for this one person. The own person
+     * uses WP-07's page; a person with nothing due has nothing to ask.
+     */
+    public function showRenew(Request $request, ConsentStatus $status, AiListeningStatus $listening): Response|RedirectResponse
+    {
+        $person = BindPerson::person($request);
+        if (BindPerson::basis($request) === PersonBasis::Own) {
+            return redirect('/app/consent/renew', 303);
+        }
+        $due = $status->dueFor($person->id, app()->getLocale());
+        if ($due->isEmpty()) {
+            return redirect("/app/people/{$person->id}/consents", 303);
+        }
+
+        return AccountPages::render('consent-renew-person', [
+            'person' => ['personId' => $person->id, 'name' => $person->display_name],
+            'documents' => ConsentPages::documents($due, true),
+            'aiListeningOff' => $listening->withdrawnAlone($person->id),
+            'problem' => AccountPages::problem($request),
+            'actions' => ['submit' => "/app/people/{$person->id}/consents/renew", 'back' => '/app/family'],
+        ]);
+    }
+
+    public function submitRenew(ConsentTicksRequest $request, RenewConsent $renew, DueDependants $dependants): RedirectResponse
+    {
+        $viewer = AccountPages::user($request);
+        if (BindPerson::basis($request) === PersonBasis::Own) {
+            return redirect('/app/consent/renew', 303);
+        }
+        $renew->handle($viewer, BindPerson::person($request)->id, $request->ticks(), $request->versions());
+
+        return redirect($dependants->nextUrl($viewer) ?? '/app/family', 303);
     }
 
     /** The AI listening switch (decision 24, CR-07): no step-up either way. */

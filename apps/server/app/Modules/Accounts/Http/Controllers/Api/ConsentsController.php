@@ -6,14 +6,17 @@ namespace App\Modules\Accounts\Http\Controllers\Api;
 
 use App\Core\Http\ListQuery;
 use App\Core\Http\Paginated;
+use App\Modules\Accounts\Actions\Consent\RenewConsent;
 use App\Modules\Accounts\Actions\Consent\SetAiListening;
 use App\Modules\Accounts\Actions\Consent\WithdrawConsent;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Requests\AiListeningRequest;
+use App\Modules\Accounts\Http\Requests\ConsentTicksRequest;
 use App\Modules\Accounts\Http\Resources\ConsentResource;
 use App\Modules\Accounts\Models\ConsentRecord;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\ConsentHistory;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -32,6 +35,17 @@ final class ConsentsController
     public function index(Request $request, ConsentHistory $history): Paginated
     {
         return $history->forApi(BindPerson::person($request), BindPerson::basis($request), ListQuery::from($request));
+    }
+
+    /**
+     * `POST /me/consents` and `POST /profiles/{id}/consents` (IDEM, decision 50): the sign-up ticks given again, for the
+     * own person or a dependant. The answer is the rows written.
+     */
+    public function store(ConsentTicksRequest $request, RenewConsent $renew, ConsentResource $resource): JsonResponse
+    {
+        $written = $renew->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->ticks(), $request->versions());
+
+        return response()->json(['data' => $resource->rows(new Collection($written))], 201)->header('Cache-Control', 'no-store');
     }
 
     /** `PUT /profiles/{id}/ai-listening` (CR-07): the answer is what holds for the person now. */
