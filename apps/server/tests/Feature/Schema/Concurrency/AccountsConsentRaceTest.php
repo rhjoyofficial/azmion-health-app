@@ -5,12 +5,15 @@ declare(strict_types=1);
 use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
+use App\Core\Http\ETag;
+use App\Core\Http\StaleWrite;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Actions\Consent\DraftConsentText;
 use App\Modules\Accounts\Actions\Consent\PublishConsentText;
 use App\Modules\Accounts\Actions\Consent\RenewConsent;
+use App\Modules\Accounts\Actions\Consent\UpdateConsentDraft;
 use App\Modules\Accounts\Actions\Consent\WithdrawConsent;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Actions\RecordConsentTicks;
@@ -124,6 +127,8 @@ function consentRaceChild(mixed $socket, Closure $work): never
             $result = 'ok';
         } catch (AccountsProblem|AuthProblem $problem) {
             $result = $problem->problem;
+        } catch (StaleWrite) {
+            $result = 'stale_write';
         } catch (NotFoundHttpException) {
             $result = 'not_found';
         }
@@ -295,11 +300,18 @@ function consentRaceAdmin(bool $drafts): User
         $admin = User::factory()->kind('staff')->create();
         foreach ($drafts ? ['bn', 'en'] : [] as $locale) {
             DB::table('consent_documents')->insert(['id' => (string) Str::uuid7(), 'key' => 'signup_required', 'audience' => 'patient', 'purposes' => '{terms,privacy,recording,ai_listening}',
-                'version' => 2, 'locale' => $locale, 'title' => 'New', 'body' => 'New text', 'signup_tick' => 1, 'is_required' => true, 'status' => 'draft']);
+                'version' => 2, 'locale' => $locale, 'title' => "New {$locale}", 'body' => "New text {$locale}", 'signup_tick' => 1, 'is_required' => true, 'status' => 'draft']);
         }
 
         return $admin->refresh();
     });
+}
+
+/** The version of the two drafts together, as the page of the admin shows it before the race. */
+function consentRaceDraftVersion(): string
+{
+    return ETag::ofSet('consent_texts', ConsentDocument::query()->where(['key' => 'signup_required', 'version' => 2])->pluck('id')
+        ->map(fn (string $id): string => (string) ETag::of('consent_documents', $id))->all());
 }
 
 /** @return list<string> 'version locale status' of every row of `signup_required` */
@@ -347,7 +359,7 @@ it('withdrawing the required tick against accepting it again: the consent, the f
 it('two admins publishing the same draft: one wins, the other is told it is published, and one text a language stands', function (string $isolation): void {
     $admin = consentRaceAdmin(drafts: true);
     [$patient] = consentRacePatient();
-    $publish = fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, 'Signed off');
+    $publish = fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, consentRaceDraftVersion(), 'Signed off');
 
     $results = consentRaceInTurn($isolation, $publish, $publish);
 
@@ -378,7 +390,7 @@ it('a new text published while the person answers the old one: the person is ask
     $admin = consentRaceAdmin(drafts: true);
     [$user, $person] = consentRacePatient();
     $moves = [
-        'publish' => fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, 'Signed off'),
+        'publish' => fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, consentRaceDraftVersion(), 'Signed off'),
         'answer' => fn () => app(RecordConsentTicks::class)->handle($user, $person->id, ['signup_required' => true], ['signup_required' => 1], 'bn', 'reconsent', null),
     ];
     $before = (int) consentRaceValue($this->a, 'SELECT count(*) FROM consent_records WHERE person_id = ?', [$person->id]);
@@ -397,7 +409,7 @@ it('a new text published while a manager answers the old one for a dependant: re
     [$holder, $own] = consentRacePatient();
     $child = consentRaceChildOf($holder, $own);
     $moves = [
-        'publish' => fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, 'Signed off'),
+        'publish' => fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, consentRaceDraftVersion(), 'Signed off'),
         'answer' => consentRaceMayAct(fn () => app(RenewConsent::class)->handle($holder, $child->id, ['signup_required' => true], ['signup_required' => 1], 'bn')),
     ];
 
@@ -428,7 +440,7 @@ it('a new text published while a request of the person clears the flag: the gate
     [$user] = consentRacePatient();
     consentRaceCommitted(fn () => DB::table('users')->where('id', $user->id)->update(['consent_check_due' => true]));
     $moves = [
-        'publish' => fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, 'Signed off'),
+        'publish' => fn () => app(PublishConsentText::class)->handle($admin, 'signup_required', 2, consentRaceDraftVersion(), 'Signed off'),
         'request' => consentRaceGate($user),
     ];
 
@@ -437,3 +449,16 @@ it('a new text published while a request of the person clears the flag: the gate
     expect($results)->toBe($goesFirst === 'publish' ? ['ok', 'gate_closed'] : ['ok', 'ok'])
         ->and(consentRaceValue($this->a, 'SELECT consent_check_due FROM users WHERE id = ?', [$user->id]))->toBeTrue();
 })->with(['publish', 'request'])->with(CONSENT_RACE_LEVELS);
+
+it('two admins saving the same draft from pages opened together: the first stands, the second is told it is stale', function (string $isolation): void {
+    consentRaceAdmin(drafts: true);
+    $id = (string) consentRaceValue($this->a, "SELECT id FROM consent_documents WHERE key = 'signup_required' AND version = 2 AND locale = 'en'", []);
+    $version = (string) ETag::of('consent_documents', $id);
+    $save = fn (string $words): Closure => fn () => app(UpdateConsentDraft::class)
+        ->handle($id, ['terms', 'privacy', 'recording', 'ai_listening'], "Title {$words}", $words, 'The lawyer sent it', $version);
+
+    $results = consentRaceInTurn($isolation, $save('first'), $save('second'));
+
+    expect($results)->toBe(['ok', 'stale_write'])
+        ->and(consentRaceValue($this->a, 'SELECT body FROM consent_documents WHERE id = ?', [$id]))->toBe('first');
+})->with(CONSENT_RACE_LEVELS);

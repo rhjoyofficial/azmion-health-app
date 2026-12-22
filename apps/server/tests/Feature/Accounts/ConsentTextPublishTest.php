@@ -62,7 +62,7 @@ it('seeds again without a second row, and leaves the two sign-up documents as th
 /** @return TestResponse<Response> a form of the admin pages as Inertia sends it, from $from */
 function ctpSend(mixed $test, string $method, string $url, array $data, string $from = '/admin/consent-texts'): TestResponse
 {
-    $response = $test->withHeaders(SettingsFixtures::inertia('http://localhost'.$from))->{$method}($url, $data);
+    $response = $test->withHeaders(SettingsFixtures::inertia(url($from)))->{$method}($url, $data);
     $test->flushHeaders();
 
     return $response;
@@ -85,6 +85,43 @@ function ctpPage(mixed $test, string $url, string $component): array
 function ctpDraftBody(string $key, array $purposes, array $change = []): array
 {
     return [...['key' => $key, 'purposes' => $purposes, 'title' => 'New title', 'body' => "First part.\n\nSecond part.", 'reason' => 'The lawyer sent a new text'], ...$change];
+}
+
+/**
+ * The versions the page of this version shows: of one language (`bn`, `en`), or of the two drafts together (`draft`; null:
+ * not a draft).
+ *
+ * @return array{bn: string|null, en: string|null, draft: string|null}
+ */
+function ctpVersions(mixed $test, string $key, int $version = 2): array
+{
+    $page = ctpPage($test, "/admin/consent-texts/{$key}/{$version}", 'admin/consent-texts/edit');
+
+    return ['bn' => $page['texts']['bn']['version'] ?? null, 'en' => $page['texts']['en']['version'] ?? null, 'draft' => $page['draftVersion'] ?? null];
+}
+
+/** Saves one language of a draft from a page opened now. @return TestResponse<Response> */
+function ctpEdit(mixed $test, ConsentDocument $draft, array $change = []): TestResponse
+{
+    return ctpSend($test, 'put', "/admin/consent-texts/{$draft->id}", [
+        'title' => 'English title', 'body' => 'English text', 'purposes' => $draft->refresh()->purposes, 'reason' => 'Clearer words',
+        'version' => ctpVersions($test, $draft->key, $draft->version)[$draft->locale], ...$change,
+    ], "/admin/consent-texts/{$draft->key}/{$draft->version}");
+}
+
+/** Publishes version 2 of $key from a page opened now. @return TestResponse<Response> */
+function ctpPublish(mixed $test, string $key, string $reason = 'Signed off'): TestResponse
+{
+    return ctpSend($test, 'post', "/admin/consent-texts/{$key}/2/publish", ['reason' => $reason, 'version' => ctpVersions($test, $key)['draft']], "/admin/consent-texts/{$key}/2");
+}
+
+/** Version 2 of $key as a pair of drafts, made through the page, with English words of its own: ready to publish. @return array{bn: ConsentDocument, en: ConsentDocument} */
+function ctpWritten(mixed $test, string $key, array $purposes): array
+{
+    $drafts = ctpDrafts($test, $key, $purposes);
+    ctpEdit($test, $drafts['en'])->assertSessionHasNoErrors()->assertStatus(303);
+
+    return ['bn' => $drafts['bn']->refresh(), 'en' => $drafts['en']->refresh()];
 }
 
 /** Version 2 of $key as a pair of drafts, made through the page. @return array{bn: ConsentDocument, en: ConsentDocument} */
@@ -224,10 +261,11 @@ it('edits one language of a draft; the purposes belong to the version, so both l
     $page = ctpPage($this, '/admin/consent-texts/caregiver_link/2', 'admin/consent-texts/edit');
     expect($page['lockedPurposes'])->toBe(['sharing'])
         ->and($page['texts']['en']['documentId'])->toBe($drafts['en']->id)
-        ->and($page['actions']['publish'])->toEndWith('/admin/consent-texts/caregiver_link/2/publish');
+        // A new pair holds the same words twice: nothing to publish yet.
+        ->and($page['actions']['publish'])->toBeNull();
 
     ctpSend($this, 'put', (string) parse_url($page['texts']['en']['updateUrl'], PHP_URL_PATH),
-        ['title' => 'English title', 'body' => 'English text', 'purposes' => ['consult', 'sharing'], 'reason' => 'Clearer words'], '/admin/consent-texts/caregiver_link/2')
+        ['title' => 'English title', 'body' => 'English text', 'purposes' => ['consult', 'sharing'], 'reason' => 'Clearer words', 'version' => $page['texts']['en']['version'] ?? null], '/admin/consent-texts/caregiver_link/2')
         ->assertSessionHasNoErrors()->assertStatus(303);
 
     $en = $drafts['en']->refresh();
@@ -239,8 +277,10 @@ it('edits one language of a draft; the purposes belong to the version, so both l
         ->and(AccessFixtures::audits('consent_text.updated'))->toHaveCount(1)
         ->and(AccessFixtures::audits('consent_text.updated')[0]->reason)->toBe('Clearer words');
 
+    expect(ctpPage($this, '/admin/consent-texts/caregiver_link/2', 'admin/consent-texts/edit')['actions']['publish'])->toEndWith('/admin/consent-texts/caregiver_link/2/publish');
+
     // A purpose this draft gained may go again; one the version before it holds never does.
-    $put = fn (array $purposes): TestResponse => ctpSend($this, 'put', "/admin/consent-texts/{$en->id}", ['title' => 'English title', 'body' => 'English text', 'purposes' => $purposes, 'reason' => 'Purposes']);
+    $put = fn (array $purposes): TestResponse => ctpEdit($this, $en, ['purposes' => $purposes, 'reason' => 'Purposes']);
     $put(['consult'])->assertSessionHasErrors('purposes');
     $put(['sharing'])->assertSessionHasNoErrors();
     expect($bn->refresh()->purposes)->toBe(['sharing']);
@@ -248,8 +288,8 @@ it('edits one language of a draft; the purposes belong to the version, so both l
 
 it('refuses an edit of a published or a retired text, on the page and in the database', function (): void {
     AccessFixtures::actor(['ADM']);
-    ctpDrafts($this, 'caregiver_link', ['sharing']);
-    ctpSend($this, 'post', '/admin/consent-texts/caregiver_link/2/publish', ['reason' => 'Signed off'])->assertSessionHasNoErrors();
+    ctpWritten($this, 'caregiver_link', ['sharing']);
+    ctpPublish($this, 'caregiver_link')->assertSessionHasNoErrors();
 
     foreach ([1 => 'retired', 2 => 'published'] as $version => $status) {
         $document = ctpDocument('caregiver_link', $version, 'en');
@@ -270,10 +310,9 @@ it('refuses an edit of a published or a retired text, on the page and in the dat
 it('publishes both languages and retires the version before it, with the reason and who did it', function (): void {
     Queue::fake();
     $admin = AccessFixtures::actor(['ADM']);
-    ctpDrafts($this, 'signup_required', CTP_REQUIRED);
+    ctpWritten($this, 'signup_required', CTP_REQUIRED);
 
-    ctpSend($this, 'post', '/admin/consent-texts/signup_required/2/publish', ['reason' => 'The lawyer signed it off'], '/admin/consent-texts/signup_required/2')
-        ->assertSessionHasNoErrors()->assertStatus(303);
+    ctpPublish($this, 'signup_required', 'The lawyer signed it off')->assertSessionHasNoErrors()->assertStatus(303);
 
     $published = ctpDocument('signup_required', 2, 'bn');
     $audits = AccessFixtures::audits('consent_text.published');
@@ -293,21 +332,20 @@ it('publishes both languages and retires the version before it, with the reason 
 
 it('does not publish without a fresh step-up, a reason, or both languages written', function (): void {
     $admin = AccessFixtures::actor(['ADM'], stepUp: false);
-    $drafts = ctpDrafts($this, 'signup_required', CTP_REQUIRED);
-    $url = '/admin/consent-texts/signup_required/2/publish';
+    $drafts = ctpWritten($this, 'signup_required', CTP_REQUIRED);
     $before = ctpStates('signup_required');
 
-    ctpSend($this, 'post', $url, ['reason' => 'Signed off']);
+    ctpPublish($this, 'signup_required');
     expect(ctpStates('signup_required'))->toBe($before);
 
     AccessFixtures::signIn($admin);
-    ctpSend($this, 'post', $url, ['reason' => ' '])->assertSessionHasErrors('reason');
+    ctpPublish($this, 'signup_required', ' ')->assertSessionHasErrors('reason');
     expect(ctpStates('signup_required'))->toBe($before);
 
     // A language left empty (only a hand in the database can do it) or missing: no publish button, and no publish.
     DB::table('consent_documents')->where('id', $drafts['bn']->id)->update(['body' => '  ']);
     expect(ctpPage($this, '/admin/consent-texts/signup_required/2', 'admin/consent-texts/edit')['actions']['publish'])->toBeNull();
-    ctpSend($this, 'post', $url, ['reason' => 'Signed off'])->assertSessionHasErrors('form');
+    ctpPublish($this, 'signup_required')->assertSessionHasErrors('form');
     expect(ctpStates('signup_required'))->toBe($before);
     $this->get('/admin/consent-texts/signup_required/9')->assertNotFound();
     ctpSend($this, 'post', '/admin/consent-texts/signup_required/9/publish', ['reason' => 'x'])->assertNotFound();
@@ -316,10 +354,10 @@ it('does not publish without a fresh step-up, a reason, or both languages writte
 it('asks every patient again after a new sign-up text, and nobody after another text (FR-ACC-08)', function (string $key, array $purposes, bool $asked): void {
     [$patient] = PeopleFixtures::patient();
     $staff = AccessFixtures::actor(['ADM']);
-    ctpDrafts($this, $key, $purposes);
+    ctpWritten($this, $key, $purposes);
     expect($patient->refresh()->consent_check_due)->toBeFalse();
 
-    ctpSend($this, 'post', "/admin/consent-texts/{$key}/2/publish", ['reason' => 'Signed off'])->assertSessionHasNoErrors();
+    ctpPublish($this, $key)->assertSessionHasNoErrors();
 
     expect($patient->refresh()->consent_check_due)->toBe($asked)
         ->and($staff->refresh()->consent_check_due)->toBeFalse();
@@ -337,9 +375,9 @@ it('asks no patient again after a new text for doctors', function (): void {
         ConsentDocument::factory()->published()->create(['key' => 'doctor_onboarding', 'audience' => 'doctor', 'signup_tick' => null, 'purposes' => ['recording'], 'version' => 1, 'locale' => $locale]);
     }
     AccessFixtures::actor(['ADM']);
-    ctpDrafts($this, 'doctor_onboarding', ['recording']);
+    ctpWritten($this, 'doctor_onboarding', ['recording']);
 
-    ctpSend($this, 'post', '/admin/consent-texts/doctor_onboarding/2/publish', ['reason' => 'Signed off'])->assertSessionHasNoErrors();
+    ctpPublish($this, 'doctor_onboarding')->assertSessionHasNoErrors();
 
     expect(ctpStates('doctor_onboarding'))->toBe(['1 bn retired', '1 en retired', '2 bn published', '2 en published'])
         ->and($patient->refresh()->consent_check_due)->toBeFalse()
@@ -365,8 +403,8 @@ it('repairs a lost dispatch every day: the same people are asked again, and only
     [$locked] = PeopleFixtures::patient();
     DB::table('users')->where('id', $locked->id)->update(['status' => 'locked']);
     $staff = AccessFixtures::actor(['ADM']);
-    ctpDrafts($this, 'signup_required', CTP_REQUIRED);
-    ctpSend($this, 'post', '/admin/consent-texts/signup_required/2/publish', ['reason' => 'Signed off'])->assertSessionHasNoErrors();
+    ctpWritten($this, 'signup_required', CTP_REQUIRED);
+    ctpPublish($this, 'signup_required')->assertSessionHasNoErrors();
     DB::table('consent_records')->insert([
         'person_id' => DB::table('persons')->where('user_id', $accepted->id)->value('id'), 'given_by_user_id' => $accepted->id, 'method' => 'in_app_tick',
         'consent_document_id' => ctpDocument('signup_required', 2, 'bn')->id, 'action' => 'given', 'context' => 'reconsent', 'recorded_at' => $this->clock->now()->addMinute()->format('Y-m-d H:i:s.uP'),
@@ -386,8 +424,8 @@ it('finds nobody to ask again when a new OPTIONAL text was published, or while n
     [$patient] = PeopleFixtures::patient();
     Queue::fake();
     AccessFixtures::actor(['ADM']);
-    ctpDrafts($this, 'signup_optional', ['improvement', 'offers']);
-    ctpSend($this, 'post', '/admin/consent-texts/signup_optional/2/publish', ['reason' => 'Signed off'])->assertSessionHasNoErrors();
+    ctpWritten($this, 'signup_optional', ['improvement', 'offers']);
+    ctpPublish($this, 'signup_optional')->assertSessionHasNoErrors();
     app()->call([new ConsentVersionCheckJob, 'handle']);
     expect($patient->refresh()->consent_check_due)->toBeFalse();
 
@@ -413,3 +451,140 @@ it('never lets a patient read a draft', function (): void {
     $this->getJson('/app/consent-texts/'.ctpDocument('signup_required', 1, 'bn')->id)->assertOk();
     expect(app(ConsentStatus::class)->current('bn')['signup_required']->version)->toBe(1);
 });
+
+/*
+ * Review of the consent group, M4 and M5 (plan-WP-08 decisions 8 and 25), and of the staff pages, H2: each language carries
+ * the version of its row and the page one of the two drafts together. A save sends the first, a publish the second; an old
+ * one writes nothing and answers 409 like every admin page. And a version is ready only when each language has words of
+ * its own: a new pair starts with the same words twice.
+ */
+
+it('shows a version of each language and one of the two drafts, and a save moves its own language and the pair', function (): void {
+    AccessFixtures::actor(['ADM']);
+    $drafts = ctpDrafts($this, 'signup_required', CTP_REQUIRED);
+    $moved = function (array $from): array {
+        $now = ctpVersions($this, 'signup_required');
+        expect(array_filter($now, fn (?string $version): bool => preg_match('#^W/"[0-9a-f]{32}"$#', (string) $version) === 1))->toHaveCount(3);
+
+        return [array_keys(array_diff_assoc($now, $from)), $now];
+    };
+    [, $first] = $moved([]);
+    expect(array_unique($first))->toHaveCount(3);
+
+    ctpEdit($this, $drafts['en'])->assertSessionHasNoErrors();
+    [$keys, $second] = $moved($first);
+    expect($keys)->toBe(['en', 'draft']);
+    ctpEdit($this, $drafts['bn'], ['body' => 'Bangla words'])->assertSessionHasNoErrors();
+    [$keys, $third] = $moved($second);
+    expect($keys)->toBe(['bn', 'draft']);
+    // The purposes belong to both languages.
+    ctpEdit($this, $drafts['en'], ['purposes' => [...CTP_REQUIRED, 'sharing']])->assertSessionHasNoErrors();
+    expect($moved($third)[0])->toBe(['bn', 'en', 'draft'])
+        ->and(ctpVersions($this, 'signup_required', 1)['draft'])->toBeNull();
+});
+
+it('names the key of the text `textKey` on the edit page: React keeps `key` for itself', function (): void {
+    AccessFixtures::actor(['ADM']);
+    ctpDrafts($this, 'caregiver_link', ['sharing']);
+
+    $response = $this->withHeaders(SettingsFixtures::inertia())->get('/admin/consent-texts/caregiver_link/2')->assertOk();
+
+    expect($response->json('props.textKey'))->toBe('caregiver_link')->and($response->json('props.key'))->toBeNull();
+});
+
+it('saves nothing from a page opened before another admin saved the same language, or new purposes in the other one', function (string $first, string $second, array $purposes): void {
+    AccessFixtures::actor(['ADM']);
+    $drafts = ctpDrafts($this, 'signup_required', CTP_REQUIRED);
+    $old = ctpVersions($this, 'signup_required')[$second];
+    // Two admins opened the page here. The first saves the words of the lawyer, the second then fixes a letter.
+    ctpEdit($this, $drafts[$first], ['title' => 'New title', 'body' => 'The words of the lawyer.', 'purposes' => $purposes])->assertSessionHasNoErrors();
+    $audits = count(AccessFixtures::audits('consent_text.updated'));
+
+    $late = ctpSend($this, 'put', "/admin/consent-texts/{$drafts[$second]->id}",
+        ['title' => 'Better title', 'body' => 'Start.', 'purposes' => [...CTP_REQUIRED, 'offers'], 'reason' => 'A letter', 'version' => $old], '/admin/consent-texts/signup_required/2');
+
+    // The answer of every stale save (StaleWrite): the Inertia client opens the page again and shows why.
+    expect($late->getStatusCode())->toBe(409)
+        ->and($late->json('code'))->toBe('stale_write')
+        ->and($late->headers->get('X-Inertia-Redirect'))->toEndWith('/admin/consent-texts/signup_required/2')
+        ->and($drafts[$first]->refresh()->body)->toBe('The words of the lawyer.')
+        ->and($drafts[$second]->refresh()->title)->toBe('New title')
+        ->and($drafts['bn']->refresh()->purposes)->toBe($purposes)
+        ->and(AccessFixtures::audits('consent_text.updated'))->toHaveCount($audits);
+})->with([
+    'the same words, English' => ['en', 'en', CTP_REQUIRED],
+    'the same words, Bangla' => ['bn', 'bn', CTP_REQUIRED],
+    'new purposes in the other language' => ['bn', 'en', [...CTP_REQUIRED, 'sharing']],
+]);
+
+it('keeps the words of both when one admin saves Bangla and the other English from pages opened together', function (): void {
+    AccessFixtures::actor(['ADM']);
+    $drafts = ctpDrafts($this, 'signup_required', CTP_REQUIRED);
+    $seen = ctpVersions($this, 'signup_required');
+
+    foreach (['bn' => 'Bangla words', 'en' => 'English words'] as $locale => $words) {
+        ctpEdit($this, $drafts[$locale], ['title' => "Title {$locale}", 'body' => $words, 'version' => $seen[$locale]])->assertSessionHasNoErrors()->assertStatus(303);
+    }
+
+    expect([$drafts['bn']->refresh()->body, $drafts['en']->refresh()->body])->toBe(['Bangla words', 'English words']);
+});
+
+it('publishes nothing from a page opened before another admin saved: the publisher did not read those words', function (): void {
+    Queue::fake();
+    AccessFixtures::actor(['ADM']);
+    $drafts = ctpWritten($this, 'signup_required', CTP_REQUIRED);
+    $old = ctpVersions($this, 'signup_required')['draft'];
+    ctpEdit($this, $drafts['bn'], ['title' => 'Bangla title', 'body' => 'Changed after the publisher read it'])->assertSessionHasNoErrors();
+    $before = ctpStates('signup_required');
+
+    $late = ctpSend($this, 'post', '/admin/consent-texts/signup_required/2/publish', ['reason' => 'Signed off', 'version' => $old], '/admin/consent-texts/signup_required/2');
+
+    expect($late->getStatusCode())->toBe(409)
+        ->and($late->json('code'))->toBe('stale_write')
+        ->and(ctpStates('signup_required'))->toBe($before)
+        ->and(AccessFixtures::audits('consent_text.published'))->toBe([]);
+    Queue::assertNothingPushed();
+    // From a fresh page it goes.
+    ctpPublish($this, 'signup_required')->assertSessionHasNoErrors()->assertStatus(303);
+    expect(ctpStates('signup_required'))->toBe(['1 bn retired', '1 en retired', '2 bn published', '2 en published']);
+});
+
+it('asks for the version: a save or a publish without one, or with something else or the version of the other, is stale', function (): void {
+    AccessFixtures::actor(['ADM']);
+    $drafts = ctpWritten($this, 'signup_required', CTP_REQUIRED);
+    $before = [ctpStates('signup_required'), $drafts['en']->title];
+    $save = ['title' => 'Late', 'body' => 'Late', 'purposes' => CTP_REQUIRED, 'reason' => 'x'];
+    $shown = ctpVersions($this, 'signup_required');
+    expect($shown)->not->toContain(null);
+
+    foreach ([[], ['version' => '2'], ['version' => '*'], ['version' => ['a']]] as $sent) {
+        expect(ctpSend($this, 'put', "/admin/consent-texts/{$drafts['en']->id}", [...$save, ...$sent])->getStatusCode())->toBe(409)
+            ->and(ctpSend($this, 'post', '/admin/consent-texts/signup_required/2/publish', ['reason' => 'x', ...$sent])->getStatusCode())->toBe(409);
+    }
+    foreach (['bn', 'draft'] as $other) {
+        expect(ctpSend($this, 'put', "/admin/consent-texts/{$drafts['en']->id}", [...$save, 'version' => $shown[$other]])->getStatusCode())->toBe(409);
+    }
+    expect(ctpSend($this, 'post', '/admin/consent-texts/signup_required/2/publish', ['reason' => 'x', 'version' => $shown['en']])->getStatusCode())->toBe(409);
+
+    expect([ctpStates('signup_required'), $drafts['en']->refresh()->title])->toBe($before);
+});
+
+it('publishes no version whose two languages hold the same title or the same words', function (array $english): void {
+    AccessFixtures::actor(['ADM']);
+    $drafts = ctpDrafts($this, 'signup_required', CTP_REQUIRED);
+    if ($english !== []) {
+        ctpEdit($this, $drafts['en'], $english)->assertSessionHasNoErrors();
+    }
+    $before = ctpStates('signup_required');
+
+    expect(ctpPage($this, '/admin/consent-texts/signup_required/2', 'admin/consent-texts/edit')['actions']['publish'])->toBeNull();
+    ctpPublish($this, 'signup_required')->assertSessionHasErrors('form');
+
+    expect(ctpStates('signup_required'))->toBe($before);
+})->with([
+    'as the pair was made' => [[]],
+    'only another title' => [['title' => 'English title', 'body' => "First part.\n\nSecond part."]],
+    'only another text' => [['title' => 'New title', 'body' => 'English text']],
+    'another space and line break' => [['title' => 'English title', 'body' => "First  part.\n \n\nSecond\tpart. "]],
+    'a no-break space' => [['title' => "New\u{00A0}title", 'body' => 'English text']],
+]);
