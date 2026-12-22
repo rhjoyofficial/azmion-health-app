@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Core\Notify;
 
 use App\Core\Notify\Models\Notification;
+use App\Core\Queues\QueueName;
 use App\Core\Time\Clock;
 use Illuminate\Contracts\Queue\ShouldBeEncrypted;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -37,7 +38,7 @@ final class DeliverNotification implements ShouldBeEncrypted, ShouldQueue
         public readonly ?RenderedMessage $message = null,
     ) {
         // Named, not left to the connection: the queue list of spec/01 section 7 is what Horizon supervises.
-        $this->onQueue('default');
+        $this->onQueue(QueueName::Default);
     }
 
     public function handle(ChannelRegistry $channels, Clock $clock): void

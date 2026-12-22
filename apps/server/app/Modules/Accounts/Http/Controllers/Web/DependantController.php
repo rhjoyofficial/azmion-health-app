@@ -10,7 +10,7 @@ use App\Modules\Accounts\Actions\Family\AddDependant;
 use App\Modules\Accounts\Actions\Family\RemoveDependant;
 use App\Modules\Accounts\Actions\Family\RestoreDependant;
 use App\Modules\Accounts\Http\Requests\DependantRequest;
-use App\Modules\Accounts\Http\Requests\ReasonRequest;
+use App\Modules\Accounts\Http\Requests\RemoveDependantRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\ConsentPages;
@@ -51,7 +51,7 @@ final class DependantController
         return redirect()->to(self::FAMILY, 303);
     }
 
-    public function destroy(ReasonRequest $request, RemoveDependant $remove): RedirectResponse
+    public function destroy(RemoveDependantRequest $request, RemoveDependant $remove): RedirectResponse
     {
         $remove->handle(AccountPages::user($request), (string) self::groupId($request), strtolower((string) $request->route('dependant')), $request->reason());
 

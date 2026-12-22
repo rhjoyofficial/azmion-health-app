@@ -90,6 +90,7 @@ final class ProfileController
                 'sharing' => $manages ? "{$base}/sharing" : null,
                 'consents' => $manages ? "{$base}/consents" : null,
                 'ownAccount' => null,
+                'corrections' => $manages ? "/app/account/data-rights?person={$person->id}" : null,
                 'back' => $membership === null ? '/app/caregivers' : '/app/family',
             ],
         ]);

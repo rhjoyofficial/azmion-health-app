@@ -44,7 +44,7 @@ final class CaregiverController
         return $this->form($request, $links, $person, [
             'link' => null,
             'document' => ConsentPages::documents($consent->current(InviteCaregiver::CONSENT))[0],
-            'issuedCode' => IssuedCode::take($request, IssuedCode::CAREGIVER),
+            'issuedCode' => IssuedCode::take($request, IssuedCode::CAREGIVER, $person->id),
             'actions' => ['submit' => "/app/people/{$person->id}/caregivers", 'remove' => null, 'back' => self::LIST],
         ]);
     }

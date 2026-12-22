@@ -103,8 +103,9 @@ it('ends the invitation after otp.max_attempts wrong codes, tells the inviter, a
     expect(PeopleFixtures::errors($answer))->toBe(['form' => __('accounts_errors.invitation_void')])
         ->and($row->refresh()->only(['status', 'code_attempts']))->toBe(['status' => 'void', 'code_attempts' => 3])
         ->and(AccessFixtures::audits('invitation.void'))->toHaveCount(1);
-    $notice = DB::table('notifications')->where('user_id', $holder->id)->where('template_key', 'accounts.invitation_void')->sole();
-    expect((string) $notice->body)->toContain($row->phone_last3)->not->toContain('Salma');
+    $notice = PeopleFixtures::notice('accounts.invitation_void');
+    expect($notice->user_id)->toBe($holder->id)
+        ->and($notice->body_enc)->toContain($row->phone_last3)->not->toContain('Salma');
 
     $late = PeopleFixtures::form('post', "/app/invitations/{$row->id}/accept", ivcForm($code));
     expect(PeopleFixtures::errors($late))->toBe(['form' => __('accounts_errors.invitation_ended')])

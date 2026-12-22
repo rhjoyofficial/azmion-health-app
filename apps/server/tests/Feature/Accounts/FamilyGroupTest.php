@@ -278,6 +278,8 @@ it('reads the family page in the same number of queries for one group or three (
     PeopleFixtures::dependant($group);
     PeopleFixtures::web($user);
     $count = function (): int {
+        // A visit first: the fixtures change roles, and the next request then reads the permission cache again.
+        PeopleFixtures::page('/app/family');
         DB::flushQueryLog();
         DB::enableQueryLog();
         PeopleFixtures::page('/app/family');
@@ -285,7 +287,6 @@ it('reads the family page in the same number of queries for one group or three (
 
         return count(DB::getQueryLog());
     };
-    $count();
     $one = $count();
 
     foreach (['Second', 'Third'] as $name) {

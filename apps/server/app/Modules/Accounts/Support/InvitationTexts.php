@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * The one SMS an invitee gets (plan-WP-08 decision 14, T13): an invitation waits, sign in with this number. No inviter, no
@@ -51,6 +52,10 @@ final class InvitationTexts
                 AccountInvitation::query()->whereKey($invitationId)->update(['sms_sent_at' => $this->clock->now()]);
             } catch (SmsUnavailable) {
                 // No gateway here: the invitation waits for the next sign-in, as a silent one does.
+            } catch (Throwable $e) {
+                // The invitation is committed and its code not shown yet: whatever goes wrong with a gateway is reported,
+                // and never takes the code from the inviter (review RW8A-SEC, L9).
+                report($e);
             }
             if ($account !== null) {
                 AccountNotices::sendAfterCommit($account, self::KEY);

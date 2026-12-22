@@ -600,6 +600,62 @@ function accountsRaceRoles(PDO $pdo, string $user): array
     return $statement->fetchAll(PDO::FETCH_COLUMN);
 }
 
+/**
+ * Two works that really overlap, in a fixed order, with no pause to rely on. $first runs in a transaction that stays
+ * open and signals (RaceTurn); $second starts at the signal; $first commits only when PostgreSQL itself shows a session
+ * waiting for one of its locks. $then, if given, runs in $first's transaction at that moment, just before the commit.
+ * A $second that ends without ever waiting has not met $first: $first then answers with an error, so a case can never
+ * pass with one side after the other. Every wait ends at a signal or at what PostgreSQL reports; the limits only end a
+ * broken run, so they are a minute long, for a machine under full load.
+ *
+ * @param  Closure(): mixed  $first
+ * @param  Closure(): mixed  $second
+ * @param  (Closure(): mixed)|null  $then
+ * @return list<string> what $first (with $then) and $second answered
+ */
+function accountsRaceOverlap(string $isolation, Closure $first, Closure $second, ?Closure $then = null): array
+{
+    [$turn, $over] = [RaceTurn::path(), RaceTurn::path()];
+    try {
+        return accountsRaceParallel($isolation, [
+            fn () => DB::transaction(function () use ($first, $then, $turn, $over): void {
+                $first();
+                RaceTurn::signal($turn);
+                accountsRaceUntilWaitedFor($over);
+                if ($then !== null) {
+                    $then();
+                }
+            }),
+            function () use ($second, $turn, $over): void {
+                try {
+                    RaceTurn::await($turn, 60_000);
+                    $second();
+                } finally {
+                    RaceTurn::signal($over);
+                }
+            },
+        ]);
+    } finally {
+        array_map(RaceTurn::cleanUp(...), [$turn, $over]);
+    }
+}
+
+/** Returns once another session waits for a lock this session holds (pg_locks is read live, also at REPEATABLE READ). $over signalled before that is an error. */
+function accountsRaceUntilWaitedFor(string $over, int $timeoutMs = 60_000): void
+{
+    $deadline = hrtime(true) + $timeoutMs * 1_000_000;
+    while (! DB::scalar('SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND pg_backend_pid() = ANY (pg_blocking_pids(pid)))')) {
+        clearstatcache(true, $over);
+        if (is_file($over)) {
+            throw new RuntimeException('accountsRaceOverlap: the second side ended without waiting for the first, the two never met');
+        }
+        if (hrtime(true) > $deadline) {
+            throw new RuntimeException("accountsRaceOverlap: after {$timeoutMs} ms the second side neither waits for the first nor has ended");
+        }
+        usleep(10_000);
+    }
+}
+
 describe('group A, the real Actions', function (): void {
     beforeEach(function (): void {
         accountsRaceCommitted(function (): void {
@@ -650,20 +706,31 @@ describe('group A, the real Actions', function (): void {
             ->and(accountsRaceRoles($this->a, $invitee->id))->toBe(['FAD']);
     })->with(ACCOUNTS_RACE_LEVELS);
 
-    it('an accept against a cancel: one of the two, never a member of a cancelled invitation', function (string $isolation): void {
+    it('an accept against a cancel: one of the two, never a member of a cancelled invitation', function (string $order, string $isolation): void {
         $family = accountsRaceFamily(6);
         $holder = User::on('accounts_race_a')->findOrFail($family['holderUser']);
         [$invitee, $person] = accountsRaceLogin();
         $invitation = accountsRaceInvitation($invitee, ['family_group_id' => $family['group'], 'invited_by' => $holder->id]);
+        $accept = accountsRaceAccept($invitee, $invitation);
+        $cancel = fn () => app(CancelInvitation::class)->family($holder, $family['group'], $invitation->id);
 
-        $results = accountsRaceParallel($isolation, [
-            accountsRaceAccept($invitee, $invitation), fn () => app(CancelInvitation::class)->family($holder, $family['group'], $invitation->id),
-        ]);
+        // Every order is held open until the other side waits for it (accountsRaceOverlap), so the two always meet.
+        // accept first: the cancel waits for the invitation row the accept has taken.
+        // cancel first: the accept waits for that row at its code check.
+        // cancel after the code check: the family row is held, the accept passes its code check and waits for the family,
+        // and only then the cancel runs and commits; the accept goes on to its take with the invitation gone.
+        [$accepted, $cancelled] = match ($order) {
+            'accept first' => accountsRaceOverlap($isolation, $accept, $cancel),
+            'cancel first' => array_reverse(accountsRaceOverlap($isolation, $cancel, $accept)),
+            'cancel after the code check' => array_reverse(accountsRaceOverlap($isolation,
+                fn () => FamilyGroup::query()->whereKey($family['group'])->lockForUpdate()->firstOrFail(), $accept, $cancel)),
+        };
 
-        $status = accountsRaceValue($this->a, 'SELECT status FROM account_invitations WHERE id = ?', [$invitation->id]);
-        expect($results)->toBe($status === 'accepted' ? ['ok', 'invitation_ended'] : ['invitation_ended', 'ok'])
-            ->and((int) accountsRaceValue($this->a, 'SELECT count(*) FROM family_members WHERE person_id = ?', [$person->id]))->toBe($status === 'accepted' ? 1 : 0);
-    })->with(ACCOUNTS_RACE_LEVELS);
+        $wins = $order === 'accept first';
+        expect([$accepted, $cancelled])->toBe($wins ? ['ok', 'invitation_ended'] : ['invitation_ended', 'ok'])
+            ->and(accountsRaceValue($this->a, 'SELECT status FROM account_invitations WHERE id = ?', [$invitation->id]))->toBe($wins ? 'accepted' : 'cancelled')
+            ->and((int) accountsRaceValue($this->a, 'SELECT count(*) FROM family_members WHERE person_id = ?', [$person->id]))->toBe($wins ? 1 : 0);
+    })->with(['accept first', 'cancel first', 'cancel after the code check'])->with(ACCOUNTS_RACE_LEVELS);
 
     it('wrong codes at the same moment are each counted: no free try', function (string $isolation): void {
         $family = accountsRaceFamily(6);
@@ -692,14 +759,19 @@ describe('group A, the real Actions', function (): void {
                 WHERE g.id = ? AND m.member_role = 'holder' AND m.left_at IS NULL", [$family['group']]))->toBe(1);
     })->with(ACCOUNTS_RACE_LEVELS);
 
-    it('the last adult leaves while a dependant is added: never a dependant alone', function (string $isolation): void {
+    it('the last adult leaves while a dependant is added: never a dependant alone', function (string $firstMove, string $isolation): void {
         $family = accountsRaceFamily(6);
         $holder = User::on('accounts_race_a')->findOrFail($family['holderUser']);
+        $leave = fn () => app(LeaveFamily::class)->handle($holder, $family['group']);
+        $add = accountsRaceDependant($holder, $family['group']);
 
-        $results = accountsRaceParallel($isolation, [fn () => app(LeaveFamily::class)->handle($holder, $family['group']), accountsRaceDependant($holder, $family['group'])]);
+        // Whoever goes first holds the family row until the other one waits for it; the second then looks again under the lock.
+        $results = $firstMove === 'leave' ? accountsRaceOverlap($isolation, $leave, $add) : accountsRaceOverlap($isolation, $add, $leave);
 
-        expect($results)->toBeIn([['ok', 'not_found'], ['last_adult_with_dependants', 'ok']]);
-    })->with(ACCOUNTS_RACE_LEVELS);
+        $live = fn (string $roles): int => (int) accountsRaceValue($this->a, "SELECT count(*) FROM family_members WHERE family_group_id = ? AND left_at IS NULL AND member_role {$roles}", [$family['group']]);
+        expect($results)->toBe(['ok', $firstMove === 'leave' ? 'not_found' : 'last_adult_with_dependants'])
+            ->and(['adults' => $live("<> 'dependant'"), 'dependants' => $live("= 'dependant'")])->toBe($firstMove === 'leave' ? ['adults' => 0, 'dependants' => 0] : ['adults' => 1, 'dependants' => 1]);
+    })->with(['leave', 'add'])->with(ACCOUNTS_RACE_LEVELS);
 
     it('the last caregiver link ended against a new one accepted: the role follows the links, in both orders', function (string $firstMove, string $isolation): void {
         [$patient, $person] = accountsRaceLogin();
