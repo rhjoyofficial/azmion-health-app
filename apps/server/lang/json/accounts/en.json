@@ -8,6 +8,8 @@
     "accounts.phone_move.toast.checked": "The check is saved. Another staff member must approve it.",
     "accounts.phone_move.toast.objected": "The number move was stopped. Your account stays as it was.",
     "accounts.phone_move.toast.refused": "The request was refused. No number was changed.",
+    "accounts.phone_move.toast.returned": "The number is back and the account is open. Every device was signed out, and the owner must choose a new PIN.",
+    "accounts.phone_move.toast.returned_changed": "The number is back and the account is open. Some things changed since the move and were not undone: read them here and ask the owner.",
     "accounts.phone_move.toast.warned": "The warning was sent to the old number.",
     "accounts.removal_reason.added_by_mistake": "Added by mistake",
     "accounts.removal_reason.no_longer_managed": "I no longer look after them",

@@ -8,6 +8,8 @@
     "accounts.phone_move.toast.checked": "যাচাই লেখা হয়েছে। অনুমোদন দেবেন অন্য একজন স্টাফ।",
     "accounts.phone_move.toast.objected": "নম্বর বদল থামানো হয়েছে। আপনার অ্যাকাউন্ট আগের মতোই আছে।",
     "accounts.phone_move.toast.refused": "অনুরোধ ফিরিয়ে দেওয়া হয়েছে। কোনো নম্বর বদলানো হয়নি।",
+    "accounts.phone_move.toast.returned": "নম্বরটি ফিরে এসেছে এবং অ্যাকাউন্ট খোলা। সব ডিভাইস থেকে সাইন আউট হয়েছে, আর মালিককে নতুন পিন ঠিক করতে হবে।",
+    "accounts.phone_move.toast.returned_changed": "নম্বরটি ফিরে এসেছে এবং অ্যাকাউন্ট খোলা। নম্বর বদলের পর কিছু জিনিস বদলেছে যা ফেরানো হয়নি: এখানে পড়ে মালিককে জিজ্ঞাসা করুন।",
     "accounts.phone_move.toast.warned": "পুরোনো নম্বরে সতর্কবার্তা পাঠানো হয়েছে।",
     "accounts.removal_reason.added_by_mistake": "ভুল করে যোগ করা হয়েছিল",
     "accounts.removal_reason.no_longer_managed": "আমি আর দেখাশোনা করি না",

@@ -914,6 +914,18 @@ export type PhoneMoveEvidence = {
  * after somebody asked by this number."
  */
 export type FirstMove = {
+    /**
+     * What changed in the account's families since that move and is NOT undone by the approval, the oldest first; show it before the
+     * decision and after it, titled "Changed since the move", with "Ask the owner about these on the phone." `holder_given`: the
+     * family was handed to {name}, who was in it before. `dependant_removed`: {name} was removed from it, and can be restored
+     * for a limited time. `family_left`: the account is no longer in it (`name` is null).
+     */
+    changedSince: Array<{
+        what: 'holder_given' | 'dependant_removed' | 'family_left';
+        familyName: string;
+        name: string | null;
+        at: IsoTime;
+    }>;
     leftAt: IsoTime | null;
     leftBy: 'support' | 'both_codes';
     /** Null for both when the event is no longer kept: leave that sentence out. */

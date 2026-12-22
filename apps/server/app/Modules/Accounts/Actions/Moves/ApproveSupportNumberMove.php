@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\FamiliesSinceMove;
 use App\Modules\Accounts\Support\GrantsSinceMove;
 use App\Modules\Accounts\Support\MoveDeciders;
 use App\Modules\Accounts\Support\MoveDecision;
@@ -77,6 +78,7 @@ final class ApproveSupportNumberMove
         private readonly ConsumeTicket $tickets,
         private readonly SentInvitations $invitations,
         private readonly GrantsSinceMove $since,
+        private readonly FamiliesSinceMove $families,
         private readonly IssueTicket $issue,
         private readonly RecordSecurityEvent $events,
         private readonly Clock $clock,
@@ -116,6 +118,11 @@ final class ApproveSupportNumberMove
     /** True when the request went back to be checked again; false when the account moved. */
     private function decide(User $approver, string $requestId, string $reason, CarbonImmutable $checkedAt): bool
     {
+        // The families before the account, the order of every family Action (FamiliesSinceMove): a way back changes them too.
+        $undone = ReturnMark::undoes(PhoneChangeRequest::query()->findOrFail($requestId));
+        if ($undone?->completed_at !== null) {
+            $this->families->lock($undone->user_id, $undone->completed_at);
+        }
         $request = $this->decision->take($approver, $requestId, ['verified']);
         if ($request->checked_at?->equalTo($checkedAt) !== true) {
             throw new AccountsProblem('phone_move_changed', 409);
@@ -172,7 +179,9 @@ final class ApproveSupportNumberMove
         if ($request->returns) {
             $this->events->handle($user, 'number_returned');
             $this->audit->audit('account.unlocked', $user, ['status' => 'locked'], ['status' => 'active', 'pin_reset_required' => true], $reason);
-            $this->since->end($approver, $user, $wrong->completed_at ?? throw new LogicException("The way back {$request->id} undoes no completed move."));
+            $since = $wrong->completed_at ?? throw new LogicException("The way back {$request->id} undoes no completed move.");
+            $this->since->end($approver, $user, $since);
+            $this->families->end($approver, $user, $since, $request->refresh()->completed_at ?? throw new LogicException("The way back {$request->id} is not completed."));
             // No link for the number given up: whoever holds it could lock the owner out with it once more.
             $this->notices->returnedAfterCommit($request, $user, $old, $new);
 

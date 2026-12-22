@@ -28,6 +28,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\FamiliesSinceMove;
 use App\Modules\Accounts\Support\MoveDeciders;
 use App\Modules\Accounts\Support\MoveHistory;
 use App\Modules\Accounts\Support\MoveWait;
@@ -59,6 +60,7 @@ final class PhoneMoveController
     public function __construct(
         private readonly AccountDisplayName $names,
         private readonly MoveHistory $history,
+        private readonly FamiliesSinceMove $families,
     ) {}
 
     /** Pending and verified requests, the oldest first. */
@@ -86,7 +88,7 @@ final class PhoneMoveController
         ])]);
     }
 
-    public function show(Request $request, string $move, FileStore $files, Clock $clock): Response
+    public function show(Request $request, string $move, FileStore $files, Clock $clock, AccessLogger $access): Response
     {
         $viewer = self::viewer($request);
         $found = self::find($move);
@@ -108,7 +110,7 @@ final class PhoneMoveController
             'move' => [
                 'requestId' => $found->id,
                 'returns' => $found->returns,
-                'firstMove' => $first === null ? null : ['viewerChecked' => $wasFirstChecker] + $this->firstMove($first, $files),
+                'firstMove' => $first === null ? null : ['viewerChecked' => $wasFirstChecker, 'changedSince' => $this->changedSince($found, $first, $access)] + $this->firstMove($first, $files),
                 'accountName' => $this->accountName($found, Person::query()->where('user_id', $found->user_id)->value('display_name')),
                 'oldPhoneMasked' => $open ? self::masked($found->user?->phone_enc) : null,
                 'newPhoneMasked' => $found->new_phone_enc === null ? null : self::masked($found->new_phone_enc),
@@ -201,7 +203,13 @@ final class PhoneMoveController
     {
         $approve->handle(self::viewer($request), self::find($move)->id, (string) $request->validated('reason'), $request->checkedAt());
 
-        return self::done($move, 'accounts.phone_move.toast.approved');
+        $found = self::find($move);
+        $since = ReturnMark::undoes($found)?->completed_at;
+        if ($since === null) {
+            return self::done($move, 'accounts.phone_move.toast.approved');
+        }
+
+        return self::done($move, $this->families->changes($found, $since) === [] ? 'accounts.phone_move.toast.returned' : 'accounts.phone_move.toast.returned_changed');
     }
 
     /** @throws AccountsProblem */
@@ -243,6 +251,25 @@ final class PhoneMoveController
             'approvedByName' => $first->approver === null ? null : $this->names->for($first->approver),
             'evidence' => $this->evidenceOf($first, $files),
         ];
+    }
+
+    /**
+     * What the way back does not undo in the families, for staff to ask the owner. A removed dependant is named by their record,
+     * which the account can no longer open itself: each look at it is logged, as on the look-up page.
+     *
+     * @return list<array{what: string, familyName: string, name: string|null, at: string|null}>
+     */
+    private function changedSince(PhoneChangeRequest $found, PhoneChangeRequest $first, AccessLogger $access): array
+    {
+        $shown = [];
+        foreach ($first->completed_at === null ? [] : $this->families->changes($found, $first->completed_at) as $change) {
+            if ($change['personId'] !== null) {
+                $access->log($change['personId'], Person::query()->findOrFail($change['personId']), AccessBasis::StaffPermission);
+            }
+            $shown[] = ['what' => $change['what'], 'familyName' => $change['familyName'], 'name' => $change['name'], 'at' => self::iso($change['at'])];
+        }
+
+        return $shown;
     }
 
     /** @return list<array{evidenceId: string, kind: string, url: string}> the photos not yet purged */

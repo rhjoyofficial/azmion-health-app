@@ -15,6 +15,7 @@ use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Foundation\Models\ExportJob;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 
 /**
  * What an account gave away since a wrong move, ended when its number comes back (plan-WP-08 decision 37, the way back point
@@ -39,18 +40,31 @@ final class GrantsSinceMove
 
     public function end(User $staff, User $account, CarbonImmutable $since): void
     {
-        $from = $since->format(self::TIME);
-        $this->endLinks($staff, $account, $from);
-        foreach (AccessGrant::query()->where('granted_by', $account->id)->where('created_at', '>=', $from)->whereNull('revoked_at')->orderBy('id')->get() as $grant) {
-            $this->revoke->handle($staff, $grant, self::REASON);
-        }
-        $this->endExports($account, $from);
+        $this->endGivenBy($staff, $account, $since);
+        $this->endExports($account, $since->format(self::TIME));
     }
 
-    private function endLinks(User $staff, User $account, string $from): void
+    /**
+     * The links and grants $giver made since then: all of them, or only those on these people.
+     *
+     * @param  list<string>|null  $people  person ids
+     */
+    public function endGivenBy(User $staff, User $giver, CarbonImmutable $since, ?array $people = null): void
+    {
+        $from = $since->format(self::TIME);
+        $this->endLinks($staff, $giver, $from, $people);
+        $grants = AccessGrant::query()->where('granted_by', $giver->id)->where('created_at', '>=', $from)->whereNull('revoked_at');
+        foreach ($grants->when($people !== null, fn (Builder $of) => $of->whereIn('person_id', $people ?? []))->orderBy('id')->get() as $grant) {
+            $this->revoke->handle($staff, $grant, self::REASON);
+        }
+    }
+
+    /** @param  list<string>|null  $people */
+    private function endLinks(User $staff, User $giver, string $from, ?array $people): void
     {
         $now = $this->clock->now();
-        foreach (CaregiverLink::query()->where('invited_by', $account->id)->where('created_at', '>=', $from)->where('status', 'active')->orderBy('id')->lockForUpdate()->get() as $link) {
+        $links = CaregiverLink::query()->where('invited_by', $giver->id)->where('created_at', '>=', $from)->where('status', 'active');
+        foreach ($links->when($people !== null, fn (Builder $of) => $of->whereIn('person_id', $people ?? []))->orderBy('id')->lockForUpdate()->get() as $link) {
             $link->forceFill(['status' => 'revoked', 'revoked_at' => $now, 'ended_by' => $staff->id, 'updated_at' => $now])->save();
             $this->audit->audit('caregiver_link.ended', $link, before: ['status' => 'active'], after: ['status' => 'revoked', 'ended_by' => $staff->id], reason: self::REASON);
             $this->links->close($staff, $link, self::REASON);
