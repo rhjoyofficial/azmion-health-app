@@ -18,6 +18,7 @@ use App\Modules\Accounts\Actions\Family\RemoveFamilyAdult;
 use App\Modules\Accounts\Actions\Family\TransferHolder;
 use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
 use App\Modules\Accounts\Actions\Invitations\CancelInvitation;
+use App\Modules\Accounts\Actions\Invitations\DeclineInvitation;
 use App\Modules\Accounts\Actions\Profile\AddAllergy;
 use App\Modules\Accounts\Actions\Profile\AddCondition;
 use App\Modules\Accounts\Actions\Profile\SaveIdentity;
@@ -995,6 +996,37 @@ describe('group A after the review of the fix round', function (): void {
             ->and(accountsRaceValue($this->a, 'SELECT status FROM account_invitations WHERE id = ?', [$invitation->id]))->toBe('cancelled')
             ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM audit_logs WHERE action = 'invitation.cancelled' AND subject_id = ?", [$invitation->id]))->toBe(1);
     });
+
+    it('a hand-over while the account of the old holder is locked: no deadlock over the invitations still waiting', function (): void {
+        $family = accountsRaceFamily(6, adults: 1);
+        $holder = User::on('accounts_race_a')->findOrFail($family['holderUser']);
+        $next = (string) accountsRaceValue($this->a, "SELECT id FROM family_members WHERE family_group_id = ? AND member_role = 'adult'", [$family['group']]);
+        [$invitee] = accountsRaceLogin();
+        $invitation = accountsRaceInvitation($invitee, ['family_group_id' => $family['group'], 'invited_by' => $holder->id]);
+
+        $results = accountsRaceOverlap('READ COMMITTED',
+            fn () => app(SecondStepLock::class)->lockUser($holder->id),
+            accountsRaceOnce(fn () => app(TransferHolder::class)->handle($holder, $family['group'], $next)),
+            fn () => app(LockAccount::class)->byOwnerLink($holder->id));
+
+        expect($results)->toBe(['ok', 'ok'])
+            ->and(accountsRaceValue($this->a, 'SELECT status FROM account_invitations WHERE id = ?', [$invitation->id]))->toBe('cancelled')
+            ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM audit_logs WHERE action = 'invitation.cancelled' AND subject_id = ?", [$invitation->id]))->toBe(1);
+    });
+
+    it('a decline just before the lock of the sender stays a decline', function (string $isolation): void {
+        [$sender, $person] = accountsRaceLogin();
+        [$invitee] = accountsRaceLogin();
+        $invitation = accountsRaceInvitation($invitee, ['kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $person->id, 'scopes' => ['bookings'], 'invited_by' => $sender->id]);
+
+        $results = accountsRaceOverlap($isolation,
+            fn () => app(DeclineInvitation::class)->handle($invitee, $invitation->id),
+            fn () => app(LockAccount::class)->byOwnerLink($sender->id));
+
+        expect($results)->toBe(['ok', 'ok'])
+            ->and(accountsRaceValue($this->a, 'SELECT status FROM account_invitations WHERE id = ?', [$invitation->id]))->toBe('declined')
+            ->and(accountsRaceValue($this->a, 'SELECT status FROM users WHERE id = ?', [$sender->id]))->toBe('locked');
+    })->with(ACCOUNTS_RACE_LEVELS);
 
     it('an accept against the hand-over of the family: a member let in before it stays, after it the invitation is over', function (string $order, string $isolation): void {
         $family = accountsRaceFamily(6, adults: 1);
