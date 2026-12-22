@@ -14,7 +14,6 @@ use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyMember;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\CaregiverLinks;
@@ -86,12 +85,13 @@ final class AcceptInvitation
         $groupId = (string) $invitation->family_group_id;
         $this->families->lock($groupId);
         $person = $this->families->ownPerson($invitee);
-        $inviter = $this->liveInviter($invitee, $invitation);
-        $live = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult']);
-        // An inviter who left the family meanwhile (or a dissolved one) can no longer let anyone in.
-        if ((clone $live)->whereIn('person_id', Person::query()->select('id')->where('user_id', $inviter->id))->doesntExist()) {
+        $inviter = $this->liveInviter($invitee, $invitation, $this->families->adultUserIds($groupId));
+        // Only the holder lets an adult in, who then manages every dependant: one who has handed the family over or left it
+        // does not any more. Asked under the group lock, as the send asks it.
+        if (! $this->families->mayInviteAdults($inviter, $groupId)) {
             throw new AccountsProblem('invitation_ended', 409);
         }
+        $live = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult']);
         if ($live->where('person_id', $person->id)->exists()) {
             throw new AccountsProblem('already_member', 409);
         }
@@ -110,14 +110,15 @@ final class AcceptInvitation
 
     /**
      * The caregiver's side of decision 21: the link, its grants until the link's end date, the CG role, the notice that
-     * names who came in. The managing side must still be one: an invitation does not outlive the right to send it.
+     * names who came in. The managing side must still be one, with the permission the send asked (review RW8AF, F5): an
+     * invitation does not outlive the right to send it.
      */
     private function openLink(User $caregiver, AccountInvitation $invitation): void
     {
         $person = $this->guard->lock((string) $invitation->person_id);
         $own = $this->families->ownPerson($caregiver);
         $inviter = $this->liveInviter($caregiver, $invitation);
-        if ($this->access->basis($inviter, $person->id, Scope::Manage) === null) {
+        if ($this->guard->basisOf($inviter, $person->id, Scope::Manage) === null) {
             throw new AccountsProblem('invitation_ended', 409);
         }
         if ($this->access->basis($caregiver, $person->id, Scope::Manage) !== null) {
@@ -149,12 +150,17 @@ final class AcceptInvitation
     }
 
     /**
-     * The inviter, their account active and staying so until this commits: an invitation sent from a stolen phone ends
-     * with the freeze of the account (review L14). Both user rows are locked in id order, as the role sync takes them.
+     * The inviter, their account active and staying so until this commits. A lock ends what the account has sent
+     * (EndSentInvitations); this is for the send that commits just after the lock did (review L14). Every
+     * user row this accept will touch is locked here, once and in id order: both sides and, in a family, the adults whose
+     * roles are synced at the end. Taking those later could deadlock with an accept in a second family of the same adults
+     * (review RW8AF, F9).
+     *
+     * @param  list<string>  $also  user ids
      */
-    private function liveInviter(User $invitee, AccountInvitation $invitation): User
+    private function liveInviter(User $invitee, AccountInvitation $invitation, array $also = []): User
     {
-        $users = User::query()->whereKey([$invitee->id, $invitation->invited_by])->orderBy('id')->lock('for no key update')->get();
+        $users = User::query()->whereKey([$invitee->id, $invitation->invited_by, ...$also])->orderBy('id')->lock('for no key update')->get();
         $inviter = $users->firstOrFail('id', $invitation->invited_by);
 
         return $inviter->status === 'active' ? $inviter : throw new AccountsProblem('invitation_ended', 409);

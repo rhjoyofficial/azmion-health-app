@@ -7,6 +7,7 @@ namespace App\Modules\Accounts\Actions\Family;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Invitations\EndSentInvitations;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
@@ -29,6 +30,7 @@ final class TransferHolder
     public function __construct(
         private readonly Families $families,
         private readonly SensitiveAction $sensitive,
+        private readonly EndSentInvitations $invitations,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -56,6 +58,8 @@ final class TransferHolder
             $next = User::query()->findOrFail((string) Person::query()->whereKey($new->person_id)->value('user_id'));
             AccountNotices::sendAfterCommit($next, 'accounts.holder_transferred', ['family' => $group->name]);
             $this->families->syncRoles($groupId);
+            // After the user rows (EndSentInvitations): an invitation of the old holder could not be used any more.
+            $this->invitations->endFamilyAdults($groupId);
 
             return $group->refresh();
         }, 2);

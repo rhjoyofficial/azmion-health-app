@@ -36,8 +36,9 @@ final class LeaveFamily
 
         DB::transaction(function () use ($actor, $groupId): void {
             $group = $this->families->lock($groupId);
-            $row = $this->families->adult($actor, $groupId);
+            // The person first: adult() then names FAD, the role this is done in (decision 4).
             $person = $this->families->ownPerson($actor);
+            $row = $this->families->adult($actor, $groupId);
             $others = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereKeyNot($row->id)->pluck('member_role');
             $adultsStay = $others->contains(fn (string $role): bool => $role !== 'dependant');
             if (! $adultsStay && $others->isNotEmpty()) {
@@ -54,10 +55,12 @@ final class LeaveFamily
             if ($adultsStay) {
                 $holder = User::query()->findOrFail($group->holder_user_id);
                 AccountNotices::sendAfterCommit($holder, 'accounts.family_member_left', ['name' => $person->display_name], personId: $person->id);
-            } else {
-                $this->cancelWaiting($groupId);
             }
             $this->families->syncRoles($groupId, $actor);
+            if (! $adultsStay) {
+                // After the user rows: the lock of an account holds its user row and then ends its invitations.
+                $this->cancelWaiting($groupId);
+            }
         }, 2);
     }
 

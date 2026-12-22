@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * The list reads of families, caregiver links and the people a viewer may open: the one place besides PersonAccess, the
@@ -52,7 +53,8 @@ final class PeopleLists
 
     /**
      * GET /profiles (spec/05): the own person first, then the dependants the viewer manages and the people they care for,
-     * by name, one page at a time and in one query for the rows.
+     * by name, one page at a time and in one query for the rows. Someone without `accounts.acting_for.use` opens nobody
+     * else's record, so the list is the own person alone (decision 4; review RW8AF, F6).
      *
      * @return Paginated<array{id: string, name: string, basis: string, scopes: list<string>}>
      */
@@ -69,13 +71,13 @@ final class PeopleLists
             SQL;
         $scopeValues = [$viewer->id, $now, $now, $viewer->id, $now];
 
+        $actsForOthers = Gate::forUser($viewer)->allows(AccountPermissions::ACTING_FOR);
         $query = Person::query()->select('persons.*')
             ->selectRaw("{$manages} AS manages", [$viewer->id])
             ->selectRaw("{$scopes} AS caregiver_scopes", $scopeValues)
             ->whereNull('deleted_at')->whereNull('erased_at')
             ->where(fn ($people) => $people->where('user_id', $viewer->id)
-                ->orWhereRaw($manages, [$viewer->id])
-                ->orWhereRaw("{$scopes} IS NOT NULL", $scopeValues))
+                ->when($actsForOthers, fn ($people) => $people->orWhereRaw($manages, [$viewer->id])->orWhereRaw("{$scopes} IS NOT NULL", $scopeValues)))
             ->orderByRaw('(user_id IS NOT DISTINCT FROM ?) DESC', [$viewer->id]);
 
         return $list->defaultSort('display_name')->pages($query)->through(fn (Person $person): array => self::personRow($viewer, $person));

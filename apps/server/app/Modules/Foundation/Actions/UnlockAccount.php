@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Actions;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\SentInvitations;
 use App\Models\User;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\SecondStepLock;
@@ -22,6 +23,7 @@ final class UnlockAccount
         private readonly SecondStepLock $lock,
         private readonly AuditLogger $audit,
         private readonly ConsumeTicket $tickets,
+        private readonly SentInvitations $invitations,
     ) {}
 
     /** @throws AuthProblem not_found */
@@ -42,6 +44,8 @@ final class UnlockAccount
             // not spent, so the unlock spends them again (all but the freeze link): no ticket won before the unlock acts
             // after it (round 5 follow-up 2).
             $this->tickets->voidAll($target->id);
+            // The same for an invitation whose send committed in that instant (WP-08 review RW8AF, F1).
+            $this->invitations->endAll($target->id);
             $this->audit->audit('account.unlocked', $target, ['status' => 'locked'], ['status' => 'active'], $reason);
 
             return null;
