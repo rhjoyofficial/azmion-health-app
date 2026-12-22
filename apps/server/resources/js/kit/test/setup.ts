@@ -63,6 +63,11 @@ export function setPageProps(props: Record<string, unknown>, url = '/test') {
     } as TestPage;
 }
 
+/** The page `usePage()` gives, for a test file that mocks Inertia in its own way. */
+export function currentTestPage(): TestPage {
+    return currentPage;
+}
+
 vi.mock('@inertiajs/react', async (importOriginal) => {
     const original = await importOriginal<typeof import('@inertiajs/react')>();
 

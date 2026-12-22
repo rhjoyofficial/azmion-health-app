@@ -273,6 +273,7 @@ export const caregiversProps: CaregiversPageProps = {
     given: [],
     pending: [],
     caringFor: [],
+    formerCaringFor: [],
     people: [{ ...rahima, inviteUrl: '/app/people/p1/caregivers/new' }],
 };
 

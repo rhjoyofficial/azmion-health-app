@@ -115,11 +115,18 @@ describe('invite a family adult', () => {
             screen.getByRole('link', { name: 'Back to family' }),
         ).toHaveAttribute('href', '/app/family');
         expect(screen.getByText("They join Rahima's family.")).toBeVisible();
+
+        // Said before the button that goes on, not after the invitation went out.
+        const what = screen.getByText(
+            'An adult who joins can see and manage everything about the children and other dependants of the family, also items that were hidden from them before.',
+        );
+
+        expect(what).toBeVisible();
         expect(
-            screen.getByText(
-                'An adult you invite can see and manage every dependant of the group.',
-            ),
-        ).toBeVisible();
+            what.compareDocumentPosition(
+                screen.getByRole('button', { name: 'Continue' }),
+            ) & Node.DOCUMENT_POSITION_FOLLOWING,
+        ).not.toBe(0);
     });
 
     it('says the group is made with the first invitation when there is none', () => {

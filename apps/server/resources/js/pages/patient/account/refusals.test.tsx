@@ -215,6 +215,7 @@ describe('a refused removal closes its confirm', () => {
             ],
             pending: [],
             caringFor: [],
+            formerCaringFor: [],
             people: [],
         };
 

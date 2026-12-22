@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { looks, signedIn, tabs, useLooks, wear } from '@/kit/test/accounts';
 import { messagesFor, renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
-import type { CaregiversPageProps } from '@/types/accounts-pages';
+import type { CaregiversPageProps, Relationship } from '@/types/accounts-pages';
 import Caregivers from './caregivers';
 
 // oxlint-disable-next-line typescript/unbound-method
@@ -66,6 +66,7 @@ const props: CaregiversPageProps = {
             removeUrl: '/app/caregiver-links/l9',
         },
     ],
+    formerCaringFor: [],
     people: [
         { ...me, inviteUrl: '/app/people/p1/caregivers/new' },
         { ...child, inviteUrl: '/app/people/p2/caregivers/new' },
@@ -77,6 +78,7 @@ const empty: CaregiversPageProps = {
     given: [],
     pending: [],
     caringFor: [],
+    formerCaringFor: [],
     people: [{ ...me, inviteUrl: '/app/people/p1/caregivers/new' }],
 };
 
@@ -129,6 +131,68 @@ describe.each(looks)('caregivers page, %s, %s', (locale, theme) => {
         renderKit(<Caregivers {...props} />, { locale });
         await user.click(within(row('Karim Uddin')).getByRole('button'));
         await expectNoAxeViolations(screen.getByRole('alertdialog'));
+    });
+});
+
+// Removed from their family: the caregiver can still end the link, and reads nothing about them.
+describe('a link to somebody who is no longer in their family', () => {
+    const former = (
+        relationship: Relationship | null,
+    ): CaregiversPageProps['formerCaringFor'] => [
+        {
+            linkId: 'l5',
+            relationship,
+            removeUrl: '/app/caregiver-links/l5',
+        },
+    ];
+    const card = () =>
+        within(screen.getByRole('region', { name: 'People you care for' }));
+
+    it.each([
+        ['father', 'Father, no longer in the family'],
+        ['other', 'A person who is no longer in the family'],
+        [null, 'A person who is no longer in the family'],
+    ] as const)('shows the relation %s and no way in', (relation, words) => {
+        renderKit(<Caregivers {...empty} formerCaringFor={former(relation)} />);
+
+        expect(within(row(words)).queryByRole('link')).toBeNull();
+        expect(
+            card().queryByText('You are not a caregiver for anyone.'),
+        ).toBeNull();
+    });
+
+    it('ends the link after a confirm that says which relation it is', async () => {
+        const user = userEvent.setup();
+        renderKit(<Caregivers {...empty} formerCaringFor={former('father')} />);
+
+        await user.click(card().getByRole('button', { name: 'Remove link' }));
+
+        const dialog = screen.getByRole('alertdialog', {
+            name: 'Remove this link?',
+        });
+
+        expect(dialog).toHaveTextContent(
+            'Father, no longer in the family. The link ends at once, and it does not come back if they return to the family.',
+        );
+
+        expect(visit).not.toHaveBeenCalled();
+        await user.click(
+            within(dialog).getByRole('button', { name: 'Remove link' }),
+        );
+
+        expect(visit.mock.calls[0]?.[0]).toBe('/app/caregiver-links/l5');
+        expect(visitOptions(0).method).toBe('delete');
+    });
+
+    it.each(looks)('has no axe violation, %s, %s', async (locale, theme) => {
+        wear(theme);
+
+        const { container } = renderKit(
+            <Caregivers {...props} formerCaringFor={former('father')} />,
+            { locale },
+        );
+
+        await expectNoAxeViolations(container);
     });
 });
 

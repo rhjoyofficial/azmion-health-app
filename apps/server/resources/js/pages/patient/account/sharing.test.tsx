@@ -473,6 +473,74 @@ describe('sharing page', () => {
         expect(visitOptions(0).method).toBe('delete');
     });
 
+    // Showing again widens who reads health data: the server asks for a fresh second step.
+    it('"Show again" waits for the PIN, then goes out once, and says nothing before the yes', async () => {
+        const user = userEvent.setup();
+        renderKit(<Sharing {...props} />);
+
+        const item = () =>
+            within(screen.getByRole('region', { name: 'Hidden' })).getAllByRole(
+                'listitem',
+            )[0];
+
+        await user.click(
+            within(item()).getByRole('button', { name: 'Show again' }),
+        );
+        await user.click(
+            within(screen.getByRole('alertdialog')).getByRole('button', {
+                name: 'Show again',
+            }),
+        );
+        act(() => {
+            visitOptions(0).onSuccess?.(pageWith({ code: 'step_up_required' }));
+            visitOptions(0).onFinish?.();
+        });
+
+        // One dialog: the PIN. The item is still hidden and nobody says otherwise.
+        expect(screen.getAllByRole('alertdialog')).toHaveLength(1);
+        expect(screen.queryByText('Show this again?')).toBeNull();
+        expect(item()).toHaveTextContent('Hidden from Karim Uddin');
+        expect(screen.queryByText('Your changes are saved.')).toBeNull();
+
+        await user.type(
+            screen.getByRole('alertdialog').querySelector('input')!,
+            '482913',
+        );
+
+        expect(post).toHaveBeenCalledTimes(1);
+        expect(post.mock.calls[0]?.[0]).toBe(stepUp.url);
+        expect(visit).toHaveBeenCalledTimes(1);
+
+        const pin = post.mock.calls[0]?.[2] as Callbacks;
+
+        act(() => {
+            pin.onSuccess?.(pageWith(null));
+            pin.onFinish?.();
+        });
+
+        expect(visit).toHaveBeenCalledTimes(2);
+        expect(visit.mock.calls[1]?.[0]).toBe('/app/people/p1/hidden/r1');
+        expect(visitOptions(1).method).toBe('delete');
+
+        act(() => {
+            visitOptions(1).onSuccess?.(pageWith(null));
+            visitOptions(1).onFinish?.();
+        });
+
+        expect(visit).toHaveBeenCalledTimes(2);
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+    });
+
+    it('says beforehand that showing again asks for the PIN or code', () => {
+        renderKit(<Sharing {...props} />);
+
+        expect(
+            screen.getByText(
+                'You hide an item on its own page. Here you can show it again. That asks for your PIN or code.',
+            ),
+        ).toBeVisible();
+    });
+
     it('says who sees an item hidden from everyone when it is shown again', async () => {
         const user = userEvent.setup();
         renderKit(<Sharing {...props} />);

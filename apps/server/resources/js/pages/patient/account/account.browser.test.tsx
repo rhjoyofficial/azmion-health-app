@@ -466,6 +466,13 @@ const caregivers: CaregiversPageProps = {
             removeUrl: '/app/caregiver-links/l2',
         },
     ],
+    formerCaringFor: [
+        {
+            linkId: 'l8',
+            relationship: 'grandparent',
+            removeUrl: '/app/caregiver-links/l8',
+        },
+    ],
     people: [
         { ...me, inviteUrl: '/app/people/p1/caregivers/new' },
         { ...child, inviteUrl: '/app/people/p2/caregivers/new' },

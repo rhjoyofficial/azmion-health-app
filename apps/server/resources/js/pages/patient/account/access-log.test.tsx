@@ -130,6 +130,33 @@ describe.each(looks)('access log page, %s, %s', (locale, theme) => {
 });
 
 describe('access log page', () => {
+    it('says which openings are listed', () => {
+        renderKit(<AccessLog {...props} />);
+
+        expect(
+            screen.getByText(
+                'Each time someone else opens health information, it is written here. Opening only the page with the name and address is not listed, and neither are your own visits.',
+            ),
+        ).toBeVisible();
+    });
+
+    it.each([null, '', ' '])(
+        'a row without a name (%j) stands with the role alone',
+        (viewerLabel) => {
+            renderKit(
+                <AccessLog
+                    {...props}
+                    entries={page([{ ...entries[3], viewerLabel }])}
+                />,
+            );
+
+            const item = row('Staff');
+
+            expect(within(item).getAllByText('Staff')).toHaveLength(1);
+            expect(item).not.toHaveTextContent('null');
+        },
+    );
+
     it('says who opened it, in what role, why, whose record and when in Dhaka time', () => {
         renderKit(<AccessLog {...props} />);
 
