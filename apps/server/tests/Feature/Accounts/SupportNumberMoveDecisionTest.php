@@ -12,6 +12,7 @@ use App\Modules\Accounts\Actions\StartPhoneChange;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsSignInGates;
+use App\Modules\Accounts\Support\MoveDecision;
 use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\Actions\LockAccount;
 use App\Modules\Foundation\SignIn\Surface;
@@ -545,4 +546,32 @@ it('leaves no way in from before the move: no forgot-PIN or sign-in ticket, no t
     $this->postJson('/api/v1/auth/otp/request', ['phone' => $new, 'app' => 'patient'])->assertStatus(202);
     $this->postJson('/api/v1/auth/otp/verify', ['phone' => $new, 'code' => (string) FlowsFixtures::code($new), 'trust_token' => $trust])
         ->assertOk()->assertJsonPath('next_step', 'pin_reset_required');
+});
+
+it('takes an approval only of the check its page showed (RW8D2, L-7)', function (): void {
+    [, $request] = moveChecked();
+    $url = "/admin/phone-moves/{$request->id}";
+    $page = function () use ($url): string {
+        $props = $this->withHeaders(SettingsFixtures::inertia())->get($url)->assertOk()->json('props');
+        $this->flushHeaders();
+
+        return (string) $props['move']['checkedAt'];
+    };
+    AccessFixtures::signIn($this->approver);
+    $seen = $page();
+    // The check is lost and made again by somebody else, while the first page stays open.
+    $request->forceFill(['status' => 'pending', ...MoveDecision::UNCHECKED])->save();
+    expect($request->refresh()->checked_at)->toBeNull();
+    $this->clock->advance('1 second');
+    $other = AccessFixtures::staff(['OPS'], 'Ops Other');
+    MoveFixtures::check($other, $request->id, 'The papers were read again', 'Checked again');
+    $before = moveSnapshot($request);
+
+    $this->postJson("{$url}/approve", ['reason' => 'All in order', 'checked_at' => $seen])->assertStatus(409)->assertJsonPath('code', 'phone_move_changed');
+    $this->postJson("{$url}/approve", ['reason' => 'All in order'])->assertStatus(422)->assertJsonValidationErrors(['checked_at']);
+    $this->postJson("{$url}/approve", ['reason' => 'All in order', 'checked_at' => 'yes'])->assertStatus(422)->assertJsonValidationErrors(['checked_at']);
+    expect(moveSnapshot($request))->toEqual($before);
+
+    $this->postJson("{$url}/approve", ['reason' => 'All in order', 'checked_at' => $page()])->assertStatus(303);
+    expect($request->refresh()->status)->toBe('completed');
 });

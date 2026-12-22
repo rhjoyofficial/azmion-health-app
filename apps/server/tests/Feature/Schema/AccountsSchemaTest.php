@@ -1116,11 +1116,11 @@ describe('WP-08 phone move support (decision 37)', function (): void {
     });
 
     it('takes a checked or completed support move only with both calls: the face matched, and the old number asked (RW8D2, H-3)', function (string $status): void {
-        $move = PhoneChangeRequest::factory()->support()->create(['checked_by' => User::factory()->create()->id, 'approved_by' => User::factory()->create()->id]);
+        $move = PhoneChangeRequest::factory()->support()->create(['checked_by' => User::factory()->create()->id, 'approved_by' => User::factory()->create()->id, 'checked_at' => now()]);
         $to = fn (string $facts) => fn () => DB::update("UPDATE phone_change_requests SET status = 'verified', {$facts} WHERE id = ?", [$move->id]);
 
         foreach ([
-            'face_matched = NULL, old_number_answer = NULL', "face_matched = NULL, old_number_answer = 'knows'", "face_matched = false, old_number_answer = 'knows'",
+            'face_matched = true, old_number_answer = \'knows\', checked_at = NULL', 'face_matched = NULL, old_number_answer = NULL', "face_matched = NULL, old_number_answer = 'knows'", "face_matched = false, old_number_answer = 'knows'",
             'face_matched = true, old_number_answer = NULL', "face_matched = true, old_number_answer = 'does_not_know'",
         ] as $facts) {
             schemaRefuses($to($facts), 'phone_change_requests_calls_check');

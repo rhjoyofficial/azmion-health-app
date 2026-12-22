@@ -42,6 +42,8 @@ const SPEC_COLUMN_DEPARTURES = [
         // the time staff refused it (M-1).
         'face_matched' => 'WP-08 37', 'old_number_answer' => 'WP-08 37', 'owner_warned_at' => 'WP-08 37',
         'refused_at' => 'WP-08 37',
+        // The time of the check, which an approval names (L-7).
+        'checked_at' => 'WP-08 37',
         // The wait the request was opened with (L-6).
         'wait_hours' => 'WP-08 37',
         // Second tries, other claims on the account, other accounts claimed for the number (M-4, L-1).

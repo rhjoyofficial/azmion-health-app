@@ -6,6 +6,8 @@ namespace Tests\Support;
 
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
@@ -13,6 +15,7 @@ use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Foundation\Actions\RequestCode;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\CodePurpose;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -125,10 +128,10 @@ final class MoveFixtures
         app(CheckSupportNumberMove::class)->handle($checker, $requestId, $note, $reason, $answer);
     }
 
-    /** $approver approves the request by the real Action. */
+    /** $approver approves the request by the real Action, having seen its check of now. */
     public static function approve(User $approver, string $requestId, string $reason = 'All in order'): void
     {
-        app(ApproveSupportNumberMove::class)->handle($approver, $requestId, $reason);
+        app(ApproveSupportNumberMove::class)->handle($approver, $requestId, $reason, CarbonImmutable::parse(self::checkedAt($requestId)));
     }
 
     /** The form of a check with both calls made (H-3), $fields over it. @return array<string, mixed> */
@@ -140,13 +143,21 @@ final class MoveFixtures
     /** The form of an approval of $request as its page of now sends it. @return array<string, mixed> */
     public static function approval(PhoneChangeRequest $request, string $reason = 'All in order'): array
     {
-        return ['reason' => $reason];
+        return ['reason' => $reason, 'checked_at' => self::checkedAt($request->id)];
+    }
+
+    /** The time of the check as the page gives it; now for a request nobody checked. */
+    private static function checkedAt(string $requestId): string
+    {
+        $at = PhoneChangeRequest::query()->findOrFail($requestId)->checked_at ?? app(Clock::class)->now();
+
+        return DhakaTime::toDhaka($at)->format('Y-m-d\TH:i:s.uP');
     }
 
     /** What a check leaves on the row, for a row a test writes itself. @return array<string, mixed> */
     public static function facts(): array
     {
-        return ['face_matched' => true, 'old_number_answer' => 'knows'];
+        return ['face_matched' => true, 'old_number_answer' => 'knows', 'checked_at' => app(Clock::class)->now()];
     }
 
     /** What a caller sees: status, body, and every header but the ones that differ per request by nature. */
