@@ -5,8 +5,8 @@ declare(strict_types=1);
 /*
  * The setting definitions: the one source of truth (plan-WP-05 decision 17). SettingDefinitionSeeder reads only this
  * file; SettingCatalogueTest compares every row with spec/08 section 2 through tests/Schema/spec08-settings.json.
- * 196 spec rows = 215 definitions: the row `rate_limits.<limiter>` is its 14 limiters and the limiter media of
- * plan-WP-09, plus lang.number_grouping (J1), the three WP-07 rows and the WP-09 security review row below.
+ * 196 spec rows = 219 definitions: the row `rate_limits.<limiter>` is its 14 limiters, the limiter media of plan-WP-09
+ * and the limiters site and site_search of plan-WP-10, plus lang.number_grouping (J1), the three WP-07 rows and the WP-09 security review row below.
  *
  * Per row: key; spec_row (the spec/08 key, null only for a named departure); type; default (a SAMPLE, spec/08
  * status); min / max / allowed (as SettingType reads them); scopes (scope_types); who (edit permission key: ADM ->
@@ -56,6 +56,11 @@ declare(strict_types=1);
  * so it needs step-up, class role (lead decision of 22 Dec, in place of O5's class brand): the settings editor refuses
  * every key of class brand and /admin/brand writes the brand.* keys only, so no page could have switched it on. The
  * other website settings of plan-WP-10 decision 36 join it in WP-10.
+ *
+ * Named departures of plan-WP-10 (decision 10; spec_row rate_limits.<limiter>, sensitive like its siblings, class none):
+ * NEW rate_limits.site [300, 1] and rate_limits.site_search [60, 1], both per IP only: the pages of the public website, and
+ * on top of that a request to the doctor list that carries search text (60 a minute is the number spec/03 8.3 gives guest
+ * doctor search).
  */
 
 return [
@@ -917,6 +922,22 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on website pictures (logo, page pictures, doctor photos), per IP only: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.site', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [300, 1], // plan-WP-10 decision 10
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on pages of the public website, per IP only: [count, minutes].',
+    ],
+    [
+        'key' => 'rate_limits.site_search', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [60, 1], // plan-WP-10 decision 10
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on doctor searches on the public website, per IP only: [count, minutes]. A list opened without search text is not counted.',
     ],
     [
         'key' => 'api.idempotency_hours', 'spec_row' => 'api.idempotency_hours', 'type' => 'int',

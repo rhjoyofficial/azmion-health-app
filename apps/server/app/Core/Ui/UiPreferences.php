@@ -4,7 +4,10 @@ declare(strict_types=1);
 
 namespace App\Core\Ui;
 
+use App\Core\Time\Clock;
 use Illuminate\Http\Request;
+use InvalidArgumentException;
+use Symfony\Component\HttpFoundation\Cookie;
 
 /**
  * The interface preferences of one request (plan-WP-06 decisions 17, 18, 20, R1, R14, R23):
@@ -53,6 +56,32 @@ final class UiPreferences
         $request->attributes->set(self::class, $preferences);
 
         return $preferences;
+    }
+
+    /**
+     * The one place that makes the `locale` cookie (plan-WP-10 decision 6; an architecture test keeps it so). The website's
+     * language link writes the same cookie in the browser, and a browser silently drops a script write over an HttpOnly
+     * cookie of that name, so it is not HttpOnly: it holds `bn` or `en`, is allow-listed on every read and grants nothing.
+     * Host-only, path / and lax like the script write, never the domain or path of the session cookie: two cookies of one
+     * name would fight. Secure follows the request.
+     */
+    public static function localeCookie(string $locale): Cookie
+    {
+        if (! in_array($locale, self::LOCALES, true)) {
+            throw new InvalidArgumentException('The locale cookie holds a language of the app only.');
+        }
+
+        return new Cookie(
+            self::LOCALE_COOKIE,
+            $locale,
+            app(Clock::class)->now()->addDays(365),
+            path: '/',
+            domain: null,
+            secure: null,
+            httpOnly: false,
+            raw: false,
+            sameSite: Cookie::SAMESITE_LAX,
+        );
     }
 
     /** `surface` route default: website, patient, console, admin, lite; none counts as patient. */
