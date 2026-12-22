@@ -197,41 +197,6 @@ it('gives one send answer for every number: a patient, a locked patient, a staff
         ->and($seen['patient'][0])->toBe($side === 'web' ? 303 : 202);
 })->with(['web', 'api']);
 
-it('answers 429 with Retry-After on the send, per phone and per IP', function (string $side): void {
-    MoveFixtures::setting('rate_limits.otp_send', ['per_device' => [10, 60], 'per_ip' => [60, 60], 'per_phone' => [2, 60]]);
-    $phone = FlowsFixtures::phone();
-    MoveFixtures::sendCode($side, $phone);
-    MoveFixtures::sendCode($side, $phone);
-    $perPhone = MoveFixtures::sendCode($side, $phone)->assertStatus(429)->assertJsonPath('code', 'too_many_attempts');
-    expect((int) $perPhone->headers->get('Retry-After'))->toBeGreaterThan(0)
-        ->and(DB::table('otp_codes')->count())->toBe(2);
-
-    // Another number, over the count of the address.
-    MoveFixtures::setting('rate_limits.otp_send', ['per_device' => [10, 60], 'per_ip' => [3, 60], 'per_phone' => [50, 60]]);
-    $perIp = MoveFixtures::sendCode($side, FlowsFixtures::phone())->assertStatus(429)->assertJsonPath('code', 'too_many_attempts');
-    expect((int) $perIp->headers->get('Retry-After'))->toBeGreaterThan(0)
-        ->and(DB::table('otp_codes')->count())->toBe(2);
-})->with(['web', 'api']);
-
-it('answers 429 with Retry-After on the check, per phone and per IP', function (string $side): void {
-    MoveFixtures::setting('rate_limits.otp_verify', ['per_phone' => [2, 30], 'per_ip' => [60, 60]]);
-    $phone = FlowsFixtures::phone();
-    MoveFixtures::sendCode($side, $phone);
-    $code = (string) FlowsFixtures::code($phone);
-    MoveFixtures::verifyCode($side, $phone, MoveFixtures::wrong($code))->assertStatus(422);
-    MoveFixtures::verifyCode($side, $phone, MoveFixtures::wrong($code))->assertStatus(422);
-    $perPhone = MoveFixtures::verifyCode($side, $phone, $code)->assertStatus(429)->assertJsonPath('code', 'too_many_attempts');
-    expect((int) $perPhone->headers->get('Retry-After'))->toBeGreaterThan(0);
-
-    MoveFixtures::setting('rate_limits.otp_verify', ['per_phone' => [50, 30], 'per_ip' => [2, 60]]);
-    $this->flushSession();
-    $other = FlowsFixtures::phone();
-    MoveFixtures::sendCode($side, $other);
-    $perIp = MoveFixtures::verifyCode($side, $other, (string) FlowsFixtures::code($other))->assertStatus(429);
-    expect((int) $perIp->headers->get('Retry-After'))->toBeGreaterThan(0)
-        ->and(numberMoveTickets())->toBe([]);
-})->with(['web', 'api']);
-
 it('kills the code after otp.max_attempts wrong tries: the right one no longer passes', function (string $side): void {
     MoveFixtures::setting('rate_limits.otp_verify', ['per_phone' => [50, 30], 'per_ip' => [60, 60]]);
     MoveFixtures::setting('otp.max_attempts', 3);

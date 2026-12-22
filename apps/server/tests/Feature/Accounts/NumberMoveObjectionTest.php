@@ -239,8 +239,8 @@ it('is no use once the move was refused by staff or completed', function (string
     $request->forceFill(['status' => 'verified', 'checked_by' => AccessFixtures::staff(['OPS'], 'Ops One')->id, 'approved_by' => AccessFixtures::staff(['OPS'], 'Ops Two')->id])->save();
     $request->forceFill(['status' => $status, 'new_phone_enc' => null])->save();
 
-    expect(objectionState($this->get($link)))->toBe('invalid')
-        ->and(objectionState($this->post($link)))->toBe('invalid')
+    expect(objectionState($this->get($link)))->toBe($status === 'completed' ? 'moved' : 'invalid')
+        ->and(objectionState($this->post($link)))->toBe($status === 'completed' ? 'moved' : 'invalid')
         ->and($request->refresh()->status)->toBe($status)
         ->and($request->objected_at)->toBeNull();
 })->with(['rejected', 'completed']);

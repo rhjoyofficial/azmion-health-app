@@ -205,6 +205,8 @@ function d2RaceChecked(User $user, User $checker, string $new): PhoneChangeReque
     d2RaceCommitted(fn () => d2RaceJob($user, $new)());
     $id = (string) d2RaceValue(test()->pdo, 'SELECT id FROM phone_change_requests WHERE user_id = ?', [$user->id]);
     d2RaceCommitted(fn () => app(CheckSupportNumberMove::class)->handle($checker, $id, 'Video call at noon', 'Checked'));
+    // CR-33: old enough to be approved.
+    d2RaceCommitted(fn () => DB::update("UPDATE phone_change_requests SET created_at = created_at - interval '72 hours' WHERE id = ?", [$id]));
 
     return d2RaceCommitted(fn (): PhoneChangeRequest => PhoneChangeRequest::query()->findOrFail($id));
 }

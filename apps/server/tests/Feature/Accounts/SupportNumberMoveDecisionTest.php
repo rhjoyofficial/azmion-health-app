@@ -276,7 +276,7 @@ it('moves the account when a second person approves: the number, the sessions, t
         ->and(DB::table('device_sessions')->where('user_id', $user->id)->whereNull('revoked_at')->count())->toBe(0)
         ->and(DB::table('device_sessions')->where('user_id', $user->id)->whereNotNull('trust_token_hash')->count())->toBe(0)
         ->and(DB::table('personal_access_tokens')->where('tokenable_id', $user->id)->count())->toBe(0)
-        ->and(DB::table('auth_tickets')->where('user_id', $user->id)->whereNull('consumed_at')->count())->toBe(0)
+        ->and(DB::table('auth_tickets')->where('user_id', $user->id)->whereNull('consumed_at')->pluck('kind')->all())->toBe(['freeze'])
         // Nobody else is signed out.
         ->and(DB::table('device_sessions')->where('user_id', $stranger->id)->whereNull('revoked_at')->count())->toBe(1)
         ->and(DB::table('auth_events')->where('user_id', $user->id)->where('event', 'phone_changed')->count())->toBe(1)

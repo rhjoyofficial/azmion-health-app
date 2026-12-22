@@ -231,7 +231,7 @@ it('puts the typed name, birth date and numbers in no table, no log and no job p
     }
 
     // The job itself: only the two results travel, and the queue holds it encrypted.
-    Queue::fake();
+    Queue::fake([OpenSupportNumberMoveJob::class]);
     supportMoveSubmit('api', $form)->assertStatus(202);
     Queue::assertPushed(OpenSupportNumberMoveJob::class, function (OpenSupportNumberMoveJob $job): bool {
         $payload = serialize($job);
@@ -246,7 +246,7 @@ it('refuses a new number that already holds a patient account, and keeps nothing
 
     $refused = supportMoveSubmit($side, MoveFixtures::form($user), (string) $other->phone_enc);
 
-    $refused->assertStatus(422)->assertJsonPath('code', 'phone_move_unavailable')->assertJsonPath('title', __('accounts_errors.phone_move_unavailable', [], 'en'));
+    $refused->assertStatus(422)->assertJsonPath('code', 'phone_move_unavailable')->assertJsonPath('title', __('accounts_errors.phone_move_unavailable', [], $side === 'web' ? 'bn' : 'en'));
     expect(supportMoveRequests())->toBe([])
         ->and(DB::table('phone_change_evidence')->count())->toBe(0)
         ->and(DB::table('files')->count())->toBe(0);
@@ -332,7 +332,7 @@ it('tells operations that a request waits, with no name and no number', function
 
 it('sends the warning again when the job runs again after the request was written, and opens nothing twice', function (): void {
     [$user] = PeopleFixtures::patient();
-    Queue::fake();
+    Queue::fake([OpenSupportNumberMoveJob::class]);
     supportMoveSubmit('api', MoveFixtures::form($user))->assertStatus(202);
     $job = Queue::pushed(OpenSupportNumberMoveJob::class)->first();
 
@@ -340,12 +340,12 @@ it('sends the warning again when the job runs again after the request was writte
     app()->call([$job, 'handle']);
 
     expect(supportMoveRequests())->toHaveCount(1)
-        ->and(count(AccessFixtures::texts((string) $user->phone_enc, 'accounts.phone_move_requested')))->toBeGreaterThanOrEqual(1);
+        ->and(AccessFixtures::texts((string) $user->phone_enc, 'accounts.phone_move_requested'))->toHaveCount(2);
 });
 
 it('opens nothing when the account moved to another number before the job ran', function (): void {
     [$user] = PeopleFixtures::patient();
-    Queue::fake();
+    Queue::fake([OpenSupportNumberMoveJob::class]);
     supportMoveSubmit('api', MoveFixtures::form($user))->assertStatus(202);
     $job = Queue::pushed(OpenSupportNumberMoveJob::class)->first();
     $moved = FlowsFixtures::phone();
@@ -419,7 +419,7 @@ it('refuses a picture it cannot keep with one sentence per reason, on both branc
         $answer = supportMoveSubmit($side, $form, evidence: MoveFixtures::photo($picture, 'my-secret-name.jpg'));
         $seen[$case] = MoveFixtures::seen($answer);
         $answer->assertStatus(422)->assertJsonPath('code', 'evidence_refused')->assertJsonPath('reason', $reason);
-        expect($answer->json('errors.evidence.0'))->toBe(__("accounts_errors.evidence_refused_reason.{$reason}", [], 'en'))
+        expect($answer->json('errors.evidence.0'))->toBe(__("accounts_errors.evidence_refused_reason.{$reason}", [], $side === 'web' ? 'bn' : 'en'))
             ->and($answer->getContent())->not->toContain('my-secret-name');
     }
 
@@ -439,11 +439,13 @@ it('refuses a picture it cannot keep with one sentence per reason, on both branc
 it('takes the person of a refused picture back to the first step, because the ticket worked once', function (): void {
     [$user] = PeopleFixtures::patient();
     supportMoveWebReady(FlowsFixtures::phone());
+    $form = MoveFixtures::form($user);
+    $form['birth_date'] = implode('/', array_reverse(explode('-', $form['birth_date'])));
 
-    PeopleFixtures::form('post', '/app/lost-number', MoveFixtures::form($user) + ['evidence' => MoveFixtures::photo('%PDF-1.7 not a picture', 'x.jpg')], '/app/lost-number')
+    PeopleFixtures::form('post', '/app/lost-number', $form + ['evidence' => MoveFixtures::photo('%PDF-1.7 not a picture', 'x.jpg')], '/app/lost-number')
         ->assertStatus(303)->assertRedirect('/app/lost-number');
 
-    expect(PeopleFixtures::errors(new TestResponse(response('')))['evidence'] ?? null)->toBe(__('accounts_errors.evidence_refused_reason.type'));
+    expect(PeopleFixtures::errors(new TestResponse(response('')))['evidence'] ?? null)->toBe(__('accounts_errors.evidence_refused_reason.type', [], 'bn'));
     [, $page] = PeopleFixtures::page('/app/lost-number');
     expect($page['step'])->toBe('number');
 });
