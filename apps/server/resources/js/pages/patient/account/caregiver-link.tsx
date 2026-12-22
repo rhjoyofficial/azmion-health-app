@@ -50,8 +50,8 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
         text: '',
     });
     const [scopes, setScopes] = useState<CaregiverScope[]>(link?.scopes ?? []);
-    const [end, setEnd] = useState<EndChoice | undefined>(
-        link === null ? undefined : link.validUntil === null ? 'none' : 'keep',
+    const [end, setEnd] = useState<EndChoice | null>(
+        link === null ? null : link.validUntil === null ? 'none' : 'keep',
     );
     // The tick belongs to the version of the text shown (useConsentTicks says why).
     const { ticks, setTick, clearTicks } = useConsentTicks(
@@ -94,7 +94,7 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
 
     /** `end_preset_days` as the server takes it; left out when the end is kept as it is. */
     const endPayload = (): { end_preset_days?: number | null } => {
-        if (end === undefined || end === 'keep') {
+        if (end === null || end === 'keep') {
             return {};
         }
 
@@ -110,7 +110,7 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
             found.phone = phone.error ?? t('forms.required');
         }
 
-        if (end === undefined) {
+        if (end === null) {
             found.end_preset_days = t('accounts.caregiver_link.end.required');
         }
 
@@ -150,7 +150,7 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
                     // The next caregiver gets what is ticked for them, not what the last one got.
                     setPhone({ value: null, text: '' });
                     setScopes([]);
-                    setEnd(undefined);
+                    setEnd(null);
                     clearTicks();
                 },
                 onError: () => setConfirmOpen(false),

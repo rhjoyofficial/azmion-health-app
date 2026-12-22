@@ -146,17 +146,29 @@ function AccountTabs({
     const row = useRef<HTMLUListElement>(null);
 
     // The row is wider than a phone and scrolls sideways: the open tab must be in view, not off the
-    // edge. Only this row moves, never the page.
+    // edge. Only this row moves, never the page. Large text, the web font and a turned phone change
+    // the widths after the first paint, so it is done again then.
     useEffect(() => {
-        const open = row.current?.querySelector('[aria-current="page"]');
+        const list = row.current;
+        const open = list?.querySelector('[aria-current="page"]');
 
-        if (row.current && open) {
-            const frame = row.current.getBoundingClientRect();
+        if (!list || !open) {
+            return;
+        }
+
+        const centre = () => {
+            const frame = list.getBoundingClientRect();
             const tab = open.getBoundingClientRect();
 
-            row.current.scrollLeft +=
+            list.scrollLeft +=
                 tab.left + tab.width / 2 - (frame.left + frame.width / 2);
-        }
+        };
+        const widths = new ResizeObserver(centre);
+
+        centre();
+        [list, ...list.children].forEach((item) => widths.observe(item));
+
+        return () => widths.disconnect();
     }, [active]);
 
     return (
