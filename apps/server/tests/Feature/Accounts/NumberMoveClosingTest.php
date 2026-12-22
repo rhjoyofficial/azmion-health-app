@@ -8,6 +8,7 @@ use App\Modules\Accounts\Actions\StartPhoneChange;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\SignIn\Surface;
+use App\Modules\Foundation\Support\CodeProblem;
 use App\Modules\Foundation\Support\TicketKind;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsFlowsFixtures;
@@ -79,8 +80,8 @@ it('leaves a support request open when the codes of the other move are wrong', f
     $right = (string) AccountsFlowsFixtures::codeFor($old);
     $move = MoveFixtures::request($this->user);
 
-    expect(AccessFixtures::problem(fn () => app(ConfirmPhoneChange::class)->handle($this->user->refresh(), Surface::PatientApp,
-        $started['ticket'], $started['requestId'], $right, '000000', null)))->toBe('code_invalid')
+    expect(fn () => app(ConfirmPhoneChange::class)->handle($this->user->refresh(), Surface::PatientApp,
+        $started['ticket'], $started['requestId'], $right, '000000', null))->toThrow(CodeProblem::class, 'code_invalid')
         ->and($move->refresh()->status)->toBe('pending');
 });
 

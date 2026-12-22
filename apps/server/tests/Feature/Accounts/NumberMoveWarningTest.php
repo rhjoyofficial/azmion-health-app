@@ -78,7 +78,7 @@ it('fails the job when the warning to the old number could not be sent, so the q
     if ($why === 'no gateway') {
         warningGateway(false);
     } else {
-        NotificationTemplate::query()->where('key', 'accounts.phone_move_requested')->where('channel', 'sms')->delete();
+        NotificationTemplate::query()->where('key', 'accounts.phone_move_requested')->where('channel', 'sms')->update(['status' => 'retired']);
     }
 
     expect(fn () => warningRun())->toThrow(SmsUnavailable::class);

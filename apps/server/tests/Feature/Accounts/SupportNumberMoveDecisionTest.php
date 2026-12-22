@@ -160,7 +160,7 @@ it('opens for OPS and ADM only, and finds only support requests', function (): v
     [, $request] = moveOpen();
     $codes = PhoneChangeRequest::factory()->create(['status' => 'pending']);
     $paths = ['get' => ['', "/{$request->id}"], 'post' => ["/{$request->id}/check", "/{$request->id}/approve", "/{$request->id}/refuse", "/{$request->id}/numbers", "/{$request->id}/warn"]];
-    $data = MoveFixtures::checked(['note' => 'A long enough note', 'reason' => 'A reason']);
+    $data = MoveFixtures::checked(['note' => 'A long enough note', 'reason' => 'A reason', 'checked_at' => '2027-01-15T12:00:00.000000+06:00']);
 
     foreach ($paths as $method => $urls) {
         foreach ($urls as $url) {
@@ -307,7 +307,7 @@ it('holds the old number back from a new account, as after a move with both code
     $this->flushSession();
     // One who knows the old PIN does not get in with it, so the cool-off of a reset runs for everybody.
     expect($user->refresh()->pin_reset_required)->toBeTrue();
-    FlowsFixtures::apiSignIn($user)->assertOk()->assertJsonPath('next_step', 'pin_reset_required')->assertJsonMissingPath('token');
+    FlowsFixtures::apiSignIn($user)->assertOk()->assertJsonPath('gate', 'pin_reset_required')->assertJsonMissingPath('token');
     $this->clock->advance('2 minutes');
     $this->postJson('/api/v1/auth/otp/request', ['phone' => $new, 'app' => 'patient', 'purpose' => 'pin_reset'])->assertStatus(202);
     $ticket = $this->postJson('/api/v1/auth/otp/verify', ['phone' => $new, 'code' => (string) FlowsFixtures::code($new), 'purpose' => 'pin_reset'])->assertOk()->json('ticket');
@@ -545,7 +545,7 @@ it('leaves no way in from before the move: no forgot-PIN or sign-in ticket, no t
     app('auth')->forgetGuards();
     $this->postJson('/api/v1/auth/otp/request', ['phone' => $new, 'app' => 'patient'])->assertStatus(202);
     $this->postJson('/api/v1/auth/otp/verify', ['phone' => $new, 'code' => (string) FlowsFixtures::code($new), 'trust_token' => $trust])
-        ->assertOk()->assertJsonPath('next_step', 'pin_reset_required');
+        ->assertOk()->assertJsonPath('gate', 'pin_reset_required')->assertJsonMissingPath('token');
 });
 
 it('takes an approval only of the check its page showed (RW8D2, L-7)', function (): void {

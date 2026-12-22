@@ -9,6 +9,7 @@ use App\Modules\Accounts\Actions\Moves\RefuseSupportNumberMove;
 use App\Modules\Accounts\Actions\StartPhoneChange;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Foundation\SignIn\Surface;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AdminPagesContract;
 use Tests\Support\ContentFixtures;
@@ -63,8 +64,10 @@ it('counts the objections and refusals of 90 days on the page and in the list, a
     [$other] = PeopleFixtures::patient('Karima Khatun');
     $theirs = MoveFixtures::request($other);
     // Too old to count.
-    historyObject(MoveFixtures::request($this->user));
-    $this->clock->advance('90 days');
+    $old = MoveFixtures::request($this->user);
+    historyObject($old);
+    DB::update("UPDATE phone_change_requests SET objected_at = objected_at - interval '88 days' WHERE id = ?", [$old->id]);
+    $this->clock->advance('2 days');
     historyObject(MoveFixtures::request($this->user));
     $objected = $this->clock->now();
     $this->clock->advance('1 hour');
