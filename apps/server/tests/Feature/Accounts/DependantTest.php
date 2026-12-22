@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\PersonRemovalCheck;
+use App\Core\Settings\SettingScope;
+use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
@@ -327,3 +329,22 @@ it('adds and removes from the app: POST /profiles and DELETE /profiles/{id}', fu
     PeopleFixtures::api('DELETE', "/api/v1/profiles/{$made['id']}", [], PeopleFixtures::app($user, stepUp: true))->assertNoContent();
     expect(Person::query()->findOrFail($made['id'])->deleted_at)->not->toBeNull();
 });
+
+it('asks for the declaration from accounts.own_account_age on, whatever the setting', function (int $age, string $birth, bool $needed): void {
+    app(SettingsService::class)->asSystem()->set('accounts.own_account_age', $age, SettingScope::global(), 'Test');
+    [$user, $holder] = PeopleFixtures::patient();
+    $group = PeopleFixtures::group($holder);
+    PeopleFixtures::web($user);
+
+    [, $props] = PeopleFixtures::page("/app/family/{$group->id}/dependants/new");
+    $answer = PeopleFixtures::form('post', "/app/family/{$group->id}/dependants", depForm(['birth_date' => $birth]));
+
+    expect($props['ownAccountAge'])->toBe($age)
+        ->and(array_keys(PeopleFixtures::errors($answer)))->toBe($needed ? ['declaration'] : [])
+        ->and(Person::query()->whereNull('user_id')->count())->toBe($needed ? 0 : 1);
+})->with([
+    '18: the birthday itself' => [18, '15/01/2009', true],
+    '18: one day younger' => [18, '16/01/2009', false],
+    '16: the birthday itself' => [16, '15/01/2011', true],
+    '16: one day younger' => [16, '16/01/2011', false],
+]);
