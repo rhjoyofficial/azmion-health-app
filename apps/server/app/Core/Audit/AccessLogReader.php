@@ -16,8 +16,8 @@ use Illuminate\Database\Eloquent\Builder;
  * "Who opened my record" (plan-WP-08 decision 20): the openings of these people's records by somebody else, the newest
  * first. As AuditTrailReader it has no route: the module that lists asks first who may see the log of a person.
  *
- * A row shows when, whose record, who (display label and role) and on what basis. Never read: which item, the address,
- * the emergency access. One query a page on access_logs_person_index of each partition, and one call for the labels.
+ * A row shows when, whose record, who (display label and role) and on what basis. An account nobody names has no label: the
+ * end of a user id that a staff trail shows is not for the patient. Never read: which item, the address, the emergency access. One query a page on access_logs_person_index of each partition, and one call for the labels.
  */
 final class AccessLogReader
 {
@@ -28,7 +28,7 @@ final class AccessLogReader
     /**
      * @param  array<string, string|null>  $people  person id => the user id of that person, or null; openings by that user are left out
      * @param  ListQuery  $list  with the caller's filters, if it has any
-     * @return Paginated<array{id: string, occurred_at: CarbonImmutable, person_id: string, viewer_label: string, viewer_role: string, basis: string}>
+     * @return Paginated<array{id: string, occurred_at: CarbonImmutable, person_id: string, viewer_label: string|null, viewer_role: string, basis: string}>
      */
     public function forPeople(array $people, ListQuery $list): Paginated
     {
@@ -53,7 +53,7 @@ final class AccessLogReader
      * One question for the whole page (no N+1).
      *
      * @param  list<AccessLog>  $rows
-     * @return array<string, string> "user id|role" => display label
+     * @return array<string, string|null> "user id|role" => display label, null for an account nobody names
      */
     private function labelsOf(array $rows): array
     {
@@ -64,7 +64,7 @@ final class AccessLogReader
         $labels = $actors === [] ? [] : $this->labels->labels(array_values($actors));
 
         return array_combine(array_keys($actors), array_map(
-            fn (?string $label, array $actor): string => $label ?? ShortAuditActorLabels::short($actor['user_id']), $labels, array_values($actors),
+            fn (?string $label, array $actor): ?string => $label === ShortAuditActorLabels::short($actor['user_id']) ? null : $label, $labels, array_values($actors),
         ));
     }
 }

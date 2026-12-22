@@ -119,14 +119,15 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
     });
 
 // WP-08 group B (access): sharing, hidden items and "who opened my record" (plan-WP-08 decisions 17, 18, 20). All of it under
-// `manage`: a caregiver or an adult with a share gets 404. Only sharing more asks for a step-up, so SetSharing asks (decision 46).
+// `manage`: a caregiver or an adult with a share gets 404. Showing an item again asks for a
+// step-up; of the saves only sharing more does, so SetSharing asks itself (decision 46).
 Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page'])
     ->name('app.')->whereUuid(['person'])->group(function (): void {
         Route::middleware(['can:'.AccountPermissions::CAREGIVERS, 'throttle:api', 'person:manage'])->group(function (): void {
             Route::get('people/{person}/sharing', [SharingController::class, 'show'])->name('people.sharing');
             Route::put('people/{person}/sharing', [SharingController::class, 'update'])->name('people.sharing.update');
             Route::post('people/{person}/hidden-items', [HiddenItemController::class, 'store'])->name('people.hidden-items.store');
-            Route::delete('people/{person}/hidden-items/{rule}', [HiddenItemController::class, 'destroy'])->whereUuid('rule')->name('people.hidden-items.destroy');
+            Route::delete('people/{person}/hidden-items/{rule}', [HiddenItemController::class, 'destroy'])->whereUuid('rule')->middleware('step_up')->name('people.hidden-items.destroy');
         });
         Route::get('account/access-log', AccessLogController::class)->middleware(['can:'.AccountPermissions::ACCESS_LOG, 'throttle:api', 'person:manage'])->name('account.access-log');
     });

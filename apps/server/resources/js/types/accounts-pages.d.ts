@@ -707,7 +707,7 @@ export type HiddenItemRow = {
      */
     hiddenFrom: { id: string; name: string } | null;
     hiddenAt: string;
-    /** DELETE ("Show again"). */
+    /** DELETE ("Show again"): step-up and cool-off (decision 46), because more people see the item afterwards. */
     unhideUrl: string;
 };
 
@@ -734,8 +734,8 @@ export type AccessLogRow = {
     id: string;
     occurredAt: string;
     person: PersonRef;
-    /** Display label of who opened it (decision 45), and the role code they acted in. */
-    viewerLabel: string;
+    /** Display label of who opened it (decision 45; null when nobody names the account: show the role alone), and the role code they acted in. */
+    viewerLabel: string | null;
     viewerRole: string;
     basis:
         | 'acting_for'

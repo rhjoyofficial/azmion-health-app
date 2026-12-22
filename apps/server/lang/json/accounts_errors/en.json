@@ -20,6 +20,7 @@
     "accounts_errors.family_full": "This family is full. Remove someone before you add a new member.",
     "accounts_errors.field_not_allowed": "You cannot change one of these fields for this person. Nothing was saved.",
     "accounts_errors.health_list_full": "This list is full. Remove a row before you add a new one.",
+    "accounts_errors.hidden_list_full": "The list of hidden items is full. Show one again before you hide a new one.",
     "accounts_errors.hide_from_unknown": "This person cannot be chosen now. Open the page again and choose.",
     "accounts_errors.holder_must_transfer": "You hold this family. Hand it to another adult first, then leave.",
     "accounts_errors.invitation_ended": "This invitation is no longer open. Ask for a new one.",

@@ -78,7 +78,7 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
             Route::get('profiles/{person}/sharing', [SharingController::class, 'show'])->middleware('person:manage')->name('profiles.sharing');
             Route::put('profiles/{person}/sharing', [SharingController::class, 'update'])->middleware(['if-match', 'person:manage'])->name('profiles.sharing.update');
             Route::post('profiles/{person}/hidden-items', [HiddenItemsController::class, 'store'])->middleware('person:manage')->name('profiles.hidden-items.store');
-            Route::delete('profiles/{person}/hidden-items/{rule}', [HiddenItemsController::class, 'destroy'])->whereUuid('rule')->middleware('person:manage')->name('profiles.hidden-items.destroy');
+            Route::delete('profiles/{person}/hidden-items/{rule}', [HiddenItemsController::class, 'destroy'])->whereUuid('rule')->middleware(['person:manage', 'step_up'])->name('profiles.hidden-items.destroy');
         });
         Route::middleware(['can:'.AccountPermissions::ACCESS_LOG, 'throttle:api', 'person:manage'])->group(function (): void {
             Route::get('me/access-log', AccessLogController::class)->name('me.access-log');

@@ -57,7 +57,7 @@ final class HideItem
                 throw new AccountsProblem('hide_from_unknown', field: 'hidden_from_user_id');
             }
             if (PrivacyRule::query()->where('person_id', $personId)->count() >= self::MAX_RULES) {
-                throw new AccountsProblem('health_list_full', 409);
+                throw new AccountsProblem('hidden_list_full', 409);
             }
 
             $now = $this->clock->now();
