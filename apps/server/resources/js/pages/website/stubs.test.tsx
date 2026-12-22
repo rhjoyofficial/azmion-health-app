@@ -25,10 +25,11 @@ const PAGES = [
 ];
 const STUBS = PAGES;
 
-const modules = import.meta.glob<{ default: ComponentType }>([
-    './*.tsx',
-    '!./*.test.tsx',
-]);
+// Eager: loading the kit for the first page must not count as the time of a test.
+const modules = import.meta.glob<{ default: ComponentType }>(
+    ['./*.tsx', '!./*.test.tsx'],
+    { eager: true },
+);
 
 it.each(PAGES)('%s has a page file', (name) => {
     expect(existsSync(resolve(`resources/js/pages/website/${name}.tsx`))).toBe(
@@ -40,7 +41,7 @@ describe.each(['bn', 'en'] as const)('stub, %s', (locale) => {
     it.each(STUBS)(
         '%s: the shell and one h1, with only the props of the website',
         async (name) => {
-            const { default: Page } = await modules[`./${name}.tsx`]!();
+            const { default: Page } = modules[`./${name}.tsx`]!;
             setPageProps(siteProps(locale), `/${locale}`);
             const { container } = renderKit(<Page />, { locale });
 
