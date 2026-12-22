@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Fixtures\Architecture;
 
 use App\Core\Ui\UiPreferences;
+use App\Modules\Admin\Models\CmsEntry;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Cookie;
@@ -24,7 +25,7 @@ final class LocaleCookies
         $answer->withCookie(cookie('locale', $language, 60)); // BAD: the helper
         $answer->withCookie(cookie(UiPreferences::LOCALE_COOKIE, $language, 60)); // BAD: the helper with the constant
         $answer->withCookie(cookie(self::LOCALE_COOKIE, $language)); // BAD: a constant of its own
-        $answer->withCookie(\cookie("locale", $language)); // BAD: from the root namespace
+        $answer->withCookie(\cookie('locale', $language)); // BAD: from the root namespace
         $answer->withCookie(cookie(value: $language, name: 'locale')); // BAD: named arguments
         $answer->withCookie(Cookie::make('locale', $language)); // BAD: the facade
         $answer->withCookie(Cookie::forever(UiPreferences::LOCALE_COOKIE, $language)); // BAD: for ever
@@ -42,6 +43,7 @@ final class LocaleCookies
         $answer->withCookie(Cookie::make('dorodi_low_data', '1'));
         $answer->withCookie(UiPreferences::localeCookie($language));
         app()->setLocale('locale');
+        CmsEntry::query()->create(['locale' => $language]);
 
         return $request->cookie(UiPreferences::LOCALE_COOKIE) ?? $request->cookie('locale');
     }

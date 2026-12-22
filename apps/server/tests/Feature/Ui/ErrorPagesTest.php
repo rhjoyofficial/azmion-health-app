@@ -39,7 +39,7 @@ it('renders the error page for each status, with the shared props', function (st
             ->has('brand')
             ->etc());
 })->with([
-    'not found (outside every route)' => ['/no-such-page', 404],
+    'not found (outside every route, under a signed-in area; elsewhere the website answers, SiteNotFoundTest)' => ['/app/no-such-page', 404],
     'no permission' => ['/_errors/forbidden', 403],
     'server error' => ['/_errors/broken', 500],
     'unavailable' => ['/_errors/down', 503],
@@ -47,7 +47,7 @@ it('renders the error page for each status, with the shared props', function (st
 
 it('renders it in the page language', function (): void {
     $this->withUnencryptedCookie('locale', 'bn')
-        ->get('/no-such-page')
+        ->get('/app/no-such-page')
         ->assertInertia(fn (Assert $page) => $page->where('prefs.locale', 'bn')->etc());
 });
 

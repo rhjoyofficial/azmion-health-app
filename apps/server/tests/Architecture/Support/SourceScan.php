@@ -561,6 +561,10 @@ final class SourceScan
         $candidates = [];
         foreach ($arguments as $position => $argument) {
             $named = is_array($argument[0]) && $argument[0][0] === T_STRING && ($argument[1] ?? null) === ':';
+            // A list as first argument is a row, not a name: `->create(['locale' => 'bn'])` makes a model.
+            if ($argument[0] === '[') {
+                continue;
+            }
             if ($named ? strtolower($argument[0][1]) === 'name' : $position === 0) {
                 $candidates = [...$candidates, ...$argument];
             }

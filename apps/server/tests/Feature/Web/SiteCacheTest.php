@@ -8,8 +8,9 @@ use Tests\Support\SiteFixtures;
 
 /*
  * plan-WP-10 decision 7: a page is asked for again every time and sent only when it changed. The tests run with the
- * array cache, which never serialises, so this file runs through a real file store (repo CLAUDE.md trap): what the
- * settings and the brand keep in the cache must come back whole, and never in another visitor's language.
+ * array cache, so this file names a real file store (repo CLAUDE.md trap). But inside the RefreshDatabase transaction the
+ * settings cache reads through and stores nothing: a page from a FILLED cache is proven in
+ * tests/Feature/Schema/Concurrency/SiteCacheCommittedTest.php. The cases here hold the headers and the bodies.
  */
 
 beforeEach(function (): void {
@@ -72,7 +73,7 @@ it('gives a full load and an in-page visit of one address different tags', funct
         ->and((string) $visit->headers->get('Vary'))->toContain('X-Inertia');
 });
 
-it('never mixes languages or visitors through the store, in any order', function (): void {
+it('gives the same body whoever asked before, in any order', function (): void {
     $bn = (string) $this->get('/bn')->getContent();
     $en = (string) $this->get('/en')->getContent();
     expect($en)->not->toBe($bn);
@@ -84,14 +85,6 @@ it('never mixes languages or visitors through the store, in any order', function
 
     expect((string) $this->get('/bn')->getContent())->toBe($bn)
         ->and((string) $this->get('/en')->getContent())->toBe($en);
-});
-
-it('reads the settings and the brand back whole from a store that serialises', function (): void {
-    $this->get('/bn')->assertOk();
-    expect(File::allFiles($this->store))->not->toBe([]);
-
-    $props = SiteFixtures::page($this->get('/bn')->assertOk())['props'];
-    expect($props['brand']['name_bn'])->toBe('দরদী')->and($props['prefs']['locales'])->toBe(['bn', 'en']);
 });
 
 it('puts no tag on a 404 and lets nobody keep it', function (string $address): void {
