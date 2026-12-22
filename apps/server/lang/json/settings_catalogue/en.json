@@ -63,6 +63,7 @@
     "settings_catalogue.group.pass": "Passes",
     "settings_catalogue.group.dues": "Dues",
     "settings_catalogue.group.videos": "Health videos",
+    "settings_catalogue.group.site": "Website",
     "settings_catalogue.brand.name_en.label": "Product name (English)",
     "settings_catalogue.brand.name_en.description": "Product name in English, shown on every screen, message and PDF.",
     "settings_catalogue.brand.name_bn.label": "Product name (Bangla)",
@@ -494,5 +495,7 @@
     "settings_catalogue.auth.staff_approval_minutes.label": "Second admin approval time",
     "settings_catalogue.auth.staff_approval_minutes.description": "Minutes a phone change or second step reset of an admin account waits for a second admin before it expires (WP-09 security review).",
     "settings_catalogue.auth.admin_grant_cooldown_hours.label": "Wait before one admin gives admin power alone",
-    "settings_catalogue.auth.admin_grant_cooldown_hours.description": "Hours after an admin locks an admin account or takes admin power away during which that admin cannot give admin power alone, when no other admin can approve."
+    "settings_catalogue.auth.admin_grant_cooldown_hours.description": "Hours after an admin locks an admin account or takes admin power away during which that admin cannot give admin power alone, when no other admin can approve.",
+    "settings_catalogue.site.indexing_enabled.label": "Search engines may show the website",
+    "settings_catalogue.site.indexing_enabled.description": "Search engines (Google and others) may show the public website. Off by default. While sample mode is on, the website stays closed to search engines whatever this says. Change needs step-up."
 }

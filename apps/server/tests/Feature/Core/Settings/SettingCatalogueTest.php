@@ -47,6 +47,7 @@ const CATALOGUE_DEPARTURES = [
     'retention.auth_events.days' => 'plan-WP-07 R26 owner decision, by CR: retention of auth_events and auth_tickets',
     'auth.staff_approval_minutes' => 'WP-09 security review 19 Dec (FIX-1): life of a request that waits for a second admin',
     'auth.admin_grant_cooldown_hours' => 'owner decision B, item 8 (21 Dec): hours a sole admin who locked an admin or removed ADM waits before granting admin power alone',
+    'site.indexing_enabled' => 'plan-WP-10 decision 12 and "Shared base" item 5 (lead decision O4, 22 Dec): search engines stay out until the owner switches this on',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -151,6 +152,15 @@ const CATALOGUE_STEP_UP_ROLE = [
     // Owner decision B, item 8: how long a sole admin who lowered the admin count waits before granting admin power
     // alone; a hijacked session could otherwise shorten it (security value, class role).
     'auth.admin_grant_cooldown_hours',
+];
+
+/**
+ * Departure rows (no spec row) that change what the public sees, so they need a fresh step-up, class brand, like the
+ * brand.* rows (plan-WP-10 "Shared base" item 5, lead decision O5 of 22 Dec). Without this list a row with no spec row
+ * would be class none.
+ */
+const CATALOGUE_STEP_UP_BRAND = [
+    'site.indexing_enabled',
 ];
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
@@ -275,7 +285,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 216 definitions with unique keys and every field', function (): void {
+it('holds 217 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -294,8 +304,8 @@ it('holds 216 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(216)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(216)
+    expect($rows)->toHaveCount(217)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(217)
         ->and($problems)->toBe([]);
 });
 
@@ -372,6 +382,8 @@ function catalogueStepUpClass(string $key): string
     return match (true) {
         // A departure row (no spec row) is role when the list names it (WP-09 step 4: auth.staff_approval_minutes).
         in_array($key, CATALOGUE_STEP_UP_ROLE, true) => 'role',
+        // A departure row is brand when the list names it (shared base of WP-10 and WP-11: site.indexing_enabled).
+        in_array($key, CATALOGUE_STEP_UP_BRAND, true) => 'brand',
         $spec === null => 'none',
         str_starts_with($key, 'brand.') => 'brand',
         $spec['type'] === 'money_taka' || in_array($key, CATALOGUE_STEP_UP_MONEY, true) => 'money',
@@ -421,11 +433,12 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(216)
+        ->and(count(catalogueRows()))->toBe(217)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
+        // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class brand (5 to 6).
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 139, 'role' => 29, 'spec' => 1]);
+        ->toBe(['brand' => 6, 'money' => 42, 'none' => 139, 'role' => 29, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -457,7 +470,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(77);
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(78);
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -607,7 +620,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 216 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 217 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -656,7 +669,7 @@ it('seeds exactly the 216 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(216)
+    expect($stored)->toHaveCount(217)
         ->and($problems)->toBe([]);
 });
 

@@ -49,6 +49,12 @@ declare(strict_types=1);
  *   picture stays inside the re-encoder's 256 MiB working budget.
  * - NEW rate_limits.media [1200, 1] per IP: the limiter of the picture routes (decision 28, plan-WP-10 R5), so
  *   pictures never spend the `public` bucket; spec_row rate_limits.<limiter>, sensitive like its siblings, class none.
+ *
+ * Named departure of the shared base of WP-10 and WP-11 (plan-WP-10 decision 12, lead decisions O4 and O5 of 22 Dec;
+ * spec_row null, not sensitive): NEW site.indexing_enabled (bool, false). Search engines stay out of the public
+ * website until it is on AND system.sample_mode is off (Core\Http\IndexingRule). It changes what the public sees,
+ * so it needs step-up, class brand: never scheduled, like the brand rows. The other website settings of
+ * plan-WP-10 decision 36 join it in WP-10.
  */
 
 return [
@@ -1799,5 +1805,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Disclaimer shown with every health video, in Bangla and English.',
+    ],
+    // Public website (plan-WP-10 decisions 12 and 36; no spec/08 section: named departures)
+    [
+        'key' => 'site.indexing_enabled', 'spec_row' => null, 'type' => 'bool',
+        'default' => false,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'brand',
+        'description' => 'Search engines (Google and others) may show the public website. Off by default. While sample mode is on the website stays closed to search engines whatever this says. Change needs step-up.',
     ],
 ];
