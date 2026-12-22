@@ -227,7 +227,7 @@ it('says on the objection link that the move is done, and objects to nothing', f
     expect($move['request']->refresh()->status)->toBe('completed')
         ->and($move['request']->objected_at)->toBeNull()
         ->and(AccessFixtures::audits('phone_move.objected'))->toBe([]);
-    $this->clock->advance('72 hours');
+    $this->clock->advance('14 days');
     expect(ownerLockState($this->get($objection), 'website/number-move-object'))->toBe('invalid');
 });
 

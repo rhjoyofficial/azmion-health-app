@@ -187,19 +187,16 @@ it('asks on the link of the SMS, and stops the move only on the press of the but
         ->and(AccessFixtures::audits('phone_move.objected'))->toHaveCount(1);
 });
 
-it('ends the link after 72 hours', function (): void {
+it('stops the move until the request closes: after 73 hours, and on the last minute of its 14 days (RW8D2, M-3)', function (string $after): void {
     [$user] = PeopleFixtures::patient();
-    $request = MoveFixtures::request($user);
+    $request = MoveFixtures::request($user, hoursAgo: 0);
     $link = objectionLink((string) $user->phone_enc);
+    $this->clock->advance($after);
 
-    $this->clock->advance('71 hours 59 minutes');
-    expect(objectionState($this->get($link)))->toBe('confirm');
-    $this->clock->advance('1 minute');
-
-    expect(objectionState($this->get($link)))->toBe('invalid')
-        ->and(objectionState($this->post($link)))->toBe('invalid')
-        ->and($request->refresh()->status)->toBe('pending');
-});
+    expect(objectionState($this->get($link)))->toBe('confirm')
+        ->and(objectionState($this->post($link)))->toBe('done')
+        ->and($request->refresh()->status)->toBe('rejected');
+})->with(['73 hours', '13 days 23 hours 59 minutes']);
 
 it('takes no other token: a freeze link, a made-up one and a short one are invalid', function (): void {
     [$user] = PeopleFixtures::patient();

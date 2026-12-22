@@ -291,7 +291,7 @@ it('keeps one open request per account: a second SIM gets the same answer, write
         ->and(AccessFixtures::notices($user, 'accounts.phone_move_requested'))->toBe(1);
 });
 
-it('tells the owner at once: a notice in the app, and an SMS to the OLD number with a single-use link of 72 hours and no name', function (): void {
+it('tells the owner at once: a notice in the app, and an SMS to the OLD number with a single-use link that lives as long as the request, and no name', function (): void {
     [$user] = PeopleFixtures::patient('Rahima Begum');
     $user->forceFill(['locale' => 'en'])->save();
     $old = (string) $user->phone_enc;
@@ -308,7 +308,7 @@ it('tells the owner at once: a notice in the app, and an SMS to the OLD number w
         ->and($texts[0])->not->toContain('Rahima')
         ->and($texts[0])->not->toContain(substr($new, -4))
         ->and($ticket->user_id)->toBe($user->id)
-        ->and((int) $this->clock->now()->diffInHours($ticket->expires_at))->toBe(72)
+        ->and((int) $this->clock->now()->diffInHours($ticket->expires_at))->toBe(14 * 24)
         ->and($notice->user_id)->toBe($user->id)
         ->and($notice->data)->toMatchArray(['type' => 'phone_move', 'id' => $request->id])
         ->and($notice->body_enc ?? $notice->body)->not->toContain(substr($new, -4))

@@ -224,7 +224,7 @@ it('runs the prune job on the maintenance queue, once per try', function (): voi
 });
 
 // plan-WP-08 decision 37: the guest number move gets its own ticket kind (phone_move, no user, not renewable,
-// auth.ticket_minutes) and the old owner's objection link its own (move_objection, a user, 72 hours).
+// auth.ticket_minutes) and the old owner's objection link its own (move_objection, a user, 14 days: as long as its request can wait).
 
 it('issues the two WP-08 kinds with their own lives and owners (plan-WP-08 decision 37)', function (): void {
     $move = $this->issue->handle(TicketKind::PhoneMove, Surface::PatientWeb, $this->hash, 'patient', null);
@@ -233,7 +233,7 @@ it('issues the two WP-08 kinds with their own lives and owners (plan-WP-08 decis
     expect($move->model->user_id)->toBeNull()
         ->and($move->model->expires_at->equalTo($this->clock->now()->addMinutes(30)))->toBeTrue()
         ->and($objection->model->user_id)->toBe($this->user->id)
-        ->and($objection->model->expires_at->equalTo($this->clock->now()->addHours(72)))->toBeTrue();
+        ->and($objection->model->expires_at->equalTo($this->clock->now()->addDays(14)))->toBeTrue();
 });
 
 it('refuses a phone_move ticket for a login and a move_objection ticket without one', function (): void {
