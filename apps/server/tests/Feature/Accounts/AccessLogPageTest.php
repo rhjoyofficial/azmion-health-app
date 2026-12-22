@@ -123,7 +123,8 @@ it('shows a viewer by role and label only: no phone, no address of the device, n
     PeopleFixtures::web($f['karim']);
     $row = DB::table('access_logs')->sole();
 
-    [, $props] = PeopleFixtures::page(ALP_PAGE);
+    [$component, $props] = PeopleFixtures::page(ALP_PAGE);
+    expect(AccountsPagesContract::mismatches($component, $props))->toBe([]);
     $app = PeopleFixtures::api('GET', '/api/v1/me/access-log', headers: PeopleFixtures::app($f['karim']))->assertOk();
 
     foreach ([(string) json_encode($props['entries']['data']), (string) json_encode($app->json('data'))] as $shown) {
@@ -132,9 +133,14 @@ it('shows a viewer by role and label only: no phone, no address of the device, n
             ->not->toContain('203.0.113.7')
             ->not->toContain((string) $row->subject_id)
             ->not->toContain('vault_items')
-            ->not->toContain($viewer->id);
+            ->not->toContain($viewer->id)
+            // Nor the end of it, which a staff trail shows for an account nobody names.
+            ->not->toContain(substr($viewer->id, -8));
     }
-    expect($props['entries']['data'][0]['viewerLabel'])->not->toBe('')
+    // Nobody names this account, so the role stands alone.
+    expect($props['entries']['data'][0]['viewerLabel'])->toBeNull()
+        ->and($app->json('data.0.viewer_label'))->toBeNull()
+        ->and($app->json('data.0.viewer_role'))->toBe($kind)
         ->and($props['entries']['data'][0]['viewerRole'])->toBe($kind);
 })->with(['OPS', 'DOC']);
 
@@ -152,6 +158,21 @@ it('filters on one person, and answers 404 for a person the viewer does not mana
     foreach ([$strangerP->id, $f['rafiqP']->id, strtolower((string) Str::uuid7()), 'tuni'] as $id) {
         PeopleFixtures::visit(ALP_PAGE."?filter[person]={$id}")->assertNotFound();
     }
+});
+
+it('shows a manager without the permission to act for others their own log alone, on the page as in the app', function (): void {
+    $f = alpFamily();
+    alpRow($f['tuni'], $f['karim'], role: 'FAD');
+    $own = alpRow($f['rafiqP'], $f['karim'], 'share', 'FAD');
+    DB::table('user_roles')->where('user_id', $f['rafiq']->id)->whereIn('role_id', DB::table('roles')->select('id')->where('code', 'FAD'))->update(['revoked_at' => CarbonImmutable::now()]);
+    PeopleFixtures::api('GET', "/api/v1/profiles/{$f['tuni']->id}/access-log", headers: PeopleFixtures::app($f['rafiq']))->assertNotFound();
+    PeopleFixtures::web($f['rafiq']);
+
+    [, $props] = PeopleFixtures::page(ALP_PAGE);
+
+    expect(array_column($props['entries']['data'], 'id'))->toBe([$own])
+        ->and($props['people'])->toBe([['personId' => $f['rafiqP']->id, 'name' => 'Rafiq Ali']]);
+    PeopleFixtures::visit(ALP_PAGE."?filter[person]={$f['tuni']->id}")->assertNotFound();
 });
 
 it('never shows a caregiver, a sharer or a stranger the log of the person', function (string $who): void {

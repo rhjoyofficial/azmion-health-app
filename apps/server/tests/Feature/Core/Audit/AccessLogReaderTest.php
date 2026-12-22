@@ -15,7 +15,8 @@ use Illuminate\Support\Str;
 
 /*
  * plan-WP-08 decision 20: the only reader of access_logs, for "who opened my record". It gives when, whose record, who as a
- * label and a role, and the basis; never the item, the address or the emergency id.
+ * label and a role, and the basis; never the item, the address or the emergency id. An account nobody names has no label:
+ * the end of its id, which a staff trail shows, is not for a patient.
  */
 
 beforeEach(function (): void {
@@ -41,7 +42,7 @@ function alrList(array $query = []): ListQuery
 
 it('lists the openings of these people by somebody else, the newest first, and nothing more than who, when and why', function (): void {
     $own = User::factory()->create();
-    [$karim, $tuni, $other] = [Person::factory()->create(['user_id' => $own->id]), Person::factory()->dependant()->create(), Person::factory()->create()];
+    [$karim, $tuni, $other] = [Person::factory()->create(['user_id' => $own->id, 'display_name' => 'Karim Ali']), Person::factory()->dependant()->create(), Person::factory()->create()];
     $doctor = User::factory()->create();
     $old = alrRow($tuni->id, $own->id, 'acting_for', 30);
     $new = alrRow($karim->id, $doctor->id, 'consult', 5);
@@ -56,7 +57,7 @@ it('lists the openings of these people by somebody else, the newest first, and n
         ->and($page->data[0]['person_id'])->toBe($karim->id)
         ->and($page->data[0]['viewer_role'])->toBe('doc')
         ->and($page->data[0]['basis'])->toBe('consult')
-        ->and($page->data[0]['viewer_label'])->toBeString()->not->toBe('')
+        ->and(array_column($page->data, 'viewer_label'))->toBe([null, 'Karim Ali'])
         ->and($page->data[0]['occurred_at']->equalTo(CarbonImmutable::now()->subMinutes(5)))->toBeTrue();
 });
 

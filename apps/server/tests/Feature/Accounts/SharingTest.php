@@ -582,6 +582,39 @@ it('gives nothing at once to an adult who left, was removed, is locked or is era
         ->and(PeopleFixtures::api('GET', "/api/v1/profiles/{$f['karimP']->id}", headers: $app)->getStatusCode())->toBeIn([401, 403, 404, 423]);
 })->with(['left', 'removed by the holder', 'locked', 'locked by the row alone', 'the profile was removed', 'erased']);
 
+it('answers no basis for a viewer whose account is locked or closed, also to a job that has no request; only the own record stays', function (string $basis, string $status): void {
+    $f = shaFamily();
+    [$viewer, $personId, $scope] = match ($basis) {
+        'share' => [$f['salma'], $f['karimP']->id, Scope::Prescriptions],
+        'manager' => [$f['rafiq'], $f['tuni']->id, Scope::Manage],
+        'manager of a removed dependant' => [$f['rafiq'], $f['tuni']->id, Scope::RemovedRecord],
+        'caregiver' => [ActingFor::asCaregiver($f['karimP'], ['prescriptions']), $f['karimP']->id, Scope::Prescriptions],
+        'share with a doctor' => [User::query()->findOrFail(($doctor = Doctor::factory()->create())->user_id), $f['karimP']->id, Scope::VaultAll],
+        'own' => [$f['karim'], $f['karimP']->id, Scope::Manage],
+    };
+    if ($basis === 'share') {
+        PeopleFixtures::share($f['karimP'], $f['salma'], ['prescriptions']);
+    }
+    if ($basis === 'share with a doctor') {
+        AccessGrant::factory()->doctorShare()->create(['person_id' => $f['karimP']->id, 'grantee_id' => $doctor->id]);
+    }
+    if ($basis === 'manager of a removed dependant') {
+        DB::table('persons')->where('id', $personId)->update(['deleted_at' => CarbonImmutable::now()]);
+        DB::table('family_members')->where('person_id', $personId)->update(['left_at' => CarbonImmutable::now()]);
+    }
+    $answer = function () use ($viewer, $personId, $scope): ?PersonBasis {
+        app()->forgetScopedInstances();
+
+        return app(PersonAccess::class)->basis($viewer->refresh(), $personId, $scope);
+    };
+    $before = $answer();
+    expect($before)->not->toBeNull();
+
+    shaOff($viewer, $status);
+
+    expect($answer())->toBe($basis === 'own' ? $before : null);
+})->with(['share', 'manager', 'manager of a removed dependant', 'caregiver', 'share with a doctor', 'own'])->with(['locked', 'closed']);
+
 it('does not bring an old share back when an adult joins again', function (): void {
     $f = shaFamily();
     PeopleFixtures::share($f['karimP'], $f['salma'], ['profile']);

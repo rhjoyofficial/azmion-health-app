@@ -15,11 +15,14 @@ use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccessLock;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Scope;
 use Carbon\CarbonImmutable;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -258,6 +261,92 @@ it('a save against the removal of the adult: nothing is left open to somebody wh
 
     expect($answers)->toBe(['ok', 'scope_not_offered'])->and(accountsBRaceLive($family['person']))->toBe([]);
 })->with(ACCOUNTS_B_RACE_LEVELS);
+
+/**
+ * Takes the AccessLock of $person on a connection of its own; whenever it has read the families of the person, $join runs
+ * and commits on another one, as somebody who joins a family in that instant. Then $held is asked while the locks are held.
+ */
+function accountsBRaceLockWhile(string $person, Closure $join, Closure $held): void
+{
+    $default = DB::getDefaultConnection();
+    config(['database.connections.'.ACCOUNTS_B_RACE_CHILD => config('database.connections.'.$default)]);
+    DB::purge(ACCOUNTS_B_RACE_CHILD);
+    DB::connection(ACCOUNTS_B_RACE_CHILD)->listen(function (QueryExecuted $query) use ($join): void {
+        if ($query->connectionName === ACCOUNTS_B_RACE_CHILD && preg_match('/^select .* from "family_members"/', $query->sql) === 1) {
+            $join();
+        }
+    });
+    DB::setDefaultConnection(ACCOUNTS_B_RACE_CHILD);
+    try {
+        DB::statement("SET lock_timeout = '10s'");
+        DB::transaction(function () use ($person, $held): void {
+            app(AccessLock::class)->person($person);
+            $held();
+        });
+    } finally {
+        DB::setDefaultConnection($default);
+        DB::purge(ACCOUNTS_B_RACE_CHILD);
+    }
+}
+
+/** A committed family $person joins as an adult. @return string the group id */
+function accountsBRaceJoin(string $person): string
+{
+    return accountsBRaceCommitted(function () use ($person): string {
+        // Both sessions live in this process: a lock that is waited for would never come free.
+        DB::statement("SET LOCAL lock_timeout = '5s'");
+        $group = FamilyGroup::factory()->create();
+        FamilyMember::factory()->holder()->create(['family_group_id' => $group->id, 'person_id' => Person::factory()->create(['user_id' => User::factory()->create()->id])->id]);
+        FamilyMember::factory()->adult()->create(['family_group_id' => $group->id, 'person_id' => $person]);
+
+        return $group->id;
+    });
+}
+
+/** Whether another session holds the row of this family now. */
+function accountsBRaceHeld(string $group): bool
+{
+    try {
+        DB::connection(ACCOUNTS_B_RACE_MAIN)->transaction(fn () => DB::connection(ACCOUNTS_B_RACE_MAIN)->select('SELECT 1 FROM family_groups WHERE id = ? FOR NO KEY UPDATE NOWAIT', [$group]));
+
+        return false;
+    } catch (QueryException $e) {
+        return $e->getCode() === '55P03' ? true : throw $e;
+    }
+}
+
+it('holds every family of the person, also one they joined while the locks were taken', function (): void {
+    $family = accountsBRaceFamily([]);
+    $joined = null;
+    $held = null;
+
+    accountsBRaceLockWhile($family['person'],
+        function () use ($family, &$joined): void {
+            $joined ??= accountsBRaceJoin($family['person']);
+        },
+        function () use ($family, &$joined, &$held): void {
+            $held = [accountsBRaceHeld($family['group']), accountsBRaceHeld((string) $joined)];
+        });
+
+    expect($held)->toBe([true, true])->and(accountsBRaceHeld((string) $joined))->toBeFalse();
+});
+
+it('gives up after a few starts when the families change every time, holding nothing and answering that the page is old', function (): void {
+    $family = accountsBRaceFamily([]);
+    $joins = 0;
+    $ran = false;
+
+    expect(fn () => accountsBRaceLockWhile($family['person'],
+        function () use ($family, &$joins): void {
+            throw_if(++$joins > 20, RuntimeException::class, 'it never gives up');
+            accountsBRaceJoin($family['person']);
+        },
+        function () use (&$ran): void {
+            $ran = true;
+        }))->toThrow(StaleWrite::class);
+
+    expect($ran)->toBeFalse()->and($joins)->toBeGreaterThan(2)->and(accountsBRaceHeld($family['group']))->toBeFalse();
+});
 
 it('two hides of one item of a person without a family: one rule, and both are told it is hidden', function (string $isolation): void {
     [$user, $person] = accountsBRaceCommitted(function (): array {

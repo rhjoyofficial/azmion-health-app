@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Access\HideItem;
@@ -11,6 +12,7 @@ use App\Modules\Accounts\Events\ItemShown;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Accounts\Support\PrivacyFilter;
+use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Vault\Models\Observation;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
@@ -56,6 +58,20 @@ function hidFamily(): array
 function hidUuid(): string
 {
     return strtolower((string) Str::uuid7());
+}
+
+/** The answer of the step-up gate for an Action that is called without a request. */
+function hidStepUp(bool $fresh): void
+{
+    app()->instance(StepUpGate::class, new class($fresh) implements StepUpGate
+    {
+        public function __construct(private readonly bool $fresh) {}
+
+        public function isFresh(): bool
+        {
+            return $this->fresh;
+        }
+    });
 }
 
 /** A rule row as the page made it. */
@@ -111,23 +127,64 @@ it('keeps one rule when the same item is hidden twice, and writes nothing the se
     Event::assertNotDispatched(ItemHidden::class);
 });
 
-it('shows an item again at once, from the page and from the app, without a step-up', function (string $side): void {
+it('shows an item again at once after a fresh step-up, from the page and from the app, for the person and for a dependant', function (string $whose, string $side): void {
     $f = hidFamily();
-    $rule = hidRule($f['karimP'], from: $f['salma']);
-    $kept = hidRule($f['karimP']);
-    $page = "/app/people/{$f['karimP']->id}/sharing";
+    $person = $f[$whose];
+    $rule = hidRule($person, from: $f['salma']);
+    $kept = hidRule($person);
+    $page = "/app/people/{$person->id}/sharing";
 
     if ($side === 'web') {
-        PeopleFixtures::web($f['karim']);
-        PeopleFixtures::form('delete', "/app/people/{$f['karimP']->id}/hidden-items/{$rule->id}", [], $page)->assertStatus(303)->assertRedirect($page)->assertSessionHasNoErrors();
+        PeopleFixtures::web($f['karim'], stepUp: true);
+        PeopleFixtures::form('delete', "/app/people/{$person->id}/hidden-items/{$rule->id}", [], $page)->assertStatus(303)->assertRedirect($page)
+            ->assertSessionHasNoErrors()->assertSessionMissing(AuthProblem::FLASH);
     } else {
-        PeopleFixtures::api('DELETE', "/api/v1/profiles/{$f['karimP']->id}/hidden-items/{$rule->id}", headers: PeopleFixtures::app($f['karim']))->assertNoContent();
+        PeopleFixtures::api('DELETE', "/api/v1/profiles/{$person->id}/hidden-items/{$rule->id}", headers: PeopleFixtures::app($f['karim'], stepUp: true))->assertNoContent();
     }
 
     expect(PrivacyRule::query()->pluck('id')->all())->toBe([$kept->id]);
     $audit = AccessFixtures::audits('privacy_rule.removed');
     expect($audit)->toHaveCount(1)->and($audit[0]->subject_id)->toBe($rule->id);
-})->with(['web', 'app']);
+})->with(['the person' => 'karimP', 'a dependant' => 'tuni'])->with(['web', 'app']);
+
+it('shows nothing again without a fresh step-up or in the cool-off, while hiding asks for neither', function (string $whose, string $side): void {
+    $f = hidFamily();
+    $person = $f[$whose];
+    $rule = hidRule($person, from: $f['salma']);
+    $page = "/app/people/{$person->id}/hidden-items";
+    $api = "/api/v1/profiles/{$person->id}/hidden-items";
+    $show = function (string $code, int $status, bool $stepUp) use ($f, $side, $rule, $page, $api): void {
+        if ($side === 'web') {
+            PeopleFixtures::web($f['karim'], $stepUp);
+            PeopleFixtures::form('delete', "{$page}/{$rule->id}")->assertStatus(303)->assertSessionHas(AuthProblem::FLASH.'.code', $code);
+        } else {
+            PeopleFixtures::api('DELETE', "{$api}/{$rule->id}", headers: PeopleFixtures::app($f['karim'], $stepUp))->assertStatus($status)->assertJsonPath('code', $code);
+        }
+    };
+
+    $show('step_up_required', 403, false);
+    $f['karim']->forceFill(['pin_reset_at' => CarbonImmutable::now()->subHour()])->save();
+    $show('cooloff_active', 409, true);
+    expect(PrivacyRule::query()->pluck('id')->all())->toBe([$rule->id])->and(AccessFixtures::audits('privacy_rule.removed'))->toBe([]);
+
+    $form = ['item_type' => 'consult', 'item_id' => hidUuid()];
+    if ($side === 'web') {
+        PeopleFixtures::web($f['karim']);
+        PeopleFixtures::form('post', $page, $form)->assertStatus(303)->assertSessionHasNoErrors()->assertSessionMissing(AuthProblem::FLASH);
+    } else {
+        PeopleFixtures::api('POST', $api, $form, PeopleFixtures::app($f['karim']))->assertCreated();
+    }
+    expect(PrivacyRule::query()->count())->toBe(2);
+})->with(['the person' => 'karimP', 'a dependant' => 'tuni'])->with(['web', 'app']);
+
+it('asks for the step-up in the Action itself, not on the route alone', function (): void {
+    $f = hidFamily();
+    $rule = hidRule($f['karimP']);
+    hidStepUp(false);
+
+    expect(fn () => app(UnhideItem::class)->handle($f['karim'], $f['karimP']->id, $rule->id))->toThrow(AuthProblem::class, 'step_up_required')
+        ->and(PrivacyRule::query()->count())->toBe(1);
+});
 
 it('lists the hidden items on the sharing page and in the app, the newest first', function (): void {
     $f = hidFamily();
@@ -200,15 +257,16 @@ it('names only somebody who could see the item: an adult of the family or a care
     'a stranger' => ['a stranger', false], 'nobody' => ['nobody', false], 'a caregiver whose profile was removed' => ['a removed caregiver', false],
 ]);
 
-it('refuses one more rule than the cap', function (): void {
+it('refuses one more rule than the cap, in words of its own', function (string $locale): void {
     $f = hidFamily();
     DB::table('privacy_rules')->insert(array_map(fn (): array => ['id' => hidUuid(), 'person_id' => $f['karimP']->id, 'item_type' => 'observation', 'item_id' => hidUuid()], range(1, HideItem::MAX_RULES)));
 
-    PeopleFixtures::api('POST', "/api/v1/profiles/{$f['karimP']->id}/hidden-items", ['item_type' => 'observation', 'item_id' => hidUuid()], PeopleFixtures::app($f['karim']))
-        ->assertStatus(409)->assertJsonPath('code', 'health_list_full');
+    PeopleFixtures::api('POST', "/api/v1/profiles/{$f['karimP']->id}/hidden-items", ['item_type' => 'observation', 'item_id' => hidUuid()], ['Accept-Language' => $locale] + PeopleFixtures::app($f['karim']))
+        ->assertStatus(409)->assertJsonPath('code', 'hidden_list_full')->assertJsonPath('title', __('accounts_errors.hidden_list_full', [], $locale));
 
-    expect(PrivacyRule::query()->count())->toBe(HideItem::MAX_RULES);
-});
+    expect(PrivacyRule::query()->count())->toBe(HideItem::MAX_RULES)
+        ->and(__('accounts_errors.hidden_list_full', [], $locale))->not->toBeIn(['accounts_errors.hidden_list_full', __('accounts_errors.health_list_full', [], $locale)]);
+})->with(['bn', 'en']);
 
 it('answers 404 to everyone who does not manage the person, and changes nothing', function (string $who, string $side): void {
     $f = hidFamily();
@@ -261,6 +319,7 @@ it('tells the other modules inside the transaction, in ids only', function (): v
     $itemId = hidUuid();
     $heard = [];
     $outside = DB::transactionLevel();
+    hidStepUp(true);
     foreach ([ItemHidden::class, ItemShown::class] as $event) {
         Event::listen($event, function (object $told) use (&$heard): void {
             $heard[] = ['event' => class_basename($told), 'level' => DB::transactionLevel(), 'rules' => PrivacyRule::query()->count(), 'data' => get_object_vars($told)];
@@ -284,6 +343,7 @@ it('undoes the hide, and the showing again, when a listener of another module fa
         throw new RuntimeException('the share could not be ended');
     };
     Event::listen(ItemHidden::class, $fail);
+    hidStepUp(true);
     Event::listen(ItemShown::class, $fail);
 
     expect(fn () => app(HideItem::class)->handle($f['karim'], $f['karimP']->id, 'consult', hidUuid()))->toThrow(RuntimeException::class)
