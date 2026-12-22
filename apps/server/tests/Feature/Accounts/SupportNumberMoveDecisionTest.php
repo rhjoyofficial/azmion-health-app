@@ -8,8 +8,6 @@ use App\Core\Files\Models\StoredFile;
 use App\Core\Notify\Models\MessageLog;
 use App\Models\User;
 use App\Modules\Accounts\Actions\FreezeFromLink;
-use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
-use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
 use App\Modules\Accounts\Actions\StartPhoneChange;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
@@ -58,7 +56,7 @@ function moveOpen(?string $new = null): array
 function moveChecked(?string $new = null): array
 {
     $open = moveOpen($new);
-    app(CheckSupportNumberMove::class)->handle(test()->checker, $open[1]->id, 'Video call at noon, the face matched', 'Checked on a video call');
+    MoveFixtures::check(test()->checker, $open[1]->id, 'Video call at noon, the face matched', 'Checked on a video call');
     $open[1]->refresh();
 
     return $open;
@@ -76,9 +74,10 @@ function movePage(string $url): array
 }
 
 /** An Inertia form post of a staff member (step-up fresh unless told). */
-function moveDecide(User $staff, PhoneChangeRequest $request, string $step, array $data = ['reason' => 'Both checks were done'], bool $stepUp = true): TestResponse
+function moveDecide(User $staff, PhoneChangeRequest $request, string $step, ?array $data = null, bool $stepUp = true): TestResponse
 {
     AccessFixtures::signIn($staff, $stepUp);
+    $data ??= MoveFixtures::approval($request, 'Both checks were done');
 
     return PeopleFixtures::form('post', "/admin/phone-moves/{$request->id}/{$step}", $data, "/admin/phone-moves/{$request->id}");
 }
@@ -131,11 +130,11 @@ it('shows one request with its photo and the buttons of its state, never a full 
         ->and($page['move']['status'])->toBe('pending')
         ->and($page['move']['evidence'])->toHaveCount(1)
         ->and($page['viewerIsChecker'])->toBeFalse()
-        ->and($page['actions'])->toBe(['check' => $base.'/check', 'approve' => null, 'refuse' => $base.'/refuse', 'back' => config('app.url').'/admin/phone-moves'])
+        ->and($page['actions'])->toBe(['numbers' => $base.'/numbers', 'check' => $base.'/check', 'approve' => null, 'refuse' => $base.'/refuse', 'back' => config('app.url').'/admin/phone-moves'])
         ->and(json_encode($page))->not->toContain(substr($old, 4))
         ->and(json_encode($page))->not->toContain(substr($new, 4));
 
-    app(CheckSupportNumberMove::class)->handle($this->checker, $request->id, 'Video call at noon, the face matched', 'Checked');
+    MoveFixtures::check($this->checker, $request->id, 'Video call at noon, the face matched', 'Checked');
     [, $checked] = movePage("/admin/phone-moves/{$request->id}");
     expect($checked['viewerIsChecker'])->toBeTrue()
         ->and($checked['actions']['check'])->toBeNull()
@@ -158,8 +157,8 @@ it('shows one request with its photo and the buttons of its state, never a full 
 it('opens for OPS and ADM only, and finds only support requests', function (): void {
     [, $request] = moveOpen();
     $codes = PhoneChangeRequest::factory()->create(['status' => 'pending']);
-    $paths = ['get' => ['', "/{$request->id}"], 'post' => ["/{$request->id}/check", "/{$request->id}/approve", "/{$request->id}/refuse"]];
-    $data = ['note' => 'A long enough note', 'reason' => 'A reason'];
+    $paths = ['get' => ['', "/{$request->id}"], 'post' => ["/{$request->id}/check", "/{$request->id}/approve", "/{$request->id}/refuse", "/{$request->id}/numbers"]];
+    $data = MoveFixtures::checked(['note' => 'A long enough note', 'reason' => 'A reason']);
 
     foreach ($paths as $method => $urls) {
         foreach ($urls as $url) {
@@ -182,7 +181,7 @@ it('opens for OPS and ADM only, and finds only support requests', function (): v
     $this->get('/admin/phone-moves')->assertOk();
     foreach ([$codes->id, '01948f2e-0000-7000-8000-000000000001', 'not-a-uuid'] as $id) {
         $this->get("/admin/phone-moves/{$id}")->assertNotFound();
-        foreach (['check', 'approve', 'refuse'] as $step) {
+        foreach (['check', 'approve', 'refuse', 'numbers'] as $step) {
             $this->postJson("/admin/phone-moves/{$id}/{$step}", $data)->assertNotFound();
         }
     }
@@ -226,7 +225,7 @@ it('serves the photo of the request with nosniff and no script right, and logs e
 it('writes the check: verified, by whom, the note, the reason on the audit row, and nothing moves', function (): void {
     [$user, $request, $old] = moveOpen();
 
-    moveDecide($this->checker, $request, 'check', ['note' => 'Video call at noon, the face matched', 'reason' => 'Ticket 41'])->assertStatus(303)
+    moveDecide($this->checker, $request, 'check', MoveFixtures::checked(['note' => 'Video call at noon, the face matched', 'reason' => 'Ticket 41']))->assertStatus(303)
         ->assertRedirect(config('app.url')."/admin/phone-moves/{$request->id}");
 
     $request->refresh();
@@ -234,6 +233,8 @@ it('writes the check: verified, by whom, the note, the reason on the audit row, 
     expect($request->status)->toBe('verified')
         ->and($request->checked_by)->toBe($this->checker->id)
         ->and($request->check_note)->toBe('Video call at noon, the face matched')
+        ->and($request->face_matched)->toBeTrue()
+        ->and($request->old_number_answer)->toBe('knows')
         ->and($request->approved_by)->toBeNull()
         ->and($audit)->toHaveCount(1)
         ->and($audit[0]->reason)->toBe('Ticket 41')
@@ -245,7 +246,7 @@ it('needs a note and a reason for the check, and a reason for the approval and t
     $before = moveSnapshot($request);
 
     moveDecide($this->checker, $request, 'check', ['note' => 'short', 'reason' => ''])->assertRedirect();
-    expect(array_keys(PeopleFixtures::errors(moveDecide($this->checker, $request, 'check', []))))->toEqualCanonicalizing(['note', 'reason']);
+    expect(array_keys(PeopleFixtures::errors(moveDecide($this->checker, $request, 'check', []))))->toEqualCanonicalizing(['note', 'reason', 'face_matched', 'old_number_answer']);
     moveDecide($this->checker, $request, 'refuse', []);
     moveDecide($this->approver, $request, 'approve', []);
 
@@ -260,7 +261,7 @@ it('moves the account when a second person approves: the number, the sessions, t
     FlowsFixtures::appToken($stranger);
     $approver = $role === 'OPS' ? $this->approver : AccessFixtures::staff([$role], 'Admin One');
 
-    moveDecide($approver, $request, 'approve', ['reason' => 'Second look, all in order'])->assertStatus(303);
+    moveDecide($approver, $request, 'approve', MoveFixtures::approval($request, 'Second look, all in order'))->assertStatus(303);
 
     $user->refresh();
     $request->refresh();
@@ -312,7 +313,7 @@ it('never lets one person do both steps', function (): void {
     expect(PeopleFixtures::errors($answer))->toBe(['form' => __('accounts_errors.phone_move_same_person')])
         ->and(moveSnapshot($request))->toEqual($before);
     AccessFixtures::signIn($this->checker);
-    $this->postJson("/admin/phone-moves/{$request->id}/approve", ['reason' => 'Again'])->assertStatus(403)->assertJsonPath('code', 'phone_move_same_person');
+    $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'Again'))->assertStatus(403)->assertJsonPath('code', 'phone_move_same_person');
 });
 
 it('asks a fresh step-up for the approval, at the route and in the Action', function (): void {
@@ -320,8 +321,8 @@ it('asks a fresh step-up for the approval, at the route and in the Action', func
     $before = moveSnapshot($request);
     AccessFixtures::signIn($this->approver, false);
 
-    $this->postJson("/admin/phone-moves/{$request->id}/approve", ['reason' => 'All in order'])->assertStatus(403)->assertJsonPath('code', 'step_up_required');
-    expect(AccessFixtures::problem(fn () => app(ApproveSupportNumberMove::class)->handle($this->approver, $request->id, 'All in order')))->toBe('step_up_required')
+    $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'All in order'))->assertStatus(403)->assertJsonPath('code', 'step_up_required');
+    expect(AccessFixtures::problem(fn () => MoveFixtures::approve($this->approver, $request->id, 'All in order')))->toBe('step_up_required')
         ->and(moveSnapshot($request))->toEqual($before);
 });
 
@@ -329,16 +330,16 @@ it('approves only a checked request, and decides nothing twice', function (): vo
     [, $request] = moveOpen();
     $before = moveSnapshot($request);
     AccessFixtures::signIn($this->approver);
-    $approve = fn (): TestResponse => $this->postJson("/admin/phone-moves/{$request->id}/approve", ['reason' => 'All in order']);
+    $approve = fn (): TestResponse => $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'All in order'));
 
     $approve()->assertStatus(409)->assertJsonPath('code', 'phone_move_changed');
     expect(moveSnapshot($request))->toEqual($before);
 
-    app(CheckSupportNumberMove::class)->handle($this->checker, $request->id, 'Video call at noon', 'Checked');
+    MoveFixtures::check($this->checker, $request->id, 'Video call at noon', 'Checked');
     $approve()->assertStatus(303);
     $done = moveSnapshot($request);
     $approve()->assertStatus(409)->assertJsonPath('code', 'phone_move_changed');
-    $this->postJson("/admin/phone-moves/{$request->id}/check", ['note' => 'A long enough note', 'reason' => 'Again'])->assertStatus(409);
+    $this->postJson("/admin/phone-moves/{$request->id}/check", MoveFixtures::checked(['note' => 'A long enough note', 'reason' => 'Again']))->assertStatus(409);
     $this->postJson("/admin/phone-moves/{$request->id}/refuse", ['reason' => 'Too late'])->assertStatus(409);
     expect(moveSnapshot($request))->toEqual($done);
 });
@@ -349,7 +350,7 @@ it('never approves a request the owner objected to', function (): void {
     PeopleFixtures::form('post', "/app/phone-moves/{$request->id}/object", [], '/app')->assertStatus(303);
     AccessFixtures::signIn($this->approver);
 
-    $this->postJson("/admin/phone-moves/{$request->id}/approve", ['reason' => 'All in order'])->assertStatus(409)->assertJsonPath('code', 'phone_move_changed');
+    $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'All in order'))->assertStatus(409)->assertJsonPath('code', 'phone_move_changed');
     expect($user->refresh()->phone_enc)->toBe($old)->and($request->refresh()->status)->toBe('rejected');
 });
 
@@ -358,13 +359,13 @@ it('refuses a checker, then an approver, whose own number is the new number (O3)
     [, $request] = moveOpen((string) $insider->phone_enc);
     $before = moveSnapshot($request);
     AccessFixtures::signIn($insider);
-    $this->postJson("/admin/phone-moves/{$request->id}/check", ['note' => 'A long enough note', 'reason' => 'Checked'])
+    $this->postJson("/admin/phone-moves/{$request->id}/check", MoveFixtures::checked(['note' => 'A long enough note', 'reason' => 'Checked']))
         ->assertStatus(403)->assertJsonPath('code', 'phone_move_own_number')->assertJsonPath('title', __('accounts_errors.phone_move_own_number'));
     expect(moveSnapshot($request))->toEqual($before);
 
-    app(CheckSupportNumberMove::class)->handle($this->checker, $request->id, 'Video call at noon', 'Checked');
+    MoveFixtures::check($this->checker, $request->id, 'Video call at noon', 'Checked');
     $checked = moveSnapshot($request);
-    $this->postJson("/admin/phone-moves/{$request->id}/approve", ['reason' => 'All in order'])->assertStatus(403)->assertJsonPath('code', 'phone_move_own_number');
+    $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'All in order'))->assertStatus(403)->assertJsonPath('code', 'phone_move_own_number');
     expect(moveSnapshot($request))->toEqual($checked);
 });
 
@@ -381,7 +382,7 @@ it('refuses an approver whose key was taken away or whose account was locked, re
         DB::table('users')->where('id', $this->approver->id)->update(['status' => 'locked']);
     }
 
-    expect(fn () => app(ApproveSupportNumberMove::class)->handle($this->approver, $request->id, 'All in order'))->toThrow(AuthorizationException::class)
+    expect(fn () => MoveFixtures::approve($this->approver, $request->id, 'All in order'))->toThrow(AuthorizationException::class)
         ->and(moveSnapshot($request))->toEqual($before);
 })->with(['role', 'locked']);
 
@@ -390,7 +391,7 @@ it('sends the request back when the checker was locked between the check and the
     app(LockAccount::class)->handle(AccessFixtures::staff(['ADM'], 'Admin One'), $this->checker->id, 'Left the company today');
     AccessFixtures::signIn($this->approver);
 
-    $this->postJson("/admin/phone-moves/{$request->id}/approve", ['reason' => 'All in order'])->assertStatus(409)->assertJsonPath('code', 'phone_move_check_again');
+    $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'All in order'))->assertStatus(409)->assertJsonPath('code', 'phone_move_check_again');
 
     $request->refresh();
     $audit = AccessFixtures::audits('phone_move.sent_back');
@@ -403,7 +404,7 @@ it('sends the request back when the checker was locked between the check and the
         ->and($user->refresh()->phone_enc)->toBe($old);
 
     // Two others can finish it.
-    app(CheckSupportNumberMove::class)->handle($this->approver, $request->id, 'Checked again on a call', 'Checked again');
+    MoveFixtures::check($this->approver, $request->id, 'Checked again on a call', 'Checked again');
     moveDecide(AccessFixtures::staff(['OPS'], 'Ops Third'), $request, 'approve')->assertStatus(303);
     expect($request->refresh()->status)->toBe('completed');
 });
@@ -415,7 +416,7 @@ it('writes nothing when the new number has a patient account by now, and leaves 
     $before = moveSnapshot($request);
     AccessFixtures::signIn($this->approver);
 
-    $this->postJson("/admin/phone-moves/{$request->id}/approve", ['reason' => 'All in order'])
+    $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'All in order'))
         ->assertStatus(409)->assertJsonPath('code', 'phone_move_unavailable')->assertJsonPath('title', __('accounts_errors.phone_move_unavailable'));
 
     expect(moveSnapshot($request))->toEqual($before);
@@ -430,7 +431,7 @@ it('moves no account that changed after the request: another number, closed', fu
     $before = moveSnapshot($request);
     AccessFixtures::signIn($this->approver);
 
-    $this->postJson("/admin/phone-moves/{$request->id}/approve", ['reason' => 'All in order'])->assertStatus(409)->assertJsonPath('code', 'phone_move_account_changed');
+    $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'All in order'))->assertStatus(409)->assertJsonPath('code', 'phone_move_account_changed');
 
     expect(moveSnapshot($request))->toEqual($before);
 })->with(['another number', 'closed']);

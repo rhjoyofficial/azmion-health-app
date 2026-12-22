@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AdminPagesContract;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\MoveFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\SettingsFixtures;
 
@@ -39,7 +40,7 @@ function leftNumber(User $user, string $new, string $method = 'support_check', s
         'user_id' => $user->id, 'status' => 'verified', 'method' => $method,
         'old_phone_hash' => BlindIndex::of(BlindIndex::PHONE, $old), 'new_phone_hash' => BlindIndex::of(BlindIndex::PHONE, $new),
         'checked_by' => AccessFixtures::staff(['OPS'], 'Ops Checker')->id, 'approved_by' => AccessFixtures::staff(['OPS'], 'Ops Approver')->id,
-    ]);
+    ] + MoveFixtures::facts());
     $row->forceFill(['status' => 'completed', 'completed_at' => $at, 'new_phone_enc' => null])->save();
     $user->forceFill(['phone_enc' => $new, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $new)])->save();
 

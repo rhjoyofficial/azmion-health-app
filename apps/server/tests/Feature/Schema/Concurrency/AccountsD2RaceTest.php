@@ -6,8 +6,6 @@ use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Time\TestClock;
 use App\Models\User;
-use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
-use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\ObjectToNumberMove;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\Person;
@@ -21,6 +19,7 @@ use Database\Seeders\Foundation\PermissionCatalogueSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
+use Tests\Support\MoveFixtures;
 use Tests\Support\RaceTurn;
 
 /*
@@ -204,7 +203,7 @@ function d2RaceChecked(User $user, User $checker, string $new): PhoneChangeReque
 {
     d2RaceCommitted(fn () => d2RaceJob($user, $new)());
     $id = (string) d2RaceValue(test()->pdo, 'SELECT id FROM phone_change_requests WHERE user_id = ?', [$user->id]);
-    d2RaceCommitted(fn () => app(CheckSupportNumberMove::class)->handle($checker, $id, 'Video call at noon', 'Checked'));
+    d2RaceCommitted(fn () => MoveFixtures::check($checker, $id, 'Video call at noon', 'Checked'));
     // CR-33: old enough to be approved.
     d2RaceCommitted(fn () => DB::update("UPDATE phone_change_requests SET created_at = created_at - interval '72 hours' WHERE id = ?", [$id]));
 
@@ -280,8 +279,8 @@ it('moves the account once when two people approve at the same moment', function
     [$approver, $third] = [$this->approver, $this->third];
 
     $results = d2RaceInOrder($isolation, $this->turn,
-        fn () => app(ApproveSupportNumberMove::class)->handle($approver, $request->id, 'All in order'),
-        fn () => app(ApproveSupportNumberMove::class)->handle($third, $request->id, 'All in order'));
+        fn () => MoveFixtures::approve($approver, $request->id, 'All in order'),
+        fn () => MoveFixtures::approve($third, $request->id, 'All in order'));
 
     expect($results)->toBe(['ok', 'phone_move_changed'])
         ->and(d2RaceState($this->pdo, $request, $this->new))->toBe(['completed', true, 1, 0])
@@ -294,7 +293,7 @@ it('moves nothing when the owner objects a moment before the approval', function
 
     $results = d2RaceInOrder($isolation, $this->turn,
         fn () => app(ObjectToNumberMove::class)->bySignedIn($user, $request),
-        fn () => app(ApproveSupportNumberMove::class)->handle($approver, $request->id, 'All in order'));
+        fn () => MoveFixtures::approve($approver, $request->id, 'All in order'));
 
     expect($results)->toBe(['ok', 'phone_move_changed'])
         ->and(d2RaceState($this->pdo, $request, $this->new))->toBe(['rejected', false, 0, 1]);
@@ -305,7 +304,7 @@ it('tells the owner it is too late when the approval came a moment before the ob
     [$user, $approver] = [$this->user, $this->approver];
 
     $results = d2RaceInOrder($isolation, $this->turn,
-        fn () => app(ApproveSupportNumberMove::class)->handle($approver, $request->id, 'All in order'),
+        fn () => MoveFixtures::approve($approver, $request->id, 'All in order'),
         fn () => app(ObjectToNumberMove::class)->bySignedIn($user, $request));
 
     expect($results)->toBe(['ok', 'phone_move_closed'])

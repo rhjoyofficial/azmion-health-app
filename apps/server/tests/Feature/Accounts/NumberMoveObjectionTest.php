@@ -68,7 +68,7 @@ it('stops the move for the signed-in owner, from pending and from verified, and 
     [$user] = PeopleFixtures::patient();
     $old = (string) $user->phone_enc;
     $request = MoveFixtures::request($user);
-    $request->forceFill(['status' => $status])->save();
+    $request->forceFill(['status' => $status] + MoveFixtures::facts())->save();
 
     objectSignedIn($side, $user, $request->id)->assertStatus($side === 'web' ? 303 : 204);
 
@@ -135,7 +135,7 @@ it('refuses a guest, a staff login and a doctor', function (): void {
 it('says a completed move cannot be stopped any more', function (string $side): void {
     [$user] = PeopleFixtures::patient();
     $request = PhoneChangeRequest::factory()->support()->create(['user_id' => $user->id, 'status' => 'verified',
-        'checked_by' => AccessFixtures::staff(['OPS'], 'Ops One')->id, 'approved_by' => AccessFixtures::staff(['OPS'], 'Ops Two')->id]);
+        'checked_by' => AccessFixtures::staff(['OPS'], 'Ops One')->id, 'approved_by' => AccessFixtures::staff(['OPS'], 'Ops Two')->id] + MoveFixtures::facts());
     $request->forceFill(['status' => 'completed', 'completed_at' => $this->clock->now()])->save();
 
     $answer = objectSignedIn($side, $user, $request->id);
@@ -236,7 +236,7 @@ it('is no use once the move was refused by staff or completed', function (string
     [$user] = PeopleFixtures::patient();
     $request = MoveFixtures::request($user);
     $link = objectionLink((string) $user->phone_enc);
-    $request->forceFill(['status' => 'verified', 'checked_by' => AccessFixtures::staff(['OPS'], 'Ops One')->id, 'approved_by' => AccessFixtures::staff(['OPS'], 'Ops Two')->id])->save();
+    $request->forceFill(['status' => 'verified', 'checked_by' => AccessFixtures::staff(['OPS'], 'Ops One')->id, 'approved_by' => AccessFixtures::staff(['OPS'], 'Ops Two')->id] + MoveFixtures::facts())->save();
     $request->forceFill(['status' => $status, 'new_phone_enc' => null])->save();
 
     expect(objectionState($this->get($link)))->toBe($status === 'completed' ? 'moved' : 'invalid')

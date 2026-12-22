@@ -53,7 +53,7 @@ function purgeClosed(string $status = 'rejected'): array
     [$user] = PeopleFixtures::patient();
     $request = MoveFixtures::request($user);
     if ($status === 'completed') {
-        $request->forceFill(['status' => 'verified', 'checked_by' => AccessFixtures::staff(['OPS'], 'Ops One')->id])->save();
+        $request->forceFill(['status' => 'verified', 'checked_by' => AccessFixtures::staff(['OPS'], 'Ops One')->id] + MoveFixtures::facts())->save();
         $request->forceFill(['approved_by' => AccessFixtures::staff(['OPS'], 'Ops Two')->id, 'completed_at' => test()->clock->now()]);
     }
     $request->forceFill(['status' => $status, 'new_phone_enc' => null])->save();
@@ -99,7 +99,7 @@ it('deletes a photo that matched no account the same number of days after it was
 
 it('keeps the photo of a request that is still open, however old', function (string $status): void {
     [$user] = PeopleFixtures::patient();
-    MoveFixtures::request($user)->forceFill(['status' => $status])->save();
+    MoveFixtures::request($user)->forceFill(['status' => $status] + MoveFixtures::facts())->save();
     $this->clock->advance(($this->days + 1).' days');
 
     purgeRun();

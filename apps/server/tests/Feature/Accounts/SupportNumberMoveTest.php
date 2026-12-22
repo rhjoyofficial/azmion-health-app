@@ -268,7 +268,7 @@ it('refuses a new number that already has an open request, pending or verified, 
     supportMoveSubmit('api', MoveFixtures::form($first), $new)->assertStatus(202);
 
     foreach (['pending', 'verified'] as $status) {
-        DB::table('phone_change_requests')->where('method', 'support_check')->update(['status' => $status]);
+        DB::table('phone_change_requests')->where('method', 'support_check')->update(['status' => $status] + MoveFixtures::facts());
         supportMoveSubmit('api', MoveFixtures::form($second), $new)->assertStatus(422)->assertJsonPath('code', 'phone_move_unavailable');
     }
     expect(supportMoveRequests())->toHaveCount(1);

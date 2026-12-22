@@ -1,0 +1,149 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Crypto\BlindIndex;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Testing\TestResponse;
+use Tests\Support\AccessFixtures;
+use Tests\Support\AdminPagesContract;
+use Tests\Support\ContentFixtures;
+use Tests\Support\FlowsFixtures;
+use Tests\Support\MoveFixtures;
+use Tests\Support\PeopleFixtures;
+use Tests\Support\SettingsFixtures;
+
+/*
+ * Review RW8D2, H-3 (plan-WP-08 decision 37): staff call both sides themselves, never whoever calls them. The two full
+ * numbers come one time per press, written down each time; a check says what both calls gave, and an owner who does not know
+ * of the move stops the check.
+ */
+
+beforeEach(function (): void {
+    $this->clock = AccessFixtures::boot();
+    $this->checker = AccessFixtures::staff(['OPS'], 'Ops Checker');
+    [$this->user, $this->person] = PeopleFixtures::patient();
+    $this->old = (string) $this->user->phone_enc;
+    $this->new = FlowsFixtures::phone();
+    $this->move = MoveFixtures::request($this->user, $this->new);
+});
+
+afterEach(function (): void {
+    ContentFixtures::removeObjects();
+});
+
+function callsPost(string $step, array $data = []): TestResponse
+{
+    app()->forgetScopedInstances();
+
+    return test()->postJson('/admin/phone-moves/'.test()->move->id.'/'.$step, $data);
+}
+
+/** @return array<string, mixed> the props of the request's page, held to the contract */
+function callsPage(): array
+{
+    $answer = test()->withHeaders(SettingsFixtures::inertia())->get('/admin/phone-moves/'.test()->move->id)->assertOk();
+    test()->flushHeaders();
+    $props = array_intersect_key($answer->json('props'), array_flip(['move', 'viewerIsChecker', 'actions']));
+    expect(AdminPagesContract::mismatches('admin/accounts/phone-move', $props))->toBe([]);
+
+    return $props;
+}
+
+it('gives staff both full numbers on a press, never on a page, and writes each press down', function (): void {
+    AccessFixtures::signIn($this->checker);
+    $page = callsPage();
+    expect($page['actions']['numbers'])->toEndWith("/admin/phone-moves/{$this->move->id}/numbers")
+        ->and(json_encode($page))->not->toContain(substr($this->old, 4))
+        ->and(json_encode($page))->not->toContain(substr($this->new, 4));
+
+    foreach ([1, 2] as $times) {
+        $answer = callsPost('numbers')->assertOk();
+        expect($answer->json())->toBe(['old' => $this->old, 'new' => $this->new])
+            ->and($answer->headers->get('Cache-Control'))->toContain('no-store')
+            ->and(AccessFixtures::audits('phone_move.numbers_shown'))->toHaveCount($times)
+            ->and(DB::table('access_logs')->where('subject_type', 'phone_change_requests')->where('subject_id', $this->move->id)
+                ->where('person_id', $this->person->id)->where('user_id', $this->checker->id)->where('basis', 'staff_permission')->count())->toBe($times);
+    }
+    // The numbers themselves stand in no trail.
+    foreach (['audit_logs', 'access_logs'] as $table) {
+        $rows = implode("\n", array_column(DB::select("SELECT row_to_json(t)::text AS j FROM {$table} t"), 'j'));
+        expect($rows)->not->toContain(substr($this->old, 4))->not->toContain(substr($this->new, 4));
+    }
+});
+
+it('gives no number of a closed request, of an account that moved since, to staff without the key, or to the holder of the new number', function (): void {
+    AccessFixtures::signIn(AccessFixtures::staff(['CE'], 'Editor One'));
+    callsPost('numbers')->assertForbidden();
+    $insider = AccessFixtures::staff(['OPS'], 'Ops Insider');
+    $insider->forceFill(['phone_enc' => $this->new, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $this->new)])->save();
+    AccessFixtures::signIn($insider);
+    callsPost('numbers')->assertStatus(403)->assertJsonPath('code', 'phone_move_own_number');
+
+    AccessFixtures::signIn($this->checker);
+    $moved = FlowsFixtures::phone();
+    $this->user->forceFill(['phone_enc' => $moved, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $moved)])->save();
+    callsPost('numbers')->assertStatus(409)->assertJsonPath('code', 'phone_move_account_changed');
+    $this->move->forceFill(['status' => 'rejected', 'new_phone_enc' => null])->save();
+    callsPost('numbers')->assertStatus(409)->assertJsonPath('code', 'phone_move_changed');
+
+    expect(AccessFixtures::audits('phone_move.numbers_shown'))->toBe([])
+        ->and(DB::table('access_logs')->where('subject_type', 'phone_change_requests')->count())->toBe(0)
+        ->and(callsPage()['actions']['numbers'])->toBeNull();
+});
+
+it('takes no check without both calls', function (array $wrong, string $field): void {
+    AccessFixtures::signIn($this->checker);
+
+    $answer = callsPost('check', array_filter(array_replace(MoveFixtures::checked(), $wrong), fn (mixed $value): bool => $value !== null))->assertStatus(422);
+
+    expect(array_keys($answer->json('errors')))->toBe([$field])
+        ->and($this->move->refresh()->status)->toBe('pending')
+        ->and(AccessFixtures::audits('phone_move.checked'))->toBe([]);
+})->with([
+    'the face not asked' => [['face_matched' => null], 'face_matched'],
+    'the face did not match' => [['face_matched' => false], 'face_matched'],
+    'the old number not called' => [['old_number_answer' => null], 'old_number_answer'],
+    'an answer that is none' => [['old_number_answer' => 'maybe'], 'old_number_answer'],
+]);
+
+it('keeps what the two calls gave and shows it to the second person', function (string $answer): void {
+    AccessFixtures::signIn($this->checker);
+    expect(callsPage()['move'])->toMatchArray(['faceMatched' => null, 'oldNumberAnswer' => null]);
+
+    callsPost('check', MoveFixtures::checked(['old_number_answer' => $answer]))->assertStatus(303);
+
+    expect($this->move->refresh()->status)->toBe('verified')
+        ->and($this->move->old_number_answer)->toBe($answer);
+    AccessFixtures::signIn(AccessFixtures::staff(['OPS'], 'Ops Approver'));
+    expect(callsPage()['move'])->toMatchArray(['faceMatched' => true, 'oldNumberAnswer' => $answer]);
+})->with(['knows', 'no_answer']);
+
+it('refuses the check when the person on the old number does not know of the move, and keeps that answer for everybody', function (): void {
+    AccessFixtures::signIn($this->checker);
+
+    callsPost('check', MoveFixtures::checked(['old_number_answer' => 'does_not_know', 'reason' => 'She answered the call']))
+        ->assertStatus(409)->assertJsonPath('code', 'phone_move_owner_does_not_know')->assertJsonPath('title', __('accounts_errors.phone_move_owner_does_not_know'));
+
+    $audit = AccessFixtures::audits('phone_move.owner_does_not_know');
+    expect($this->move->refresh()->status)->toBe('pending')
+        ->and($this->move->checked_by)->toBeNull()
+        ->and($this->move->face_matched)->toBeNull()
+        ->and($this->move->old_number_answer)->toBe('does_not_know')
+        ->and($audit)->toHaveCount(1)
+        ->and($audit[0]->actor_user_id)->toBe($this->checker->id)
+        ->and($audit[0]->reason)->toBe('She answered the call')
+        ->and($this->user->refresh()->phone_enc)->toBe($this->old)
+        ->and(callsPage()['move']['oldNumberAnswer'])->toBe('does_not_know');
+});
+
+it('clears both answers when the request goes back to be checked again', function (): void {
+    MoveFixtures::check($this->checker, $this->move->id);
+    $this->checker->forceFill(['status' => 'locked'])->save();
+    $approver = AccessFixtures::staff(['OPS'], 'Ops Approver');
+    AccessFixtures::signIn($approver);
+
+    callsPost('approve', MoveFixtures::approval($this->move))->assertStatus(409)->assertJsonPath('code', 'phone_move_check_again');
+
+    expect($this->move->refresh())->status->toBe('pending')->face_matched->toBeNull()->old_number_answer->toBeNull();
+});

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Accounts\Actions\ConfirmPhoneChange;
-use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
-use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\ObjectToNumberMove;
 use App\Modules\Accounts\Actions\Moves\RefuseSupportNumberMove;
 use App\Modules\Accounts\Actions\StartPhoneChange;
@@ -40,7 +38,7 @@ afterEach(function (): void {
 function eventCheckedMove(User $user, string $new): PhoneChangeRequest
 {
     $request = MoveFixtures::request($user, $new);
-    app(CheckSupportNumberMove::class)->handle(test()->checker, $request->id, 'Video call at noon', 'Checked');
+    MoveFixtures::check(test()->checker, $request->id, 'Video call at noon', 'Checked');
 
     return $request;
 }
@@ -60,7 +58,7 @@ it('writes one phone_changed row for the login when a support move is applied', 
 
     $this->clock->advance('10 minutes');
     AccessFixtures::signIn($this->approver);
-    app(ApproveSupportNumberMove::class)->handle($this->approver, $request->id, 'All in order');
+    MoveFixtures::approve($this->approver, $request->id, 'All in order');
 
     expect($user->refresh()->phone_enc)->toBe($new)
         ->and(eventPhoneChanged())->toBe([$user->id]);
@@ -92,7 +90,7 @@ it('writes no phone_changed row for a support move that is refused, stopped by t
     match ($end) {
         'refused' => app(RefuseSupportNumberMove::class)->handle($this->approver, $request->id, 'Not the owner'),
         'objected' => app(ObjectToNumberMove::class)->bySignedIn($user, $request),
-        'same person' => AccessFixtures::problem(fn () => app(ApproveSupportNumberMove::class)->handle($this->checker, $request->id, 'My own check')),
+        'same person' => AccessFixtures::problem(fn () => MoveFixtures::approve($this->checker, $request->id, 'My own check')),
     };
 
     expect($user->refresh()->phone_enc)->toBe($old)
@@ -115,7 +113,7 @@ it('changes no number when the write stops at the phone_changed row: one transac
 
     expect(function () use ($request, $started, $user, $old, $new): void {
         $request !== null
-            ? app(ApproveSupportNumberMove::class)->handle($this->approver, $request->id, 'All in order')
+            ? MoveFixtures::approve($this->approver, $request->id, 'All in order')
             : app(ConfirmPhoneChange::class)->handle($user->refresh(), Surface::PatientApp, $started['ticket'], $started['requestId'],
                 AccountsFlowsFixtures::codeFor($old), AccountsFlowsFixtures::codeFor($new), null);
     })->toThrow(RuntimeException::class, 'stopped at the phone_changed row');

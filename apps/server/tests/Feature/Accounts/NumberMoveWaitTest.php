@@ -5,8 +5,6 @@ declare(strict_types=1);
 use App\Core\Time\DateFormat;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
-use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
-use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\ObjectToNumberMove;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
@@ -46,7 +44,7 @@ function waitMove(bool $checked = true): PhoneChangeRequest
     app()->call([new OpenSupportNumberMoveJob(PhoneChangeEvidence::factory()->create()->id, $user->id, (string) $user->phone_enc, FlowsFixtures::phone(), true, true), 'handle']);
     $request = PhoneChangeRequest::query()->where('user_id', $user->id)->sole();
     if ($checked) {
-        app(CheckSupportNumberMove::class)->handle(test()->checker, $request->id, 'Video call at noon', 'Checked');
+        MoveFixtures::check(test()->checker, $request->id, 'Video call at noon', 'Checked');
     }
 
     return $request->refresh();
@@ -58,7 +56,7 @@ function waitApprove(PhoneChangeRequest $request, ?User $approver = null): ?stri
     $approver ??= test()->approver;
     AccessFixtures::signIn($approver);
 
-    return AccessFixtures::problem(fn () => app(ApproveSupportNumberMove::class)->handle($approver, $request->id, 'All in order'));
+    return AccessFixtures::problem(fn () => MoveFixtures::approve($approver, $request->id, 'All in order'));
 }
 
 /** The approval over the page's own route, as the page posts it or as JSON. */
@@ -68,8 +66,8 @@ function waitPost(string $side, PhoneChangeRequest $request): TestResponse
     $url = "/admin/phone-moves/{$request->id}";
 
     return $side === 'json'
-        ? test()->postJson("{$url}/approve", ['reason' => 'All in order'])
-        : PeopleFixtures::form('post', "{$url}/approve", ['reason' => 'All in order'], $url);
+        ? test()->postJson("{$url}/approve", MoveFixtures::approval($request, 'All in order'))
+        : PeopleFixtures::form('post', "{$url}/approve", MoveFixtures::approval($request, 'All in order'), $url);
 }
 
 /** What an approval would change. @return list<mixed> */
@@ -186,7 +184,7 @@ it('does not start the wait again when the request goes back to be checked', fun
     app(LockAccount::class)->handle(AccessFixtures::staff(['ADM'], 'Admin One'), $this->checker->id, 'Left the company today');
     // The lost check is told first, also inside the wait.
     expect(waitApprove($request))->toBe('phone_move_check_again')->and($request->refresh()->status)->toBe('pending');
-    app(CheckSupportNumberMove::class)->handle($this->approver, $request->id, 'Checked again on a call', 'Checked again');
+    MoveFixtures::check($this->approver, $request->id, 'Checked again on a call', 'Checked again');
     $third = AccessFixtures::staff(['OPS'], 'Ops Third');
     expect(waitApprove($request, $third))->toBe('phone_move_too_early');
 
@@ -209,7 +207,7 @@ it('asks for the wait before it looks at the number, so an early try learns noth
 it('needs no wait for a check or a refusal', function (): void {
     $request = waitMove(checked: false);
     AccessFixtures::signIn($this->checker);
-    $this->postJson("/admin/phone-moves/{$request->id}/check", ['note' => 'Video call at noon', 'reason' => 'Checked'])->assertStatus(303);
+    $this->postJson("/admin/phone-moves/{$request->id}/check", MoveFixtures::checked(['note' => 'Video call at noon', 'reason' => 'Checked']))->assertStatus(303);
     expect($request->refresh()->status)->toBe('verified');
 
     AccessFixtures::signIn($this->approver);

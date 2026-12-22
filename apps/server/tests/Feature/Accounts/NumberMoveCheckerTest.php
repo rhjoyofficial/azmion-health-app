@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Models\User;
-use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Foundation\Actions\LockAccount;
 use App\Modules\Foundation\Actions\RevokeRole;
@@ -36,7 +35,7 @@ function checkerMove(): array
     [$user] = PeopleFixtures::patient();
     $new = FlowsFixtures::phone();
     $request = MoveFixtures::request($user, $new);
-    app(CheckSupportNumberMove::class)->handle(test()->checker, $request->id, 'Video call at noon', 'Checked');
+    MoveFixtures::check(test()->checker, $request->id, 'Video call at noon', 'Checked');
 
     return [$user, $request->refresh(), (string) $user->phone_enc, $new];
 }
@@ -52,7 +51,7 @@ it('sends the request back when the checker may no longer decide, and moves noth
     };
     AccessFixtures::signIn($this->approver);
 
-    $this->postJson("/admin/phone-moves/{$request->id}/approve", ['reason' => 'All in order'])->assertStatus(409)->assertJsonPath('code', 'phone_move_check_again');
+    $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'All in order'))->assertStatus(409)->assertJsonPath('code', 'phone_move_check_again');
 
     $request->refresh();
     $audit = AccessFixtures::audits('phone_move.sent_back');
@@ -66,9 +65,9 @@ it('sends the request back when the checker may no longer decide, and moves noth
         ->and(AccessFixtures::texts($old, 'accounts.phone_move_old_number'))->toBe([]);
 
     // Two people who may decide can still finish it.
-    app(CheckSupportNumberMove::class)->handle($this->approver, $request->id, 'Checked again on a call', 'Checked again');
+    MoveFixtures::check($this->approver, $request->id, 'Checked again on a call', 'Checked again');
     AccessFixtures::signIn(AccessFixtures::staff(['ADM'], 'Admin Third'));
-    $this->postJson("/admin/phone-moves/{$request->id}/approve", ['reason' => 'All in order'])->assertStatus(303);
+    $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'All in order'))->assertStatus(303);
     expect($user->refresh()->phone_enc)->toBe($new);
 })->with([
     'role revoked' => ['role revoked', 'the checker may no longer decide a number move'],
@@ -83,7 +82,7 @@ it('lets the check stand when the checker lost one role and holds the key by ano
     app(RevokeRole::class)->handle($this->checker, 'OPS');
     AccessFixtures::signIn($this->approver);
 
-    $this->postJson("/admin/phone-moves/{$request->id}/approve", ['reason' => 'All in order'])->assertStatus(303);
+    $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'All in order'))->assertStatus(303);
 
     expect($user->refresh()->phone_enc)->toBe($new);
 });

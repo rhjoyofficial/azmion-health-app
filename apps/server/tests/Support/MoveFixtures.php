@@ -7,6 +7,8 @@ namespace Tests\Support;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
+use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Foundation\Actions\RequestCode;
 use App\Modules\Foundation\SignIn\Surface;
@@ -107,6 +109,36 @@ final class MoveFixtures
         DB::update('UPDATE phone_change_requests SET created_at = created_at - make_interval(hours => ?) WHERE id = ?', [$hoursAgo, $request->id]);
 
         return $request->refresh();
+    }
+
+    /** $checker checks the request by the real Action: the face matched, and the old number said $answer. */
+    public static function check(User $checker, string $requestId, string $note = 'Video call at noon', string $reason = 'Checked', string $answer = 'knows'): void
+    {
+        app(CheckSupportNumberMove::class)->handle($checker, $requestId, $note, $reason, $answer);
+    }
+
+    /** $approver approves the request by the real Action. */
+    public static function approve(User $approver, string $requestId, string $reason = 'All in order'): void
+    {
+        app(ApproveSupportNumberMove::class)->handle($approver, $requestId, $reason);
+    }
+
+    /** The form of a check with both calls made (H-3), $fields over it. @return array<string, mixed> */
+    public static function checked(array $fields = []): array
+    {
+        return $fields + ['note' => 'Video call at noon', 'reason' => 'Checked', 'face_matched' => true, 'old_number_answer' => 'knows'];
+    }
+
+    /** The form of an approval of $request as its page of now sends it. @return array<string, mixed> */
+    public static function approval(PhoneChangeRequest $request, string $reason = 'All in order'): array
+    {
+        return ['reason' => $reason];
+    }
+
+    /** What a check leaves on the row, for a row a test writes itself. @return array<string, mixed> */
+    public static function facts(): array
+    {
+        return ['face_matched' => true, 'old_number_answer' => 'knows'];
     }
 
     /** What a caller sees: status, body, and every header but the ones that differ per request by nature. */

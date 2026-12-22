@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Accounts\Actions\ConfirmPhoneChange;
-use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
-use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
 use App\Modules\Accounts\Actions\StartPhoneChange;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Foundation\Actions\UnlockAccount;
@@ -46,7 +44,7 @@ function ownerLockChecked(string $locale = 'en'): array
     $user->forceFill(['locale' => $locale])->save();
     $new = FlowsFixtures::phone();
     $request = MoveFixtures::request($user, $new);
-    app(CheckSupportNumberMove::class)->handle(test()->checker, $request->id, 'Video call at noon', 'Checked');
+    MoveFixtures::check(test()->checker, $request->id, 'Video call at noon', 'Checked');
 
     return ['user' => $user, 'request' => $request->refresh(), 'old' => (string) $user->phone_enc, 'new' => $new];
 }
@@ -54,7 +52,7 @@ function ownerLockChecked(string $locale = 'en'): array
 function ownerLockApprove(PhoneChangeRequest $request): void
 {
     AccessFixtures::signIn(test()->approver);
-    app(ApproveSupportNumberMove::class)->handle(test()->approver, $request->id, 'All in order');
+    MoveFixtures::approve(test()->approver, $request->id, 'All in order');
     app('auth')->forgetGuards();
     test()->flushSession();
 }
@@ -206,7 +204,7 @@ it('leaves the holder of the new number no way to undo the lock: PIN reset, sign
     // Another support move, even one that two staff let through, moves a locked account and leaves the lock on it.
     $this->clock->advance('2 minutes');
     $again = MoveFixtures::request($user->refresh());
-    app(CheckSupportNumberMove::class)->handle($this->checker, $again->id, 'Video call at one', 'Checked');
+    MoveFixtures::check($this->checker, $again->id, 'Video call at one', 'Checked');
     ownerLockApprove($again);
 
     expect($user->refresh()->status)->toBe('locked')
@@ -254,7 +252,7 @@ it('moves nothing when no link can be made for the owner: the public address is 
     AccessFixtures::signIn($this->approver);
     config(['app.url' => '']);
 
-    expect(fn () => app(ApproveSupportNumberMove::class)->handle($this->approver, $move['request']->id, 'All in order'))->toThrow(RuntimeException::class);
+    expect(fn () => MoveFixtures::approve($this->approver, $move['request']->id, 'All in order'))->toThrow(RuntimeException::class);
 
     expect($move['user']->refresh()->phone_enc)->toBe($move['old'])
         ->and($move['request']->refresh()->status)->toBe('verified');
