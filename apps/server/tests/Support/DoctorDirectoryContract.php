@@ -32,7 +32,7 @@ use Throwable;
  * Where a rule needs doctors, the caller gives them through its DoctorDirectoryWorld; this file seeds none. The
  * clock is TestClock at NOW in every test of the set, and every free time the set asks for lies after it.
  *
- * Rules covered: who is public (BR-03), in the options too; null for hidden and unknown, with no difference and no exception; the
+ * Rules covered: who is public (BR-03), in the options too; the sexes on offer (`female` and `male` only); null for hidden and unknown, with no difference and no exception; the
  * order (soonest free time, then name, then id; no free time last); both cursors; a crafted cursor never raising
  * anything but InvalidListQuery; `q` with `%` and `_` as literals; the limit 1 to 48; no query per row.
  */
@@ -174,6 +174,36 @@ final class DoctorDirectoryContract
             }
             expect(DoctorDirectoryContract::everyId($directory, new DoctorFilters, 48))->toBe([])
                 ->and(DoctorDirectoryContract::feed($directory))->toBe([]);
+        });
+
+        it("[doctor contract: {$name}] never offers `other` as a sex: that doctor stands in the plain list and by id, and no filter names it", function () use ($world): void {
+            TestClock::install(DoctorDirectoryContract::NOW);
+            $world = $world();
+            $other = $world->publicDoctor('Aleya Khatun', DoctorDirectoryContract::at('+1 hour'), 'other');
+            $directory = $world->directory();
+
+            foreach (['bn', 'en'] as $locale) {
+                expect($directory->options($locale)->sexes)->toBe([], 'the filter offers the sex of a doctor who is neither `female` nor `male`');
+            }
+            expect(DoctorDirectoryContract::everyId($directory, new DoctorFilters, 48))->toBe([$other])
+                ->and($directory->find($other, 'en')?->card->id)->toBe($other)
+                ->and(DoctorDirectoryContract::feed($directory))->toBe([$other]);
+        });
+
+        it("[doctor contract: {$name}] offers `female` and `male` when they are in use, and each finds only its own doctors", function () use ($world): void {
+            TestClock::install(DoctorDirectoryContract::NOW);
+            $world = $world();
+            $other = $world->publicDoctor('Aleya Khatun', DoctorDirectoryContract::at('+1 hour'), 'other');
+            $male = $world->publicDoctor('Bimal Roy', DoctorDirectoryContract::at('+2 hours'), 'male');
+            $female = $world->publicDoctor('Chitra Das', DoctorDirectoryContract::at('+3 hours'), 'female');
+            $directory = $world->directory();
+
+            foreach (['bn', 'en'] as $locale) {
+                expect(collect($directory->options($locale)->sexes)->sort()->values()->all())->toBe(['female', 'male']);
+            }
+            expect(DoctorDirectoryContract::everyId($directory, new DoctorFilters, 48))->toBe([$other, $male, $female])
+                ->and(DoctorDirectoryContract::everyId($directory, new DoctorFilters(sex: 'female'), 48))->toBe([$female])
+                ->and(DoctorDirectoryContract::everyId($directory, new DoctorFilters(sex: 'male'), 48))->toBe([$male]);
         });
 
         it("[doctor contract: {$name}] answers a hidden doctor exactly as it answers an unknown one: null, with no exception", function () use ($world): void {

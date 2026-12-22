@@ -105,7 +105,9 @@ final class ArrayDoctorDirectory implements PublicDoctorDirectory
             foreach ($profile->card->languages as $code) {
                 $languages[$code] = $code;
             }
-            $sexes[$profile->card->sex] = $profile->card->sex;
+            if (in_array($profile->card->sex, ['female', 'male'], true)) {
+                $sexes[$profile->card->sex] = $profile->card->sex;
+            }
         }
         ksort($specialities);
         sort($languages);
