@@ -37,9 +37,12 @@ final class ChangeCaregiverScopes
      */
     public function handle(User $actor, string $linkId, array $scopes, bool $keepEnd, ?int $endPresetDays): CaregiverLink
     {
-        $this->guard->authorize($actor, (string) $this->links->find($linkId)->person_id, Scope::Manage);
+        $personId = (string) $this->links->find($linkId)->person_id;
+        $this->guard->authorize($actor, $personId, Scope::Manage);
 
-        return DB::transaction(function () use ($actor, $linkId, $scopes, $keepEnd, $endPresetDays): CaregiverLink {
+        return DB::transaction(function () use ($actor, $linkId, $personId, $scopes, $keepEnd, $endPresetDays): CaregiverLink {
+            $this->guard->lock($personId);
+            $this->guard->authorize($actor, $personId, Scope::Manage);
             $link = $this->links->find($linkId, lock: true);
             $had = $this->links->scopesOf($link);
             $oldEnd = $link->valid_until;

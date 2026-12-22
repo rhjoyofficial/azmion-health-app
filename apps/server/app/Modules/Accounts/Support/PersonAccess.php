@@ -128,6 +128,12 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         return $this->allows($viewer, $personId, $scope, $itemId) ?? throw new NotFoundHttpException;
     }
 
+    /** Drops what this request has read: PersonGuard::lock() asks again once no family change can come in between. */
+    public function forget(): void
+    {
+        $this->facts = [];
+    }
+
     /** ActingForResolver: family_manager or caregiver for exactly this scope. A scope that is not a Scope is no. */
     public function actsFor(User $user, string $personId, string $scope): bool
     {

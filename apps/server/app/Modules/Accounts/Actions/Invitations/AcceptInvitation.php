@@ -21,6 +21,7 @@ use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\ReceivedInvitations;
 use App\Modules\Accounts\Support\Scope;
 use Illuminate\Database\UniqueConstraintViolationException;
@@ -44,6 +45,7 @@ final class AcceptInvitation
         private readonly Families $families,
         private readonly ConsentRows $consent,
         private readonly PersonAccess $access,
+        private readonly PersonGuard $guard,
         private readonly CaregiverLinks $links,
         private readonly SyncPatientSideRoles $roles,
         private readonly SettingsService $settings,
@@ -112,7 +114,7 @@ final class AcceptInvitation
      */
     private function openLink(User $caregiver, AccountInvitation $invitation): void
     {
-        $person = Person::query()->whereKey($invitation->person_id)->lockForUpdate()->firstOrFail();
+        $person = $this->guard->lock((string) $invitation->person_id);
         $own = $this->families->ownPerson($caregiver);
         $inviter = $this->liveInviter($caregiver, $invitation);
         if ($this->access->basis($inviter, $person->id, Scope::Manage) === null) {

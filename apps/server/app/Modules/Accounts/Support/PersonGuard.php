@@ -6,6 +6,8 @@ namespace App\Modules\Accounts\Support;
 
 use App\Core\Audit\AuditContext;
 use App\Models\User;
+use App\Modules\Accounts\Models\FamilyMember;
+use App\Modules\Accounts\Models\Person;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
@@ -20,7 +22,11 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class PersonGuard
 {
-    public function __construct(private readonly PersonAccess $access, private readonly AuditContext $audit) {}
+    public function __construct(
+        private readonly PersonAccess $access,
+        private readonly Families $families,
+        private readonly AuditContext $audit,
+    ) {}
 
     /** The basis of the first of $scopes that says yes, or 404. */
     public function authorize(User $viewer, string $personId, Scope ...$scopes): PersonBasis
@@ -39,6 +45,24 @@ final class PersonGuard
         });
 
         return $basis;
+    }
+
+    /**
+     * Locks the family that manages this person, then the person (the lock order of Families), and forgets every answer
+     * given before: whoever asks next reads what is true until this transaction ends. An Action that gives access away asks
+     * once before it, for the quick 404, and once after it: the manager may have been removed in between (review L6).
+     */
+    public function lock(string $personId): Person
+    {
+        $groups = FamilyMember::query()->where('person_id', $personId)->where('member_role', 'dependant')->whereNull('left_at')
+            ->orderBy('family_group_id')->pluck('family_group_id');
+        foreach ($groups as $groupId) {
+            $this->families->lock((string) $groupId);
+        }
+        $person = Person::query()->whereKey($personId)->lockForUpdate()->firstOrFail();
+        $this->access->forget();
+
+        return $person;
     }
 
     /** The caregiver of a link gives it up: the audit rows name the caregiver role and the person, also a removed one. */

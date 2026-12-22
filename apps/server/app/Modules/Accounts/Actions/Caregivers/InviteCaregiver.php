@@ -8,7 +8,6 @@ use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Invitations\CreateInvitation;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\ConsentRows;
@@ -55,7 +54,8 @@ final class InviteCaregiver
         ConsentRows::assertVersion($document, $versions);
 
         return DB::transaction(function () use ($actor, $personId, $phone, $phoneHash, $scopes, $endPresetDays, $document): IssuedInvitation {
-            $person = Person::query()->whereKey($personId)->lockForUpdate()->firstOrFail();
+            $person = $this->guard->lock($personId);
+            $this->guard->authorize($actor, $personId, Scope::Manage);
             $account = User::query()->where('phone_hash', Bytea::literal($phoneHash))->where('account_kind', 'patient')->first();
             if ($account !== null) {
                 if (in_array($account->id, array_column($this->families->managersOf($person), 'id'), true)) {
