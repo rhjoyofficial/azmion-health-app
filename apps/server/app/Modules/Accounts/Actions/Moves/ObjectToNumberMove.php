@@ -27,8 +27,8 @@ use Illuminate\Support\Facades\DB;
  * takes 1 first too, so an objection and an approval never overlap: whichever comes second finds the other's status.
  *
  * The link is judged by the REQUEST, not by its ticket having been spent: ConsumeTicket::voidAll spends every ticket of an
- * account that staff lock, and an owner must be able to stop a move of an account that was locked too. The link still
- * ends 72 hours after it was sent, and once the request is closed there is nothing left for it to do: after an approval it
+ * account that staff lock, and an owner must be able to stop a move of an account that was locked too. The link lives as
+ * long as a request can wait (14 days, review RW8D2 M-3), and once the request is closed there is nothing left for it to do: after an approval it
  * says that the account has moved, and the freeze link of the later text is the owner's way (ApproveSupportNumberMove).
  */
 final class ObjectToNumberMove

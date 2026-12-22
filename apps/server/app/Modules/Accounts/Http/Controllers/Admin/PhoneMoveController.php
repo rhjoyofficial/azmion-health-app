@@ -80,10 +80,13 @@ final class PhoneMoveController
         $viewer = self::viewer($request);
         $found = self::find($move);
         $open = in_array($found->status, ['pending', 'verified'], true);
+        $closesAt = $open ? MoveWait::closesAt($found) : null;
+        // Past its 14 days only a refusal is left to it, whether or not the job that closes it came round.
+        $alive = $closesAt !== null && $clock->now()->lessThan($closesAt);
         $isChecker = $found->checked_by === $viewer->id;
         $base = self::BASE.'/'.$found->id;
         $approvableAt = $open ? $wait->until($found) : null;
-        $waited = $approvableAt !== null && ! $clock->now()->lessThan($approvableAt);
+        $waited = $alive && $approvableAt !== null && ! $clock->now()->lessThan($approvableAt);
 
         return Inertia::render('admin/accounts/phone-move', [
             'move' => [
@@ -98,6 +101,7 @@ final class PhoneMoveController
                 'createdAt' => self::iso($found->created_at),
                 'ownerWarnedAt' => self::iso($found->owner_warned_at),
                 'approvableAt' => self::iso($approvableAt),
+                'closesAt' => self::iso($closesAt),
                 'checkedByName' => $found->checker === null ? null : $this->names->for($found->checker),
                 'checkNote' => $found->check_note,
                 'faceMatched' => $found->face_matched,
@@ -109,9 +113,9 @@ final class PhoneMoveController
             ],
             'viewerIsChecker' => $isChecker,
             'actions' => [
-                'numbers' => $open ? PublicUrl::to($base.'/numbers') : null,
-                'warn' => $open && $found->owner_warned_at === null ? PublicUrl::to($base.'/warn') : null,
-                'check' => $found->status === 'pending' ? PublicUrl::to($base.'/check') : null,
+                'numbers' => $alive ? PublicUrl::to($base.'/numbers') : null,
+                'warn' => $alive && $found->owner_warned_at === null ? PublicUrl::to($base.'/warn') : null,
+                'check' => $alive && $found->status === 'pending' ? PublicUrl::to($base.'/check') : null,
                 'approve' => $found->status === 'verified' && ! $isChecker && $waited ? PublicUrl::to($base.'/approve') : null,
                 'refuse' => $open ? PublicUrl::to($base.'/refuse') : null,
                 'back' => PublicUrl::to(self::BASE),

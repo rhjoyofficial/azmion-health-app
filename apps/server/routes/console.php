@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Audit\SealAuditDay;
 use App\Core\Http\Models\IdempotencyKey;
+use App\Modules\Accounts\Jobs\CloseOldNumberMovesJob;
 use App\Modules\Accounts\Jobs\ExpireCaregiverLinksJob;
 use App\Modules\Accounts\Jobs\ExpireInvitationsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
@@ -39,6 +40,9 @@ Schedule::job(new PromoteScheduledCms)->everyMinute()->withoutOverlapping();
 // Accounts (plan-WP-08 decision 15): tidy up passed invitations and caregiver links, and repair the FAD and CG roles.
 Schedule::job(new ExpireInvitationsJob)->hourly()->withoutOverlapping();
 Schedule::job(new ExpireCaregiverLinksJob)->hourly()->withoutOverlapping();
+
+// Accounts, group D2 (plan-WP-08 decision 37): close the lost-number requests nobody decided for 14 days.
+Schedule::job(new CloseOldNumberMovesJob)->hourly()->withoutOverlapping();
 
 // Accounts, group D2 (plan-WP-08 decision 37): delete the ID photos of lost-number requests past accounts.phone_move_evidence_days.
 Schedule::job(new PurgePhoneMoveEvidenceJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();

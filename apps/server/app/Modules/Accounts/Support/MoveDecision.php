@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Core\Database\Casts\Bytea;
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Foundation\Support\SecondStepLock;
@@ -21,18 +22,22 @@ final class MoveDecision
     /** What a request that goes back to be checked again loses. */
     public const array UNCHECKED = ['checked_by' => null, 'check_note' => null, 'face_matched' => null, 'old_number_answer' => null];
 
-    public function __construct(private readonly SecondStepLock $lock) {}
+    public function __construct(
+        private readonly SecondStepLock $lock,
+        private readonly Clock $clock,
+    ) {}
 
     /**
      * The request under its lock, in one of $statuses, for a staff member who may still decide.
      *
      * @param  list<string>  $statuses
+     * @param  bool  $pastItsTime  also a request older than its 14 days, which only a refusal may still take
      *
-     * @throws AccountsProblem 409 phone_move_changed: somebody was first, or the owner stopped it
+     * @throws AccountsProblem 409 phone_move_changed: somebody was first, or the owner stopped it; phone_move_expired
      * @throws AuthorizationException the staff account is no longer active, or lost the key, since the page was opened
      * @throws ModelNotFoundException
      */
-    public function take(User $staff, string $requestId, array $statuses): PhoneChangeRequest
+    public function take(User $staff, string $requestId, array $statuses, bool $pastItsTime = false): PhoneChangeRequest
     {
         $query = PhoneChangeRequest::query()->where('method', 'support_check');
         $this->lock->lockUser((clone $query)->findOrFail($requestId)->user_id);
@@ -42,6 +47,9 @@ final class MoveDecision
         }
         if (! in_array($request->status, $statuses, true)) {
             throw new AccountsProblem('phone_move_changed', 409);
+        }
+        if (! $pastItsTime && ! $this->clock->now()->lessThan(MoveWait::closesAt($request))) {
+            throw new AccountsProblem('phone_move_expired', 409);
         }
 
         return $request;

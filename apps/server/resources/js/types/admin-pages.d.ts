@@ -891,6 +891,8 @@ export type PhoneMovePageProps = {
         ownerWarnedAt: IsoTime | null;
         /** The earliest time of an approval, accounts.phone_move_wait_hours after ownerWarnedAt; null once closed and while the owner was not warned. */
         approvableAt: IsoTime | null;
+        /** A request nobody decided closes itself at this time, 14 days after it was made; null once closed. */
+        closesAt: IsoTime | null;
         checkedByName: string | null;
         checkNote: string | null;
         /** The checker called the new number by video and the face matched the photo; null before a check. */
