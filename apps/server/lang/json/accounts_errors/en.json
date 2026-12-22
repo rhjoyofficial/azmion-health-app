@@ -9,6 +9,7 @@
     "accounts_errors.consent_text_changed": "The text has changed. Open the page again, read the new text and tick it.",
     "accounts_errors.consent_tick_required": "Tick the required box to go on.",
     "accounts_errors.cooloff_active": "Your PIN was reset recently. You can do this in {m} minutes.",
+    "accounts_errors.data_request_closed": "This request is already closed. Nothing was changed.",
     "accounts_errors.declaration_required": "For an adult you need to tick this declaration.",
     "accounts_errors.dependant_has_live_items": "They still have a booking or something open. You can remove them when it is finished or cancelled.",
     "accounts_errors.erasure_blocked": "This account cannot be deleted yet. Some of its data still has to be kept.",

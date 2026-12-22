@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Modules\Accounts\Http\Controllers\Web\CaregiverController;
 use App\Modules\Accounts\Http\Controllers\Web\ConsentController;
+use App\Modules\Accounts\Http\Controllers\Web\DataRightsController;
 use App\Modules\Accounts\Http\Controllers\Web\DependantController;
 use App\Modules\Accounts\Http\Controllers\Web\FamilyController;
 use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
@@ -13,7 +14,9 @@ use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
 use App\Modules\Accounts\Http\Controllers\Web\SignUpController;
+use App\Modules\Accounts\Http\Middleware\BindDataSubject;
 use App\Modules\Accounts\Support\AccountPermissions;
+use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
 
@@ -121,3 +124,14 @@ foreach (['app', 'console', 'admin'] as $s) {
         ->middleware(['auth', 'device-session', 'surface:'.$s, 'idle', ...($s === 'app' ? ['consent-current'] : []), 'can:'.PermissionKeys::SECURITY_MANAGE_OWN, 'throttle:api'])
         ->defaults('surface', $s)->name($s.'.account.preferences.save');
 }
+
+// WP-08 group D1 (rights): "My data rights" (plan-WP-08 decisions 29, 30 and 49). No `consent-current` on purpose
+// (decision 24): these stay reachable after the required consent was withdrawn. An export and a deletion ask a step-up in
+// the Action (a correction needs none, so the route cannot); a request is found only through its person (404).
+// BindDataSubject, not `person:`: a dependant removed inside the restore window is reached here too (decision 49).
+Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle', 'auth-page', 'can:'.DataRequests::ASK])
+    ->name('app.')->whereUuid(['person', 'req'])->group(function (): void {
+        Route::get('account/data-rights', [DataRightsController::class, 'index'])->middleware(['throttle:api', BindDataSubject::class])->name('account.data-rights');
+        Route::post('people/{person}/data-requests', [DataRightsController::class, 'store'])->middleware(['throttle:exports', BindDataSubject::class])->name('people.data-requests.store');
+        Route::post('data-requests/{req}/cancel', [DataRightsController::class, 'cancel'])->middleware('throttle:api')->name('data-requests.cancel');
+    });
