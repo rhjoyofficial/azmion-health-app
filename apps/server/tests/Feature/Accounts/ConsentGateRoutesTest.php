@@ -44,6 +44,10 @@ const CONSENT_GATE_OPEN = [
     'GET app/consent-texts/{doc}' => 'read a text named in the consent history',
     'GET api/v1/me/consents' => 'as on the web, the own person',
     'GET api/v1/profiles/{person}/consents' => 'as on the web, a dependant',
+    'GET app/people/{person}/consents/renew' => 'the page that shows the new text for a dependant',
+    'POST app/people/{person}/consents/renew' => 'accept the new text for a dependant',
+    'POST api/v1/me/consents' => 'accept the new text on the app: the only way out of the gate there',
+    'POST api/v1/profiles/{person}/consents' => 'as on the web, a dependant',
 ];
 
 /** Signed-in routes no patient account can pass, so the patient gate has nothing to hold there. */
