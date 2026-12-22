@@ -5,8 +5,8 @@ declare(strict_types=1);
 /*
  * The setting definitions: the one source of truth (plan-WP-05 decision 17). SettingDefinitionSeeder reads only this
  * file; SettingCatalogueTest compares every row with spec/08 section 2 through tests/Schema/spec08-settings.json.
- * 196 spec rows = 215 definitions: the row `rate_limits.<limiter>` is its 14 limiters and the limiter media of
- * plan-WP-09, plus lang.number_grouping (J1), the three WP-07 rows and the WP-09 security review row below.
+ * 196 spec rows = 232 definitions: the row `rate_limits.<limiter>` is its 14 limiters, the limiter media of plan-WP-09
+ * and the limiter doctor_registration of plan-WP-11, plus the rows with spec_row null, each named below.
  *
  * Per row: key; spec_row (the spec/08 key, null only for a named departure); type; default (a SAMPLE, spec/08
  * status); min / max / allowed (as SettingType reads them); scopes (scope_types); who (edit permission key: ADM ->
@@ -55,6 +55,16 @@ declare(strict_types=1);
  * website until it is on AND system.sample_mode is off (Core\Http\IndexingRule). It changes what the public sees,
  * so it needs step-up, class brand: never scheduled, like the brand rows. The other website settings of
  * plan-WP-10 decision 36 join it in WP-10.
+ *
+ * Named departures of plan-WP-11 (decision 53; the last block of this file):
+ * - NEW rate_limits.doctor_registration [3, 1440] per IP: the limiter of the public doctor sign-up (decision 5);
+ *   spec_row rate_limits.<limiter>, sensitive like its siblings, class none.
+ * - 14 NEW rows with spec_row null, not sensitive: doctors.registration_open, doctors.reapply_after_days,
+ *   doctors.draft_keep_days, doctors.max_specialities, doctors.document_max_mb, doctors.document_max_pages,
+ *   doctors.own_document_open_hours, doctors.approval.second_approver, doctors.account_recovery.second_admin_hours,
+ *   retention.doctor_applications.rejected_days, retention.doctor_applications.max_keep_years, payments.fee.min_taka,
+ *   payments.fee.max_taka and shifts.max_hours. The approver and recovery rows need step-up, class role: each guards a
+ *   two-person rule. The two fee bounds need it, class money.
  */
 
 return [
@@ -1814,5 +1824,126 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'brand',
         'description' => 'Search engines (Google and others) may show the public website. Off by default. While sample mode is on the website stays closed to search engines whatever this says. Change needs step-up.',
+    ],
+    // Doctors (plan-WP-11 decision 53; no spec/08 rows: named departures, and one new limiter)
+    [
+        'key' => 'rate_limits.doctor_registration', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [3, 1440],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on new doctor applications sent from the sign-up page, per IP only: [count, minutes].',
+    ],
+    [
+        'key' => 'doctors.registration_open', 'spec_row' => null, 'type' => 'bool',
+        'default' => true,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Doctors may start a new application on the public sign-up page. Off closes the page; applications already started go on.',
+    ],
+    [
+        'key' => 'doctors.reapply_after_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 0, 'max' => 365, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days after a rejection before the doctor may send the application again; 0 means at once.',
+    ],
+    [
+        'key' => 'doctors.draft_keep_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 7, 'max' => 180, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days an application that was not sent, or waits for more information, is kept after its last change; then it is erased.',
+    ],
+    [
+        'key' => 'doctors.max_specialities', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 10, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Most specialities one doctor may have.',
+    ],
+    [
+        'key' => 'doctors.document_max_mb', 'spec_row' => null, 'type' => 'int',
+        'default' => 10,
+        'min' => 1, 'max' => 50, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Largest PDF a doctor may upload as a document, in MB.',
+    ],
+    [
+        'key' => 'doctors.document_max_pages', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 1, 'max' => 200, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Most pages a PDF document of a doctor may have.',
+    ],
+    [
+        'key' => 'doctors.own_document_open_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 0, 'max' => 720, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Hours after upload that a doctor may open an own PDF document; 0 means never.',
+    ],
+    [
+        'key' => 'doctors.approval.second_approver', 'spec_row' => null, 'type' => 'bool',
+        'default' => false,
+        'min' => null, 'max' => null, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'A doctor approval needs a second, different approver. Change needs step-up.',
+    ],
+    [
+        'key' => 'doctors.account_recovery.second_admin_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 1, 'max' => 168, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Hours in which a number change and a PIN reset of one doctor account need two different admins. Change needs step-up.',
+    ],
+    [
+        'key' => 'retention.doctor_applications.rejected_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 180,
+        'min' => 30, 'max' => 3650, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Days a rejected doctor application and its documents are kept; then they are erased.',
+    ],
+    [
+        'key' => 'retention.doctor_applications.max_keep_years', 'spec_row' => null, 'type' => 'int',
+        'default' => 5,
+        'min' => 1, 'max' => 10, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Longest time, in years, an admin may keep one rejected doctor application.',
+    ],
+    [
+        'key' => 'payments.fee.min_taka', 'spec_row' => null, 'type' => 'money_taka',
+        'default' => 50,
+        'min' => 0, 'max' => 100000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Smallest consultation fee, in whole taka; never above the largest fee.',
+    ],
+    [
+        'key' => 'payments.fee.max_taka', 'spec_row' => null, 'type' => 'money_taka',
+        'default' => 5000,
+        'min' => 1, 'max' => 100000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
+        'description' => 'Largest consultation fee, in whole taka; never below the smallest fee.',
+    ],
+    [
+        'key' => 'shifts.max_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 12,
+        'min' => 1, 'max' => 24, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Longest duty shift, in hours.',
     ],
 ];
