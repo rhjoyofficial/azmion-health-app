@@ -27,6 +27,7 @@ function Card({
     address = 'House 12, Amtali' as string | null,
     showUrl = '/app/people/p1/identity' as string | null,
     saveUrl = '/app/people/p1/identity' as string | null,
+    personName = null as string | null,
 }) {
     const run = usePlainRun();
 
@@ -37,6 +38,7 @@ function Card({
                 address={address}
                 showUrl={showUrl}
                 saveUrl={saveUrl}
+                personName={personName}
                 run={run}
             />
         </main>
@@ -162,7 +164,7 @@ describe('IdentityCard', () => {
         ).toBeVisible();
     });
 
-    it('saves a typed NID and the address: PUT { nid, address }', async () => {
+    it('saves a typed NID alone: the address nobody changed is not sent', async () => {
         const user = userEvent.setup();
         renderKit(<Card />);
 
@@ -174,10 +176,69 @@ describe('IdentityCard', () => {
 
         expect(visit).toHaveBeenCalledTimes(1);
         expect(visit.mock.calls[0]?.[0]).toBe('/app/people/p1/identity');
-        expect(visit.mock.calls[0]?.[1]).toMatchObject({
-            method: 'put',
-            data: { nid: '1234567890', address: 'House 12, Amtali' },
+        expect(visit.mock.calls[0]?.[1]).toMatchObject({ method: 'put' });
+        expect((visit.mock.calls[0]?.[1] as { data: object }).data).toEqual({
+            nid: '1234567890',
         });
+    });
+
+    it('saves both when both were typed, and an emptied address as none', async () => {
+        const user = userEvent.setup();
+        renderKit(<Card />);
+
+        await user.click(
+            screen.getByRole('button', { name: 'Change NID or address' }),
+        );
+        await user.type(screen.getByLabelText(/NID number/), '1234567890');
+        await user.clear(screen.getByLabelText(/Address/));
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+
+        expect((visit.mock.calls[0]?.[1] as { data: object }).data).toEqual({
+            nid: '1234567890',
+            address: null,
+        });
+    });
+
+    it('sends nothing when nothing was typed, and closes', async () => {
+        const user = userEvent.setup();
+        renderKit(<Card />);
+
+        await user.click(
+            screen.getByRole('button', { name: 'Change NID or address' }),
+        );
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+
+        expect(visit).not.toHaveBeenCalled();
+        expect(screen.queryByLabelText(/NID number/)).toBeNull();
+    });
+
+    it('hides the whole number when another NID was saved meanwhile', async () => {
+        const user = userEvent.setup();
+        answer({ nid: '1234567894321' });
+
+        const view = renderKit(<Card />);
+
+        await user.click(screen.getByRole('button', { name: 'Show NID' }));
+        expect(await screen.findByText('1234567894321')).toBeVisible();
+
+        view.rerender(<Card nidMasked="*********7788" />);
+
+        expect(screen.queryByText('1234567894321')).toBeNull();
+        expect(screen.getByText('*********7788')).toBeVisible();
+        expect(screen.getByRole('button', { name: 'Show NID' })).toBeVisible();
+    });
+
+    it('names the person in the confirm that removes the NID, when it is not the viewer', async () => {
+        const user = userEvent.setup();
+        renderKit(<Card personName="Nusrat Jahan" />);
+
+        await user.click(screen.getByRole('button', { name: 'Remove NID' }));
+
+        expect(
+            screen.getByRole('alertdialog', {
+                name: 'Remove the saved NID of Nusrat Jahan?',
+            }),
+        ).toBeVisible();
     });
 
     it('sends no NID when the box stays empty', async () => {

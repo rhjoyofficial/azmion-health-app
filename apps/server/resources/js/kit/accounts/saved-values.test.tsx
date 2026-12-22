@@ -1,7 +1,7 @@
 // The boxes of a card that stays on the page while fresh props arrive (another save on the same
 // page). The NID and address card sends no row version (plan-WP-08 decision 7), so a box nobody
-// touched must follow the saved address: an old address sent beside a new NID would undo what
-// another manager wrote. And a health row that is gone must not leave its list without "Add".
+// touched follows the saved address and is not sent: an old address sent beside a new NID would
+// undo what another manager wrote. And a health row that is gone must not leave its list without "Add".
 import { router } from '@inertiajs/react';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -96,8 +96,9 @@ describe('IdentityCard, fresh props', () => {
         view.rerender(<Card address="House 40, Barguna" />);
         await user.click(screen.getByRole('button', { name: 'Save' }));
 
-        expect(visit.mock.calls[0]?.[1]).toMatchObject({
-            data: { nid: '1234567890', address: 'House 40, Barguna' },
+        // Not even the newer one: the server leaves alone what is not sent.
+        expect((visit.mock.calls[0]?.[1] as { data: object }).data).toEqual({
+            nid: '1234567890',
         });
     });
 

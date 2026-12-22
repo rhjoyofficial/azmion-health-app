@@ -337,9 +337,9 @@ describe('consents page', () => {
         const rows = within(card('Agreements')).getAllByRole('listitem');
 
         expect(rows).toHaveLength(2);
-        expect(rows[0]).toHaveTextContent(
-            'Terms, privacy, recording and AI listening (required)',
-        );
+        // AI listening has its own card and may be off while this says "Given".
+        expect(rows[0]).toHaveTextContent('Terms and privacy (required)');
+        expect(rows[0]).not.toHaveTextContent('AI listening');
         expect(within(rows[0]).getByText('Given')).toBeVisible();
         expect(rows[1]).toHaveTextContent(
             'Offers and making the service better (optional)',

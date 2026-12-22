@@ -245,6 +245,7 @@ const invitations: InvitationsPageProps = {
             declineUrl: '/app/invitations/i2/decline',
         },
     ],
+    actions: { back: '/app/family' },
 };
 
 beforeEach(() => {
@@ -270,6 +271,10 @@ describe('a refused write closes its confirm', () => {
         await user.type(
             screen.getByRole('textbox', { name: /Their mobile number/ }),
             '01712345678',
+        );
+        await user.selectOptions(
+            screen.getByRole('combobox', { name: /Who they are to you/ }),
+            'sibling',
         );
         await press(user, 'Continue');
         await confirmAndRefuse(user, 'Send invitation');

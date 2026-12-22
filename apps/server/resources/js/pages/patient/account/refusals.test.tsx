@@ -143,7 +143,10 @@ describe('the cool-off is not a success', () => {
             screen.getByRole('textbox', { name: /mobile number/i });
 
         await user.type(number(), '01712345678');
-        await user.tab();
+        await user.selectOptions(
+            screen.getByRole('combobox', { name: /Who they are to you/ }),
+            'sibling',
+        );
         await user.click(screen.getByRole('button', { name: 'Continue' }));
         await user.click(inDialog('Send invitation'));
         answerCoolOff(lastPost());

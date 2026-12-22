@@ -120,7 +120,7 @@ describe('IssuedCode, where the reader looks', () => {
 });
 
 describe('NumberConfirmDialog', () => {
-    it('asks about the number as typed and says what will happen', () => {
+    it('asks about the number as the form shows it and says what will happen', () => {
         renderKit(
             <NumberConfirmDialog
                 open
@@ -133,7 +133,7 @@ describe('NumberConfirmDialog', () => {
         );
 
         const dialog = screen.getByRole('alertdialog', {
-            name: 'Is this the right number? +8801712345678',
+            name: 'Is this the right number? +880 1712-345678',
         });
 
         expect(

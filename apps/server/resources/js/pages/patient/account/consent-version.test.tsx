@@ -117,6 +117,7 @@ describe('a tick belongs to the version it was put on', () => {
                     declineUrl: '/app/invitations/i1/decline',
                 },
             ],
+            actions: { back: '/app/family' },
         });
         const view = renderKit(<Invitations {...props(4)} />);
 

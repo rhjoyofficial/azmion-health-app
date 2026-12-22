@@ -114,7 +114,7 @@ describe('move to own account', () => {
         renderKit(<OwnAccount {...props} />);
 
         expect(
-            screen.getByText('Farid Ahmed can now have an own account'),
+            screen.getByText('Farid Ahmed can now have their own account'),
         ).toBeVisible();
         expect(
             screen.getByText(

@@ -56,11 +56,15 @@ function stored(store: Storage): string {
 }
 
 /** Types the number and presses Continue: the confirm dialog opens. */
+const relation = () =>
+    screen.getByRole('combobox', { name: /Who they are to you/ });
+
 async function typeNumber(user: ReturnType<typeof userEvent.setup>) {
     await user.type(
         screen.getByRole('textbox', { name: /Their mobile number/ }),
         '01712345678',
     );
+    await user.selectOptions(relation(), 'sibling');
     await user.click(screen.getByRole('button', { name: 'Continue' }));
 }
 
@@ -165,10 +169,6 @@ describe('invite a family adult', () => {
         const user = userEvent.setup();
         renderKit(<InviteAdult {...props} />);
 
-        await user.selectOptions(
-            screen.getByRole('combobox', { name: /Who they are to you/ }),
-            'spouse',
-        );
         await typeNumber(user);
         await user.click(
             within(screen.getByRole('alertdialog')).getByRole('button', {
@@ -181,26 +181,34 @@ describe('invite a family adult', () => {
         expect(post.mock.calls[0]?.[1]).toEqual({
             phone: '+8801712345678',
             confirmed: true,
-            relationship: 'spouse',
+            relationship: 'sibling',
         });
     });
 
-    it('sends no relation when none was chosen', async () => {
+    // The server requires the relation: asked before the confirm, not refused after the PIN.
+    it('asks for the relation before the confirm', async () => {
         const user = userEvent.setup();
         renderKit(<InviteAdult {...props} />);
 
-        await typeNumber(user);
-        await user.click(
-            within(screen.getByRole('alertdialog')).getByRole('button', {
-                name: 'Send invitation',
-            }),
+        expect(relation()).toBeRequired();
+
+        await user.type(
+            screen.getByRole('textbox', { name: /Their mobile number/ }),
+            '01712345678',
+        );
+        await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(post).not.toHaveBeenCalled();
+        expect(relation()).toHaveAccessibleDescription(
+            /This field is needed to continue\./,
         );
 
-        expect(post.mock.calls[0]?.[1]).toEqual({
-            phone: '+8801712345678',
-            confirmed: true,
-            relationship: null,
-        });
+        await user.selectOptions(relation(), 'sibling');
+        expect(relation()).not.toHaveAttribute('aria-invalid');
+        await user.click(screen.getByRole('button', { name: 'Continue' }));
+
+        expect(screen.getByRole('alertdialog')).toBeVisible();
     });
 
     it('"Change the number" sends nothing and goes back to the form', async () => {
@@ -274,7 +282,7 @@ describe('invite a family adult', () => {
         expect(post.mock.calls[2]?.[1]).toEqual({
             phone: '+8801712345678',
             confirmed: true,
-            relationship: null,
+            relationship: 'sibling',
         });
     });
 
@@ -321,7 +329,7 @@ describe('invite a family adult', () => {
         );
 
         const dialog = screen.getByRole('alertdialog', {
-            name: 'Cancel this invitation?',
+            name: 'Cancel the invitation to ********678?',
         });
 
         expect(dialog).toHaveTextContent(

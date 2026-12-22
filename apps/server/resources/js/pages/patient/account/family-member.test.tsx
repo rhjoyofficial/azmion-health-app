@@ -521,7 +521,7 @@ describe('family member page', () => {
         );
 
         expect(
-            screen.getByText('Nusrat Jahan can now have an own account'),
+            screen.getByText('Nusrat Jahan can now have their own account'),
         ).toBeVisible();
         expect(
             screen.getByRole('link', { name: 'Move to own account' }),

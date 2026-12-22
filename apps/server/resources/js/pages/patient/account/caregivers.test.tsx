@@ -328,7 +328,7 @@ describe('caregivers page, the two row cases', () => {
         );
 
         const dialog = screen.getByRole('alertdialog', {
-            name: 'Cancel this invitation?',
+            name: 'Cancel the invitation to *******678?',
         });
 
         expect(dialog).toHaveTextContent(

@@ -89,6 +89,7 @@ const ownAccount: ReceivedInvitationRow = {
 
 const props: InvitationsPageProps = {
     invitations: [family, caregiver, ownAccount],
+    actions: { back: '/app/family' },
 };
 
 const familyCard = () =>
@@ -133,9 +134,12 @@ describe.each(looks)('invitations page, %s, %s', (locale, theme) => {
     it('has no axe violation when empty', async () => {
         wear(theme);
 
-        const { container } = renderKit(<Invitations invitations={[]} />, {
-            locale,
-        });
+        const { container } = renderKit(
+            <Invitations {...props} invitations={[]} />,
+            {
+                locale,
+            },
+        );
 
         await expectNoAxeViolations(container);
     });
@@ -144,7 +148,9 @@ describe.each(looks)('invitations page, %s, %s', (locale, theme) => {
         wear(theme);
 
         const user = userEvent.setup();
-        renderKit(<Invitations invitations={[family]} />, { locale });
+        renderKit(<Invitations {...props} invitations={[family]} />, {
+            locale,
+        });
 
         await user.click(
             screen.getByRole('button', {
@@ -158,7 +164,12 @@ describe.each(looks)('invitations page, %s, %s', (locale, theme) => {
 
 describe('invitations page', () => {
     it('says so when no invitation is waiting', () => {
-        renderKit(<Invitations invitations={[]} />);
+        renderKit(<Invitations {...props} invitations={[]} />);
+
+        // The way back to the page that led here.
+        expect(
+            screen.getByRole('link', { name: 'Back to family' }),
+        ).toHaveAttribute('href', '/app/family');
 
         expect(
             screen.getByText('No invitation is waiting for you'),

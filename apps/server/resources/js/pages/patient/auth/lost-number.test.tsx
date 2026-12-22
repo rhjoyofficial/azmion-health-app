@@ -525,6 +525,35 @@ describe('lost number, the form step', () => {
         ).toBeGreaterThan(0);
     });
 
+    // A refused photo starts the page over at step 1: the words stay, a link to nowhere does not.
+    it('links a refusal only to a field of the step on the screen', () => {
+        setPageProps({
+            errors: {
+                evidence: 'Send a JPEG or PNG photo. A PDF cannot be used.',
+            },
+        });
+
+        const view = renderKit(<LostNumber {...props} {...atForm} />);
+
+        expect(
+            screen.getByRole('link', {
+                name: 'Send a JPEG or PNG photo. A PDF cannot be used.',
+            }),
+        ).toHaveAttribute('href', '#evidence');
+        view.unmount();
+
+        renderKit(<LostNumber {...props} />);
+
+        expect(
+            screen.getByText('Send a JPEG or PNG photo. A PDF cannot be used.'),
+        ).toBeVisible();
+        expect(
+            screen.queryByRole('link', {
+                name: 'Send a JPEG or PNG photo. A PDF cannot be used.',
+            }),
+        ).toBeNull();
+    });
+
     it('shows the refusals of the server at their fields and for the whole form', () => {
         setPageProps({
             errors: {

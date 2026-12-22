@@ -401,6 +401,7 @@ const invitations: InvitationsPageProps = {
             declineUrl: '/app/invitations/i3/decline',
         },
     ],
+    actions: { back: '/app/family' },
 };
 
 const ownAccount: OwnAccountPageProps = {

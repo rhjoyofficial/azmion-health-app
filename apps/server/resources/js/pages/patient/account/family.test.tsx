@@ -282,7 +282,7 @@ describe('family page', () => {
 
         expect(
             within(rowOf('Farid Ahmed')).getByText(
-                'Farid Ahmed can now have an own account',
+                'Farid Ahmed can now have their own account',
             ),
         ).toBeVisible();
     });
@@ -533,7 +533,7 @@ describe('family page', () => {
         );
 
         const dialog = screen.getByRole('alertdialog', {
-            name: 'Cancel this invitation?',
+            name: 'Cancel the invitation to ********678?',
         });
 
         expect(dialog).toHaveTextContent(

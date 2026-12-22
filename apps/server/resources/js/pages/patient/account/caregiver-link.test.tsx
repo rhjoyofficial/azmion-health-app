@@ -259,7 +259,7 @@ describe('caregiver link page, invite', () => {
         );
 
         const dialog = screen.getByRole('alertdialog', {
-            name: 'Is this the right number? +8801712345678',
+            name: 'Is this the right number? +880 1712-345678',
         });
 
         expect(dialog).toHaveTextContent(
