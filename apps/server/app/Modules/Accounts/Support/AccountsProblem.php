@@ -21,7 +21,7 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class AccountsProblem extends RuntimeException implements ShouldntReport
 {
-    /** @param  array<string, int>  $values  the placeholder values of the words */
+    /** @param  array<string, int|string>  $values  the placeholder values of the words */
     public function __construct(
         public readonly string $problem,
         public readonly int $status = 422,

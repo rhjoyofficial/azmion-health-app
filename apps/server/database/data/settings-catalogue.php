@@ -63,6 +63,8 @@ declare(strict_types=1);
  *   inviter), rate_limits.invite_sms ({per_phone: [1, 1440]}, counted only by the Action through hitPhone, never by a
  *   route), rate_limits.nid_save ([3, 1440] per account), all class none; rate_limits.patient_lookup ([30, 60] per staff
  *   user, class role, O2).
+ * - NEW by CR-33 (226 become 227): accounts.phone_move_wait_hours (24, 0 to 72, class role): the time an owner has to
+ *   stop a move of their account to another number.
  */
 
 return [
@@ -635,6 +637,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Patient account look-ups by one staff user in one day above which every admin is told (plan-WP-08).',
+    ],
+    [
+        'key' => 'accounts.phone_move_wait_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 0, 'max' => 72, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Hours a lost-number request waits before support may approve it, so the owner has time to stop it; 0 is no wait (CR-33).',
     ],
     [
         'key' => 'accounts.dependant_restore_days', 'spec_row' => null, 'type' => 'int',

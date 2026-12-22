@@ -12,6 +12,7 @@ use App\Core\Files\Models\StoredFile;
 use App\Core\Http\ListQuery;
 use App\Core\Http\PublicUrl;
 use App\Core\Phone\BdPhone;
+use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Core\Ui\Words;
 use App\Models\User;
@@ -24,6 +25,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\MoveWait;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -69,13 +71,15 @@ final class PhoneMoveController
         ])]);
     }
 
-    public function show(Request $request, string $move, FileStore $files): Response
+    public function show(Request $request, string $move, FileStore $files, MoveWait $wait, Clock $clock): Response
     {
         $viewer = self::viewer($request);
         $found = self::find($move);
         $open = in_array($found->status, ['pending', 'verified'], true);
         $isChecker = $found->checked_by === $viewer->id;
         $base = self::BASE.'/'.$found->id;
+        $approvableAt = $open ? $wait->until($found) : null;
+        $waits = $approvableAt !== null && $clock->now()->lessThan($approvableAt);
 
         return Inertia::render('admin/accounts/phone-move', [
             'move' => [
@@ -88,6 +92,7 @@ final class PhoneMoveController
                 'birthDateMatched' => $found->birth_date_matched === true,
                 'objectedAt' => self::iso($found->objected_at),
                 'createdAt' => self::iso($found->created_at),
+                'approvableAt' => self::iso($approvableAt),
                 'checkedByName' => $found->checker === null ? null : $this->names->for($found->checker),
                 'checkNote' => $found->check_note,
                 'approvedByName' => $found->approver === null ? null : $this->names->for($found->approver),
@@ -98,7 +103,7 @@ final class PhoneMoveController
             'viewerIsChecker' => $isChecker,
             'actions' => [
                 'check' => $found->status === 'pending' ? PublicUrl::to($base.'/check') : null,
-                'approve' => $found->status === 'verified' && ! $isChecker ? PublicUrl::to($base.'/approve') : null,
+                'approve' => $found->status === 'verified' && ! $isChecker && ! $waits ? PublicUrl::to($base.'/approve') : null,
                 'refuse' => $open ? PublicUrl::to($base.'/refuse') : null,
                 'back' => PublicUrl::to(self::BASE),
             ],

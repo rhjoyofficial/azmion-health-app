@@ -37,6 +37,7 @@
     "accounts_errors.phone_move_closed": "This number move is already finished and cannot be stopped here. Contact support now.",
     "accounts_errors.phone_move_own_number": "This request moves an account to your own number. Another person must check it.",
     "accounts_errors.phone_move_same_person": "You checked this request yourself. Another staff member must approve it.",
+    "accounts_errors.phone_move_too_early": "This move can be approved from {time}. Until then the owner has time to stop it.",
     "accounts_errors.phone_move_unavailable": "This number cannot be used for a move. Contact support.",
     "accounts_errors.precondition_required": "This change could not be sent. Open the page again and try once more.",
     "accounts_errors.record_read_only": "A doctor wrote this. It cannot be changed here. Ask for a correction.",

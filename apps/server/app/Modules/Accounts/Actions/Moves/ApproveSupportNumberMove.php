@@ -8,12 +8,15 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Http\PublicUrl;
 use App\Core\Time\Clock;
+use App\Core\Time\DateFormat;
+use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\MoveDeciders;
 use App\Modules\Accounts\Support\MoveDecision;
+use App\Modules\Accounts\Support\MoveWait;
 use App\Modules\Accounts\Support\PhoneMoveNotices;
 use App\Modules\Accounts\Support\PhoneSwitch;
 use App\Modules\Foundation\Actions\ConsumeTicket;
@@ -37,8 +40,10 @@ use Illuminate\Support\Facades\DB;
  *     the key, since the check sends the request BACK to pending (their check no longer counts): that is committed, then
  *     answered 409 `phone_move_check_again`;
  *  3. the request: still `verified` (an objection of the owner closed it), moved by a conditional UPDATE;
- *  4. the account: still on the number the request was made for, and not closed or erased;
- *  5. the new number: no patient account holds it (409 `phone_move_unavailable`, nothing written, for staff to refuse).
+ *  4. the wait (CR-33): `accounts.phone_move_wait_hours` since the request, by the server clock, else 409
+ *     `phone_move_too_early` with the time from which it is possible;
+ *  5. the account: still on the number the request was made for, and not closed or erased;
+ *  6. the new number: no patient account holds it (409 `phone_move_unavailable`, nothing written, for staff to refuse).
  *
  * Then, in the same transaction: the number is switched (PhoneSwitch, as in the move with both codes), every device session
  * ends with its app tokens, every open ticket of the account is spent, `phone_changed` is recorded. The old number is held
@@ -55,6 +60,7 @@ final class ApproveSupportNumberMove
 
     public function __construct(
         private readonly MoveDecision $decision,
+        private readonly MoveWait $wait,
         private readonly StepUpGate $stepUp,
         private readonly PhoneSwitch $phones,
         private readonly DeviceSessionRevoker $devices,
@@ -103,6 +109,11 @@ final class ApproveSupportNumberMove
             $this->audit->audit('phone_move.sent_back', $request, ['status' => 'verified'], ['status' => 'pending'], $active ? self::CHECKER_WITHOUT_KEY : self::CHECKER_GONE);
 
             return true;
+        }
+
+        $from = $this->wait->until($request);
+        if ($this->clock->now()->lessThan($from)) {
+            throw new AccountsProblem('phone_move_too_early', 409, values: ['time' => DateFormat::dateTime($from), 'approvable_at' => DhakaTime::toDhaka($from)->toIso8601String()]);
         }
 
         $user = User::query()->findOrFail($request->user_id);

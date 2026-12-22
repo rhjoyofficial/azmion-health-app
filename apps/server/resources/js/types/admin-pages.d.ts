@@ -866,6 +866,8 @@ export type PhoneMovePageProps = {
         /** The owner said "This was not me" (the request is then rejected); null otherwise. */
         objectedAt: IsoTime | null;
         createdAt: IsoTime;
+        /** The earliest time of an approval (accounts.phone_move_wait_hours); null once closed. */
+        approvableAt: IsoTime | null;
         checkedByName: string | null;
         checkNote: string | null;
         approvedByName: string | null;
@@ -878,7 +880,7 @@ export type PhoneMovePageProps = {
     actions: {
         /** POST { note, reason }: pending only; null otherwise. */
         check: string | null;
-        /** POST { reason }: verified only, fresh step-up, never the checker; null otherwise. */
+        /** POST { reason }: verified only, from approvableAt on, fresh step-up, never the checker; null otherwise. */
         approve: string | null;
         /** POST { reason }: pending or verified; null once closed. */
         refuse: string | null;

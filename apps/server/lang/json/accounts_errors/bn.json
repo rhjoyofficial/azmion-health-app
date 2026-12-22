@@ -37,6 +37,7 @@
     "accounts_errors.phone_move_closed": "এই নম্বর বদল আগেই শেষ হয়ে গেছে, আর থামানো যাবে না। এখনই সাপোর্টে যোগাযোগ করুন।",
     "accounts_errors.phone_move_own_number": "এই অনুরোধ একটি অ্যাকাউন্ট আপনার নিজের নম্বরে নিয়ে যায়। অন্য কাউকে এটি যাচাই করতে হবে।",
     "accounts_errors.phone_move_same_person": "আপনি নিজেই এটি যাচাই করেছেন। অন্য একজন স্টাফকে অনুমোদন দিতে হবে।",
+    "accounts_errors.phone_move_too_early": "{time} থেকে এই বদল অনুমোদন করা যাবে। তার আগে মালিক এটি থামানোর সময় পান।",
     "accounts_errors.phone_move_unavailable": "এই নম্বরে স্থানান্তর করা যাবে না। সাপোর্টে যোগাযোগ করুন।",
     "accounts_errors.precondition_required": "এই পরিবর্তনটি পাঠানো যায়নি। পাতাটি আবার খুলে আরেকবার চেষ্টা করুন।",
     "accounts_errors.record_read_only": "এটি ডাক্তারের লেখা। এখানে বদলানো যায় না, সংশোধনের আবেদন করুন।",

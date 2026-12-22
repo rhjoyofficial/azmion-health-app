@@ -3,7 +3,7 @@
     "accounts.family.default_name": "{name}-এর পরিবার",
     "accounts.phone_move.received": "আপনার অনুরোধ পেয়েছি। সাপোর্ট নতুন নম্বরে আপনার সাথে যোগাযোগ করবে।",
     "accounts.phone_move.toast.approved": "অ্যাকাউন্ট নতুন নম্বরে গেছে। সব ডিভাইস থেকে সাইন আউট করা হয়েছে।",
-    "accounts.phone_move.toast.checked": "যাচাই লেখা হয়েছে। এখন অন্য একজন স্টাফ অনুমোদন দেবেন।",
+    "accounts.phone_move.toast.checked": "যাচাই লেখা হয়েছে। অনুমোদন দেবেন অন্য একজন স্টাফ।",
     "accounts.phone_move.toast.objected": "নম্বর বদল থামানো হয়েছে। আপনার অ্যাকাউন্ট আগের মতোই আছে।",
     "accounts.phone_move.toast.refused": "অনুরোধ ফিরিয়ে দেওয়া হয়েছে। কোনো নম্বর বদলানো হয়নি।",
     "accounts.tabs.access_log": "কে আমার তথ্য দেখেছে",
