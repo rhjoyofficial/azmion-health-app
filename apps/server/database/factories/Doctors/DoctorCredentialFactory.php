@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Database\Factories\Doctors;
 
 use App\Core\Database\Casts\Bytea;
+use App\Core\Ids\SystemActor;
+use App\Core\Time\Clock;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorCredential;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -38,7 +40,7 @@ final class DoctorCredentialFactory extends Factory
     /** A credential already checked by staff. */
     public function verified(): static
     {
-        return $this->state(fn (array $attributes) => ['status' => 'verified']);
+        return $this->state(fn (array $attributes) => ['status' => 'verified', 'verified_by' => SystemActor::ID, 'verified_at' => app(Clock::class)->now()]);
     }
 
     /** A files row for a sample credential scan (no object in storage). */

@@ -41,6 +41,6 @@ final class DoctorFactory extends Factory
     /** A doctor who applied and is not yet reviewed (not bookable). */
     public function applied(): static
     {
-        return $this->state(fn (array $attributes) => ['status' => 'applied', 'is_bookable' => false]);
+        return $this->state(fn (array $attributes) => ['status' => 'applied', 'is_bookable' => false, 'submitted_at' => app(Clock::class)->now()]);
     }
 }
