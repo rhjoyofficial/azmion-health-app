@@ -129,7 +129,10 @@ final class LoginsSample extends SamplePart
         $shift = $this->ensure($tally, 'duty_shifts', [
             'kind' => 'instant_gp', 'speciality_id' => null, 'starts_at' => DhakaTime::dayStart($today), 'ends_at' => DhakaTime::dayEnd($today),
             'created_by' => SystemActor::ID,
-        ], ['rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'status' => 'active']);
+        ], [
+            'rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'status' => 'active',
+            'published_at' => DhakaTime::dayStart($today), 'published_by' => SystemActor::ID,
+        ]);
         foreach (['DUT' => 'duty_doctor', 'SUP' => 'supervisor'] as $code => $role) {
             $this->ensure($tally, 'duty_shift_members', ['duty_shift_id' => $shift, 'doctor_id' => $doctors[$code]], ['role' => $role, 'availability' => 'available']);
         }
