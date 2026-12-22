@@ -84,23 +84,25 @@ Notes: ADM* = only the artisan commands on the server shell, refused unless `APP
 | Move own account to a new phone number | O | O | - | O | O | O | O | O | O | O | O | O | O | O | O |
 | Approve a support-checked number move (old SIM lost) | N | N | - | N | N | N | N | N | N | R* | N | N | N | R | N |
 | Switch between family accounts on one phone | O | O | - | O | N | N | N | N | N | N | N | N | N | N | N |
-Notes: DOC A* = applicant registration (FR-DOC-01); the account stays "applicant" until approved. Invite/remove O* = family holder invites and removes; a family adult may only leave (Gap G-01). Data rights S* = a doctor or the medical lead handles correction requests about their own clinical notes (by amendment, never by silent edit). Two-step O* = only when EVERY role the user holds is in `two_step.roles_may_disable` (default PAT, FAD, DOC, DUT; staff codes cannot be saved there; CR-05, section 5.1). N = the off switch is not shown; the screen says "Required by your role". CG N* = caregiver is not in his CR-05 list, so a patient account that also holds the caregiver role keeps two-step on (owner question, spec.md section 8). Number move R* = needs a second person (OPS or ADM) to confirm (proposal, Concern C-07). HW S* = only inside an active assist session (RL-06); no patient search, no list. Withdraw AI listening = FR-ACC-18, CR-07 (D1 unchanged: consent at registration, silent listening; this is a withdrawal, not a per-call prompt).
+Notes: DOC A* = applicant registration (FR-DOC-01); the account holds no role until it is approved, and reaches only its own application (CR-11-10). Invite/remove O* = family holder invites and removes; a family adult may only leave (Gap G-01). Data rights S* = a doctor or the medical lead handles correction requests about their own clinical notes (by amendment, never by silent edit). Two-step O* = only when EVERY role the user holds is in `two_step.roles_may_disable` (default PAT, FAD, DOC, DUT; staff codes cannot be saved there; CR-05, section 5.1). N = the off switch is not shown; the screen says "Required by your role". CG N* = caregiver is not in his CR-05 list, so a patient account that also holds the caregiver role keeps two-step on (owner question, spec.md section 8). Number move R* = needs a second person (OPS or ADM) to confirm (proposal, Concern C-07). HW S* = only inside an active assist session (RL-06); no patient search, no list. Withdraw AI listening = FR-ACC-18, CR-07 (D1 unchanged: consent at registration, silent listening; this is a withdrawal, not a per-call prompt).
 
 ### M03 Doctors and schedules
 | Action | PAT | FAD | DEP | CG | DOC | DUT | SUP | HW | PU | OPS | FIN | CE | ML | ADM | APR |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | View a doctor's public profile and free slots | A | A | - | A | A | A | A | A | A | A | A | A | A | A | A |
 | Apply as a doctor, upload documents | N | N | - | N | O | N | N | N | N | N | N | N | N | N | N |
-| Approve or reject a doctor (checklist + reason) | N | N | - | N | N | N | N | N | N | S* | N | N | A | A | N |
+| Approve or reject a doctor (checklist + reason) | N | N | - | N | N | N | N | N | N | N | N | N | A | A | N |
 | Suspend or hide a doctor | N | N | - | N | N | N | N | N | N | R | N | N | A | A | N |
 | Upload a credential renewal | N | N | - | N | O | O | O | N | N | N | N | N | N | N | N |
-| Approve a credential renewal | N | N | - | N | N | N | N | N | N | S* | N | N | A | A | N |
+| Approve a credential renewal | N | N | - | N | N | N | N | N | N | N | N | N | A | A | N |
 | Edit own schedule, slot length, breaks, leave | N | N | - | N | O | O | O | N | N | N | N | N | N | N | N |
 | Edit another doctor's schedule | N | N | - | N | N | N | N | N | N | R | N | N | N | R | N |
 | Manage the duty roster | N | N | - | N | N | N | S | N | N | A | N | N | A | A | N |
+| Set own duty status (on duty, short break, off) | N | N | - | N | N | O | O | N | N | N | N | N | N | N | N |
+| Ask to swap an own duty shift, or take a request back | N | N | - | N | N | O | O | N | N | N | N | N | N | N | N |
 | Manage departments and specialities | N | N | - | N | N | N | N | N | N | N | N | N | A | A | N |
 | See a doctor's bank and payout details | N | N | - | N | O | O | O | N | N | N | A | N | N | R | N |
-Notes: OPS S* = only if the "doctor approval" permission is granted to that operations user (role table in requirements section 2). SUP S = reassign within own shift.
+Notes: Doctor approval by operations = N here, because no operations user holds it from the start: an admin gives the two approval permissions to chosen users, on a copy of the operations role (requirements section 2; CR-11-11). SUP S = reassign within own shift. Duty status and shift swaps = the two duty roles, each for the own shift (CR-11-12).
 
 ### M04 Find and book
 | Action | PAT | FAD | DEP | CG | DOC | DUT | SUP | HW | PU | OPS | FIN | CE | ML | ADM | APR |
@@ -507,6 +509,7 @@ Laravel named rate limiters keyed by user id, or by IP for guests (pattern check
 | `hw_lookup` | 20 per hour per health worker; 3 per phone number per day (RT-08) |
 | `webhooks` | 300 per minute per source |
 | `exports` | 5 per day per user (data export, reports) |
+| `doctor_registration` (guest: a new doctor application) | 3 per day per IP (plan-WP-11 decision 5) |
 Responses over the limit: HTTP 429 with a problem body and `Retry-After` (05-api.md).
 
 ### 8.4 Encryption
@@ -536,6 +539,8 @@ Kept plain (needed for queries; decided per field, RT-20): ids, phone hash (logi
 3. On completion: type check by file signature (magic bytes), not by extension or client MIME; size check; images re-encoded server-side and stripped of EXIF (GPS); PDFs checked for active content (JavaScript, embedded files) and refused if present.
 4. Antivirus scan (ClamAV or equal, chosen in build readiness) in a queue; the file stays "pending" and unusable until clean.
 5. Stored under a random key in a private bucket; served only by signed URLs that expire in `files.url_minutes` (default 5), with `Content-Disposition` and a separate file domain (no cookies).
+
+Documents of a doctor (application, credential renewal; CR-11-13): JPEG, PNG or PDF, never HEIC. A picture is drawn again by the server and skips the antivirus scan. A PDF is refused when it is encrypted, holds active content (an open action included), is longer than `doctors.document_max_pages`, or its pages cannot be counted; a kept PDF waits for the scanner of WP-25. The doctor may open an own PDF only within `doctors.own_document_open_hours` of the upload, and no link outlives that end (CR-32). Views of these documents are recorded in `audit_logs`, not `access_logs`.
 
 ### 8.6 Logging without health data
 - Logs carry: request id, route name, actor id, role, record public ids, status, timing. Never: request bodies, OTPs, PINs, tokens, names, phone numbers (masked to last 3 digits), clinical text, file names given by users, AI prompts or outputs.
