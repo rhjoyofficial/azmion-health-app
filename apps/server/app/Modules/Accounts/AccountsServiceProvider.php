@@ -13,7 +13,9 @@ use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
 use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Policies\DataRightsRequestPolicy;
+use App\Modules\Accounts\Policies\LegalHoldPolicy;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\PersonAccess;
@@ -62,8 +64,9 @@ final class AccountsServiceProvider extends ServiceProvider
         // plan-WP-08 decisions 2, 4 and 40: `{person}` is bound only through PersonAccess, under the scope the route names.
         $this->app->make(Router::class)->aliasMiddleware('person', BindPerson::class);
 
-        // WP-08 group D1 (rights): who reaches a request of the data rights queue (decision 35).
+        // WP-08 group D1 (rights): who reaches a request of the data rights queue (decision 35), and who holds (decision 34).
         Gate::policy(DataRightsRequest::class, DataRightsRequestPolicy::class);
+        Gate::policy(LegalHold::class, LegalHoldPolicy::class);
 
         if ($this->app->routesAreCached()) {
             return;

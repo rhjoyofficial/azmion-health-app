@@ -1,4 +1,6 @@
 {
+    "accounts.admin.toast.hold_placed": "The legal hold is placed.",
+    "accounts.admin.toast.hold_released": "The legal hold is released.",
     "accounts.admin.toast.request_saved": "The request is saved.",
     "accounts.family.default_name": "{name}'s family",
     "accounts.tabs.access_log": "Who saw my record",

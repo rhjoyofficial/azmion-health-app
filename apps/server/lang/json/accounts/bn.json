@@ -1,4 +1,6 @@
 {
+    "accounts.admin.toast.hold_placed": "আইনি আটক বসানো হয়েছে।",
+    "accounts.admin.toast.hold_released": "আইনি আটক তুলে নেওয়া হয়েছে।",
     "accounts.admin.toast.request_saved": "অনুরোধটি সংরক্ষণ হয়েছে।",
     "accounts.family.default_name": "{name}-এর পরিবার",
     "accounts.tabs.access_log": "কে আমার তথ্য দেখেছে",
