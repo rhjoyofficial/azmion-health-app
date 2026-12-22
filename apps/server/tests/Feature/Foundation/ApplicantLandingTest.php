@@ -108,9 +108,11 @@ it('asks nobody before the sign-in, the surface and the consent are checked', fu
 
     $this->get('/console')->assertRedirect();
     $patient = FlowsFixtures::patient(consent: false);
+    // The gate looks only while the account is marked: a new text was published since the last consent.
+    $patient->forceFill(['consent_check_due' => true])->save();
     $this->actingAs($patient)->withSession(FlowsFixtures::webSession($patient, Surface::PatientWeb));
     $this->getJson('/console')->assertForbidden();
-    expect($this->get('/app')->headers->get('Location'))->not->toContain('wp11k-elsewhere')
+    expect($this->get('/app')->headers->get('Location'))->toEndWith('/app/consent/renew')
         ->and($calls->getArrayCopy())->toBe([]);
 });
 
