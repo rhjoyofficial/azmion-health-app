@@ -77,7 +77,7 @@ function save() {
 }
 
 function sent(index = 0) {
-    return (visit.mock.calls[index]?.[1] as { data: unknown }).data;
+    return (visit.mock.calls[index]![1] as { data: unknown }).data;
 }
 
 beforeEach(() => {
@@ -182,6 +182,38 @@ describe('profile page, stale version', () => {
         expect(
             within(
                 screen.getByRole('region', { name: 'Personal details' }),
+            ).getByLabelText(/Full name/),
+        ).toHaveValue('Rahima Begum');
+    });
+
+    // The corrected case: behind the open step-up dialog the page is hidden from the roles.
+    it('a save the step-up dialog holds back takes no new start, seen behind the dialog', async () => {
+        const user = userEvent.setup();
+        const view = renderKit(<Profile {...props} />);
+
+        await user.click(save());
+
+        const callbacks = visit.mock.calls[0]?.[1] as {
+            onSuccess?: (page: Page) => void;
+        };
+
+        view.rerender(<Profile {...fresh} />);
+        act(() =>
+            callbacks.onSuccess?.({
+                props: {
+                    ...fresh,
+                    errors: {},
+                    problem: { code: 'step_up_required' },
+                },
+            } as unknown as Page),
+        );
+
+        expect(
+            within(
+                screen.getByRole('region', {
+                    name: 'Personal details',
+                    hidden: true,
+                }),
             ).getByLabelText(/Full name/),
         ).toHaveValue('Rahima Begum');
     });

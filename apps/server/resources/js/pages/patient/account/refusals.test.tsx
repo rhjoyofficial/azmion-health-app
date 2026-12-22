@@ -152,6 +152,33 @@ describe('the cool-off is not a success', () => {
         expect(number()).toHaveValue(typed);
     });
 
+    // The corrected case: the phone box groups its digits when it loses the focus.
+    it('inviting an adult keeps the typed number as the box shows it, because nothing was sent', async () => {
+        const user = userEvent.setup();
+        const props: InviteAdultPageProps = {
+            group: null,
+            pending: [],
+            issuedCode: null,
+            stepUp,
+            problem: null,
+            actions: { submit: '/app/family/invitations', back: '/app/family' },
+        };
+
+        renderKit(<InviteAdult {...props} />);
+
+        const number = () =>
+            screen.getByRole('textbox', { name: /mobile number/i });
+
+        await user.type(number(), '01712345678');
+        await user.tab();
+        await user.click(screen.getByRole('button', { name: 'Continue' }));
+        await user.click(inDialog('Send invitation'));
+        answerCoolOff(lastPost());
+
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(number()).toHaveValue('1712-345678');
+    });
+
     it('sharing keeps the ticks that were not saved', async () => {
         const user = userEvent.setup();
         const props: SharingPageProps = {
