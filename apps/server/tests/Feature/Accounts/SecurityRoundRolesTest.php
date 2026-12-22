@@ -6,7 +6,9 @@ use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyGroup;
+use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Foundation\Support\PermissionSet;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -16,7 +18,8 @@ use Tests\Support\PeopleFixtures;
 
 /*
  * Security review RW8A-SEC, L1 and M3: which role the audit row of a family or caregiver write names, and that every
- * route which acts for another person asks `accounts.acting_for.use` (plan-WP-08 decisions 4 and 19).
+ * route which acts for another person asks `accounts.acting_for.use` (plan-WP-08 decisions 4 and 19). The last cases are
+ * the points review RW8AF left: leaving names FAD (F3), the accept asks the sender's permission (F5), the list of people (F6).
  */
 
 beforeEach(function (): void {
@@ -198,3 +201,73 @@ it('lets a caregiver end a link of a removed dependant', function (string $side)
     PeopleFixtures::web($caregiver);
     PeopleFixtures::visit("/app/people/{$child->id}")->assertNotFound();
 })->with(['web', 'app']);
+
+it('names FAD on everything an adult writes by leaving a family (F3)', function (string $side): void {
+    [$holder, $karim] = PeopleFixtures::patient('Karim Ali');
+    [$adult, $salma] = PeopleFixtures::patient('Salma');
+    $group = PeopleFixtures::group($karim);
+    $member = PeopleFixtures::adult($group, $salma);
+    PeopleFixtures::share($karim, $adult, ['profile']);
+    PeopleFixtures::share($salma, $holder, ['bookings']);
+
+    if ($side === 'web') {
+        PeopleFixtures::web($adult);
+        PeopleFixtures::form('delete', "/app/family/{$group->id}/members/{$member->id}", [], '/app/family')->assertSessionHasNoErrors();
+    } else {
+        PeopleFixtures::api('DELETE', "/api/v1/families/{$group->id}/members/{$member->id}", [], PeopleFixtures::app($adult))->assertNoContent();
+    }
+
+    expect($member->refresh()->left_at)->not->toBeNull()
+        ->and(srrRole('family_member.left'))->toBe('FAD')
+        ->and(array_column(AccessFixtures::audits('access_grant.revoked'), 'actor_role'))->toBe(['FAD', 'FAD']);
+})->with(['web', 'app']);
+
+it('lets no caregiver in once the sender may not act for the dependant any more (F5)', function (string $side): void {
+    [$user, $holder] = PeopleFixtures::patient('Karim Ali');
+    $child = PeopleFixtures::dependant(PeopleFixtures::group($holder));
+    [$caregiver] = PeopleFixtures::patient('Nasrin');
+    $send = fn (Person $person): array => PeopleFixtures::api('POST', "/api/v1/profiles/{$person->id}/caregiver-links", ['phone' => $caregiver->phone_enc] + srrInvite(), PeopleFixtures::app($user, stepUp: true))
+        ->assertCreated()->json();
+    [$forChild, $forSelf] = [$send($child), $send($holder)];
+    $accept = function (array $sent) use ($side, $caregiver) {
+        if ($side === 'web') {
+            PeopleFixtures::web($caregiver);
+
+            return PeopleFixtures::form('post', "/app/invitations/{$sent['id']}/accept", ['code' => $sent['code']]);
+        }
+
+        return PeopleFixtures::api('POST', "/api/v1/caregiver-links/{$sent['id']}/accept", ['code' => $sent['code']], PeopleFixtures::app($caregiver));
+    };
+    srrNoActing($user);
+    app(PermissionSet::class)->flush();
+    $live = fn (Person $person): int => CaregiverLink::query()->where('person_id', $person->id)->where('status', 'active')->count();
+
+    $refused = $accept($forChild);
+
+    $side === 'web'
+        ? expect(PeopleFixtures::errors($refused))->toBe(['form' => __('accounts_errors.invitation_ended')])
+        : $refused->assertConflict()->assertJsonPath('code', 'invitation_ended');
+    expect($live($child))->toBe(0)->and(AccountInvitation::query()->findOrFail($forChild['id'])->status)->toBe('pending');
+
+    // For the own person nobody needs the permission, and with it the same invitation is good again.
+    $accept($forSelf);
+    PeopleFixtures::sync($holder);
+    $accept($forChild);
+    expect([$live($holder), $live($child)])->toBe([1, 1]);
+    // The accept is the caregiver's act: no row names the sender's role or whom the sender acts for.
+    expect(array_column(AccessFixtures::audits('caregiver_link.accepted'), 'acting_for_person_id'))->toBe([null, null]);
+})->with(['web', 'app']);
+
+it('lists the own person only to someone without accounts.acting_for.use (F6)', function (string $who): void {
+    [$user, , $child, $caregiver] = srrCaredFor();
+    $viewer = $who === 'manager' ? $user : $caregiver;
+    $own = Person::query()->where('user_id', $viewer->id)->sole();
+    $ids = fn (): array => PeopleFixtures::api('GET', '/api/v1/profiles', headers: PeopleFixtures::app($viewer))->assertOk()->json('data.*.id');
+    expect($ids())->toBe([$own->id, $child->id]);
+
+    srrNoActing($viewer);
+    app(PermissionSet::class)->flush();
+
+    expect($ids())->toBe([$own->id])
+        ->and(FamilyMember::query()->where('person_id', $child->id)->whereNull('left_at')->count())->toBe(1);
+})->with(['manager', 'caregiver']);

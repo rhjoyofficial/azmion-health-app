@@ -48,6 +48,7 @@ Core holds the contracts; the modules bind the real answers. Every default fails
 - `Auth\Contracts\PermissionLookup::permissionsFor($user)` (default `NoPermissions`): the keys of the user's active roles; the Gate and the shared `auth.permissions` prop read it.
 - `Auth\Contracts\AccountDisplayName::for($user)`: the shared `auth.user.name`. Bound to `Auth\KindRoutedDisplayName` (see "Shared base" piece 3): the name the account kind's resolver gives, else `MaskedPhoneName` (`*******678`, never the full phone). Modules register a resolver with the tag; they do not bind this contract.
 - `Auth\Contracts\SignInGates` (default `ClosedSignInGates`: consent always due, no sign-up): what Foundation's sign-in flow asks Accounts.
+- `Auth\Contracts\SentInvitations::endAll($userId)` (default `NoSentInvitations`: there are none): what `LockAccount` and `UnlockAccount` ask Accounts beside spending the open tickets, inside their transaction: an invitation a locked account has sent lets nobody in, also after the unlock.
 - `Notify\Sms\SmsSender` (default `UnavailableSmsSender`: `available()` false, `send()` throws `SmsUnavailable`): no SMS gateway in this build (K6); the log-only sender is bound only on a developer PC with sample mode on.
 
 Sign-in tools (WP-07):

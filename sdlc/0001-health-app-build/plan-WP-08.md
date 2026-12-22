@@ -767,6 +767,7 @@ spec/02: `account_invitations` (one table for family, caregiver and own-account 
 - Retention sweep across every module (time-based deletion, the final removal of a removed dependant's record included), the off-site deletion log and its replay after a restore, backups, fraud signals with the family-on-one-phone exclusion and the queue that shows the NID-tries flag of decision 7, consult legal holds in use: **WP-25**.
 - The antivirus scan and PDF rewrite of uploads (spec/03 8.5); until then no WP-08 route accepts a PDF: **WP-18**.
 - The account switcher on one phone, the app lock, the patient app screens PA-*: **WP-28**.
+- The API gives the app the text and version of `caregiver_link`, `dependant_permission` and `family_membership`, by key, before the app sends those versions (`Http/Controllers/Api/ConsentTextsController.php`; review RW8AF, F8): **WP-28**.
 - A real SMS gateway: not in this build (K6).
 - A delivery report of a text that clears `last_notice_at` when the text did not arrive: with the real SMS service (K6; decision 51).
 - A notice to staff about a growing row of due deletions, and a filter "stopped" on AD-23: left out by the lead (22 Dec 2026); a stop tells staff once and shows on its row.
@@ -981,6 +982,42 @@ Decisions on the open points, each the lead's decision under Joy's word of 21 De
 - L16: `remove_nid` on the identity save removes the NID, with the step-up and cool-off of the save; an empty box still leaves it. It counts as no try of a number. Decision 7.
 - W8A-8: the page and the API show the percentage computed at the read, as the missing fields are; the stored column stays what the last save computed. Decision 6.
 - L11, NOT built now, a named item for group F: when an account is erased, its display name in the notices of other people (a caregiver's name in `accounts.caregiver_link_active` and the like) must go too; the erasure row report names these rows. Decisions 31 and 33.
+
+22 Dec 2026, lead's decisions after review RW8AF (`H:/WORK/AZMION/wp08-scratch/review-W8AF/REPORT.md`), built in the round W8AF2:
+- F1, F10: a lock of an account (staff lock or the owner's freeze link) ends every invitation it has sent, of every kind, in the transaction of the lock: status `cancelled`, audit row `invitation.cancelled` with the reason `account_locked`. The unlock does it once more, for a send that committed in the instant after the lock. Invitations the account has received stay. Foundation asks through the Core contract `Auth\Contracts\SentInvitations`. Decision 14.
+- Lock order, completed: groups, persons, users, then invitation rows. `LeaveFamily` ends the waiting invitations of a dissolved family after the user rows.
+- F3: leaving a family is audited with the role FAD. Decision 4.
+- F4: `dontFlash` also holds every field of the allergy and condition forms and the blood group.
+- F5: the accept of a caregiver invitation asks the sender's `accounts.acting_for.use` when the sender manages a dependant; without it the invitation answers `invitation_ended`. Decisions 4 and 21.
+- F6: GET `/api/v1/profiles` lists the own person alone to a viewer without `accounts.acting_for.use`. Decision 4.
+- F7: the cap of 200 rows holds at both isolation levels: the person row is locked by a no-op UPDATE. Decision 9.
+- F9: an accept locks all user rows it will touch once, in id order.
+- Only the holder lets an adult in, at the send and at the accept: one reader (`Families::mayInviteAdults`: the live holder, with `accounts.family_adults.manage`) answers both, the accept under the group lock; otherwise `invitation_ended`. A hand-over ends the open family-adult invitations of the group in its own transaction, after the user rows: status `cancelled`, reason `holder_transferred`. Caregiver invitations of the old holder stay: their accept asks whether the sender still manages the person. Decisions 14, 16 and 21.
+- F2 is built by group B; F8 is on the list "Not in WP-08" for WP-28.
+- **Data requests do not outlive the right to ask** (siblings found by W8AF2; rewritten after review RW8D1, R1 to R6). One reader, `DataRequests::askerRight(request)`, gives `holds`, `paused` or `lost`, with plain reads (`PersonAccess::basis`, nothing in the audit context), by type and origin:
+  - `request` and `consent_withdrawal`: the right that type is asked with today (own person; live manager with the permission; for the export of a dependant removed inside the window `removed_record`). A login that is `locked` gives `paused`. `closed`, `erased` or no longer the right gives `lost`; a `closed` login with its own `switched_off` deletion holds (CR-28).
+  - `operations`: the asker is staff and is not asked. It holds while the person is still a removed dependant past the window, neither erased nor restored.
+  - `paused`: a step of staff, a retry or the job answers 409 `requester_locked`, the request stays open; the export job waits (it ends as `expired` without a file, and staff can start it again after the unlock).
+  - `lost`: the request is closed as `cancelled` (open from every open status, no migration), without an outcome, audit row `data_request.cancelled` with the reason `requester_without_right`; its export job ends as `expired`, its file is deleted. The staff step that met it answers 409 `requester_without_right`, "This request was closed: the person who asked no longer manages this record."
+  - Asked under `PersonGuard::lock` (group, then person) at every staff step, retry, `make()` (a dead open request is closed and a new one made for the one who asks now), before the export job reads and again in its ready transaction.
+  - What ends the right closes the requests in its own transaction, so nothing wakes up when a manager comes back: `LeaveFamily`, `RemoveFamilyAdult`, `RemoveDependant` (correction and deletion; the export keeps the window), and the own-account move (F3).
+  - Words: the asker with an active login gets "A data request you made was closed, because you no longer manage that record."; the live managers, or the person with an own login, get "A data request about {name} was closed before it was finished. You can ask again in My data." Never why somebody left. The accept of a deletion asks the same reader (F1).
+- **An export opened by operations reaches the family (RW8D1, H1).** With `origin = 'operations'` the managers with an active login of the group the person was removed from see that one request in My data, get `accounts.export_ready` and may download it, with the same step-up, cool-off, count and days; a manager who left that group may not. A staff account never gets that notice.
+- **A deletion of a removed dependant is announced (M4)** to those same managers, with the "contact us" words; without one, to operations. **A correction that changes a field always needs an outcome (M5)**, and the audit row of the request names the changed fields, never the values.
+- **The export names a giver of consent only when it is the person or a live manager or caregiver (M1)**; else "a former member". The consent history page keeps the name: the manager who reads it knew them. **The access log is a section of the export (M6)**, built at the join of B and D1 from `AccessLogReader`, own openings left out.
+- The own-account move gets condition (h): at the accept the starter still manages the dependant, with the permission; otherwise `invitation_ended`. Built by F3. Decision 38.
+
+22 Dec 2026, lead's decisions after review RW8C of group C (`H:/WORK/AZMION/wp08-scratch/review-W8C/REPORT.md`), they win over decisions 23 to 25:
+- The language of the proof (H1): every request that gives a consent on a shown text sends `shownLocale` beside `versions`; the row points at exactly that key, version and language. Never the language of the account.
+- AI listening (M1): `allowed()` is also false while the required consent is not current, and it cannot be turned on then; the person's own choice stays stored. A publish sends no event, so a consult already running keeps its answer; a new one needs the current consent anyway (decision 50).
+- `AiListeningChanged` (M2) goes out whenever the answer of `allowed()` changed, also by a withdrawal or renewal of tick 1.
+- Texts (M4, M5): the pair of drafts has a row version, asked at save and at publish (412 when stale); a pair with the same title or the same body in both languages is not complete.
+- A withdrawal names the text in force on its day, also when an older one was accepted (L1). `recorded_at` comes from the clock of the application server (L5); a second server needs one clock source first.
+- **For the package that builds the emergency screen (PA-25): it stands OUTSIDE `consent-current`.** Nobody is asked for a consent before they see the emergency words and numbers.
+
+22 Dec 2026, lead's decisions after review RW8E2 of the staff screens (`review-W8E2/REPORT.md`):
+- **The browser history of every page is encrypted** (`inertia.history.encrypt`), and a sign-out or the sign-in page of a guest throws the key away: Back on a shared PC shows nothing. No page switches it off.
+- **A person's id is on the staff pages that need it:** AD-09 (`personId` on the account and on each family member, and `removedDependants: [{ personId, name, removedOn }]` of the families the person manages), AD-23 and AD-57, as text to copy. The form for a hold offers no consult hold until consults exist (WP-12).
 
 ## Changes of 22 Dec 2026: deletion with a wait (CR-28)
 
