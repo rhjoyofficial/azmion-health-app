@@ -1,4 +1,5 @@
 {
+    "accounts.admin.toast.request_saved": "The request is saved.",
     "accounts.family.default_name": "{name}'s family",
     "accounts.tabs.access_log": "Who saw my record",
     "accounts.tabs.caregivers": "Caregivers",

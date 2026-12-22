@@ -74,6 +74,12 @@ final class ExportJobs
         return $this->move($id, ['queued', 'running'], ['status' => $status]);
     }
 
+    /** Operations ask for a failed export again (AD-23). False when it is not a failed one. */
+    public function requeue(string $id): bool
+    {
+        return $this->move($id, ['failed'], ['status' => 'queued']);
+    }
+
     /**
      * The file is stored: the running export becomes ready until $expiresAt.
      *

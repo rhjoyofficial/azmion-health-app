@@ -1,4 +1,5 @@
 {
+    "accounts.admin.toast.request_saved": "অনুরোধটি সংরক্ষণ হয়েছে।",
     "accounts.family.default_name": "{name}-এর পরিবার",
     "accounts.tabs.access_log": "কে আমার তথ্য দেখেছে",
     "accounts.tabs.caregivers": "পরিচর্যাকারী",

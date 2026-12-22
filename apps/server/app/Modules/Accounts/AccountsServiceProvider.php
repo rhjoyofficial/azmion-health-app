@@ -12,6 +12,8 @@ use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
+use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Policies\DataRightsRequestPolicy;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\PersonAccess;
@@ -23,6 +25,7 @@ use App\Modules\Accounts\Support\Sections\RequestsSection;
 use App\Modules\Accounts\Support\Sections\SecuritySection;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -59,11 +62,16 @@ final class AccountsServiceProvider extends ServiceProvider
         // plan-WP-08 decisions 2, 4 and 40: `{person}` is bound only through PersonAccess, under the scope the route names.
         $this->app->make(Router::class)->aliasMiddleware('person', BindPerson::class);
 
+        // WP-08 group D1 (rights): who reaches a request of the data rights queue (decision 35).
+        Gate::policy(DataRightsRequest::class, DataRightsRequestPolicy::class);
+
         if ($this->app->routesAreCached()) {
             return;
         }
 
         Route::middleware('web')->group(__DIR__.'/routes/web.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
+        // The admin pages of the module (web routes; there is no admin API).
+        Route::middleware('web')->group(__DIR__.'/routes/admin.php');
     }
 }
