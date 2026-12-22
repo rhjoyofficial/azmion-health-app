@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Database\Factories\Doctors;
 
+use App\Modules\Booking\Models\Booking;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DoctorSpeciality;
 use App\Modules\Doctors\Models\Slot;
 use Carbon\CarbonImmutable;
 use DateTimeInterface;
@@ -35,7 +37,17 @@ final class SlotFactory extends Factory
             'hold_expires_at' => null,
             'booking_id' => null,
             'generated_from_template_id' => null,
+            'speciality_id' => fn (array $attributes): string => self::specialityOf($attributes['doctor_id']),
         ];
+    }
+
+    /** The speciality of the slot's own doctor: the primary, else any; a doctor with none gets one, as the primary. */
+    private static function specialityOf(mixed $doctorId): string
+    {
+        $link = DoctorSpeciality::query()->where('doctor_id', $doctorId)->orderByDesc('is_primary')->orderBy('created_at')->first()
+            ?? DoctorSpeciality::factory()->create(['doctor_id' => $doctorId]);
+
+        return $link->speciality_id;
     }
 
     /** A slot from $start for $minutes. */
@@ -55,9 +67,15 @@ final class SlotFactory extends Factory
         ]);
     }
 
-    /** Booked (booking_id stays NULL here: the bookings table is M04's). */
+    /**
+     * Booked by a confirmed booking of its own: a booked slot names its booking (plan-WP-11 decision 34). The booking needs
+     * the slot first, so the slot is made free and then taken.
+     */
     public function booked(): static
     {
-        return $this->state(fn (array $attributes) => ['status' => 'booked']);
+        return $this->afterCreating(function (Slot $slot): void {
+            $booking = Booking::factory()->create(['slot_id' => $slot->id, 'status' => 'confirmed']);
+            $slot->update(['status' => 'booked', 'booking_id' => $booking->id]);
+        });
     }
 }

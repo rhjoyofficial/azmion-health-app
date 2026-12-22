@@ -38,6 +38,22 @@ const SPEC_COLUMN_DEPARTURES = [
     'roles' => ['code' => 'D3', 'account_kind' => 'D3', 'no_health_data' => 'WP-09 30', 'based_on_role_id' => 'WP-09 55'],
     // plan-WP-09: publish at a time (decision 41) and the order on the website (decision 42a, handed over by plan-WP-10).
     'cms_entries' => ['scheduled_version_id' => 'WP-09 41', 'scheduled_for' => 'WP-09 41', 'sort' => 'WP-09 42a'],
+    // plan-WP-11: the application (decisions 7, 8, 11), the registration's end date and the floor under bookability (17, 23,
+    // 24), a profile change that waits (47), the two account-recovery marks (50), the tombstone (58).
+    'doctors' => [
+        'submitted_at' => 'WP-11 7', 'bmdc_number_key' => 'WP-11 8', 'reapply_allowed_from' => 'WP-11 11', 'erase_after' => 'WP-11 11',
+        'retention_override_by' => 'WP-11 11', 'retention_override_reason' => 'WP-11 11', 'credentials_valid_until' => 'WP-11 17',
+        'is_hidden' => 'WP-11 23', 'pending_bio_en' => 'WP-11 47', 'pending_bio_bn' => 'WP-11 47', 'pending_photo_file_id' => 'WP-11 47',
+        'pending_submitted_at' => 'WP-11 47', 'phone_changed_at' => 'WP-11 50', 'phone_changed_by' => 'WP-11 50',
+        'second_step_reset_at' => 'WP-11 50', 'second_step_reset_by' => 'WP-11 50', 'erased_at' => 'WP-11 58',
+    ],
+    'doctor_credentials' => ['warned_at' => 'WP-11 15'],
+    'schedule_exceptions' => ['created_by' => 'WP-11 32', 'slot_minutes' => 'WP-11 32', 'modes' => 'WP-11 32', 'speciality_id' => 'WP-11 32'],
+    'slots' => ['release_to' => 'WP-11 34', 'speciality_id' => 'WP-11 34'],
+    'duty_shifts' => [
+        'published_at' => 'WP-11 40', 'published_by' => 'WP-11 40', 'cancelled_at' => 'WP-11 40', 'cancelled_by' => 'WP-11 40',
+        'cancel_reason' => 'WP-11 40', 'hourly_rate_taka' => 'WP-11 40',
+    ],
     // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.
     'refunds' => ['cause_ref' => 'WP-04 R7'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.
