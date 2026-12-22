@@ -177,7 +177,8 @@ it('finds a patient by the exact phone and shows the account, with the reason on
     $props = accountLookupPage($this, $path);
     $account = $props['account'];
     expect($props['searched'])->toBeTrue()
-        ->and(array_keys($account))->toEqualCanonicalizing(['userId', 'name', 'phoneMasked', 'kind', 'status', 'createdAt', 'lastSignInAt', 'deviceCount', 'openDataRequests', 'families', 'actions'])
+        ->and(array_keys($account))->toEqualCanonicalizing(['userId', 'personId', 'name', 'phoneMasked', 'kind', 'status', 'createdAt', 'lastSignInAt', 'deviceCount', 'openDataRequests', 'families',
+            'removedDependants', 'leftNumberAt', 'leftNumberBy', 'actions'])
         ->and($account['userId'])->toBe($patient->id)
         ->and($account['name'])->toBe('Rahima Begum')
         ->and($account['phoneMasked'])->toEndWith(substr($phone, -3))
@@ -236,7 +237,7 @@ it('shows the family composition read-only: names, roles, relationships and date
             ['Rahima Begum', 'holder', null],
             ['Tuni', 'dependant', 'daughter'],
         ])
-        ->and(array_keys($families[$own->id]['members'][0]))->toEqualCanonicalizing(['name', 'role', 'relationship', 'joinedAt'])
+        ->and(array_keys($families[$own->id]['members'][0]))->toEqualCanonicalizing(['personId', 'name', 'role', 'relationship', 'joinedAt'])
         ->and($families[$own->id]['members'][0]['joinedAt'])->toBeString()
         ->and(collect($families[$second->id]['members'])->pluck('name')->sort()->values()->all())->toBe(['Amena Khatun', 'Rahima Begum'])
         // No birth date, no blood group and no write path: the page only tells operations what to guide.
