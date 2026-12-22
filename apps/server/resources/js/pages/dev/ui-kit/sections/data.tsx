@@ -15,6 +15,7 @@ import type { Column, FilterDef } from '@/kit/data/data-table';
 import type { Paginated } from '@/kit/data/list-query';
 import { Pagination } from '@/kit/data/pagination';
 import { Avatar } from '@/kit/display/avatar';
+import { Disclosure } from '@/kit/display/disclosure';
 import { DoctorCard } from '@/kit/display/doctor-card';
 import type { DoctorCardData } from '@/kit/display/doctor-card';
 import { DraftMark } from '@/kit/display/draft-mark';
@@ -452,6 +453,23 @@ export default function DataSection() {
                         }}
                         headingLevel={4}
                     />
+                </div>
+            </Row>
+            <Row title="Disclosure: closed, open">
+                <div className="max-w-xl">
+                    <Disclosure
+                        title="How do I join a video call?"
+                        headingLevel={4}
+                    >
+                        Open the consult and press the green button.
+                    </Disclosure>
+                    <Disclosure
+                        title="Can I see the same doctor again?"
+                        headingLevel={4}
+                        defaultOpen
+                    >
+                        Yes. Open an old consult and choose the doctor.
+                    </Disclosure>
                 </div>
             </Row>
             <Row title="ListItem: navigation, value, two-line">
