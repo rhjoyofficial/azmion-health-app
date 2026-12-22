@@ -97,13 +97,16 @@ final class MoveFixtures
         return UploadedFile::fake()->createWithContent($name, $bytes ?? CmsFixtures::jpeg(320, 200, CmsFixtures::exifWithLocation('GPS 22.1500N 90.1200E')));
     }
 
-    /** An open support request of $user made by the real guest path; its row. */
-    public static function request(User $user, ?string $new = null, array $form = []): PhoneChangeRequest
+    /** An open support request of $user made by the real guest path, old enough to be approved (CR-33); its row. */
+    public static function request(User $user, ?string $new = null, array $form = [], int $hoursAgo = 72): PhoneChangeRequest
     {
         $new ??= FlowsFixtures::phone();
         self::submit('api', self::ticket($new), self::form($user, $form))->assertStatus(202);
 
-        return PhoneChangeRequest::query()->where('user_id', $user->id)->where('method', 'support_check')->orderByDesc('created_at')->orderByDesc('id')->firstOrFail();
+        $request = PhoneChangeRequest::query()->where('user_id', $user->id)->where('method', 'support_check')->orderByDesc('created_at')->orderByDesc('id')->firstOrFail();
+        DB::update('UPDATE phone_change_requests SET created_at = created_at - make_interval(hours => ?) WHERE id = ?', [$hoursAgo, $request->id]);
+
+        return $request->refresh();
     }
 
     /** What a caller sees: status, body, and every header but the ones that differ per request by nature. */
