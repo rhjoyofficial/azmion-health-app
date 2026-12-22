@@ -583,7 +583,7 @@ function accountsRaceInvitation(User $to, array $change): AccountInvitation
 
 function accountsRaceAccept(User $by, AccountInvitation $invitation, string $code = '123456'): Closure
 {
-    return fn () => app(AcceptInvitation::class)->handle($by, $invitation->id, $code, ['family_membership' => true], ['family_membership' => 1]);
+    return accountsRaceMayAct(fn () => app(AcceptInvitation::class)->handle($by, $invitation->id, $code, ['family_membership' => true], ['family_membership' => 1]));
 }
 
 function accountsRaceDependant(User $actor, ?string $group): Closure
@@ -594,12 +594,12 @@ function accountsRaceDependant(User $actor, ?string $group): Closure
 
 function accountsRaceAdultInvite(User $actor, ?string $group): Closure
 {
-    return fn () => app(InviteFamilyAdult::class)->handle($actor, $group, '+88018'.random_int(10000000, 99999999), Relationship::Spouse);
+    return accountsRaceMayAct(fn () => app(InviteFamilyAdult::class)->handle($actor, $group, '+88018'.random_int(10000000, 99999999), Relationship::Spouse));
 }
 
 /**
- * $work with `accounts.acting_for.use` for everyone: there is no permission catalogue in these races, and what it decides
- * has its own tests (SecurityRoundRolesTest).
+ * $work with the permissions to act for a dependant and to invite an adult for everyone: there is no permission catalogue
+ * in these races, and what they decide has its own tests (SecurityRoundRolesTest, HandOverInvitationsTest).
  */
 function accountsRaceMayAct(Closure $work): Closure
 {
@@ -608,7 +608,7 @@ function accountsRaceMayAct(Closure $work): Closure
         {
             public function permissionsFor(User $user): array
             {
-                return [AccountPermissions::ACTING_FOR];
+                return [AccountPermissions::ACTING_FOR, AccountPermissions::FAMILY];
             }
         });
         $work();
@@ -898,7 +898,7 @@ describe('group A after the security review', function (): void {
         [$caregiver] = accountsRaceLogin();
         $invitation = accountsRaceInvitation($caregiver, ['kind' => 'caregiver', 'family_group_id' => null, 'person_id' => $child, 'scopes' => ['bookings'], 'invited_by' => $manager->id]);
         if ($what === 'widen') {
-            expect(accountsRaceParallel('READ COMMITTED', [accountsRaceMayAct(accountsRaceAccept($caregiver, $invitation))]))->toBe(['ok']);
+            expect(accountsRaceParallel('READ COMMITTED', [accountsRaceAccept($caregiver, $invitation)]))->toBe(['ok']);
         }
         $link = (string) accountsRaceValue($this->a, 'SELECT id FROM caregiver_links WHERE person_id = ?', [$child]);
         $work = [
@@ -995,6 +995,31 @@ describe('group A after the review of the fix round', function (): void {
             ->and(accountsRaceValue($this->a, 'SELECT status FROM account_invitations WHERE id = ?', [$invitation->id]))->toBe('cancelled')
             ->and((int) accountsRaceValue($this->a, "SELECT count(*) FROM audit_logs WHERE action = 'invitation.cancelled' AND subject_id = ?", [$invitation->id]))->toBe(1);
     });
+
+    it('an accept against the hand-over of the family: a member let in before it stays, after it the invitation is over', function (string $order, string $isolation): void {
+        $family = accountsRaceFamily(6, adults: 1);
+        $holder = User::on('accounts_race_a')->findOrFail($family['holderUser']);
+        $next = (string) accountsRaceValue($this->a, "SELECT id FROM family_members WHERE family_group_id = ? AND member_role = 'adult'", [$family['group']]);
+        [$invitee, $person] = accountsRaceLogin();
+        $invitation = accountsRaceInvitation($invitee, ['family_group_id' => $family['group'], 'invited_by' => $holder->id]);
+        $accept = accountsRaceAccept($invitee, $invitation);
+        $handOver = fn () => app(TransferHolder::class)->handle($holder, $family['group'], $next);
+
+        // accept first: the hand-over waits for the family. Hand-over first: the accept waits for the invitation, or for the
+        // family when its code was checked before the hand-over began.
+        [$accepted, $handed] = match ($order) {
+            'accept first' => accountsRaceOverlap($isolation, $accept, $handOver),
+            'hand-over first' => array_reverse(accountsRaceOverlap($isolation, $handOver, $accept)),
+            'hand-over after the code check' => array_reverse(accountsRaceOverlap($isolation,
+                fn () => FamilyGroup::query()->whereKey($family['group'])->lockForUpdate()->firstOrFail(), $accept, $handOver)),
+        };
+
+        $in = $order === 'accept first';
+        expect([$accepted, $handed])->toBe([$in ? 'ok' : 'invitation_ended', 'ok'])
+            ->and(accountsRaceValue($this->a, 'SELECT status FROM account_invitations WHERE id = ?', [$invitation->id]))->toBe($in ? 'accepted' : 'cancelled')
+            ->and((int) accountsRaceValue($this->a, 'SELECT count(*) FROM family_members WHERE person_id = ? AND left_at IS NULL', [$person->id]))->toBe($in ? 1 : 0)
+            ->and(accountsRaceValue($this->a, 'SELECT holder_member_id FROM family_groups WHERE id = ?', [$family['group']]))->toBe($next);
+    })->with(['accept first', 'hand-over first', 'hand-over after the code check'])->with(ACCOUNTS_RACE_LEVELS);
 
     it('two adds at 199 rows: one gets the last place', function (string $what, string $isolation): void {
         [$user, $person] = accountsRaceLogin();
