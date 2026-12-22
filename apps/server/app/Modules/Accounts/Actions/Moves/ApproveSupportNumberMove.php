@@ -105,7 +105,7 @@ final class ApproveSupportNumberMove
 
         if ($request->checked_by === null || ! MoveDeciders::mayDecide($request->checked_by)) {
             $active = User::query()->whereKey($request->checked_by)->where('status', 'active')->exists();
-            $request->forceFill(['status' => 'pending', 'checked_by' => null, 'check_note' => null])->save();
+            $request->forceFill(['status' => 'pending', ...MoveDecision::UNCHECKED])->save();
             $this->audit->audit('phone_move.sent_back', $request, ['status' => 'verified'], ['status' => 'pending'], $active ? self::CHECKER_WITHOUT_KEY : self::CHECKER_GONE);
 
             return true;

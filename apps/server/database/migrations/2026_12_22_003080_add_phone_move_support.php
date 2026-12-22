@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\DB;
  *   decide, as a CHECK that cannot pass on NULL; a support move reaches `completed` only from `verified`; one open
  *   support request per user and per new number; the queue index over pending and verified. The status and method
  *   CHECKs are not rebuilt (on main: pending, verified, rejected, completed; old_and_new_codes, support_check).
+ *   After review RW8D2: a checked move carries what the calls to both numbers gave (H-3).
  * - phone_change_evidence: the re-encoded ID photo of a guest request, written on both branches (request_id NULL at
  *   first, so the answer never depends on a match).
  * - auth_tickets: kinds move_objection (the owner's link in the SMS to the old number) and phone_move (the guest's
@@ -31,10 +32,15 @@ return new class extends Migration
                 ADD COLUMN name_matched boolean NULL,
                 ADD COLUMN birth_date_matched boolean NULL,
                 ADD COLUMN objected_at timestamptz(6) NULL,
+                ADD COLUMN face_matched boolean NULL,
+                ADD COLUMN old_number_answer text NULL,
                 ADD CONSTRAINT phone_change_requests_support_match_check CHECK (method <> 'support_check'
                     OR (name_matched IS NOT NULL AND birth_date_matched IS NOT NULL)),
                 ADD CONSTRAINT phone_change_requests_two_person_check CHECK (status <> 'completed' OR method <> 'support_check'
-                    OR (checked_by IS NOT NULL AND approved_by IS NOT NULL AND approved_by <> checked_by));
+                    OR (checked_by IS NOT NULL AND approved_by IS NOT NULL AND approved_by <> checked_by)),
+                ADD CONSTRAINT phone_change_requests_old_number_answer_check CHECK (old_number_answer IN ('knows','does_not_know','no_answer')),
+                ADD CONSTRAINT phone_change_requests_calls_check CHECK (method <> 'support_check' OR status NOT IN ('verified','completed')
+                    OR (face_matched IS TRUE AND old_number_answer IS NOT NULL AND old_number_answer <> 'does_not_know'));
             CREATE INDEX phone_change_requests_approved_by_index ON phone_change_requests (approved_by);
             CREATE UNIQUE INDEX phone_change_requests_support_user_unique ON phone_change_requests (user_id)
                 WHERE method = 'support_check' AND status IN ('pending','verified');
@@ -110,8 +116,12 @@ return new class extends Migration
             DROP INDEX IF EXISTS phone_change_requests_support_user_unique;
             DROP INDEX IF EXISTS phone_change_requests_approved_by_index;
             ALTER TABLE phone_change_requests
+                DROP CONSTRAINT IF EXISTS phone_change_requests_calls_check,
+                DROP CONSTRAINT IF EXISTS phone_change_requests_old_number_answer_check,
                 DROP CONSTRAINT IF EXISTS phone_change_requests_two_person_check,
                 DROP CONSTRAINT IF EXISTS phone_change_requests_support_match_check,
+                DROP COLUMN IF EXISTS old_number_answer,
+                DROP COLUMN IF EXISTS face_matched,
                 DROP COLUMN IF EXISTS objected_at,
                 DROP COLUMN IF EXISTS birth_date_matched,
                 DROP COLUMN IF EXISTS name_matched,

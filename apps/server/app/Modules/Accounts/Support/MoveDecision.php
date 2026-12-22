@@ -18,6 +18,9 @@ use Illuminate\Database\Eloquent\ModelNotFoundException;
  */
 final class MoveDecision
 {
+    /** What a request that goes back to be checked again loses. */
+    public const array UNCHECKED = ['checked_by' => null, 'check_note' => null, 'face_matched' => null, 'old_number_answer' => null];
+
     public function __construct(private readonly SecondStepLock $lock) {}
 
     /**

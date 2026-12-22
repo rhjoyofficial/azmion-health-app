@@ -34,6 +34,7 @@ Route::prefix('admin/phone-moves')->middleware(['auth', 'device-session', 'surfa
         Route::get('/', [PhoneMoveController::class, 'index'])->defaults('surface', 'admin')->name('index');
         Route::get('{move}', [PhoneMoveController::class, 'show'])->defaults('surface', 'admin')->name('show');
         Route::get('{move}/evidence/{evidence}', [PhoneMoveController::class, 'evidence'])->defaults('surface', 'admin')->name('evidence');
+        Route::post('{move}/numbers', [PhoneMoveController::class, 'numbers'])->defaults('surface', 'admin')->name('numbers');
         Route::post('{move}/check', [PhoneMoveController::class, 'check'])->defaults('surface', 'admin')->name('check');
         Route::post('{move}/approve', [PhoneMoveController::class, 'approve'])->middleware('step_up')->defaults('surface', 'admin')->name('approve');
         Route::post('{move}/refuse', [PhoneMoveController::class, 'refuse'])->defaults('surface', 'admin')->name('refuse');

@@ -891,6 +891,13 @@ export type PhoneMovePageProps = {
         approvableAt: IsoTime | null;
         checkedByName: string | null;
         checkNote: string | null;
+        /** The checker called the new number by video and the face matched the photo; null before a check. */
+        faceMatched: boolean | null;
+        /**
+         * What the person on the old number said when staff called; null before a call. `does_not_know` stands on a pending
+         * request: that call refused the check, and the next one who opens the request must read it first.
+         */
+        oldNumberAnswer: 'knows' | 'does_not_know' | 'no_answer' | null;
         approvedByName: string | null;
         approvedAt: IsoTime | null;
         completedAt: IsoTime | null;
@@ -899,7 +906,15 @@ export type PhoneMovePageProps = {
     /** This admin checked the move, so the approval is not theirs to give. */
     viewerIsChecker: boolean;
     actions: {
-        /** POST { note, reason }: pending only; null otherwise. */
+        /**
+         * POST, answers JSON { old, new }: both full numbers, for the calls. Each press is written down; show them until the
+         * page is left and keep them nowhere. Null once closed. 409 phone_move_account_changed when the account moved on.
+         */
+        numbers: string | null;
+        /**
+         * POST { note, reason, face_matched, old_number_answer }: pending only; null otherwise. `face_matched` must be true;
+         * `old_number_answer` is knows, does_not_know or no_answer, and does_not_know answers 409 phone_move_owner_does_not_know.
+         */
         check: string | null;
         /** POST { reason }: verified only, from approvableAt on, fresh step-up, never the checker; null otherwise. */
         approve: string | null;

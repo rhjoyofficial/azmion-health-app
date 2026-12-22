@@ -12,25 +12,53 @@ use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The first of the two people (plan-WP-08 decision 37): after the video call with the person, which happens outside this
- * system, an OPS or ADM user marks the request `verified`, with a note of that call (`check_note`) and a written reason
- * (the audit row). Nothing moves yet: a second person approves.
+ * The first of the two people (plan-WP-08 decision 37): an OPS or ADM user calls BOTH numbers (review RW8D2, H-3; the calls
+ * happen outside this system, ShowMoveNumbers gives the numbers) and marks the request `verified`, with a note of the video
+ * call (`check_note`), what the two calls gave and a written reason (the audit row). Nothing moves yet: a second person
+ * approves.
+ *
+ * Whoever answers the old number and does not know of the move is the strongest sign of a theft: that answer is kept for
+ * the next one who opens the request, and the check is refused.
  */
 final class CheckSupportNumberMove
 {
+    public const string DOES_NOT_KNOW = 'does_not_know';
+
+    /** What the person on the old number said: phone_change_requests.old_number_answer. */
+    public const array ANSWERS = ['knows', self::DOES_NOT_KNOW, 'no_answer'];
+
     public function __construct(
         private readonly MoveDecision $decision,
         private readonly AuditLogger $audit,
     ) {}
 
-    /** @throws AccountsProblem|AuthorizationException */
-    public function handle(User $checker, string $requestId, string $note, string $reason): void
+    /**
+     * For a face that matched on the video call to the new number: the form takes no other check (CheckNumberMoveRequest).
+     *
+     * @param  string  $oldNumberAnswer  what the old number said: knows, does_not_know or no_answer
+     *
+     * @throws AccountsProblem|AuthorizationException
+     */
+    public function handle(User $checker, string $requestId, string $note, string $reason, string $oldNumberAnswer): void
     {
-        DB::transaction(function () use ($checker, $requestId, $note, $reason): void {
+        $checked = DB::transaction(function () use ($checker, $requestId, $note, $reason, $oldNumberAnswer): bool {
             $request = $this->decision->take($checker, $requestId, ['pending']);
             $this->decision->refuseOwnNumber($checker, $request);
-            $request->forceFill(['status' => 'verified', 'checked_by' => $checker->id, 'check_note' => $note])->save();
-            $this->audit->audit('phone_move.checked', $request, ['status' => 'pending'], ['status' => 'verified', 'checked_by' => $checker->id], $reason);
+            if ($oldNumberAnswer === self::DOES_NOT_KNOW) {
+                $request->forceFill(['old_number_answer' => $oldNumberAnswer])->save();
+                $this->audit->audit('phone_move.owner_does_not_know', $request, [], ['old_number_answer' => $oldNumberAnswer], $reason);
+
+                return false;
+            }
+            $request->forceFill(['status' => 'verified', 'checked_by' => $checker->id, 'check_note' => $note,
+                'face_matched' => true, 'old_number_answer' => $oldNumberAnswer])->save();
+            $this->audit->audit('phone_move.checked', $request, ['status' => 'pending'],
+                ['status' => 'verified', 'checked_by' => $checker->id, 'old_number_answer' => $oldNumberAnswer], $reason);
+
+            return true;
         }, 2);
+        if (! $checked) {
+            throw new AccountsProblem('phone_move_owner_does_not_know', 409);
+        }
     }
 }

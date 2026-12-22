@@ -19,6 +19,7 @@ use App\Models\User;
 use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
 use App\Modules\Accounts\Actions\Moves\RefuseSupportNumberMove;
+use App\Modules\Accounts\Actions\Moves\ShowMoveNumbers;
 use App\Modules\Accounts\Http\Requests\CheckNumberMoveRequest;
 use App\Modules\Accounts\Http\Requests\WrittenReasonRequest;
 use App\Modules\Accounts\Models\Person;
@@ -27,6 +28,7 @@ use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\MoveWait;
 use Carbon\CarbonImmutable;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -39,7 +41,8 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  * PhoneMovePageProps). Every route carries `accounts.phone_move.approve` on the admin surface; the approval also a fresh
  * step-up. What a decision needs is asked in the Actions, under the locks: the buttons here only follow the state.
  *
- * Both numbers are masked on every page. The photo is served only through its request, by a signed link of a few minutes,
+ * Both numbers are masked on every page; numbers() answers them in full, once a press and written down (review RW8D2, H-3:
+ * staff call both sides themselves, never whoever calls in). The photo is served only through its request, by a signed link of a few minutes,
  * and each view writes an access log row.
  */
 final class PhoneMoveController
@@ -95,6 +98,8 @@ final class PhoneMoveController
                 'approvableAt' => self::iso($approvableAt),
                 'checkedByName' => $found->checker === null ? null : $this->names->for($found->checker),
                 'checkNote' => $found->check_note,
+                'faceMatched' => $found->face_matched,
+                'oldNumberAnswer' => $found->old_number_answer,
                 'approvedByName' => $found->approver === null ? null : $this->names->for($found->approver),
                 'approvedAt' => self::iso($found->approved_at),
                 'completedAt' => self::iso($found->completed_at),
@@ -102,6 +107,7 @@ final class PhoneMoveController
             ],
             'viewerIsChecker' => $isChecker,
             'actions' => [
+                'numbers' => $open ? PublicUrl::to($base.'/numbers') : null,
                 'check' => $found->status === 'pending' ? PublicUrl::to($base.'/check') : null,
                 'approve' => $found->status === 'verified' && ! $isChecker && ! $waits ? PublicUrl::to($base.'/approve') : null,
                 'refuse' => $open ? PublicUrl::to($base.'/refuse') : null,
@@ -127,10 +133,21 @@ final class PhoneMoveController
         });
     }
 
+    /**
+     * Both full numbers, for the calls of a check.
+     *
+     * @throws AccountsProblem
+     */
+    public function numbers(Request $request, string $move, ShowMoveNumbers $numbers): JsonResponse
+    {
+        return new JsonResponse($numbers->handle(self::viewer($request), self::find($move)->id), headers: ['Cache-Control' => 'no-store, private']);
+    }
+
     /** @throws AccountsProblem */
     public function check(CheckNumberMoveRequest $request, string $move, CheckSupportNumberMove $check): RedirectResponse
     {
-        $check->handle(self::viewer($request), self::find($move)->id, (string) $request->validated('note'), (string) $request->validated('reason'));
+        $check->handle(self::viewer($request), self::find($move)->id, (string) $request->validated('note'), (string) $request->validated('reason'),
+            (string) $request->validated('old_number_answer'));
 
         return self::done($move, 'accounts.phone_move.toast.checked');
     }
