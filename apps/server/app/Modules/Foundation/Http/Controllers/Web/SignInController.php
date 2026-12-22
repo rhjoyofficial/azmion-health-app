@@ -19,6 +19,7 @@ use App\Modules\Foundation\SignIn\WebSignIn;
 use App\Modules\Foundation\Support\CodeProblem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Response;
 
 /**
@@ -38,6 +39,10 @@ final class SignInController
         $accounts = $step === 'choose_account' ? $request->session()->get(WebSignIn::ACCOUNTS) : null;
         $base = AuthPages::base($at);
         $notice = $request->session()->get(WebSignIn::NOTICE);
+        if ($step === 'phone') {
+            // Whoever stands here is a guest: a session that ran out without a sign-out leaves no readable page behind.
+            Inertia::clearHistory();
+        }
 
         return AuthPages::render(AuthPages::folder($at).'/auth/sign-in', [
             'surface' => $at->value,
