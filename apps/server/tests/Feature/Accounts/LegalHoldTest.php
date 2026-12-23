@@ -121,6 +121,7 @@ it('is asked by the callers the plan names and by no destruction that is not on 
     sort($askers);
 
     // DeletionChecks: AcceptDeletion, the last notice and RunDeletion. ErasedRecord: once more, before the first row goes.
-    // The others count or show holds and destroy nothing.
-    expect($askers)->toBe(['DeletionChecks', 'ErasedRecord', 'LegalHoldController', 'PruneExportsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold']);
+    // ErasureHold (WP-11): before an application, or the working data of a doctor who left, goes; the hold may be on a patient
+    // with the same number. The others count or show holds and destroy nothing.
+    expect($askers)->toBe(['DeletionChecks', 'ErasedRecord', 'ErasureHold', 'LegalHoldController', 'PruneExportsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold']);
 });
