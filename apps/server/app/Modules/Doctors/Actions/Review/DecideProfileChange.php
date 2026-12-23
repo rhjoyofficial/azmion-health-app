@@ -42,6 +42,7 @@ final class DecideProfileChange
         DB::transaction(function () use ($actor, $doctorId, $accept, $reason, $version): void {
             ETag::check('doctors', $doctorId, $version);
             $doctor = Doctor::query()->whereNull('erased_at')->findOrFail($doctorId);
+            $this->guard->stillHolds($actor, PermissionKeys::DOCTOR_APPLICATIONS_DECIDE);
             $this->notSelf->assertNotSelf($actor, $doctorId);
             if ($doctor->pending_submitted_at === null) {
                 throw new DoctorProblem('no_profile_change', 409, namespace: 'doctors_admin');

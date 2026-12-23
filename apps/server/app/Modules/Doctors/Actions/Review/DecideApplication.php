@@ -10,13 +10,13 @@ use App\Core\Http\StaleWrite;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
-use App\Modules\Doctors\Enums\CredentialStatus;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Events\DoctorStatusChanged;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorApprovalReview;
 use App\Modules\Doctors\Models\DoctorCredential;
 use App\Modules\Doctors\Support\ApprovalChecklist;
+use App\Modules\Doctors\Support\ApprovalRound;
 use App\Modules\Doctors\Support\CredentialChoice;
 use App\Modules\Doctors\Support\DoctorConsentStatus;
 use App\Modules\Doctors\Support\DoctorNotices;
@@ -25,6 +25,7 @@ use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\RegistrationNumber;
 use App\Modules\Doctors\Support\RequiredDocuments;
 use App\Modules\Doctors\Support\ReviewGuard;
+use App\Modules\Doctors\Support\SpecialityLock;
 use App\Modules\Foundation\Support\PermissionKeys;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Payments\Actions\Fees\CloseOpenOffer;
@@ -44,7 +45,7 @@ use Illuminate\Support\Facades\DB;
  *
  * With `doctors.approval.second_approver` on, the first approval is only written down: the row keeps the dates that were
  * typed, the status stays `under_review`, and the approval happens when ANOTHER person approves too. What the second one
- * types wins; what that person leaves out is taken from the first. Approvals before the newest submission do not count.
+ * types wins; what that person leaves out is taken from the first. Which approvals count says ApprovalRound.
  *
  * @phpstan-type StoredChecklist array{items: list<array{key: string, text: string, is_ticked: bool}>, credentials: array<string, array<string, string|null>>}
  */
@@ -124,6 +125,7 @@ final class DecideApplication
         ETag::check('doctors', $doctorId, $version);
         // An application that was never sent is no application of a reviewer (R9, H2).
         $doctor = Doctor::query()->whereNull('erased_at')->where('status', '<>', DoctorStatus::Draft->value)->findOrFail($doctorId);
+        $this->guard->stillHolds($reviewer, PermissionKeys::DOCTOR_APPLICATIONS_DECIDE);
         $this->notSelf->assertNotSelf($reviewer, $doctorId);
         if (! in_array($doctor->status, self::OPEN, true)) {
             throw new DoctorProblem('application_already_decided', 409, namespace: 'doctors_admin');
@@ -139,12 +141,13 @@ final class DecideApplication
     private function approve(User $reviewer, Doctor $doctor, array $items, array $choices): void
     {
         $needsTwo = $this->settings->fresh('doctors.approval.second_approver') === true;
-        $earlier = $needsTwo ? $this->earlierApprovals($doctor->id) : [];
+        $earlier = $needsTwo ? ApprovalRound::of($doctor->id) : [];
         if (in_array($reviewer->id, array_column($earlier, 'reviewer_id'), true)) {
             throw new DoctorProblem('second_approver_must_differ', 409, namespace: 'doctors_admin');
         }
-        $choices = [...$this->choicesOf($earlier, $doctor->id), ...$choices];
+        $choices = [...ApprovalRound::choices($earlier, $doctor->id), ...$choices];
         $this->assertComplete($doctor, $items, $choices);
+        $this->credentials->assertPossible($doctor, $choices);
         $this->write($reviewer, $doctor, self::APPROVE, null, $items, $choices);
 
         if ($needsTwo && $earlier === []) {
@@ -166,6 +169,7 @@ final class DecideApplication
      */
     private function close(User $reviewer, Doctor $doctor, string $decision, array $items, array $choices, string $reason): void
     {
+        $this->credentials->assertPossible($doctor, $choices);
         $this->write($reviewer, $doctor, $decision, $reason, $items, $choices);
         foreach ($choices as $credentialId => $choice) {
             $this->credentials->apply($doctor, $credentialId, $choice, $reviewer);
@@ -203,44 +207,12 @@ final class DecideApplication
         }
         // Asked here for the first of two approvals too; ApproveDoctor asks it once more of what then stands.
         RegistrationNumber::assertSame($doctor, $verifying);
-        $hasPrimary = DB::table('doctor_specialities as l')->join('specialities as s', 's.id', '=', 'l.speciality_id')
-            ->where('l.doctor_id', $doctorId)->where('l.is_primary', true)->where('s.is_active', true)->exists();
-        if (! $hasPrimary) {
+        if (! SpecialityLock::primaryIsInUse($doctorId)) {
             $refuse('primary_speciality_missing', 'form');
         }
         if (! $this->consent->isCurrent($doctorId)) {
             $refuse('doctor_consent_required', 'form');
         }
-    }
-
-    /**
-     * The approvals of this round: since the newest submission, compared in SQL with microseconds.
-     *
-     * @return list<DoctorApprovalReview> oldest first
-     */
-    private function earlierApprovals(string $doctorId): array
-    {
-        return array_values(DoctorApprovalReview::query()->where('doctor_id', $doctorId)->where('decision', self::APPROVE)
-            ->whereRaw('decided_at >= (SELECT d.submitted_at FROM doctors d WHERE d.id = doctor_approval_reviews.doctor_id)')
-            ->orderBy('decided_at')->orderBy('id')->get()->all());
-    }
-
-    /**
-     * What the first approver chose, for the documents that still wait: one that was decided meanwhile stands as it is.
-     *
-     * @param  list<DoctorApprovalReview>  $reviews
-     * @return array<string, CredentialChoice>
-     */
-    private function choicesOf(array $reviews, string $doctorId): array
-    {
-        $stored = [];
-        foreach ($reviews as $review) {
-            $stored = [...$stored, ...(array) data_get($review->checklist, 'credentials', [])];
-        }
-        $waiting = DoctorCredential::query()->where('doctor_id', $doctorId)->where('status', CredentialStatus::Pending->value)
-            ->whereKey(array_keys($stored))->pluck('id')->all();
-
-        return array_map(CredentialChoice::from(...), array_intersect_key($stored, array_flip($waiting)));
     }
 
     /**

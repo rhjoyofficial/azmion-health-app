@@ -90,6 +90,17 @@ export default function CredentialsTab({
                         </CredentialRow>
                     ))
                 )}
+                {data.older === null ? null : (
+                    <Link
+                        href={data.older.url}
+                        preserveScroll
+                        className="self-start text-text-link underline underline-offset-4"
+                    >
+                        {t('doctors_admin.credentials.older', {
+                            count: data.older.count,
+                        })}
+                    </Link>
+                )}
             </AdminCard>
             {dialog}
         </div>

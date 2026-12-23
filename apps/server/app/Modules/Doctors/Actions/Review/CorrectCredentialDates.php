@@ -60,6 +60,7 @@ final class CorrectCredentialDates
             $was = DB::selectOne('UPDATE doctors SET updated_at = updated_at WHERE id = ?::uuid RETURNING is_bookable, credentials_valid_until', [$doctorId]);
             $doctor = Doctor::query()->whereNull('erased_at')->findOrFail($doctorId);
             $credential = DoctorCredential::query()->where('doctor_id', $doctorId)->findOrFail($credentialId);
+            $this->guard->stillHolds($actor, PermissionKeys::DOCTOR_CREDENTIALS_APPROVE);
             $this->notSelf->assertNotSelf($actor, $doctorId);
             ETag::check('doctor_credentials', $credential->id, $version);
             if (! in_array($doctor->status, [DoctorStatus::Approved->value, DoctorStatus::Suspended->value], true)) {

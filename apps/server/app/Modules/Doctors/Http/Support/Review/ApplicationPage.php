@@ -12,12 +12,15 @@ use App\Modules\Doctors\Actions\Review\DecideApplication;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Http\Support\CredentialFileAnswer;
 use App\Modules\Doctors\Models\Doctor;
-use App\Modules\Doctors\Models\DoctorApprovalReview;
+use App\Modules\Doctors\Models\DoctorCredential;
 use App\Modules\Doctors\Support\ApprovalChecklist;
+use App\Modules\Doctors\Support\ApprovalRound;
+use App\Modules\Doctors\Support\CredentialChoice;
 use App\Modules\Doctors\Support\DoctorConsentStatus;
 use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\NumberClash;
 use App\Modules\Doctors\Support\RejectionDays;
+use Illuminate\Support\Arr;
 
 /**
  * AD-11: everything a reviewer needs to judge one application, and no byte of a document (plan-WP-11 decisions 11, 20, 21).
@@ -84,19 +87,32 @@ final class ApplicationPage
         ];
     }
 
-    /** @return array{firstApprovedBy: string|null, isFirstApprover: bool}|null */
+    /**
+     * Who approved first, and what that person typed for each document that still waits: it counts where the second one leaves a
+     * document out, so the second one must see it.
+     *
+     * @return array{firstApprovedBy: string|null, isFirstApprover: bool, firstChoices: list<array<string, string|null>>}|null
+     */
     private function secondApproval(User $reader, Doctor $doctor): ?array
     {
         if ($this->settings->fresh('doctors.approval.second_approver') !== true) {
             return null;
         }
-        $first = DoctorApprovalReview::query()->where('doctor_id', $doctor->id)->where('decision', DecideApplication::APPROVE)
-            ->whereRaw('decided_at >= (SELECT d.submitted_at FROM doctors d WHERE d.id = doctor_approval_reviews.doctor_id)')
-            ->orderBy('decided_at')->orderBy('id')->value('reviewer_id');
+        $earlier = ApprovalRound::of($doctor->id);
+        $first = $earlier[0]->reviewer_id ?? null;
+        $choices = ApprovalRound::choices($earlier, $doctor->id);
+        $given = DoctorCredential::query()->whereKey(array_keys($choices))->get()->keyBy('id');
 
         return [
             'firstApprovedBy' => $first === null ? null : (ReviewWords::people([$first])[$first] ?? null),
             'isFirstApprover' => $first === $reader->id,
+            'firstChoices' => array_values(Arr::map($choices, fn (CredentialChoice $choice, string $id): array => [
+                'credentialId' => $id,
+                'decision' => $choice->isVerified ? 'verified' : 'rejected',
+                // A day left out is the one the doctor gave, as the decision takes it.
+                'issuedOn' => $choice->isVerified ? $choice->issuedOn ?? ReviewWords::day($given->get($id)?->issued_on) : null,
+                'expiresOn' => $choice->isVerified ? $choice->expiresOn ?? ReviewWords::day($given->get($id)?->expires_on) : null,
+            ])),
         ];
     }
 

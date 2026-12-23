@@ -19,6 +19,9 @@ final class DoctorTabs
     public const array CLASSES = [
         'profile' => ProfileTab::class,
         'credentials' => CredentialsTab::class,
+        'fees' => FeesTab::class,
+        'schedule' => ScheduleTab::class,
+        'duty' => DutyTab::class,
         'history' => HistoryTab::class,
     ];
 

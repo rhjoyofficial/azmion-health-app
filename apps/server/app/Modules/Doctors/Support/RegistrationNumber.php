@@ -35,13 +35,25 @@ final class RegistrationNumber
     }
 
     /**
+     * @param  list<string>  $accepting  ids of the documents this very decision accepts
+     * @param  string  $code  the words of the refusal: on an application the doctor corrects one of the two, on a doctor who
+     *                        works here a reviewer corrects the number first
+     *
+     * @throws DoctorProblem 422
+     */
+    public static function assertSame(Doctor $doctor, array $accepting = [], string $code = 'registration_number_differs'): void
+    {
+        if (self::differs($doctor, $accepting)) {
+            throw new DoctorProblem($code, 422, 'credentials', 'doctors_admin');
+        }
+    }
+
+    /**
      * The registration that stands once these documents are accepted: one of them takes the place of an older one.
      *
-     * @param  list<string>  $accepting  ids of the documents this very decision accepts
-     *
-     * @throws DoctorProblem 422 `registration_number_differs`
+     * @param  list<string>  $accepting
      */
-    public static function assertSame(Doctor $doctor, array $accepting = []): void
+    public static function differs(Doctor $doctor, array $accepting = []): bool
     {
         $registrations = DoctorCredential::query()->where('doctor_id', $doctor->id)->where('type', DoctorDocumentType::BMDC_REGISTRATION);
         $standing = (clone $registrations)->whereKey($accepting)->get();
@@ -49,11 +61,8 @@ final class RegistrationNumber
             // Only the status says "accepted now": `verified_by` stays on a document that was put back to waiting.
             $standing = $registrations->where('status', CredentialStatus::Verified->value)->get();
         }
-        foreach ($standing as $registration) {
-            if (self::match($registration->number, $doctor->bmdc_number) === self::OTHER) {
-                throw new DoctorProblem('registration_number_differs', 422, 'credentials', 'doctors_admin');
-            }
-        }
+
+        return $standing->contains(fn (DoctorCredential $registration): bool => self::match($registration->number, $doctor->bmdc_number) === self::OTHER);
     }
 
     private static function key(?string $number): string

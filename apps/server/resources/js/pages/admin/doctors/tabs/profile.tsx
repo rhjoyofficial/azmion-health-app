@@ -46,8 +46,8 @@ export default function ProfileTab({ data, page }: DoctorTabProps<'profile'>) {
         'identity' | 'specialities' | 'bmdc' | null
     >(null);
     const close = () => setOpen(null);
-    // The server refuses every write on the reader's own record; the correction of the number is null for the same reader.
-    const isOwn = data.actions.correctBmdc === null;
+    // The server sends no address on the reader's own record and for a doctor who left; the correction stands for all three.
+    const canWrite = data.actions.correctBmdc !== null;
 
     return (
         <div className="flex flex-col gap-6">
@@ -62,7 +62,7 @@ export default function ProfileTab({ data, page }: DoctorTabProps<'profile'>) {
             <AdminCard
                 title={t('doctors_admin.identity.title')}
                 actions={
-                    isOwn ? null : (
+                    !canWrite ? null : (
                         <>
                             <Button
                                 variant="secondary"
@@ -86,7 +86,7 @@ export default function ProfileTab({ data, page }: DoctorTabProps<'profile'>) {
                     )
                 }
             >
-                {isOwn ? (
+                {!canWrite && page.doctor.status !== 'left' ? (
                     <p className="text-body text-text-secondary">
                         {t('doctors_admin.own.body')}
                     </p>
@@ -314,7 +314,7 @@ function IdentityForm({ data, page, onClose }: FormProps) {
     // Everything the form was opened with, the version among it.
     const [opened] = useState({
         version: page.version,
-        url: data.actions.saveIdentity,
+        url: data.actions.saveIdentity ?? '',
         sexes: data.choices.sexes,
     });
     const [name, setName] = useState(page.doctor.name);
@@ -578,7 +578,7 @@ function SpecialitiesForm({ data, page, onClose }: FormProps) {
 
         return {
             version: page.version,
-            url: data.actions.saveSpecialities,
+            url: data.actions.saveSpecialities ?? '',
             choices: [...data.choices.specialities, ...extra],
             max: data.choices.maxSpecialities,
         };
@@ -703,6 +703,7 @@ function BmdcForm({
 }: FormProps & { run: RunAction }) {
     const { t } = useI18n();
     const [number, setNumber] = useState(page.doctor.bmdcNumber);
+    const [version] = useState(page.version);
     const [isBusy, setIsBusy] = useState(false);
     const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -722,7 +723,7 @@ function BmdcForm({
                     {
                         method: 'post',
                         url: data.actions.correctBmdc?.url ?? '',
-                        data: { bmdc_number: number.trim(), reason },
+                        data: { bmdc_number: number.trim(), reason, version },
                     },
                     {
                         onSuccess: onClose,

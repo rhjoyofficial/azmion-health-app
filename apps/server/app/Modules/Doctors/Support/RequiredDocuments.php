@@ -41,19 +41,30 @@ final class RequiredDocuments
     }
 
     /**
-     * What stands in the way of an approval: a type with no accepted document, and a registration that has ended.
+     * What stands in the way of an approval: a type with no accepted document that is still good. One that has ended does not
+     * count, whether the hourly job has seen it or not; a registration without an end never counts.
      *
      * @param  list<string>  $verifying  the types this very decision accepts; the caller checks the dates typed for them
      * @return Collection<int, DoctorDocumentType>
      */
     public function missingForApproval(string $doctorId, array $verifying = []): Collection
     {
-        $today = DhakaTime::date($this->clock->now());
+        return $this->types($this->pairs()->where('d.id', $doctorId)->whereNotIn('t.code', $verifying)
+            ->whereNotExists(fn (Builder $c) => $this->good($this->held($c))));
+    }
 
-        return $this->types($this->pairs()->where('d.id', $doctorId)->whereNotIn('t.code', $verifying)->whereNotExists(
-            fn (Builder $c) => $this->held($c)->where('c.status', CredentialStatus::Verified->value)
-                ->where(fn (Builder $q) => $q->where('c.type', '<>', DoctorDocumentType::BMDC_REGISTRATION)->orWhere('c.expires_on', '>', $today)),
-        ));
+    /**
+     * What a doctor needs before a speciality other than general practice is given to them, whether they have one already or
+     * not: the types the list asks for because of it, without an accepted document that is still good.
+     *
+     * @return Collection<int, DoctorDocumentType>
+     */
+    public function missingForSpeciality(string $doctorId): Collection
+    {
+        $wanted = DB::table('doctors as d')->crossJoin('doctor_document_types as t')->where('d.id', $doctorId)
+            ->where('t.is_active', true)->where('t.is_required', true)->where('t.required_when', DoctorDocumentType::NON_GP_SPECIALITY);
+
+        return $this->types($wanted->whereNotExists(fn (Builder $c) => $this->good($this->held($c))));
     }
 
     /**
@@ -78,6 +89,15 @@ final class RequiredDocuments
                 ->orWhereExists(fn (Builder $s) => $s->selectRaw('1')->from('doctor_specialities as ds')
                     ->join('specialities as s', 's.id', '=', 'ds.speciality_id')
                     ->whereColumn('ds.doctor_id', 'd.id')->where('s.is_gp', false)));
+    }
+
+    /** Accepted, and good beyond today. */
+    private function good(Builder $held): Builder
+    {
+        $today = DhakaTime::date($this->clock->now());
+
+        return $held->where('c.status', CredentialStatus::Verified->value)->where(fn (Builder $q) => $q->where('c.expires_on', '>', $today)
+            ->orWhere(fn (Builder $open) => $open->whereNull('c.expires_on')->where('c.type', '<>', DoctorDocumentType::BMDC_REGISTRATION)));
     }
 
     /** The documents of the pair's doctor and type. */

@@ -53,6 +53,11 @@ export function CredentialRow({
     const { t, locale } = useI18n();
     const format = useFormat();
     const name = credential.typeName[locale];
+    // What was opened on this page: the server says it only with the next page.
+    const [openedHere, setOpenedHere] = useState<number[]>([]);
+    const closed = credential.files.filter(
+        (file, index) => file.isOpened === false && !openedHere.includes(index),
+    ).length;
     const facts = [
         [t('doctors_admin.credential.number'), credential.number],
         [
@@ -135,11 +140,22 @@ export function CredentialRow({
                                 number={index + 1}
                                 document={name}
                                 onRenew={onRenew}
+                                onOpened={() =>
+                                    setOpenedHere((all) => [...all, index])
+                                }
                             />
                         </li>
                     ))}
                 </ul>
             )}
+            {/* A reminder beside the choice and no wall: a colleague may have looked at it together with the reader. */}
+            {children && closed > 0 ? (
+                <p className="text-body-strong text-text-primary">
+                    {closed === credential.files.length
+                        ? t('doctors_admin.file.not_opened')
+                        : t('doctors_admin.file.not_all_opened')}
+                </p>
+            ) : null}
             {children}
         </article>
     );
@@ -171,11 +187,13 @@ function FileOfDocument({
     number,
     document,
     onRenew,
+    onOpened,
 }: {
     file: ReviewFile;
     number: number;
     document: string;
     onRenew: () => void;
+    onOpened: () => void;
 }) {
     const { t } = useI18n();
     const format = useFormat();
@@ -207,6 +225,7 @@ function FileOfDocument({
 
         if (file.link !== null) {
             setAddress(file.link);
+            onOpened();
         } else {
             setAsking(true);
         }
@@ -232,6 +251,7 @@ function FileOfDocument({
 
         if (answer.ok) {
             setAddress(answer.data.url);
+            onOpened();
         } else {
             setRefusal(
                 answer.errors.reason ??

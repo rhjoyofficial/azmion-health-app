@@ -32,6 +32,18 @@ final class ReviewGuard
     }
 
     /**
+     * The key once more, behind the lock and from the tables: whoever waited for the row may have lost the role meanwhile.
+     *
+     * @throws AuthorizationException
+     */
+    public function stillHolds(User $actor, string $key): void
+    {
+        if (! LiveStaffKey::holds($actor->id, $key)) {
+            throw new AuthorizationException("This needs {$key}.");
+        }
+    }
+
+    /**
      * The reason, trimmed.
      *
      * @throws DoctorProblem 422 `reason_missing`

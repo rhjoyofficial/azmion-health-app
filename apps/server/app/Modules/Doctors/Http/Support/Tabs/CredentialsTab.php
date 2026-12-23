@@ -34,9 +34,12 @@ final class CredentialsTab implements DoctorTab
 
         // The versions first, then the documents with their pages: a page that is added in between is not on the screen, so the
         // version must be the one from before it. One that came as a whole in between has none, and no version is refused.
+        ['shown' => $shown, 'folded' => $folded] = $request->boolean('older')
+            ? ['shown' => array_values(DoctorCredential::query()->where('doctor_id', $doctor->id)->get(['id'])->map(fn (DoctorCredential $row): string => $row->id)->all()), 'folded' => 0]
+            : $this->rows->newest($doctor->id);
         $versions = [];
-        foreach (DoctorCredential::query()->where('doctor_id', $doctor->id)->pluck('id') as $id) {
-            $versions[(string) $id] = (string) ETag::of('doctor_credentials', (string) $id);
+        foreach ($shown as $id) {
+            $versions[$id] = (string) ETag::of('doctor_credentials', $id);
         }
 
         return [
@@ -49,7 +52,8 @@ final class CredentialsTab implements DoctorTab
                 'correctDates' => $canDecide && $row['status'] === CredentialStatus::Verified->value
                     ? ReviewWords::write("/admin/doctors/{$doctor->id}/credentials/{$row['id']}/dates")
                     : null,
-            ], $this->rows->of($reader, $doctor, $isOwn)),
+            ], $this->rows->of($reader, $doctor, $isOwn, $shown)),
+            'older' => $folded === 0 ? null : ['count' => $folded, 'url' => PublicUrl::to("/admin/doctors/{$doctor->id}?tab=credentials&older=1")],
             'missingDocuments' => $this->rows->missing($doctor),
             'afterEnd' => $isOwn || ! $isAtWork ? null : $this->afterEnd($reader, $doctor),
         ];

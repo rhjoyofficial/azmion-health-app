@@ -98,6 +98,7 @@ final class SetDoctorStatus
             }
             ETag::check('doctors', $doctorId, $version);
             $doctor = Doctor::query()->whereNull('erased_at')->findOrFail($doctorId);
+            $this->guard->stillHolds($actor, PermissionKeys::DOCTORS_SUSPEND);
             $this->notSelf->assertNotSelf($actor, $doctorId);
             if (! in_array($action, self::possible($doctor), true)) {
                 throw new DoctorProblem('status_not_possible', 409, namespace: 'doctors_admin');

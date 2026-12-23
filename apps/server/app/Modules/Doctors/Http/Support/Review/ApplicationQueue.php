@@ -154,7 +154,7 @@ final class ApplicationQueue
     public function documentsMissing(Request $request): Paginated
     {
         $page = ListQuery::from($request)->defaultSort('full_name')->pages($this->lacking());
-        $names = DoctorDocumentType::query()->orderBy('sort')->orderBy('code')->get()->keyBy('code');
+        $names = DoctorDocumentType::query()->orderBy('sort')->orderBy('code')->get()->toBase()->keyBy('code');
         $missing = [];
         foreach ($this->documents->tasks()->whereIn('d.id', array_map(fn (Doctor $row): string => $row->id, $page->data))->get() as $task) {
             $missing[(string) $task->doctor_id][] = (string) $task->type;

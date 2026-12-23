@@ -384,6 +384,12 @@ function Review({
                                       : t('doctors_admin.second.first', {
                                             name: secondApproval.firstApprovedBy,
                                         })}
+                                {secondApproval.isFirstApprover ? null : (
+                                    <FirstChoices
+                                        choices={secondApproval.firstChoices}
+                                        credentials={credentials}
+                                    />
+                                )}
                             </Alert>
                         )}
                         <RadioGroup<Decision>
@@ -478,6 +484,47 @@ function Review({
                 />
             )}
         </>
+    );
+}
+
+/** What the first person chose: it counts for each document this reader leaves out, with these dates. */
+function FirstChoices({
+    choices,
+    credentials,
+}: {
+    choices: NonNullable<
+        DoctorApplicationPageProps['secondApproval']
+    >['firstChoices'];
+    credentials: ReviewCredential[];
+}) {
+    const { t, locale } = useI18n();
+    const format = useFormat();
+
+    if (choices.length === 0) {
+        return null;
+    }
+
+    return (
+        <ul className="list-disc pl-5">
+            {choices.map((choice) => {
+                const facts = [
+                    credentials.find((row) => row.id === choice.credentialId)
+                        ?.typeName[locale],
+                    choice.issuedOn === null
+                        ? null
+                        : `${t('doctors_admin.credential.issued')} ${format.date(choice.issuedOn)}`,
+                    choice.expiresOn === null
+                        ? null
+                        : `${t('doctors_admin.credential.expires')} ${format.date(choice.expiresOn)}`,
+                ].filter(Boolean);
+
+                return (
+                    <li key={choice.credentialId}>
+                        {`${t(`doctors_admin.second.first_choice.${choice.decision}`)}: ${facts.join(', ')}`}
+                    </li>
+                );
+            })}
+        </ul>
     );
 }
 

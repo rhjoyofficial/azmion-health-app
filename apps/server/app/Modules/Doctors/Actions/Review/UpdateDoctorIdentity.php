@@ -12,9 +12,11 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DoctorDocumentType;
 use App\Modules\Doctors\Models\DoctorQualification;
 use App\Modules\Doctors\Support\DoctorProblem;
 use App\Modules\Doctors\Support\NotSelfRule;
+use App\Modules\Doctors\Support\RequiredDocuments;
 use App\Modules\Doctors\Support\ReviewGuard;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Closure;
@@ -26,6 +28,10 @@ use Illuminate\Support\Facades\DB;
  *
  * A speciality that a block of the weekly plan or a coming extra time still uses cannot be taken away: the slot rule goes by
  * the block, so the doctor would stay on sale in a speciality that is no longer theirs. The plan is changed first.
+ *
+ * A new speciality other than general practice needs the documents the list asks for it, accepted and not over (review of
+ * W11-B, M5): a patient chooses a specialist by it. What the doctor has already is not asked again here; the list "documents
+ * missing" follows that.
  *
  * @phpstan-type Degree array{degree: string, institute: string|null, year: int|null}
  */
@@ -42,6 +48,7 @@ final class UpdateDoctorIdentity
         private readonly SettingsService $settings,
         private readonly ReviewGuard $guard,
         private readonly NotSelfRule $notSelf,
+        private readonly RequiredDocuments $documents,
         private readonly RecomputeBookability $recompute,
         private readonly AuditLogger $audit,
     ) {}
@@ -106,6 +113,7 @@ final class UpdateDoctorIdentity
         DB::transaction(function () use ($actor, $doctorId, $reason, $version, $work): void {
             ETag::check('doctors', $doctorId, $version);
             $doctor = Doctor::query()->whereNull('erased_at')->findOrFail($doctorId);
+            $this->guard->stillHolds($actor, PermissionKeys::DOCTOR_APPLICATIONS_DECIDE);
             $this->notSelf->assertNotSelf($actor, $doctorId);
             if (! in_array($doctor->status, [DoctorStatus::Approved->value, DoctorStatus::Suspended->value], true)) {
                 throw new DoctorProblem('doctor_not_approved', 409, namespace: 'doctors_admin');
@@ -140,6 +148,12 @@ final class UpdateDoctorIdentity
             || DB::table('schedule_exceptions')->where('doctor_id', $doctorId)->whereIn('speciality_id', $gone)->where('ends_at', '>', $now)->exists();
         if ($used) {
             throw new DoctorProblem('speciality_in_plan', 409, 'specialities', 'doctors_admin');
+        }
+        if (DB::table('specialities')->whereIn('id', array_values(array_diff($wanted, $held)))->where('is_gp', false)->exists()) {
+            $missing = $this->documents->missingForSpeciality($doctorId)->pluck('code')->all();
+            if ($missing !== []) {
+                $refuse(in_array(DoctorDocumentType::SPECIALIST_CERTIFICATE, $missing, true) ? 'specialist_certificate_missing' : 'speciality_document_missing', ['missing' => $missing]);
+            }
         }
     }
 

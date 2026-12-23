@@ -57,8 +57,8 @@ final class ProfileTab implements DoctorTab
                 'maxSpecialities' => $this->settings->int('doctors.max_specialities'),
             ],
             'actions' => [
-                'saveIdentity' => PublicUrl::to("{$base}/identity"),
-                'saveSpecialities' => PublicUrl::to("{$base}/specialities"),
+                'saveIdentity' => $canWrite ? PublicUrl::to("{$base}/identity") : null,
+                'saveSpecialities' => $canWrite ? PublicUrl::to("{$base}/specialities") : null,
                 'correctBmdc' => $canWrite ? ReviewWords::write("{$base}/bmdc") : null,
             ],
         ];

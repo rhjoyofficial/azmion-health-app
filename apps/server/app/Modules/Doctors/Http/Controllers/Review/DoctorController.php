@@ -87,9 +87,10 @@ final class DoctorController
 
     public function bmdc(CorrectBmdcRequest $request, string $doctor, CorrectBmdcNumber $correct): RedirectResponse
     {
-        $correct->handle(ReviewAnswer::reader($request), $doctor, (string) $request->validated('bmdc_number'), (string) $request->text('reason'));
+        $isOnRegistration = $correct->handle(ReviewAnswer::reader($request), $doctor, (string) $request->validated('bmdc_number'),
+            (string) $request->text('reason'), ETag::sent($request));
 
-        return ReviewAnswer::done("/admin/doctors/{$doctor}?tab=profile", 'bmdc_saved');
+        return ReviewAnswer::done("/admin/doctors/{$doctor}?tab=profile", $isOnRegistration ? 'bmdc_saved' : 'bmdc_saved_differs');
     }
 
     public function profileChange(DecideProfileChangeRequest $request, string $doctor, DecideProfileChange $decide): RedirectResponse
@@ -103,9 +104,14 @@ final class DoctorController
     public function credential(DecideCredentialRequest $request, string $doctor, string $credential, DecideCredential $decide): RedirectResponse
     {
         $choice = CredentialChoice::from($request->validated());
-        $decide->handle(ReviewAnswer::reader($request), $doctor, $credential, $choice, ETag::sent($request));
+        $left = $decide->handle(ReviewAnswer::reader($request), $doctor, $credential, $choice, ETag::sent($request));
+        $isWorkLeft = $left['slotCount'] > 0 || $left['shifts'] !== [];
 
-        return ReviewAnswer::done("/admin/doctors/{$doctor}?tab=credentials", $choice->isVerified ? 'credential_verified' : 'credential_rejected');
+        return ReviewAnswer::done("/admin/doctors/{$doctor}?tab=credentials", match (true) {
+            ! $choice->isVerified => 'credential_rejected',
+            $isWorkLeft => 'credential_verified_left',
+            default => 'credential_verified',
+        });
     }
 
     public function credentialDates(CorrectDatesRequest $request, string $doctor, string $credential, CorrectCredentialDates $correct): RedirectResponse
