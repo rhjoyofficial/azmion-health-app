@@ -104,7 +104,7 @@ export function StaffPreferences({
         >
             <div className="flex flex-col gap-1">
                 <h2 id={headingId} className="text-h2 text-text-primary">
-                    {t('accounts.staff_prefs.title')}
+                    {t('accounts.preferences.card')}
                 </h2>
                 <p className="text-small text-text-secondary">
                     {t('accounts.staff_prefs.intro')}
@@ -120,7 +120,7 @@ export function StaffPreferences({
             >
                 {prefs.locales.length > 1 ? (
                     <RadioGroup<Locale>
-                        label={t('accounts.staff_prefs.language')}
+                        label={t('accounts.preferences.language')}
                         hint={t('accounts.staff_prefs.language_hint')}
                         error={errors.locale}
                         value={choices.locale}
@@ -133,8 +133,8 @@ export function StaffPreferences({
                     />
                 ) : null}
                 <RadioGroup<Digits>
-                    label={t('accounts.staff_prefs.digits')}
-                    hint={t('accounts.staff_prefs.digits_hint')}
+                    label={t('accounts.preferences.digits')}
+                    hint={t('accounts.preferences.digits_hint')}
                     error={errors.digits}
                     value={choices.digits}
                     onChange={(digits) => change({ digits })}
@@ -142,17 +142,17 @@ export function StaffPreferences({
                     options={[
                         {
                             value: 'latin',
-                            label: t('accounts.staff_prefs.digits_latin'),
+                            label: t('accounts.preferences.digits_latin'),
                         },
                         {
                             value: 'bangla',
-                            label: t('accounts.staff_prefs.digits_bangla'),
+                            label: t('accounts.preferences.digits_bangla'),
                         },
                     ]}
                 />
                 <Checkbox
-                    label={t('accounts.staff_prefs.large_text')}
-                    hint={t('accounts.staff_prefs.large_text_hint')}
+                    label={t('accounts.preferences.large_text')}
+                    hint={t('accounts.preferences.large_text_hint')}
                     error={errors.large_text}
                     checked={choices.large_text}
                     onCheckedChange={(state) =>
@@ -160,8 +160,8 @@ export function StaffPreferences({
                     }
                 />
                 <Checkbox
-                    label={t('accounts.staff_prefs.low_data')}
-                    hint={t('accounts.staff_prefs.low_data_hint')}
+                    label={t('accounts.preferences.low_data')}
+                    hint={t('accounts.preferences.low_data_hint')}
                     error={errors.low_data_mode}
                     checked={choices.low_data_mode}
                     onCheckedChange={(state) =>
@@ -172,7 +172,7 @@ export function StaffPreferences({
                     <Alert
                         tone="success"
                         announce
-                        title={t('accounts.staff_prefs.saved')}
+                        title={t('accounts.preferences.saved')}
                     />
                 ) : null}
                 <Button type="submit" loading={busy} className="self-start">
