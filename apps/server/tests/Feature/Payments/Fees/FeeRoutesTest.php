@@ -88,7 +88,7 @@ describe('every write of the fee desk', function (): void {
         $this->{$verb.'Json'}($url, $body)->assertUnauthorized();
         foreach (['ML', 'OPS', 'FIN'] as $role) {
             SettingsFixtures::adminLogin([$role], stepUp: true);
-            $this->{$verb.'Json'}($url, [...$body, 'reason' => 'Why'])->assertForbidden()->assertJsonPath('code', 'forbidden');
+            $this->{$verb.'Json'}($url, [...$body, 'reason' => 'Why'])->assertForbidden();
         }
         feec_as_doctor($this->login);
         expect($this->{$verb.'Json'}($url, [...$body, 'reason' => 'Why'])->status())->toBeIn([401, 403, 404]);

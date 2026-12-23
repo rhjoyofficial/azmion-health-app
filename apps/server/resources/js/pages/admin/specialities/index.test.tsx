@@ -50,11 +50,11 @@ it('shows both parts as tabs when the server sent both', async () => {
     expect(
         screen.getAllByRole('tab').map((tab) => tab.textContent?.trim()),
     ).toEqual([w('en', 'fees.specialities.tab.list'), w('en', 'fees.title')]);
-    expect(screen.queryByText('1,500 ৳')).toBeNull();
+    expect(screen.queryByText('1,500৳')).toBeNull();
     await userEvent.click(
         screen.getByRole('tab', { name: w('en', 'fees.title') }),
     );
-    expect(screen.getByText('1,500 ৳')).toBeVisible();
+    expect(screen.getByText('1,500৳')).toBeVisible();
 });
 
 describe('the list', () => {
@@ -195,10 +195,8 @@ describe('the fees', () => {
             name: w('en', 'fees.table.caption', { name: 'Heart' }),
         });
 
-        expect(within(table).getByText('1,500 ৳')).toBeVisible();
-        expect(
-            within(table).getByText('1,800 ৳ from 01/02/2027'),
-        ).toBeVisible();
+        expect(within(table).getByText('1,500৳')).toBeVisible();
+        expect(within(table).getByText('1,800৳ from 01/02/2027')).toBeVisible();
         expect(
             within(table).getAllByText(w('en', 'fees.table.none')),
         ).toHaveLength(7);

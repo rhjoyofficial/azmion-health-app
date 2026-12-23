@@ -265,6 +265,7 @@ it('asks for a fresh step-up by itself, not only on the route', function (): voi
 
 it('never rewrites what a price was: after three changes every moment still has its own price', function (): void {
     foreach ([400, 500, 600] as $taka) {
+        AccessFixtures::signIn($this->admin); // the PIN of an hour ago is not fresh any more
         feec_set($this->admin, $this->speciality->id, $taka);
         $this->clock->advance('1 hour');
     }
