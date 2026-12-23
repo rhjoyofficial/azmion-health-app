@@ -138,6 +138,22 @@ it('lets the last adult go when nobody depends on the family any more', function
     expect(dckAsk($moment, dckRequest($moment, $person, $user)))->toBeNull();
 })->with(DCK_ALL);
 
+// Asked at the accept alone: the database lets nobody reach the later moments in this state (003090).
+it('stops for the last adult in use also when they may not manage, and passes when another adult is back', function (): void {
+    [$user, $person, $group] = RightsFixtures::family();
+    [$salma, $own] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult($group, $own, manages: false);
+    $request = DeletionFixtures::asked($own, $salma);
+    expect(dckAsk('accept', $request))->toBeNull();
+
+    $holder = DeletionFixtures::off($person, $user);
+    expect(dckAsk('accept', $request))->toBe(['last_adult_with_dependants', 'last_adult', []]);
+
+    $holder->forceFill(['status' => 'cancelled'])->save();
+    DB::table('users')->where('id', $user->id)->update(['status' => 'active', 'closed_at' => null]);
+    expect(dckAsk('accept', $request))->toBeNull();
+});
+
 it('stops on the word of every blocker, and stores the first', function (string $moment): void {
     [$user, $person] = PeopleFixtures::patient();
     dckBlocker('open_wallet_balance');

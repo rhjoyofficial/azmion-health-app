@@ -381,6 +381,21 @@ it('shows the refusal on the page as sentences and never the word', function ():
         ->and($page['props']['request']['status'])->toBe('in_progress');
 });
 
+it('names the last adult without the manage right on the page as a sentence, the same after a refused accept and on a stopped row', function (): void {
+    $sentence = 'This person is the only adult who can look after the dependants of a family. Another adult must be added first, or the dependants removed.';
+    $request = dacCase('last adult, who may not manage');
+    [$user, $person] = PeopleFixtures::patient();
+    $stopped = DeletionFixtures::off($person, $user, ['stopped_at' => CarbonImmutable::now(), 'stopped_by' => 'last_adult']);
+
+    dacAccept($request)->assertRedirect(dacPath($request));
+    $page = PeopleFixtures::visit(dacPath($request))->assertOk()->viewData('page');
+    expect((string) json_encode($page, JSON_UNESCAPED_SLASHES))->toContain($sentence)->not->toContain('last_adult')
+        ->and($page['props']['request']['status'])->toBe('in_progress');
+
+    $page = PeopleFixtures::visit(dacPath($stopped))->assertOk()->viewData('page');
+    expect($page['props']['request']['switchedOff']['stopped']['reason'])->toBe($sentence);
+});
+
 it('cancels a deletion that a withdrawal opened when the terms were accepted again, and switches nobody off', function (): void {
     [$user, $person] = PeopleFixtures::patient();
     $this->clock->advance('1 minute');

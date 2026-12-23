@@ -179,6 +179,16 @@ it('shows the managers the deletion with the last day to come back and the way t
         ->and(kdRow($this->aunt, $done)['cancelUrl'])->toBe("/app/data-requests/{$done->id}/cancel");
 });
 
+it('lists in the app the accepted deletion of the child and nothing else, to its managers alone', function (): void {
+    DataRightsRequest::factory()->create(['person_id' => $this->child->id, 'requested_by' => $this->holder->id, 'type' => 'correction', 'status' => 'in_progress', 'details_enc' => 'Wrong name']);
+    $request = DeletionFixtures::off($this->child, $this->holder);
+    $url = "/api/v1/profiles/{$this->child->id}/data-requests";
+
+    $rows = PeopleFixtures::api('get', $url, [], PeopleFixtures::app($this->aunt))->assertOk()->json('data');
+    expect(array_column($rows, 'id'))->toBe([$request->id])->and($rows[0]['erase_after'])->toBe('2027-03-16T17:59:59Z');
+    PeopleFixtures::api('get', $url, [], PeopleFixtures::app(PeopleFixtures::patient('A Stranger')[0]))->assertNotFound();
+});
+
 it('counts the last day itself: the date has passed only from the day after', function (): void {
     $request = DeletionFixtures::off($this->child, $this->holder);
 
