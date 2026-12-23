@@ -28,6 +28,7 @@ use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Policies\DataRightsRequestPolicy;
 use App\Modules\Accounts\Policies\LegalHoldPolicy;
 use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
+use App\Modules\Accounts\Settings\DeletionWaitWithinSecurityLog;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\AccountWayBack;
@@ -76,8 +77,8 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->bind(PickedPerson::class, PersonPicker::class);
         // Review RW8AF, F1: the lock of an account ends the invitations it has sent.
         $this->app->bind(SentInvitations::class, EndSentInvitations::class);
-        // plan-WP-08 decision 47: an export link never outlives its file.
-        $this->app->tag([ExportLinkWithinRetention::class], SettingsService::CROSS_CHECKS);
+        // plan-WP-08 decision 47: an export link never outlives its file; decision 51: the security log covers a deletion's wait.
+        $this->app->tag([ExportLinkWithinRetention::class, DeletionWaitWithinSecurityLog::class], SettingsService::CROSS_CHECKS);
         // WP-08 group C (consent), plan-WP-08 decision 24: withdrawing the required tick opens a deletion request. Until
         // the data-rights Action is joined here (step 4) the stand-in refuses, so such a withdrawal writes nothing.
         $this->app->bind(DeletionOnWithdrawal::class, DeletionNotJoined::class);
