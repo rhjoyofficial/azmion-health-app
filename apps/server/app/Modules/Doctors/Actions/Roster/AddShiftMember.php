@@ -16,6 +16,7 @@ use App\Modules\Doctors\Support\SeatRules;
 use App\Modules\Doctors\Support\ShiftDesk;
 use App\Modules\Doctors\Support\ShiftLock;
 use App\Modules\Doctors\Support\ShiftSeats;
+use Illuminate\Support\Facades\Gate;
 
 /**
  * Gives a doctor a seat (plan-WP-11 decisions 41, 42), on a draft or a published shift, also while it runs: somebody falls
@@ -51,6 +52,10 @@ final class AddShiftMember
             $ended = $seat !== null && $seat->checked_out_at !== null;
             if ($seat !== null && ! $ended && ! ($role === MemberRole::Supervisor && $seat->role === MemberRole::DutyDoctor->value)) {
                 throw ShiftDesk::refuse('already_on_shift', 422, 'doctor_id');
+            }
+            // Somebody took this doctor off a running shift: only a planner decides that they come back (ShiftSeats).
+            if ($ended && Gate::forUser($actor)->denies('manage', $shift)) {
+                throw ShiftDesk::refuse('seat_ended', 409, 'doctor_id');
             }
             $this->rules->assertFits($actor, $doctorId, $role, $shift->starts_at, $shift->ends_at, $shift->id);
 
