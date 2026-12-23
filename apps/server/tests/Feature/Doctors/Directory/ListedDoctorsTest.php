@@ -61,8 +61,8 @@ it('leaves a doctor out from the first moment after the last day of the registra
     'the list of the API' => [fn (object $t): array => $t->getJson('/api/v1/doctors')->assertOk()->json('data.*.name'), 'Ends', 'Stays'],
     'the profile of the API' => [fn (object $t): array => array_keys(array_filter($t->doctors, fn (Doctor $doctor): bool => $t->getJson("/api/v1/doctors/{$doctor->id}")->status() === 200)), 'Ends', 'Stays'],
     'the counts of the specialities' => [fn (object $t): array => array_keys(array_filter(array_column($t->getJson('/api/v1/specialities')->assertOk()->json('data'), 'doctor_count', 'slug'))), 'heart', 'skin'],
-    'the photo' => [fn (object $t): array => array_keys(array_filter($t->doctors, fn (Doctor $doctor): bool => $t->get("/doctor-media/{$doctor->photo_file_id}")->status() === 200)), 'Ends', 'Stays'],
-    'the small photo' => [fn (object $t): array => array_keys(array_filter($t->doctors, fn (Doctor $doctor): bool => $t->get("/doctor-media/{$doctor->photo_file_id}/small")->status() === 200)), 'Ends', 'Stays'],
+    'the photo' => [fn (object $t): array => array_keys(array_filter($t->doctors, fn (Doctor $doctor): bool => $t->get("/doctor-media/{$doctor->photo_file_id}")->getStatusCode() === 200)), 'Ends', 'Stays'],
+    'the small photo' => [fn (object $t): array => array_keys(array_filter($t->doctors, fn (Doctor $doctor): bool => $t->get("/doctor-media/{$doctor->photo_file_id}/small")->getStatusCode() === 200)), 'Ends', 'Stays'],
 ]);
 
 it('asks for both: bookable, and a registration that has a last day and has not passed it', function (bool $isBookable, ?string $last, bool $isListed): void {
