@@ -83,7 +83,11 @@ final class PeopleLists
                 AND d.left_at IS NULL ORDER BY d.joined_at, d.id LIMIT 1) AS relationship")
             ->orderBy('display_name')->orderBy('id')->limit(self::PICKER_MAX)->get();
 
-        return array_values($rows->map(function (Person $person) use ($viewer): array {
+        // The pick asks for `profile` (routes/web.php). It comes with every link, but a returned number may take it back alone.
+        $refused = fn (Person $person): bool => self::basisOf($viewer, $person) === PersonBasis::Caregiver
+            && ! in_array(Scope::Profile->value, explode(',', (string) $person->getAttribute('caregiver_scopes')), true);
+
+        return array_values($rows->reject($refused)->map(function (Person $person) use ($viewer): array {
             $kind = match (self::basisOf($viewer, $person)) {
                 PersonBasis::Own => 'self',
                 PersonBasis::FamilyManager => 'dependant',
