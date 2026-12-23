@@ -69,6 +69,17 @@ final class RequiredDocuments
             ->select(['d.id as doctor_id', 't.code as type']);
     }
 
+    /**
+     * What every applicant is asked for, whatever the speciality: the list on the public sign-up page.
+     *
+     * @return Collection<int, DoctorDocumentType>
+     */
+    public static function ofEveryone(): Collection
+    {
+        return DoctorDocumentType::query()->where('is_active', true)->where('is_required', true)
+            ->where('required_when', DoctorDocumentType::ALWAYS)->orderBy('sort')->orderBy('code')->get();
+    }
+
     /** Every doctor (d) beside every type (t) that doctor must have. */
     private function pairs(): Builder
     {

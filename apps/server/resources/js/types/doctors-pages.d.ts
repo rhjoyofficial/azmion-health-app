@@ -194,9 +194,9 @@ export type SignUpStartPageProps = {
     /** `/dev/messages` on a developer PC in sample mode; null on every other server. */
     devMessagesUrl: string | null;
     actions: {
-        /** POST { phone }: the same answer whatever the number. Null while closed. */
+        /** POST { phone }, or { resend: true } for the number in the session: one answer whatever the number. Null while closed. */
         sendCode: string | null;
-        /** POST { phone, code }. Null while closed. */
+        /** POST { code }: the number is the one in the session. Null while closed. */
         verifyCode: string | null;
         signIn: string;
     };

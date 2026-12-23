@@ -205,5 +205,14 @@
     "doctors.withdraw.button": "এই আবেদন মুছে ফেলুন",
     "doctors.withdraw.title": "আবেদনটি মুছে ফেলবেন?",
     "doctors.withdraw.body": "আপনি যা লিখেছেন, আপনার কাগজপত্র আর আপনার অ্যাকাউন্ট মুছে যাবে, আর আপনি সাইন আউট হয়ে যাবেন। এটি আর ফেরানো যাবে না। পরে নতুন করে আবেদন করতে পারবেন।",
-    "doctors.withdraw.confirm": "চিরতরে মুছুন"
+    "doctors.withdraw.confirm": "চিরতরে মুছুন",
+    "doctors.signup.title": "ডাক্তার হিসেবে আবেদন",
+    "doctors.signup.intro": "প্রথমে আপনার ফোন নম্বর যাচাই করুন। এরপর একটি পিন ঠিক করে আবেদনটি পূরণ করবেন; মাঝখানে থেমে পরে আবার শুরু করতে পারবেন।",
+    "doctors.signup.documents": "এগুলো হাতের কাছে রাখুন",
+    "doctors.signup.code_sent": "এই নম্বর দিয়ে এখানে আবেদন করা গেলে আমরা একটি কোড পাঠিয়েছি",
+    "doctors.signup.sign_in": "আগেই আবেদন করেছেন? সাইন ইন করুন",
+    "doctors.signup.closed_title": "এখন নতুন আবেদন নেওয়া হচ্ছে না",
+    "doctors.signup.closed_text": "আগে আবেদন করে থাকলে সাইন ইন করে কাজ চালিয়ে যেতে পারবেন।",
+    "doctors.signup.account_title": "আপনার অ্যাকাউন্ট",
+    "doctors.signup.cancel": "বাতিল"
 }

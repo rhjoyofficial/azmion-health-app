@@ -8,7 +8,9 @@ use App\Modules\Doctors\Http\Controllers\Own\DoctorConsentController;
 use App\Modules\Doctors\Http\Controllers\Own\OwnCredentialsController;
 use App\Modules\Doctors\Http\Controllers\Own\OwnFileController;
 use App\Modules\Doctors\Http\Controllers\Own\OwnProfileController;
+use App\Modules\Doctors\Http\Controllers\SignUp\DoctorSignUpController;
 use App\Modules\Doctors\Http\Middleware\OneUploadAtATime;
+use App\Modules\Doctors\Http\Middleware\RegistrationOpen;
 use App\Modules\Doctors\Http\Support\CredentialFileAnswer;
 use App\Modules\Doctors\Policies\CredentialFilePolicy;
 use App\Modules\Foundation\Support\PermissionKeys;
@@ -17,7 +19,7 @@ use Illuminate\Support\Facades\Route;
 // Group A, apply (plan-WP-11 decisions 4 to 18, 46, 47): the application, own documents, the onboarding consent and the own
 // profile. The Policy abilities of an application have no model: the row is the one of who is signed in, so no address holds
 // a doctor id. No route here carries `step_up`: an applicant is held by `can:` alone (decision 4). Every answer of a page is
-// `no-store` (`auth-page`, R9 (6)). The sign-up pages come with the next step.
+// `no-store` (`auth-page`, R9 (6)). The sign-up pages at the end are for guests.
 Route::prefix('console')->name('console.')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'throttle:api'])->group(function (): void {
     Route::get('application', [ApplicationController::class, 'show'])->middleware(['auth-page', 'can:doctor_application_view'])->name('application');
 
@@ -58,3 +60,17 @@ Route::prefix('console')->name('console.')->middleware(['auth', 'device-session'
 Route::get('console/files/credential/{file}', OwnFileController::class)->whereUuid('file')
     ->middleware(['auth', 'device-session', 'surface:console', 'idle', 'throttle:api', 'can:'.CredentialFilePolicy::VIEW.',file'])
     ->name(CredentialFileAnswer::OWNER_ROUTE);
+
+// Group 3b (decisions 5 and 6): the public sign-up. Two limits by address stand on the steps that send an SMS or make an
+// account; `otp_verify` and `second_step` count the tries. Off in the settings, every form answers 404 and the page says closed.
+Route::prefix('console/sign-up')->name('console.sign-up')->middleware(['guest-surface:console', 'auth-page'])->group(function (): void {
+    Route::get('/', [DoctorSignUpController::class, 'start'])->middleware('throttle:public');
+    Route::get('account', [DoctorSignUpController::class, 'showAccount'])->middleware('throttle:public')->name('.account');
+
+    Route::middleware(RegistrationOpen::class)->group(function (): void {
+        Route::post('code', [DoctorSignUpController::class, 'sendCode'])->middleware(['throttle:otp_send', 'throttle:doctor_registration'])->name('.code');
+        Route::post('verify', [DoctorSignUpController::class, 'verify'])->middleware('throttle:otp_verify')->name('.verify');
+        Route::post('account', [DoctorSignUpController::class, 'register'])->middleware(['throttle:second_step', 'throttle:doctor_registration'])->name('.account.submit');
+        Route::post('cancel', [DoctorSignUpController::class, 'cancel'])->middleware('throttle:public')->name('.cancel');
+    });
+});

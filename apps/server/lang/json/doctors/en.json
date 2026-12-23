@@ -205,5 +205,14 @@
     "doctors.withdraw.button": "Delete this application",
     "doctors.withdraw.title": "Delete your application?",
     "doctors.withdraw.body": "Everything you typed, your documents and your account are deleted, and you are signed out. This cannot be undone. You can start a new application later.",
-    "doctors.withdraw.confirm": "Delete for good"
+    "doctors.withdraw.confirm": "Delete for good",
+    "doctors.signup.title": "Apply as a doctor",
+    "doctors.signup.intro": "Prove your phone number first. Then you set a PIN and fill in the application; you can stop and go on later.",
+    "doctors.signup.documents": "Have these ready",
+    "doctors.signup.code_sent": "If this number can apply here, we sent a code",
+    "doctors.signup.sign_in": "Already applied? Sign in",
+    "doctors.signup.closed_title": "We take no new applications at the moment",
+    "doctors.signup.closed_text": "If you applied before, you can still sign in and go on.",
+    "doctors.signup.account_title": "Your account",
+    "doctors.signup.cancel": "Cancel"
 }
