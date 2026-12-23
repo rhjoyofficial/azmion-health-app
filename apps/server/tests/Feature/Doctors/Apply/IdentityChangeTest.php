@@ -254,7 +254,7 @@ it('resets nothing when the name and the number stay what they are', function (a
 })->with([
     'a save without a change' => [[]],
     'more spaces in the name' => [['name' => ' Sample  Nasrin   Akter ']],
-    'the number in small letters, without the dash' => [['bmdc_number' => ' sample771 ']],
+    'the number in small letters, with one more dash' => [['bmdc_number' => ' sample-7-71 ']],
     'the number with Bangla digits' => [['bmdc_number' => 'SAMPLE-৭৭১']],
     'the sex' => [['sex' => 'male']],
     'the title' => [['title' => 'Prof. Dr.']],

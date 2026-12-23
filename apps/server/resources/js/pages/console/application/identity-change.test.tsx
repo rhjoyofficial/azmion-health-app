@@ -54,9 +54,11 @@ const ALL = [
     'Specialist certificate',
 ];
 
+const put = vi.fn();
+
 beforeEach(() => {
     vi.clearAllMocks();
-    Object.assign(router, { post: vi.fn(), put: vi.fn(), delete: vi.fn() });
+    Object.assign(router, { post: vi.fn(), put, delete: vi.fn() });
     setPageProps({});
 });
 
@@ -89,9 +91,9 @@ const words = () => screen.queryByText(/checked again/);
 
 /** The names of the documents in the notice; none without a notice. */
 const named = () =>
-    [
-        ...(words()?.closest('[role=status]')?.querySelectorAll('li') ?? []),
-    ].map((one) => one.textContent);
+    [...(words()?.closest('[role=status]')?.querySelectorAll('li') ?? [])].map(
+        (one) => one.textContent,
+    );
 
 describe('a change of who the doctor is', () => {
     it.each([
@@ -102,17 +104,20 @@ describe('a change of who the doctor is', () => {
             'SAMPLE-772',
             ['BMDC registration', 'National ID'],
         ],
-    ])('is announced before the save, for %s', async (_, field, value, list) => {
-        const { container } = show();
-        expect(words()).toBeNull();
+    ])(
+        'is announced before the save, for %s',
+        async (_, field, value, list) => {
+            const { container } = show();
+            expect(words()).toBeNull();
 
-        type(field, value);
+            type(field, value);
 
-        expect(words()).toBeVisible();
-        expect(named()).toEqual(list);
-        expect(router.put).not.toHaveBeenCalled();
-        await expectNoAxeViolations(container);
-    });
+            expect(words()).toBeVisible();
+            expect(named()).toEqual(list);
+            expect(put).not.toHaveBeenCalled();
+            await expectNoAxeViolations(container);
+        },
+    );
 
     it('names a document once when both change', () => {
         show();
