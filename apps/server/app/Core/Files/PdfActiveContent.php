@@ -25,6 +25,7 @@ use InflateContext;
  *    text (ReportLab does it), and run lengths. Two filters that make data grow, one behind the other, are refused on
  *    any stream, a picture too, and so is LZW outside pictures. Filter parameters by reference and data in an external
  *    file are refused;
+ *  - a picture (/Subtype /Image, or a filter that makes one) must say its size, and may not hold more: see PdfPicture;
  *  - xref tables and xref streams (PNG predictors; rows capped and counted against the token budget) are read,
  *    and at the end every in-use entry must land on an "N G obj" header this pass read; the object stream of every
  *    compressed entry, found as a reader finds it (newest section first, along /Prev), must be the very stream
@@ -59,6 +60,9 @@ final class PdfActiveContent
 
     public const int TOTAL_CAP_BYTES = 64 * 1048576;
 
+    /** All pictures of a file behind Flate, LZW or run lengths together: five of the largest, thirty colour pages at 300 dpi. */
+    public const int PICTURES_CAP_BYTES = 5 * PdfPicture::MAX_BYTES;
+
     public const int MAX_TOKENS = 2_000_000;
 
     private const array FLATE = ['FlateDecode', 'Fl'];
@@ -70,10 +74,10 @@ final class PdfActiveContent
     /** Filters that only write bytes as text: ASCII85 five characters for four, hex two for one. */
     private const array TEXT = ['ASCII85Decode', 'A85', ...self::ASCII_HEX];
 
-    private const array IMAGE_ONLY_FILTERS = ['DCTDecode', 'DCT', 'JPXDecode', 'CCITTFaxDecode', 'CCF', 'JBIG2Decode'];
+    private const array LZW = ['LZWDecode', 'LZW'];
 
     /** Filters that can turn a few bytes into many: 1,000 times for Flate, more for LZW. */
-    private const array GROWING_FILTERS = [...self::FLATE, ...self::RUN_LENGTH, 'LZWDecode', 'LZW'];
+    private const array GROWING_FILTERS = [...self::FLATE, ...self::RUN_LENGTH, ...self::LZW];
 
     /** What five "!" add up to: "!" is the digit 0. */
     private const int ASCII_85_ZERO = 33 * (85 ** 4 + 85 ** 3 + 85 ** 2 + 85 + 1);
@@ -100,6 +104,9 @@ final class PdfActiveContent
     private const int READ_RAW = 3;
 
     private const int XREF = 4;
+
+    /** A picture: what stands behind its filters is counted, never kept. */
+    private const int PICTURE = 5;
 
     public const int MAX_XREF_ROWS = 1_000_000;
 
@@ -169,6 +176,13 @@ final class PdfActiveContent
     private string $text = '';
 
     private bool $runLengths = false;
+
+    private ?PdfPicture $picture = null;
+
+    /** Counts what the LZW data or the run lengths of a picture stand for. */
+    private PdfLzwLength|PdfRunLength|null $counter = null;
+
+    private int $picturesTotal = 0;
 
     private int $streamDecoded = 0;
 
@@ -522,6 +536,8 @@ final class PdfActiveContent
         $this->textFilter = null;
         $this->text = '';
         $this->runLengths = false;
+        $this->counter = null;
+        $this->picture = $objectStream || $xref ? null : self::picture($entries, $filters);
 
         // An object stream first: readers parse it as objects whatever else its dictionary says.
         $this->mode = match (true) {
@@ -534,22 +550,30 @@ final class PdfActiveContent
             count($filters) > 1 && count(array_intersect($filters, self::GROWING_FILTERS)) > 1 => throw FileRefused::pdfUnreadable(
                 'a stream with two filters that both make it grow',
             ),
-            $subtype === ['/Image'] => self::SKIP,
+            $this->picture !== null => self::PICTURE,
             $filters === [] => $binary ? self::SKIP : self::READ_RAW,
             count($inner) === 1 && in_array($inner[0], self::FLATE, true) => self::INFLATE,
-            count($inner) === 1 && in_array($inner[0], self::RUN_LENGTH, true),
-            array_diff($inner, self::IMAGE_ONLY_FILTERS) === [] => self::SKIP,
+            $inner === [], count($inner) === 1 && in_array($inner[0], self::RUN_LENGTH, true) => self::SKIP,
             default => throw FileRefused::pdfUnreadable('a stream uses filters whose result can not be measured'),
         };
 
         if ($this->mode === self::INFLATE_AND_READ && self::number($entries, 'Predictor') > 1) {
             throw FileRefused::pdfUnreadable('an object stream uses a predictor');
         }
-        if ($this->mode === self::INFLATE) {
+        $packed = $inner[0] ?? '';
+        if ($this->mode === self::INFLATE || $this->mode === self::PICTURE) {
             $this->textFilter = $textFilter;
         }
-        $this->runLengths = $inner !== [] && $this->mode === self::SKIP && $subtype !== ['/Image'] && in_array($inner[0], self::RUN_LENGTH, true);
-        if ($this->mode === self::INFLATE || ($flate && $this->mode !== self::SKIP)) {
+        $this->runLengths = $this->mode === self::SKIP && in_array($packed, self::RUN_LENGTH, true);
+        if ($this->mode === self::PICTURE) {
+            $this->counter = match (true) {
+                in_array($packed, self::LZW, true) => new PdfLzwLength(self::parameters($entries, $textFilter === null ? 0 : 1)),
+                in_array($packed, self::RUN_LENGTH, true) => new PdfRunLength,
+                default => null,
+            };
+        }
+        $this->checkPredictor($entries);
+        if ($this->mode !== self::SKIP && in_array($packed, self::FLATE, true)) {
             $context = inflate_init(ZLIB_ENCODING_DEFLATE);
             $this->inflate = $context !== false ? $context : throw FileRefused::pdfUnreadable('zlib is not available');
         }
@@ -566,6 +590,8 @@ final class PdfActiveContent
                 $this->decoded($data);
             } elseif ($this->runLengths) {
                 $this->grown(self::RUN_LENGTH_GROWTH * strlen($data));
+            } elseif ($this->picture !== null) {
+                $this->readPicture($this->textFilter === null ? $data : $this->fromText($data));
             }
 
             return;
@@ -595,7 +621,9 @@ final class PdfActiveContent
     private function fromText(string $data, bool $last = false): string
     {
         $hex = in_array($this->textFilter, self::ASCII_HEX, true);
-        $this->text .= str_replace([' ', "\t", "\r", "\n"], '', $data);
+        // Form feed and NUL are white space by the PDF standard. Hex takes them; in ASCII85 the viewer (pdf.js 6.5.438,
+        // Ascii85Stream) reads them as digits, so it would inflate other bytes than are counted here: refused below.
+        $this->text .= str_replace([' ', "\t", "\r", "\n", ...($hex ? ["\f", "\0"] : [])], '', $data);
         preg_match($hex ? '/^(?:[0-9A-Fa-f]{2})*+/' : '/^(?:z|[!-u]{5})*+/', $this->text, $match);
         $whole = $match[0] ?? '';
         $this->text = substr($this->text, strlen($whole));
@@ -624,7 +652,8 @@ final class PdfActiveContent
     private function finishStream(): void
     {
         if ($this->textFilter !== null) {
-            $this->inflateBytes($this->fromText('', last: true));
+            $rest = $this->fromText('', last: true);
+            $this->inflate === null ? $this->readPicture($rest) : $this->inflateBytes($rest);
         }
         if ($this->inflate !== null && inflate_get_status($this->inflate) !== ZLIB_STREAM_END) {
             $out = @inflate_add($this->inflate, '', ZLIB_FINISH);
@@ -668,6 +697,7 @@ final class PdfActiveContent
         if ($this->mode === self::XREF) {
             $this->readXrefStream();
         }
+        $this->picture?->finish(self::allParameters($this->streamEntries));
 
         $this->inflate = null;
         $this->collected = '';
@@ -779,6 +809,87 @@ final class PdfActiveContent
         return $at;
     }
 
+    /**
+     * The picture this stream is, or null. Its filters are at most one that writes bytes as text, one that packs them and
+     * one that makes a picture, in this order: anything else can not be measured.
+     *
+     * @param  array<string, list<string>>  $entries
+     * @param  list<string>  $filters
+     */
+    private static function picture(array $entries, array $filters): ?PdfPicture
+    {
+        $codec = array_intersect($filters, PdfPicture::CODECS) !== [] ? $filters[count($filters) - 1] : null;
+        if ($codec === null && ($entries['Subtype'] ?? null) !== ['/Image']) {
+            return null;
+        }
+        $before = $codec === null ? $filters : array_slice($filters, 0, -1);
+        if (in_array($before[0] ?? '', self::TEXT, true)) {
+            array_shift($before);
+        }
+        $packed = array_shift($before);
+        // Behind LZW and run lengths only a length is known, so the size inside a JPEG could not be read there.
+        if ($before !== [] || ($codec !== null && ! in_array($codec, PdfPicture::CODECS, true))
+            || ($packed !== null && ! in_array($packed, $codec === null ? self::GROWING_FILTERS : self::FLATE, true))) {
+            throw FileRefused::pdfUnreadable('a picture with filters whose result can not be measured');
+        }
+
+        return new PdfPicture($entries, $codec, $packed !== null);
+    }
+
+    /** Bytes of a picture behind the filter that writes them as text, if any; Flate comes by inflateBytes(). */
+    private function readPicture(string $bytes): void
+    {
+        if ($this->counter !== null) {
+            $this->pictureGrown($this->counter->add($bytes));
+        } else {
+            $this->picture?->read($bytes);
+        }
+    }
+
+    private function pictureGrown(int $bytes): void
+    {
+        $this->streamDecoded += $bytes;
+        $this->picturesTotal += $bytes;
+        $limit = $this->picture->limit ?? 0;
+        if ($this->streamDecoded > $limit) {
+            throw $limit === PdfPicture::MAX_BYTES
+                ? FileRefused::pdfPictureTooLarge() : FileRefused::pdfUnreadable('a picture that holds more than its size needs');
+        }
+        if ($this->picturesTotal > self::PICTURES_CAP_BYTES) {
+            throw FileRefused::pdfPictureTooLarge();
+        }
+    }
+
+    /**
+     * A reader that undoes a predictor always writes a whole row, however few bytes are left: /Columns alone could ask for
+     * gigabytes. So that row is counted like bytes the stream holds; on a picture it must fit under the picture's limit.
+     *
+     * @param  array<string, list<string>>  $entries
+     */
+    private function checkPredictor(array $entries): void
+    {
+        if ($this->mode === self::XREF || $this->mode === self::READ_RAW || (! isset($entries['DecodeParms']) && ! isset($entries['DP']))) {
+            return;
+        }
+        foreach (self::allParameters($entries) as $parameters) {
+            if (! isset($parameters['Predictor'])) {
+                continue;
+            }
+            $row = 1 / 8;
+            foreach (['Columns' => 1, 'Colors' => 1, 'BitsPerComponent' => 8] as $key => $default) {
+                $value = $parameters[$key] ?? [(string) $default];
+                if (count($value) !== 1 || ! ctype_digit($value[0])) {
+                    throw FileRefused::pdfUnreadable("a predictor whose /{$key} is not a whole number");
+                }
+                $row *= (float) $value[0];
+            }
+            if ($row > ($this->picture !== null ? min($this->picture->limit, PdfPicture::MAX_BYTES) : self::STREAM_CAP_BYTES) || isset($parameters['BPC'])) {
+                throw FileRefused::pdfUnreadable('a predictor with a row larger than its stream may be');
+            }
+            $this->picture === null ? $this->grown((int) ceil($row)) : $this->picturesTotal += (int) ceil($row);
+        }
+    }
+
     private function grown(int $bytes): void
     {
         $this->streamDecoded += $bytes;
@@ -790,6 +901,12 @@ final class PdfActiveContent
 
     private function decoded(string $bytes): void
     {
+        if ($this->picture !== null) {
+            $this->pictureGrown(strlen($bytes));
+            $this->picture->read($bytes);
+
+            return;
+        }
         $this->grown(strlen($bytes));
         if ($this->mode !== self::INFLATE) {
             $this->collected .= $bytes;
@@ -1541,7 +1658,8 @@ final class PdfActiveContent
     }
 
     /**
-     * Filter parameters this check can read: null, one flat dictionary of direct values, or an array of those.
+     * Filter parameters this check can read: null, one flat dictionary of direct values, or an array of those. The one
+     * reference allowed is /JBIG2Globals.
      *
      * @param  list<string>  $value
      */
@@ -1575,8 +1693,53 @@ final class PdfActiveContent
             return false;
         }
         $inner = array_slice($value, 1, -1);
+        // What the JBIG2 pictures of a scan share can only stand in a stream of its own, which is checked like any other.
+        $shared = array_search('/JBIG2Globals', $inner, true);
+        if (is_int($shared) && ($inner[$shared + 3] ?? '') === 'R') {
+            array_splice($inner, $shared + 1, 3, ['null']);
+        }
 
         return ! in_array('R', $inner, true) && ! in_array('<<', $inner, true) && ! in_array('[', $inner, true);
+    }
+
+    /**
+     * The parameters of the filter at $index, [] for none. Beside a list of filters readers want a list of parameters, and
+     * leave out one dictionary that stands there alone.
+     *
+     * @param  array<string, list<string>>  $entries
+     * @return array<string, list<string>>
+     */
+    private static function parameters(array $entries, int $index): array
+    {
+        $alone = ($entries['Filter'][0] ?? '') === '[' && ($entries['DecodeParms'][0] ?? $entries['DP'][0] ?? '') !== '[';
+
+        return $alone ? [] : self::allParameters($entries)[$index] ?? [];
+    }
+
+    /**
+     * Every dictionary of filter parameters, in the order of the filters; plainParameters() has seen that they are flat.
+     *
+     * @param  array<string, list<string>>  $entries
+     * @return list<array<string, list<string>>>
+     */
+    private static function allParameters(array $entries): array
+    {
+        if (isset($entries['DecodeParms'], $entries['DP'])) {
+            throw FileRefused::pdfUnreadable('filter parameters given two times');
+        }
+        [$all, $open] = [[], null];
+        foreach ($entries['DecodeParms'] ?? $entries['DP'] ?? [] as $at => $token) {
+            if ($token === '<<') {
+                $open = $at;
+            } elseif ($token === '>>' && $open !== null) {
+                $all[] = PdfTokens::entries(array_slice($entries['DecodeParms'] ?? $entries['DP'] ?? [], $open + 1, $at - $open - 1));
+                $open = null;
+            } elseif ($token === 'null' && $open === null) {
+                $all[] = [];
+            }
+        }
+
+        return $all;
     }
 
     /**
