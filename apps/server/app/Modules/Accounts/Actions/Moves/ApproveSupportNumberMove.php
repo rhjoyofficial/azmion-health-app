@@ -15,6 +15,7 @@ use App\Models\User;
 use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\DeletionsSinceMove;
 use App\Modules\Accounts\Support\FamiliesSinceMove;
 use App\Modules\Accounts\Support\GrantsSinceMove;
 use App\Modules\Accounts\Support\MoveDeciders;
@@ -52,7 +53,7 @@ use LogicException;
  *  4. the wait (CR-33): the `wait_hours` the request was opened with (L-6) since the owner was warned on the old number, by the server clock,
  *     else 409 `phone_move_too_early` with the time from which it is possible; a move whose owner was never warned is 409
  *     `phone_move_not_warned` (review RW8D2, M-2);
- *  5. the account: still on the number the request was made for, and not closed or erased;
+ *  5. the account: still on the number the request was made for, and not erased (one that is switched off keeps its days);
  *  6. the new number: no patient account holds it (409 `phone_move_unavailable`, nothing written, for staff to refuse).
  *
  * Then, in the same transaction: the number is switched (PhoneSwitch, as in the move with both codes), every device session
@@ -79,6 +80,7 @@ final class ApproveSupportNumberMove
         private readonly SentInvitations $invitations,
         private readonly GrantsSinceMove $since,
         private readonly FamiliesSinceMove $families,
+        private readonly DeletionsSinceMove $deletions,
         private readonly IssueTicket $issue,
         private readonly RecordSecurityEvent $events,
         private readonly Clock $clock,
@@ -163,12 +165,14 @@ final class ApproveSupportNumberMove
         }
 
         $old = (string) $user->phone_enc;
-        $wrong = ReturnMark::undoes($request);
+        // The time of the wrong move, for a way back alone.
+        $since = $request->returns ? (ReturnMark::undoes($request)->completed_at ?? throw new LogicException("The way back {$request->id} undoes no completed move.")) : null;
         $this->complete($request, $approver);
         // A new PIN before anything else (review RW8D2, M-5): somebody who has seen the old one could go straight in, and the
         // cool-off of decision 46 runs only after a reset.
-        // A way back lifts the lock and its mark in the same UPDATE: the table lets no mark stand on an open account.
-        $user->forceFill(['pin_reset_required' => true] + ($request->returns ? ['status' => 'active', 'frozen_phone_hash' => null] : []));
+        // A way back lifts the lock and its mark in the same UPDATE: the table lets no mark stand on an open account. The account is
+        // open again, or closed as it was when its owner asked for the deletion before the wrong move (CR-28).
+        $user->forceFill(['pin_reset_required' => true] + ($since === null ? [] : ['frozen_phone_hash' => null] + $this->deletions->loginAfter($user, $since)));
         $this->phones->to($user, $new);
         // Nothing won before the move acts after it: the tickets first, then the devices, as a staff lock does it.
         $this->tickets->voidAll($user->id, freezeToo: $request->returns);
@@ -176,10 +180,10 @@ final class ApproveSupportNumberMove
         $this->devices->revokeAll($user->id, null, $approver->id);
         $this->events->handle($user, 'phone_changed');
         $this->audit->audit('phone_move.completed', $request, ['status' => 'verified'], ['status' => 'completed', 'approved_by' => $approver->id], $reason);
-        if ($request->returns) {
+        if ($since !== null) {
             $this->events->handle($user, 'number_returned');
-            $this->audit->audit('account.unlocked', $user, ['status' => 'locked'], ['status' => 'active', 'pin_reset_required' => true], $reason);
-            $since = $wrong->completed_at ?? throw new LogicException("The way back {$request->id} undoes no completed move.");
+            $this->audit->audit('account.unlocked', $user, ['status' => 'locked'], ['status' => $user->status, 'pin_reset_required' => true], $reason);
+            $this->deletions->cancel($user, $since);
             $this->since->end($approver, $user, $since);
             $this->families->end($approver, $user, $since, $request->refresh()->completed_at ?? throw new LogicException("The way back {$request->id} is not completed."));
             // No link for the number given up: whoever holds it could lock the owner out with it once more.

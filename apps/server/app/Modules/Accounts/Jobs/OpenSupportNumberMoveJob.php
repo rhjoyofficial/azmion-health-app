@@ -45,8 +45,8 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
 {
     use Queueable;
 
-    /** Accounts a lost number may be moved for: a lock stays on the account through the move. */
-    public const array STATUSES = ['active', 'locked'];
+    /** Accounts a lost number may be moved for: a lock stays on the account through the move, and so do the days of a switched-off one (`closed`, CR-28). */
+    public const array STATUSES = ['active', 'locked', 'closed'];
 
     /** Photos one request carries: the first and those of two more tries. */
     public const int MAX_PHOTOS = 3;

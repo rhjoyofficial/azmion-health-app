@@ -74,8 +74,8 @@ final class DeliverNotification implements ShouldBeEncrypted, ShouldQueue
     /**
      * Nothing goes out to a login that is switched off, and nothing about a switched-off person (CR-28, plan-WP-08 decision
      * 51), read now and not when the notice was written. Two exceptions: what guards the account (`security.`), because the
-     * owner must hear it exactly now, and the account news of a child (`accounts.`) to the people who answer for it. The
-     * in-app row is always kept and waits for the return; a channel held back is finished, so no later run sends it.
+     * owner must hear it exactly now, and the account news of a child (`accounts.`) to the people who answer for it; not
+     * those of an adult, who answers for themself (review RW8F0). The in-app row is always kept and waits for the return; a channel held back is finished, so no later run sends it.
      */
     private function isHeldBack(Notification $notification, SwitchedOffPeople $people): bool
     {
@@ -86,7 +86,13 @@ final class DeliverNotification implements ShouldBeEncrypted, ShouldQueue
             return true;
         }
 
-        return $notification->person_id !== null && ! str_starts_with($notification->template_key, 'accounts.') && $people->isOff($notification->person_id);
+        if ($notification->person_id === null || ! $people->isOff($notification->person_id)) {
+            return false;
+        }
+        $ofChild = str_starts_with($notification->template_key, 'accounts.')
+            && DB::table('persons')->where('id', $notification->person_id)->whereNotNull('user_id')->doesntExist();
+
+        return ! $ofChild;
     }
 
     /** Retries used up: push shows it failed; the job itself lands in failed_jobs for the ops alert. */

@@ -1,0 +1,16 @@
+{
+    "accounts_deletion.stop.account_locked": "The account is locked.",
+    "accounts_deletion.stop.consent_given": "The person has agreed to the terms again.",
+    "accounts_deletion.stop.dependant_restorable": "The family can still bring this person back.",
+    "accounts_deletion.stop.export_open": "A copy of the data is still being made or can still be downloaded.",
+    "accounts_deletion.stop.failed": "The deletion did not work. The system tries it again every day.",
+    "accounts_deletion.stop.last_adult": "This person is the only adult who can look after the dependants of a family. Another adult must be added first, or the dependants removed.",
+    "accounts_deletion.stop.legal_hold": "A legal hold is on this person.",
+    "accounts_deletion.stop.no_manager": "No parent or manager can sign in now to keep this record.",
+    "accounts_deletion.stop.number_move_open": "A number change is still open for this person.",
+    "accounts_deletion.stop.open_critical_alert": "An open matter with a doctor must be finished first.",
+    "accounts_deletion.stop.other": "Another part of the system still needs this data.",
+    "accounts_deletion.stop.requester_not_entitled": "The person who asked no longer manages this record.",
+    "accounts_deletion.stop.sms_unavailable": "Text messages cannot be sent now.",
+    "accounts_deletion.typed_wrong": "These characters do not match. Look at the page and type them again."
+}

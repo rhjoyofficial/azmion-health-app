@@ -187,9 +187,11 @@ final class DataRequests
     }
 
     /**
-     * The locks of every writer (decisions 29 and 33): the family groups the person is or was a dependant of, in id order,
-     * then the no-op UPDATE of `persons` that an erasure takes first. So a request, a cancel, a move by operations, a
-     * deletion run and whoever leaves that family never interleave for one person. What was read before is forgotten.
+     * The locks of whoever writes a request without switching anybody off or on (decision 29): the family groups the person
+     * is or was a DEPENDANT of, in id order, then the no-op UPDATE of `persons` that an erasure takes first. So a request, a
+     * cancel, a step of operations and whoever leaves that family never interleave for one person. What was read before is
+     * forgotten. It does NOT hold the families of an adult: accept, undo, keep and the run take DeletionLocks (decision 33),
+     * which locks every live family of the person before anybody asks who is left with a dependant (review RW8F0, M3).
      */
     public function lockPerson(string $personId): Person
     {

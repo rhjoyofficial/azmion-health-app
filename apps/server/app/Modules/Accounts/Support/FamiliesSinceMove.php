@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
  * The families of an account whose number comes back (plan-WP-08 decision 37, the way back point 9). An adult who came in by
  * an invitation this account sent since the wrong move leaves, as if the holder had taken them out, and so does whoever such
  * an adult let in when they held the family. A holder's place that went to one of them comes back to the account first.
+ * Nobody who is switched off (CR-28) is given a family: they cannot sign in to keep it.
  * What a real person may have needed stands and is named to staff by changes(): a place given to somebody who was there
  * before, a dependant removed, a family left.
  *
@@ -226,7 +227,7 @@ final class FamiliesSinceMove
      * A family that cannot stay with the account or with whom it gave it to: the adult who stays and was there longest holds
      * it, and one with no other adult closes, its dependants removed as RemoveDependant removes them (the records are kept).
      *
-     * @throws AccountsProblem 409 phone_move_family_without_holder: every adult who stays holds a family of their own; one must hand theirs over first
+     * @throws AccountsProblem 409 phone_move_family_without_holder: every adult who stays holds a family of their own or is switched off; staff settle that first
      */
     private function settle(User $staff, User $account, Person $own, FamilyGroup $group, CarbonImmutable $since, CarbonImmutable $at): void
     {
@@ -235,6 +236,7 @@ final class FamiliesSinceMove
         $staying = (clone $live)->whereIn('member_role', self::ADULTS)->whereNotIn('id', $leaving->pluck('id')->all())->where('person_id', '<>', $own->id);
         if ($staying->exists()) {
             $heir = $staying->whereNotIn('person_id', FamilyMember::query()->select('person_id')->where('member_role', 'holder')->whereNull('left_at'))
+                ->whereIn('person_id', Person::query()->open()->select('persons.id'))
                 ->orderBy('joined_at')->orderBy('id')->first() ?? throw new AccountsProblem('phone_move_family_without_holder', 409);
             (clone $live)->where('member_role', 'holder')->update(['member_role' => 'adult', 'updated_at' => $at->format(self::TIME)]);
             $heir->forceFill(['member_role' => 'holder', 'can_manage_dependants' => true, 'updated_at' => $at])->save();
