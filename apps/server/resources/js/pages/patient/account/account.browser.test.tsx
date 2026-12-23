@@ -898,22 +898,31 @@ const shots: Shot[] = [
         guest: true,
         render: () => <LostNumber {...lostNumber(step)} />,
     })),
-    ...(['confirm', 'done', 'noted', 'moved', 'invalid'] as const).map(
-        (state) => ({
-            name: `number-move-object (${state})`,
-            guest: true,
-            render: () => (
-                <NumberMoveObject
-                    state={state}
-                    actions={{
-                        confirm:
-                            state === 'confirm' ? '/phone-move/object/t' : null,
-                        home: '/',
-                    }}
-                />
-            ),
-        }),
-    ),
+    ...(
+        [
+            ['confirm', false],
+            ['confirm', true],
+            ['done', false],
+            ['noted', true],
+            ['moved', false],
+            ['moved', true],
+            ['invalid', false],
+        ] as const
+    ).map(([state, returns]) => ({
+        name: `number-move-object (${state}${returns ? ', way back' : ''})`,
+        guest: true,
+        render: () => (
+            <NumberMoveObject
+                state={state}
+                returns={returns}
+                actions={{
+                    confirm:
+                        state === 'confirm' ? '/phone-move/object/t' : null,
+                    home: '/',
+                }}
+            />
+        ),
+    })),
 ];
 
 function shared(shot: Shot): Record<string, unknown> {

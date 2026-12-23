@@ -219,8 +219,9 @@ it('says on the objection link that the move is done, and objects to nothing', f
     ownerLockApprove($move['request']);
 
     foreach ([$this->get($objection), $this->post($objection)] as $answer) {
-        $props = array_intersect_key(json_decode((string) json_encode($answer->viewData('page')), true)['props'], ['state' => 0, 'actions' => 0]);
+        $props = array_intersect_key(json_decode((string) json_encode($answer->viewData('page')), true)['props'], ['state' => 0, 'returns' => 0, 'actions' => 0]);
         expect(ownerLockState($answer, 'website/number-move-object'))->toBe('moved')
+            ->and($props['returns'])->toBeFalse()
             ->and($props['actions']['confirm'])->toBeNull()
             ->and(AccountsPagesContract::mismatches('website/number-move-object', $props))->toBe([]);
     }

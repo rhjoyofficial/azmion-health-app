@@ -714,6 +714,7 @@ describe('a used-up limit leaves one line where the person pressed', () => {
             <NumberMoveObject
                 key="o"
                 state="confirm"
+                returns={false}
                 actions={{ confirm: '/number-move/x', home: '/' }}
             />,
             'accounts.number_move.confirm',
