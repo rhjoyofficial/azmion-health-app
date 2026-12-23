@@ -726,7 +726,6 @@ const lostNumber = (
 ): LostNumberPageProps => ({
     step,
     newPhoneMasked: step === 'number' ? null : '********678',
-    acceptFrom: null,
     codeLength: 6,
     resendAfterSeconds: 60,
     maxUploadMb: 10,
