@@ -33,8 +33,8 @@ const PDM_WP08_TABLES = [
     'persons', 'person_identities', 'person_allergies', 'person_conditions', 'privacy_rules', 'family_groups',
     'family_members', 'account_invitations', 'caregiver_links', 'access_grants', 'consent_records', 'data_rights_requests',
     'export_jobs', 'legal_holds', 'users', 'user_roles', 'user_two_factor', 'device_sessions', 'auth_events', 'auth_tickets',
-    'otp_codes', 'phone_change_requests', 'idempotency_keys', 'sessions', 'personal_access_tokens', 'notifications',
-    'message_logs', 'access_logs', 'audit_logs', 'deletion_logs',
+    'otp_codes', 'phone_change_requests', 'phone_change_evidence', 'idempotency_keys', 'sessions', 'personal_access_tokens',
+    'notifications', 'message_logs', 'access_logs', 'audit_logs', 'deletion_logs',
 ];
 
 function pdmColumnExists(string $column): bool

@@ -564,7 +564,7 @@ it('counts what it keeps by every column that leads to the person, and says so a
 
     [$user, $person] = PeopleFixtures::patient();
     // They opened the record of somebody else, passed a limit once, and a hold lay on a consult of theirs.
-    DB::table('access_logs')->insert(['occurred_at' => now(), 'user_id' => $user->id, 'role' => 'PAT', 'person_id' => $child->id, 'subject_type' => 'persons', 'subject_id' => $child->id, 'basis' => 'manager']);
+    DB::table('access_logs')->insert(['occurred_at' => now(), 'user_id' => $user->id, 'role' => 'PAT', 'person_id' => $child->id, 'subject_type' => 'persons', 'subject_id' => $child->id, 'basis' => 'acting_for']);
     app(RaiseFraudSignal::class)->handle('other', 'users', $user->id, 50, ['kind' => 'nid_tries']);
     $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id]);
     $hold = LegalHold::factory()->onConsult($consult->id)->create();
@@ -596,7 +596,7 @@ const ERASE_SECRETS = [
 it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {
     $tables = array_merge(...array_map(fn (PersonDataSection $section): array => $section->tables(), app(PersonDataRegistry::class)->sections()));
     $found = array_map(fn (object $row): string => "{$row->t}.{$row->c}", DB::select("SELECT table_name AS t, column_name AS c FROM information_schema.columns
-        WHERE table_schema = current_schema() AND data_type IN ('text', 'character varying') AND table_name = ANY (?::text[])
+        WHERE table_schema = current_schema() AND udt_name IN ('text', 'varchar', 'citext') AND table_name = ANY (?::text[])
           AND (column_name ~ '_enc$|note|reason|comment|message|description' OR column_name IN ('name', 'email', 'display_name', 'substance', 'substance_generic'))
         ORDER BY 1, 2", ['{'.implode(',', $tables).'}']));
 
@@ -800,7 +800,7 @@ it('sends one last text to the number they had', function (): void {
 
 it('stays erased when that text cannot be sent, and reports it', function (): void {
     Exceptions::fake();
-    DB::table('notification_templates')->where('key', 'accounts.account_deleted')->delete();
+    DB::table('notification_templates')->where('key', 'accounts.account_deleted')->update(['status' => 'retired']);
     [, $person] = PeopleFixtures::patient();
 
     ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));

@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Audit\AuditLogger;
 use App\Core\Notify\Sms\SmsSender;
 use App\Core\Notify\Sms\SmsUnavailable;
 use App\Models\User;
@@ -154,7 +155,7 @@ it('stops with the word of what stands in the way, writes nothing else, and tell
         ->and([DB::table('persons')->where('id', $person->id)->value('display_name'), DB::table('deletion_logs')->count(), DB::table('users')->where('id', $user->id)->value('phone_enc')])->toBe($before)
         ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(1)
         ->and($audit)->toHaveCount(1)
-        ->and(json_decode((string) $audit[0]->after, true))->toBe(['stopped_by' => $word]);
+        ->and(json_decode((string) $audit[0]->after, true))->toBe(['stopped_by' => app(AuditLogger::class)->hmac($word)]);
 })->with([
     'a legal hold' => ['legal_hold', fn (User $user, Person $person) => LegalHold::factory()->create(['person_id' => $person->id])],
     'a copy that is being made' => ['export_open', fn (User $user, Person $person) => ErasureFixtures::exportJob($person, $user, 'queued')],

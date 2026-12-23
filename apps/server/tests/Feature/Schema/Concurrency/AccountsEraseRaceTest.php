@@ -29,6 +29,7 @@ use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\CodeProblem;
 use App\Modules\Foundation\Support\TicketKind;
 use Carbon\CarbonImmutable;
+use Database\Seeders\Accounts\ConsentDocumentSeeder;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Database\Seeders\Foundation\PermissionCatalogueSeeder;
@@ -104,6 +105,8 @@ function eraseRaceCleanup(PDO $pdo, string $marker, bool $definitions): void
         $pdo->prepare("DELETE FROM \"{$table}\" WHERE id >= ?::uuid")->execute([$marker]);
     }
     $pdo->prepare('DELETE FROM staff_profiles WHERE user_id >= ?::uuid')->execute([$marker]);
+    // A doctor has a random id, so the marker finds them by their login.
+    $pdo->prepare('DELETE FROM doctors WHERE user_id >= ?::uuid')->execute([$marker]);
     if ($definitions) {
         $pdo->exec('DELETE FROM setting_definitions');
     }
@@ -298,6 +301,8 @@ beforeEach(function (): void {
         }
         (new PermissionCatalogueSeeder)->run();
         (new NotificationTemplateSeeder)->run();
+        // The end of a caregiver link and keeping an account write a consent row, on the published text.
+        (new ConsentDocumentSeeder)->run();
     });
     DeletionFixtures::everythingIsBuilt();
     Queue::fake();
