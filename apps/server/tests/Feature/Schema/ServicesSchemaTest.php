@@ -978,6 +978,8 @@ function servicesRaceCleanupSince(PDO $pdo, string $marker): void
         JOIN pg_namespace n ON n.oid = c.relnamespace
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
         WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition")->fetchAll(PDO::FETCH_COLUMN);
+    // A doctor has a random id, so the marker finds them by their login.
+    $pdo->prepare('DELETE FROM doctors WHERE user_id >= ?::uuid')->execute([$marker]);
     foreach ($tables as $table) {
         $statement = $pdo->prepare("DELETE FROM \"{$table}\" WHERE id >= ?::uuid");
         $statement->execute([$marker]);

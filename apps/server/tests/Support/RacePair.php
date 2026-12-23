@@ -66,11 +66,13 @@ final class RacePair
             JOIN pg_namespace n ON n.oid = c.relnamespace
             JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
             WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition")->fetchAll(PDO::FETCH_COLUMN);
+        // A doctor has a random id, so the marker finds them by their login.
+        foreach (['doctor_specialities', 'doctor_calendars'] as $table) {
+            $pdo->prepare("DELETE FROM {$table} WHERE doctor_id IN (SELECT id FROM doctors WHERE user_id >= ?::uuid)")->execute([$this->marker]);
+        }
+        $pdo->prepare('DELETE FROM doctors WHERE user_id >= ?::uuid')->execute([$this->marker]);
         foreach ($tables as $table) {
             $pdo->prepare("DELETE FROM \"{$table}\" WHERE id >= ?::uuid")->execute([$this->marker]);
-        }
-        foreach (['doctor_specialities', 'doctor_calendars'] as $table) {
-            $pdo->prepare("DELETE FROM {$table} WHERE doctor_id >= ?::uuid")->execute([$this->marker]);
         }
         if ($this->seeded) {
             $pdo->exec('DELETE FROM setting_definitions');
