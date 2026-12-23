@@ -127,8 +127,8 @@ function wp11b_wipe(string $doctorId): bool
         return false;
     }
 
-    return DB::update("UPDATE doctors SET erased_at = ?, reapply_allowed_from = NULL, erase_after = NULL, retention_override_by = NULL, retention_override_reason = NULL
-        WHERE id = ?::uuid", ['2027-01-15 06:00:00+00', $doctorId]) === 1;
+    return DB::update('UPDATE doctors SET erased_at = ?, reapply_allowed_from = NULL, erase_after = NULL, retention_override_by = NULL, retention_override_reason = NULL
+        WHERE id = ?::uuid', ['2027-01-15 06:00:00+00', $doctorId]) === 1;
 }
 
 /** The catalogue switches a speciality off, the real Action. False: refused, a doctor at work has it as the primary one. */
