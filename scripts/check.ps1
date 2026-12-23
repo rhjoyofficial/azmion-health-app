@@ -42,6 +42,9 @@ $steps = @(
     # A production install (`composer install --no-dev`) cannot load the sample data classes (plan-WP-05 R23).
     @{ Name = 'Production autoload has no sample data'; Php = @('sh', 'scripts/no-dev-autoload.sh') }
     @{ Name = 'PHP tests (Pest, parallel)';  Php = @('php', 'artisan', 'test', '--parallel') }
+    # The public website, served by a container of its own and walked in Chromium (plan-WP-10 decision 42). It uses the
+    # build made above and its own database, <TestDatabase>_site. No flag skips it; CI runs the same journeys.
+    @{ Name = 'Site journeys (served app, Chromium)'; Script = 'scripts/site-journeys.ps1' }
 )
 
 $failed = @()
@@ -63,6 +66,8 @@ foreach ($step in $steps) {
     } elseif ($step.Py) {
         Push-Location $root
         try { & python @($step.Py) } finally { Pop-Location }
+    } elseif ($step.Script) {
+        & (Join-Path $root $step.Script) -ServerPath $root -EnvFile $envFile -TestDatabase $TestDatabase -Built
     } else {
         Push-Location $server
         try { & pnpm @($step.Js) } finally { Pop-Location }
