@@ -43,6 +43,7 @@ final class PhoneChangeRequestFactory extends Factory
                 'new_phone_enc' => $phone,
                 'name_matched' => $nameMatched,
                 'birth_date_matched' => $birthDateMatched,
+                'wait_hours' => 24,
             ];
         });
     }

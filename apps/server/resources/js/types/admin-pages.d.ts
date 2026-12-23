@@ -775,6 +775,19 @@ export type LookedUpFamily = {
  * The one patient account an exact phone found (decision 36). The search reads patient accounts only: a number held by
  * a doctor, partner or staff account, or by nobody, answers exactly like no match.
  */
+/**
+ * What the lock of an account is. `staff`: staff locked it, and an unlock only opens it. `left_number`: it is locked for the
+ * holder of a number it left (decision 37, the way back), by the link that number got after the move or by an admin. Say
+ * this beside the unlock button: unlocking says that the number the account has NOW is the owner's, it ends the way back, and
+ * the next sign-in needs a new PIN.
+ */
+export type AccountLock = {
+    for: 'staff' | 'left_number';
+    /** Null for `staff`, and when the event is no longer kept. */
+    by: 'link' | 'admin' | null;
+    at: IsoTime | null;
+};
+
 export type LookedUpAccount = {
     userId: string;
     /** The person of this login, never the user id: what the staff forms ask for, shown as text to copy. */
@@ -799,11 +812,25 @@ export type LookedUpAccount = {
         /** The time of the removal; the page shows its day. */
         removedOn: IsoTime;
     }[];
+    /**
+     * The search was for a number this account left, not for the one it has (decision 37): when it left it; null when the
+     * account holds the number that was searched.
+     */
+    leftNumberAt: IsoTime | null;
+    /** How it left: a move two staff decided, or one with a code to both numbers; null with `leftNumberAt`. */
+    leftNumberBy: 'support' | 'both_codes' | null;
+    /** Null unless `status` is locked. */
+    lock: AccountLock | null;
     actions: {
         /** POST { reason } (foundation.users.lock); null when already locked or without the key. */
         lock: string | null;
         /** POST { reason } (foundation.users.unlock, ADM); null unless locked, or without the key. */
         unlock: string | null;
+        /**
+         * POST { reason } (ADM): locks the account for the holder of the number that was searched, who may then ask for it
+         * back on the lost-number page. Null unless `leftNumberAt` is set, and when it is locked that way already.
+         */
+        lockForReturn: string | null;
         /** POST { reason }: every device signed out. */
         signOutAll: string;
         /**
@@ -838,9 +865,20 @@ export type AccountLookupPageProps = {
     };
 };
 
+/** What became of the other requests for the same account in the last 90 days (decision 37). */
+export type EarlierMoves = {
+    /** The owner stopped so many of them. */
+    objected: number;
+    /** Staff refused so many of them. */
+    refused: number;
+    lastObjectedAt: IsoTime | null;
+};
+
 /** One open support number move in the queue (decision 37). */
 export type PhoneMoveRow = {
     requestId: string;
+    /** Mark a true row: the holder of a number the account LEFT asks for it back (see PhoneMovePageProps). */
+    returns: boolean;
     accountName: string;
     /** The account's number (the old one), masked. */
     oldPhoneMasked: string;
@@ -848,6 +886,10 @@ export type PhoneMoveRow = {
     status: 'pending' | 'verified';
     nameMatched: boolean;
     birthDateMatched: boolean;
+    /** Mark a row whose counts are not 0: this request is not the first for the account. */
+    earlier: EarlierMoves;
+    /** Mark a row above 0: so often another number asked for the same account meanwhile. */
+    otherClaims: number;
     createdAt: IsoTime;
     url: string;
 };
@@ -865,10 +907,58 @@ export type PhoneMoveEvidence = {
     url: string;
 };
 
+/**
+ * One change in the account's families since the move that a way back undoes, which the approval does NOT undo: "Ask the owner
+ * about these on the phone." `holder_given`: the family was handed to {name}, who was in it before. `dependant_removed`: {name}
+ * was removed from it, and can be restored for a limited time. `family_left`: the account is no longer in it (`name` is null).
+ */
+export type ChangedSinceMove = {
+    what: 'holder_given' | 'dependant_removed' | 'family_left';
+    familyName: string;
+    name: string | null;
+    at: IsoTime;
+};
+
+/**
+ * The move a way back undoes. Say above it, in these words: "This account moved away from this number on {leftAt}, by
+ * {support | both codes}. The link sent to this number locked it on {lockedAt}. The holder of this SIM may be the owner, or
+ * somebody who has the owner's old phone." With `lockedBy` admin the second sentence is "An admin locked it on {lockedAt}
+ * after somebody asked by this number."
+ */
+export type FirstMove = {
+    /** The oldest first; show it before the decision and after it, titled "Changed since the move". */
+    changedSince: ChangedSinceMove[];
+    leftAt: IsoTime | null;
+    leftBy: 'support' | 'both_codes';
+    /** Null for both when the event is no longer kept: leave that sentence out. */
+    lockedAt: IsoTime | null;
+    lockedBy: 'link' | 'admin' | null;
+    /** What was checked then; all null for a move with both codes, which nobody checked. */
+    nameMatched: boolean | null;
+    birthDateMatched: boolean | null;
+    checkedByName: string | null;
+    /** The viewer is that checker: they may neither check nor approve the way back. */
+    viewerChecked: boolean;
+    checkNote: string | null;
+    oldNumberAnswer: 'knows' | 'does_not_know' | 'no_answer' | null;
+    approvedByName: string | null;
+    /** Kept while the account is locked for this number: show them beside the photos of the way back. */
+    evidence: PhoneMoveEvidence[];
+};
+
 /** component `admin/accounts/phone-move`: GET /admin/phone-moves/{req} (two different people decide, decision 37). */
 export type PhoneMovePageProps = {
     move: {
         requestId: string;
+        /**
+         * The way back after a wrong move: the holder of a number the account left (`newPhoneMasked`) asks for it back from the
+         * number it has now (`oldPhoneMasked`). The account is locked meanwhile, and the approval opens it. Both numbers are
+         * called and both answers written: here `old_number_answer` does_not_know saves the check. When it stays unclear,
+         * nobody approves.
+         */
+        returns: boolean;
+        /** Set exactly when `returns` is true. */
+        firstMove: FirstMove | null;
         accountName: string;
         /** The account's number while the move is open; null once it is closed. */
         oldPhoneMasked: string | null;
@@ -877,13 +967,38 @@ export type PhoneMovePageProps = {
         status: 'pending' | 'verified' | 'completed' | 'rejected';
         nameMatched: boolean;
         birthDateMatched: boolean;
-        /** The owner said "This was not me" (the request is then rejected); null otherwise. */
+        earlier: EarlierMoves;
+        /** How often this number asked for this account: a second try only adds a photo (three at most), the first matches stay. */
+        tries: number;
+        /** How often ANOTHER number asked for this account while the request waits: one of them is not the owner. */
+        otherClaims: number;
+        /** How often this number asked for ANOTHER account while the request waits; those opened nothing. */
+        otherAccounts: number;
+        /** Only an admin may approve: the owner stopped another request in the last 30 days, or otherClaims is not 0. */
+        needsAdmin: boolean;
+        /**
+         * The owner said "This was not me" (the request is then rejected); null otherwise. With `returns` it is not rejected: the
+         * number of now objected, and the page says "Both sides say the account is theirs."
+         */
         objectedAt: IsoTime | null;
         createdAt: IsoTime;
-        /** The earliest time of an approval (accounts.phone_move_wait_hours); null once closed. */
+        /** When the warning was sent to the old number; null when none could be sent: say so, nobody can approve until then. */
+        ownerWarnedAt: IsoTime | null;
+        /** The earliest time of an approval, ownerWarnedAt and the wait the request was opened with; null once closed and while the owner was not warned. */
         approvableAt: IsoTime | null;
+        /** A request nobody decided closes itself at this time, 14 days after it was made; null once closed. */
+        closesAt: IsoTime | null;
         checkedByName: string | null;
+        /** The time of the check, to the microsecond: send it back unchanged as `checked_at` of the approval. */
+        checkedAt: IsoTime | null;
         checkNote: string | null;
+        /** The checker called the new number by video and the face matched the photo; null before a check. */
+        faceMatched: boolean | null;
+        /**
+         * What the person on the old number said when staff called; null before a call. `does_not_know` stands on a pending
+         * request: that call refused the check, and the next one who opens the request must read it first.
+         */
+        oldNumberAnswer: 'knows' | 'does_not_know' | 'no_answer' | null;
         approvedByName: string | null;
         approvedAt: IsoTime | null;
         completedAt: IsoTime | null;
@@ -892,9 +1007,23 @@ export type PhoneMovePageProps = {
     /** This admin checked the move, so the approval is not theirs to give. */
     viewerIsChecker: boolean;
     actions: {
-        /** POST { note, reason }: pending only; null otherwise. */
+        /**
+         * POST, answers JSON { old, new }: both full numbers, for the calls. Each press is written down; show them until the
+         * page is left and keep them nowhere. Null once closed. 409 phone_move_account_changed when the account moved on.
+         */
+        numbers: string | null;
+        /** POST (no body): sends the warning to the old number; only while none was sent, null otherwise. 503 phone_move_text_not_sent. */
+        warn: string | null;
+        /**
+         * POST { note, reason, face_matched, old_number_answer }: pending only; null otherwise. `face_matched` must be true;
+         * `old_number_answer` is knows, does_not_know or no_answer, and does_not_know answers 409 phone_move_owner_does_not_know.
+         */
         check: string | null;
-        /** POST { reason }: verified only, fresh step-up, never the checker; null otherwise. */
+        /**
+         * POST { reason, checked_at }: verified only, from approvableAt on, fresh step-up, never the checker; null otherwise.
+         * A way back also needs foundation.users.unlock (403 phone_move_needs_unlock).
+         * `checked_at` is move.checkedAt as this page got it: 409 phone_move_changed when the request was checked again since.
+         */
         approve: string | null;
         /** POST { reason }: pending or verified; null once closed. */
         refuse: string | null;

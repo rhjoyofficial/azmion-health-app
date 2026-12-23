@@ -247,6 +247,19 @@ final class VerifyCode
             RETURNING attempts', [$maxAttempts, $at, $at, $codeId, $maxAttempts]];
     }
 
+    /**
+     * Spend every code still open that was sent to a number for one audience, whatever it was for: "sign out everywhere"
+     * (review RW8D2, L-4), or a code read before it would let the same person in again after it. Rows in id order, under
+     * the lock of the account.
+     */
+    public function voidAll(string $phoneHash, string $audience): void
+    {
+        $at = $this->clock->now()->format('Y-m-d H:i:s.uP');
+        DB::update('UPDATE otp_codes SET consumed_at = ?, updated_at = ? WHERE id IN (
+            SELECT id FROM otp_codes WHERE phone_hash = ? AND audience = ? AND consumed_at IS NULL ORDER BY id FOR UPDATE)',
+            [$at, $at, Bytea::literal($phoneHash), $audience]);
+    }
+
     /** @return array{id: string, code_hash: string, purpose: string}|null */
     private function newestLive(string $phoneHash, string $audience, CodePurpose $asked, CarbonImmutable $now): ?array
     {

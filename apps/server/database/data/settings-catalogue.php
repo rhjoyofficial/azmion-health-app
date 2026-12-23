@@ -70,6 +70,9 @@ declare(strict_types=1);
  * so it needs step-up, class role (lead decision of 22 Dec, in place of O5's class brand): the settings editor refuses
  * every key of class brand and /admin/brand writes the brand.* keys only, so no page could have switched it on. The
  * other website settings of plan-WP-10 decision 36 join it in WP-10.
+ *
+ * - NEW by CR-33 (227 become 228): accounts.phone_move_wait_hours (24, 0 to 72, class role): the time an owner has to
+ *   stop a move of their account to another number.
  */
 
 return [
@@ -642,6 +645,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Patient account look-ups by one staff user in one day above which every admin is told (plan-WP-08).',
+    ],
+    [
+        'key' => 'accounts.phone_move_wait_hours', 'spec_row' => null, 'type' => 'int',
+        'default' => 24,
+        'min' => 0, 'max' => 72, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Hours a lost-number request waits before support may approve it, so the owner has time to stop it; 0 is no wait (CR-33). Written on each request when it opens.',
     ],
     [
         'key' => 'accounts.dependant_restore_days', 'spec_row' => null, 'type' => 'int',

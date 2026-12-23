@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 use App\Core\Audit\SealAuditDay;
 use App\Core\Http\Models\IdempotencyKey;
+use App\Modules\Accounts\Jobs\CloseOldNumberMovesJob;
 use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
 use App\Modules\Accounts\Jobs\ExpireCaregiverLinksJob;
 use App\Modules\Accounts\Jobs\ExpireInvitationsJob;
 use App\Modules\Accounts\Jobs\PruneExportsJob;
+use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
@@ -46,3 +48,8 @@ Schedule::job(new ConsentVersionCheckJob)->dailyAt('03:45')->timezone('Asia/Dhak
 
 // WP-08 group D1 (rights), plan-WP-08 decision 30: exports past their hour expire; their files go after retention.exports.days.
 Schedule::job(new PruneExportsJob)->hourly()->withoutOverlapping();
+// Accounts, group D2 (plan-WP-08 decision 37): close the lost-number requests nobody decided for 14 days.
+Schedule::job(new CloseOldNumberMovesJob)->hourly()->withoutOverlapping();
+
+// Accounts, group D2 (plan-WP-08 decision 37): delete the ID photos of lost-number requests past accounts.phone_move_evidence_days.
+Schedule::job(new PurgePhoneMoveEvidenceJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();

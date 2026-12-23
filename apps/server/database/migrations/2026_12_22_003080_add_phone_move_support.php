@@ -13,6 +13,11 @@ use Illuminate\Support\Facades\DB;
  *   decide, as a CHECK that cannot pass on NULL; a support move reaches `completed` only from `verified`; one open
  *   support request per user and per new number; the queue index over pending and verified. The status and method
  *   CHECKs are not rebuilt (on main: pending, verified, rejected, completed; old_and_new_codes, support_check).
+ *   After review RW8D2: a checked move carries its time (L-7) and what the calls to both numbers gave (H-3), and the row
+ *   says when the owner was warned on the old number (M-2: the wait counts from it)
+ *   and when staff refused it, so a refusal and any other closing are not one (M-1).
+ *   It counts the tries of the same number (L-1), the other numbers that claim the same account (M-4) and the other
+ *   accounts the same number was sent for (L-1). It keeps the hours it waits, as the setting was when it was opened (L-6).
  * - phone_change_evidence: the re-encoded ID photo of a guest request, written on both branches (request_id NULL at
  *   first, so the answer never depends on a match).
  * - auth_tickets: kinds move_objection (the owner's link in the SMS to the old number) and phone_move (the guest's
@@ -31,10 +36,26 @@ return new class extends Migration
                 ADD COLUMN name_matched boolean NULL,
                 ADD COLUMN birth_date_matched boolean NULL,
                 ADD COLUMN objected_at timestamptz(6) NULL,
+                ADD COLUMN refused_at timestamptz(6) NULL,
+                ADD COLUMN owner_warned_at timestamptz(6) NULL,
+                ADD COLUMN checked_at timestamptz(6) NULL,
+                ADD COLUMN face_matched boolean NULL,
+                ADD COLUMN old_number_answer text NULL,
+                ADD COLUMN tries integer NOT NULL DEFAULT 1,
+                ADD COLUMN other_claims integer NOT NULL DEFAULT 0,
+                ADD COLUMN other_accounts integer NOT NULL DEFAULT 0,
+                ADD COLUMN wait_hours integer NULL,
+                ADD COLUMN returns boolean NOT NULL DEFAULT false,
+                ADD CONSTRAINT phone_change_requests_returns_check CHECK (NOT returns OR (method = 'support_check' AND old_phone_hash <> new_phone_hash)),
                 ADD CONSTRAINT phone_change_requests_support_match_check CHECK (method <> 'support_check'
                     OR (name_matched IS NOT NULL AND birth_date_matched IS NOT NULL)),
                 ADD CONSTRAINT phone_change_requests_two_person_check CHECK (status <> 'completed' OR method <> 'support_check'
-                    OR (checked_by IS NOT NULL AND approved_by IS NOT NULL AND approved_by <> checked_by));
+                    OR (checked_by IS NOT NULL AND approved_by IS NOT NULL AND approved_by <> checked_by)),
+                ADD CONSTRAINT phone_change_requests_old_number_answer_check CHECK (old_number_answer IN ('knows','does_not_know','no_answer')),
+                ADD CONSTRAINT phone_change_requests_wait_hours_check CHECK ((method <> 'support_check' OR wait_hours IS NOT NULL) AND (wait_hours IS NULL OR wait_hours BETWEEN 0 AND 72)),
+                ADD CONSTRAINT phone_change_requests_counts_check CHECK (tries >= 1 AND other_claims >= 0 AND other_accounts >= 0),
+                ADD CONSTRAINT phone_change_requests_calls_check CHECK (method <> 'support_check' OR status NOT IN ('verified','completed')
+                    OR (checked_at IS NOT NULL AND face_matched IS TRUE AND old_number_answer IS NOT NULL AND (returns OR old_number_answer <> 'does_not_know')));
             CREATE INDEX phone_change_requests_approved_by_index ON phone_change_requests (approved_by);
             CREATE UNIQUE INDEX phone_change_requests_support_user_unique ON phone_change_requests (user_id)
                 WHERE method = 'support_check' AND status IN ('pending','verified');
@@ -83,6 +104,20 @@ return new class extends Migration
                 ADD CONSTRAINT otp_codes_purpose_check CHECK (purpose IN ('sign_up','sign_in','staff_sign_in','new_device',
                     'pin_reset','phone_change_old','phone_change_new','caregiver_invite','consent_proof','assist_session',
                     'phone_move_new'));
+
+            -- The way back after a wrong move: the number whose link locked the account, and may come back to it.
+            ALTER TABLE users
+                ADD COLUMN frozen_phone_hash bytea NULL,
+                ADD CONSTRAINT users_frozen_phone_locked_check CHECK (frozen_phone_hash IS NULL OR status = 'locked'),
+                ADD CONSTRAINT users_frozen_phone_hash_check CHECK (frozen_phone_hash IS NULL OR octet_length(frozen_phone_hash) = 32);
+            -- Q: every submit of a lost-number request looks for a locked account that left the proven number.
+            CREATE INDEX users_frozen_phone_hash_index ON users (frozen_phone_hash) WHERE frozen_phone_hash IS NOT NULL;
+
+            ALTER TABLE auth_events
+                DROP CONSTRAINT auth_events_event_check,
+                ADD CONSTRAINT auth_events_event_check CHECK (event IN ('pin_failed','totp_failed','recovery_failed','pin_locked',
+                    'pin_reset','two_step_off','two_step_on','new_device','device_revoked','phone_changed','account_locked',
+                    'code_voided','pin_ok','second_step_ok','frozen_by_link','frozen_by_admin','number_returned'));
             SQL);
     }
 
@@ -90,6 +125,18 @@ return new class extends Migration
     {
         // Tickets and codes of the values this migration added cannot meet the main a04e5b0 lists: they go first.
         DB::unprepared(<<<'SQL'
+            DELETE FROM auth_events WHERE event IN ('frozen_by_link','frozen_by_admin','number_returned');
+            ALTER TABLE auth_events
+                DROP CONSTRAINT auth_events_event_check,
+                ADD CONSTRAINT auth_events_event_check CHECK (event IN ('pin_failed','totp_failed','recovery_failed','pin_locked',
+                    'pin_reset','two_step_off','two_step_on','new_device','device_revoked','phone_changed','account_locked',
+                    'code_voided','pin_ok','second_step_ok'));
+            DROP INDEX IF EXISTS users_frozen_phone_hash_index;
+            ALTER TABLE users
+                DROP CONSTRAINT IF EXISTS users_frozen_phone_hash_check,
+                DROP CONSTRAINT IF EXISTS users_frozen_phone_locked_check,
+                DROP COLUMN IF EXISTS frozen_phone_hash;
+
             DELETE FROM otp_codes WHERE purpose = 'phone_move_new';
             ALTER TABLE otp_codes
                 DROP CONSTRAINT otp_codes_purpose_check,
@@ -110,8 +157,23 @@ return new class extends Migration
             DROP INDEX IF EXISTS phone_change_requests_support_user_unique;
             DROP INDEX IF EXISTS phone_change_requests_approved_by_index;
             ALTER TABLE phone_change_requests
+                DROP CONSTRAINT IF EXISTS phone_change_requests_calls_check,
+                DROP CONSTRAINT IF EXISTS phone_change_requests_returns_check,
+                DROP CONSTRAINT IF EXISTS phone_change_requests_counts_check,
+                DROP CONSTRAINT IF EXISTS phone_change_requests_wait_hours_check,
+                DROP CONSTRAINT IF EXISTS phone_change_requests_old_number_answer_check,
                 DROP CONSTRAINT IF EXISTS phone_change_requests_two_person_check,
                 DROP CONSTRAINT IF EXISTS phone_change_requests_support_match_check,
+                DROP COLUMN IF EXISTS returns,
+                DROP COLUMN IF EXISTS wait_hours,
+                DROP COLUMN IF EXISTS other_accounts,
+                DROP COLUMN IF EXISTS other_claims,
+                DROP COLUMN IF EXISTS tries,
+                DROP COLUMN IF EXISTS old_number_answer,
+                DROP COLUMN IF EXISTS face_matched,
+                DROP COLUMN IF EXISTS checked_at,
+                DROP COLUMN IF EXISTS owner_warned_at,
+                DROP COLUMN IF EXISTS refused_at,
                 DROP COLUMN IF EXISTS objected_at,
                 DROP COLUMN IF EXISTS birth_date_matched,
                 DROP COLUMN IF EXISTS name_matched,

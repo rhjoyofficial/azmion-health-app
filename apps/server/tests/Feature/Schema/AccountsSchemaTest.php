@@ -25,6 +25,7 @@ use App\Modules\Foundation\Models\ExportJob;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Tests\Support\MoveFixtures;
 
 /*
  * M02 Accounts, family and consent (spec/02 section 3, plan-WP-03 step 5), plus the two M01 tables that point at
@@ -1102,8 +1103,8 @@ describe('WP-08 phone move support (decision 37)', function (): void {
         $checker = User::factory()->create()->id;
         $approver = User::factory()->create()->id;
         $move = fn (string $status, ?string $checkedBy = null): PhoneChangeRequest => PhoneChangeRequest::factory()->create([
-            'method' => 'support_check', 'status' => $status, 'name_matched' => true, 'birth_date_matched' => true, 'checked_by' => $checkedBy,
-        ]);
+            'method' => 'support_check', 'status' => $status, 'name_matched' => true, 'birth_date_matched' => true, 'wait_hours' => 24, 'checked_by' => $checkedBy,
+        ] + MoveFixtures::facts());
 
         $noChecker = $move('verified');
         schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET status = 'completed', approved_by = ? WHERE id = ?", [$approver, $noChecker->id]), 'phone_change_requests_two_person_check');
@@ -1114,9 +1115,79 @@ describe('WP-08 phone move support (decision 37)', function (): void {
         schemaAccepts(fn () => DB::update("UPDATE phone_change_requests SET status = 'completed', approved_by = ?, approved_at = now() WHERE id = ?", [$approver, $twice->id]));
     });
 
+    it('takes a checked or completed support move only with both calls: the face matched, and the old number asked (RW8D2, H-3)', function (string $status): void {
+        $move = PhoneChangeRequest::factory()->support()->create(['checked_by' => User::factory()->create()->id, 'approved_by' => User::factory()->create()->id, 'checked_at' => now()]);
+        $to = fn (string $facts) => fn () => DB::update("UPDATE phone_change_requests SET status = 'verified', {$facts} WHERE id = ?", [$move->id]);
+
+        foreach ([
+            'face_matched = true, old_number_answer = \'knows\', checked_at = NULL', 'face_matched = NULL, old_number_answer = NULL', "face_matched = NULL, old_number_answer = 'knows'", "face_matched = false, old_number_answer = 'knows'",
+            'face_matched = true, old_number_answer = NULL', "face_matched = true, old_number_answer = 'does_not_know'",
+        ] as $facts) {
+            schemaRefuses($to($facts), 'phone_change_requests_calls_check');
+        }
+        schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET old_number_answer = 'maybe' WHERE id = ?", [$move->id]), 'phone_change_requests_old_number_answer_check');
+        schemaAccepts($to("face_matched = true, old_number_answer = 'no_answer'"));
+        if ($status === 'completed') {
+            schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET status = 'completed', face_matched = NULL WHERE id = ?", [$move->id]), 'phone_change_requests_calls_check');
+        }
+        // A move with both codes has no such calls.
+        schemaAccepts(fn () => PhoneChangeRequest::factory()->create(['status' => 'verified']));
+    })->with(['verified', 'completed']);
+
+    it('counts tries from one, and claims never below zero (RW8D2, M-4 and L-1)', function (): void {
+        $move = PhoneChangeRequest::factory()->support()->create();
+        expect(DB::table('phone_change_requests')->where('id', $move->id)->first(['tries', 'other_claims', 'other_accounts']))->toEqual((object) ['tries' => 1, 'other_claims' => 0, 'other_accounts' => 0]);
+
+        foreach (['tries = 0', 'other_claims = -1', 'other_accounts = -1'] as $set) {
+            schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET {$set} WHERE id = ?", [$move->id]), 'phone_change_requests_counts_check');
+        }
+        foreach (['tries', 'other_claims', 'other_accounts'] as $column) {
+            schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET {$column} = NULL WHERE id = ?", [$move->id]), '"'.$column.'"');
+        }
+    });
+
+    it('keeps the number that may get an account back on a locked account only, as a hash of 32 bytes (RW8D2, H-1)', function (): void {
+        $user = User::factory()->create(['status' => 'locked']);
+        $hash = str_repeat('ab', 32);
+
+        schemaRefuses(fn () => DB::update("UPDATE users SET frozen_phone_hash = decode('abcd', 'hex') WHERE id = ?", [$user->id]), 'users_frozen_phone_hash_check');
+        schemaAccepts(fn () => DB::update("UPDATE users SET frozen_phone_hash = decode('{$hash}', 'hex') WHERE id = ?", [$user->id]));
+        DB::update("UPDATE users SET frozen_phone_hash = decode('{$hash}', 'hex') WHERE id = ?", [$user->id]);
+        foreach (['active', 'closed'] as $status) {
+            schemaRefuses(fn () => DB::update('UPDATE users SET status = ? WHERE id = ?', [$status, $user->id]), 'users_frozen_phone_locked_check');
+        }
+        schemaAccepts(fn () => DB::update("UPDATE users SET status = 'active', frozen_phone_hash = NULL WHERE id = ?", [$user->id]));
+        expect(DB::scalar("SELECT indexdef FROM pg_indexes WHERE indexname = 'users_frozen_phone_hash_index'"))->toContain('WHERE (frozen_phone_hash IS NOT NULL)');
+    });
+
+    it('takes a way back only as a support move to another number, and lets its check stand on any answer (RW8D2, H-1)', function (): void {
+        $move = PhoneChangeRequest::factory()->support()->create(['checked_by' => User::factory()->create()->id] + MoveFixtures::facts());
+        expect($move->refresh()->returns)->toBeFalse();
+        schemaRefuses(fn () => DB::update('UPDATE phone_change_requests SET returns = NULL WHERE id = ?', [$move->id]), '"returns"');
+        schemaRefuses(fn () => DB::update('UPDATE phone_change_requests SET returns = true, new_phone_hash = old_phone_hash WHERE id = ?', [$move->id]), 'phone_change_requests_new_phone_check');
+        $codes = PhoneChangeRequest::factory()->create();
+        schemaRefuses(fn () => DB::update('UPDATE phone_change_requests SET returns = true WHERE id = ?', [$codes->id]), 'phone_change_requests_returns_check');
+
+        $verify = "UPDATE phone_change_requests SET status = 'verified', old_number_answer = 'does_not_know'";
+        schemaRefuses(fn () => DB::update("{$verify} WHERE id = ?", [$move->id]), 'phone_change_requests_calls_check');
+        schemaAccepts(fn () => DB::update("{$verify}, returns = true WHERE id = ?", [$move->id]));
+        schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET status = 'verified', returns = true, old_number_answer = NULL WHERE id = ?", [$move->id]), 'phone_change_requests_calls_check');
+    });
+
+    it('keeps the wait on the row of every support move, 0 to 72 hours (RW8D2, L-6)', function (): void {
+        $move = PhoneChangeRequest::factory()->support()->create();
+        foreach (['NULL', '-1', '73'] as $hours) {
+            schemaRefuses(fn () => DB::update("UPDATE phone_change_requests SET wait_hours = {$hours} WHERE id = ?", [$move->id]), 'phone_change_requests_wait_hours_check');
+        }
+        schemaAccepts(fn () => DB::update('UPDATE phone_change_requests SET wait_hours = 0 WHERE id = ?', [$move->id]));
+        schemaAccepts(fn () => DB::update('UPDATE phone_change_requests SET wait_hours = 72 WHERE id = ?', [$move->id]));
+        // A move with both codes waits for nobody.
+        expect(PhoneChangeRequest::factory()->create()->refresh()->wait_hours)->toBeNull();
+    });
+
     it('keeps one open support move per user and per new number, pending and verified alike', function (string $status): void {
-        $first = PhoneChangeRequest::factory()->create(['method' => 'support_check', 'status' => $status, 'name_matched' => true, 'birth_date_matched' => false]);
-        $row = ['method' => 'support_check', 'name_matched' => false, 'birth_date_matched' => false];
+        $first = PhoneChangeRequest::factory()->create(['method' => 'support_check', 'status' => $status, 'name_matched' => true, 'birth_date_matched' => false, 'wait_hours' => 24] + MoveFixtures::facts());
+        $row = ['method' => 'support_check', 'name_matched' => false, 'birth_date_matched' => false, 'wait_hours' => 24];
 
         schemaRefuses(fn () => PhoneChangeRequest::factory()->create($row + ['user_id' => $first->user_id]), 'phone_change_requests_support_user_unique');
         schemaRefuses(fn () => PhoneChangeRequest::factory()->create($row + ['new_phone_hash' => $first->new_phone_hash]), 'phone_change_requests_support_new_phone_unique');

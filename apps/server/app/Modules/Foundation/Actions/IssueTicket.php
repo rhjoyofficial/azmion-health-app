@@ -98,7 +98,8 @@ final class IssueTicket
                 $this->settings->int('auth.ticket_minutes'),
                 $this->settings->int('auth.ticket_max_minutes'),
             )),
-            TicketKind::Freeze, TicketKind::MoveObjection => $now->addHours(TicketKind::FREEZE_HOURS),
+            TicketKind::Freeze => $now->addHours(TicketKind::FREEZE_HOURS),
+            TicketKind::MoveObjection => $now->addDays(TicketKind::OBJECTION_DAYS),
         };
     }
 }

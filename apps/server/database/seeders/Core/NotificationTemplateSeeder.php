@@ -92,6 +92,17 @@ final class NotificationTemplateSeeder extends Seeder
         // To operations: work on such a deletion has started and nobody of the family is left to hear it.
         'accounts.removed_deletion_untold' => ['মোছার কাজের কথা জানানোর কেউ নেই', 'বাদ দেওয়া একজন সদস্যের তথ্য মোছার কাজ শুরু হয়েছে, কিন্তু জানানোর মতো পরিবারের কোনো ব্যবস্থাপক নেই। তথ্যের অনুরোধের তালিকা দেখুন।', 'A deletion nobody could be told of', 'Work on the deletion of a removed dependant has started, and no manager of the family is left to tell. See the list of data requests.'],
         'accounts.export_failed' => ['একটি তথ্যের কপি তৈরি হয়নি', 'তিনবার চেষ্টার পরও একটি তথ্যের কপি তৈরি হয়নি। তথ্যের অনুরোধের তালিকা দেখুন।', 'An export failed', 'A data export failed after three tries. See the list of data requests.'],
+        // Decision 37, the support number move: the warning to the owner, and to the staff who may decide that one waits.
+        'accounts.phone_move_requested' => ['আপনার ফোন নম্বর বদলের অনুরোধ এসেছে', 'কেউ আপনার অ্যাকাউন্ট অন্য একটি ফোন নম্বরে নিতে চেয়েছেন। আপনি না হলে এখনই "এটা আমি নই" চাপুন।', 'Someone asked to change your phone number', 'Someone asked to move your account to another phone number. If this was not you, press "This was not me" now.'],
+        'accounts.phone_move_decided' => ['আপনার ফোন নম্বর বদলানো হয়েছে', 'সাপোর্ট যাচাই করে আপনার অ্যাকাউন্ট এই নতুন নম্বরে এনেছে। সব ডিভাইস থেকে সাইন আউট করা হয়েছে। আপনি না চাইলে এখনই সাপোর্টে জানান।', 'Your phone number was changed', 'Support checked your request and moved your account to this new number. Every device was signed out. If you did not ask for this, tell support now.'],
+        'accounts.phone_move_second_claim' => ['একই অ্যাকাউন্টে দুজনের দাবি', 'নম্বর বদলের একটি অনুরোধ অপেক্ষায় আছে, আর এখন অন্য একটি নম্বর থেকেও একই অ্যাকাউন্ট চাওয়া হয়েছে। কেউ একজন মালিক নন। অনুমোদনের আগে দুই পক্ষের সাথে কথা বলুন।', 'Two people claim one account', 'A number move waits, and now another number asked for the same account. One of them is not the owner. Speak to both sides before anybody approves.'],
+        // To every active admin when the wait of a number move is set to less than a day.
+        'accounts.phone_move_wait_short' => ['নম্বর বদলের অপেক্ষা কমানো হয়েছে', 'হারানো নম্বর বদলের আগে অপেক্ষা এখন {{hours}} ঘণ্টা। মালিক এই সময়েই ভুয়া অনুরোধ থামাতে পারেন। আপনারা না চাইলে সেটিংস থেকে আবার বাড়ান।', 'The wait before a number move is shorter', 'A lost-number move now waits {{hours}} hours. This is the time an owner has to stop a false request. If this was not intended, raise it again in the settings.'],
+        'accounts.phone_move_objected' => ['মালিক নম্বর বদল থামিয়েছেন', 'অ্যাকাউন্টের মালিক জানিয়েছেন, নম্বর বদলের অনুরোধটি তাঁর নয়। অনুরোধটি বন্ধ হয়েছে। নতুন অনুরোধ এলে বাড়তি সতর্ক থাকুন।', 'The owner stopped a number move', 'The owner of the account said the number move was not theirs. The request is closed. Take extra care if a new one comes.'],
+        // The way back after a wrong move (decision 37): to the staff who may decide.
+        'accounts.phone_return_received' => ['পুরোনো নম্বরের মালিক অ্যাকাউন্ট ফেরত চান', 'একটি অ্যাকাউন্ট যে নম্বর ছেড়ে গেছে, সেই নম্বর থেকে অ্যাকাউন্টটি ফেরত চাওয়া হয়েছে। অ্যাকাউন্টটি লক করা আছে। তিনি মালিক হতে পারেন, আবার মালিকের পুরোনো ফোন যার হাতে তিনিও হতে পারেন। দুই নম্বরেই ফোন করুন।', 'An account is asked back', 'The holder of a number that an account has left asks for the account back. The account is locked. They may be the owner, or somebody who has the owner\'s old phone. Call both numbers.'],
+        'accounts.phone_return_objected' => ['দুই পক্ষই অ্যাকাউন্ট নিজের বলছেন', 'যে অ্যাকাউন্ট ফেরত চাওয়া হয়েছে, তার এখনকার নম্বর থেকে জানানো হয়েছে যে অ্যাকাউন্টটি তাঁর। অনুরোধটি খোলা আছে এবং আবার যাচাই করতে হবে। দুই পক্ষের সাথেই কথা বলুন।', 'Both sides say the account is theirs', 'An account is asked back, and the number it has now says the account is theirs. The request stays open and must be checked again. Speak to both sides.'],
+        'accounts.phone_move_received' => ['নম্বর বদলের একটি অনুরোধ অপেক্ষায় আছে', 'পুরোনো নম্বর হারানো একজন রোগী অ্যাকাউন্ট নতুন নম্বরে নিতে চেয়েছেন। নম্বর বদলের পাতায় অনুরোধটি যাচাই করুন।', 'A number move waits', 'A patient who lost the old number asked to move the account to a new one. Check the request on the number moves page.'],
     ];
 
     /**
@@ -112,6 +123,35 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.invitation_received' => [
             '{{brand}}: আপনার একটি আমন্ত্রণ আছে। দেখতে এই নম্বর দিয়ে সাইন ইন করুন।',
             'You have an invitation on {{brand}}. Sign in with this number to see it.',
+        ],
+        // plan-WP-08 group D2 (decision 37): to the OLD number, with the single-use objection link. No name, no number.
+        'accounts.phone_move_requested' => [
+            '{{brand}}: কেউ আপনার অ্যাকাউন্ট অন্য একটি নম্বরে নিতে চেয়েছেন। আপনি না হলে এখনই এখানে থামান: {{link}}',
+            '{{brand}}: someone asked to move your account to another number. If this was not you, stop it here now: {{link}}',
+        ],
+        // The way back: to the number the account has NOW. It names no owner: staff do not know yet who that is.
+        'accounts.phone_return_requested' => [
+            '{{brand}}: আপনার অ্যাকাউন্টের আগের একটি নম্বর থেকে অ্যাকাউন্টটি ফেরত চাওয়া হয়েছে। অ্যাকাউন্টটি আপনার হলে এখানে জানান: {{link}}',
+            '{{brand}}: an earlier number of your account asks to have the account back. If the account is yours, tell us here: {{link}}',
+        ],
+        // The way back is approved: to the number given up. No link: it could lock the owner out again.
+        'accounts.phone_return_old_number' => [
+            '{{brand}}: যে অ্যাকাউন্ট এই নম্বর ব্যবহার করছিল, সেটি আগের নম্বরে ফিরে গেছে। প্রশ্ন থাকলে সাপোর্টে যোগাযোগ করুন।',
+            '{{brand}}: the account that used this number went back to its earlier number. Contact support if you have a question.',
+        ],
+        // After the decision: the new number hears yes or no (never which detail did not match), the old one that it is
+        // replaced, with the freeze link of WP-07 (72 hours, once).
+        'accounts.phone_move_decided' => [
+            '{{brand}}: আপনার অ্যাকাউন্ট এখন এই নম্বরে। এই নম্বর দিয়ে সাইন ইন করে নতুন পিন দিন।',
+            '{{brand}}: your account now uses this number. Sign in with this number and choose a new PIN.',
+        ],
+        'accounts.phone_move_refused' => [
+            '{{brand}}: অ্যাকাউন্টটি আপনার কি না আমরা নিশ্চিত হতে পারিনি, তাই এই নম্বরে আনা হয়নি। সাহায্য লাগলে সাপোর্টে যোগাযোগ করুন।',
+            '{{brand}}: we could not confirm that the account is yours, so it was not moved to this number. Contact support if you need help.',
+        ],
+        'accounts.phone_move_old_number' => [
+            '{{brand}}: আপনার অ্যাকাউন্ট আর এই নম্বর ব্যবহার করছে না। আপনি না চাইলে {{hours}} ঘণ্টার মধ্যে এখানে অ্যাকাউন্ট লক করুন: {{link}}',
+            '{{brand}}: your account no longer uses this number. If you did not ask for this, lock the account here within {{hours}} hours: {{link}}',
         ],
     ];
 

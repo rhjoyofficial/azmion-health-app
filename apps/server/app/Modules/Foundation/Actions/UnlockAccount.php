@@ -36,7 +36,11 @@ final class UnlockAccount
 
         $problem = $this->lock->run(function () use ($target, $reason): ?AuthProblem {
             $this->lock->lockUser($target->id);
-            $updated = $target->newQuery()->whereKey($target->id)->where('status', 'locked')->update(['status' => 'active']);
+            // A lock that marks the number the account has left (its owner link, or an admin who found it by that number): the
+            // mark goes with the lock, and whoever comes in next needs a new PIN (plan-WP-08 decision 37).
+            $marked = $target->newQuery()->whereKey($target->id)->whereNotNull('frozen_phone_hash')->exists();
+            $newPin = $marked ? ['pin_reset_required' => true] : [];
+            $updated = $target->newQuery()->whereKey($target->id)->where('status', 'locked')->update(['status' => 'active', 'frozen_phone_hash' => null] + $newPin);
             if ($updated !== 1) {
                 $this->lock->refuse(new AuthProblem('not_found', 404));
             }
@@ -46,7 +50,7 @@ final class UnlockAccount
             $this->tickets->voidAll($target->id);
             // The same for an invitation whose send committed in that instant (WP-08 review RW8AF, F1).
             $this->invitations->endAll($target->id, SentInvitations::ACCOUNT_LOCKED);
-            $this->audit->audit('account.unlocked', $target, ['status' => 'locked'], ['status' => 'active'], $reason);
+            $this->audit->audit('account.unlocked', $target, ['status' => 'locked'], ['status' => 'active'] + $newPin, $reason);
 
             return null;
         });

@@ -71,7 +71,7 @@ final class TombstoneLogin
                 ]);
 
             $now = $this->lock->time($this->clock->now());
-            DB::update("UPDATE users SET phone_enc = NULL, phone_hash = NULL, email = NULL, pin_hash = NULL, status = 'erased',
+            DB::update("UPDATE users SET phone_enc = NULL, phone_hash = NULL, frozen_phone_hash = NULL, email = NULL, pin_hash = NULL, status = 'erased',
                 erased_at = ?, updated_at = ? WHERE id = ?", [$now, $now, $user->id]);
 
             foreach ($deleted as $table => $ids) {

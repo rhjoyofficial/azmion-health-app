@@ -19,4 +19,7 @@ final class AccountPermissions
 
     /** "Who opened my record": the own person and the dependants of the family. */
     public const string ACCESS_LOG = 'foundation.access_log.read_own';
+
+    /** Group D2 (decision 37): the owner stops a support move of their own account. */
+    public const string PHONE_CHANGE = 'accounts.phone.change_own';
 }

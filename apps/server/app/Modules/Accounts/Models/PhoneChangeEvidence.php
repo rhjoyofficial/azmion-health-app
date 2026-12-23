@@ -15,6 +15,11 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * The re-encoded ID photo of a guest's lost-number request (plan-WP-08 decision 37, migration 003080): written on both
  * branches, with `request_id` NULL at first, so the answer never depends on a match. PurgePhoneMoveEvidenceJob deletes
  * it when its time is up, unless LegalHolds::blocks() says to keep it.
+ *
+ * @property string $id
+ * @property string|null $request_id
+ * @property string $file_id
+ * @property string $kind nid_photo|birth_certificate
  */
 #[UseFactory(PhoneChangeEvidenceFactory::class)]
 final class PhoneChangeEvidence extends Model

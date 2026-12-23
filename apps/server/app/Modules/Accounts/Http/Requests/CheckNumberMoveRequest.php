@@ -1,0 +1,28 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Http\Requests;
+
+use App\Core\Http\ProblemValidation;
+use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
+
+/** POST /admin/phone-moves/{move}/check (plan-WP-08 decision 37): the note of the video call and what the two calls gave (review RW8D2, H-3), kept on the request, and the reason, kept on the audit row. */
+final class CheckNumberMoveRequest extends FormRequest
+{
+    use ProblemValidation;
+
+    /** @return array<string, mixed> */
+    public function rules(): array
+    {
+        return [
+            'note' => ['required', 'string', 'min:10', 'max:500'],
+            'reason' => ['required', 'string', 'max:500'],
+            // The person on the new number was seen by video and the face matched the photo; no other answer checks a move.
+            'face_matched' => ['required', 'accepted'],
+            'old_number_answer' => ['required', Rule::in(CheckSupportNumberMove::ANSWERS)],
+        ];
+    }
+}

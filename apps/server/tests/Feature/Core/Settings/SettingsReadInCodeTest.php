@@ -27,12 +27,13 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // caregiver.link_end_presets_days are read now: 187 to 183.
 // plan-WP-08 step 2 group D2: accounts.patient_lookup_daily_alert is read now (Support\StaffLookups): 183 to 182.
 // plan-WP-08 step 2 group D1: the settings of data requests and exports are read now: 182 to 178.
-const SETTINGS_NOT_READ_YET_MAX = 178;
+// The same group: accounts.phone_move_evidence_days is read now (Jobs\PurgePhoneMoveEvidenceJob): 178 to 177.
+const SETTINGS_NOT_READ_YET_MAX = 177;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
     'access.emergency_review_days',
-    'accounts.phone_move_evidence_days', 'ai.adapter.llm', 'ai.adapter.ocr',
+    'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',

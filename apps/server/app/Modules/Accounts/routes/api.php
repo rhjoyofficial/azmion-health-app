@@ -12,6 +12,7 @@ use App\Modules\Accounts\Http\Controllers\Api\FamiliesController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
 use App\Modules\Accounts\Http\Controllers\Api\HiddenItemsController;
 use App\Modules\Accounts\Http\Controllers\Api\InvitationsController;
+use App\Modules\Accounts\Http\Controllers\Api\NumberMoveController;
 use App\Modules\Accounts\Http\Controllers\Api\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Api\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Api\ProfilesController;
@@ -133,3 +134,15 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         Route::post('me/data-requests/{req}/cancel', [DataRequestsController::class, 'cancel'])->middleware('throttle:api')->name('me.data-requests.cancel');
         Route::get('me/data-requests/{req}/download', [DataRequestsController::class, 'download'])->middleware('throttle:api')->name('me.data-requests.download');
     });
+
+// WP-08 group D2 (support number move, decision 37): the guest's lost-number move of the patient app. Public: the person
+// holds no account they can enter; the ticket of a right code rides in the body of the submit.
+Route::prefix('phone-change-requests')->middleware('throttle:public')->name('api.phone-change-requests')->group(function (): void {
+    Route::post('code', [NumberMoveController::class, 'code'])->middleware('throttle:otp_send')->name('.code');
+    Route::post('verify', [NumberMoveController::class, 'verify'])->middleware('throttle:otp_verify')->name('.verify');
+    Route::post('/', [NumberMoveController::class, 'submit'])->middleware('throttle:upload')->name('.submit');
+});
+// The owner's "This was not me" in the app, without consent-current (decision 24), as on the web.
+Route::post('me/phone-change-requests/{move}/object', [NumberMoveController::class, 'object'])->whereUuid('move')
+    ->middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':app:patient', 'can:'.AccountPermissions::PHONE_CHANGE, 'throttle:api'])
+    ->name('api.me.phone-change-requests.object');

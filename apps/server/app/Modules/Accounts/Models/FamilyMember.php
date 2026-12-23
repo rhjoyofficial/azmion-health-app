@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Models;
 
 use App\Core\Database\ModuleRecord;
+use Carbon\CarbonImmutable;
 use Database\Factories\Accounts\FamilyMemberFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -15,6 +16,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * A person's membership of a family (spec/02 family_members). The database refuses a change that leaves a group
  * with active dependants and no active adult or holder (last-adult rule, G12).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property CarbonImmutable $joined_at
+ * @property CarbonImmutable|null $left_at NULL while the person is in the family
  */
 #[UseFactory(FamilyMemberFactory::class)]
 final class FamilyMember extends Model

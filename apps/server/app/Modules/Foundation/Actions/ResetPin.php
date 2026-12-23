@@ -58,8 +58,11 @@ final class ResetPin
             $account = User::query()->findOrFail($user->id);
             $now = $this->clock->now();
 
-            $resets = (int) DB::scalar("SELECT count(*) FROM auth_events WHERE user_id = ? AND event = 'pin_reset' AND occurred_at > ?",
-                [$account->id, $this->lock->time($now->subDays(7))]);
+            // Counted from the day the owner got the number back, when there is one: the resets before it were the thief's
+            // (plan-WP-08 decision 37, the way back).
+            $resets = (int) DB::scalar("SELECT count(*) FROM auth_events WHERE user_id = ? AND event = 'pin_reset' AND occurred_at > ?
+                AND occurred_at > coalesce((SELECT max(occurred_at) FROM auth_events WHERE user_id = ? AND event = 'number_returned'), '-infinity')",
+                [$account->id, $this->lock->time($now->subDays(7)), $account->id]);
             if ($resets >= $this->settings->int('pin.resets_per_7_days')) {
                 $this->lock->refuse(AuthProblem::pinResetsExhausted());
             }

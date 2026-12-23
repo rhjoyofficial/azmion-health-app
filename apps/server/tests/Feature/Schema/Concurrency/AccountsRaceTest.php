@@ -419,8 +419,8 @@ describe('grants, requests, consent texts and number moves', function (): void {
         [$first, $second] = accountsRacePersons(2, withLogin: true);
         $users = array_map(fn (string $person): string => (string) accountsRaceValue($this->a, 'SELECT user_id FROM persons WHERE id = ?', [$person]), [$first, $second]);
         $newPhone = bin2hex(random_bytes(32));
-        $move = fn (string $user, string $phone): array => ["INSERT INTO phone_change_requests (user_id, old_phone_hash, new_phone_hash, method, status, name_matched, birth_date_matched)
-            VALUES (?, decode(?, 'hex'), decode(?, 'hex'), 'support_check', 'pending', true, true)", [$user, bin2hex(random_bytes(32)), $phone]];
+        $move = fn (string $user, string $phone): array => ["INSERT INTO phone_change_requests (user_id, old_phone_hash, new_phone_hash, method, status, name_matched, birth_date_matched, wait_hours)
+            VALUES (?, decode(?, 'hex'), decode(?, 'hex'), 'support_check', 'pending', true, true, 24)", [$user, bin2hex(random_bytes(32)), $phone]];
         [$aWork, $bWork] = $same === 'user'
             ? [$move($users[0], bin2hex(random_bytes(32))), $move($users[0], bin2hex(random_bytes(32)))]
             : [$move($users[0], $newPhone), $move($users[1], $newPhone)];

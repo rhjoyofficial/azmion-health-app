@@ -23,6 +23,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'users' => [
         'pin_locked_until' => 'WP-07 12', 'pin_reset_required' => 'WP-07 12', 'pin_changed_at' => 'WP-07 12', 'pin_reset_at' => 'WP-07 12',
         'ui_chosen' => 'WP-08 10',
+        // Review RW8D2, H-1: the number whose link locked the account.
+        'frozen_phone_hash' => 'WP-08 37',
     ],
     // plan-WP-08: the holder member row as the single truth of a group (decision 12).
     'family_groups' => ['holder_member_id' => 'WP-08 12'],
@@ -38,6 +40,18 @@ const SPEC_COLUMN_DEPARTURES = [
     'phone_change_requests' => [
         'new_phone_enc' => 'WP-08 37', 'approved_by' => 'WP-08 37', 'approved_at' => 'WP-08 37', 'name_matched' => 'WP-08 37',
         'birth_date_matched' => 'WP-08 37', 'objected_at' => 'WP-08 37',
+        // Review RW8D2: the two calls of a check (H-3), the time the owner was warned (M-2),
+        // the time staff refused it (M-1).
+        'face_matched' => 'WP-08 37', 'old_number_answer' => 'WP-08 37', 'owner_warned_at' => 'WP-08 37',
+        'refused_at' => 'WP-08 37',
+        // The time of the check, which an approval names (L-7).
+        'checked_at' => 'WP-08 37',
+        // The wait the request was opened with (L-6).
+        'wait_hours' => 'WP-08 37',
+        // The way back after a wrong move (H-1).
+        'returns' => 'WP-08 37',
+        // Second tries, other claims on the account, other accounts claimed for the number (M-4, L-1).
+        'tries' => 'WP-08 37', 'other_claims' => 'WP-08 37', 'other_accounts' => 'WP-08 37',
     ],
     // plan-WP-07: TOTP enrolment and replay protection (decision 13), the admin-opened enrolment window (R7).
     'user_two_factor' => [

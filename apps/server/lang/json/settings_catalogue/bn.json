@@ -500,6 +500,8 @@
     "settings_catalogue.accounts.invite_valid_days.description": "পরিবারে যোগ দেওয়া, দেখাশোনাকারী হওয়া বা নিজের লগইনে যাওয়ার আমন্ত্রণ কত দিন খোলা থাকে।",
     "settings_catalogue.accounts.patient_lookup_daily_alert.label": "দিনে খোঁজার সতর্কতা",
     "settings_catalogue.accounts.patient_lookup_daily_alert.description": "একজন স্টাফ দিনে এর বেশি রোগী খুঁজলে প্রত্যেক অ্যাডমিনকে জানানো হয়।",
+    "settings_catalogue.accounts.phone_move_wait_hours.label": "হারানো নম্বর বদলের আগে অপেক্ষা",
+    "settings_catalogue.accounts.phone_move_wait_hours.description": "হারানো নম্বরের অনুরোধ আসার কত ঘণ্টা পর থেকে সাপোর্ট অনুমোদন দিতে পারে। এই সময়ে মালিক বদলটি থামাতে পারেন। 0 মানে অপেক্ষা নেই। বদলালে শুধু নতুন অনুরোধে কাজ করবে।",
     "settings_catalogue.accounts.dependant_restore_days.label": "সরানো নির্ভরশীল ফেরানোর দিন",
     "settings_catalogue.accounts.dependant_restore_days.description": "পরিবার থেকে সরানোর পর কত দিন পর্যন্ত নির্ভরশীলকে ফেরানো বা তার তথ্য নামানো যায়।",
     "settings_catalogue.caregiver.link_end_presets_days.label": "দেখাশোনাকারী সংযোগের শেষ তারিখ",

@@ -30,6 +30,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property list<string> $ui_chosen the display columns the person really chose (plan-WP-08 decision 10)
  * @property string|null $phone_enc E.164 phone, encrypted
  * @property string|null $phone_hash blind index (BlindIndex::PHONE), raw bytes
+ * @property string|null $frozen_phone_hash the number whose link locked the account, raw bytes; only while locked (plan-WP-08 decision 37)
  * @property string|null $pin_hash argon2id over the peppered PIN (Foundation PinHasher)
  * @property string $locale bn|en
  * @property string $digits latin|bangla
@@ -51,7 +52,7 @@ use Laravel\Sanctum\HasApiTokens;
  * @property Carbon|null $updated_at
  */
 #[Fillable(['email', 'account_kind'])]
-#[Hidden(['phone_enc', 'phone_hash', 'pin_hash'])]
+#[Hidden(['phone_enc', 'phone_hash', 'frozen_phone_hash', 'pin_hash'])]
 final class User extends Authenticatable
 {
     // Every time column is timestamptz(6): keep the microseconds when writing.
@@ -73,6 +74,7 @@ final class User extends Authenticatable
         return [
             'phone_enc' => 'encrypted',
             'phone_hash' => Bytea::class,
+            'frozen_phone_hash' => Bytea::class,
             'low_data_mode' => 'boolean',
             'large_text' => 'boolean',
             'ui_chosen' => PgArray::class,

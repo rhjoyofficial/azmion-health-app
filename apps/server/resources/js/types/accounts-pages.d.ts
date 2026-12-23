@@ -938,7 +938,11 @@ export type LostNumberPageProps = {
  * approved the move before the owner objected; nothing is stopped here any more, the newest text message can lock the account.
  */
 export type NumberMoveObjectPageProps = {
-    state: 'confirm' | 'done' | 'moved' | 'invalid';
+    /**
+     * `noted`: the request asks to give the account back to a number it left, and it is not stopped by this link: staff now
+     * know that both sides say the account is theirs, and call both numbers.
+     */
+    state: 'confirm' | 'done' | 'noted' | 'moved' | 'invalid';
     actions: {
         /** POST; null unless state is confirm. */
         confirm: string | null;

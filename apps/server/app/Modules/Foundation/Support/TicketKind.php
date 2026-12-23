@@ -17,12 +17,18 @@ enum TicketKind: string
     case PinReset = 'pin_reset';
     case PhoneChange = 'phone_change';
     case Freeze = 'freeze';
-    // plan-WP-08 decision 37: the old owner's objection link (one login, 72 hours) and the guest number move (no login).
+    // plan-WP-08 decision 37: the old owner's objection link (one login, 14 days) and the guest number move (no login).
     case MoveObjection = 'move_objection';
     case PhoneMove = 'phone_move';
 
     /** spec/03 6.4 states 72 hours; fixed in code until a CR adds a setting (plan-WP-07 CR list). */
     public const int FREEZE_HOURS = 72;
+
+    /**
+     * The objection link stops a number move as long as its request can still be approved (review RW8D2, M-3): the request
+     * closes itself after as many days (Accounts MoveWait::OPEN_DAYS), and the link is judged by the request.
+     */
+    public const int OBJECTION_DAYS = 14;
 
     /** A sign-up and a guest number move have no login; every other kind belongs to one (auth_tickets_user_check). */
     public function needsUser(): bool

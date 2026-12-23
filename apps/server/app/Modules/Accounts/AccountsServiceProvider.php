@@ -10,6 +10,7 @@ use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\Settings\SettingChanged;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Actions\Consent\DeletionNotJoined;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
@@ -17,10 +18,13 @@ use App\Modules\Accounts\Actions\Invitations\EndSentInvitations;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Middleware\EnsureConsentCurrent;
 use App\Modules\Accounts\Http\Middleware\RequireIfMatch;
+use App\Modules\Accounts\Listeners\MoveWaitShortened;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\LegalHold;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Policies\DataRightsRequestPolicy;
 use App\Modules\Accounts\Policies\LegalHoldPolicy;
+use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\PatientDisplayNames;
@@ -34,6 +38,7 @@ use App\Modules\Accounts\Support\Sections\RequestsSection;
 use App\Modules\Accounts\Support\Sections\SecuritySection;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
@@ -85,6 +90,8 @@ final class AccountsServiceProvider extends ServiceProvider
         Gate::policy(LegalHold::class, LegalHoldPolicy::class);
         // Group B (access), plan-WP-08 decision 18: every module's list of a person's items asks this, `->withoutHiddenFor($viewer, $personId)`.
         PrivacyFilter::registerScope();
+        // Review RW8D2, L-6: a wait of a number move under a day is told to every admin.
+        Event::listen(SettingChanged::class, MoveWaitShortened::class);
 
         if ($this->app->routesAreCached()) {
             return;
@@ -93,5 +100,8 @@ final class AccountsServiceProvider extends ServiceProvider
         Route::middleware('web')->group(__DIR__.'/routes/web.php');
         Route::middleware('web')->group(__DIR__.'/routes/admin.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
+        // plan-WP-08 group D2: the admin pages of the module (web routes; there is no admin API) and the policy of a number move.
+        Gate::policy(PhoneChangeRequest::class, PhoneChangeRequestPolicy::class);
+        Route::middleware('web')->group(__DIR__.'/routes/admin.php');
     }
 }

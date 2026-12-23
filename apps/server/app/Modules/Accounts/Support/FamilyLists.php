@@ -14,6 +14,7 @@ use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\FamilyGroup;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -135,14 +136,15 @@ final class FamilyLists
 
     /**
      * @param  list<string>  $groupIds
-     * @return Collection<array-key, Collection<int, \stdClass>> the dependants the viewer can bring back, under the group each was removed from (decision 49)
+     * @return Collection<array-key, Collection<int, \stdClass>> the dependants the viewer can bring back, under the group each was removed from (decision 49);
+     *                                                                     without a viewer every one of them: the staff look-up only (decision 36), which has no family member who looks
      */
-    private function removed(User $viewer, array $groupIds): Collection
+    public function removed(?User $viewer, array $groupIds): Collection
     {
         return DB::table('family_members as m')->join('persons as p', 'p.id', '=', 'm.person_id')
             ->whereIn('m.family_group_id', $groupIds)->where('m.member_role', 'dependant')
             ->whereRaw("m.left_at = (SELECT max(l.left_at) FROM family_members l WHERE l.person_id = m.person_id AND l.member_role = 'dependant')")
-            ->whereRaw(FormerFamily::sql('p.id', '?'), [$viewer->id])
+            ->when($viewer !== null, fn (QueryBuilder $rows) => $rows->whereRaw(FormerFamily::sql('p.id', '?'), [$viewer->id]))
             ->whereNotNull('p.deleted_at')->whereNull('p.erased_at')
             ->where('p.deleted_at', '>', $this->clock->now()->subDays($this->restoreDays())->format('Y-m-d H:i:s.uP'))
             ->orderByDesc('p.deleted_at')->orderBy('p.id')
