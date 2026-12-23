@@ -1,0 +1,63 @@
+{
+    "brand": "Dorodi",
+    "cases": {
+        "full": {
+            "seo": {
+                "title": "Health & \"blog\", it's </title><script>alert(1)</script>",
+                "description": "Plain words \" data-inertia=\"title\" <b>about</b> health & 'care'.",
+                "canonical": "https://www.dorodi-site.test/bn/blog",
+                "robots": "index, follow",
+                "alternates": [
+                    {
+                        "locale": "bn",
+                        "href": "https://www.dorodi-site.test/bn/blog"
+                    },
+                    {
+                        "locale": "en",
+                        "href": "https://www.dorodi-site.test/en/blog"
+                    }
+                ],
+                "ogType": "article",
+                "ogImage": "https://www.dorodi-site.test/brand/og-default.png",
+                "structuredData": "{\"@type\":\"FAQPage\",\"name\":\"\\u003C/script\\u003E & more\"}"
+            },
+            "tags": [
+                "<title data-inertia=\"title\">Health &amp; &quot;blog&quot;, it&#039;s &lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt; - Dorodi</title>",
+                "<meta name=\"description\" content=\"Plain words &quot; data-inertia=&quot;title&quot; &lt;b&gt;about&lt;/b&gt; health &amp; &#039;care&#039;.\" data-inertia=\"description\">",
+                "<meta name=\"robots\" content=\"index, follow\" data-inertia=\"robots\">",
+                "<link rel=\"canonical\" href=\"https://www.dorodi-site.test/bn/blog\" data-inertia=\"canonical\">",
+                "<meta property=\"og:url\" content=\"https://www.dorodi-site.test/bn/blog\" data-inertia=\"og:url\">",
+                "<link rel=\"alternate\" hreflang=\"bn\" href=\"https://www.dorodi-site.test/bn/blog\" data-inertia=\"alternate-bn\">",
+                "<link rel=\"alternate\" hreflang=\"en\" href=\"https://www.dorodi-site.test/en/blog\" data-inertia=\"alternate-en\">",
+                "<meta property=\"og:title\" content=\"Health &amp; &quot;blog&quot;, it&#039;s &lt;/title&gt;&lt;script&gt;alert(1)&lt;/script&gt;\" data-inertia=\"og:title\">",
+                "<meta property=\"og:description\" content=\"Plain words &quot; data-inertia=&quot;title&quot; &lt;b&gt;about&lt;/b&gt; health &amp; &#039;care&#039;.\" data-inertia=\"og:description\">",
+                "<meta property=\"og:type\" content=\"article\" data-inertia=\"og:type\">",
+                "<meta property=\"og:image\" content=\"https://www.dorodi-site.test/brand/og-default.png\" data-inertia=\"og:image\">",
+                "<meta property=\"og:site_name\" content=\"Dorodi\" data-inertia=\"og:site_name\">",
+                "<script type=\"application/ld+json\" data-inertia=\"ld\">{\"@type\":\"FAQPage\",\"name\":\"\\u003C/script\\u003E & more\"}</script>"
+            ]
+        },
+        "bare": {
+            "seo": {
+                "title": "Health blog",
+                "description": "Plain words about health.",
+                "canonical": null,
+                "robots": "noindex, nofollow",
+                "alternates": [],
+                "ogType": "website",
+                "ogImage": "https://www.dorodi-site.test/brand/og-default.png",
+                "structuredData": null
+            },
+            "tags": [
+                "<title data-inertia=\"title\">Health blog - Dorodi</title>",
+                "<meta name=\"description\" content=\"Plain words about health.\" data-inertia=\"description\">",
+                "<meta name=\"robots\" content=\"noindex, nofollow\" data-inertia=\"robots\">",
+                "<meta property=\"og:title\" content=\"Health blog\" data-inertia=\"og:title\">",
+                "<meta property=\"og:description\" content=\"Plain words about health.\" data-inertia=\"og:description\">",
+                "<meta property=\"og:type\" content=\"website\" data-inertia=\"og:type\">",
+                "<meta property=\"og:image\" content=\"https://www.dorodi-site.test/brand/og-default.png\" data-inertia=\"og:image\">",
+                "<meta property=\"og:site_name\" content=\"Dorodi\" data-inertia=\"og:site_name\">"
+            ]
+        }
+    }
+}
