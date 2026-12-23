@@ -711,6 +711,11 @@ export type CaregiverLinkPageProps = {
 export type ShareGranteeRow = {
     userId: string;
     name: string;
+    /**
+     * The adult is switched off (CR-28): the row stays while they hold a share, with "Not in use now". A save must send
+     * what they hold, or it ends; nothing new can be given. Always sent.
+     */
+    notInUse?: boolean;
     scopes: FamilyShareScope[];
 };
 
@@ -718,6 +723,8 @@ export type ShareGranteeRow = {
 export type ShareCaregiverRow = {
     linkId: string;
     name: string;
+    /** The caregiver is switched off (CR-28): the name with "Not in use now" and no link. Always sent. */
+    notInUse?: boolean;
     scopes: CaregiverScope[];
     validUntil: string | null;
     url: string;
