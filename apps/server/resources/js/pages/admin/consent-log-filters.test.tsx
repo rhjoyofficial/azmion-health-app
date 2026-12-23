@@ -33,7 +33,7 @@ const contexts = {
 
 beforeEach(() => {
     vi.clearAllMocks();
-    setAdminPage(HERE, { permissions: ['accounts.consent_history.read'] });
+    setAdminPage(HERE, { permissions: ['accounts.consent_log.read'] });
 });
 
 describe('the filters of the consent log', () => {
@@ -179,7 +179,7 @@ it.each([
     'a day the server refuses comes under `list` and is said once, %s',
     (locale, words) => {
         setAdminPage(HERE, {
-            permissions: ['accounts.consent_history.read'],
+            permissions: ['accounts.consent_log.read'],
             errors: { list: words },
         });
         renderKit(<ConsentLog {...consentLog} />, { locale });

@@ -87,7 +87,7 @@ async function find(user: ReturnType<typeof userEvent.setup>) {
 beforeEach(() => {
     vi.clearAllMocks();
     setAdminPage('/admin/consent-log', {
-        permissions: ['accounts.consent_history.read'],
+        permissions: ['accounts.consent_log.read'],
     });
 });
 
