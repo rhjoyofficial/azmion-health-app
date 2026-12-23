@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Tests\Feature\Core\Notify\NotifyFixtures as F;
+use Tests\Support\FlowsFixtures;
 
 /*
  * plan-WP-08 decision 51: nothing goes out to a switched-off person, and nothing about one, except what guards the
@@ -92,3 +93,17 @@ it('sends as always to an open login about a person who is not off', function ()
 
     expect($mails)->toBe(1)->and($row->push_status)->toBe('sent');
 });
+
+/* Review RW8F0: the exception is for a child, whom others answer for; the news of a switched-off adult is their own. */
+it('sends accounts news about a switched-off child, and none about a switched-off adult', function (string $whose, int $sent): void {
+    $person = FlowsFixtures::person(User::factory()->create());
+    if ($whose === 'a child') {
+        DB::table('persons')->where('id', $person)->update(['user_id' => null]);
+    }
+    $this->off->append($person);
+
+    [$row, $mails] = offNotify($this->user, 'accounts.dependant_deletion_accepted', $person);
+
+    expect($mails)->toBe($sent)->and($row->push_status)->toBe($sent === 1 ? 'sent' : 'skipped')
+        ->and($row->delivered_channels)->toContain(NotifyChannel::InApp);
+})->with([['a child', 1], ['an adult', 0]]);
