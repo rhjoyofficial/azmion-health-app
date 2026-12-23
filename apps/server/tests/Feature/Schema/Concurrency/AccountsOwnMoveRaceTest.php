@@ -465,7 +465,7 @@ it('two presses on "stay": one place in the family', function (string $isolation
     moveRaceCommitted(fn () => moveRaceAccept($young, $move)());
     $stay = function () use ($young): void {
         auth()->setUser($young);
-        app(StayInFamily::class)->handle($young, ['family_membership' => true], ['family_membership' => 1]);
+        app(StayInFamily::class)->handle($young, ['family_membership' => true], ['family_membership' => 1], 'bn');
     };
 
     $results = moveRaceInTurn($isolation, $stay, $stay);

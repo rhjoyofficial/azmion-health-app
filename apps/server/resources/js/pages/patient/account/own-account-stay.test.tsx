@@ -88,6 +88,7 @@ describe('stay in the family', () => {
         expect(post.mock.calls[0]?.[1]).toEqual({
             ticks: { family_membership: true },
             versions: { family_membership: 3 },
+            shownLocale: 'en',
         });
     });
 });

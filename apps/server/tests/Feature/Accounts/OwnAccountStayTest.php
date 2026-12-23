@@ -98,6 +98,18 @@ it('needs the tick and the version that was shown', function (array $change): vo
         ->and(FamilyMember::query()->where('person_id', $child->id)->whereNull('left_at')->count())->toBe(0);
 })->with(['no tick' => [['ticks' => []]], 'an old version' => [['versions' => ['family_membership' => 0]]]]);
 
+it('writes the consent on the words that were read, and none without their language', function (): void {
+    [, , , $child, $young] = oayMoved();
+
+    expect(array_keys(PeopleFixtures::errors(oayStay($young, ['shownLocale' => null]))))->toBe(['shownLocale'])
+        ->and(FamilyMember::query()->where('person_id', $child->id)->whereNull('left_at')->count())->toBe(0);
+
+    oayStay($young, ['shownLocale' => 'en'])->assertSessionHasNoErrors();
+
+    $row = DB::table('consent_records as r')->join('consent_documents as d', 'd.id', '=', 'r.consent_document_id')->where('r.person_id', $child->id)->where('d.key', 'family_membership')->sole();
+    expect([$row->locale, $row->action, $row->context, $row->given_by_user_id])->toBe(['en', 'given', 'family', $young->id]);
+});
+
 it('is open for the days of an invitation and not a second longer', function (): void {
     app(SettingsService::class)->asSystem()->set('accounts.invite_valid_days', 2, SettingScope::global(), 'Test');
     [, , , $child, $young] = oayMoved();
