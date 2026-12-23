@@ -37,7 +37,7 @@ function Test-Up([string] $origin) {
 
 $root = if ($ServerPath) { (Resolve-Path $ServerPath).Path } else { Split-Path -Parent $PSScriptRoot }
 $server = Join-Path $root 'apps/server'
-$envPath = if ($EnvFile) { $EnvFile } else { Join-Path $root 'infra/local/.env' }
+$envPath = if ($EnvFile) { (Resolve-Path $EnvFile).Path } else { Join-Path $root 'infra/local/.env' }
 
 # migrate:fresh empties the database it gets, so only a test database may be named here.
 if ($TestDatabase -cnotmatch '^dorodi_test(_[a-z0-9_]+)?$') { Stop-Refused "'$TestDatabase' is not a test database (dorodi_test or dorodi_test_<name>)." }

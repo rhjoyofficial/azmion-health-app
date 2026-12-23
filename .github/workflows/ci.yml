@@ -146,3 +146,9 @@ jobs:
 
       - name: JS browser tests (Vite+, Chromium)
         run: pnpm test:browser
+
+      # The public website, served by PHP on this runner and walked in Chromium (plan-WP-10 decision 42): the same
+      # journeys as the last step of scripts/check.ps1.
+      - name: Site journeys (served app, Chromium)
+        working-directory: .
+        run: bash scripts/ci-site-journeys.sh
