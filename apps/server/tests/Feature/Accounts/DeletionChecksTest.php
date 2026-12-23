@@ -146,6 +146,25 @@ it('stops for the last adult while the other one has an open number move', funct
     expect(dckAsk($moment, $request))->toBeNull();
 })->with(DCK_ALL);
 
+it('stops for a holder whose family nobody left in it can take over, until an adult is there who can', function (string $moment): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $group = PeopleFixtures::group($person);
+    $request = dckRequest($moment, $person, $user);
+    // Alone in it: the family ends with them.
+    expect(dckAsk($moment, $request))->toBeNull();
+
+    [, $karim] = PeopleFixtures::patient('Karim Ali');
+    PeopleFixtures::group($karim);
+    PeopleFixtures::adult($group, $karim);
+    expect(dckAsk($moment, $request))->toBe(['family_without_holder', 'family_without_holder', []]);
+
+    [$salma, $salmaPerson] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult($group, $salmaPerson);
+    expect(dckAsk($moment, $request))->toBeNull();
+    DB::table('users')->where('id', $salma->id)->update(['status' => 'locked']);
+    expect(dckAsk($moment, $request))->toBe(['family_without_holder', 'family_without_holder', []]);
+})->with(DCK_ALL);
+
 it('lets the last adult go when nobody depends on the family any more', function (string $moment): void {
     [$user, $person, $group, $child] = RightsFixtures::family();
     RightsFixtures::remove($user, $group, $child);

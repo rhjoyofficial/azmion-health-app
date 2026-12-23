@@ -350,6 +350,23 @@ it('leaves the owner switched off when another adult in use stays, and makes the
         ->and($said)->toContain('switched off');
 })->with(['the owner still holds the family' => [false], 'the family was given to the stranger' => [true]]);
 
+it('gives the family of an owner who stays switched off to an adult who looks after the dependants already', function (): void {
+    ['group' => $group, 'old' => $old, 'strangerRow' => $row] = soTakenOver();
+    [, , $longest] = soLetIn($group, $this->user, 'Karima', '15 days');
+    $longest->forceFill(['can_manage_dependants' => false])->save();
+    [$nasrin] = soLetIn($group, $this->user, 'Nasrin', '9 days');
+    PeopleFixtures::dependant($group);
+    soGiveTo($group, $row);
+    soOlder();
+
+    soApprove(soWayBack($this->user->refresh(), $old));
+    soChecked();
+
+    expect($group->refresh()->holder_user_id)->toBe($nasrin->id)
+        ->and($longest->refresh()->can_manage_dependants)->toBeFalse()
+        ->and($longest->left_at)->toBeNull();
+});
+
 it('counts no adult who could not keep the dependants: one without the right, locked, or with an open number move', function (string $case): void {
     ['group' => $group, 'old' => $old] = soTakenOver();
     [$nasrin, , $theirs] = soLetIn($group, $this->user, 'Nasrin', '9 days');

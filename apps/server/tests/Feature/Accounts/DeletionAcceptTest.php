@@ -306,6 +306,12 @@ function dacCase(string $case): DataRightsRequest
         case 'number_move_open':
             PhoneChangeRequest::factory()->support()->create(['user_id' => $user->id]);
             break;
+        case 'family_without_holder':
+            // The one other adult holds a family of their own already, and nobody holds two.
+            [, $karim] = PeopleFixtures::patient('Karim Ali');
+            PeopleFixtures::group($karim);
+            PeopleFixtures::adult(PeopleFixtures::group($person), $karim);
+            break;
         case 'open_critical_alert':
             dacBlocker('open_critical_alert');
             break;
@@ -362,6 +368,7 @@ it('refuses with a sentence under the button and writes nothing', function (stri
     ['legal_hold', 'A legal hold is on this person. Nothing can be deleted until it is released.', 'legal_hold'],
     ['last_adult', 'This person is the only adult who can look after the dependants of a family. Another adult must be added first, or the dependants removed.', 'last_adult_with_dependants'],
     ['last adult, who may not manage', 'This person is the only adult who can look after the dependants of a family. Another adult must be added first, or the dependants removed.', 'last_adult_with_dependants'],
+    ['family_without_holder', 'This person holds a family, and no other adult in it can take it over now. The person must first make another adult the holder, or the other adults must leave the family.', 'family_without_holder'],
     ['open_critical_alert', DAC_BLOCKED.' '.DAC_CRITICAL, 'erasure_blocked'],
     ['two words nobody knows', DAC_BLOCKED.' '.DAC_OTHER.' '.DAC_CRITICAL, 'erasure_blocked'],
     ['the map of today', DAC_BLOCKED.' '.DAC_OTHER, 'erasure_blocked'],
@@ -658,7 +665,7 @@ it('asks for what the request says, not for what the form chose: a request of a 
 
 it('has words in both languages for every reason of the list', function (): void {
     foreach (['legal_hold', 'last_adult', 'consent_given', 'dependant_restorable', 'export_open', 'account_locked', 'number_move_open', 'no_manager',
-        'requester_not_entitled', 'sms_unavailable', 'failed', 'open_critical_alert', 'other'] as $word) {
+        'requester_not_entitled', 'sms_unavailable', 'failed', 'open_critical_alert', 'family_without_holder', 'notice_failed', 'other'] as $word) {
         foreach (['en', 'bn'] as $locale) {
             expect(__("accounts_deletion.stop.{$word}", [], $locale))->not->toStartWith('accounts_deletion.');
         }
