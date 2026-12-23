@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Models;
 
 use App\Core\Audit\AuditField;
 use App\Core\Audit\DeclaresAuditFields;
+use App\Core\Database\Casts\PgArray;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use Database\Factories\Accounts\DataRightsRequestFactory;
@@ -17,6 +18,8 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * A request to export, correct or delete a person's data (spec/02 data_rights_requests, FR-ACC-11).
  * export_job_id points at a Foundation export job: a uuid attribute, not a relation (module rule).
+ * `switched_off` (CR-28) means accepted and waiting: the person is off until `erase_after`, `users.closed_at` mirrors it.
+ * `last_notice_to` holds the logins the last notice was handed over for (plan-WP-08 decision 51).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  */
 #[UseFactory(DataRightsRequestFactory::class)]
@@ -37,6 +40,11 @@ final class DataRightsRequest extends Model implements DeclaresAuditFields
             'outcome_enc' => 'encrypted',
             'due_at' => 'immutable_datetime',
             'closed_at' => 'immutable_datetime',
+            'switched_off_at' => 'immutable_datetime',
+            'erase_after' => 'immutable_datetime',
+            'last_notice_at' => 'immutable_datetime',
+            'last_notice_to' => PgArray::class,
+            'stopped_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
