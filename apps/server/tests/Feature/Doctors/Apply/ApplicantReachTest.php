@@ -13,13 +13,14 @@ use Tests\Support\SettingsFixtures;
 
 /*
  * How far a login without a role gets (plan-WP-11 decision 4, the walk over all routes): every page of the console and of
- * the admin panel behind a sign-in answers 403 or 404 to an applicant, except the block of the own application. A route
- * that a later group adds without its key fails here.
+ * the admin panel behind a sign-in answers 403 or 404 to an applicant, except the block of the own application and the own
+ * fee offers, which an applicant may make (decision 30). A route that a later group adds without its key fails here.
  */
 
 const WP11A_OPEN = [
     'console/application', 'console/application/profile', 'console/application/qualifications', 'console/application/specialities',
     'console/application/photo', 'console/application/credentials', 'console/application/submit',
+    'console/fee-offers',
 ];
 
 /** The own account of any login, built by WP-07: the second step, the devices, the phone, leaving, the sign-in itself. */
