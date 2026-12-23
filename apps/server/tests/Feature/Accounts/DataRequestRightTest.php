@@ -246,7 +246,7 @@ it('waits for a login that is locked, and closes the request of one that is clos
     $user->forceFill(['status' => 'active'])->save();
     drgStep($request, ['status' => 'in_progress'])->assertStatus(303);
     $afterUnlock = $request->refresh()->status;
-    $user->forceFill(['status' => 'closed'])->save();
+    $user->forceFill(['status' => 'closed', 'closed_at' => CarbonImmutable::now()])->save();
     drgStep($request, ['status' => 'done', 'outcome' => 'We corrected it'])->assertStatus(409)->assertJsonPath('code', 'requester_without_right');
 
     expect($whileLocked)->toBe('received')->and($afterUnlock)->toBe('in_progress');
@@ -258,7 +258,7 @@ it('waits for a login that is locked, and closes the request of one that is clos
 it('tells the family but not a closed login of an adult who had asked', function (): void {
     ['salma' => $salma, 'karim' => $karim, 'child' => $child] = drgFamily();
     $request = drgAsk($karim, $child, 'correction');
-    $karim->forceFill(['status' => 'closed'])->save();
+    $karim->forceFill(['status' => 'closed', 'closed_at' => CarbonImmutable::now()])->save();
 
     drgStep($request, ['status' => 'in_progress'])->assertStatus(409)->assertJsonPath('code', 'requester_without_right');
 
@@ -401,7 +401,7 @@ it('works on what operations opened while the person is a removed dependant, who
     RightsFixtures::panel($opener, stepUp: true);
     PeopleFixtures::form('post', '/admin/data-requests', ['person_id' => $child->id, 'type' => $type, 'reason' => 'The father wrote to us on paper'], '/admin/data-requests')->assertSessionHasNoErrors();
     $request = DataRightsRequest::query()->where('person_id', $child->id)->sole();
-    $opener->forceFill(['status' => 'closed'])->save();
+    $opener->forceFill(['status' => 'closed', 'closed_at' => CarbonImmutable::now()])->save();
     if ($restored) {
         DB::table('persons')->where('id', $child->id)->update(['deleted_at' => null]);
         DB::table('family_members')->where('person_id', $child->id)->update(['left_at' => null]);
