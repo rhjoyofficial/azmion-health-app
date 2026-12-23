@@ -218,9 +218,10 @@ it('finds a later height of a photo split anywhere across two 64 KiB reads', fun
         HostilePdf::jpeg(40, 30).str_repeat('a', $data)."\xFF\xDC\0\4\xFF\xFF".str_repeat('a', 70_000 - $data));
     $at = (int) strpos($photo(0), "\xFF\xDC\0\4");
 
-    // The file is as long for every $data, so the marker starts $before bytes in front of the end of the first read.
+    // The file is as long for every $data, so the marker starts $before bytes in front of the end of the first read. The
+    // last 8 bytes of a read wait for the next one, so the picture is cut 8 bytes before it.
     expect(HostilePdf::check($photo(65536 - $at - $before)))->toBe('pdf_unreadable');
-})->with(range(0, 7));
+})->with(range(0, 15));
 
 it('counts the row a predictor writes for each stream', function (): void {
     $stream = HostilePdf::stream((string) gzcompress("\0BT ET"), '/Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 30000000 >>');
