@@ -151,7 +151,10 @@ describe('what is known about the way back', () => {
     it('puts the first move, its check and its photo beside the new photo', () => {
         renderKit(<PhoneMove {...returnMove} />);
 
-        expect(screen.getByText('Rafiq Hasan')).toBeInTheDocument();
+        // In the page: the signed-in admin of the test frame has the same name.
+        expect(
+            within(screen.getByRole('main')).getByText('Rafiq Hasan'),
+        ).toBeInTheDocument();
         expect(screen.getByText('Sadia Islam')).toBeInTheDocument();
         expect(
             screen.getByText('The first video call looked fine'),
