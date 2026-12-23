@@ -189,6 +189,8 @@ const pendingChange: DoctorProfileTab['pendingChange'] = {
     decideUrl: '/admin/doctors/d-1/profile-change/decision',
 };
 const credentials: DoctorCredentialsTab = {
+    afterEnd: null,
+    older: null,
     credentials: [
         {
             ...sampleCredential({ isRenewal: true }),
