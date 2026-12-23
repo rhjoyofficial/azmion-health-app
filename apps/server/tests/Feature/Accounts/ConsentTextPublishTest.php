@@ -194,7 +194,6 @@ it('refuses a caller without the key on every route, and changes nothing', funct
 
 it('lists every key of every audience with its versions, newest first', function (): void {
     AccessFixtures::actor(['ADM']);
-    ConsentDocument::factory()->published()->create(['key' => 'doctor_onboarding', 'audience' => 'doctor', 'signup_tick' => null, 'purposes' => ['recording'], 'version' => 1]);
     ctpDrafts($this, 'signup_required', CTP_REQUIRED);
 
     $props = ctpPage($this, '/admin/consent-texts', 'admin/consent-texts/index');
@@ -371,11 +370,8 @@ it('asks every patient again after a new sign-up text, and nobody after another 
 
 it('asks no patient again after a new text for doctors', function (): void {
     [$patient] = PeopleFixtures::patient();
-    foreach (['bn', 'en'] as $locale) {
-        ConsentDocument::factory()->published()->create(['key' => 'doctor_onboarding', 'audience' => 'doctor', 'signup_tick' => null, 'purposes' => ['recording'], 'version' => 1, 'locale' => $locale]);
-    }
     AccessFixtures::actor(['ADM']);
-    ctpWritten($this, 'doctor_onboarding', ['recording']);
+    ctpWritten($this, 'doctor_onboarding', ['terms', 'recording', 'ai_listening']);
 
     ctpPublish($this, 'doctor_onboarding')->assertSessionHasNoErrors();
 
