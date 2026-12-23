@@ -77,6 +77,17 @@ it('takes about four times as long for a file of four times the size', function 
 
         return $file->end(rows: wp11kf_listedAgain($file, $times));
     }, 500],
+    'w03 one length object under as many generations as streams' => [function (int $times): string {
+        $file = HostilePdf::onePage();
+        [$rows, $streams] = ['', ''];
+        for ($n = 0; $n < $times; $n++) {
+            $rows .= "5 1\n".sprintf('%010d %05d n ', strlen($file->bytes), $n)."\n";
+            $file->raw("5 {$n} obj 1 endobj\n");
+            $streams .= ($n + 100)." 0 obj<</Length 5 {$n} R/Filter/DCTDecode>>stream\nx\nendstream endobj\n";
+        }
+
+        return $file->raw($streams)->end(rows: $rows);
+    }, 3000],
     'p03 trailer references to one object, listed as often' => [function (int $times): string {
         $file = HostilePdf::onePage()->object(5, '<< >>');
 

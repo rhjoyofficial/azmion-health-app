@@ -13,6 +13,9 @@ use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\Doctors\Jobs\GenerateSlotsJob;
+use App\Modules\Doctors\Jobs\PruneSlotsJob;
+use App\Modules\Doctors\Jobs\ShiftTickJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Foundation\Inspiring;
@@ -59,3 +62,10 @@ Schedule::job(new PurgePhoneMoveEvidenceJob)->dailyAt('03:45')->timezone('Asia/D
 // Accounts, group F (plan-WP-08 decisions 51 and 38). A cron line, not `between`: the run of 17:00 starts a second after it.
 Schedule::job(new RunDueDeletionsJob)->cron('0 10-17 * * *')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new OwnAccountAgeJob)->dailyAt('06:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Bookable times (plan-WP-11 decision 37): the new last day for every doctor, then the old free ones go.
+Schedule::job(new GenerateSlotsJob)->dailyAt('01:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new PruneSlotsJob)->dailyAt('02:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
+Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();

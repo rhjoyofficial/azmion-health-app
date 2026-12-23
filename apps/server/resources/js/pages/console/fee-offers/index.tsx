@@ -41,11 +41,7 @@ export default function FeeOffers({
     const title = t('fees.own.title');
 
     return (
-        <AuthWorkArea
-            surface="console"
-            title={title}
-            activeKey="fee-offers"
-        >
+        <AuthWorkArea surface="console" title={title} activeKey="fee-offers">
             <Head title={title} />
             <div className="flex max-w-2xl flex-col gap-5">
                 {consentDueUrl === null ? null : (

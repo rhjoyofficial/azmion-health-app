@@ -92,11 +92,11 @@ describe('the own application', function (): void {
         $answers = array_map(fn (string $ability): int => wp11kb_answer($doctor->user, $ability), array_keys(DoctorApplicationPolicy::ABILITIES));
 
         expect(array_combine(array_keys(DoctorApplicationPolicy::ABILITIES), $answers))->toBe([
-            'doctor_application.view' => 200,
-            'doctor_application.edit' => in_array('edit', $allowed, true) ? 200 : 404,
-            'doctor_application.submit' => in_array('edit', $allowed, true) ? 200 : 404,
-            'doctor_application.withdraw' => in_array('withdraw', $allowed, true) ? 200 : 404,
-            'doctor_consent.give' => in_array('consent', $allowed, true) ? 200 : 404,
+            'doctor_application_view' => 200,
+            'doctor_application_edit' => in_array('edit', $allowed, true) ? 200 : 404,
+            'doctor_application_submit' => in_array('edit', $allowed, true) ? 200 : 404,
+            'doctor_application_withdraw' => in_array('withdraw', $allowed, true) ? 200 : 404,
+            'doctor_consent_give' => in_array('consent', $allowed, true) ? 200 : 404,
         ]);
     })->with([
         'a draft' => ['draft', ['edit', 'withdraw']],
@@ -122,13 +122,13 @@ describe('the own application', function (): void {
         $doctor = Doctor::factory()->create(['status' => 'approved']);
         $other = Doctor::factory()->create(['status' => 'approved']);
 
-        expect(wp11kb_answer($doctor->user, 'doctor_consent.give', $doctor))->toBe(200)
-            ->and(wp11kb_answer($other->user, 'doctor_consent.give', $doctor))->toBe(404);
+        expect(wp11kb_answer($doctor->user, 'doctor_consent_give', $doctor))->toBe(200)
+            ->and(wp11kb_answer($other->user, 'doctor_consent_give', $doctor))->toBe(404);
         $roles = DB::table('roles')->whereNotNull('account_kind')->pluck('code');
         expect(count($roles))->toBeGreaterThan(12);
         foreach ($roles as $role) {
             $user = FactorsFixtures::user([$role]);
-            expect([$role, wp11kb_answer($user, 'doctor_consent.give'), wp11kb_answer($user, 'doctor_consent.give', $doctor)])->toBe([$role, 404, 404]);
+            expect([$role, wp11kb_answer($user, 'doctor_consent_give'), wp11kb_answer($user, 'doctor_consent_give', $doctor)])->toBe([$role, 404, 404]);
         }
     });
 });

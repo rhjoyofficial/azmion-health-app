@@ -366,7 +366,7 @@ describe('the refusals of the active content check come first, before any count'
         'a launch action with hex escapes' => '<< /S /#4caunch /F (cmd.exe) >>',
         'an XFA form' => '<< /XFA 3 0 R >>',
         'rich media' => '<< /Subtype /RichMedia >>',
-        'an open action' => '<< /Type /Catalog /Pages 2 0 R /OpenAction << /S /GoTo /D [3 0 R /Fit] >> >>',
+        'an open action' => '<< /Type /Catalog /Pages 2 0 R /OpenAction << /S /Named /N /Print >> >>',
         'an open action with hex escapes' => '<< /Open#41ction 3 0 R >>',
     ]);
 
@@ -377,8 +377,6 @@ describe('the refusals of the active content check come first, before any count'
             ->and(wp11k_count($pdf))->toBe('active_content');
     })->with([
         'a web link' => '<< /S /URI /URI (https://lab.example/report) >>',
-        'a jump to a page' => '<< /S /GoTo /D [3 0 R /Fit] >>',
-        'a place to open at' => '[3 0 R /Fit]',
         'something kept elsewhere' => '4 0 R',
     ]);
 });

@@ -18,7 +18,7 @@ use stdClass;
 
 /**
  * The one public read of doctors (plan-WP-11 decision 48), behind the website contract (DoctorDirectoryAdapter) and behind
- * the API. A guest sees doctors with `is_bookable` and nobody else, and only the columns named in COLUMNS: never the contact
+ * the API. A guest sees the doctors of ListedDoctors and nobody else, and only the columns named in COLUMNS: never the contact
  * phone, a pending profile change, a status or anything of a document.
  *
  * The order is made from the free times as they are now. One probe of `slots_open_index` per listed doctor finds the first
@@ -43,6 +43,7 @@ final class DoctorDirectoryQuery
         private readonly Clock $clock,
         private readonly SettingsService $settings,
         private readonly PublicFees $fees,
+        private readonly ListedDoctors $listed,
     ) {}
 
     /**
@@ -91,9 +92,10 @@ final class DoctorDirectoryQuery
         }
         $now = $this->clock->now();
         [$fee, $feeValues] = PublicFees::lowestScheduled($now);
+        [$listed, $listedValues] = $this->listed->rule();
 
-        return DB::selectOne('SELECT '.self::COLUMNS.' FROM doctors d '.$this->firstFree(null)." {$fee} WHERE d.is_bookable AND d.id = ?::uuid",
-            [FeeRows::text($now), FeeRows::text($this->until($now)), ...$feeValues, $id]);
+        return DB::selectOne('SELECT '.self::COLUMNS.' FROM doctors d '.$this->firstFree(null)." {$fee} WHERE {$listed} AND d.id = ?::uuid",
+            [FeeRows::text($now), FeeRows::text($this->until($now)), ...$feeValues, ...$listedValues, $id]);
     }
 
     /**
@@ -161,8 +163,9 @@ final class DoctorDirectoryQuery
         [$fee, $feeValues] = PublicFees::lowestScheduled($now);
         $asksFree = $sort === 'free' || $filters->availableFrom !== null || $mode !== null;
         $asksFee = $sort === 'fee' || $filters->feeMinTaka !== null || $filters->feeMaxTaka !== null;
-        $values = [...($asksFree ? $freeValues : []), ...($asksFee ? $feeValues : [])];
-        $where = ['d.is_bookable'];
+        [$listed, $listedValues] = $this->listed->rule();
+        $values = [...($asksFree ? $freeValues : []), ...($asksFee ? $feeValues : []), ...$listedValues];
+        $where = [$listed];
         $ask = function (string $sql, string|int ...$given) use (&$where, &$values): void {
             $where[] = $sql;
             array_push($values, ...$given);

@@ -8,6 +8,8 @@ import { router, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
     Banknote,
+    CalendarDays,
+    CalendarClock,
     FileText,
     House,
     ShieldCheck,
@@ -164,12 +166,27 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: House,
             href: '/console',
         },
+        // WP-11: every doctor sees it until the console menu of WP-19 asks for a key; a doctor
+        // without a duty role gets the 404 of the page.
+        {
+            key: 'shifts',
+            labelKey: 'roster.my.title',
+            icon: CalendarClock,
+            href: '/console/shifts',
+        },
         {
             // No key: an applicant has no role, and the page answers 404 to a login without an application.
             key: 'application',
             labelKey: 'nav.console.application',
             icon: FileText,
             href: '/console/application',
+        },
+        {
+            key: 'schedule',
+            labelKey: 'nav.console.schedule',
+            icon: CalendarDays,
+            href: '/console/schedule',
+            permission: 'doctors.schedule.edit_own',
         },
         {
             key: 'credentials',
@@ -224,7 +241,9 @@ export function AuthWorkArea({
     activeKey:
         | 'home'
         | 'account'
+        | 'shifts'
         | 'application'
+        | 'schedule'
         | 'credentials'
         | 'profile'
         | 'fee-offers'

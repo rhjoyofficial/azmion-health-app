@@ -50,6 +50,13 @@ export const adminNav: NavNode[] = [
                     'payments.settings.change',
                 ],
             },
+            // WP-11 (group E1): the duty roster, planned by OPS, ML and ADM.
+            {
+                key: 'duty-roster',
+                labelKey: 'admin_nav.duty_roster',
+                href: '/admin/roster',
+                permissions: ['doctors.roster.manage'],
+            },
         ],
     },
     {
