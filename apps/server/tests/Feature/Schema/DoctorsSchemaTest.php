@@ -84,7 +84,7 @@ describe('doctors', function (): void {
             'factory' => Doctor::factory()->create(),
             'model' => Doctor::query()->create([
                 'user_id' => $user->id, 'full_name' => 'Dr. Model', 'bmdc_number' => 'A-2', 'sex' => 'female',
-                'languages' => ['bn'], 'status' => 'applied',
+                'languages' => ['bn'], 'status' => 'applied', 'submitted_at' => now(),
             ]),
         ];
 
