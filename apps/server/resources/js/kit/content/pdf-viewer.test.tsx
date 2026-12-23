@@ -47,15 +47,13 @@ beforeEach(() => {
         .mockImplementation(() =>
             Promise.resolve({ canvas: bigCanvas(), share: 1 }),
         );
-    engine.openPdf
-        .mockReset()
-        .mockImplementation(() =>
-            Promise.resolve({
-                pages: 3,
-                draw: engine.draw,
-                close: engine.close,
-            }),
-        );
+    engine.openPdf.mockReset().mockImplementation(() =>
+        Promise.resolve({
+            pages: 3,
+            draw: engine.draw,
+            close: engine.close,
+        }),
+    );
 });
 
 const drawnPages = () => engine.draw.mock.calls.map(([page]) => page as number);
