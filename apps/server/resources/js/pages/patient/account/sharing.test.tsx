@@ -231,13 +231,14 @@ describe('sharing page', () => {
         });
     });
 
-    it('a caregiver who is switched off: the name with "Not in use now" and no link to change it', () => {
+    it('a caregiver who is switched off: the name with "Not in use now", and the way to remove the link instead of changing it', () => {
         renderKit(
             <Sharing
                 {...props}
                 caregivers={props.caregivers.map((row) => ({
                     ...row,
                     notInUse: true,
+                    url: '/app/caregivers',
                 }))}
             />,
         );
@@ -251,6 +252,11 @@ describe('sharing page', () => {
                 name: 'Change the link with Farid Ahmed',
             }),
         ).toBeNull();
+        expect(
+            screen.getByRole('link', {
+                name: 'Remove the link with Farid Ahmed on the Caregivers page',
+            }),
+        ).toHaveAttribute('href', '/app/caregivers');
     });
 
     it('sharing less is sent at once: a PUT with every adult and the version', async () => {
