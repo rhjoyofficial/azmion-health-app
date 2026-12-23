@@ -573,13 +573,17 @@ export type SwapAsk = {
     kind: 'swap' | 'give_up';
     /** The form says who reads it: the named colleague, the supervisor and operations. */
     note: string | null;
-    /** POST { answer: 'accept' | 'decline' }. */
+    /** Of the request: the colleague is asked again when the shift gets new times, and an older page is then stale. */
+    version: string;
+    /** POST { answer: 'accept' | 'decline', version }. */
     answerUrl: string;
 };
 
 /** An open request as those who decide read it: a shift's supervisor on DC-18, operations on AD-14. */
 export type SwapDecisionRow = {
     id: string;
+    /** Of the request: it moves when the shift gets new times, and a decision from an older page is then stale. */
+    version: string;
     shift: ShiftFacts;
     role: ShiftRole;
     requesterName: string;
@@ -591,7 +595,7 @@ export type SwapDecisionRow = {
     requestedAt: IsoTime;
     /** The decision must name a colleague: the request is open. */
     needsColleague: boolean;
-    /** POST { decision, doctor_id?, reason? }; null while the named colleague has not accepted. */
+    /** POST { decision, doctor_id?, reason?, version }; null while the named colleague has not accepted, and for the reader's own. */
     decideUrl: string | null;
 };
 
@@ -642,7 +646,7 @@ export type ShiftsPageProps = {
     colleagues: ShiftDoctorChoice[];
     /** Empty for a doctor who supervises no shift of this week. */
     supervised: SupervisedShift[];
-    /** Doctors a supervisor can put on a shift; empty when `supervised` is empty. */
+    /** Doctors a supervisor can put on a shift; empty when `supervised` and `swapDecisions` are empty. */
     seatChoices: ShiftDoctorChoice[];
     /** Open requests on shifts the reader supervises, never the reader's own. */
     swapDecisions: SwapDecisionRow[];

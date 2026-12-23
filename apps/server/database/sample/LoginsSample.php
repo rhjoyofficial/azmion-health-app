@@ -137,6 +137,7 @@ final class LoginsSample extends SamplePart
         foreach (self::DOCTORS as $code => [$bmdc, $specialities, $sex]) {
             $doctors[$code] = $this->doctor($tally, $users[$code], $bmdc, "Dr. Sample {$code}", $sex, $specialities, $today, 365);
         }
+        $this->makeRoom($today);
         $shift = $this->ensure($tally, 'duty_shifts', [
             'kind' => 'instant_gp', 'speciality_id' => null, 'starts_at' => DhakaTime::dayStart($today), 'ends_at' => DhakaTime::dayEnd($today),
             'created_by' => SystemActor::ID,
@@ -158,6 +159,22 @@ final class LoginsSample extends SamplePart
         $this->ensure($tally, 'partner_users', ['partner_id' => $lab, 'user_id' => $users['PU'], 'revoked_at' => null], ['role' => 'manager']);
 
         $this->writeLoginsFile($tally);
+    }
+
+    /**
+     * The shift of the seed day lasts the whole day, and a doctor has one shift at a time: a shift PeopleSample planned for this
+     * day on an earlier seed goes first, with its swap request. One in which somebody was on duty stays: its history may not go.
+     */
+    private function makeRoom(string $today): void
+    {
+        $shifts = DB::table('duty_shifts')->where('created_by', SystemActor::ID)->where('kind', 'instant_gp')
+            ->where('starts_at', '>', DhakaTime::dayStart($today))->where('starts_at', '<', DhakaTime::dayEnd($today))
+            ->whereNotExists(fn (Builder $events) => $events->from('duty_status_events as e')->join('duty_shift_members as m', 'm.id', '=', 'e.duty_shift_member_id')
+                ->whereColumn('m.duty_shift_id', 'duty_shifts.id'))
+            ->pluck('id')->all();
+        DB::table('duty_shift_swap_requests')->whereIn('duty_shift_id', $shifts)->delete();
+        DB::table('duty_shift_members')->whereIn('duty_shift_id', $shifts)->delete();
+        DB::table('duty_shifts')->whereIn('id', $shifts)->delete();
     }
 
     protected function remove(SampleTally $tally): void

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Http\Middleware\Idempotency;
+use App\Core\Http\PublicUrl;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
 use App\Modules\Doctors\Http\Controllers\Api\DutyController;
 use App\Modules\Doctors\Models\Doctor;
@@ -61,7 +62,7 @@ it('shows a duty doctor the own published shifts and the name of the supervisor 
     $page = wp11e1_shifts();
     expect($page['shifts'])->toHaveCount(1)
         ->and($page['shifts'][0]['shift']['id'])->toBe($mine->id)
-        ->and($page['shifts'][0])->toMatchArray(['myRole' => 'duty_doctor', 'supervisorName' => 'Dr. Boss', 'swapRequest' => null, 'requestSwapUrl' => null])
+        ->and($page['shifts'][0])->toMatchArray(['myRole' => 'duty_doctor', 'supervisorName' => 'Dr. Boss', 'swapRequest' => null, 'requestSwapUrl' => PublicUrl::to("/console/shifts/{$mine->id}/swap-requests")])
         ->and($page['supervised'])->toBe([])
         ->and($page['seatChoices'])->toBe([])
         // Who can take the seat: names and roles, the reader never.

@@ -251,6 +251,15 @@ final class NotificationTemplateSeeder extends Seeder
         'doctor.duty_roles_changed' => ['ডিউটির দায়িত্ব বদলেছে', '{{date}} তারিখে আপনার ডিউটির দায়িত্ব বদলানো হয়েছে। প্রশ্ন থাকলে অপারেশনস টিমকে জানান।', 'Duty roles changed', 'Your duty roles were changed on {{date}}. If you have a question, ask the operations team.'],
     ];
 
+    /** Swap and give-up requests (plan-WP-11 decision 45): the day and the time only, never a name, a note or a reason. */
+    public const array SWAPS = [
+        'doctor.shift_swap_asked' => ['একজন সহকর্মী আপনাকে শিফট দিতে চান', '{{date}} তারিখে {{time}}-এর শিফট আপনি নিতে পারবেন কি না জানান। "আমার শিফট" পাতায় উত্তর দিন।', 'A colleague asks you to take a shift', 'Can you take the shift on {{date}} at {{time}}? Answer in "My shifts".'],
+        'doctor.shift_swap_answered' => ['সহকর্মী উত্তর দিয়েছেন', '{{date}} তারিখে {{time}}-এর শিফট নিয়ে আপনার অনুরোধের উত্তর এসেছে। "আমার শিফট" পাতায় দেখুন।', 'Your colleague answered', 'There is an answer to your request about the shift on {{date}} at {{time}}. See "My shifts".'],
+        'doctor.shift_swap_decided' => ['শিফট বদলের সিদ্ধান্ত হয়েছে', '{{date}} তারিখে {{time}}-এর শিফটের অনুরোধ নিয়ে সিদ্ধান্ত হয়েছে। "আমার শিফট" পাতায় দেখুন।', 'Decision about a shift request', 'The request about the shift on {{date}} at {{time}} is decided. See "My shifts".'],
+        'doctor.shift_swap_closed' => ['শিফটের অনুরোধ বন্ধ হয়েছে', '{{date}} তারিখে {{time}}-এর শিফটের অনুরোধ আর খোলা নেই। আপনাকে কিছু করতে হবে না।', 'Shift request closed', 'The request about the shift on {{date}} at {{time}} is not open any more. You do not need to do anything.'],
+        'staff.shift_swap_waiting' => ['শিফটের একটি অনুরোধ সিদ্ধান্তের অপেক্ষায়', '{{date}} তারিখে {{time}}-এর শিফট নিয়ে একটি অনুরোধ আছে। শিফট শুরুর আগে সিদ্ধান্ত দিন।', 'A shift request waits for a decision', 'There is a request about the shift on {{date}} at {{time}}. Decide before the shift starts.'],
+    ];
+
     /**
      * plan-WP-11 decision 51, group B: in-app only, general words. No template holds a reason, a document or a number.
      *
@@ -354,7 +363,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::ACCOUNTS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::SWAPS, ...self::ACCOUNTS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
