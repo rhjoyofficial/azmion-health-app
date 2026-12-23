@@ -252,6 +252,50 @@ describe('what the yes was for', function (): void {
     });
 });
 
+describe('what the decider saw', function (): void {
+    it('refuses a decision from a page with the old hours, also when nobody is named', function (bool $named): void {
+        $request = $named ? SwapFixtures::accepted($this->shift, $this->duty, $this->other) : SwapFixtures::ask($this->shift, $this->duty);
+        $to = $named ? null : $this->other;
+        $page = SwapFixtures::version($request);
+        app(SaveShift::class)->handle($this->ops, $this->shift, ShiftKind::InstantGp, null, DhakaTime::fromDhaka('2027-01-17 20:00'), DhakaTime::fromDhaka('2027-01-18 04:00'), RosterFixtures::version($this->shift), 'Night');
+        $asked = RosterFixtures::notices($this->other, 'doctor.shift_swap_asked');
+
+        expect(fn () => SwapFixtures::approve($this->ops, $request, $to, version: $page))->toThrow(StaleWrite::class)
+            ->and(fn () => SwapFixtures::decline($this->ops, $request, version: $page))->toThrow(StaleWrite::class)
+            ->and(fn () => SwapFixtures::approve(RosterFixtures::login($this->boss), $request, $to, null, $page))->toThrow(StaleWrite::class)
+            ->and($request->refresh()->status)->toBe('open')
+            ->and(wp11e2_seats($this->shift))->toBe([$this->boss->id, $this->duty->id])
+            // Nobody is named: nobody is asked, and operations are not told a second time.
+            ->and($asked)->toBe($named ? 2 : 0)
+            ->and(AccessFixtures::notices($this->ops, 'staff.shift_swap_waiting'))->toBe(1);
+
+        if (! $named) {
+            expect(SwapFixtures::approve($this->ops, $request, $to)->status)->toBe('approved');
+        }
+    })->with(['nobody is named' => false, 'after the yes of the colleague' => true]);
+
+    it('refuses it when the seat became the seat of the supervisor, and without a version', function (): void {
+        $duty = RosterFixtures::doctor(['DUT', 'SUP'], 'Both');
+        $shift = RosterFixtures::live($this->boss, [$duty], '2027-01-19 08:00', '2027-01-19 12:00');
+        $request = SwapFixtures::ask($shift, $duty);
+        $page = SwapFixtures::version($request);
+        app(AddShiftMember::class)->handle($this->ops, $shift, $duty->id, MemberRole::Supervisor, RosterFixtures::version($shift), 'Ill');
+
+        expect(fn () => SwapFixtures::approve($this->ops, $request, $this->other, version: $page))->toThrow(StaleWrite::class)
+            ->and(fn () => app(DecideShiftSwap::class)->handle($this->ops, $request, true, $this->other->id, 'Fits', null))->toThrow(StaleWrite::class)
+            ->and($request->refresh()->status)->toBe('open');
+    });
+
+    it('takes a decision after a save that changed nothing, and says who was first when it is decided', function (): void {
+        $request = SwapFixtures::ask($this->shift, $this->duty);
+        $page = SwapFixtures::version($request);
+        app(SaveShift::class)->handle($this->ops, $this->shift, ShiftKind::InstantGp, null, $this->shift->starts_at, $this->shift->ends_at, RosterFixtures::version($this->shift), 'Same');
+
+        expect(SwapFixtures::approve($this->ops, $request, $this->other, version: $page)->status)->toBe('approved')
+            ->and(wp11e2_refused(fn () => SwapFixtures::decline($this->ops, $request, version: $page)))->toBe(['swap_already_decided', 409]);
+    });
+});
+
 describe('taking it back', function (): void {
     it('is for the one who asked, while it is open; the colleague is told', function (): void {
         $request = SwapFixtures::accepted($this->shift, $this->duty, $this->other);
@@ -442,6 +486,6 @@ it('closes the request of a doctor who is taken off, and an approval finds nothi
     app(RemoveShiftMember::class)->handle($this->ops, $this->shift, RosterFixtures::seat($this->shift, $this->duty), RosterFixtures::version($this->shift), 'Ill');
 
     expect($request->refresh()->only(['status', 'decided_reason', 'duty_shift_member_id']))->toBe(['status' => 'closed', 'decided_reason' => 'seat removed', 'duty_shift_member_id' => null])
-        ->and(wp11e2_refused(fn () => app(DecideShiftSwap::class)->handle($this->ops, $request, true, null, 'Fits')))->toBe(['swap_already_decided', 409])
+        ->and(wp11e2_refused(fn () => app(DecideShiftSwap::class)->handle($this->ops, $request, true, null, 'Fits', SwapFixtures::version($request))))->toBe(['swap_already_decided', 409])
         ->and(RosterFixtures::seat($this->shift, $this->other))->toBeNull();
 });

@@ -43,6 +43,7 @@ export const ask: SwapAsk = {
 /** Nobody is named: the decider chooses. */
 export const givenUp: SwapDecisionRow = {
     id: 'r-2',
+    version: 'W/"5"',
     shift: night,
     role: 'duty_doctor',
     requesterName: 'Dr. Nadia Rahman',

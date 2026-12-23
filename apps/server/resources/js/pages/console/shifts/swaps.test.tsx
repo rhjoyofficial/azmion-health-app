@@ -243,7 +243,12 @@ describe('the supervisor decides', () => {
 
         expect(post.mock.calls[0].slice(0, 2)).toEqual([
             '/decide/r-2',
-            { decision: 'approve', doctor_id: 'd-3', reason: null },
+            {
+                decision: 'approve',
+                doctor_id: 'd-3',
+                reason: null,
+                version: 'W/"5"',
+            },
         ]);
     });
 
@@ -262,7 +267,12 @@ describe('the supervisor decides', () => {
 
         expect(post.mock.calls[0].slice(0, 2)).toEqual([
             '/decide/r-3',
-            { decision: 'decline', doctor_id: null, reason: 'Too late' },
+            {
+                decision: 'decline',
+                doctor_id: null,
+                reason: 'Too late',
+                version: 'W/"5"',
+            },
         ]);
     });
 

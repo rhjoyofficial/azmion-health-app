@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Core\Http\PublicUrl;
+use App\Core\Time\DhakaTime;
+use App\Modules\Doctors\Actions\Roster\SaveShift;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
+use App\Modules\Doctors\Enums\ShiftKind;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use App\Modules\Foundation\SignIn\Surface;
@@ -78,7 +81,7 @@ it('goes from the question to the new roster through the pages', function (): vo
 
     $row = wp11e2_mine($this->boss)['swapDecisions'][0];
     expect($row)->toMatchArray(['id' => $request->id, 'requesterName' => 'Dr. Duty', 'colleagueName' => 'Dr. Other', 'colleagueAnswer' => 'accepted', 'needsColleague' => false]);
-    $this->post($row['decideUrl'], ['decision' => 'approve'])->assertStatus(303)->assertSessionHasNoErrors();
+    $this->post($row['decideUrl'], ['decision' => 'approve', 'version' => $row['version']])->assertStatus(303)->assertSessionHasNoErrors();
 
     expect(RosterFixtures::seat($this->shift, $this->duty))->toBeNull()
         ->and(RosterFixtures::seat($this->shift, $this->other))->not->toBeNull();
@@ -93,7 +96,7 @@ it('lets operations decide on AD-14, naming who takes the seat', function (): vo
 
     $this->post($row['decideUrl'], ['decision' => 'approve', 'doctor_id' => $this->other->id])->assertSessionHasErrors('reason');
     $this->post($row['decideUrl'], ['decision' => 'approve', 'reason' => 'Ill'])->assertStatus(422);
-    $this->from('/admin/roster?week=2027-01-11&tab=swap_requests')->post($row['decideUrl'], ['decision' => 'approve', 'doctor_id' => $this->other->id, 'reason' => 'Ill'])
+    $this->from('/admin/roster?week=2027-01-11&tab=swap_requests')->post($row['decideUrl'], ['decision' => 'approve', 'doctor_id' => $this->other->id, 'reason' => 'Ill', 'version' => $row['version']])
         ->assertStatus(303)->assertRedirect('/admin/roster?week=2027-01-11&tab=swap_requests')->assertSessionHasNoErrors();
 
     expect($request->refresh()->status)->toBe('approved')
@@ -104,7 +107,7 @@ it('is for staff who plan on the admin side', function (array $roles, int $statu
     $request = SwapFixtures::ask($this->shift, $this->duty);
     AccessFixtures::signIn(AccessFixtures::staff($roles));
 
-    $this->post("/admin/roster/swap-requests/{$request->id}/decision", ['decision' => 'decline', 'reason' => 'No'])->assertStatus($status);
+    $this->post("/admin/roster/swap-requests/{$request->id}/decision", ['decision' => 'decline', 'reason' => 'No', 'version' => SwapFixtures::version($request)])->assertStatus($status);
     expect($request->refresh()->status)->toBe($status === 303 ? 'declined' : 'open');
 })->with(['operations' => [['OPS'], 303], 'medical lead' => [['ML'], 303], 'admin' => [['ADM'], 303], 'finance' => [['FIN'], 403]]);
 
@@ -153,12 +156,30 @@ it('says 409 after the start with the tick stopped, for the question and for the
     wp11e2_as($this->duty);
     $this->postJson($this->url, ['kind' => 'give_up'])->assertStatus(409)->assertJsonPath('code', 'shift_started');
     wp11e2_as($this->boss);
-    $this->postJson("{$this->url}/{$request->id}/decision", ['decision' => 'approve', 'doctor_id' => $this->other->id])->assertStatus(409)->assertJsonPath('code', 'shift_started');
+    $this->postJson("{$this->url}/{$request->id}/decision", ['decision' => 'approve', 'doctor_id' => $this->other->id, 'version' => SwapFixtures::version($request)])->assertStatus(409)->assertJsonPath('code', 'shift_started');
     // Nothing is offered on the pages either.
     $page = wp11e2_mine($this->boss);
     expect($page['swapDecisions'])->toBe([])
         ->and(wp11e2_mine($this->duty)['shifts'][0])->toMatchArray(['requestSwapUrl' => null])
         ->and(wp11e2_mine($this->duty)['shifts'][0]['swapRequest'])->toMatchArray(['status' => 'expired', 'withdrawUrl' => null]);
+});
+
+it('refuses a decision from an older page on both sides', function (): void {
+    $request = SwapFixtures::ask($this->shift, $this->duty);
+    $ops = AccessFixtures::staff(['OPS']);
+    $boss = wp11e2_mine($this->boss)['swapDecisions'][0];
+    AccessFixtures::signIn($ops);
+    $row = wp11e2_plan()['swapRequests'][0];
+    expect($row['version'])->toBe(SwapFixtures::version($request))->and($boss['version'])->toBe($row['version']);
+    app(SaveShift::class)->handle($ops, $this->shift, ShiftKind::InstantGp, null, DhakaTime::fromDhaka('2027-01-17 20:00'), DhakaTime::fromDhaka('2027-01-18 04:00'), RosterFixtures::version($this->shift), 'Night');
+
+    $body = ['decision' => 'approve', 'doctor_id' => $this->other->id, 'reason' => 'Ill'];
+    foreach ([[], ['version' => $row['version']]] as $version) {
+        $this->postJson($row['decideUrl'], [...$body, ...$version])->assertStatus(409)->assertJsonPath('code', 'stale_write');
+    }
+    wp11e2_as($this->boss);
+    $this->postJson($boss['decideUrl'], [...$body, 'version' => $boss['version']])->assertStatus(409)->assertJsonPath('code', 'stale_write');
+    expect($request->refresh()->status)->toBe('open');
 });
 
 describe('what a doctor reads', function (): void {
@@ -257,7 +278,7 @@ describe('what a supervisor reads', function (): void {
         }
         wp11e2_as($this->boss);
 
-        $json = $this->postJson("{$this->url}/{$request->id}/decision", ['decision' => 'approve', 'doctor_id' => $this->other->id])->assertUnprocessable();
+        $json = $this->postJson("{$this->url}/{$request->id}/decision", ['decision' => 'approve', 'doctor_id' => $this->other->id, 'version' => SwapFixtures::version($request)])->assertUnprocessable();
         expect($json->json('code'))->toBe($why)
             ->and($json->json())->not->toHaveKeys(['times', 'doctorId'])
             ->and($json->getContent())->not->toContain('11:00')->not->toContain('2027-01-17');
@@ -285,7 +306,7 @@ describe('what operations read', function (): void {
         $request = SwapFixtures::ask($this->shift, $this->duty);
         AccessFixtures::signIn(AccessFixtures::staff(['OPS']));
 
-        $json = $this->postJson("/admin/roster/swap-requests/{$request->id}/decision", ['decision' => 'approve', 'doctor_id' => $this->other->id, 'reason' => 'Ill'])->assertUnprocessable();
+        $json = $this->postJson("/admin/roster/swap-requests/{$request->id}/decision", ['decision' => 'approve', 'doctor_id' => $this->other->id, 'reason' => 'Ill', 'version' => SwapFixtures::version($request)])->assertUnprocessable();
         expect($json->json('code'))->toBe('slot_clash')
             ->and($json->json('times.0.startsAt'))->toBe('2027-01-17T09:30:00+06:00');
     });

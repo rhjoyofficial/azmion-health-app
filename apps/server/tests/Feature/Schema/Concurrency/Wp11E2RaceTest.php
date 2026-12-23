@@ -91,11 +91,13 @@ afterEach(function (): void {
         JOIN pg_namespace n ON n.oid = c.relnamespace
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
         WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition")->fetchAll(PDO::FETCH_COLUMN);
+    // By the login: the id of a doctor comes from the clock of the database, which may stand behind the marker.
+    foreach (['doctor_specialities', 'doctor_calendars'] as $table) {
+        $pdo->prepare("DELETE FROM {$table} WHERE doctor_id IN (SELECT id FROM doctors WHERE user_id >= ?::uuid)")->execute([$this->marker]);
+    }
+    $pdo->prepare('DELETE FROM doctors WHERE user_id >= ?::uuid')->execute([$this->marker]);
     foreach ($tables as $table) {
         $pdo->prepare("DELETE FROM \"{$table}\" WHERE id >= ?::uuid")->execute([$this->marker]);
-    }
-    foreach (['doctor_specialities', 'doctor_calendars'] as $table) {
-        $pdo->prepare("DELETE FROM {$table} WHERE doctor_id >= ?::uuid")->execute([$this->marker]);
     }
     $pdo->prepare('DELETE FROM user_two_factor WHERE user_id >= ?::uuid')->execute([$this->marker]);
     if ($this->definitions) {
@@ -307,7 +309,7 @@ it('race 34: an approval in the last second against the tick of the start: appro
         ->and(wp11e2r_seats($this->shift))->toBe(wp11e2r_want($this->boss, $tickFirst ? $this->duty : $this->other));
 })->with(WP11E2R_LEVELS)->with(['the tick first' => true, 'the approval first' => false]);
 
-it('race 36: new times against an approval: the new doctor has nothing on sale inside the shift', function (string $level, bool $saveFirst): void {
+it('race 36: new times against an approval: nobody is put on hours the decider did not see, and nothing is on sale inside the shift', function (string $level, bool $saveFirst): void {
     $request = wp11e2r_committed(function (): DutyShiftSwapRequest {
         CalendarFixtures::everyDay($this->other->id, '09:00', '11:00');
         CalendarFixtures::everyDay($this->other->id, '13:00', '15:00');
@@ -323,10 +325,11 @@ it('race 36: new times against an approval: the new doctor has nothing on sale i
 
     expect(wp11e2r_race($level, $saveFirst ? $save : $approve, function () use ($saveFirst, $save, $approve): void {
         $saveFirst ? $approve() : $save();
-    }))->toBe($saveFirst ? WP11E2R_DONE : wp11e2r_refused(StaleWrite::CODE))
-        ->and(wp11e2r_seats($this->shift))->toBe(wp11e2r_want($this->boss, $this->other))
-        // Saved first: the shift is 12 to 16 and the morning is theirs. Approved first: 8 to 12 stays and the afternoon is.
-        ->and(wp11e2r_on(fn (): array => CalendarFixtures::starts($this->other->id, '2027-01-17')))->toBe($saveFirst ? ['09:00', '09:30', '10:00', '10:30'] : ['13:00', '13:30', '14:00', '14:30']);
+    }))->toBe(wp11e2r_refused(StaleWrite::CODE))
+        ->and(wp11e2r_status($request))->toBe($saveFirst ? 'open' : 'approved')
+        ->and(wp11e2r_seats($this->shift))->toBe(wp11e2r_want($this->boss, $saveFirst ? $this->duty : $this->other))
+        // Saved first: they are on no shift and keep the whole day. Approved first: 8 to 12 stays and the afternoon is theirs.
+        ->and(wp11e2r_on(fn (): array => CalendarFixtures::starts($this->other->id, '2027-01-17')))->toBe([...($saveFirst ? ['09:00', '09:30', '10:00', '10:30'] : []), '13:00', '13:30', '14:00', '14:30']);
 })->with(WP11E2R_LEVELS)->with(['the times first' => true, 'the approval first' => false]);
 
 it('new times while an approval uses the yes for the old ones: the colleague is asked again', function (string $level): void {
@@ -335,7 +338,7 @@ it('new times while an approval uses the yes for the old ones: the colleague is 
 
     expect(wp11e2r_race($level,
         fn () => app(SaveShift::class)->handle($this->ops, $this->shift, ShiftKind::InstantGp, null, DhakaTime::fromDhaka('2027-01-17 20:00'), DhakaTime::fromDhaka('2027-01-18 04:00'), $version, 'Night'),
-        fn () => SwapFixtures::approve($this->ops, $request)))->toBe(wp11e2r_refused('swap_not_accepted'))
+        fn () => SwapFixtures::approve($this->ops, $request)))->toBe(wp11e2r_refused(StaleWrite::CODE))
         ->and(wp11e2r_on(fn (): array => $request->refresh()->only(['status', 'colleague_answer'])))->toBe(['status' => 'open', 'colleague_answer' => 'waiting'])
         ->and(wp11e2r_seats($this->shift))->toBe(wp11e2r_want($this->boss, $this->duty));
 })->with(WP11E2R_LEVELS);

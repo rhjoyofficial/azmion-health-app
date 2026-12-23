@@ -51,14 +51,15 @@ final class SwapFixtures
         return app(AnswerShiftSwap::class)->handle(RosterFixtures::login($by), self::read($request), $accepts, self::version($request));
     }
 
-    public static function approve(User $by, DutyShiftSwapRequest $request, ?Doctor $to = null, ?string $reason = 'Fits'): DutyShiftSwapRequest
+    /** $version: of the page the decider reads; one that is up to date when it is not given. */
+    public static function approve(User $by, DutyShiftSwapRequest $request, ?Doctor $to = null, ?string $reason = 'Fits', ?string $version = null): DutyShiftSwapRequest
     {
-        return app(DecideShiftSwap::class)->handle($by, self::read($request), true, $to?->id, $reason);
+        return app(DecideShiftSwap::class)->handle($by, self::read($request), true, $to?->id, $reason, $version ?? self::version($request));
     }
 
-    public static function decline(User $by, DutyShiftSwapRequest $request, ?string $reason = 'Nobody is free'): DutyShiftSwapRequest
+    public static function decline(User $by, DutyShiftSwapRequest $request, ?string $reason = 'Nobody is free', ?string $version = null): DutyShiftSwapRequest
     {
-        return app(DecideShiftSwap::class)->handle($by, self::read($request), false, null, $reason);
+        return app(DecideShiftSwap::class)->handle($by, self::read($request), false, null, $reason, $version ?? self::version($request));
     }
 
     /** Asked and accepted: it waits for a decision. */

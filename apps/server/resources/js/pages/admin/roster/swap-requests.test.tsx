@@ -72,7 +72,12 @@ describe('AD-14, swap requests', () => {
 
         expect(post.mock.calls[0].slice(0, 2)).toEqual([
             '/decide/r-2',
-            { decision: 'approve', doctor_id: 'd-4', reason: 'Ill' },
+            {
+                decision: 'approve',
+                doctor_id: 'd-4',
+                reason: 'Ill',
+                version: 'W/"5"',
+            },
         ]);
     });
 
@@ -94,6 +99,7 @@ describe('AD-14, swap requests', () => {
             decision: 'approve',
             doctor_id: null,
             reason: 'Fine',
+            version: 'W/"5"',
         });
     });
 
