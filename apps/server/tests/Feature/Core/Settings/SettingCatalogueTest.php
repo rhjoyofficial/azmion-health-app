@@ -489,7 +489,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(82);
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(83); // CR-33: accounts.phone_move_wait_hours
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {

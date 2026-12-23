@@ -8,6 +8,7 @@ use App\Core\Auth\BasePolicy;
 use App\Models\User;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\MoveDeciders;
+use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Auth\Access\Response;
 
 /**
@@ -17,16 +18,18 @@ use Illuminate\Auth\Access\Response;
  */
 final class PhoneChangeRequestPolicy extends BasePolicy
 {
+    public function __construct(private readonly PermissionSet $permissions) {}
+
     /** "This was not me": the owner of the account that would be moved, nobody else (404, a guessed id tells nothing). */
     public function object(User $user, PhoneChangeRequest $request): Response
     {
         return $this->isSupportMove($request) && $request->user_id === $user->id ? Response::allow() : $this->notFound();
     }
 
-    /** Read it, see its photo, check, approve or refuse: a holder of `accounts.phone_move.approve`. */
+    /** Read it, see its photo, check, approve or refuse: operations or an admin, with `accounts.phone_move.approve`. */
     public function decide(User $user, PhoneChangeRequest $request): Response
     {
-        if (! $user->can(MoveDeciders::KEY)) {
+        if (! $user->can(MoveDeciders::KEY) || array_intersect(MoveDeciders::ROLES, $this->permissions->rolesFor($user)) === []) {
             return Response::deny();
         }
 
