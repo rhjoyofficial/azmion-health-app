@@ -220,7 +220,10 @@ describe('keep your account: the two choices', () => {
         const user = userEvent.setup();
         renderKit(<KeepAccount {...props} />);
 
-        await user.click(keepButton());
+        // A busy kit button hides its words, so it has no name to find it by.
+        const keep = keepButton();
+
+        await user.click(keep);
 
         const options = post.mock.calls[0]?.[2] as {
             onStart?: (visit: never) => void;
@@ -229,8 +232,8 @@ describe('keep your account: the two choices', () => {
 
         act(() => options.onStart?.({} as never));
 
-        expect(keepButton()).toHaveAttribute('aria-busy', 'true');
-        await user.click(keepButton());
+        expect(keep).toHaveAttribute('aria-busy', 'true');
+        await user.click(keep);
         await user.click(
             screen.getByRole('button', { name: 'Delete it on that date' }),
         );
@@ -238,7 +241,7 @@ describe('keep your account: the two choices', () => {
 
         act(() => options.onFinish?.({} as never));
 
-        expect(keepButton()).not.toHaveAttribute('aria-busy', 'true');
+        expect(keep).not.toHaveAttribute('aria-busy', 'true');
     });
 });
 

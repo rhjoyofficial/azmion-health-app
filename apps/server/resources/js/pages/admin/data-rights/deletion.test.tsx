@@ -102,6 +102,19 @@ function onPage(errors: Record<string, unknown> = {}) {
     });
 }
 
+/** The card with this heading (an AdminCard is a section without a name of its own). */
+function cardOf(name: string): HTMLElement {
+    const card = screen
+        .getByRole('heading', { level: 2, name })
+        .closest('section');
+
+    if (card === null) {
+        throw new Error(`No card with the heading ${name}`);
+    }
+
+    return card;
+}
+
 const acceptButton = () =>
     screen.getByRole('button', { name: 'Accept and switch off' });
 
@@ -132,9 +145,7 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
 describe('accepting a deletion', () => {
     it('says that it switches off now and deletes nothing today', () => {
         renderKit(<DataRequest {...asked} />);
-        const card = screen.getByRole('region', {
-            name: 'Accept the deletion for Rafi Ahmed',
-        });
+        const card = cardOf('Accept the deletion for Rafi Ahmed');
 
         expect(card).toHaveTextContent(
             'Rafi Ahmed is switched off at once: no sign-in, and nobody the record was shared with can open it.',
@@ -326,9 +337,7 @@ describe('an accepted deletion', () => {
         const user = userEvent.setup();
         renderKit(<DataRequest {...off} />);
 
-        const card = within(
-            screen.getByRole('region', { name: 'Undo the accept' }),
-        );
+        const card = within(cardOf('Undo the accept'));
         const reason = card.getByRole('textbox', { name: /^Reason/ });
 
         expect(

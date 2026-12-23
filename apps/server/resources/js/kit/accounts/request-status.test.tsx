@@ -1,4 +1,4 @@
-// RequestStatus (plan-WP-08 decisions 29, 30, 35): words for the six statuses, the due day and the
+// RequestStatus (plan-WP-08 decisions 29, 30, 35): words for the seven statuses, the due day and the
 // overdue mark while a request is open, the closing day after, and the state of an export's file.
 // Both languages, Light and Night, axe clean.
 import { screen } from '@testing-library/react';
@@ -16,6 +16,7 @@ const words: Record<RequestStatusCode, { en: string; bn: string }> = {
         en: 'We need an answer from you',
         bn: 'আপনার উত্তরের অপেক্ষায়',
     },
+    switched_off: { en: 'Switched off', bn: 'বন্ধ আছে' },
     done: { en: 'Done', bn: 'সম্পন্ন' },
     refused: { en: 'Refused', bn: 'প্রত্যাখ্যান করা হয়েছে' },
     cancelled: { en: 'Cancelled', bn: 'বাতিল হয়েছে' },
