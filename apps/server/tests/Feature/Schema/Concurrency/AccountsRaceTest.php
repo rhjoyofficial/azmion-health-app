@@ -119,11 +119,13 @@ function accountsRaceCleanup(PDO $pdo, string $marker): void
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
         WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition");
     $list->execute();
+    // A doctor has a random id, so the marker finds them by their login.
+    $pdo->prepare('DELETE FROM doctor_specialities WHERE doctor_id IN (SELECT id FROM doctors WHERE user_id >= ?::uuid)')->execute([$marker]);
+    $pdo->prepare('DELETE FROM doctors WHERE user_id >= ?::uuid')->execute([$marker]);
     foreach ($list->fetchAll(PDO::FETCH_COLUMN) as $table) {
         $pdo->prepare("DELETE FROM \"{$table}\" WHERE id >= ?::uuid")->execute([$marker]);
     }
     $pdo->prepare('DELETE FROM ledger_balances WHERE account_id >= ?::uuid')->execute([$marker]);
-    $pdo->prepare('DELETE FROM doctor_specialities WHERE doctor_id >= ?::uuid')->execute([$marker]);
     $pdo->exec('SET session_replication_role = DEFAULT');
 }
 
