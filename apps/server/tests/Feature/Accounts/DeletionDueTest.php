@@ -13,6 +13,7 @@ use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\DeletionChecks;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\AccessFixtures;
@@ -164,6 +165,37 @@ it('stops when the login is locked, and leaves it locked', function (): void {
     expect(dueState($request)['stopped_by'])->toBe('account_locked')
         ->and($user->refresh()->status)->toBe('locked');
 });
+
+it('erases no child on the word of an adult who is out of the family: it stops, says why, and stays off for the parent who can keep it', function (string $moment): void {
+    [$father, , $group, $child] = RightsFixtures::family();
+    [$aunt, $auntPerson] = PeopleFixtures::patient('Salma Khatun');
+    $member = PeopleFixtures::adult($group, $auntPerson);
+    $request = $moment === 'before the last notice'
+        ? DeletionFixtures::off($child, $aunt)
+        : ErasureFixtures::due($this->clock, $child, $aunt, [$father->id, $aunt->id]);
+    $member->forceFill(['left_at' => now()])->save();
+    if ($moment === 'before the last notice') {
+        $this->clock->advance('54 days');
+    }
+    dueHour(11);
+
+    // The run of this hour, and every run of the two days after it, the look of 10:00 included.
+    for ($hours = 0; $hours < 48; $hours++) {
+        dueJob(new RunDueDeletionsJob);
+        $this->clock->advance('1 hour');
+    }
+
+    expect(dueErased($child))->toBeFalse()
+        ->and($child->display_name)->toBe('Tuni')
+        ->and($request->refresh()->status)->toBe('switched_off')
+        ->and($request->stopped_by)->toBe('requester_not_entitled')
+        ->and($request->stopped_at)->not->toBeNull()
+        ->and(DB::table('deletion_logs')->where('person_id', $child->id)->count())->toBe(0)
+        ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(1)
+        ->and(AccessFixtures::audits('deletion.stopped'))->toHaveCount(1)
+        ->and(array_map(fn (User $user): string => $user->id, app(DeletionChecks::class)->keepers($child->id)))->toBe([$father->id])
+        ->and(AccessFixtures::texts((string) $father->phone_enc, 'accounts.dependant_deletion_last_notice'))->toBe([]);
+})->with(['before the last notice', 'at the end']);
 
 it('stops when other adults are left in a family and none of them can hold it', function (Closure $arrange): void {
     [, $person] = PeopleFixtures::patient('Rahima Begum');

@@ -23,6 +23,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use Database\Seeders\Admin\AreaSeeder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
@@ -543,6 +544,39 @@ it('erases nothing at all when one section fails', function (): void {
         ->and(User::query()->findOrFail($person->user_id)->status)->toBe('closed');
 });
 
+it('holds the families in id order, the person, the logins and the request before it writes anything', function (): void {
+    ['person' => $person, 'group' => $group, 'user' => $user, 'heir' => $heir] = ErasureFixtures::everywhere();
+    // A family they were once in counts too.
+    [, $aunt] = PeopleFixtures::patient('Salma Khatun');
+    $old = PeopleFixtures::group($aunt);
+    PeopleFixtures::adult($old, $person)->forceFill(['left_at' => now()])->save();
+    $request = ErasureFixtures::due($this->clock, $person);
+    $seen = [];
+    DB::listen(function (QueryExecuted $query) use (&$seen): void {
+        $lock = preg_match('/^UPDATE (family_groups|persons|users) SET updated_at = updated_at/i', $query->sql, $table) === 1 ? $table[1] : null;
+        $lock ??= preg_match('/^select .* from "data_rights_requests" .* for update$/i', $query->sql) === 1 ? 'request' : null;
+        $lock ??= preg_match('/^\s*(insert|update|delete)/i', $query->sql) === 1 ? 'write' : null;
+        if ($lock !== null) {
+            $seen[] = [$lock, (string) ($query->bindings[0] ?? '')];
+        }
+    });
+
+    ErasureFixtures::run($request);
+
+    $locks = array_slice($seen, 0, (int) array_search('write', array_column($seen, 0), true));
+    $of = fn (string $kind): array => array_values(array_unique(array_column(array_filter($locks, fn (array $lock): bool => $lock[0] === $kind), 1)));
+    $groups = [$group->id, $old->id];
+    sort($groups);
+    $logins = $of('users');
+    $sorted = $logins;
+    sort($sorted);
+    expect(array_values(array_unique(array_column($locks, 0))))->toBe(['family_groups', 'persons', 'users', 'request'])
+        ->and($of('family_groups'))->toBe($groups)
+        ->and($of('persons'))->toBe([$person->id])
+        ->and($logins)->toBe($sorted)
+        ->and(array_diff([$user->id, $heir->id], $logins))->toBe([]);
+});
+
 it('writes the erased login and the ended request together or not at all', function (): void {
     [$user, $person] = PeopleFixtures::patient();
     $request = ErasureFixtures::due($this->clock, $person);
@@ -564,11 +598,12 @@ it('writes the erased login and the ended request together or not at all', funct
 });
 
 it('refuses in the two Actions what is not theirs to erase', function (): void {
-    [$holder, $holderPerson, , $child] = RightsFixtures::family();
+    [$holder, , , $child] = RightsFixtures::family();
+    [, $own] = PeopleFixtures::patient();
     [, $open] = PeopleFixtures::patient();
     $asked = DeletionFixtures::asked($open, User::query()->findOrFail($open->user_id));
     $childOff = DeletionFixtures::off($child, $holder);
-    $ownOff = DeletionFixtures::off($holderPerson);
+    $ownOff = DeletionFixtures::off($own);
     $try = fn (string $action, DataRightsRequest $request) => fn () => DB::transaction(fn () => app($action)->handle($request));
 
     expect($try(EraseAccount::class, $childOff))->toThrow(LogicException::class)
@@ -577,7 +612,7 @@ it('refuses in the two Actions what is not theirs to erase', function (): void {
     $ownOff->forceFill(['stopped_at' => now(), 'stopped_by' => 'export_open'])->save();
     expect($try(EraseAccount::class, $ownOff))->toThrow(LogicException::class, 'stopped');
     $ownOff->forceFill(['stopped_at' => null, 'stopped_by' => null])->save();
-    LegalHold::factory()->create(['person_id' => $holderPerson->id]);
+    LegalHold::factory()->create(['person_id' => $own->id]);
     expect($try(EraseAccount::class, $ownOff))->toThrow(LogicException::class, 'legal hold')
         ->and(Person::query()->whereNotNull('erased_at')->count())->toBe(0);
 });
