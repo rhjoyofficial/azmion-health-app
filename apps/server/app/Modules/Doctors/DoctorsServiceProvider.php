@@ -35,8 +35,7 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * The Doctors module: its route files (one per group of WP-11), Policies and what it lends to Core (plan-WP-11 piece 1K-b).
- * Every route file is loaded here already, so a group writes its routes and does not touch this file. One line is still
- * to come: group C binds Accounts\Contracts\PublicDoctorDirectory.
+ * Every route file is loaded here already, so a group writes its routes and does not touch this file.
  */
 final class DoctorsServiceProvider extends ServiceProvider
 {
