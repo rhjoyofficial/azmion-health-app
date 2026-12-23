@@ -19,6 +19,7 @@ import {
     consentTextPayload,
     useConsentTicks,
 } from '@/kit/accounts/consent-text';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import type { FieldErrors } from '@/kit/auth/code-step';
@@ -195,6 +196,7 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
                                 ) : null}
                             </ConsentTextBlock>
                         ))}
+                        <LimitLine sending={busy} />
                         <Button type="submit" block loading={busy}>
                             {t('accounts.consent_person.submit')}
                         </Button>

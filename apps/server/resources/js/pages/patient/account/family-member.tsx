@@ -6,6 +6,7 @@
 // the text and sends the tick with the version shown. Every URL comes from the props.
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import {
     AccountCard,
@@ -282,6 +283,7 @@ export default function FamilyMember(props: FamilyMemberPageProps) {
                             />
                         ) : null}
                         <SavedNote shown={saved} />
+                        <LimitLine sending={busy} />
                         <Button
                             type="submit"
                             loading={busy}

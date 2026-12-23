@@ -4,6 +4,7 @@
 // "{name} has agreed that I manage their health care on {brand}" is required too, and the version
 // of each text shown goes with the form. Without a group the same form creates the group first.
 import { useState } from 'react';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import {
     AccountCard,
@@ -249,6 +250,7 @@ export default function AddDependant(props: AddDependantPageProps) {
                     ) : null}
                 </AccountCard>
 
+                <LimitLine sending={busy} />
                 <Button type="submit" loading={busy} className="self-start">
                     {t('accounts.add_dependant.submit')}
                 </Button>

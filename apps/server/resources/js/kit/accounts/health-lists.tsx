@@ -25,6 +25,7 @@ import { applyDigits } from '@/kit/i18n/format';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { AllergyRow, ConditionRow } from '@/types/accounts-pages';
 import { useBusy } from './account-page';
+import { LimitLine } from './limit-line';
 
 type Errors = Record<string, string | undefined>;
 
@@ -204,7 +205,9 @@ function ListFrame<Row extends { id: string }>({
                 confirmLabel={t('accounts.health.remove')}
                 busy={busy}
                 onConfirm={onRemoveConfirm}
-            />
+            >
+                <LimitLine sending={busy} />
+            </ConfirmDialog>
         </div>
     );
 }
@@ -220,14 +223,17 @@ function FormButtons({
     const { t } = useI18n();
 
     return (
-        <div className="flex flex-wrap gap-2">
-            <Button type="submit" loading={busy}>
-                {t('common.actions.save')}
-            </Button>
-            <Button variant="secondary" disabled={busy} onClick={onCancel}>
-                {t('common.actions.cancel')}
-            </Button>
-        </div>
+        <>
+            <LimitLine sending={busy} />
+            <div className="flex flex-wrap gap-2">
+                <Button type="submit" loading={busy}>
+                    {t('common.actions.save')}
+                </Button>
+                <Button variant="secondary" disabled={busy} onClick={onCancel}>
+                    {t('common.actions.cancel')}
+                </Button>
+            </div>
+        </>
     );
 }
 
@@ -468,7 +474,12 @@ export function AllergyList({
                 if (removing?.removeUrl) {
                     send(
                         { method: 'delete', url: removing.removeUrl },
-                        { onFinish: () => setRemoving(null) },
+                        // A used-up limit is none of these: the dialog stays, with its line.
+                        {
+                            onSuccess: () => setRemoving(null),
+                            onError: () => setRemoving(null),
+                            onDeferred: () => setRemoving(null),
+                        },
                     );
                 }
             }}
@@ -697,7 +708,12 @@ export function ConditionList({
                 if (removing?.removeUrl) {
                     send(
                         { method: 'delete', url: removing.removeUrl },
-                        { onFinish: () => setRemoving(null) },
+                        // A used-up limit is none of these: the dialog stays, with its line.
+                        {
+                            onSuccess: () => setRemoving(null),
+                            onError: () => setRemoving(null),
+                            onDeferred: () => setRemoving(null),
+                        },
                     );
                 }
             }}

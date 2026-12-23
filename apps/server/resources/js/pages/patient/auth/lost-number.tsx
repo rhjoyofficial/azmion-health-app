@@ -8,6 +8,7 @@
 // never put in a store, a URL or the title. After a reload it is gone, and the page asks again.
 import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button, buttonVariants } from '@/kit/actions/button';
 import {
     AuthFrame,
@@ -107,6 +108,7 @@ function NumberForm({
                     />
                 )}
             </FormField>
+            <LimitLine sending={busy} />
             <Button type="submit" block loading={busy}>
                 {t('auth.send_code')}
             </Button>
@@ -299,6 +301,7 @@ function DetailsForm({
                 ) : null}
             </div>
             <Alert tone="info" title={t('accounts.lost_number.what_next')} />
+            <LimitLine sending={busy} />
             <Button type="submit" block loading={busy}>
                 {t('accounts.lost_number.submit')}
             </Button>
@@ -429,6 +432,7 @@ export default function LostNumber(props: LostNumberPageProps) {
                             }
                             onChangeNumber={() => submit(actions.changeNumber)}
                         />
+                        <LimitLine sending={busy} />
                         <DevMessagesHint url={props.devMessagesUrl} />
                     </>
                 ) : null}
@@ -439,6 +443,7 @@ export default function LostNumber(props: LostNumberPageProps) {
                             tone="info"
                             title={t('accounts.lost_number.retype')}
                         />
+                        <LimitLine sending={busy} />
                         <Button
                             block
                             loading={busy}

@@ -14,6 +14,7 @@ import {
     wrapButton,
 } from '@/kit/accounts/account-page';
 import { NumberConfirmDialog } from '@/kit/accounts/invitation-parts';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { DateText } from '@/kit/display/text';
@@ -143,7 +144,9 @@ export default function OwnAccount(props: OwnAccountPageProps) {
                                 },
                             )
                         }
-                    />
+                    >
+                        <LimitLine sending={busy} />
+                    </ConfirmDialog>
                 </AccountCard>
             ) : null}
             {start ? (
@@ -208,7 +211,9 @@ export default function OwnAccount(props: OwnAccountPageProps) {
                                 },
                             );
                         }}
-                    />
+                    >
+                        <LimitLine sending={busy} />
+                    </NumberConfirmDialog>
                 </AccountCard>
             ) : null}
             <div className="flex flex-col items-start gap-1">

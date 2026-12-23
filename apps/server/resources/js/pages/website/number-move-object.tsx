@@ -12,6 +12,7 @@ import {
     ShieldQuestion,
 } from 'lucide-react';
 import { useState } from 'react';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button, buttonVariants } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { Alert } from '@/kit/feedback/alert';
@@ -73,6 +74,7 @@ export default function NumberMoveObject({
                         <p className="text-body text-text-secondary">
                             {t('accounts.number_move.if_yes')}
                         </p>
+                        <LimitLine sending={busy} />
                         <div className="flex flex-wrap gap-3">
                             <Button
                                 variant="danger"

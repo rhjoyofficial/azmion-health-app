@@ -19,6 +19,7 @@ import {
     useIntoView,
     wrapButton,
 } from '@/kit/accounts/account-page';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { StepUpDialog, needsStepUp } from '@/kit/auth/step-up-dialog';
@@ -282,6 +283,7 @@ function CorrectionForm({
                     />
                 )}
             </FormField>
+            <LimitLine sending={busy} />
             <Button
                 type="submit"
                 variant="secondary"
@@ -630,6 +632,7 @@ export default function DataRights(props: DataRightsPageProps) {
                     onConfirm={confirm}
                 >
                     {shown.more ? <p>{shown.more}</p> : null}
+                    <LimitLine sending={busy} />
                 </ConfirmDialog>
             ) : null}
             <StepUpDialog

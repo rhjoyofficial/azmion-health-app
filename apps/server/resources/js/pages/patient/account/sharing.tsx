@@ -21,6 +21,7 @@ import {
     useBusy,
 } from '@/kit/accounts/account-page';
 import { ScopePicker } from '@/kit/accounts/scope-picker';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { Badge } from '@/kit/display/badge';
@@ -199,6 +200,9 @@ export default function Sharing(props: SharingPageProps) {
                             {t('accounts.sharing.more_hint')}
                         </p>
                         <SavedNote shown={saved} />
+                        <LimitLine
+                            sending={busy && !widenOpen && showing === null}
+                        />
                         <Button
                             type="submit"
                             block
@@ -350,6 +354,7 @@ export default function Sharing(props: SharingPageProps) {
                         </li>
                     ))}
                 </ul>
+                <LimitLine sending={busy} />
             </ConfirmDialog>
 
             <ConfirmDialog
@@ -386,7 +391,9 @@ export default function Sharing(props: SharingPageProps) {
                         );
                     }
                 }}
-            />
+            >
+                <LimitLine sending={busy} />
+            </ConfirmDialog>
         </AccountPage>
     );
 }

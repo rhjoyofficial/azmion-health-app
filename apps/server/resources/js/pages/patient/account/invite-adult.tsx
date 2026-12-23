@@ -17,6 +17,7 @@ import {
     NumberConfirmDialog,
     WaitingInvitation,
 } from '@/kit/accounts/invitation-parts';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import type { FieldErrors } from '@/kit/auth/code-step';
@@ -218,7 +219,9 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                 confirmLabel={t('accounts.invite.send')}
                 busy={busy}
                 onConfirm={sendInvitation}
-            />
+            >
+                <LimitLine sending={busy} />
+            </NumberConfirmDialog>
             {cancelling ? (
                 <ConfirmDialog
                     open={cancelOpen}
@@ -244,7 +247,9 @@ export default function InviteAdult(props: InviteAdultPageProps) {
                             },
                         )
                     }
-                />
+                >
+                    <LimitLine sending={busy} />
+                </ConfirmDialog>
             ) : null}
         </AccountPage>
     );

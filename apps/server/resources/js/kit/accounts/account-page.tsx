@@ -24,6 +24,7 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
 import { ActingForPersonBar } from './acting-for-bar';
+import { useUnclaimedLimit } from './limit-line';
 import type {
     AccountStepUp,
     AccountTab,
@@ -241,6 +242,7 @@ export function AccountPage({
     const shown = problem?.code === 'step_up_required' ? null : problem;
     const refusal = useRef<HTMLDivElement>(null);
     const errorWords = errors.form ?? errors.stale_write;
+    const limit = useUnclaimedLimit();
 
     // The words stand at the top, and a save keeps the scroll place: bring them to a reader who is
     // far below them on a phone. `errors` and `problem` are new objects after every full visit, so
@@ -256,6 +258,11 @@ export function AccountPage({
             refusal.current?.scrollIntoView?.({ block: 'center' });
         }
     }, [shown]);
+    useEffect(() => {
+        if (limit) {
+            refusal.current?.scrollIntoView?.({ block: 'center' });
+        }
+    }, [limit]);
 
     return (
         <AuthWorkArea
@@ -298,6 +305,7 @@ export function AccountPage({
                             title={errors.stale_write}
                         />
                     ) : null}
+                    {limit ? <Alert tone="danger" title={limit} /> : null}
                 </div>
                 {children}
             </div>

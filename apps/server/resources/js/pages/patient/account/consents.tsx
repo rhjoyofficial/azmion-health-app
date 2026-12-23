@@ -17,6 +17,7 @@ import {
     useBusy,
 } from '@/kit/accounts/account-page';
 import { ConsentRow, ConsentTextDialog } from '@/kit/accounts/consent-row';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import type { PendingAction } from '@/kit/auth/step-up-dialog';
@@ -329,6 +330,7 @@ export default function Consents(props: ConsentsPageProps) {
                 {asking && asking.body.length > 1 ? (
                     <p>{asking.body[1]}</p>
                 ) : null}
+                <LimitLine sending={busy} />
             </ConfirmDialog>
         </AccountPage>
     );
