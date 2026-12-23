@@ -78,11 +78,7 @@ final class ObjectToNumberMove
     /** What the link can still do. Reads only: opening a link (or a message app previewing it) changes nothing. */
     public function linkState(string $token): string
     {
-        $link = $this->link($token);
-        if ($link === null) {
-            return self::INVALID;
-        }
-        $request = PhoneChangeRequest::query()->where('id', $link['request'])->where('user_id', $link['user'])->first();
+        $request = $this->requestOf($token);
 
         return match (true) {
             $request === null => self::INVALID,
@@ -90,6 +86,21 @@ final class ObjectToNumberMove
             $request->status === 'rejected' => $request->objected_at === null ? self::INVALID : self::DONE,
             $request->objected_at !== null && ReturnMark::stands($request) => self::NOTED,
             default => self::CONFIRM,
+        };
+    }
+
+    /**
+     * Whether the page in $state speaks of a way back, so that it promises only what the press does. While the request is
+     * open the mark decides, as in reject(): without it the press stops the request like any other. It tells the holder of
+     * the link nothing new: the text that brought the link says the same (accounts.phone_return_requested).
+     */
+    public function isWayBack(string $token, string $state): bool
+    {
+        return match ($state) {
+            self::NOTED => true,
+            self::CONFIRM => ($request = $this->requestOf($token)) !== null && ReturnMark::stands($request),
+            self::MOVED => $this->requestOf($token)?->returns === true,
+            default => false,
         };
     }
 
@@ -123,6 +134,14 @@ final class ObjectToNumberMove
 
             return $this->reject($open);
         }, 2);
+    }
+
+    /** The request a live link names, read without a lock. */
+    private function requestOf(string $token): ?PhoneChangeRequest
+    {
+        $link = $this->link($token);
+
+        return $link === null ? null : PhoneChangeRequest::query()->where('id', $link['request'])->where('user_id', $link['user'])->first();
     }
 
     /**

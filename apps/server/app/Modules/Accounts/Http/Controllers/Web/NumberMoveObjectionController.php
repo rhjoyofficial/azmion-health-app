@@ -39,18 +39,19 @@ final class NumberMoveObjectionController
 
     public function show(Request $request, string $token, ObjectToNumberMove $objection): Response
     {
-        return self::page($request, $objection->linkState($token), $token);
+        return self::page($request, $objection, $objection->linkState($token), $token);
     }
 
     public function confirm(Request $request, string $token, ObjectToNumberMove $objection): Response
     {
-        return self::page($request, $objection->byLink($token), $token);
+        return self::page($request, $objection, $objection->byLink($token), $token);
     }
 
-    private static function page(Request $request, string $state, string $token): Response
+    private static function page(Request $request, ObjectToNumberMove $objection, string $state, string $token): Response
     {
         $page = AuthPages::render('website/number-move-object', [
             'state' => $state,
+            'returns' => $objection->isWayBack($token, $state),
             'actions' => ['confirm' => $state === ObjectToNumberMove::CONFIRM ? '/phone-move/object/'.$token : null, 'home' => '/'],
         ])->toResponse($request);
         $page->headers->set('Referrer-Policy', 'no-referrer');

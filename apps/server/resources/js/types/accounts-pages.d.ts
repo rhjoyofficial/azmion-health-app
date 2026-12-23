@@ -949,6 +949,11 @@ export type NumberMoveObjectPageProps = {
      * know that both sides say the account is theirs, and call both numbers.
      */
     state: 'confirm' | 'done' | 'noted' | 'moved' | 'invalid';
+    /**
+     * A way back: the request asks to give the account back to a number it left. In `confirm` the press then stops nothing,
+     * and in `moved` no later text message can lock the account. Always true in `noted`, false in `done` and `invalid`.
+     */
+    returns: boolean;
     actions: {
         /** POST; null unless state is confirm. */
         confirm: string | null;

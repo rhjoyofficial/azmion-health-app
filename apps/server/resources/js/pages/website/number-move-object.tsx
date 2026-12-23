@@ -3,6 +3,7 @@
 // preview or a forged link cannot stop a real move; the button POSTs (with CSRF) to the URL from
 // the props. The page says first what the button does: the move is stopped, support is told, and
 // the account is NOT locked (the owner still holds it). Same frame as WP-07's freeze link page.
+// On a way back (`returns`) none of that is true: the press only writes down what this side says.
 import { Head, Link, router } from '@inertiajs/react';
 import {
     CircleCheck,
@@ -22,14 +23,48 @@ import { Icon } from '@/kit/icons/icon';
 import { WebsiteLayout } from '@/kit/layouts/website-layout';
 import type { NumberMoveObjectPageProps } from '@/types/accounts-pages';
 
+// What the page asks, what the press does (in this order), and the button.
+const move = {
+    title: 'accounts.number_move.title',
+    body: 'accounts.number_move.body',
+    lead: 'accounts.number_move.if_not',
+    effects: [
+        'accounts.number_move.effect_stopped',
+        'accounts.number_move.effect_support',
+        'accounts.number_move.effect_open',
+    ],
+    otherwise: 'accounts.number_move.if_yes',
+    confirm: 'accounts.number_move.confirm',
+    movedTitle: 'accounts.number_move.moved_title',
+    movedBody: 'accounts.number_move.moved_body',
+} as const;
+
+const wayBack = {
+    title: 'accounts.number_move.return_title',
+    body: 'accounts.number_move.return_body',
+    lead: 'accounts.number_move.return_if_yours',
+    effects: [
+        'accounts.number_move.return_effect_written',
+        'accounts.number_move.return_effect_support',
+        'accounts.number_move.return_effect_open',
+    ],
+    otherwise: 'accounts.number_move.return_if_not',
+    confirm: 'accounts.number_move.return_confirm',
+    movedTitle: 'accounts.number_move.return_moved_title',
+    movedBody: 'accounts.number_move.return_moved_body',
+} as const;
+
 export default function NumberMoveObject({
     state,
+    returns,
     actions,
 }: NumberMoveObjectPageProps) {
     const { t } = useI18n();
     const errors = usePageErrors();
     const [busy, setBusy] = useState(false);
     const confirmUrl = state === 'confirm' ? actions.confirm : null;
+    const asks = returns ? wayBack : move;
+    const title = t(asks.title);
     const home = (
         <Link
             href={actions.home}
@@ -41,7 +76,7 @@ export default function NumberMoveObject({
 
     return (
         <WebsiteLayout>
-            <Head title={t('accounts.number_move.title')} />
+            <Head title={title} />
             <div className="mx-auto flex w-full max-w-lg flex-col gap-6 px-4 py-10">
                 {errors.form ? (
                     <Alert tone="danger" announce title={errors.form} />
@@ -50,34 +85,29 @@ export default function NumberMoveObject({
                     <section className="flex min-w-0 flex-col gap-5 rounded-lg border border-border-default bg-surface-card p-6 max-sm:p-4">
                         <h1 className="flex items-start gap-3 text-h1 text-text-primary">
                             <Icon icon={ShieldQuestion} tone="primary" />
-                            <span className="min-w-0">
-                                {t('accounts.number_move.title')}
-                            </span>
+                            <span className="min-w-0">{title}</span>
                         </h1>
                         <p className="text-body text-text-primary">
-                            {t('accounts.number_move.body')}
+                            {t(asks.body)}
                         </p>
                         <div className="flex flex-col gap-2">
                             <p className="text-body text-text-secondary">
-                                {t('accounts.number_move.if_not')}
+                                {t(asks.lead)}
                             </p>
                             <ul className="flex list-disc flex-col gap-1 pl-6 text-body text-text-secondary">
-                                <li>
-                                    {t('accounts.number_move.effect_stopped')}
-                                </li>
-                                <li>
-                                    {t('accounts.number_move.effect_support')}
-                                </li>
-                                <li>{t('accounts.number_move.effect_open')}</li>
+                                {asks.effects.map((effect) => (
+                                    <li key={effect}>{t(effect)}</li>
+                                ))}
                             </ul>
                         </div>
                         <p className="text-body text-text-secondary">
-                            {t('accounts.number_move.if_yes')}
+                            {t(asks.otherwise)}
                         </p>
                         <LimitLine sending={busy} />
                         <div className="flex flex-wrap gap-3">
                             <Button
-                                variant="danger"
+                                // Red is for the press that ends something; on a way back it ends nothing.
+                                variant={returns ? 'primary' : 'danger'}
                                 loading={busy}
                                 onClick={() =>
                                     router.post(
@@ -90,7 +120,7 @@ export default function NumberMoveObject({
                                     )
                                 }
                             >
-                                {t('accounts.number_move.confirm')}
+                                {t(asks.confirm)}
                             </Button>
                             {home}
                         </div>
@@ -98,9 +128,7 @@ export default function NumberMoveObject({
                 ) : null}
                 {state === 'done' ? (
                     <>
-                        <h1 className="sr-only">
-                            {t('accounts.number_move.title')}
-                        </h1>
+                        <h1 className="sr-only">{title}</h1>
                         <StateBlock
                             kind="empty"
                             icon={CircleCheck}
@@ -114,9 +142,7 @@ export default function NumberMoveObject({
                     Support calls both numbers and decides. */}
                 {state === 'noted' ? (
                     <>
-                        <h1 className="sr-only">
-                            {t('accounts.number_move.title')}
-                        </h1>
+                        <h1 className="sr-only">{title}</h1>
                         <StateBlock
                             kind="empty"
                             icon={PhoneCall}
@@ -135,23 +161,19 @@ export default function NumberMoveObject({
                 ) : null}
                 {state === 'moved' ? (
                     <>
-                        <h1 className="sr-only">
-                            {t('accounts.number_move.title')}
-                        </h1>
+                        <h1 className="sr-only">{title}</h1>
                         <StateBlock
                             kind="empty"
                             icon={ShieldAlert}
-                            title={t('accounts.number_move.moved_title')}
-                            message={t('accounts.number_move.moved_body')}
+                            title={t(asks.movedTitle)}
+                            message={t(asks.movedBody)}
                             action={home}
                         />
                     </>
                 ) : null}
                 {state === 'invalid' || (state === 'confirm' && !confirmUrl) ? (
                     <>
-                        <h1 className="sr-only">
-                            {t('accounts.number_move.title')}
-                        </h1>
+                        <h1 className="sr-only">{title}</h1>
                         <StateBlock
                             kind="empty"
                             icon={Link2Off}
