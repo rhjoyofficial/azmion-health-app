@@ -7,6 +7,7 @@ namespace App\Modules\Web\Http\Controllers;
 use App\Core\Ui\Words;
 use App\Modules\Admin\Actions\ReadLiveCms;
 use App\Modules\Web\Support\Seo;
+use App\Modules\Web\Support\SeoJson;
 use App\Modules\Web\Support\SiteAlternates;
 use App\Modules\Web\Support\SiteBlocks;
 use App\Modules\Web\Support\SiteProps;
@@ -25,16 +26,19 @@ final class FaqController
 
     public function __invoke(Request $request, string $locale): Response
     {
+        $topics = array_map(fn (array $entry): array => [
+            'title' => $entry['title'],
+            'questions' => SiteBlocks::questions($entry['blocks']),
+        ], $this->reader->listLive('faq', $locale, holding: 'faq'));
+
         return Inertia::render('website/faq', [
             ...$this->props->page($request, new Seo(
                 title: Words::get('site.faq.heading'),
                 canonical: SiteUrl::path('site.faq', $locale),
                 alternates: SiteAlternates::of('site.faq'),
+                structuredData: SeoJson::faq(array_merge(...array_column($topics, 'questions'))),
             )),
-            'topics' => array_map(fn (array $entry): array => [
-                'title' => $entry['title'],
-                'questions' => SiteBlocks::questions($entry['blocks']),
-            ], $this->reader->listLive('faq', $locale, holding: 'faq')),
+            'topics' => $topics,
         ]);
     }
 }
