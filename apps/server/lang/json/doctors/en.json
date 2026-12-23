@@ -200,5 +200,10 @@
     "doctors.status.step_rejected": "Rejected",
     "doctors.status.documents": "What you sent",
     "doctors.toast.change_withdrawn": "Nothing waits for review now. Your page stays as it is.",
-    "doctors.profile.remove_photo": "Remove the photo that waits"
+    "doctors.profile.remove_photo": "Remove the photo that waits",
+    "doctors.problem.not_erased_yet": "Your application cannot be erased yet. Nothing was deleted. Please contact us.",
+    "doctors.withdraw.button": "Delete this application",
+    "doctors.withdraw.title": "Delete your application?",
+    "doctors.withdraw.body": "Everything you typed, your documents and your account are deleted, and you are signed out. This cannot be undone. You can start a new application later.",
+    "doctors.withdraw.confirm": "Delete for good"
 }

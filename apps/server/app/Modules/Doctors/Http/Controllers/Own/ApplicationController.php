@@ -16,6 +16,7 @@ use App\Modules\Doctors\Actions\Application\SetDoctorPhoto;
 use App\Modules\Doctors\Actions\Application\SubmitApplication;
 use App\Modules\Doctors\Actions\Application\UpdateApplicationDraft;
 use App\Modules\Doctors\Actions\Application\UploadCredential;
+use App\Modules\Doctors\Actions\Application\WithdrawApplication;
 use App\Modules\Doctors\Enums\DoctorStatus;
 use App\Modules\Doctors\Http\Requests\Own\ApplicationProfileRequest;
 use App\Modules\Doctors\Http\Requests\Own\ConsentRequest;
@@ -23,6 +24,7 @@ use App\Modules\Doctors\Http\Requests\Own\CredentialRequest;
 use App\Modules\Doctors\Http\Requests\Own\PhotoRequest;
 use App\Modules\Doctors\Http\Requests\Own\QualificationsRequest;
 use App\Modules\Doctors\Http\Requests\Own\SpecialitiesRequest;
+use App\Modules\Doctors\Http\Requests\Own\WithdrawRequest;
 use App\Modules\Doctors\Http\Support\CredentialFileAnswer;
 use App\Modules\Doctors\Http\Support\OwnDocuments;
 use App\Modules\Doctors\Http\Support\OwnLimits;
@@ -35,6 +37,7 @@ use App\Modules\Doctors\Support\OnboardingText;
 use App\Modules\Doctors\Support\OwnDoctor;
 use App\Modules\Doctors\Support\PapersToCheckAgain;
 use App\Modules\Doctors\Support\SpokenLanguages;
+use App\Modules\Foundation\SignIn\SignOut;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -118,6 +121,14 @@ final class ApplicationController
         return self::done('doctors.toast.sent');
     }
 
+    public function withdraw(WithdrawRequest $request, WithdrawApplication $withdraw, SignOut $signOut): RedirectResponse
+    {
+        $withdraw->handle($request->owner(), $request->pin());
+        $signOut->web($request);
+
+        return redirect()->to('/console/sign-in', 303);
+    }
+
     private static function done(string $words): RedirectResponse
     {
         Inertia::flash('toast', ['type' => 'success', 'message' => Words::get($words)]);
@@ -172,9 +183,7 @@ final class ApplicationController
                 'uploadCredential' => PublicUrl::to('/console/application/credentials'),
                 'feeOffers' => self::feeOffers($doctor),
                 'submit' => PublicUrl::to('/console/application/submit'),
-                // WithdrawApplication waits for WP-08 (group 3b); the button appears with its route.
-                'withdraw' => $doctor->status === DoctorStatus::Draft->value && Route::has('console.application.withdraw')
-                    ? PublicUrl::to('/console/application/withdraw') : null,
+                'withdraw' => $doctor->status === DoctorStatus::Draft->value ? PublicUrl::to('/console/application/withdraw') : null,
             ],
         ];
     }

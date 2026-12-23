@@ -25,6 +25,7 @@ import {
     NextPicture,
     PhotoUpload,
 } from '@/kit/doctors/own-upload';
+import { WithdrawApplication } from '@/kit/doctors/withdraw-application';
 import { Alert } from '@/kit/feedback/alert';
 import { Checkbox } from '@/kit/forms/checkbox';
 import { ErrorSummary } from '@/kit/forms/error-summary';
@@ -883,6 +884,9 @@ export default function ApplicationForm(page: ApplicationFormPageProps) {
                             }),
                         })}
                     </p>
+                ) : null}
+                {page.actions.withdraw ? (
+                    <WithdrawApplication url={page.actions.withdraw} />
                 ) : null}
             </div>
         </AuthWorkArea>
