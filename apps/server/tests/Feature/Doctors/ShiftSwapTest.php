@@ -84,7 +84,7 @@ describe('asking', function (): void {
         ])
             ->and($request->duty_shift_member_id)->toBe(RosterFixtures::seat($this->shift, $this->duty)?->id)
             ->and(RosterFixtures::notices($this->other, 'doctor.shift_swap_asked'))->toBe(1)
-            ->and(Crypt::decryptString((string) DB::table('notifications')->where('template_key', 'doctor.shift_swap_asked')->value('body_enc')))->toBe('17/01/2027 8:00 am')
+            ->and(Crypt::decryptString((string) DB::table('notifications')->where('template_key', 'doctor.shift_swap_asked')->value('body_enc')))->toContain('17/01/2027')->toContain('8:00 am')->not->toContain('Duty')->not->toContain('My exam')
             // Nothing can be decided before the colleague answers.
             ->and(DB::table('notifications')->where('template_key', 'staff.shift_swap_waiting')->count())->toBe(0)
             ->and(AccessFixtures::audits('duty_swap.requested'))->toHaveCount(1)
