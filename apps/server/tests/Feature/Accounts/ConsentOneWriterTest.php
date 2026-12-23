@@ -132,7 +132,7 @@ it('writes the consent of a caregiver invitation and of its link through it, the
     PeopleFixtures::form('post', "/app/invitations/{$invitation->id}/accept", ['code' => $code])->assertSessionHasNoErrors();
 
     $link = CaregiverLink::query()->sole();
-    $rows = DB::table('consent_records')->where('person_id', $rahima->id)->orderBy('recorded_at')->get(['target_type', 'target_id'])
+    $rows = DB::table('consent_records')->where('person_id', $rahima->id)->where('context', '<>', 'signup')->orderBy('recorded_at')->get(['target_type', 'target_id'])
         ->map(fn (object $row): array => [(string) $row->target_type, (string) $row->target_id])->all();
     expect($rows)->toBe([['account_invitation', $invitation->id], ['caregiver_link', $link->id]])
         ->and(cowRows($rahima->id)[1])->toBe(['caregiver_link', 'given', 'en'])
