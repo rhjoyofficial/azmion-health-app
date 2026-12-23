@@ -9,6 +9,8 @@ namespace App\Core\Files;
  * refuses is refused here with the same reason before anything is counted, and there is no second reader of PDF syntax
  * that could see the file differently.
  *
+ * The number is a limit for the upload, not a promise of what every reader shows (plan-WP-11 R13).
+ *
  * A hostile file may lie, so the number is the largest of three:
  *  - the objects that say /Type /Page, in the plain file and in object streams, wherever they are named from;
  *  - the pages the page tree reaches from the catalog (/Kids): a page object named forty times is forty pages to a
