@@ -1098,6 +1098,7 @@
     "accounts.admin.toast.locked_for_return": "The account is locked. The holder of the number it left can now ask for it back on the lost-number page.",
     "accounts.admin.toast.signed_out_all": "Signed out of every device.",
     "accounts.admin.toast.unlocked_left_number": "The account is open again, with the number it has now. It was locked for the number it left, so the next sign-in needs a new PIN.",
+    "accounts.admin.move.denied.chosen_face": "You do not need the video call for this answer. The check stops here, and the request can be refused.",
     "accounts.phone_move.received": "Request received. Support will contact you on the new number.",
     "accounts.phone_move.toast.approved": "The account moved to the new number. Every device was signed out.",
     "accounts.phone_move.toast.checked": "The check is saved. Another staff member must approve it.",

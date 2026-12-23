@@ -6,11 +6,13 @@ namespace App\Modules\Accounts\Actions\Moves;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
+use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\MoveDecision;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * The first of the two people (plan-WP-08 decision 37): an OPS or ADM user calls BOTH numbers (review RW8D2, H-3; the calls
@@ -19,7 +21,8 @@ use Illuminate\Support\Facades\DB;
  * approves.
  *
  * Whoever answers the old number and does not know of the move is the strongest sign of a theft: that answer is kept for
- * the next one who opens the request, and the check is refused.
+ * the next one who opens the request, and the check is refused. It can come before anybody was seen on video, so it is the
+ * one answer taken without a face (lead decision, 23 Dec 2026).
  */
 final class CheckSupportNumberMove
 {
@@ -35,15 +38,14 @@ final class CheckSupportNumberMove
     ) {}
 
     /**
-     * For a face that matched on the video call to the new number: the form takes no other check (CheckNumberMoveRequest).
-     *
      * @param  string  $oldNumberAnswer  what the old number said: knows, does_not_know or no_answer
+     * @param  bool  $faceMatched  the face matched on the video call to the new number; no request is checked without it
      *
-     * @throws AccountsProblem|AuthorizationException
+     * @throws AccountsProblem|AuthorizationException|ValidationException
      */
-    public function handle(User $checker, string $requestId, string $note, string $reason, string $oldNumberAnswer): void
+    public function handle(User $checker, string $requestId, string $note, string $reason, string $oldNumberAnswer, bool $faceMatched): void
     {
-        $checked = DB::transaction(function () use ($checker, $requestId, $note, $reason, $oldNumberAnswer): bool {
+        $checked = DB::transaction(function () use ($checker, $requestId, $note, $reason, $oldNumberAnswer, $faceMatched): bool {
             $request = $this->decision->take($checker, $requestId, ['pending']);
             $this->decision->refuseOwnNumber($checker, $request);
             $this->decision->refuseFirstChecker($checker, $request);
@@ -53,6 +55,9 @@ final class CheckSupportNumberMove
                 $this->audit->audit('phone_move.owner_does_not_know', $request, [], ['old_number_answer' => $oldNumberAnswer], $reason);
 
                 return false;
+            }
+            if (! $faceMatched) {
+                throw ValidationException::withMessages(['face_matched' => Words::get('accounts.admin.move.error.face')]);
             }
             $request->forceFill(['status' => 'verified', 'checked_by' => $checker->id, 'checked_at' => $this->clock->now(), 'check_note' => $note,
                 'face_matched' => true, 'old_number_answer' => $oldNumberAnswer])->save();

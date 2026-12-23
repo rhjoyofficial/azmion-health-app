@@ -1015,8 +1015,9 @@ export type PhoneMovePageProps = {
         /** POST (no body): sends the warning to the old number; only while none was sent, null otherwise. 503 phone_move_text_not_sent. */
         warn: string | null;
         /**
-         * POST { note, reason, face_matched, old_number_answer }: pending only; null otherwise. `face_matched` must be true;
-         * `old_number_answer` is knows, does_not_know or no_answer, and does_not_know answers 409 phone_move_owner_does_not_know.
+         * POST { note, reason, face_matched, old_number_answer }: pending only; null otherwise. `old_number_answer` is
+         * knows, does_not_know or no_answer. `face_matched` must be true, except with does_not_know on a move that is no way
+         * back: that answer is kept without it, and answers 409 phone_move_owner_does_not_know.
          */
         check: string | null;
         /**

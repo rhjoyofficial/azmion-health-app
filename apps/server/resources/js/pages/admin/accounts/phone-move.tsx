@@ -117,7 +117,8 @@ export default function PhoneMove({
         const written = note.trim().length;
         const next: CheckErrors = {};
 
-        if (!face) {
+        // The owner can say that before anybody was seen on video, and nobody ticks what is not true.
+        if (!face && !stops) {
             next.face_matched = t('accounts.admin.move.error.face');
         }
 
@@ -465,7 +466,7 @@ export default function PhoneMove({
                                 onCheckedChange={(checked) =>
                                     setFace(checked === true)
                                 }
-                                required
+                                required={!stops}
                             />
                             <RadioGroup
                                 label={
@@ -488,7 +489,12 @@ export default function PhoneMove({
                                     ),
                                 }))}
                                 value={said}
-                                onChange={setSaid}
+                                onChange={(answer) => {
+                                    setSaid(answer);
+                                    setErrors(({ note: noteError }) => ({
+                                        note: noteError,
+                                    }));
+                                }}
                                 required
                             />
                             {stops ? (
@@ -499,6 +505,11 @@ export default function PhoneMove({
                                     )}
                                 >
                                     <div className="flex flex-col">
+                                        <p>
+                                            {t(
+                                                'accounts.admin.move.denied.chosen_face',
+                                            )}
+                                        </p>
                                         <p>
                                             {t(
                                                 'accounts.admin.move.denied.chosen_body',
