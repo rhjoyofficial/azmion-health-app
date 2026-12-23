@@ -320,3 +320,92 @@ html[data-low-data] :is(.text-mono, .font-mono) {
         }
     }
 }
+
+/*
+ * Paper (plan-WP-10 decision 23): a page of the website prints its text alone, without the bars, the footer
+ * and the buttons, and in Light also when the screen is in Night. The line of a draft stands at the
+ * top of every page: the sheet is printed as a table, and a browser repeats the head of a table.
+ */
+@media print {
+    html.dark:has([data-website]) {
+        --surface-page: var(--dorodi-white);
+        --surface-card: var(--dorodi-white);
+        --surface-sunken: var(--dorodi-white);
+        --surface-danger-subtle: var(--dorodi-white);
+        --surface-warning: var(--dorodi-white);
+        --surface-warning-subtle: var(--dorodi-white);
+        --surface-info-subtle: var(--dorodi-white);
+        --surface-primary-subtle: var(--dorodi-white);
+        --text-primary: var(--dorodi-ink-900);
+        --text-secondary: var(--dorodi-ink-700);
+        --text-muted: var(--dorodi-ink-700);
+        --text-link: var(--dorodi-primary-700);
+        --text-danger: var(--dorodi-danger-700);
+        --text-warning: var(--dorodi-warning-900);
+        --text-info: var(--dorodi-info-900);
+        --icon-default: var(--dorodi-ink-700);
+        --border-default: var(--dorodi-line-200);
+        --border-strong: var(--dorodi-line-300);
+        background-color: var(--dorodi-white);
+    }
+
+    [data-website] {
+        display: block;
+        min-height: 0;
+    }
+
+    [data-website] > header,
+    [data-website] > footer,
+    [data-website] > a,
+    [data-website] > [data-slot='layout-banners'],
+    [data-website] [data-print='hide'] {
+        display: none;
+    }
+
+    [data-website] main div:has(> [data-legal-sheet]),
+    [data-website] main div:has(> div > [data-legal-sheet]),
+    [data-website] main [data-legal-sheet] div:has(> article),
+    [data-website] main [data-legal-sheet] article {
+        display: block;
+        max-width: none;
+        padding: 0;
+    }
+
+    [data-website] [data-legal-sheet] {
+        display: table;
+        width: 100%;
+        overflow: visible;
+        border: 0;
+    }
+
+    [data-website] [data-legal-sheet] + [data-legal-sheet] {
+        break-before: page;
+    }
+
+    [data-website] [data-legal-draft] {
+        display: table-header-group;
+        break-inside: avoid;
+    }
+
+    [data-website] [data-legal-draft] > p {
+        margin-bottom: 1rem;
+        padding: 0.5rem 0;
+        border-bottom: 2px solid currentcolor;
+    }
+
+    [data-website] [data-legal-text] {
+        display: table-row-group;
+    }
+
+    [data-website] [data-legal-sheet] article > header {
+        margin-bottom: 1.5rem;
+    }
+
+    [data-website] :is(h1, h2, h3, h4) {
+        break-after: avoid;
+    }
+
+    [data-website] :is(figure, li) {
+        break-inside: avoid;
+    }
+}
