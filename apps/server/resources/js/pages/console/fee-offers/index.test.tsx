@@ -44,6 +44,14 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
     },
 );
 
+it('stands in the menu of the console, for an applicant without a role too', () => {
+    renderKit(<FeeOffers {...ownOffers} />);
+    const link = screen.getByRole('link', { name: w('en', 'fees.own.title') });
+
+    expect(link).toHaveAttribute('href', '/console/fee-offers');
+    expect(link).toHaveAttribute('aria-current', 'page');
+});
+
 it("tells the talk from the doctor's side, oldest step first", () => {
     renderKit(<FeeOffers {...ownOffers} />);
     const steps = within(
