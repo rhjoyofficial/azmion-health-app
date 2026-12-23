@@ -23,7 +23,7 @@ const PAGES = [
     'doctor',
     'error',
 ];
-const STUBS = PAGES;
+const STUBS = ['doctors', 'doctor'];
 
 // Eager: loading the kit for the first page must not count as the time of a test.
 const modules = import.meta.glob<{ default: ComponentType }>(
