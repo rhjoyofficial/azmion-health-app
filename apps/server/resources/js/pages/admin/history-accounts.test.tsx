@@ -19,6 +19,15 @@ const actions = {
         'export.failed',
         'export.downloaded',
         'export.ended',
+        'deletion.accepted',
+        'deletion.accept_undone',
+        'deletion.kept',
+        'deletion.confirmed_by_person',
+        'deletion.last_notice_sent',
+        'deletion.last_notice_void',
+        'deletion.stopped',
+        'deletion.resumed',
+        'deletion.erased',
     ],
     account: [
         'account.registered',
@@ -26,6 +35,10 @@ const actions = {
         'account.unlocked',
         'account.frozen_by_link',
         'account.signed_out_all',
+        'identity.nid_limit_hit',
+        'patient_lookup.searched',
+        'patient_lookup.history_read',
+        'consent_log.searched',
     ],
 } as const;
 
