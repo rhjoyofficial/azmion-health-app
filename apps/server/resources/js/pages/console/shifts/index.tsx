@@ -42,7 +42,7 @@ export default function ConsoleShifts(props: ShiftsPageProps) {
         <AuthWorkArea
             surface="console"
             title={t('roster.my.title')}
-            activeKey="home"
+            activeKey="shifts"
         >
             <Head title={t('roster.my.title')} />
             <div className="mx-auto flex w-full max-w-[900px] flex-col gap-6">

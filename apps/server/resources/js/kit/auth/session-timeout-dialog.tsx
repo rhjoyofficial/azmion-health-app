@@ -7,6 +7,7 @@
 import { router, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
+    CalendarClock,
     FileText,
     House,
     ShieldCheck,
@@ -156,6 +157,14 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console',
         },
         {
+            // Only who holds a duty role.
+            key: 'shifts',
+            labelKey: 'roster.my.title',
+            icon: CalendarClock,
+            href: '/console/shifts',
+            permission: 'doctors.duty_status.set_own',
+        },
+        {
             // No key: an applicant has no role, and the page answers 404 to a login without an application.
             key: 'application',
             labelKey: 'nav.console.application',
@@ -204,7 +213,13 @@ export function AuthWorkArea({
 }: {
     surface: AuthSurface;
     title: string;
-    activeKey: 'home' | 'application' | 'credentials' | 'profile' | 'security';
+    activeKey:
+        | 'home'
+        | 'shifts'
+        | 'application'
+        | 'credentials'
+        | 'profile'
+        | 'security';
     children: ReactNode;
 }) {
     const { t } = useI18n();
