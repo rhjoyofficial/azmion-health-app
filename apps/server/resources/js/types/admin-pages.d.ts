@@ -908,24 +908,26 @@ export type PhoneMoveEvidence = {
 };
 
 /**
+ * One change in the account's families since the move that a way back undoes, which the approval does NOT undo: "Ask the owner
+ * about these on the phone." `holder_given`: the family was handed to {name}, who was in it before. `dependant_removed`: {name}
+ * was removed from it, and can be restored for a limited time. `family_left`: the account is no longer in it (`name` is null).
+ */
+export type ChangedSinceMove = {
+    what: 'holder_given' | 'dependant_removed' | 'family_left';
+    familyName: string;
+    name: string | null;
+    at: IsoTime;
+};
+
+/**
  * The move a way back undoes. Say above it, in these words: "This account moved away from this number on {leftAt}, by
  * {support | both codes}. The link sent to this number locked it on {lockedAt}. The holder of this SIM may be the owner, or
  * somebody who has the owner's old phone." With `lockedBy` admin the second sentence is "An admin locked it on {lockedAt}
  * after somebody asked by this number."
  */
 export type FirstMove = {
-    /**
-     * What changed in the account's families since that move and is NOT undone by the approval, the oldest first; show it before the
-     * decision and after it, titled "Changed since the move", with "Ask the owner about these on the phone." `holder_given`: the
-     * family was handed to {name}, who was in it before. `dependant_removed`: {name} was removed from it, and can be restored
-     * for a limited time. `family_left`: the account is no longer in it (`name` is null).
-     */
-    changedSince: Array<{
-        what: 'holder_given' | 'dependant_removed' | 'family_left';
-        familyName: string;
-        name: string | null;
-        at: IsoTime;
-    }>;
+    /** The oldest first; show it before the decision and after it, titled "Changed since the move". */
+    changedSince: ChangedSinceMove[];
     leftAt: IsoTime | null;
     leftBy: 'support' | 'both_codes';
     /** Null for both when the event is no longer kept: leave that sentence out. */

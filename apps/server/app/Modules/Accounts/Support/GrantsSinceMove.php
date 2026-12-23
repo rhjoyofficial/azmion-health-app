@@ -13,7 +13,7 @@ use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
-use App\Modules\Foundation\Models\ExportJob;
+use App\Modules\Foundation\Actions\EndUnfetchedExports;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 
@@ -34,6 +34,7 @@ final class GrantsSinceMove
         private readonly CaregiverLinks $links,
         private readonly RevokeAccess $revoke,
         private readonly SyncPatientSideRoles $roles,
+        private readonly EndUnfetchedExports $exports,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -41,7 +42,7 @@ final class GrantsSinceMove
     public function end(User $staff, User $account, CarbonImmutable $since): void
     {
         $this->endGivenBy($staff, $account, $since);
-        $this->endExports($account, $since->format(self::TIME));
+        $this->endExports($account, $since);
     }
 
     /**
@@ -76,21 +77,15 @@ final class GrantsSinceMove
         }
     }
 
-    /** An export that waits, or lies ready and was never downloaded; the request it belongs to is cancelled when it is open. */
-    private function endExports(User $account, string $from): void
+    /** The exports nobody fetched; the open request an export belongs to is cancelled with it. */
+    private function endExports(User $account, CarbonImmutable $since): void
     {
-        $jobs = ExportJob::query()->where('requested_by', $account->id)->where('kind', 'my_data')->where('created_at', '>=', $from)
-            ->whereIn('status', ['queued', 'running', 'ready'])->where('download_count', 0)->orderBy('id')->lockForUpdate()->get();
-        foreach ($jobs as $job) {
-            $before = $job->status;
-            $job->forceFill(['status' => 'expired', 'updated_at' => $this->clock->now()])->save();
-            $this->audit->audit('export.ended', $job, before: ['status' => $before], after: ['status' => 'expired'], reason: self::REASON);
-            $open = DataRightsRequest::query()->where('export_job_id', $job->id)->whereIn('status', ['received', 'in_progress', 'waiting_patient'])->lockForUpdate()->get();
-            foreach ($open as $request) {
-                $was = $request->status;
-                $request->forceFill(['status' => 'cancelled'])->save();
-                $this->audit->audit('data_request.cancelled', $request, before: ['status' => $was], after: ['status' => 'cancelled'], reason: self::REASON);
-            }
+        $ended = $this->exports->handle($account->id, $since, self::REASON);
+        $open = DataRightsRequest::query()->whereIn('export_job_id', $ended)->whereIn('status', ['received', 'in_progress', 'waiting_patient'])->orderBy('id')->lockForUpdate()->get();
+        foreach ($open as $request) {
+            $was = $request->status;
+            $request->forceFill(['status' => 'cancelled'])->save();
+            $this->audit->audit('data_request.cancelled', $request, before: ['status' => $was], after: ['status' => 'cancelled'], reason: self::REASON);
         }
     }
 }
