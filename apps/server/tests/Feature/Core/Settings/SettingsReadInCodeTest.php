@@ -21,7 +21,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-09 decision 28: rate_limits.media (read at run time by name, like its 14 siblings) joins with its definition.
 // WP-09: brand.support_phone (BrandController, group D) and lang.staff_default (UiPreferences) are read now: 181 to 179.
 // plan-WP-11 decision 53: its 15 definitions join before the code that reads them: 178 to 193.
-const SETTINGS_NOT_READ_YET_MAX = 193;
+// plan-WP-11 decision 36: slots.generate_ahead_days is read by ReconcileSlots now: 193 to 192.
+const SETTINGS_NOT_READ_YET_MAX = 192;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -73,7 +74,7 @@ const SETTINGS_NOT_READ_YET = [
     'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
     'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
     'shifts.rate.chat_review_hour_taka',
-    'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'slots.generate_ahead_days',
+    'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka',
     'slots.keep_past_days', 'support.first_reply_hours', 'text.max_chars', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
