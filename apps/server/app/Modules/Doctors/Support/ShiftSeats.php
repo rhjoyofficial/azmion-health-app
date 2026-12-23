@@ -51,7 +51,7 @@ final class ShiftSeats
 
         $was = $seat->availability;
         $seat->role = MemberRole::DutyDoctor->value;
-        $seat->checked_out_at = $this->clock->now();
+        $seat->setAttribute('checked_out_at', $this->clock->now());
         if ($was === DutyAvailability::Off->value) {
             $seat->save();
         } else {

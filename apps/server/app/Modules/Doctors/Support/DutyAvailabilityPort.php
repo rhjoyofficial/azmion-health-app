@@ -44,8 +44,11 @@ final class DutyAvailabilityPort
             // A write and not a lock alone, so that above READ COMMITTED the later of two moves fails and runs again.
             DB::update('UPDATE duty_shift_members SET updated_at = updated_at WHERE id = ?::uuid', [$memberId]);
             $member = DutyShiftMember::query()->whereKey($memberId)->first();
-            $was = $member === null ? null : DutyAvailability::from($member->availability);
-            if ($member === null || $was === null || ! in_array($was, $from, true)) {
+            if ($member === null) {
+                return false;
+            }
+            $was = DutyAvailability::from($member->availability);
+            if (! in_array($was, $from, true)) {
                 return false;
             }
             $member->transitionTo($to, $reason);

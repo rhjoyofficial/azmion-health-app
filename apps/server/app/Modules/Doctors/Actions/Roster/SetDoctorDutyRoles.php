@@ -27,6 +27,7 @@ use App\Modules\Foundation\Support\SecondStepLock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use stdClass;
 
 /**
  * An admin gives and takes the two duty roles (plan-WP-11 decision 57), never their own. The locks are the ones a seat and
@@ -131,7 +132,7 @@ final class SetDoctorDutyRoles
             SQL, [$doctorId, $seat->value, $this->clock->now()->format('Y-m-d H:i:s.uP')]);
         if ($shifts !== []) {
             $iso = fn (string $at): string => DhakaTime::toDhaka(CarbonImmutable::parse($at))->toIso8601String();
-            throw new DoctorProblem('on_live_shift', 409, 'roles', 'roster', ['shifts' => array_map(fn (object $row): array => [
+            throw new DoctorProblem('on_live_shift', 409, 'roles', 'roster', ['shifts' => array_map(fn (stdClass $row): array => [
                 'id' => $row->id, 'startsAt' => $iso($row->starts_at), 'endsAt' => $iso($row->ends_at),
             ], $shifts)]);
         }

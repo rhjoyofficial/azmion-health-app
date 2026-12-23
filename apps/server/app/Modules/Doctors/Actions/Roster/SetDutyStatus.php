@@ -22,6 +22,7 @@ use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use InvalidArgumentException;
+use stdClass;
 
 /**
  * The doctor's own switch (plan-WP-11 decision 43): on duty, a short break, off. Only during an own published shift, by the
@@ -70,7 +71,7 @@ final class SetDutyStatus
             }
 
             if ($wanted === DutyAvailability::Available) {
-                $seat->checked_in_at ??= $this->clock->now();
+                $seat->setAttribute('checked_in_at', $seat->checked_in_at ?? $this->clock->now());
             }
             $seat->transitionTo($wanted, null, $user);
             $this->audit->audit('duty_status.changed', $seat, ['availability' => $was->value], ['availability' => $wanted->value]);
@@ -100,7 +101,7 @@ final class SetDutyStatus
         return $shift !== null && $shift->isRunningAt($now) ? $seat : null;
     }
 
-    private function assertMayWork(User $user, object $doctor, DutyShiftMember $seat): void
+    private function assertMayWork(User $user, stdClass $doctor, DutyShiftMember $seat): void
     {
         $approved = $doctor->status === DoctorStatus::Approved->value;
         $inDate = $doctor->credentials_valid_until !== null && (string) $doctor->credentials_valid_until >= DhakaTime::date($this->clock->now());

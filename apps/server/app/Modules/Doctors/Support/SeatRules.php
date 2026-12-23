@@ -12,6 +12,7 @@ use App\Modules\Doctors\Enums\ShiftStatus;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use stdClass;
 
 /**
  * Who may sit on a duty shift (plan-WP-11 decision 42): the role of the seat, an approved application, a registration that
@@ -95,7 +96,7 @@ final class SeatRules
     {
         $iso = fn (string $at): string => DhakaTime::toDhaka(CarbonImmutable::parse($at))->toIso8601String();
 
-        return array_values(array_map(fn (object $row): array => [
+        return array_values(array_map(fn (stdClass $row): array => [
             'startsAt' => $iso($row->starts_at), 'endsAt' => $iso($row->ends_at), 'status' => (string) $row->status,
         ], $rows));
     }

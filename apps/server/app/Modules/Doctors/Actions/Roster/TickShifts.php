@@ -93,7 +93,7 @@ final class TickShifts
             $was = $seat->availability;
             // Went off before the end: that moment counts, not the end of the shift. Who never came has no time at all.
             if ($seat->checked_in_at !== null && $seat->checked_out_at === null) {
-                $seat->checked_out_at = $was === DutyAvailability::Off->value ? $this->lastOff($seat->id) ?? $shift->ends_at : $shift->ends_at;
+                $seat->setAttribute('checked_out_at', $was === DutyAvailability::Off->value ? $this->lastOff($seat->id) ?? $shift->ends_at : $shift->ends_at);
             }
             if ($was === DutyAvailability::Off->value) {
                 $seat->save();
