@@ -53,11 +53,6 @@ export function CredentialRow({
     const { t, locale } = useI18n();
     const format = useFormat();
     const name = credential.typeName[locale];
-    // What was opened on this page: the server says it only with the next page.
-    const [openedHere, setOpenedHere] = useState<number[]>([]);
-    const closed = credential.files.filter(
-        (file, index) => file.isOpened === false && !openedHere.includes(index),
-    ).length;
     const facts = [
         [t('doctors_admin.credential.number'), credential.number],
         [
@@ -95,11 +90,6 @@ export function CredentialRow({
                     </Badge>
                 ) : null}
             </div>
-            {credential.wasAccepted ? (
-                <p className="text-body text-text-primary">
-                    {t('doctors_admin.credential.again')}
-                </p>
-            ) : null}
             <dl className="flex flex-wrap gap-x-8 gap-y-3">
                 {facts.map(([label, value]) => (
                     <div key={label} className="flex min-w-0 flex-col gap-1">
@@ -112,9 +102,6 @@ export function CredentialRow({
                     </div>
                 ))}
             </dl>
-            {credential.numberMatch === null ? null : (
-                <NumberMatch match={credential.numberMatch} />
-            )}
             {credential.checkNote ? (
                 <div className="flex flex-col gap-1">
                     <p className="text-small text-text-secondary">
@@ -140,45 +127,13 @@ export function CredentialRow({
                                 number={index + 1}
                                 document={name}
                                 onRenew={onRenew}
-                                onOpened={() =>
-                                    setOpenedHere((all) => [...all, index])
-                                }
                             />
                         </li>
                     ))}
                 </ul>
             )}
-            {/* A reminder beside the choice and no wall: a colleague may have looked at it together with the reader. */}
-            {children && closed > 0 ? (
-                <p className="text-body-strong text-text-primary">
-                    {closed === credential.files.length
-                        ? t('doctors_admin.file.not_opened')
-                        : t('doctors_admin.file.not_all_opened')}
-                </p>
-            ) : null}
             {children}
         </article>
-    );
-}
-
-/** How the number on the registration stands to the one the doctor claims, in words: colour alone says nothing. */
-export function NumberMatch({
-    match,
-}: {
-    match: NonNullable<ReviewCredential['numberMatch']>;
-}) {
-    const { t } = useI18n();
-
-    return (
-        <p
-            className={
-                match === 'other'
-                    ? 'text-body-strong text-text-danger'
-                    : 'text-body text-text-secondary'
-            }
-        >
-            {t(`doctors_admin.match.${match}`)}
-        </p>
     );
 }
 
@@ -187,13 +142,11 @@ function FileOfDocument({
     number,
     document,
     onRenew,
-    onOpened,
 }: {
     file: ReviewFile;
     number: number;
     document: string;
     onRenew: () => void;
-    onOpened: () => void;
 }) {
     const { t } = useI18n();
     const format = useFormat();
@@ -225,7 +178,6 @@ function FileOfDocument({
 
         if (file.link !== null) {
             setAddress(file.link);
-            onOpened();
         } else {
             setAsking(true);
         }
@@ -251,7 +203,6 @@ function FileOfDocument({
 
         if (answer.ok) {
             setAddress(answer.data.url);
-            onOpened();
         } else {
             setRefusal(
                 answer.errors.reason ??

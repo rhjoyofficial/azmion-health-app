@@ -25,7 +25,7 @@ import {
     problemText,
 } from './code-step';
 
-export type ActionMethod = 'post' | 'put' | 'delete';
+export type ActionMethod = 'post' | 'put' | 'patch' | 'delete';
 
 /** One request of a security page: where, how and what (never a secret in the URL). */
 export type PendingAction = {

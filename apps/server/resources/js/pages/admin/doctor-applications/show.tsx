@@ -9,9 +9,9 @@ import type { RunAction } from '@/kit/auth/step-up-dialog';
 import { keepUnlessStale } from '@/kit/data/stale-write';
 import { Badge } from '@/kit/display/badge';
 import { ApprovalReviews } from '@/kit/doctors/approval-reviews';
-import { CredentialRow, NumberMatch } from '@/kit/doctors/credential-row';
+import { CredentialRow } from '@/kit/doctors/credential-row';
 import { DoctorIdentity } from '@/kit/doctors/doctor-identity';
-import { ChangedMeanwhile, RestOfErrors } from '@/kit/doctors/form-parts';
+import { RestOfErrors } from '@/kit/doctors/form-parts';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Checkbox } from '@/kit/forms/checkbox';
@@ -50,9 +50,6 @@ export default function DoctorApplicationShow(
     const name = [applicant.title, applicant.fullName]
         .filter(Boolean)
         .join(' ');
-    const showsOtherNumber = props.credentials.some(
-        (row) => row.numberMatch === 'other',
-    );
 
     const start = () => {
         setIsStarting(true);
@@ -74,7 +71,6 @@ export default function DoctorApplicationShow(
             }}
             dialog={dialog}
         >
-            <ChangedMeanwhile />
             {props.isOwnApplication ? (
                 <Alert tone="info" title={t('doctors_admin.own.title')}>
                     {t('doctors_admin.own.body')}
@@ -131,9 +127,6 @@ export default function DoctorApplicationShow(
                         <span className="text-mono">
                             {applicant.bmdcNumber}
                         </span>
-                        {showsOtherNumber ? (
-                            <NumberMatch match="other" />
-                        ) : null}
                     </Fact>
                     {props.submittedAt === null ? null : (
                         <Fact label={t('doctors_admin.facts.sent')}>
@@ -220,17 +213,6 @@ function Review({
         (row) =>
             Object.keys(judgementProblems(row, judgementOf(row), t)).length > 0,
     );
-    // The registration that stands after this decision: one accepted now takes the place of the older one.
-    const accepting = judged.filter(
-        (row) =>
-            row.typeCode === 'bmdc_registration' &&
-            judgementOf(row).decision === 'verified',
-    );
-    const hasOtherNumber = (
-        accepting.length > 0
-            ? accepting
-            : credentials.filter((row) => row.status === 'verified')
-    ).some((row) => row.numberMatch === 'other');
     const hasAllTicks = checklist.every((item) => ticks.includes(item.key));
     const needsReason = decision !== null && decision !== 'approve';
     const isReasonMissing = needsReason && reason.trim() === '';
@@ -246,7 +228,6 @@ function Review({
                   judged.length < waiting.length
                       ? t('doctors_admin.decide.open.documents')
                       : null,
-                  hasOtherNumber ? t('doctors_admin.decide.open.number') : null,
                   hasAllTicks ? null : t('doctors_admin.decide.open.ticks'),
               ].filter((text): text is string => text !== null)
             : [];
@@ -384,12 +365,6 @@ function Review({
                                       : t('doctors_admin.second.first', {
                                             name: secondApproval.firstApprovedBy,
                                         })}
-                                {secondApproval.isFirstApprover ? null : (
-                                    <FirstChoices
-                                        choices={secondApproval.firstChoices}
-                                        credentials={credentials}
-                                    />
-                                )}
                             </Alert>
                         )}
                         <RadioGroup<Decision>
@@ -484,47 +459,6 @@ function Review({
                 />
             )}
         </>
-    );
-}
-
-/** What the first person chose: it counts for each document this reader leaves out, with these dates. */
-function FirstChoices({
-    choices,
-    credentials,
-}: {
-    choices: NonNullable<
-        DoctorApplicationPageProps['secondApproval']
-    >['firstChoices'];
-    credentials: ReviewCredential[];
-}) {
-    const { t, locale } = useI18n();
-    const format = useFormat();
-
-    if (choices.length === 0) {
-        return null;
-    }
-
-    return (
-        <ul className="list-disc pl-5">
-            {choices.map((choice) => {
-                const facts = [
-                    credentials.find((row) => row.id === choice.credentialId)
-                        ?.typeName[locale],
-                    choice.issuedOn === null
-                        ? null
-                        : `${t('doctors_admin.credential.issued')} ${format.date(choice.issuedOn)}`,
-                    choice.expiresOn === null
-                        ? null
-                        : `${t('doctors_admin.credential.expires')} ${format.date(choice.expiresOn)}`,
-                ].filter(Boolean);
-
-                return (
-                    <li key={choice.credentialId}>
-                        {`${t(`doctors_admin.second.first_choice.${choice.decision}`)}: ${facts.join(', ')}`}
-                    </li>
-                );
-            })}
-        </ul>
     );
 }
 

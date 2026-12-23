@@ -5,7 +5,6 @@ import { DateInput } from '@/kit/forms/date-input';
 import { FormField } from '@/kit/forms/form-field';
 import { RadioGroup } from '@/kit/forms/radio-group';
 import { Textarea } from '@/kit/forms/textarea';
-import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import type { Translate } from '@/kit/i18n/i18n';
 import type { ReviewCredential } from '@/types/doctors-pages';
@@ -119,12 +118,6 @@ export function CredentialJudge({
     disabled?: boolean;
 }) {
     const { t, locale } = useI18n();
-    const format = useFormat();
-    // A year typed wrong keeps somebody at work after the licence is over: the other day stands beside the typed one.
-    const given = (typed: Day, day: string | null) =>
-        day === null || typed.value === null || typed.value === day
-            ? undefined
-            : t('doctors_admin.judge.doctor_gave', { date: format.date(day) });
     const change = (part: Partial<Judgement>) =>
         onChange({ ...judgement, ...part });
 
@@ -155,10 +148,6 @@ export function CredentialJudge({
                     <div className="grid gap-4 sm:grid-cols-2">
                         <FormField
                             label={t('doctors_admin.credential.issued')}
-                            hint={given(
-                                judgement.issuedOn,
-                                credential.issuedOn,
-                            )}
                             error={problems.issuedOn}
                             disabled={disabled}
                             optional
@@ -176,10 +165,6 @@ export function CredentialJudge({
                         {credential.hasExpiry ? (
                             <FormField
                                 label={t('doctors_admin.credential.expires')}
-                                hint={given(
-                                    judgement.expiresOn,
-                                    credential.expiresOn,
-                                )}
                                 error={problems.expiresOn}
                                 disabled={disabled}
                                 required
