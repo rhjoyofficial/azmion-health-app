@@ -7,12 +7,12 @@ namespace App\Modules\Accounts\Actions\Family;
 use App\Core\Audit\AuditLogger;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
-use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Families;
+use App\Modules\Accounts\Support\FamilyNames;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -45,7 +45,7 @@ final class CreateFamilyGroup
                 }
                 $now = $this->clock->now();
                 $memberId = (string) Str::uuid7();
-                $name ??= self::madeUpName($person->display_name);
+                $name ??= FamilyNames::madeUp($person->display_name);
                 $group = FamilyGroup::query()->create([
                     'name' => $name,
                     'holder_user_id' => $actor->id,
@@ -71,13 +71,5 @@ final class CreateFamilyGroup
         } catch (UniqueConstraintViolationException) {
             throw new AccountsProblem('already_holds_family', 409);
         }
-    }
-
-    private static function madeUpName(string $displayName): string
-    {
-        $first = explode(' ', trim($displayName))[0];
-        $around = mb_strlen(Words::get('accounts.family.default_name', ['name' => '']));
-
-        return Words::get('accounts.family.default_name', ['name' => mb_substr($first, 0, self::NAME_MAX - $around)]);
     }
 }

@@ -84,8 +84,10 @@ return new class extends Migration
             BEGIN
                 IF TG_OP = 'UPDATE' THEN
                     IF OLD.status = ANY (closed) THEN
-                        IF (to_jsonb(NEW) - ARRAY['details_enc','updated_at']) IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['details_enc','updated_at'])
-                           OR (NEW.details_enc IS DISTINCT FROM OLD.details_enc AND NEW.details_enc IS NOT NULL) THEN
+                        -- An erasure empties what was typed, the question and the answer; nobody writes another one.
+                        IF (to_jsonb(NEW) - ARRAY['details_enc','outcome_enc','updated_at']) IS DISTINCT FROM (to_jsonb(OLD) - ARRAY['details_enc','outcome_enc','updated_at'])
+                           OR (NEW.details_enc IS DISTINCT FROM OLD.details_enc AND NEW.details_enc IS NOT NULL)
+                           OR (NEW.outcome_enc IS DISTINCT FROM OLD.outcome_enc AND NEW.outcome_enc IS NOT NULL) THEN
                             RAISE EXCEPTION 'data rights request % is % and cannot change (data_rights_requests_transition_guard)', OLD.id, OLD.status
                                 USING ERRCODE = 'restrict_violation';
                         END IF;

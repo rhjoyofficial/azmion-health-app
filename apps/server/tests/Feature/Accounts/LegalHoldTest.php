@@ -2,22 +2,40 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\Models\StoredFile;
+use App\Core\Settings\SettingsService;
 use App\Models\User;
+use App\Modules\Accounts\Jobs\EraseDuePersonJob;
+use App\Modules\Accounts\Jobs\PruneExportsJob;
+use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PhoneChangeEvidence;
 use App\Modules\Accounts\Support\LegalHolds;
+use App\Modules\Booking\Models\Booking;
 use App\Modules\Calls\Models\Consult;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
+use Tests\Support\DeletionFixtures;
+use Tests\Support\ErasureFixtures;
+use Tests\Support\MoveFixtures;
+use Tests\Support\PeopleFixtures;
+use Tests\Support\RightsFixtures;
 
 /*
- * plan-WP-08 decision 34 (review R19): legal holds. Step 1 builds the one reader, LegalHolds::blocks(): true when a
- * live hold names the person or any consult of that person. The four callers (erasure, own-account merge, evidence
- * purge, export prune) and the admin routes come with their groups and add their cases here.
+ * plan-WP-08 decision 34 (review R19): legal holds. LegalHolds::blocks() is the one reader: true when a live hold names the
+ * person or any consult of that person. Five callers ask it before they destroy something, and each has a negative test,
+ * for both kinds of hold: PurgePhoneMoveEvidenceJob, PruneExportsJob and RunDeletion here; AcceptDeletion in
+ * AcceptDeletionTest (part F1); the own-account merge in OwnAccountMergeTest (it comes with that merge).
  */
 
 beforeEach(function (): void {
-    AccessFixtures::boot();
+    $this->clock = AccessFixtures::boot();
+});
+
+afterEach(function (): void {
+    RightsFixtures::cleanFiles();
 });
 
 it('blocks nothing for a person without a hold', function (): void {
@@ -54,4 +72,55 @@ it('makes a valid hold with its factory (a person hold by default, a reason of a
         ->and($hold->consult_id)->toBeNull()
         ->and(mb_strlen($hold->reason))->toBeGreaterThanOrEqual(20)
         ->and($hold->released_at)->toBeNull();
+});
+
+it('lets no caller destroy anything of a person under a live hold, and lets it again after the release', function (string $on, Closure $arrange): void {
+    [$user, $person] = PeopleFixtures::patient();
+    /** @var array{0: Closure(): mixed, 1: Closure(): bool} $caller */
+    $caller = $arrange($this->clock, $user, $person);
+    [$run, $gone] = $caller;
+    $hold = $on === 'person'
+        ? LegalHold::factory()->create(['person_id' => $person->id])
+        : LegalHold::factory()->onConsult(Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id])->id)->create();
+
+    $run();
+    expect($gone())->toBeFalse()->and(DB::table('deletion_logs')->count())->toBe(0);
+
+    $hold->forceFill(['released_by' => $hold->placed_by, 'released_at' => now(), 'release_reason' => 'The court order was lifted'])->save();
+    DB::table('data_rights_requests')->update(['stopped_at' => null, 'stopped_by' => null]);
+    $run();
+    expect($gone())->toBeTrue();
+})->with(['person', 'consult'])->with([
+    'the end of a deletion' => [function ($clock, User $user, Person $person): array {
+        DeletionFixtures::everythingIsBuilt();
+        $request = ErasureFixtures::due($clock, $person);
+
+        return [fn () => app()->call([new EraseDuePersonJob($request->id), 'handle']), fn (): bool => $person->refresh()->erased_at !== null];
+    }],
+    'the prune of exports' => [function ($clock, User $user, Person $person): array {
+        [, $export] = RightsFixtures::export($user, $person);
+        $clock->advance('60 days');
+
+        return [fn () => app()->call([new PruneExportsJob, 'handle']), fn (): bool => StoredFile::query()->findOrFail($export->file_id)->isDeleted()];
+    }],
+    'the purge of the ID photos of a number move' => [function ($clock, User $user, Person $person): array {
+        MoveFixtures::request($user)->forceFill(['status' => 'rejected', 'new_phone_enc' => null])->save();
+        $clock->advance((app(SettingsService::class)->int('accounts.phone_move_evidence_days') + 1).' days');
+
+        return [fn () => app()->call([new PurgePhoneMoveEvidenceJob, 'handle']), fn (): bool => PhoneChangeEvidence::query()->doesntExist()];
+    }],
+]);
+
+it('is asked by the callers the plan names and by no destruction that is not on the list', function (): void {
+    $askers = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(app_path(), FilesystemIterator::SKIP_DOTS)) as $file) {
+        if ($file->getFilename() !== 'LegalHolds.php' && preg_match('/LegalHolds \$\w+|LegalHolds::class/', (string) file_get_contents((string) $file)) === 1) {
+            $askers[] = $file->getBasename('.php');
+        }
+    }
+    sort($askers);
+
+    // DeletionChecks: AcceptDeletion, the last notice and RunDeletion. ErasedRecord: once more, before the first row goes.
+    // The others count or show holds and destroy nothing.
+    expect($askers)->toBe(['DeletionChecks', 'ErasedRecord', 'LegalHoldController', 'PruneExportsJob', 'PurgePhoneMoveEvidenceJob', 'ReleaseLegalHold']);
 });

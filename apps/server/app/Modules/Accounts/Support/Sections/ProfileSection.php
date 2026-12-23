@@ -13,6 +13,8 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PersonAllergy;
 use App\Modules\Accounts\Models\PersonCondition;
 use App\Modules\Accounts\Models\PersonIdentity;
+use App\Modules\Accounts\Support\Erasure\ErasedRecord;
+use App\Modules\Accounts\Support\Erasure\ErasureLog;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,6 +24,8 @@ use Illuminate\Support\Facades\DB;
 final class ProfileSection implements PersonDataSection
 {
     public const string KEY = 'accounts.profile';
+
+    private const string CLINICAL = 'kept restricted under the tombstone, BR-13, plan-WP-08 decision 33';
 
     public function __construct(private readonly AreaTree $areas) {}
 
@@ -113,6 +117,20 @@ final class ProfileSection implements PersonDataSection
 
     public function erase(string $personId, ErasureContext $ctx): ErasureReport
     {
-        throw SectionPart::notBuilt(self::KEY);
+        $report = new ErasureReport;
+        $report->anonymised('persons', 1, ErasedRecord::EMPTIED);
+        $report->deleted('person_identities', ErasureLog::delete($ctx, 'person_identities', 'DELETE FROM person_identities WHERE person_id = ? RETURNING id', [$personId]));
+        $report->deleted('person_allergies', ErasureLog::delete($ctx, 'person_allergies', "DELETE FROM person_allergies WHERE person_id = ? AND source = 'patient' RETURNING id", [$personId]));
+        $report->kept('person_allergies', DB::table('person_allergies')->where('person_id', $personId)->count(), 'recorded in care: '.self::CLINICAL);
+        // As PersonCondition::isFromPatient(): the table has no source, so who wrote it and where decides.
+        $report->deleted('person_conditions', ErasureLog::delete($ctx, 'person_conditions', <<<'SQL'
+            DELETE FROM person_conditions c USING users writer
+            WHERE c.person_id = ? AND c.consult_id IS NULL AND writer.id = c.recorded_by AND writer.account_kind = 'patient'
+            RETURNING c.id
+            SQL, [$personId]));
+        $report->kept('person_conditions', DB::table('person_conditions')->where('person_id', $personId)->count(), 'recorded in care: '.self::CLINICAL);
+        $report->deleted('privacy_rules', ErasureLog::delete($ctx, 'privacy_rules', 'DELETE FROM privacy_rules WHERE person_id = ? RETURNING id', [$personId]));
+
+        return $report;
     }
 }

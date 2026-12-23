@@ -196,6 +196,28 @@ final class ExportJobs
             ->whereNotExists(fn (QueryBuilder $named) => $named->selectRaw('1')->from('export_jobs')->whereColumn('export_jobs.file_id', 'files.id'));
     }
 
+    /** The person is erased (decision 33, R20): every export of them that waits, runs or can be fetched ends. @return int how many rows there are */
+    public function endAllOf(string $personId): int
+    {
+        DB::table('export_jobs')->where('person_id', $personId)->whereIn('status', ['queued', 'running', 'ready'])
+            ->update(['status' => 'expired', 'updated_at' => $this->clock->now()->format(self::TIME)]);
+
+        return DB::table('export_jobs')->where('person_id', $personId)->count();
+    }
+
+    /**
+     * Every export file of this person that is still there, also one no export names.
+     *
+     * @return list<string>
+     */
+    public function liveFilesOf(string $personId): array
+    {
+        return array_values(StoredFile::query()->whereNull('deleted_at')->where(fn (Builder $files) => $files
+            ->whereIn('id', DB::table('export_jobs')->select('file_id')->where('person_id', $personId)->whereNotNull('file_id'))
+            ->orWhere(fn (Builder $own) => $own->where('bucket', Bucket::Exports)->where('owner_person_id', $personId)))
+            ->orderBy('id')->pluck('id')->map(strval(...))->all());
+    }
+
     /** The file is about to be deleted by the retention rule: whatever the export said, it is expired now. */
     public function closeForRetention(string $id): void
     {
