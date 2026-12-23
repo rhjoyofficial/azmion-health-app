@@ -398,7 +398,7 @@
     "accounts.admin.move.answer": "What did the person on the old number say?",
     "accounts.admin.move.answer_return": "What did the person on the number it has now say?",
     "accounts.admin.move.answer_hint": "The owner may still have the old number. Call it before you decide.",
-    "accounts.admin.move.answer_hint_return": "Write down what they said. No answer stops this check, but the person who approves reads it.",
+    "accounts.admin.move.answer_hint_return": "Choose what they said. No answer stops this check, but the person who approves reads it.",
     "accounts.admin.move.answer.knows": "They know about this request",
     "accounts.admin.move.answer.does_not_know": "They do not know about it",
     "accounts.admin.move.answer.no_answer": "Nobody answered",

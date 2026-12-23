@@ -398,7 +398,7 @@
     "accounts.admin.move.answer": "পুরনো নম্বরের ব্যক্তি কী বললেন?",
     "accounts.admin.move.answer_return": "এখনকার নম্বরের ব্যক্তি কী বললেন?",
     "accounts.admin.move.answer_hint": "পুরনো নম্বরটি হয়তো এখনো মালিকের কাছেই আছে। সিদ্ধান্তের আগে সেখানে কল করুন।",
-    "accounts.admin.move.answer_hint_return": "তিনি যা বলেছেন তা লিখুন। কোনো উত্তরেই এই যাচাই আটকাবে না, তবে যিনি অনুমোদন দেবেন তিনি এটি পড়বেন।",
+    "accounts.admin.move.answer_hint_return": "তিনি যা বলেছেন তা বেছে নিন। কোনো উত্তরেই এই যাচাই আটকাবে না, তবে যিনি অনুমোদন দেবেন তিনি এটি পড়বেন।",
     "accounts.admin.move.answer.knows": "এই অনুরোধের কথা জানেন",
     "accounts.admin.move.answer.does_not_know": "এর কথা জানেন না",
     "accounts.admin.move.answer.no_answer": "কেউ কল ধরেননি",
