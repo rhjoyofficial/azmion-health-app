@@ -7,7 +7,11 @@ App versions for the "please update" screen (spec/02 section 16, FR-WEB-05, FR-W
 - Every page carries the middleware group `site`, the two feeds `site-feed`, `/` its own pair (`bootstrap/app.php`; the order is explained there). None starts a session, sets a cookie or asks who is reading. A new page goes into one of `routes/site-*.php`, or into the group `site` from its own module.
 - The language is the first part of the address (`Http/Middleware/SiteLocale`); the `locale` cookie only decides where `/` goes. `UiPreferences::localeCookie()` is the one place that makes that cookie.
 - Shared props: `SharedUiProps::forSite()`, an explicit list. Errors: `website/error`, also for paths no route knows (`site.fallback`). A first path part that belongs to another surface is listed in `SiteNotFoundController`.
-- No address comes from the request: `Core/Http/PublicUrl`. No `back()`, no `Referer` (architecture test).
+- No address comes from the request. `Support/SiteUrl` makes every one: `path()` for a link, `full()` for the head and a redirect, `other()` for a page of another package (null until its route exists). A page address that does not start with `/bn` or `/en` throws. No `back()`, no `Referer` (architecture test).
+- Every page sends `...$siteProps->page($request, new Seo(...))`: the frame (`SiteLinks`, menu and footer) and the head (`Seo`, printed by `resources/views/site/head.blade.php`). The error page takes `SiteProps::error()`, which reads nothing on a 500 or 503.
+- A refused list (bad filter, stale cursor) answers with `SiteRedirect::toList()`.
+- This module reads another one through its Actions and Events only (architecture test).
+- The store addresses of the apps (`apps.*_store_url`) pass `Settings/StoreAddress` when saved, and `StoreAddress::link()` again before one is printed.
 - Limits, all per IP: `rate_limits.site` (pages), `rate_limits.site_search` (doctor list with search text), `rate_limits.media` (pictures).
 
 ## What the database already refuses

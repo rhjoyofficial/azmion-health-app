@@ -18,6 +18,7 @@ use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Route;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
+use Inertia\Inertia;
 use Tests\Support\SiteFixtures;
 
 /*
@@ -137,7 +138,9 @@ it('resolves to no middleware that could start a session, set a cookie or ask fo
 });
 
 it('shares exactly its own five props, the same for everyone (pinned, like share() in SharedPropsTest)', function (): void {
-    $props = SiteFixtures::page($this->get('/bn')->assertOk())['props'];
+    // A page with no props of its own, so that nothing hides behind them.
+    Route::middleware('site')->get('{locale}/_site-test/plain', fn () => Inertia::render('website/home'));
+    $props = SiteFixtures::page($this->get('/bn/_site-test/plain')->assertOk())['props'];
 
     expect(array_keys($props))->toEqualCanonicalizing(['errors', 'brand', 'prefs', 'auth', 'sampleMode'])
         ->and(array_keys(SharedUiProps::forSite(Request::create('/bn'))))->toEqualCanonicalizing(['errors', 'brand', 'prefs', 'auth', 'sampleMode'])
@@ -151,9 +154,13 @@ it('sends the same empty errors and the same empty auth on every page, word for 
     $this->actingAs(User::factory()->kind('staff')->create())->withSession(['auth.active_role' => 'ADM']);
 
     $answer = $this->withHeaders(SiteFixtures::visit())->get($address)->assertHeader('X-Inertia', 'true');
-    $shared = array_diff_key($answer->json('props'), ['status' => true]);
+    $shared = ['errors', 'brand', 'prefs', 'auth', 'sampleMode'];
+    // What the signed-in surfaces share and the website never does; read from share(), so a prop added there later counts.
+    $signedInOnly = [...array_diff(array_keys(SharedUiProps::share(Request::create('/bn'))), $shared), 'notices'];
 
-    expect(array_keys($shared))->toEqualCanonicalizing(['errors', 'brand', 'prefs', 'auth', 'sampleMode'])
+    expect($answer->json('props'))->toHaveKeys($shared)->not->toHaveKeys($signedInOnly)
+        ->and(array_intersect(array_keys($answer->json('props')), $signedInOnly))->toBe([])
+        ->and($signedInOnly)->toContain('sessionTimeout', 'stepUp')
         ->and((string) $answer->getContent())->toContain('"errors":{}')->toContain('"auth":{"user":null,"permissions":[]}')
         ->and(substr_count((string) $answer->getContent(), '"auth":'))->toBe(1);
 })->with([...array_map(fn (array $page): string => $page[0], array_values(SiteFixtures::PAGES)), '/bn/no-such-page', '/bn/a/b/c']);

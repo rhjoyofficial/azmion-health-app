@@ -40,10 +40,22 @@
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
         <x-inertia::head>
-            <title>{{ $ui['title'] }}</title>
+            @isset($page['props']['seo'])
+                @include('site.head', ['seo' => $page['props']['seo'], 'brand' => $ui['title']])
+            @else
+                <title>{{ $ui['title'] }}</title>
+            @endisset
         </x-inertia::head>
     </head>
     <body class="font-sans antialiased">
         <x-inertia::app />
+        @isset($page['props']['seo'])
+            {{-- A website page for a reader without JavaScript (plan-WP-10 decision 11). 999 is the national emergency number. --}}
+            <noscript>
+                <p>{{ $ui['title'] }}</p>
+                <p><a href="tel:999">{{ __('nav.footer.emergency') }}</a></p>
+                <p><a href="{{ $page['props']['site']['signInHref'] }}">{{ __('nav.website.sign_in') }}</a></p>
+            </noscript>
+        @endisset
     </body>
 </html>

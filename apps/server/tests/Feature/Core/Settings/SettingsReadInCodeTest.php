@@ -21,7 +21,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-09 decision 28: rate_limits.media (read at run time by name, like its 14 siblings) joins with its definition.
 // WP-09: brand.support_phone (BrandController, group D) and lang.staff_default (UiPreferences) are read now: 181 to 179.
 // plan-WP-10 decision 10: rate_limits.site and rate_limits.site_search (read by name like the others) join: 178 to 180.
-const SETTINGS_NOT_READ_YET_MAX = 180;
+// plan-WP-10 decision 36: twelve website settings join; the groups of round 2 read them: 180 to 192.
+const SETTINGS_NOT_READ_YET_MAX = 192;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -80,6 +81,10 @@ const SETTINGS_NOT_READ_YET = [
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
+    // plan-WP-10 decision 36, round 1.
+    'apps.android_store_url', 'apps.ios_store_url', 'site.doctors_per_page', 'site.feeds_max_age_seconds',
+    'site.health_note_text', 'site.home_doctors', 'site.home_posts', 'site.home_questions', 'site.home_services',
+    'site.image_widths', 'site.post_topics_max', 'site.posts_per_page',
 ];
 
 /**

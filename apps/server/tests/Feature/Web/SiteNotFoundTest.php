@@ -41,7 +41,7 @@ it('is the website page: its component, its own shared props, the robots header,
 
     expect($page['component'])->toBe('website/error')
         ->and($page['props']['status'])->toBe(404)
-        ->and(array_keys($page['props']))->toEqualCanonicalizing(['status', 'errors', 'brand', 'prefs', 'auth', 'sampleMode'])
+        ->and(array_keys($page['props']))->toEqualCanonicalizing(['status', 'site', 'seo', 'errors', 'brand', 'prefs', 'auth', 'sampleMode'])
         ->and($answer->headers->get('X-Robots-Tag'))->toBe('noindex, nofollow')
         ->and($answer->headers->get('X-RateLimit-Limit'))->toBe('300')
         ->and($answer->headers->getCookies())->toBe([]);

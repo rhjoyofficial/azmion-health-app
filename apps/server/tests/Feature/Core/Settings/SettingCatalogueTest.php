@@ -48,6 +48,18 @@ const CATALOGUE_DEPARTURES = [
     'auth.staff_approval_minutes' => 'WP-09 security review 19 Dec (FIX-1): life of a request that waits for a second admin',
     'auth.admin_grant_cooldown_hours' => 'owner decision B, item 8 (21 Dec): hours a sole admin who locked an admin or removed ADM waits before granting admin power alone',
     'site.indexing_enabled' => 'plan-WP-10 decision 12 and "Shared base" item 5 (lead decision O4, 22 Dec): search engines stay out until the owner switches this on',
+    'site.health_note_text' => 'plan-WP-10 decision 36: the note under every health text of the website, in both languages',
+    'apps.android_store_url' => 'plan-WP-10 decision 36: the Google Play address of the app (CR-20); empty shows "Coming soon"',
+    'apps.ios_store_url' => 'plan-WP-10 decision 36: the App Store address of the app (CR-20); empty shows "Coming soon"',
+    'site.posts_per_page' => 'plan-WP-10 decision 36: posts on one page of the health blog',
+    'site.doctors_per_page' => 'plan-WP-10 decision 36: doctors on one page of the public list',
+    'site.home_services' => 'plan-WP-10 decision 36: services on the home page, 0 hides them',
+    'site.home_doctors' => 'plan-WP-10 decision 36: doctors on the home page, 0 hides them',
+    'site.home_posts' => 'plan-WP-10 decision 36: posts on the home page, 0 hides them',
+    'site.home_questions' => 'plan-WP-10 decision 36: questions on the home page, 0 hides them',
+    'site.feeds_max_age_seconds' => 'plan-WP-10 decision 36: how long a sitemap or robots answer may be kept',
+    'site.image_widths' => 'plan-WP-10 decision 36: widths of the small copies of a website picture',
+    'site.post_topics_max' => 'plan-WP-10 decision 36: topics on one blog post at most',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -161,6 +173,8 @@ const CATALOGUE_STEP_UP_ROLE = [
     // Shared base of WP-10 and WP-11 (lead decision of 22 Dec): opens the website to search engines. Not class brand:
     // the settings editor refuses that class and /admin/brand writes the brand.* keys only, so no page could write it.
     'site.indexing_enabled',
+    // plan-WP-10 decision 36 (lead decision O5): a link on the public home page, so a stolen session cannot change it.
+    'apps.android_store_url', 'apps.ios_store_url',
 ];
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
@@ -285,7 +299,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 219 definitions with unique keys and every field', function (): void {
+it('holds 231 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -304,8 +318,8 @@ it('holds 219 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(219)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(219)
+    expect($rows)->toHaveCount(231)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(231)
         ->and($problems)->toBe([]);
 });
 
@@ -431,13 +445,14 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(219)
+        ->and(count(catalogueRows()))->toBe(231)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
         // plan-WP-10 decision 10: rate_limits.site and rate_limits.site_search join, class none (139 to 141).
+        // plan-WP-10 decision 36: the twelve website settings join, ten of class none (141 to 151), the two store addresses role (30 to 32).
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 141, 'role' => 30, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 151, 'role' => 32, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -469,7 +484,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(78);
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(80);
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -619,7 +634,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 219 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 231 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -668,7 +683,7 @@ it('seeds exactly the 219 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(219)
+    expect($stored)->toHaveCount(231)
         ->and($problems)->toBe([]);
 });
 
@@ -741,6 +756,7 @@ it('passes every registered save check (cross-setting and format) on the full se
     }
 
     // 23: BrandLogoFile joins (AdminServiceProvider, plan-WP-09 decision 25); its default null passes.
-    expect($checks)->toBe(23)
+    // 24: StoreAddress joins (WebServiceProvider, plan-WP-10 decision 36); its empty default passes.
+    expect($checks)->toBe(24)
         ->and($problems)->toBe([]);
 });

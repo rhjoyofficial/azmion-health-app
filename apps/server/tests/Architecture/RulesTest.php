@@ -409,3 +409,69 @@ test('no code of the Web module redirects back or reads the Referer (plan-WP-10 
     expect(count($files))->toBeGreaterThan(10)
         ->and(archRefererUse($files))->toBe([]);
 });
+
+/*
+ * plan-WP-10 decision 2: the public website holds no data of its own. It asks another module through that module's
+ * Actions (ReadLiveCms, CmsImageCopies) or Events, never through its models, its support classes or its settings.
+ */
+
+/**
+ * @param  list<string>  $files
+ * @return list<string> "path:line Name" for each class of another module that is neither an Action nor an Event
+ */
+function archWebReachesInto(array $files): array
+{
+    $found = [];
+    foreach ($files as $path) {
+        foreach (PhpToken::tokenize((string) file_get_contents($path)) as $token) {
+            if (! $token->is([T_NAME_QUALIFIED, T_NAME_FULLY_QUALIFIED])) {
+                continue;
+            }
+            $parts = explode('\\', ltrim($token->text, '\\'));
+            if (array_slice($parts, 0, 2) === ['App', 'Modules'] && ($parts[2] ?? '') !== 'Web'
+                && ! in_array($parts[3] ?? '', ['Actions', 'Events'], true)) {
+                $found[] = basename($path).":{$token->line} ".implode('\\', $parts);
+            }
+        }
+    }
+
+    return $found;
+}
+
+test('the rule "Web uses Actions and Events only" finds every planted use, and only those (plan-WP-10 decision 2)', function (): void {
+    $fixture = dirname(__DIR__).'/Fixtures/Architecture/WebReachesModules.php';
+    $planted = array_keys(array_filter(file($fixture) ?: [], fn (string $line): bool => str_contains($line, '// BAD')));
+    $reported = array_map(fn (string $hit): int => (int) explode(':', explode(' ', $hit)[0])[1] - 1, archWebReachesInto([$fixture]));
+
+    expect($planted)->toHaveCount(3)->and($reported)->toBe($planted);
+});
+
+test('the Web module reads another module through its Actions or Events only (plan-WP-10 decision 2)', function (): void {
+    $files = SourceScan::serverFiles(['app/Modules/Web']);
+
+    expect(count($files))->toBeGreaterThan(20)
+        ->and(archWebReachesInto($files))->toBe([]);
+});
+
+/*
+ * plan-WP-10 decisions 11 and 14: what an editor wrote reaches the head of a public page escaped. One line prints as it
+ * is: the structured data, which Seo has checked to hold no "<".
+ *
+ * @return list<string> the unescaped prints of a Blade text, as written
+ */
+function archRawBladePrints(string $blade): array
+{
+    preg_match_all('/\{!!.*?!!\}|<\?(?:php|=).*?(?:\?>|$)/s', $blade, $match);
+
+    return $match[0];
+}
+
+test('the views of the website print one line unescaped, the structured data (plan-WP-10 decisions 11 and 14)', function (): void {
+    expect(archRawBladePrints('<b>{{ $a }}</b>{!! $b !!}<?= $c ?>'))->toBe(['{!! $b !!}', '<?= $c ?>']);
+
+    $views = glob(dirname(__DIR__, 2).'/resources/views/site/*.blade.php') ?: [];
+    $raw = array_merge(...array_map(fn (string $path): array => archRawBladePrints((string) file_get_contents($path)), $views));
+
+    expect($views)->not->toBe([])
+        ->and($raw)->toBe(["{!! \$seo['structuredData'] !!}"]);
+});
