@@ -81,25 +81,24 @@ final class OwnAccountRefusals
     /** (c) Anything in Accounts that the login or its profile wrote, was given or was asked for, also when it has ended. */
     private function isUsedHere(string $personId, string $userId): bool
     {
+        // Each of them names the person in person_id; here, the columns that name a login.
         $asked = [
-            'person_identities' => 'person_id = :person',
-            'person_allergies' => 'person_id = :person',
-            'person_conditions' => 'person_id = :person',
-            'privacy_rules' => 'person_id = :person OR hidden_from_user_id = :user',
-            'caregiver_links' => 'person_id = :person OR caregiver_user_id = :user OR invited_by = :user',
-            'access_grants' => 'person_id = :person OR grantee_id = :user OR granted_by = :user',
-            'data_rights_requests' => 'person_id = :person OR requested_by = :user',
-            'export_jobs' => 'person_id = :person OR requested_by = :user',
-            'account_invitations' => 'person_id = :person OR invited_by = :user OR accepted_user_id = :user',
+            'person_identities' => [],
+            'person_allergies' => [],
+            'person_conditions' => [],
+            'privacy_rules' => ['hidden_from_user_id'],
+            'caregiver_links' => ['caregiver_user_id', 'invited_by'],
+            'access_grants' => ['grantee_id', 'granted_by'],
+            'data_rights_requests' => ['requested_by'],
+            'export_jobs' => ['requested_by'],
+            'account_invitations' => ['invited_by', 'accepted_user_id'],
         ];
-        foreach ($asked as $table => $where) {
-            // Each name once a statement: PDO takes a named value only as often as it is bound.
-            [$sql, $values] = [str_replace([':person', ':user'], ['?', '?'], $where), []];
-            preg_match_all('/:(person|user)/', $where, $names);
-            foreach ($names[1] as $name) {
-                $values[] = $name === 'person' ? $personId : $userId;
+        foreach ($asked as $table => $logins) {
+            $rows = DB::table($table)->where('person_id', $personId);
+            foreach ($logins as $column) {
+                $rows->orWhere($column, $userId);
             }
-            if (DB::table($table)->whereRaw("({$sql})", $values)->exists()) {
+            if ($rows->exists()) {
                 return true;
             }
         }

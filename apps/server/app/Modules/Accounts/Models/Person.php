@@ -7,6 +7,7 @@ namespace App\Modules\Accounts\Models;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use App\Modules\Accounts\Support\SwitchedOff;
+use Carbon\CarbonImmutable;
 use Database\Factories\Accounts\PersonFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +22,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * A trigger keeps user_id on patient logins only. deleted_at is a plain column, not Laravel soft deletes:
  * the profile's records stay and the module's Actions decide what a removed profile still shows.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property CarbonImmutable|null $birth_date
+ * @property CarbonImmutable|null $own_account_offer_at
+ * @property CarbonImmutable|null $own_account_moved_at
  */
 #[UseFactory(PersonFactory::class)]
 final class Person extends Model
