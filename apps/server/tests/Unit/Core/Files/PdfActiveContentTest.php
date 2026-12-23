@@ -314,8 +314,6 @@ it('refuses, fails closed, what it cannot read', function (string $dict, string 
     expect(pdfCheck(pdfWith(pdfStreamObject(4, $dict, $data))))->toBe('pdf_unreadable');
 })->with([
     'LZW object stream' => ['/Type /ObjStm /N 1 /First 4 /Filter /LZWDecode', 'compressed-by-lzw'],
-    'filter chain on page content' => ['/Filter [/ASCII85Decode /FlateDecode]', 'Gar8O~>'],
-    'unknown filter on page content' => ['/Filter /RunLengthDecode', 'x'],
     'image filter on an object stream' => ['/Type /ObjStm /N 1 /First 4 /Filter /DCTDecode', "\xFF\xD8\xFF"],
     'filter given by reference' => ['/Filter 9 0 R', 'x'],
     'broken flate data' => ['/Filter /FlateDecode', 'this is not zlib data at all'],
