@@ -3,7 +3,7 @@ import { screen } from '@testing-library/react';
 import { expect, it } from 'vite-plus/test';
 import { setAdminPage } from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
-import { fullPlan } from '@/kit/test/schedule-fixtures';
+import { fullPlan } from '@/kit/schedule/test-fixtures';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { DoctorShowPageProps } from '@/types/doctors-pages';
 import ScheduleTab from './schedule';

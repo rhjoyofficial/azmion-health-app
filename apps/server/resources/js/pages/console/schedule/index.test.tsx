@@ -8,7 +8,7 @@ import {
     SCHEDULE_ACTIONS,
     fullPlan,
     weeklyPlan,
-} from '@/kit/test/schedule-fixtures';
+} from '@/kit/schedule/test-fixtures';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import Schedule from './index';
 

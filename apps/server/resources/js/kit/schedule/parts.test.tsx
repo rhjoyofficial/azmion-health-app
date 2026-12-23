@@ -3,7 +3,7 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { renderKit } from '@/kit/test/render';
-import { KEPT, planException } from '@/kit/test/schedule-fixtures';
+import { KEPT, planException } from '@/kit/schedule/test-fixtures';
 import { expectNoAxeViolations } from '@/kit/test/setup';
 import { ExceptionList } from './exception-list';
 import { SlotPreview } from './slot-preview';

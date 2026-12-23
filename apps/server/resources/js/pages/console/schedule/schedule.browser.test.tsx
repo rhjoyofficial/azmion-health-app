@@ -11,7 +11,7 @@ import {
     kitCommands,
 } from '@/kit/test/browser-setup';
 import { expectFits } from '@/kit/test/browser-shots';
-import { KEPT, SCHEDULE_ACTIONS, fullPlan } from '@/kit/test/schedule-fixtures';
+import { KEPT, SCHEDULE_ACTIONS, fullPlan } from '@/kit/schedule/test-fixtures';
 import ScheduleTab from '@/pages/admin/doctors/tabs/schedule';
 import type { DoctorShowPageProps } from '@/types/doctors-pages';
 import Schedule from './index';

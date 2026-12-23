@@ -13,7 +13,7 @@ import {
     CARDIOLOGY,
     SCHEDULE_ACTIONS,
     fullPlan,
-} from '@/kit/test/schedule-fixtures';
+} from '@/kit/schedule/test-fixtures';
 import Schedule from './index';
 
 describe.each(combinations)('$theme, $locale', (combo) => {

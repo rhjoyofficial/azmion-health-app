@@ -24,7 +24,7 @@ import {
     planBlock,
     planException,
     weeklyPlan,
-} from '@/kit/test/schedule-fixtures';
+} from '@/kit/schedule/test-fixtures';
 import { ScheduleEditor } from './schedule-editor';
 
 const sent: { action: PendingAction; options: RunOptions }[] = [];

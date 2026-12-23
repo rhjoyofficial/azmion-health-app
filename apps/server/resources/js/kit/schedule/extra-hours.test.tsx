@@ -14,7 +14,7 @@ import {
     SCHEDULE_ACTIONS,
     planException,
     weeklyPlan,
-} from '@/kit/test/schedule-fixtures';
+} from '@/kit/schedule/test-fixtures';
 import { ExceptionList } from './exception-list';
 import { ScheduleEditor } from './schedule-editor';
 

@@ -5,7 +5,7 @@ import { ScheduleEditor } from '@/kit/schedule/schedule-editor';
 import { SlotPreview } from '@/kit/schedule/slot-preview';
 import { TimeBlock } from '@/kit/schedule/time-block';
 import { WeekGrid } from '@/kit/schedule/week-grid';
-import { KEPT, SCHEDULE_ACTIONS, fullPlan } from '@/kit/test/schedule-fixtures';
+import { KEPT, SCHEDULE_ACTIONS, fullPlan } from '@/kit/schedule/test-fixtures';
 
 export default function ScheduleSection() {
     return (

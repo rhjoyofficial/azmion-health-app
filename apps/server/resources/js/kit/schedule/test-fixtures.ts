@@ -1,5 +1,6 @@
 // Props of the schedule screens (types/doctors-pages.d.ts) for component and browser tests. Today is Friday 15 January
 // 2027; the doctor works on Sundays (7) in two blocks and on Tuesdays (2). Invented sample data.
+// Not in kit/test: the ui-kit page shows them too, and no-raw-colours keeps kit/test out of what a page may import.
 import type {
     KeptConsult,
     PlanBlock,

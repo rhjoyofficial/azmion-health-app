@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import { createTranslator } from '@/kit/i18n/i18n';
 import { messagesFor } from '@/kit/test/render';
-import { GP, planBlock } from '@/kit/test/schedule-fixtures';
+import { GP, planBlock } from '@/kit/schedule/test-fixtures';
 import {
     addDays,
     blockProblem,
