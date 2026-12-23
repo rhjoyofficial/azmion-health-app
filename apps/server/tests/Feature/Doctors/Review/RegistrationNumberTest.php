@@ -138,7 +138,7 @@ it('refuses a new registration with another number for a doctor who works here, 
         ->and($doctor->refresh()->is_bookable)->toBeTrue()
         ->and(ReviewFixtures::notices($doctor->user_id))->toBe([]);
 
-    app(CorrectBmdcNumber::class)->handle($this->reviewer, $doctor->id, 'sample 22222', 'as in the register', ReviewFixtures::version('doctors', $doctor->id));
+    app(CorrectBmdcNumber::class)->handle($this->reviewer, $doctor->id, 'sample-22222', 'as in the register', ReviewFixtures::version('doctors', $doctor->id));
     $accept();
     expect(wp11b_registrations($doctor))->toBe([['superseded', 'SAMPLE-11111'], ['verified', 'SAMPLE-22222']])
         ->and($doctor->refresh()->is_bookable)->toBeTrue();
