@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Actions\Family;
 
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
+use App\Core\Time\DateFormat;
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyMember;
@@ -16,6 +17,7 @@ use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\FamilyShares;
 use App\Modules\Accounts\Support\LostRequests;
+use App\Modules\Accounts\Support\Moves\OwnAccountWait;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -27,7 +29,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * this family waits, an adult who manages dependants stays (409 `deletion_waiting`, CR-28): each manager can keep the child
  * alone, and the holder must not put the other parent out before they press "Keep". A deletion this adult asked for
  * protects them from nothing (review RW8F0, L4): while it is open it ends with the removal (LostRequests), and an accepted
- * one stays for the holder, who can keep the child. Leaving by oneself stays possible.
+ * one stays for the holder, who can keep the child. The same for a child who is being moved to an own account: until the days
+ * of this adult to object are over they stay (409 `own_account_move_waiting`, decision 38), or the holder would end the wait
+ * by taking them out; the adult who started the move is not held. Leaving by oneself stays possible.
  */
 final class RemoveFamilyAdult
 {
@@ -35,6 +39,7 @@ final class RemoveFamilyAdult
         private readonly Families $families,
         private readonly FamilyShares $shares,
         private readonly LostRequests $requests,
+        private readonly OwnAccountWait $moves,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -53,6 +58,10 @@ final class RemoveFamilyAdult
             $removed = User::query()->findOrFail($person->user_id);
             if ($row->can_manage_dependants && $this->deletionWaits($groupId, $removed)) {
                 throw new AccountsProblem('deletion_waiting', 409);
+            }
+            $until = $row->can_manage_dependants ? $this->moves->objectionOf($groupId, $removed) : null;
+            if ($until !== null) {
+                throw new AccountsProblem('own_account_move_waiting', 409, values: ['date' => DateFormat::date($until)]);
             }
 
             $now = $this->clock->now();

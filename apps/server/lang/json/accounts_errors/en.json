@@ -84,6 +84,7 @@
     "accounts_errors.keep_needs_consent": "Please agree to the terms to keep your account.",
     "accounts_errors.account_locked": "This account is locked. Unlock it first, or refuse the request.",
     "accounts_errors.number_move_open": "A number change is still open for this person. Finish or refuse it first.",
+    "accounts_errors.own_account_move_waiting": "A child's record is being moved to an own account, and this adult can still object until {date}. Cancel the move first, or remove them after that day.",
     "accounts_errors.deletion_waiting": "A deletion of a family member is waiting. Remove this adult after it has ended.",
     "accounts_errors.no_manager": "No parent or manager can sign in now to keep this record. Accept it when one can.",
     "accounts_errors.requester_not_entitled": "The person who asked no longer manages this record. Refuse the request.",

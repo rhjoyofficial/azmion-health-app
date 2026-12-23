@@ -1583,7 +1583,7 @@ paths:
         delete:
             operationId: removeFamilyMember
             summary: 'Leave the family (my own row) or, as the holder, remove another adult.'
-            description: 'Problems: last_adult_with_dependants (409), holder_must_transfer (409).'
+            description: 'Problems: last_adult_with_dependants (409), holder_must_transfer (409), deletion_waiting (409), own_account_move_waiting (409).'
             tags: [Family]
             security:
                 - bearer: []

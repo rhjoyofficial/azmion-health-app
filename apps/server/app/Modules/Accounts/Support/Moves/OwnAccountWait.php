@@ -90,6 +90,20 @@ final class OwnAccountWait
             ->where('expires_at', '>', $this->clock->now())->orderBy('id')->lockForUpdate()->get()->each($this->settle(...));
     }
 
+    /**
+     * Until when this manager may still object to a move of a child of this family, by the last of the moves that wait; null:
+     * no more, or there is none. Until then nobody else takes them out of the family (RemoveFamilyAdult; lead, 23 Dec 2026).
+     * Their own move gives them nothing to object to. Ask it under the lock of the family.
+     */
+    public function objectionOf(string $groupId, User $manager): ?CarbonImmutable
+    {
+        $days = AccountInvitation::query()->where('kind', 'own_account')->where('family_group_id', $groupId)->where('status', 'pending')
+            ->where('expires_at', '>', $this->clock->now())->where('invited_by', '<>', $manager->id)->orderBy('id')->get()
+            ->map(fn (AccountInvitation $move): ?CarbonImmutable => $this->future($this->day($move, [$manager])))->filter();
+
+        return $days->max();
+    }
+
     /** @param  list<User>  $others */
     private function day(AccountInvitation $move, array $others): ?CarbonImmutable
     {
