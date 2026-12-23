@@ -7,6 +7,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 import type { BrowserCommand } from 'vite-plus/test/node';
+import { surfaceLoads, wordSurfaceOf } from '../i18n/surfaces';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const serverRoot = resolve(here, '../../../..');
@@ -111,7 +112,7 @@ const writeEvidence: BrowserCommand<
 /**
  * Bytes of one page view in the production gallery build: the entry script with every chunk it
  * imports, the page chunk with its imports, the CSS of all of them, the translation files of
- * the language, and the font files the browser really fetched (names from the page). HTML is
+ * the language its surface loads, and the font files the browser really fetched (names from the page). HTML is
  * the server's and is not part of this count.
  */
 const pageWeight: BrowserCommand<
@@ -143,10 +144,16 @@ const pageWeight: BrowserCommand<
     visit('resources/js/app.tsx');
     visit(pageKey);
     Object.keys(manifest)
-        .filter(
-            (key) =>
-                key.startsWith('lang/json/') && key.endsWith(`/${locale}.json`),
-        )
+        .filter((key) => {
+            const [lang, json, folder, file] = key.split('/');
+
+            return (
+                lang === 'lang' &&
+                json === 'json' &&
+                file === `${locale}.json` &&
+                surfaceLoads(wordSurfaceOf(page), folder!)
+            );
+        })
         .forEach(visit);
     css.add(manifest['resources/css/app.css']!.file);
 

@@ -9,6 +9,9 @@ import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import type { Locale } from '@/types/ui-kit';
 import { setPageProps } from './browser-setup';
 
+export * from './site-fixtures-content';
+export * from './site-fixtures-doctors';
+
 export type Theme = 'light' | 'dark';
 
 export const combinations: { theme: Theme; locale: Locale }[] = [

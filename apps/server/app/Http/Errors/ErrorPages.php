@@ -11,6 +11,7 @@ use App\Modules\Web\Support\SiteProps;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Inertia\ExceptionResponse;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
@@ -51,7 +52,9 @@ final class ErrorPages
 
         // Lead decision T8 of plan-WP-10: "you may not see this" tells a stranger that it exists. On the website it is the
         // common 404, made by the same path as any other, so nothing in the answer differs (page, in-page visit, JSON).
-        if ($sitePage && $error->statusCode() === 403) {
+        // The same for a refusal the framework would answer with a redirect to the Referer (decision 9).
+        $backToReferer = $error->statusCode() === 419 || ($error->exception instanceof ValidationException && $error->response->isRedirection());
+        if ($sitePage && ($error->statusCode() === 403 || $backToReferer)) {
             return app(ExceptionHandler::class)->render($request, new NotFoundHttpException);
         }
 
@@ -93,6 +96,9 @@ final class ErrorPages
         $page = $error->render('website/error', self::sitePageProps($error->request, $status, mayRead: $status < 500))
             ->withSharedData()
             ->toResponse($error->request);
+
+        // Also when SiteLocale refused, before the Inertia middleware that says it.
+        $page->setVary('X-Inertia');
 
         foreach (self::WAIT_HEADERS as $name) {
             if ($error->response->headers->has($name)) {

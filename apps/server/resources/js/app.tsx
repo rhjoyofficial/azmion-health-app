@@ -3,7 +3,9 @@ import type { ComponentType } from 'react';
 import { TooltipProvider } from '@/components/ui/tooltip';
 import { initializeTheme } from '@/hooks/use-appearance';
 import { currentBrandName } from '@/kit/theme/brand-theme';
+import { wordSurfaceOf } from '@/kit/i18n/surfaces';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
+import { keepSwitchesOnBack } from '@/kit/theme/switch-cookies';
 import type { Locale } from '@/types/ui-kit';
 import { configureEcho } from '@laravel/echo-react';
 
@@ -29,13 +31,11 @@ const devPages =
           ])
         : {};
 
-// The server rendered <html lang>; load that language's words before the first paint.
-const firstLocale: Locale =
-    document.documentElement.lang === 'en' ? 'en' : 'bn';
-await preloadMessages(firstLocale);
+// Before the app starts: a Back from another site tells its `navigate` while the app mounts.
+keepSwitchesOnBack();
 
 void createInertiaApp({
-    resolve: async (name) => {
+    resolve: async (name, page) => {
         const load =
             pages[`./pages/${name}.tsx`] ?? devPages[`./pages/${name}.tsx`];
 
@@ -43,7 +43,16 @@ void createInertiaApp({
             throw new Error(`Page not found: ${name}`);
         }
 
-        return (await load()).default;
+        // The page and the words of its surface come together, so that no page shows without words.
+        const locale: Locale =
+            page?.props.prefs.locale ??
+            (document.documentElement.lang === 'en' ? 'en' : 'bn');
+        const [module] = await Promise.all([
+            load(),
+            preloadMessages(locale, wordSurfaceOf(name)),
+        ]);
+
+        return module.default;
     },
     title: (title) =>
         title ? `${title} - ${currentBrandName()}` : currentBrandName(),

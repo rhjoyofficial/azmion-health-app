@@ -327,6 +327,22 @@ describe('ErrorPage', () => {
         expect(reload).toHaveBeenCalledOnce();
     });
 
+    it('429 asks for a moment and offers Reload', async () => {
+        const user = userEvent.setup();
+        const reload = vi.fn();
+        const { container } = renderKit(
+            <ErrorPage status={429} onReload={reload} />,
+        );
+
+        expect(screen.getByText('Please wait a moment')).toBeInTheDocument();
+        expect(container.querySelector('svg')).toBeInTheDocument();
+        await user.click(
+            screen.getByRole('button', { name: 'Reload the page' }),
+        );
+        expect(reload).toHaveBeenCalledOnce();
+        await expectNoAxeViolations(container);
+    });
+
     it('404 links home; 403 inline (compact) has no page heading', () => {
         const { unmount } = renderKit(
             <ErrorPage status={404} homeHref="/patient" />,

@@ -30,6 +30,7 @@ export function BrandLogo({
     markOnly = false,
     tone = 'ink',
     className,
+    nameClassName,
 }: {
     size?: keyof typeof sizes;
     /** Only the mark (the rail, a phone top bar); the brand name becomes its text alternative. */
@@ -37,6 +38,8 @@ export function BrandLogo({
     /** `light` on dark ground (the website footer). */
     tone?: 'ink' | 'light';
     className?: string;
+    /** For the written name alone, for example where a narrow bar shows only the mark. */
+    nameClassName?: string;
 }) {
     const brand = useBrand();
 
@@ -54,6 +57,7 @@ export function BrandLogo({
                         tone === 'ink'
                             ? 'text-text-primary'
                             : 'text-text-on-inverse',
+                        nameClassName,
                     )}
                 >
                     {brand.name}

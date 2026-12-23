@@ -299,20 +299,20 @@ describe('WorkTopBar (Console, Admin)', () => {
 });
 
 describe('WebsiteTopBar (Website)', () => {
-    it('shows the five links, language, sign in and book', async () => {
-        setPageProps({ prefs: prefs() }, '/how-it-works');
+    it('shows the four links, language, sign in and book', async () => {
+        setPageProps({ prefs: prefs() }, '/en/services');
         const { container } = renderKit(
             <WebsiteTopBar
-                links={websiteLinks}
+                links={websiteLinks('en')}
                 signInHref="/login"
                 bookHref="/doctors"
             />,
         );
         const nav = screen.getByRole('navigation', { name: 'Website menu' });
 
-        expect(within(nav).getAllByRole('link')).toHaveLength(5);
+        expect(within(nav).getAllByRole('link')).toHaveLength(4);
         expect(
-            within(nav).getByRole('link', { name: 'How it works' }),
+            within(nav).getByRole('link', { name: 'Services' }),
         ).toHaveAttribute('aria-current', 'page');
         expect(screen.getByRole('button', { name: 'বাংলা' })).toBeInTheDocument();
         expect(screen.getByRole('link', { name: 'Sign in' })).toHaveAttribute(
@@ -327,11 +327,11 @@ describe('WebsiteTopBar (Website)', () => {
 
     it('opens the phone menu as a sheet that Escape closes', async () => {
         const user = userEvent.setup();
-        renderKit(<WebsiteTopBar links={websiteLinks} />);
+        renderKit(<WebsiteTopBar links={websiteLinks('en')} />);
 
         await user.click(screen.getByRole('button', { name: 'Open the menu' }));
         const sheet = await screen.findByRole('dialog', { name: 'Menu' });
-        expect(within(sheet).getAllByRole('link')).toHaveLength(5);
+        expect(within(sheet).getAllByRole('link')).toHaveLength(4);
 
         await user.keyboard('{Escape}');
         expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -339,9 +339,24 @@ describe('WebsiteTopBar (Website)', () => {
 });
 
 describe('WebsiteFooter (55:1594)', () => {
-    it('shows the emergency call first, four columns and the language', async () => {
+    it.each([
+        [true, 1],
+        [false, 0],
+    ])(
+        'sample data %s: the line about the photos stands %i time (lead decision G10)',
+        (sampleMode, times) => {
+            setPageProps({ prefs: prefs(), sampleMode });
+            renderKit(<WebsiteFooter columns={websiteFooterColumns('en')} />);
+
+            expect(screen.queryAllByText(/^Photos: Unsplash/)).toHaveLength(
+                times,
+            );
+        },
+    );
+
+    it('shows the emergency call first, three columns and the language', async () => {
         const { container } = renderKit(
-            <WebsiteFooter columns={websiteFooterColumns} year={2026} />,
+            <WebsiteFooter columns={websiteFooterColumns('en')} year={2026} />,
         );
 
         expect(
@@ -349,7 +364,7 @@ describe('WebsiteFooter (55:1594)', () => {
         ).toHaveAttribute('href', 'tel:999');
         const nav = screen.getByRole('navigation', { name: 'More links' });
         expect(within(nav).getAllByRole('heading', { level: 2 })).toHaveLength(
-            4,
+            3,
         );
         expect(screen.getByText('© 2026 Azmion.')).toBeInTheDocument();
         expect(
@@ -361,7 +376,7 @@ describe('WebsiteFooter (55:1594)', () => {
     it('keeps 999 and the year in Latin digits on a Bangla page with Bangla digits', () => {
         setPageProps({ prefs: prefs({ locale: 'bn', digits: 'bangla' }) });
         renderKit(
-            <WebsiteFooter columns={websiteFooterColumns} year={2026} />,
+            <WebsiteFooter columns={websiteFooterColumns('bn')} year={2026} />,
             {
                 locale: 'bn',
                 digits: 'bangla',
