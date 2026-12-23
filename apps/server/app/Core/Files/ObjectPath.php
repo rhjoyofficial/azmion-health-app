@@ -95,6 +95,19 @@ final class ObjectPath
         return new self(Bucket::PublicMedia, 'cms/images/{fileId}');
     }
 
+    /**
+     * cms-variants/{fileId of the original}/w{width}: a small copy of a website picture (plan-WP-10 decision 31). One object
+     * per picture and width, so the copy's own id is not in the key: check that the key is free before you store.
+     */
+    public static function cmsImageVariant(string $fileId, int $width): self
+    {
+        if ($width < 1) {
+            throw new InvalidArgumentException("the width of a copy must be 1 or more, got {$width}");
+        }
+
+        return new self(Bucket::PublicMedia, 'cms-variants/'.self::id($fileId)."/w{$width}");
+    }
+
     /** Source upload of a health video (CR-11); the two HLS renditions are written by the transcoder WP. */
     public static function healthVideoSource(string $videoId): self
     {

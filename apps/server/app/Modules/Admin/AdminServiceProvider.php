@@ -9,6 +9,7 @@ use App\Core\Settings\Checks\BrandLogoFile;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Core\Settings\Models\SettingDefinition;
 use App\Core\Settings\SettingsService;
+use App\Modules\Admin\Console\MakeCmsImageVariants;
 use App\Modules\Admin\Policies\SettingDefinitionPolicy;
 use App\Modules\Admin\Support\AreaScopeTargets;
 use App\Modules\Admin\Support\CachedAreaTree;
@@ -42,6 +43,11 @@ final class AdminServiceProvider extends ServiceProvider
     {
         // Group A: who sees and edits which setting (decision 7).
         Gate::policy(SettingDefinition::class, SettingDefinitionPolicy::class);
+
+        // Group D of WP-10: the small copies of website pictures (decision 31).
+        if ($this->app->runningInConsole()) {
+            $this->commands([MakeCmsImageVariants::class]);
+        }
 
         if ($this->app->routesAreCached()) {
             return;
