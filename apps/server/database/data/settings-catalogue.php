@@ -5,8 +5,8 @@ declare(strict_types=1);
 /*
  * The setting definitions: the one source of truth (plan-WP-05 decision 17). SettingDefinitionSeeder reads only this
  * file; SettingCatalogueTest compares every row with spec/08 section 2 through tests/Schema/spec08-settings.json.
- * 196 spec rows = 219 definitions: the row `rate_limits.<limiter>` is its 14 limiters, the limiter media of plan-WP-09
- * and the limiters site and site_search of plan-WP-10, plus lang.number_grouping (J1), the three WP-07 rows and the WP-09 security review row below.
+ * 196 spec rows = 231 definitions: the row `rate_limits.<limiter>` is its 14 limiters, the limiter media of plan-WP-09
+ * and the limiters site and site_search of plan-WP-10, plus lang.number_grouping (J1), the three WP-07 rows the WP-09 security review rows and the thirteen website rows of plan-WP-10 at the end of this file.
  *
  * Per row: key; spec_row (the spec/08 key, null only for a named departure); type; default (a SAMPLE, spec/08
  * status); min / max / allowed (as SettingType reads them); scopes (scope_types); who (edit permission key: ADM ->
@@ -30,6 +30,10 @@ declare(strict_types=1);
  *   pair as per_phone (otp_verify) or per_account (the other three), plus per_ip [60, 60], the same figure as O2, so
  *   the per-IP count never borrows the small per-account number (carrier NAT). A value without per_ip falls back to
  *   [60, 60] in RateLimits.
+ *
+ * Named departures of plan-WP-10 (decisions 12 and 36; spec_row null, not sensitive): site.indexing_enabled and the
+ * twelve rows after it. site.health_note_text is a clinical text (settings.edit_clinical). The two store addresses are
+ * links of the public home page: step-up, class role, and the check Web/Settings/StoreAddress.
  *
  * Named departure of the WP-09 security review (19 Dec, FIX-1; spec_row null, not sensitive, like the WP-07 rows):
  * NEW auth.staff_approval_minutes (60, 10 to 1440), the life of a request that waits for a second admin. WP-09 step 4
@@ -1836,5 +1840,101 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
         'description' => 'Search engines (Google and others) may show the public website. Off by default. While sample mode is on the website stays closed to search engines whatever this says. Change needs step-up.',
+    ],
+    [
+        'key' => 'site.health_note_text', 'spec_row' => null, 'type' => 'json',
+        'default' => ['bn' => 'সাধারণ তথ্য, ব্যক্তিগত চিকিৎসা পরামর্শ নয়।', 'en' => 'General information, not personal medical advice.'],
+        'min' => null, 'max' => null, 'allowed' => ['required_keys' => ['bn', 'en']],
+        'scopes' => ['global'], 'who' => 'settings.edit_clinical', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Note under every health text of the public website, in Bangla and English; at most 300 characters in each language, on one line.',
+    ],
+    [
+        'key' => 'apps.android_store_url', 'spec_row' => null, 'type' => 'text',
+        'default' => '',
+        'min' => 0, 'max' => 300, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Google Play address of the app, for the button on the public website. Empty shows the words for coming soon. Change needs step-up.',
+    ],
+    [
+        'key' => 'apps.ios_store_url', 'spec_row' => null, 'type' => 'text',
+        'default' => '',
+        'min' => 0, 'max' => 300, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'App Store address of the app, for the button on the public website. Empty shows the words for coming soon. Change needs step-up.',
+    ],
+    [
+        'key' => 'site.posts_per_page', 'spec_row' => null, 'type' => 'int',
+        'default' => 10,
+        'min' => 3, 'max' => 48, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Posts on one page of the health blog.',
+    ],
+    [
+        'key' => 'site.doctors_per_page', 'spec_row' => null, 'type' => 'int',
+        'default' => 12,
+        'min' => 4, 'max' => 48, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Doctors on one page of the public doctor list.',
+    ],
+    [
+        'key' => 'site.home_services', 'spec_row' => null, 'type' => 'int',
+        'default' => 4,
+        'min' => 0, 'max' => 12, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Services on the home page; 0 hides the section.',
+    ],
+    [
+        'key' => 'site.home_doctors', 'spec_row' => null, 'type' => 'int',
+        'default' => 4,
+        'min' => 0, 'max' => 12, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Doctors on the home page; 0 hides the section.',
+    ],
+    [
+        'key' => 'site.home_posts', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 0, 'max' => 12, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Blog posts on the home page; 0 hides the section.',
+    ],
+    [
+        'key' => 'site.home_questions', 'spec_row' => null, 'type' => 'int',
+        'default' => 5,
+        'min' => 0, 'max' => 12, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Questions on the home page; 0 hides the section.',
+    ],
+    [
+        'key' => 'site.feeds_max_age_seconds', 'spec_row' => null, 'type' => 'int',
+        'default' => 300,
+        'min' => 0, 'max' => 86400, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'How long a browser or a search engine may keep the sitemap and the robots file, in seconds.',
+    ],
+    [
+        'key' => 'site.image_widths', 'spec_row' => null, 'type' => 'int_list',
+        'default' => [480, 960],
+        'min' => 1, 'max' => 4, 'allowed' => ['item_min' => 160, 'item_max' => 1920],
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Widths of the small copies made of every website picture, in pixels. New pictures only; a command fills older ones.',
+    ],
+    [
+        'key' => 'site.post_topics_max', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 5, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Topics one blog post may have.',
     ],
 ];

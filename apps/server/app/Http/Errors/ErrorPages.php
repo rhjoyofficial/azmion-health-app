@@ -7,6 +7,7 @@ namespace App\Http\Errors;
 use App\Core\Http\Middleware\SiteRobotsHeader;
 use App\Core\Http\SiteRequest;
 use App\Core\Ui\UiPreferences;
+use App\Modules\Web\Support\SiteProps;
 use Illuminate\Contracts\Debug\ExceptionHandler;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -103,14 +104,14 @@ final class ErrorPages
     }
 
     /**
-     * The props of `website/error` beside the shared ones (SiteErrorPageProps in types/site-pages.d.ts). The frame and the
-     * head join here. On a 500 or 503 ($mayRead false) they must be made without any read: the database may be the
+     * The props of `website/error` beside the shared ones (SiteErrorPageProps in types/site-pages.d.ts): the status, the
+     * frame and the head. On a 500 or 503 ($mayRead false) they must be made without any read: the database may be the
      * thing that failed.
      *
      * @return array<string, mixed>
      */
     private static function sitePageProps(Request $request, int $status, bool $mayRead): array
     {
-        return ['status' => $status];
+        return ['status' => $status, ...app(SiteProps::class)->error($request, $status, $mayRead)];
     }
 }

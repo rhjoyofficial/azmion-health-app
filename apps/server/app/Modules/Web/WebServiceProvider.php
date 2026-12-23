@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Modules\Web;
 
 use App\Core\Http\SiteRequest;
+use App\Core\Settings\SettingsService;
+use App\Modules\Web\Settings\StoreAddress;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 
@@ -17,6 +19,9 @@ final class WebServiceProvider extends ServiceProvider
 {
     public function boot(): void
     {
+        // Above the return for cached routes, or a build with a route cache would save any store address.
+        $this->app->tag([StoreAddress::class], SettingsService::CROSS_CHECKS);
+
         if ($this->app->routesAreCached()) {
             return;
         }
