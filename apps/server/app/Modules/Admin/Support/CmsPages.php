@@ -12,25 +12,31 @@ use App\Core\Http\ETag;
 use App\Core\Http\InvalidListQuery;
 use App\Core\Http\ListQuery;
 use App\Core\Http\PublicUrl;
+use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Core\Ui\Contracts\AuditActorLabels;
 use App\Core\Ui\ShortAuditActorLabels;
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Admin\Actions\SaveCmsTopic;
 use App\Modules\Admin\Models\CmsEntry;
 use App\Modules\Admin\Models\CmsEntryVersion;
+use App\Modules\Admin\Models\CmsTopic;
 use Carbon\CarbonInterface;
 use Closure;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Query\JoinClause;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
+use stdClass;
 
 /**
  * The props of the AD-39 and AD-40 pages (types/admin-pages.d.ts CmsIndexPageProps and CmsEditPageProps; plan-WP-09
- * decisions 40 to 44): the list of slugs with both languages, and the editor of one entry. Times are Dhaka ISO 8601.
+ * decisions 40 to 44): the list of slugs with both languages, and the editor of one entry. And the page of the blog
+ * topics (CmsTopicsPageProps, plan-WP-10 decision 22a). Times are Dhaka ISO 8601.
  */
 final class CmsPages
 {
@@ -40,7 +46,14 @@ final class CmsPages
     /** The newest versions the editor lists; the history page has every change. */
     public const int VERSIONS_SHOWN = 20;
 
-    public function __construct(private readonly AuditActorLabels $actors) {}
+    /**
+     * The row version of a topic, for the whole list in one query. It is the value ETag::of() gives (CmsTopicTest holds
+     * the two together): ETag reads one row at a time.
+     */
+    private const string TOPIC_VERSION = "'W/\"' || substr(encode(sha256(convert_to('cms_topics:' || t.id::text || ':' || "
+        ."((extract(epoch FROM t.updated_at) * 1000000)::bigint)::text, 'UTF8')), 'hex'), 1, 32) || '\"' AS version";
+
+    public function __construct(private readonly AuditActorLabels $actors, private readonly SettingsService $settings) {}
 
     /** @return list<string> */
     public static function kinds(string $type): array
@@ -184,6 +197,7 @@ final class CmsPages
             'canPublishAsFinal' => $mayFinal,
             'canClearLegalDraft' => $mayFinal,
             'imageDeleteUrls' => self::deleteLinks($blocks, $live),
+            'topics' => $entry->kind === 'post' ? $this->entryTopics($entry->id) : null,
             'actions' => [
                 'saveVersion' => PublicUrl::to($base.'/versions'),
                 'publish' => PublicUrl::to($base.'/publish'),
@@ -194,6 +208,70 @@ final class CmsPages
                 'history' => PublicUrl::to($base.'/history'),
                 'back' => PublicUrl::to('/admin/cms/'.($entry->kind === 'post' ? 'posts' : 'pages')),
             ],
+        ];
+    }
+
+    /**
+     * CmsTopicsPageProps: every topic by order, then slug, with the number of posts that use it. A post has a bn and an en
+     * row, so posts are counted by slug. One query, whatever the number of topics, and no pages: SaveCmsTopic stops at 100.
+     *
+     * @return array<string, mixed>
+     */
+    public function topics(?User $user): array
+    {
+        $rows = CmsTopic::query()->visibleTo($user)->from('cms_topics as t')
+            ->select(['t.id', 't.slug', 't.name_bn', 't.name_en', 't.sort', 't.is_active'])
+            ->selectRaw(self::TOPIC_VERSION)
+            ->selectRaw('(SELECT count(DISTINCT e.slug) FROM cms_entry_topics l JOIN cms_entries e ON e.id = l.entry_id WHERE l.topic_id = t.id) AS posts')
+            ->orderBy('t.sort')->orderBy('t.slug')
+            ->get();
+        $base = '/admin/cms/topics';
+
+        return [
+            'topics' => [
+                'data' => $rows->map(fn (CmsTopic $topic): array => [
+                    'id' => $topic->id,
+                    'slug' => $topic->slug,
+                    'nameBn' => $topic->name_bn,
+                    'nameEn' => $topic->name_en,
+                    'sort' => $topic->sort,
+                    'isActive' => $topic->is_active,
+                    'posts' => (int) $topic->getAttribute('posts'),
+                    'version' => (string) $topic->getAttribute('version'),
+                    'updateUrl' => PublicUrl::to($base.'/'.$topic->id),
+                    'deleteUrl' => PublicUrl::to($base.'/'.$topic->id),
+                ])->values()->all(),
+                'meta' => ['limit' => SaveCmsTopic::MAX_TOPICS, 'has_more' => false, 'next_cursor' => null],
+                'links' => ['next' => null],
+            ],
+            'actions' => ['create' => PublicUrl::to($base)],
+        ];
+    }
+
+    /**
+     * CmsEntryTopics: the topics of a post in the editor's order, and every topic there is to pick from, switched-off ones
+     * too (they may be on a post). One query. The list belongs to the row version sent as `entry.version`.
+     *
+     * @return array<string, mixed>
+     */
+    private function entryTopics(string $entryId): array
+    {
+        $topics = DB::table('cms_topics as t')
+            ->leftJoin('cms_entry_topics as l', fn (JoinClause $join) => $join->on('l.topic_id', '=', 't.id')->where('l.entry_id', $entryId))
+            ->orderBy('t.sort')->orderBy('t.slug')
+            ->get(['t.id', 't.name_bn', 't.name_en', 't.is_active', 'l.position']);
+
+        return [
+            'chosen' => $topics->whereNotNull('position')->sortBy('position')->pluck('id')->map(fn (mixed $id): string => (string) $id)->values()->all(),
+            'options' => $topics->map(fn (stdClass $topic): array => [
+                'id' => (string) $topic->id,
+                'nameBn' => (string) $topic->name_bn,
+                'nameEn' => (string) $topic->name_en,
+                'isActive' => (bool) $topic->is_active,
+            ])->all(),
+            'max' => $this->settings->int('site.post_topics_max'),
+            'saveUrl' => PublicUrl::to('/admin/cms/entries/'.$entryId.'/topics'),
+            'listUrl' => PublicUrl::to('/admin/cms/topics'),
         ];
     }
 

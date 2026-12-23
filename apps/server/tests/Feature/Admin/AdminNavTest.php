@@ -36,6 +36,8 @@ const ADMIN_NAV_LEAVES = [
     'critical-values' => ['clinical > critical-values', '/admin/rule-data/critical-values', ['admin.clinical_rules.read']],
     'pages' => ['content > pages', '/admin/cms/pages', ['admin.web_pages.edit']],
     'blog' => ['content > blog', '/admin/cms/posts', ['admin.web_pages.edit']],
+    // WP-10 (decision 22a): the topics of the blog.
+    'blog-topics' => ['content > blog-topics', '/admin/cms/topics', ['admin.web_pages.edit']],
     'settings-all' => ['settings > settings-all', '/admin/settings', [
         'settings.edit', 'settings.edit_clinical', 'settings.edit_medical_lead', 'settings.edit_content',
         'admin.settings.read_money', 'admin.settings.read_history',

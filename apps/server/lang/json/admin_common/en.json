@@ -72,5 +72,9 @@
     "admin_common.action.cms.legal_draft_set": "Marked as a legal draft",
     "admin_common.action.cms.legal_draft_cleared": "Marked as final",
     "admin_common.action.cms.order_set": "Order changed",
-    "admin_common.action.cms.schedule_folded": "Scheduled version went live"
+    "admin_common.action.cms.schedule_folded": "Scheduled version went live",
+    "admin_common.action.cms.topics_set": "Topics changed",
+    "admin_common.action.cms.topic_created": "Topic created",
+    "admin_common.action.cms.topic_changed": "Topic changed",
+    "admin_common.action.cms.topic_deleted": "Topic deleted"
 }

@@ -57,7 +57,7 @@ final class CmsEntry extends Model implements DeclaresAuditFields
      */
     public function auditFields(): array
     {
-        return array_fill_keys(['slug', 'sort', 'title', 'scheduled_for', 'version_no', 'restored_from', 'is_legal_draft', 'as_final', 'rows'], AuditField::Clear);
+        return array_fill_keys(['slug', 'sort', 'title', 'scheduled_for', 'version_no', 'restored_from', 'is_legal_draft', 'as_final', 'rows', 'topics'], AuditField::Clear);
     }
 
     /**

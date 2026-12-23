@@ -95,6 +95,18 @@ describe('the admin menu registry', () => {
         });
     });
 
+    it('has the blog topics under the blog, for the people who write it (plan-WP-10 decision 22a)', () => {
+        expect(
+            keysOf(visibleNodes(adminNav, ['admin.web_pages.edit'])),
+        ).toEqual(['content', 'pages', 'blog', 'blog-topics']);
+        expect(
+            walk(adminNav).find(([node]) => node.key === 'blog-topics')?.[0],
+        ).toMatchObject({
+            href: '/admin/cms/topics',
+            permissions: ['admin.web_pages.edit'],
+        });
+    });
+
     it('shows nothing to a person with no permission, and no empty group to anyone', () => {
         expect(visibleNodes(adminNav, [])).toEqual([]);
         expect(keysOf(visibleNodes(adminNav, [HOME, SECURITY]))).toEqual([
