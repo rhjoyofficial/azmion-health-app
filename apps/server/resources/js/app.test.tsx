@@ -131,6 +131,6 @@ it('two visits, a switch and Back; then a page of another surface', async () => 
     await heading(messagesFor('bn')['auth.freeze.title']!);
     expect
         .soft(vi.mocked(loadMessages).mock.calls.map(String))
-        .toContain('bn,all');
+        .toContain('bn,patient');
     expect.soft(document.body.textContent).not.toContain('auth.freeze');
 }, 60_000);

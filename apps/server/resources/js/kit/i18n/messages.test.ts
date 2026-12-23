@@ -132,3 +132,87 @@ describe('createMessageLoader retry', () => {
         expect(fetches).toBe(2);
     });
 });
+
+// Words by area (plan-WP-10, lead decision K5): most files belong to more than one area.
+describe('createMessageLoader, area after area', () => {
+    const path = (name: string) => `../../../../lang/json/${name}/bn.json`;
+
+    it('asks for a file of two areas once', async () => {
+        const asked: string[] = [];
+        const file = (name: string): Loader => {
+            return () => {
+                asked.push(name);
+
+                return Promise.resolve({ default: { [`${name}.a`]: name } });
+            };
+        };
+        const load = createMessageLoader({
+            [path('common')]: file('common'),
+            [path('site')]: file('site'),
+            [path('accounts')]: file('accounts'),
+            [path('admin_nav')]: file('admin_nav'),
+        });
+
+        await expect(load('bn', 'site')).resolves.toEqual({
+            'common.a': 'common',
+            'site.a': 'site',
+        });
+        // At the same moment, as when a visit starts while the page before still loads.
+        const [patient, admin] = await Promise.all([
+            load('bn', 'patient'),
+            load('bn', 'admin'),
+        ]);
+
+        expect(patient).toEqual({
+            'common.a': 'common',
+            'accounts.a': 'accounts',
+        });
+        expect(Object.keys(admin)).toContain('admin_nav.a');
+        expect(asked.sort()).toEqual([
+            'accounts',
+            'admin_nav',
+            'common',
+            'site',
+        ]);
+    });
+
+    it('retries only the file that failed, and keeps the others', async () => {
+        const fetched: string[] = [];
+        let commonLoads = 0;
+        const load = createMessageLoader(
+            {
+                [path('common')]: () => {
+                    commonLoads += 1;
+
+                    return Promise.resolve({ default: { 'common.a': 'ক' } });
+                },
+                [path('accounts')]: () => Promise.reject(new Error('stale')),
+            },
+            {
+                [path('common')]: '/build/common.json',
+                [path('accounts')]: '/build/accounts.json',
+            },
+            (url) => {
+                fetched.push(url.split('?')[0]!);
+
+                return fetched.length === 1
+                    ? Promise.reject(new Error('offline'))
+                    : Promise.resolve({ 'accounts.a': 'খ' });
+            },
+        );
+
+        await expect(load('bn', 'patient')).rejects.toThrow('offline');
+        await expect(load('bn', 'patient')).resolves.toEqual({
+            'common.a': 'ক',
+            'accounts.a': 'খ',
+        });
+        // A file that came by the retry is kept too.
+        await load('bn', 'admin');
+
+        expect(commonLoads).toBe(1);
+        expect(fetched).toEqual([
+            '/build/accounts.json',
+            '/build/accounts.json',
+        ]);
+    });
+});

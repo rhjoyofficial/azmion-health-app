@@ -111,8 +111,10 @@ export const kitCommands = commands as unknown as {
         page: string,
         locale: 'bn' | 'en',
         fonts: string[],
+        wordsOf?: string,
     ) => Promise<{
         locale: string;
+        words: string[];
         js: Weight;
         css: Weight;
         fonts: Weight & { names: string[] };

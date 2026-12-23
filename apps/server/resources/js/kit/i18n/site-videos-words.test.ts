@@ -1,7 +1,7 @@
 // The binding words of the video pages (plan-WP-10, Glossary), letter by letter in both languages.
 import { expect, it } from 'vite-plus/test';
 import { messagesFor } from '@/kit/test/render';
-import { SITE_WORDS } from './surfaces';
+import { surfaceLoads } from './surfaces';
 
 const en = messagesFor('en');
 const bn = messagesFor('bn');
@@ -55,5 +55,5 @@ it.each(GLOSSARY)('%s', (key, english, bangla) => {
 });
 
 it('the website loads them', () => {
-    expect(SITE_WORDS).toContain('site_videos');
+    expect(surfaceLoads('site', 'site_videos')).toBe(true);
 });

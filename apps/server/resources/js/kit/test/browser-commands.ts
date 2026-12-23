@@ -111,13 +111,15 @@ const writeEvidence: BrowserCommand<
 
 /**
  * Bytes of one page view in the production gallery build: the entry script with every chunk it
- * imports, the page chunk with its imports, the CSS of all of them, the translation files of
- * the language its surface loads, and the font files the browser really fetched (names from the page). HTML is
- * the server's and is not part of this count.
+ * imports, the page chunk with its imports, the CSS of all of them, the word files the app loads for
+ * the area of the page (kit/i18n/surfaces.ts), and the font files the browser really fetched (names
+ * from the page). HTML is the server's and is not part of this count.
+ * `wordsOf`: a gallery page that stands for a page of an area names that page, and the words of that
+ * area are weighed; without it the words are those of the page itself, all of them for the gallery.
  */
 const pageWeight: BrowserCommand<
-    [page: string, locale: 'bn' | 'en', fonts: string[]]
-> = (_context, page, locale, fonts) => {
+    [page: string, locale: 'bn' | 'en', fonts: string[], wordsOf?: string]
+> = (_context, page, locale, fonts, wordsOf = page) => {
     const manifest = JSON.parse(
         readFileSync(join(pageWeightBuildDir, 'manifest.json'), 'utf8'),
     ) as Record<string, ManifestChunk>;
@@ -143,18 +145,21 @@ const pageWeight: BrowserCommand<
 
     visit('resources/js/app.tsx');
     visit(pageKey);
-    Object.keys(manifest)
-        .filter((key) => {
-            const [lang, json, folder, file] = key.split('/');
+    // From the folders, not from the manifest: a word file the build lost must fail, not weigh nothing.
+    const words = readdirSync(join(serverRoot, 'lang/json')).filter(
+        (name) =>
+            name !== 'accounts_deletion' &&
+            surfaceLoads(wordSurfaceOf(wordsOf), name),
+    );
+    words.forEach((name) => {
+        const key = `lang/json/${name}/${locale}.json`;
 
-            return (
-                lang === 'lang' &&
-                json === 'json' &&
-                file === `${locale}.json` &&
-                surfaceLoads(wordSurfaceOf(page), folder!)
-            );
-        })
-        .forEach(visit);
+        if (!manifest[key]) {
+            throw new Error(`The gallery build has no word file ${key}`);
+        }
+
+        visit(key);
+    });
     css.add(manifest['resources/css/app.css']!.file);
 
     const assets = readdirSync(join(pageWeightBuildDir, 'assets'));
@@ -180,6 +185,7 @@ const pageWeight: BrowserCommand<
     const result = {
         page,
         locale,
+        words,
         js: weigh(at(js), true),
         css: weigh(at(css), true),
         fonts: { ...weigh(at(fontFiles), false), names: fonts },
