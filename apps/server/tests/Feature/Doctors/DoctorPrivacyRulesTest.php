@@ -32,6 +32,8 @@ const WP11KB_APPLICANT_KEYS = [PermissionKeys::PAYMENT_SETTINGS_CHANGE, Permissi
 beforeEach(function (): void {
     AccessFixtures::boot();
     foreach ([CredentialFileAnswer::OWNER_ROUTE => 'own', CredentialFileAnswer::STAFF_ROUTE => 'staff'] as $name => $path) {
+        // The real route carries this name now; here the stand-in answers to it.
+        Route::getRoutes()->getByName($name)?->name('.real');
         Route::middleware(['web', 'auth'])->get("/_kit/wp11kb-privacy/{$path}/{file}",
             fn (Request $request, StoredFile $file) => app(CredentialFileAnswer::class)->answer($request, $file))->name($name);
     }
