@@ -134,6 +134,7 @@ final class SignInController
             $result->step->isGate() => self::json(array_filter([
                 'next_step' => 'gate',
                 'gate' => match ($result->step) {
+                    SignInStep::GateSwitchedOff => 'switched_off',
                     SignInStep::GateSetPin => 'set_pin',
                     SignInStep::GateEnrol => 'enrol',
                     SignInStep::GateConsent => 'consent',

@@ -10,7 +10,8 @@ use LogicException;
  * The steps of the one sign-in state machine (plan-WP-07 decision 26, R10, R14): every surface walks the same table.
  * `code -> (choose_account) -> (sign_up_consent -> sign_up_details) | second_step -> gates -> signed_in`. A gate is
  * one of set_pin, enrol, consent, pin_reset_required (decision 23 order); a step not in the table is refused, so no
- * gate can be skipped by opening another URL.
+ * gate can be skipped by opening another URL. The gate of a switched-off account (`switched_off`, plan-WP-08 decision 51)
+ * comes first of all and follows ONLY the second step: a known device that skipped the PIN never reaches it.
  */
 enum SignInStep: string
 {
@@ -19,6 +20,7 @@ enum SignInStep: string
     case SignUpConsent = 'sign_up_consent';
     case SignUpDetails = 'sign_up_details';
     case SecondStep = 'second_step';
+    case GateSwitchedOff = 'switched_off';
     case GateSetPin = 'set_pin';
     case GateEnrol = 'enrol';
     case GateConsent = 'consent';
@@ -31,7 +33,8 @@ enum SignInStep: string
         'choose_account' => ['second_step', 'set_pin', 'enrol', 'consent', 'pin_reset_required', 'signed_in'],
         'sign_up_consent' => ['sign_up_details'],
         'sign_up_details' => ['signed_in'],
-        'second_step' => ['set_pin', 'enrol', 'consent', 'pin_reset_required', 'signed_in'],
+        'second_step' => ['switched_off', 'set_pin', 'enrol', 'consent', 'pin_reset_required', 'signed_in'],
+        'switched_off' => ['set_pin', 'enrol', 'consent', 'pin_reset_required', 'signed_in'],
         'set_pin' => ['enrol', 'consent', 'signed_in'],
         'enrol' => ['consent', 'signed_in'],
         'consent' => ['signed_in'],
@@ -56,6 +59,6 @@ enum SignInStep: string
 
     public function isGate(): bool
     {
-        return in_array($this, [self::GateSetPin, self::GateEnrol, self::GateConsent, self::GatePinReset], true);
+        return in_array($this, [self::GateSwitchedOff, self::GateSetPin, self::GateEnrol, self::GateConsent, self::GatePinReset], true);
     }
 }

@@ -14,7 +14,8 @@ use App\Modules\Foundation\Support\TwoStepRoles;
 /**
  * The lock reversed (plan-WP-07 decision 30): ADM only, with a written reason, never on oneself; a locked account
  * becomes active again (its devices stay signed out: the person signs in afresh, with a new code; every ticket still
- * open is spent). Anything else is 404 `not_found`.
+ * open is spent). An account that was switched off before the lock (`closed_at`, CR-28) becomes closed again: a lock and its
+ * unlock never bring back an account whose deletion waits; only its owner does, at the sign-in. Anything else is 404 `not_found`.
  */
 final class UnlockAccount
 {
@@ -40,7 +41,8 @@ final class UnlockAccount
             // mark goes with the lock, and whoever comes in next needs a new PIN (plan-WP-08 decision 37).
             $marked = $target->newQuery()->whereKey($target->id)->whereNotNull('frozen_phone_hash')->exists();
             $newPin = $marked ? ['pin_reset_required' => true] : [];
-            $updated = $target->newQuery()->whereKey($target->id)->where('status', 'locked')->update(['status' => 'active', 'frozen_phone_hash' => null] + $newPin);
+            $status = $target->newQuery()->whereKey($target->id)->whereNotNull('closed_at')->exists() ? 'closed' : 'active';
+            $updated = $target->newQuery()->whereKey($target->id)->where('status', 'locked')->update(['status' => $status, 'frozen_phone_hash' => null] + $newPin);
             if ($updated !== 1) {
                 $this->lock->refuse(new AuthProblem('not_found', 404));
             }
@@ -50,7 +52,7 @@ final class UnlockAccount
             $this->tickets->voidAll($target->id);
             // The same for an invitation whose send committed in that instant (WP-08 review RW8AF, F1).
             $this->invitations->endAll($target->id, SentInvitations::ACCOUNT_LOCKED);
-            $this->audit->audit('account.unlocked', $target, ['status' => 'locked'], ['status' => 'active'] + $newPin, $reason);
+            $this->audit->audit('account.unlocked', $target, ['status' => 'locked'], ['status' => $status] + $newPin, $reason);
 
             return null;
         });

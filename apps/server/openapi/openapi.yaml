@@ -750,7 +750,14 @@ components:
                 gate:
                     {
                         type: string,
-                        enum: [set_pin, enrol, consent, pin_reset_required],
+                        enum:
+                            [
+                                switched_off,
+                                set_pin,
+                                enrol,
+                                consent,
+                                pin_reset_required,
+                            ],
                     }
                 token: { type: string }
                 token_expires_at: { type: string, format: date-time }
