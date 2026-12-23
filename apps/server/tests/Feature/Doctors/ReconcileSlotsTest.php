@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Ids\SystemActor;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
@@ -152,7 +153,7 @@ $paths = [
     'a break' => [fn (string $doctor) => CalendarFixtures::exception($doctor, 'break', '2027-01-17 10:00', '2027-01-17 10:30'), 'void'],
     'a staff block' => [fn (string $doctor) => CalendarFixtures::exception($doctor, 'blocked', '2027-01-16 23:00', '2027-01-17 12:00'), 'void'],
     'the registration ends earlier' => [fn (string $doctor) => DB::table('doctor_credentials')->where('doctor_id', $doctor)->update(['expires_on' => '2027-01-16']), 'void'],
-    'the registration is taken away' => [fn (string $doctor) => DB::table('doctor_credentials')->where('doctor_id', $doctor)->update(['status' => 'rejected']), 'void'],
+    'the registration is taken away' => [fn (string $doctor) => DB::table('doctor_credentials')->where('doctor_id', $doctor)->update(['status' => 'rejected', 'check_note' => 'The number is not in the register.']), 'void'],
     'the doctor left' => [function (string $doctor): void {
         DB::table('schedule_templates')->where('doctor_id', $doctor)->delete();
         DB::table('doctors')->where('id', $doctor)->update(['status' => 'left', 'is_bookable' => false]);
@@ -321,7 +322,7 @@ it('leaves the hours of a live shift out, and gives them back when it is cancell
     expect(wp11cReconcile($this->doctor)['withdrawn'])->toBe(3)
         ->and(CalendarFixtures::starts($this->doctor, '2027-01-17'))->toBe(['09:00']);
 
-    DB::table('duty_shifts')->where('id', $shift)->update(['status' => 'cancelled', 'cancelled_at' => DB::raw('now()')]);
+    DB::table('duty_shifts')->where('id', $shift)->update(['status' => 'cancelled', 'cancelled_at' => DB::raw('now()'), 'cancelled_by' => SystemActor::ID]);
     expect(wp11cReconcile($this->doctor)['made'])->toBe(3)
         ->and(CalendarFixtures::starts($this->doctor, '2027-01-17'))->toBe(['09:00', '09:30', '10:00', '10:30']);
 });
@@ -332,7 +333,7 @@ it('cleans up a slot that was let go inside a live shift and stands blocked: voi
     // What the database writes for a release inside a live shift (R10 a).
     DB::table('slots')->where('id', $slot)->update(['status' => 'blocked']);
     if ($cancelled) {
-        DB::table('duty_shifts')->where('id', $shift)->update(['status' => 'cancelled', 'cancelled_at' => DB::raw('now()')]);
+        DB::table('duty_shifts')->where('id', $shift)->update(['status' => 'cancelled', 'cancelled_at' => DB::raw('now()'), 'cancelled_by' => SystemActor::ID]);
     }
     wp11cReconcile($this->doctor);
 

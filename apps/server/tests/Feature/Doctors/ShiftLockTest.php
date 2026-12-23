@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
+use App\Core\Ids\SystemActor;
 use App\Core\Time\TestClock;
 use App\Modules\Doctors\Support\ShiftLock;
 use Illuminate\Support\Facades\DB;
@@ -81,7 +82,7 @@ it('locks every shift that has not ended on which a doctor sits, in id order', f
     $draft = CalendarFixtures::shift([$this->doctor], '2027-01-18 09:00', '2027-01-18 13:00', published: false);
     CalendarFixtures::shift([$this->doctor], '2027-01-14 09:00', '2027-01-15 12:00');
     $cancelled = CalendarFixtures::shift([$this->doctor], '2027-01-19 09:00', '2027-01-19 13:00', published: false);
-    DB::table('duty_shifts')->where('id', $cancelled)->update(['status' => 'cancelled', 'cancelled_at' => DB::raw('now()')]);
+    DB::table('duty_shifts')->where('id', $cancelled)->update(['status' => 'cancelled', 'cancelled_at' => DB::raw('now()'), 'cancelled_by' => SystemActor::ID]);
     CalendarFixtures::shift([CalendarFixtures::doctor()], '2027-01-18 09:00', '2027-01-18 13:00');
 
     expect(ShiftLock::takeSeatsOf($this->doctor))->toBe([$this->shift, $running, $draft]);

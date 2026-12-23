@@ -85,9 +85,10 @@ function wp11cRandomDoctor(Randomizer $random, CarbonImmutable $now): string
     // Extra hours never overlap each other (the database refuses that): one per third day.
     foreach ([0, 3, 6] as $day) {
         if ($random->getInt(0, 1) === 1) {
-            $start = $day * 1440 + $random->getInt(0, 1439);
-            CalendarFixtures::exception($doctorId, 'extra_hours', $wall($start), $wall($start + $random->getInt(10, 300)), [
-                'slot_minutes' => $pick([5, 15, 30]), 'modes' => $pick(['{video}', '{audio,video}']), 'speciality_id' => $pick([null, $second]),
+            $start = $day * 1440 + $random->getInt(0, 287) * 5;
+            $minutes = $pick([5, 15, 30]);
+            CalendarFixtures::exception($doctorId, 'extra_hours', $wall($start), $wall($start + $random->getInt(1, 10) * $minutes), [
+                'slot_minutes' => $minutes, 'modes' => $pick(['{video}', '{audio,video}']), 'speciality_id' => $pick([null, $second]),
             ]);
         }
     }

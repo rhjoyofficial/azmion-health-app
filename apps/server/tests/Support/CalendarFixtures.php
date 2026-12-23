@@ -61,7 +61,7 @@ final class CalendarFixtures
     {
         return (string) DB::table('doctor_credentials')->insertGetId([
             'doctor_id' => $doctorId, 'type' => 'bmdc_registration', 'issued_on' => '2008-01-01', 'expires_on' => $validUntil,
-            'file_id' => DoctorCredentialFactory::sampleFileId(), 'status' => 'verified',
+            'file_id' => DoctorCredentialFactory::sampleFileId(), 'status' => 'verified', 'verified_by' => SystemActor::ID, 'verified_at' => DB::raw('now()'),
         ]);
     }
 
