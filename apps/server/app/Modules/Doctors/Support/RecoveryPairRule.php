@@ -13,6 +13,7 @@ use App\Models\User;
 use App\Modules\Doctors\Enums\RecoveryStep;
 use App\Modules\Doctors\Events\DoctorPhoneChanged;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Foundation\Actions\ResetSecondStep;
 use App\Modules\Foundation\Support\SecondStepLock;
 use App\Modules\Foundation\Support\SecurityNotices;
 use Carbon\CarbonImmutable;
@@ -23,7 +24,9 @@ use Illuminate\Support\Facades\DB;
 /**
  * What the change of a doctor's number and the reset of the PIN share (plan-WP-11 decision 50): whoever does both holds the
  * login. So both on one doctor inside `doctors.account_recovery.second_admin_hours` need two different admins, in either
- * order. Each Action calls open() first and close() last, inside one transaction.
+ * order. The window is never shorter than the time a reset leaves the account open for a new PIN, whatever the setting says:
+ * else one admin could reset, wait, change the number and set the PIN on the new one. Each Action calls open() first and
+ * close() last, inside one transaction.
  */
 final class RecoveryPairRule
 {
@@ -108,7 +111,7 @@ final class RecoveryPairRule
     private function isPaired(User $actor, Doctor $doctor, RecoveryStep $other): bool
     {
         $at = $doctor->getAttribute("{$other->value}_at");
-        $hours = $this->settings->int('doctors.account_recovery.second_admin_hours');
+        $hours = max($this->settings->int('doctors.account_recovery.second_admin_hours'), ResetSecondStep::ENROL_WINDOW_HOURS);
         if (! $at instanceof CarbonImmutable || ! $at->greaterThan($this->clock->now()->subHours($hours))) {
             return false;
         }
