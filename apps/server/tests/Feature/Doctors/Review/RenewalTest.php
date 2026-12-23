@@ -220,7 +220,7 @@ it('needs the key and a fresh confirmation', function (): void {
 });
 
 it('writes both sides into the audit, and never a number in full', function (): void {
-    $doctor = ReviewFixtures::doctor();
+    $doctor = ReviewFixtures::doctor(values: ['bmdc_number' => 'A-98765']);
     $new = ReviewFixtures::paper($doctor, 'bmdc_registration', 'pending', ['number' => 'A-98765', 'expires_on' => '2031-05-05']);
     wp11b_judge($new, ['decision' => 'verified', 'note' => 'seen']);
 
