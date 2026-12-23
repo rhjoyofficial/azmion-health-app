@@ -104,7 +104,7 @@ describe('doctors', function (): void {
         $user = User::factory()->kind('doctor')->create();
         DB::table('doctors')->insert([
             'user_id' => $user->id, 'full_name' => 'Dr. Raw', 'bmdc_number' => 'A-1', 'sex' => 'female',
-            'languages' => '{bn}', 'status' => 'applied',
+            'languages' => '{bn}', 'status' => 'applied', 'submitted_at' => DB::raw('now()'),
         ]);
 
         expect(DB::table('doctors')->where('user_id', $user->id)->value('is_bookable'))->toBeFalse();

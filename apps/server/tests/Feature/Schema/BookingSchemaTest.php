@@ -147,7 +147,8 @@ describe('bookings', function (): void {
 
 describe('slots.booking_id', function (): void {
     it('points only at a real booking', function (): void {
-        $slot = Slot::factory()->create();
+        // Only a taken slot names a booking (plan-WP-11 R10, F3).
+        $slot = Slot::factory()->held()->create();
 
         schemaRefuses(fn () => $slot->update(['booking_id' => bookingMakeMissingId()]), 'slots_booking_id_foreign');
     });
@@ -155,7 +156,7 @@ describe('slots.booking_id', function (): void {
     it('is cleared, not the slot removed, when its booking goes (SET NULL)', function (): void {
         $booking = Booking::factory()->create(['status' => 'cancelled']);
         $slot = Slot::query()->findOrFail($booking->slot_id);
-        $slot->update(['booking_id' => $booking->id]);
+        Slot::query()->whereKey($slot->id)->update(['status' => 'held', 'hold_expires_at' => DB::raw("now() + interval '10 minutes'"), 'booking_id' => $booking->id]);
 
         Booking::query()->whereKey($booking->id)->delete();
 
@@ -430,7 +431,7 @@ describe('slot and booking always agree (verifier round 1)', function (): void {
         $other = Slot::factory()->create();
 
         schemaRefuses(fn () => $other->update(['booking_id' => $booking->id]), 'belongs to slot');
-        schemaAccepts(fn () => Slot::query()->whereKey($booking->slot_id)->update(['booking_id' => $booking->id]));
+        schemaAccepts(fn () => Slot::query()->whereKey($booking->slot_id)->update(['status' => 'held', 'hold_expires_at' => DB::raw("now() + interval '10 minutes'"), 'booking_id' => $booking->id]));
     });
 });
 
@@ -462,7 +463,7 @@ describe('slot and booking agreement from the slot side (verifier round 2)', fun
 
     it('refuses moving a booking away from a slot that still names it', function (?string $target): void {
         $booking = Booking::factory()->create(['kind' => 'follow_up']);
-        Slot::query()->whereKey($booking->slot_id)->update(['booking_id' => $booking->id]);
+        Slot::query()->whereKey($booking->slot_id)->update(['status' => 'held', 'hold_expires_at' => DB::raw("now() + interval '10 minutes'"), 'booking_id' => $booking->id]);
         $newSlotId = $target === null ? null : Slot::factory()->create(['doctor_id' => $booking->doctor_id, 'starts_at' => '2031-04-01 09:00:00+00', 'ends_at' => '2031-04-01 09:30:00+00'])->id;
         $values = ['slot_id' => $newSlotId];
         if ($newSlotId !== null) {

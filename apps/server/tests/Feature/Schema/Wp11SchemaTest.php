@@ -1070,6 +1070,7 @@ describe('schedule_exceptions', function (): void {
 
         schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:07:13+00', '2027-03-01 09:37:13+00'), 'schedule_exceptions_times_mark_check');
         schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:00+00', '2027-03-01 09:32+00', ['slot_minutes' => 32]), 'schedule_exceptions_times_mark_check');
+        schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:02+00', '2027-03-01 09:10+00', ['slot_minutes' => 8]), 'schedule_exceptions_times_mark_check');
         schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:00+00', '2027-03-01 09:40+00'), 'schedule_exceptions_whole_slots_check');
         schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:00+00', '2027-03-01 09:30+00', ['slot_minutes' => 0]), 'schedule_exceptions_slot_minutes_check');
         schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:00+00', '2027-03-02 09:15+00'), 'schedule_exceptions_length_check');
