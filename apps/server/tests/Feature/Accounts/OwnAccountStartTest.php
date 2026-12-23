@@ -9,11 +9,13 @@ use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Jobs\OwnAccountAgeJob;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\LegalHold;
+use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\PeopleLists;
 use App\Modules\Foundation\Actions\LockAccount;
 use App\Modules\Foundation\Support\AuthProblem;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsPagesContract;
 use Tests\Support\DeletionFixtures;
@@ -91,6 +93,22 @@ describe('the daily offer', function (): void {
         expect($child->refresh()->own_account_offer_at)->toBeNull()
             ->and(AccessFixtures::notices($holder, 'accounts.own_account_offer'))->toBe(0);
     })->with(['asked', 'off', 'removed', 'locked']);
+
+    it('goes on with the next one when a person cannot be offered it, reports that, and tries the run three times', function (): void {
+        Exceptions::fake();
+        [$holder, , $group, $first] = OwnMoveFixtures::family();
+        $second = PeopleFixtures::dependant($group, 'Tuni', OwnMoveFixtures::BIRTH);
+        expect($first->id < $second->id)->toBeTrue();
+        Person::updating(fn (Person $person): bool => $person->id !== $first->id || throw new RuntimeException('this one cannot be written'));
+
+        oasAgeJob();
+
+        expect($first->refresh()->own_account_offer_at)->toBeNull()
+            ->and($second->refresh()->own_account_offer_at)->not->toBeNull()
+            ->and(AccessFixtures::notices($holder, 'accounts.own_account_offer'))->toBe(1)
+            ->and((new OwnAccountAgeJob)->tries)->toBe(3)->and((new OwnAccountAgeJob)->backoff)->toBe([60, 300, 900]);
+        Exceptions::assertReported(fn (RuntimeException $why): bool => $why->getMessage() === 'this one cannot be written');
+    });
 
     it('shows the offer on the family page and the way to the move on the page of the child, to a manager only', function (): void {
         [$holder, , $group, $child] = OwnMoveFixtures::family();
