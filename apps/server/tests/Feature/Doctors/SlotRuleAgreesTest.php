@@ -98,6 +98,9 @@ function wp11cRandomDoctor(Randomizer $random, CarbonImmutable $now): string
             CalendarFixtures::shift([$doctorId], $wall($start), $wall($start + 360), published: $random->getInt(0, 3) > 0);
         }
     }
+    if ($random->getInt(1, 4) === 1) {
+        DB::table('specialities')->where('id', $pick([$primary, $second, $second]))->update(['is_active' => false]);
+    }
 
     return $doctorId;
 }

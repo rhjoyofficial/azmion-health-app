@@ -207,6 +207,7 @@ final class CalendarFixtures
             'doctor_id' => $doctorId,
             'primary' => self::primary($doctorId) ?: null,
             'valid_until' => $doctor->credentials_valid_until,
+            'switched_off' => DB::table('specialities')->where('is_active', false)->pluck('id')->all(),
             'blocks' => DB::table('schedule_templates')->where('doctor_id', $doctorId)->get()
                 ->map(fn (object $row): array => [...(array) $row, 'modes' => $modes($row->modes)])->all(),
             'exceptions' => DB::table('schedule_exceptions')->where('doctor_id', $doctorId)->get()

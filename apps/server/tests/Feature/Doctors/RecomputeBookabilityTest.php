@@ -53,7 +53,7 @@ it('says no when one of the four conditions is missing, and yes again when it is
     ],
     'the primary speciality is switched off' => [
         fn (string $id) => DB::table('specialities')->where('id', CalendarFixtures::primary($id))->update(['is_active' => false]),
-        fn (string $id) => DB::table('specialities')->where('id', CalendarFixtures::primary($id))->update(['is_active' => true]), 'blocked',
+        fn (string $id) => DB::table('specialities')->where('id', CalendarFixtures::primary($id))->update(['is_active' => true]), 'void',
     ],
 ]);
 

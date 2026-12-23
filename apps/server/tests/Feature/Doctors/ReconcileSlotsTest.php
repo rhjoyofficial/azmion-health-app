@@ -102,6 +102,32 @@ it('gives a slot only the modes that have a price, and opens it when the first p
     expect(DB::table('slots')->where('id', CalendarFixtures::slotAt($doctor, '2027-01-17 09:00'))->value('modes'))->toBe('{video}');
 });
 
+it('offers nothing in a speciality that is switched off, keeps what patients took, and offers it again when it is on', function (): void {
+    CalendarFixtures::fee($skin = CalendarFixtures::speciality(), 'video');
+    CalendarFixtures::block($this->doctor, 7, '09:00', '10:00');
+    CalendarFixtures::block($this->doctor, 7, '14:00', '15:00', values: ['speciality_id' => $skin]);
+    CalendarFixtures::exception($this->doctor, 'extra_hours', '2027-01-17 20:00', '2027-01-17 21:00', ['speciality_id' => $skin]);
+    wp11cReconcile($this->doctor);
+    $all = ['09:00', '09:30', '14:00', '14:30', '20:00', '20:30'];
+    expect(CalendarFixtures::starts($this->doctor, '2027-01-17'))->toBe($all);
+
+    CalendarFixtures::hold($held = CalendarFixtures::slotAt($this->doctor, '2027-01-17 14:00'));
+    CalendarFixtures::book($booked = CalendarFixtures::slotAt($this->doctor, '2027-01-17 20:30'));
+    $promised = [CalendarFixtures::promise($held), CalendarFixtures::promise($booked)];
+    DB::table('specialities')->where('id', $skin)->update(['is_active' => false]);
+    $changes = wp11cReconcile($this->doctor);
+
+    expect(CalendarFixtures::starts($this->doctor, '2027-01-17'))->toBe(['09:00', '09:30'])
+        ->and([CalendarFixtures::promise($held), CalendarFixtures::promise($booked)])->toBe($promised)
+        ->and(array_column($changes['kept'], 'release_to', 'id'))->toBe([$held => 'void', $booked => 'void']);
+
+    DB::table('specialities')->where('id', $skin)->update(['is_active' => true]);
+    expect(wp11cReconcile($this->doctor)['kept'])->toBe([])
+        ->and(CalendarFixtures::starts($this->doctor, '2027-01-17'))->toBe(['09:00', '09:30', '14:30', '20:00'])
+        ->and(CalendarFixtures::state($held))->toBe(['held', 'open'])
+        ->and(CalendarFixtures::state($booked))->toBe(['booked', 'open']);
+});
+
 /*
  * Every path that changes a calendar, against a slot a patient holds and one a patient has booked. Each path makes the slot
  * of Sunday 10:00 unwanted, or the doctor not bookable; the third value is what the slot becomes when the patient lets go.
