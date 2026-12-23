@@ -372,22 +372,10 @@ describe('the check', () => {
             ),
         ).toBeInTheDocument();
 
-        // The note is still asked for.
-        await user.click(button('Save this answer'));
-        expect(screen.queryByRole('alertdialog')).toBeNull();
-        expect(
-            screen.getByRole('textbox', { name: /^Check note/ }),
-        ).toBeInvalid();
-
-        await user.type(
-            screen.getByRole('textbox', { name: /^Check note/ }),
-            'She knows nothing about a new number',
-        );
         await user.click(button('Save this answer'));
         await confirmWithReason(user, 'Save this answer');
 
         expect(lastWrite('post').data).toMatchObject({
-            note: 'She knows nothing about a new number',
             face_matched: false,
             old_number_answer: 'does_not_know',
         });

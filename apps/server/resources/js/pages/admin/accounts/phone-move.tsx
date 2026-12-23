@@ -89,6 +89,8 @@ export default function PhoneMove({
         move.oldNumberAnswer === 'does_not_know';
     // In a way back both sides are heard and no answer stops the check.
     const stops = !returns && said === 'does_not_know';
+    // With that answer the reason says it all: the server asks for no note.
+    const asksNote = said !== 'does_not_know';
     // For the one who may approve the server alone decides: no address yet, so the line stands. When
     // something else keeps the address away it tells nothing about the time, so the time is
     // compared with the moment the page was opened (no running timer).
@@ -126,7 +128,7 @@ export default function PhoneMove({
             next.old_number_answer = t('accounts.admin.move.error.answer');
         }
 
-        if (written < NOTE.min) {
+        if (asksNote && written < NOTE.min) {
             next.note =
                 written === 0
                     ? t('accounts.admin.move.error.note')
@@ -145,9 +147,10 @@ export default function PhoneMove({
     const refused = (sent: Record<string, unknown>) => {
         const all = errorWords(sent);
         const atFields = Object.fromEntries(
-            CHECK_FIELDS.filter((field) => all[field] !== undefined).map(
-                (field) => [field, all[field]],
-            ),
+            CHECK_FIELDS.filter(
+                (field) =>
+                    all[field] !== undefined && (field !== 'note' || asksNote),
+            ).map((field) => [field, all[field]]),
         ) as CheckErrors;
         const other = Object.entries(all).find(
             ([field]) => !(field in atFields),
@@ -187,7 +190,7 @@ export default function PhoneMove({
                 data:
                     pending === 'check'
                         ? {
-                              note: note.trim(),
+                              ...(asksNote ? { note: note.trim() } : {}),
                               reason,
                               face_matched: face,
                               old_number_answer: said,
@@ -491,9 +494,11 @@ export default function PhoneMove({
                                 value={said}
                                 onChange={(answer) => {
                                     setSaid(answer);
-                                    setErrors(({ note: noteError }) => ({
-                                        note: noteError,
-                                    }));
+                                    setErrors(({ note: noteError }) =>
+                                        answer === 'does_not_know'
+                                            ? {}
+                                            : { note: noteError },
+                                    );
                                 }}
                                 required
                             />
@@ -519,26 +524,28 @@ export default function PhoneMove({
                                     </div>
                                 </Alert>
                             ) : null}
-                            <FormField
-                                label={t('accounts.admin.move.note')}
-                                hint={t('accounts.admin.move.note_hint', {
-                                    min: NOTE.min,
-                                })}
-                                error={errors.note}
-                                required
-                            >
-                                {(control) => (
-                                    <Textarea
-                                        {...control}
-                                        rows={3}
-                                        maxLength={NOTE.max}
-                                        value={note}
-                                        onChange={(event) =>
-                                            setNote(event.target.value)
-                                        }
-                                    />
-                                )}
-                            </FormField>
+                            {asksNote ? (
+                                <FormField
+                                    label={t('accounts.admin.move.note')}
+                                    hint={t('accounts.admin.move.note_hint', {
+                                        min: NOTE.min,
+                                    })}
+                                    error={errors.note}
+                                    required
+                                >
+                                    {(control) => (
+                                        <Textarea
+                                            {...control}
+                                            rows={3}
+                                            maxLength={NOTE.max}
+                                            value={note}
+                                            onChange={(event) =>
+                                                setNote(event.target.value)
+                                            }
+                                        />
+                                    )}
+                                </FormField>
+                            ) : null}
                             <Button
                                 variant={stops ? 'secondary' : 'primary'}
                                 className="self-start"
