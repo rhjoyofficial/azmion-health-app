@@ -10,6 +10,7 @@ use App\Core\Database\Partitions;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\RunDeletion;
+use App\Modules\Accounts\Jobs\DeleteErasedFilesJob;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\DataRightsRequest;
@@ -27,8 +28,13 @@ use App\Modules\Foundation\Actions\IssueTicket;
 use App\Modules\Foundation\Actions\RequestCode;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\TicketKind;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Queue\QueueManager;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
+use Illuminate\Support\Testing\Fakes\QueueFake;
+use RuntimeException;
 
 /** Fixtures of the end of a deletion (WP-08 group F, part F2). */
 final class ErasureFixtures
@@ -154,7 +160,54 @@ final class ErasureFixtures
 
         $open = PhoneChangeRequest::factory()->create(['user_id' => $user->id, 'new_phone_enc' => '+8801711111111']);
         PhoneChangeEvidence::factory()->forRequest($open->id)->create();
-        PhoneChangeRequest::factory()->create(['user_id' => $user->id, 'status' => 'completed', 'completed_at' => now()->addDays(60)]);
+        PhoneChangeRequest::factory()->create(['user_id' => $user->id, 'status' => 'completed', 'completed_at' => now()->addDays(60), 'new_phone_enc' => '+8801722222222',
+            'check_note' => 'Spoke to Rahima Begum, the brother answered the old number']);
+    }
+
+    /** The published texts of F2, for a database whose seeder does not have them yet (out/W8F2-2, a patch for the lead). */
+    public static function templates(): void
+    {
+        foreach ([['accounts.account_deleted', 'accounts.deletion_accepted', 'sms', 'Your {{brand}} account is deleted.'], ['accounts.erased_files_left', 'accounts.deletion_stopped', 'in_app', 'Files are left.']] as [$key, $like, $channel, $body]) {
+            foreach (['bn', 'en'] as $locale) {
+                if (! DB::table('notification_templates')->where('key', $key)->where('locale', $locale)->exists()) {
+                    $row = (array) DB::table('notification_templates')->where('key', $like)->where('channel', $channel)->where('locale', $locale)->first();
+                    DB::table('notification_templates')->insert(['id' => (string) Str::uuid7(), 'key' => $key, 'body' => $body] + $row);
+                }
+            }
+        }
+    }
+
+    /** The queue cannot take the job of the files: whoever dispatches it gets an error, every other job goes its way. */
+    public static function queueWithoutFiles(): void
+    {
+        $real = Queue::getFacadeRoot();
+        Queue::swap(new class(app(), [DeleteErasedFilesJob::class], $real instanceof QueueManager ? $real : null) extends QueueFake
+        {
+            public function push($job, $data = '', $queue = null)
+            {
+                if ($job instanceof DeleteErasedFilesJob) {
+                    throw new RuntimeException('the queue is away');
+                }
+
+                return parent::push($job, $data, $queue);
+            }
+        });
+    }
+
+    /** The storage refuses this one file, inside FileStore::delete(), until the switch is turned off. */
+    public static function storageRefuses(string $fileId): object
+    {
+        $switch = new class
+        {
+            public bool $down = true;
+        };
+        DB::listen(function (QueryExecuted $query) use ($fileId, $switch): void {
+            if ($switch->down && str_starts_with($query->sql, 'update "files"') && in_array($fileId, $query->bindings, true)) {
+                throw new RuntimeException('the storage is down');
+            }
+        });
+
+        return $switch;
     }
 
     /** @return string the id of the export */

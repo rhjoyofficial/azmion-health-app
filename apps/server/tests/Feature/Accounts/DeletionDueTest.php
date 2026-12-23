@@ -7,6 +7,7 @@ use App\Core\Notify\Sms\SmsUnavailable;
 use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\EraseAccount;
 use App\Modules\Accounts\Jobs\EraseDuePersonJob;
+use App\Modules\Accounts\Jobs\LookAgainAtStoppedDeletionsJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Accounts\Jobs\SendDeletionNoticeJob;
 use App\Modules\Accounts\Models\DataRightsRequest;
@@ -14,7 +15,10 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\DeletionChecks;
+use App\Modules\Accounts\Support\Erasure\FailedDeletion;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
@@ -65,6 +69,15 @@ function dueEvent(User $user, string $event): void
     DB::table('auth_events')->insert(['user_id' => $user->id, 'event' => $event, 'occurred_at' => now()->format('Y-m-d H:i:s.uP')]);
 }
 
+/** The schedule of one hour: the look at stopped requests has its own line at 10:00, before the run (routes/console.php). */
+function dueRun(int $hour): void
+{
+    if ($hour === 10) {
+        dueJob(new LookAgainAtStoppedDeletionsJob);
+    }
+    dueJob(new RunDueDeletionsJob);
+}
+
 /** Sets the clock to an hour of the present day in Dhaka (UTC + 6). */
 function dueHour(int $hour): void
 {
@@ -93,11 +106,15 @@ it('does nothing for a person who came back, and nothing a second time', functio
     dueJob(new EraseDuePersonJob($request->id));
     expect(dueErased($person))->toBeFalse()->and($request->refresh()->status)->toBe('cancelled');
 
-    [, $other] = PeopleFixtures::patient();
+    ErasureFixtures::templates();
+    [$second, $other] = PeopleFixtures::patient();
+    $phone = (string) $second->phone_enc;
     $done = ErasureFixtures::run(ErasureFixtures::due($this->clock, $other));
     $rows = DB::table('deletion_logs')->count();
+    expect(AccessFixtures::texts($phone, 'accounts.account_deleted'))->toHaveCount(1);
     dueJob(new EraseDuePersonJob($done->id));
-    expect(DB::table('deletion_logs')->count())->toBe($rows);
+    expect(DB::table('deletion_logs')->count())->toBe($rows)
+        ->and(AccessFixtures::texts($phone, 'accounts.account_deleted'))->toHaveCount(1);
 });
 
 it('erases nobody without a last notice, however long the date has passed', function (): void {
@@ -181,7 +198,7 @@ it('erases no child on the word of an adult who is out of the family: it stops, 
 
     // The run of this hour, and every run of the two days after it, the look of 10:00 included.
     for ($hours = 0; $hours < 48; $hours++) {
-        dueJob(new RunDueDeletionsJob);
+        dueRun((11 + $hours) % 24);
         $this->clock->advance('1 hour');
     }
 
@@ -247,9 +264,15 @@ it('takes back a notice that went to a number they lost or a login that was lock
 
     dueJob(new EraseDuePersonJob($request->id));
 
+    $audit = AccessFixtures::audits('deletion.last_notice_void');
     expect(dueErased($person))->toBeFalse()
         ->and(dueState($request))->toBe(DUE_NO_NOTICE)
-        ->and($request->last_notice_to)->toBeNull();
+        ->and($request->last_notice_to)->toBeNull()
+        // The trail says why there will be a second notice.
+        ->and($audit)->toHaveCount(1)
+        ->and($audit[0]->subject_id)->toBe($request->id)
+        ->and(json_decode((string) $audit[0]->before, true)['last_notice_at'])->not->toBeNull()
+        ->and(json_decode((string) $audit[0]->after, true))->toBe(['last_notice_at' => null]);
 })->with(['phone_changed', 'account_locked']);
 
 it('takes no notice of an older change of the number, nor of a sign-in', function (): void {
@@ -404,6 +427,97 @@ it('stops and records nothing when no text can be sent, before or in the middle'
         ->and($request->erase_after?->equalTo($end))->toBeTrue();
 })->with(['the gateway says so' => [true], 'the text fails' => [false]]);
 
+/** A sender that hands over every text but those to this number, and counts what it was asked for. */
+function dueSenderWithout(string $phone, ArrayObject $sent, ?Throwable $why = null): SmsSender
+{
+    return new class($phone, $sent, $why ?? new RuntimeException('this number cannot be read')) implements SmsSender
+    {
+        public function __construct(private readonly string $phone, private readonly ArrayObject $sent, private readonly Throwable $why) {}
+
+        public function available(): bool
+        {
+            return true;
+        }
+
+        public function send(string $to, string $body, string $templateKey): void
+        {
+            $this->sent[$to] = ($this->sent[$to] ?? 0) + 1;
+            if ($to === $this->phone) {
+                throw $this->why;
+            }
+        }
+    };
+}
+
+it('asks every parent once when the text to one of them fails, records nothing and stops with one word', function (bool $first, ?Throwable $why, string $word): void {
+    Exceptions::fake();
+    [$father, , $group, $child] = RightsFixtures::family();
+    [$mother, $motherPerson] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult($group, $motherPerson);
+    $parents = [(string) $father->phone_enc, (string) $mother->phone_enc];
+    $sent = new ArrayObject;
+    app()->instance(SmsSender::class, dueSenderWithout($parents[$first ? 0 : 1], $sent, $why));
+    $request = DeletionFixtures::off($child, $father);
+    $end = $request->erase_after;
+    $this->clock->advance('54 days');
+
+    dueJob(new SendDeletionNoticeJob($request->id));
+    // The worker asks no second time: nothing was thrown, and a stopped request is left alone.
+    dueJob(new SendDeletionNoticeJob($request->id));
+
+    expect($sent->getArrayCopy())->toEqualCanonicalizing([$parents[0] => 1, $parents[1] => 1])
+        ->and(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => $word, 'notice' => false])
+        ->and($request->erase_after?->equalTo($end))->toBeTrue()
+        ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(1);
+})->with([
+    'the first fails' => [true, null, 'failed'],
+    'the second fails' => [false, null, 'failed'],
+    'the gateway is off for one' => [false, new SmsUnavailable, 'sms_unavailable'],
+]);
+
+it('gives up on a last notice after three mornings and leaves it to staff, so nobody gets the same text for ever', function (): void {
+    Exceptions::fake();
+    [$father, , $group, $child] = RightsFixtures::family();
+    [$mother, $motherPerson] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult($group, $motherPerson);
+    $sent = new ArrayObject;
+    app()->instance(SmsSender::class, dueSenderWithout((string) $mother->phone_enc, $sent));
+    $request = DeletionFixtures::off($child, $father);
+    $this->clock->advance('54 days');
+
+    for ($day = 0; $day < 10; $day++) {
+        foreach ([10, 11] as $hour) {
+            dueHour($hour);
+            dueRun($hour);
+        }
+        $this->clock->advance('1 day');
+    }
+
+    expect($sent[(string) $father->phone_enc])->toBe(3)
+        ->and(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => 'notice_failed', 'notice' => false])
+        ->and(dueErased($child))->toBeFalse()
+        ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(3);
+});
+
+it('counts the failures of this wait only: after an undo and a new accept the notice is tried again', function (): void {
+    [, $person] = PeopleFixtures::patient();
+    $request = DeletionFixtures::off($person);
+    foreach ([1, 2] as $time) {
+        $this->clock->advance('1 minute');
+        app(FailedDeletion::class)->mark($request->id);
+        expect(dueState($request)['stopped_by'])->toBe('failed');
+        dueJob(new LookAgainAtStoppedDeletionsJob);
+        expect(dueState($request)['stopped_by'])->toBeNull();
+    }
+    // A new accept writes a new day (the trigger lets nobody move it while the request is switched off).
+    $this->clock->advance('1 minute');
+    $request->forceFill(['status' => 'in_progress', 'accepted_by' => null, 'switched_off_at' => null, 'erase_after' => null])->save();
+    $request->forceFill(['status' => 'switched_off', 'accepted_by' => $this->ops->id, 'switched_off_at' => $this->clock->now(), 'erase_after' => $this->clock->now()->addDays(60)])->save();
+
+    app(FailedDeletion::class)->mark($request->id);
+    expect(dueState($request)['stopped_by'])->toBe('failed');
+});
+
 it('records nothing for a person who came back or was stopped while the text went out', function (Closure $meanwhile): void {
     [, $person] = PeopleFixtures::patient();
     $request = DeletionFixtures::off($person);
@@ -535,7 +649,7 @@ it('goes the whole way by itself: notice, seven days, erased', function (): void
 
 // ---- stopped, and on again ----
 
-it('looks at a stopped request in the run of 10:00 only, and starts again with a new notice and full days', function (): void {
+it('looks at a stopped request in its own run of 10:00 only, and starts again with a new notice and full days', function (): void {
     [$user, $person] = PeopleFixtures::patient();
     $request = ErasureFixtures::due($this->clock, $person);
     $hold = LegalHold::factory()->create(['person_id' => $person->id]);
@@ -544,13 +658,13 @@ it('looks at a stopped request in the run of 10:00 only, and starts again with a
 
     $this->clock->advance('1 day');
     dueHour(11);
-    dueJob(new RunDueDeletionsJob);
+    dueRun(11);
     expect(dueState($request)['stopped_by'])->toBe('legal_hold');
 
     dueHour(10);
-    dueJob(new RunDueDeletionsJob);
+    dueRun(10);
 
-    // The run resumes it and, in the same go, sends the new notice.
+    // The look resumes it, and the run after it sends the new notice.
     $request->refresh();
     expect(dueErased($person))->toBeFalse()
         ->and([$request->stopped_at, $request->stopped_by])->toBe([null, null])
@@ -567,10 +681,9 @@ it('changes the word when another thing stands in the way now, and tells staff o
     dueJob(new EraseDuePersonJob($request->id));
     $hold->forceFill(['released_by' => $hold->placed_by, 'released_at' => now(), 'release_reason' => 'The court order was lifted'])->save();
     ErasureFixtures::exportJob($person, $user, 'queued');
-    dueHour(10);
 
-    dueJob(new RunDueDeletionsJob);
-    dueJob(new RunDueDeletionsJob);
+    dueRun(10);
+    dueRun(10);
 
     expect(dueState($request)['stopped_by'])->toBe('export_open')
         ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(2);
@@ -586,13 +699,54 @@ it('marks a request that failed three times, tells staff, and tries it again the
         ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(1);
 
     dueHour(10);
-    dueJob(new RunDueDeletionsJob);
+    dueRun(10);
 
     expect(dueErased($person))->toBeTrue()
         ->and([$request->refresh()->status, $request->stopped_at, $request->stopped_by])->toBe(['done', null, null])
         ->and($request->last_notice_at?->equalTo($notice))->toBeTrue()
         ->and(AccessFixtures::texts((string) $user->phone_enc, 'accounts.deletion_last_notice'))->toBe([]);
 });
+
+it('looks at the stopped ones however late the queue is, one job a request', function (): void {
+    $make = function (string $word): DataRightsRequest {
+        $request = DeletionFixtures::off(PeopleFixtures::patient()[1]);
+        $request->forceFill(['stopped_at' => now(), 'stopped_by' => $word])->save();
+
+        return $request;
+    };
+    [$one, $two] = [$make('export_open'), $make('export_open')];
+    $waits = DeletionFixtures::off(PeopleFixtures::patient()[1]);
+    Queue::fake();
+    dueJob(new LookAgainAtStoppedDeletionsJob);
+    $pushed = Queue::pushed(LookAgainAtStoppedDeletionsJob::class);
+    expect($pushed->pluck('requestId')->all())->toEqualCanonicalizing([$one->id, $two->id])
+        ->and($pushed->pluck('requestId')->all())->not->toContain($waits->id)
+        ->and($pushed[0]->queue)->toBe('maintenance')
+        ->and($pushed[0]->tries)->toBe(3);
+
+    // The queue was two hours behind: the look does not ask the clock.
+    dueHour(12);
+    dueJob($pushed[0]);
+    expect([$one->refresh()->stopped_by, $two->refresh()->stopped_by])->toEqualCanonicalizing([null, 'export_open']);
+});
+
+it('marks a failed request also when the locks are what failed, and reports that', function (string $job): void {
+    Exceptions::fake();
+    [$user, $person] = PeopleFixtures::patient();
+    $request = ErasureFixtures::due($this->clock, $person);
+    DB::listen(function (QueryExecuted $query) use ($user): void {
+        if (preg_match('/^UPDATE users SET updated_at = updated_at/i', $query->sql) === 1 && in_array($user->id, $query->bindings, true)) {
+            throw new RuntimeException('a lock was not given');
+        }
+    });
+
+    (new $job($request->id))->failed(new RuntimeException('a lock was not given'));
+
+    expect(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => 'failed', 'notice' => true])
+        ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(1)
+        ->and(AccessFixtures::audits('deletion.stopped'))->toHaveCount(1);
+    Exceptions::assertReported(fn (RuntimeException $failed): bool => $failed->getMessage() === 'a lock was not given');
+})->with([EraseDuePersonJob::class, SendDeletionNoticeJob::class]);
 
 it('marks nothing as failed that has ended or is stopped for another reason', function (): void {
     [, $person] = PeopleFixtures::patient();

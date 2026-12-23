@@ -11,19 +11,28 @@ use App\Core\DataRights\PersonDataSection;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Notify\Models\Notification;
 use App\Core\Notify\NotificationLink;
+use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\EraseAccount;
 use App\Modules\Accounts\Actions\DataRights\EraseDependant;
+use App\Modules\Accounts\Actions\Family\TransferHolder;
 use App\Modules\Accounts\Jobs\DeleteErasedFilesJob;
+use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
+use App\Modules\Accounts\Support\FamilyNames;
+use App\Modules\Booking\Models\Booking;
+use App\Modules\Calls\Models\Consult;
+use App\Modules\Foundation\Actions\RaiseFraudSignal;
 use Database\Seeders\Admin\AreaSeeder;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Queue;
@@ -31,6 +40,7 @@ use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\ErasureFixtures;
+use Tests\Support\MoveFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
 
@@ -49,14 +59,13 @@ afterEach(function (): void {
     RightsFixtures::cleanFiles();
 });
 
-/** The published text of the last SMS, until the seeder has it (a patch for the lead). */
-function eraseLastText(): void
+/** What a `_enc` column holds, opened; a value a fixture wrote in plain as it is. */
+function eraseOpen(string $value): string
 {
-    foreach (['bn' => '{{brand}}: আপনার অ্যাকাউন্ট মুছে গেছে।', 'en' => '{{brand}}: Your account was deleted.'] as $locale => $body) {
-        if (! DB::table('notification_templates')->where('key', 'accounts.account_deleted')->where('locale', $locale)->exists()) {
-            $like = DB::table('notification_templates')->where('key', 'accounts.deletion_accepted')->where('channel', 'sms')->where('locale', $locale)->first();
-            DB::table('notification_templates')->insert(['id' => (string) Str::uuid7(), 'key' => 'accounts.account_deleted', 'body' => $body] + (array) $like);
-        }
+    try {
+        return Crypt::decryptString($value);
+    } catch (DecryptException) {
+        return $value;
     }
 }
 
@@ -217,20 +226,21 @@ it('ends every caregiver link and every grant in both directions, and the role t
 
 // ---- the case list (R20) ----
 
-it('ends the other open requests with an outcome and empties what was written in every earlier one', function (): void {
+it('ends the other open requests with an outcome and empties what the person and staff wrote in every earlier one', function (): void {
     [$user, $person] = PeopleFixtures::patient();
     $open = DataRightsRequest::factory()->create(['person_id' => $person->id, 'requested_by' => $user->id, 'type' => 'correction', 'details_enc' => 'My name is Rahima']);
     $done = DataRightsRequest::factory()->create(['person_id' => $person->id, 'requested_by' => $user->id, 'type' => 'correction', 'status' => 'in_progress', 'details_enc' => 'Rahima, not Rohima']);
-    $done->forceFill(['status' => 'done', 'outcome_enc' => 'Changed'])->save();
+    $done->forceFill(['status' => 'done', 'outcome_enc' => 'The name is Rahima Begum now'])->save();
 
-    ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
+    $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
 
     expect($open->refresh()->status)->toBe('cancelled')
         ->and($open->outcome_enc)->toBe('account deleted')
         ->and($open->details_enc)->toBeNull()
         ->and($done->refresh()->status)->toBe('done')
         ->and($done->details_enc)->toBeNull()
-        ->and($done->outcome_enc)->toBe('Changed')
+        ->and($done->outcome_enc)->toBeNull()
+        ->and($request->outcome_enc)->not->toBeNull()
         ->and(ErasureFixtures::log($person)['data_rights_requests anonymised'])->toBe(2);
 });
 
@@ -281,7 +291,9 @@ it('takes the ID photos of their number moves, and keeps of the moves only a com
     expect($left)->toHaveCount(1)
         ->and($left[0]->status)->toBe('completed')
         ->and($left[0]->new_phone_enc)->toBeNull()
-        ->and(DB::table('phone_change_evidence')->count())->toBe(0)
+        ->and($left[0]->check_note)->toBeNull()
+        // The row lets go of its request and waits for the job that deletes it together with the photo.
+        ->and(DB::table('phone_change_evidence')->get(['request_id', 'file_id'])->map(fn (object $row): array => (array) $row)->all())->toBe([['request_id' => null, 'file_id' => $photo]])
         ->and(Queue::pushed(DeleteErasedFilesJob::class)->sole()->fileIds)->toBe([$photo]);
 });
 
@@ -325,8 +337,82 @@ it('takes the notices of other people that name the erased person, and no others
         ->and(DB::table('deletion_logs')->where('data_type', 'notifications')->whereIn('record_id', $gone)->count())->toBe(5);
 });
 
-it('leaves the name of the erased person readable nowhere in M01, M02 and the notices', function (): void {
-    ['person' => $person] = ErasureFixtures::everywhere();
+it('takes the name out of a family they once held although the name was corrected since, and of the notices about it', function (): void {
+    [, $person] = PeopleFixtures::patient('Rahima Begum');
+    [$holder, $holderPerson] = PeopleFixtures::patient('Karim Ali');
+    [$sister, $sisterPerson] = PeopleFixtures::patient('Salma Khatun');
+    DB::table('users')->where('id', $holder->id)->update(['locale' => 'en']);
+    // Rahima made it, gave it to Karim, and is called Rina now.
+    $made = PeopleFixtures::group($holderPerson);
+    $made->forceFill(['name' => "Rahima's family"])->save();
+    PeopleFixtures::adult($made, $person)->forceFill(['joined_at' => $made->created_at->subDay()])->save();
+    PeopleFixtures::adult($made, $sisterPerson);
+    // She was only a guest here: a name that is not hers stays as it is.
+    $guest = PeopleFixtures::group($sisterPerson);
+    $guest->forceFill(['name' => "Khan's family"])->save();
+    PeopleFixtures::adult($guest, $person);
+    $person->forceFill(['display_name' => 'Rina Begum'])->save();
+    $tell = function (User $to, string $key, string $family): string {
+        AccountNotices::sendAfterCommit($to, $key, ['family' => $family]);
+
+        return (string) Notification::query()->where('user_id', $to->id)->where('template_key', $key)->latest('id')->value('id');
+    };
+    $gone = [$tell($holder, 'accounts.holder_transferred', "Rahima's family"), $tell($sister, 'accounts.family_member_removed', 'Rahima-এর পরিবার')];
+    $stays = $tell($holder, 'accounts.family_member_removed', 'Khan household');
+
+    ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
+
+    expect($made->refresh()->name)->toBe("Karim's family")
+        ->and($guest->refresh()->name)->toBe("Khan's family")
+        ->and(Notification::query()->whereIn('id', $gone)->count())->toBe(0)
+        ->and(Notification::query()->whereKey($stays)->exists())->toBeTrue();
+});
+
+it('knows from the trail that they held a family somebody else had made', function (): void {
+    DeletionFixtures::steppedUp();
+    [$user, $person] = PeopleFixtures::patient('Rahima Begum');
+    [$holder, $holderPerson] = PeopleFixtures::patient('Karim Ali');
+    DB::table('users')->whereIn('id', [$user->id, $holder->id])->update(['locale' => 'en']);
+    $group = PeopleFixtures::group($holderPerson);
+    PeopleFixtures::adult($group, $person);
+    // Karim gives it to Rahima, who names it, and she gives it back.
+    app(TransferHolder::class)->handle($holder, $group->id, FamilyMember::query()->where('person_id', $person->id)->sole()->id);
+    $group->refresh()->forceFill(['name' => "Rahima's family"])->save();
+    app(TransferHolder::class)->handle($user->refresh(), $group->id, FamilyMember::query()->where('person_id', $holderPerson->id)->sole()->id);
+    $person->forceFill(['display_name' => 'Rina Begum'])->save();
+
+    ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
+
+    expect($group->refresh()->name)->toBe("Karim's family");
+});
+
+it('takes a name only as a whole word, in Bangla too', function (string $name, string $text, bool $named): void {
+    expect(FamilyNames::mentions($text, FamilyNames::namesOf($name)))->toBe($named);
+})->with([
+    'a part of another name' => ['Ali', 'Alim Khan household', false],
+    'the end of another name' => ['Ali', 'The Wali family', false],
+    'the word itself' => ['Ali', 'The family of Ali.', true],
+    'with an apostrophe' => ['Ali', "Ali's family", true],
+    'a Bangla name with a longer one' => ['আলি', 'আলিম খানের পরিবার', false],
+    'a vowel sign after it' => ['রহিম', 'রহিমা বেগমের পরিবার', false],
+    'a hasanta after it' => ['রহম', 'রহম্ন পরিবার', false],
+    'a Bangla word itself' => ['রহিমা', 'রহিমা-এর পরিবার', true],
+    'between quotation marks' => ['রহিমা', 'আপনি এখন "রহিমা" পরিবারের প্রধান', true],
+    'the made-up name of a family' => ['Rahima Begum', "You are now the holder of \"Rahima's family\".", true],
+    'signs that mean something to a pattern' => ['A. (B)', 'The A. (B) house', true],
+]);
+
+it('leaves the name a family chose itself when a child is erased whose short name is a part of it', function (): void {
+    [$holder, , $group, $child] = RightsFixtures::family('Karim Ali', 'Ali');
+    $group->forceFill(['name' => 'Alim Khan household'])->save();
+
+    ErasureFixtures::run(ErasureFixtures::due($this->clock, $child, $holder));
+
+    expect($group->refresh()->name)->toBe('Alim Khan household');
+});
+
+it('leaves the name and the number of the erased person readable nowhere in M01, M02 and the notices', function (): void {
+    ['person' => $person, 'phone' => $phone] = ErasureFixtures::everywhere();
     ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
 
     $found = [];
@@ -336,9 +422,18 @@ it('leaves the name of the erased person readable nowhere in M01, M02 and the no
             $found[] = "{$column->t}.{$column->c}";
         }
     }
-    $sealed = Notification::query()->get()->filter(fn (Notification $row): bool => str_contains($row->title.$row->body_enc, 'Rahima'))->count();
+    $sealed = [];
+    foreach (DB::select("SELECT table_name AS t, column_name AS c FROM information_schema.columns JOIN information_schema.tables USING (table_schema, table_name)
+        WHERE table_schema = current_schema() AND table_type = 'BASE TABLE' AND data_type = 'text' AND column_name LIKE '%\\_enc'") as $column) {
+        foreach (DB::table($column->t)->whereNotNull($column->c)->pluck($column->c) as $value) {
+            $plain = eraseOpen((string) $value);
+            if (str_contains($plain, 'Rahima') || str_contains($plain, substr($phone, -10))) {
+                $sealed[] = "{$column->t}.{$column->c}";
+            }
+        }
+    }
 
-    expect($found)->toBe([])->and($sealed)->toBe(0);
+    expect($found)->toBe([])->and($sealed)->toBe([]);
 });
 
 // ---- the deletion log ----
@@ -382,6 +477,7 @@ const ERASE_ELSEWHERE = [
     'bionic_customers' => 'bionic_links',
     // No patient: a text, a product, a company, a role of staff, or a queue of the framework.
     'consent_documents' => null, 'corporate_accounts' => null, 'doctor_templates' => null, 'failed_jobs' => null, 'hospitals' => null, 'job_batches' => null, 'jobs' => null,
+    // failed_jobs: the payloads are encrypted, and `queue:prune-failed` empties it after 30 days (routes/console.php).
     'ledger_accounts' => null, 'medicine_rules' => null, 'medicines' => null, 'notification_templates' => null, 'partners' => null, 'rule_set_contributors' => null, 'token_earn_rules' => null,
 ];
 
@@ -452,6 +548,67 @@ it('says for every table it kept why, with the line of the plan that keeps it', 
     }
 });
 
+it('counts what it keeps by every column that leads to the person, and says so also when it is nothing', function (): void {
+    [$holder, , , $child] = RightsFixtures::family('Karim Ali', 'Tuni');
+    $trail = fn (?string $actor, ?string $for) => DB::statement("INSERT INTO audit_logs (id, occurred_at, actor_user_id, acting_for_person_id, action, subject_type, subject_id, row_hash)
+        VALUES (uuidv7(), ?, ?, ?, 'profile.updated', 'persons', ?, decode(repeat('ab', 32), 'hex'))", [now()->toIso8601String(), $actor, $for, $child->id]);
+    $trail($holder->id, $child->id);
+    $before = DB::table('audit_logs')->where('acting_for_person_id', $child->id)->count();
+    $outcome = ErasureFixtures::outcome(ErasureFixtures::run(ErasureFixtures::due($this->clock, $child, $holder)));
+    expect($before)->toBeGreaterThan(0)
+        ->and((int) $outcome['audit_logs'][0])->toBeGreaterThanOrEqual($before)
+        ->and($outcome['access_logs'][0])->toStartWith('0 kept')
+        ->and($outcome['legal_holds'][0])->toStartWith('0 kept')
+        ->and($outcome['fraud_signals'][0])->toStartWith('0 kept');
+
+    [$user, $person] = PeopleFixtures::patient();
+    // They opened the record of somebody else, passed a limit once, and a hold lay on a consult of theirs.
+    DB::table('access_logs')->insert(['occurred_at' => now(), 'user_id' => $user->id, 'role' => 'PAT', 'person_id' => $child->id, 'subject_type' => 'persons', 'subject_id' => $child->id, 'basis' => 'manager']);
+    app(RaiseFraudSignal::class)->handle('other', 'users', $user->id, 50, ['kind' => 'nid_tries']);
+    $consult = Consult::factory()->create(['booking_id' => Booking::factory()->create(['person_id' => $person->id])->id]);
+    $hold = LegalHold::factory()->onConsult($consult->id)->create();
+    $hold->forceFill(['released_by' => $hold->placed_by, 'released_at' => now(), 'release_reason' => 'The court order was lifted'])->save();
+    $outcome = ErasureFixtures::outcome(ErasureFixtures::run(ErasureFixtures::due($this->clock, $person)));
+    expect($outcome['access_logs'][0])->toStartWith('1 kept')
+        ->and($outcome['legal_holds'][0])->toStartWith('1 kept')
+        ->and($outcome['fraud_signals'][0])->toStartWith('1 kept')
+        ->and($outcome['audit_logs'][0])->toContain('as typed');
+});
+
+/**
+ * Text somebody typed, in the tables of WP-08: each column is emptied, goes with its row, or stays for a reason the outcome
+ * gives (the sealed texts of message_logs carry no name; the reasons of staff stay as typed).
+ */
+const ERASE_TYPED = [
+    'audit_logs' => ['reason'], 'data_rights_requests' => ['details_enc', 'outcome_enc'], 'family_groups' => ['name'], 'legal_holds' => ['reason', 'release_reason'],
+    'message_logs' => ['body_enc'], 'notifications' => ['body_enc'], 'person_allergies' => ['reaction_enc', 'substance', 'substance_generic'], 'person_conditions' => ['text_enc'],
+    'person_identities' => ['address_enc', 'nid_number_enc'], 'persons' => ['display_name'], 'phone_change_requests' => ['check_note', 'new_phone_enc'],
+    'users' => ['email', 'phone_enc'],
+];
+
+/** Of the same shape, but a secret or a word of the program; all of them go with the login. */
+const ERASE_SECRETS = [
+    'auth_tickets' => ['state_enc'], 'device_sessions' => ['push_token_enc', 'voip_token_enc'], 'personal_access_tokens' => ['name'],
+    'user_two_factor' => ['disabled_reason', 'pending_secret_enc', 'recovery_codes_enc', 'secret_enc'],
+];
+
+it('goes red for a column of its own tables in which somebody can write and that has no rule here', function (): void {
+    $tables = array_merge(...array_map(fn (PersonDataSection $section): array => $section->tables(), app(PersonDataRegistry::class)->sections()));
+    $found = array_map(fn (object $row): string => "{$row->t}.{$row->c}", DB::select("SELECT table_name AS t, column_name AS c FROM information_schema.columns
+        WHERE table_schema = current_schema() AND data_type IN ('text', 'character varying') AND table_name = ANY (?::text[])
+          AND (column_name ~ '_enc$|note|reason|comment|message|description' OR column_name IN ('name', 'email', 'display_name', 'substance', 'substance_generic'))
+        ORDER BY 1, 2", ['{'.implode(',', $tables).'}']));
+
+    $ruled = [];
+    foreach ([ERASE_TYPED, ERASE_SECRETS] as $list) {
+        foreach ($list as $table => $columns) {
+            array_push($ruled, ...array_map(fn (string $column): string => "{$table}.{$column}", $columns));
+        }
+    }
+    expect(array_values(array_diff($found, $ruled)))->toBe([])
+        ->and(array_values(array_diff($ruled, $found)))->toBe([]);
+});
+
 it('gives every table of the map that is WP-08\'s to exactly one section', function (): void {
     $claims = array_count_values(array_merge(...array_map(fn (PersonDataSection $section): array => $section->tables(), app(PersonDataRegistry::class)->sections())));
     $mine = array_unique(array_map(fn (string $column): string => explode('.', $column)[0],
@@ -511,8 +668,8 @@ it('ends what an erased parent had asked for a child, and leaves the child', fun
 
 // ---- all or nothing, and only through the door ----
 
-it('erases nothing at all when one section fails', function (): void {
-    ['person' => $person] = ErasureFixtures::everywhere();
+it('erases nothing at all when one section fails, sends no text and queues no file', function (): void {
+    ['person' => $person, 'phone' => $phone] = ErasureFixtures::everywhere();
     app()->bind('erase.broken', fn (): PersonDataSection => new class implements PersonDataSection
     {
         public function key(): string
@@ -534,6 +691,9 @@ it('erases nothing at all when one section fails', function (): void {
     });
     app()->tag(['erase.broken'], PersonDataRegistry::SECTIONS);
     $request = ErasureFixtures::due($this->clock, $person);
+    ErasureFixtures::templates();
+    Queue::fake([DeleteErasedFilesJob::class]);
+    $photos = DB::table('phone_change_evidence')->whereNotNull('request_id')->count();
 
     expect(fn () => ErasureFixtures::run($request))->toThrow(RuntimeException::class, 'this part cannot erase')
         ->and($person->refresh()->display_name)->toBe('Rahima Begum')
@@ -541,7 +701,12 @@ it('erases nothing at all when one section fails', function (): void {
         ->and($request->refresh()->status)->toBe('switched_off')
         ->and(DB::table('person_identities')->where('person_id', $person->id)->count())->toBe(1)
         ->and(DB::table('deletion_logs')->where('trigger', 'data_rights')->count())->toBe(0)
-        ->and(User::query()->findOrFail($person->user_id)->status)->toBe('closed');
+        ->and(User::query()->findOrFail($person->user_id)->status)->toBe('closed')
+        ->and($photos)->toBe(1)
+        ->and(DB::table('phone_change_evidence')->whereNotNull('request_id')->count())->toBe(1)
+        // Nothing leaves the house for a run that was rolled back.
+        ->and(AccessFixtures::texts($phone, 'accounts.account_deleted'))->toBe([])
+        ->and(Queue::pushed(DeleteErasedFilesJob::class))->toHaveCount(0);
 });
 
 it('holds the families in id order, the person, the logins and the request before it writes anything', function (): void {
@@ -620,7 +785,7 @@ it('refuses in the two Actions what is not theirs to erase', function (): void {
 // ---- after the commit ----
 
 it('sends one last text to the number they had', function (): void {
-    eraseLastText();
+    ErasureFixtures::templates();
     [$user, $person] = PeopleFixtures::patient();
     DB::table('users')->where('id', $user->id)->update(['locale' => 'en']);
     $phone = (string) $user->phone_enc;
@@ -628,7 +793,7 @@ it('sends one last text to the number they had', function (): void {
     ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
 
     expect(AccessFixtures::texts($phone, 'accounts.account_deleted'))->toHaveCount(1)
-        ->and(AccessFixtures::texts($phone, 'accounts.account_deleted')[0])->toContain('Your account was deleted.')
+        ->and(AccessFixtures::texts($phone, 'accounts.account_deleted')[0])->toContain('account is deleted.')
         ->and(AccessFixtures::texts($phone, 'security.two_step_forced_on'))->toBe([]);
 });
 
@@ -655,6 +820,84 @@ it('deletes the export file itself, with one log row of the same run', function 
         ->and(StoredFile::query()->findOrFail($export->file_id)->isDeleted())->toBeTrue()
         ->and([$row->record_id, $row->person_id, $row->files_deleted, $row->rule_key, $row->rule_value])->toBe([$export->file_id, $person->id, 1, 'data_rights.deletion_request', $request->id])
         ->and($row->job_run_id)->toBe(DB::table('deletion_logs')->where('data_type', 'persons')->value('job_run_id'));
+});
+
+// ---- the ID photo: never left without a row that finds it again (review W8F2, H2) ----
+
+/** An erased person whose number move had a photo, with the object really stored. @return array{0: StoredFile, 1: string, 2: Person} the photo, their number, the person */
+function erasePhoto(): array
+{
+    ErasureFixtures::templates();
+    [$user, $person] = PeopleFixtures::patient();
+    MoveFixtures::request($user)->forceFill(['status' => 'rejected', 'new_phone_enc' => null])->save();
+    $file = StoredFile::query()->findOrFail(DB::table('phone_change_evidence')->value('file_id'));
+    expect(RightsFixtures::rawObject($file->id))->not->toBeNull();
+
+    return [$file, (string) $user->phone_enc, $person];
+}
+
+it('deletes the ID photo and its row together, with a log row of the run for each', function (): void {
+    [$file, , $person] = erasePhoto();
+
+    $request = ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
+
+    $run = DB::table('deletion_logs')->where('data_type', 'persons')->value('job_run_id');
+    $rows = DB::table('deletion_logs')->whereIn('data_type', ['files', 'phone_change_evidence'])->where('method', 'deleted')->orderBy('data_type')->get();
+    expect(RightsFixtures::rawObject($file->id))->toBeNull()
+        ->and($file->refresh()->isDeleted())->toBeTrue()
+        ->and(DB::table('phone_change_evidence')->count())->toBe(0)
+        ->and($rows->map(fn (object $row): array => [$row->data_type, $row->files_deleted, $row->person_id, $row->rule_value, $row->job_run_id])->all())
+        ->toBe([['files', 1, $person->id, $request->id, $run], ['phone_change_evidence', 0, $person->id, $request->id, $run]]);
+});
+
+it('sweeps up the ID photo with the daily purge when the job of the files was never queued, and still sends the last text', function (): void {
+    Exceptions::fake();
+    [$file, $phone, $person] = erasePhoto();
+    $request = ErasureFixtures::due($this->clock, $person);
+    ErasureFixtures::queueWithoutFiles();
+
+    ErasureFixtures::run($request);
+
+    expect($request->refresh()->status)->toBe('done')
+        ->and($person->refresh()->erased_at)->not->toBeNull()
+        ->and(RightsFixtures::rawObject($file->id))->not->toBeNull()
+        ->and(AccessFixtures::texts($phone, 'accounts.account_deleted'))->toHaveCount(1);
+    Exceptions::assertReported(fn (RuntimeException $failed): bool => $failed->getMessage() === 'the queue is away');
+
+    $this->clock->advance(app(SettingsService::class)->int('accounts.phone_move_evidence_days').' days');
+    app()->call([new PurgePhoneMoveEvidenceJob, 'handle']);
+
+    expect(RightsFixtures::rawObject($file->id))->toBeNull()
+        ->and($file->refresh()->isDeleted())->toBeTrue()
+        ->and(DB::table('phone_change_evidence')->count())->toBe(0);
+});
+
+it('keeps the row of an ID photo the storage refused, tells operations and the admins, and the daily purge deletes both', function (): void {
+    Exceptions::fake();
+    [$file, , $person] = erasePhoto();
+    $ops = AccessFixtures::staff(['OPS'], 'Ops One');
+    $admin = AccessFixtures::staff(['ADM'], 'Admin One');
+    Queue::fake([DeleteErasedFilesJob::class]);
+    ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
+    $job = Queue::pushed(DeleteErasedFilesJob::class)->sole();
+    $storage = ErasureFixtures::storageRefuses($file->id);
+    for ($try = 1; $try <= $job->tries; $try++) {
+        expect(fn () => app()->call([$job, 'handle']))->toThrow(RuntimeException::class, 'the storage is down');
+    }
+    $job->failed(new RuntimeException('the storage is down'));
+
+    expect(DB::table('phone_change_evidence')->pluck('file_id')->all())->toBe([$file->id])
+        ->and($file->refresh()->isDeleted())->toBeFalse()
+        ->and(DB::table('deletion_logs')->whereIn('data_type', ['files', 'phone_change_evidence'])->where('method', 'deleted')->count())->toBe(0)
+        ->and(AccessFixtures::notices($ops, 'accounts.erased_files_left'))->toBe(1)
+        ->and(AccessFixtures::notices($admin, 'accounts.erased_files_left'))->toBe(1);
+
+    $storage->down = false;
+    $this->clock->advance(app(SettingsService::class)->int('accounts.phone_move_evidence_days').' days');
+    app()->call([new PurgePhoneMoveEvidenceJob, 'handle']);
+
+    expect(RightsFixtures::rawObject($file->id))->toBeNull()
+        ->and(DB::table('phone_change_evidence')->count())->toBe(0);
 });
 
 it('skips a file that is already deleted, so a second try of the job adds no row', function (): void {

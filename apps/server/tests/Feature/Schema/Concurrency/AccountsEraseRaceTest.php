@@ -417,7 +417,7 @@ it('keep against the run: a person kept in time is not erased, an erased one can
     $ticket = eraseRaceCommitted(fn (): string => app(IssueTicket::class)->handle(TicketKind::SecondStep, Surface::PatientApp, (string) $user->phone_hash, 'patient', $user->id,
         state: ['stage' => 'gates', 'second_step' => true])->ticket);
     // The fixture person never agreed to anything, so every box is ticked with the version that is published.
-    $versions = DB::table('consent_documents')->whereNull('retired_at')->pluck('version', 'type')->map(fn ($version): int => (int) $version)->all();
+    $versions = DB::table('consent_documents')->where('status', 'published')->whereNotNull('signup_tick')->pluck('version', 'key')->map(fn ($version): int => (int) $version)->all();
     $moves = [
         'keep' => function () use ($ticket, $versions): string {
             app(KeepAccount::class)->handle(Surface::PatientApp, $ticket, array_fill_keys(array_keys($versions), true), $versions, 'bn');
