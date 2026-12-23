@@ -177,15 +177,19 @@ final class ErasureFixtures
         }
     }
 
-    /** The queue cannot take the job of the files: whoever dispatches it gets an error, every other job goes its way. */
-    public static function queueWithoutFiles(): void
+    /**
+     * The queue cannot take the job of the files: whoever dispatches it gets an error, every other job goes its way.
+     *
+     * @param  class-string  $job
+     */
+    public static function queueWithoutFiles(string $job = DeleteErasedFilesJob::class): void
     {
         $real = Queue::getFacadeRoot();
-        Queue::swap(new class(app(), [DeleteErasedFilesJob::class], $real instanceof QueueManager ? $real : null) extends QueueFake
+        Queue::swap(new class(app(), [$job], $real instanceof QueueManager ? $real : null) extends QueueFake
         {
             public function push($job, $data = '', $queue = null)
             {
-                if ($job instanceof DeleteErasedFilesJob) {
+                if (is_object($job) && in_array($job::class, $this->jobsToFake, true)) {
                     throw new RuntimeException('the queue is away');
                 }
 
