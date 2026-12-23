@@ -164,7 +164,7 @@ describe('my data rights: an accepted deletion', () => {
         expect(row().getByText('Can be kept until 20/02/2027')).toBeVisible();
         expect(
             row().getByText(
-                'Nobody can open the record of Nusrat Jahan now. After 20/02/2027 it is deleted for good.',
+                'Nobody it was shared with, and nobody in the family, can open the record of Nusrat Jahan now. After 20/02/2027 it is deleted for good.',
             ),
         ).toBeVisible();
     });
