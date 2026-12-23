@@ -7,6 +7,9 @@
 // a legal hold and a request for a removed dependant ask for. Lock, unlock and
 // "sign out all devices" each say what happens and to whom, and take a written reason.
 // A support number move is never started here: the page only links to the queue of open moves.
+// A search for a number the account LEFT says so (decision 37): the caller may be the owner after a
+// theft, or somebody with the owner's old phone, so the page leads to the lock for that number, and
+// says beside the unlock button what an unlock of such a lock means.
 import { Link } from '@inertiajs/react';
 import { History, Lock, LockOpen, LogOut, Search } from 'lucide-react';
 import { useState } from 'react';
@@ -28,6 +31,7 @@ import { Icon } from '@/kit/icons/icon';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type {
     AccountLookupPageProps,
+    IsoTime,
     LookedUpAccount,
 } from '@/types/admin-pages';
 
@@ -43,7 +47,7 @@ const statusTone: Record<LookedUpAccount['status'], BadgeTone> = {
     erased: 'neutral',
 };
 
-type ActionKind = 'lock' | 'unlock' | 'signOutAll';
+type ActionKind = 'lock' | 'unlock' | 'lockForReturn' | 'signOutAll';
 
 /** The search form. It is mounted again after every search, so the phone and the reason never stay. */
 function LookupForm({
@@ -155,6 +159,84 @@ function LookupForm({
     );
 }
 
+/** The search was for a number this account left: when, how, and what to do about it. */
+function LeftNumber({
+    account,
+    at,
+    onLock,
+}: {
+    account: LookedUpAccount;
+    at: IsoTime;
+    onLock: () => void;
+}) {
+    const { t } = useI18n();
+    const format = useFormat();
+    const lockedForIt = account.lock?.for === 'left_number';
+    const usable = account.status === 'active' || account.status === 'locked';
+
+    return (
+        <Alert tone="warning" title={t('accounts.admin.lookup.left.title')}>
+            <div className="flex flex-col gap-1">
+                <p>
+                    {t(
+                        `accounts.admin.lookup.left.${account.leftNumberBy ?? 'plain'}`,
+                        { when: format.dateTime(at) },
+                    )}
+                </p>
+                <p>{t('accounts.admin.lookup.left.now')}</p>
+                {account.actions.lockForReturn ? (
+                    <>
+                        <p>{t('accounts.admin.lookup.left.act')}</p>
+                        <Button
+                            variant="danger"
+                            icon={Lock}
+                            className="mt-2 h-auto max-w-full self-start py-2 whitespace-normal"
+                            onClick={onLock}
+                        >
+                            {t('accounts.admin.lookup.return')}
+                        </Button>
+                    </>
+                ) : usable && !lockedForIt ? (
+                    <p>{t('accounts.admin.lookup.left.admin_only')}</p>
+                ) : null}
+            </div>
+        </Alert>
+    );
+}
+
+/** What the lock of the account is and what an unlock means, beside the unlock button. */
+function LockFacts({ account }: { account: LookedUpAccount }) {
+    const { t } = useI18n();
+    const format = useFormat();
+    const { lock } = account;
+    const nobodyHere =
+        account.status === 'locked' && account.actions.unlock === null ? (
+            <p>{t('accounts.admin.lookup.unlock.admin_only')}</p>
+        ) : null;
+
+    if (lock?.for !== 'left_number') {
+        return nobodyHere ? (
+            <div className="text-body text-text-secondary">{nobodyHere}</div>
+        ) : null;
+    }
+
+    return (
+        <Alert tone="warning" title={t('accounts.admin.lookup.locked.title')}>
+            <div className="flex flex-col gap-1">
+                {lock.by !== null && lock.at !== null ? (
+                    <p>
+                        {t(`accounts.admin.lookup.locked.${lock.by}`, {
+                            when: format.dateTime(lock.at),
+                        })}
+                    </p>
+                ) : null}
+                <p>{t('accounts.admin.lookup.locked.meaning')}</p>
+                {nobodyHere}
+            </div>
+        </Alert>
+    );
+}
+
 export default function AccountLookup({
     searched,
     account,
@@ -196,6 +278,33 @@ export default function AccountLookup({
             },
         );
     };
+
+    const name = account?.name ?? '';
+    const words = {
+        lock: {
+            title: t('accounts.admin.lookup.lock.title', { name }),
+            body: t('accounts.admin.lookup.lock.body'),
+            confirm: t('accounts.admin.lookup.lock'),
+        },
+        unlock: {
+            title: t('accounts.admin.lookup.unlock.title', { name }),
+            body:
+                account?.lock?.for === 'left_number'
+                    ? t('accounts.admin.lookup.unlock.body_left')
+                    : t('accounts.admin.lookup.unlock.body'),
+            confirm: t('accounts.admin.lookup.unlock'),
+        },
+        lockForReturn: {
+            title: t('accounts.admin.lookup.return.title', { name }),
+            body: t('accounts.admin.lookup.return.body'),
+            confirm: t('accounts.admin.lookup.return'),
+        },
+        signOutAll: {
+            title: t('accounts.admin.lookup.sign_out.title', { name }),
+            body: t('accounts.admin.lookup.sign_out.body'),
+            confirm: t('accounts.admin.lookup.sign_out'),
+        },
+    }[pending ?? 'lock'];
 
     const facts: [string, string][] =
         account === null
@@ -277,6 +386,13 @@ export default function AccountLookup({
                         </AdminCard>
                     ) : (
                         <>
+                            {account.leftNumberAt === null ? null : (
+                                <LeftNumber
+                                    account={account}
+                                    at={account.leftNumberAt}
+                                    onLock={() => setPending('lockForReturn')}
+                                />
+                            )}
                             <AdminCard
                                 title={account.name}
                                 actions={
@@ -308,6 +424,7 @@ export default function AccountLookup({
                                         />
                                     </dd>
                                 </dl>
+                                <LockFacts account={account} />
                                 <div className="flex flex-wrap items-center gap-3">
                                     {account.actions.lock ? (
                                         <Button
@@ -468,33 +585,9 @@ export default function AccountLookup({
                         }
                     }}
                     tone={pending === 'unlock' ? 'confirm' : 'danger'}
-                    title={
-                        pending === 'unlock'
-                            ? t('accounts.admin.lookup.unlock.title', {
-                                  name: account.name,
-                              })
-                            : pending === 'signOutAll'
-                              ? t('accounts.admin.lookup.sign_out.title', {
-                                    name: account.name,
-                                })
-                              : t('accounts.admin.lookup.lock.title', {
-                                    name: account.name,
-                                })
-                    }
-                    description={
-                        pending === 'unlock'
-                            ? t('accounts.admin.lookup.unlock.body')
-                            : pending === 'signOutAll'
-                              ? t('accounts.admin.lookup.sign_out.body')
-                              : t('accounts.admin.lookup.lock.body')
-                    }
-                    confirmLabel={
-                        pending === 'unlock'
-                            ? t('accounts.admin.lookup.unlock')
-                            : pending === 'signOutAll'
-                              ? t('accounts.admin.lookup.sign_out')
-                              : t('accounts.admin.lookup.lock')
-                    }
+                    title={words.title}
+                    description={words.body}
+                    confirmLabel={words.confirm}
                     reasonRequired={{
                         ...CHANGE_REASON,
                         label: t('admin_common.reason.label'),
