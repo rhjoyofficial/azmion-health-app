@@ -673,12 +673,18 @@ paths:
                         application/json:
                             schema:
                                 type: object
-                                required: [id, phone_masked, accept_from, expires_at]
+                                required:
+                                    [id, phone_masked, accept_from, expires_at]
                                 properties:
                                     id: { type: string, format: uuid }
                                     phone_masked: { type: string }
-                                    accept_from: { type: [string, 'null'], format: date-time }
-                                    expires_at: { type: string, format: date-time }
+                                    accept_from:
+                                        {
+                                            type: [string, 'null'],
+                                            format: date-time,
+                                        }
+                                    expires_at:
+                                        { type: string, format: date-time }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
