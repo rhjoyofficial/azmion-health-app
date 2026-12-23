@@ -10,7 +10,7 @@
 
 | Topic | Rule |
 |---|---|
-| Primary key | `id uuid` NOT NULL PRIMARY KEY. Generated in the app by Laravel `HasUuids`, which produces UUIDv7 by default (F1); DB default `uuidv7()` (F5) as a safety net for seeds and raw SQL. The same id is the public id in URLs and the API. Why one key and no bigint: UUIDv7 is time-ordered, so B-tree inserts stay at the right edge; one key means no mapping table and no guessable numbers. Cost accepted: 16 bytes per key instead of 8. |
+| Primary key | `id uuid` NOT NULL PRIMARY KEY. Generated in the app by Laravel `HasUuids`, which produces UUIDv7 by default (F1); DB default `uuidv7()` (F5) as a safety net for seeds and raw SQL. The same id is the public id in URLs and the API. Exception (22 Dec 2026, privacy review of the website pages): where a guest sees the id and its time is nobody's business, the app makes a random UUIDv4: `doctors.id` and the files of the bucket `public-media`; such a row is never ordered by its id. Why one key and no bigint: UUIDv7 is time-ordered, so B-tree inserts stay at the right edge; one key means no mapping table and no guessable numbers. Cost accepted: 16 bytes per key instead of 8. |
 | Partitioned tables | primary key `(id, <partition column>)` because the key must include the partition key (F7). Marked "PARTITIONED monthly". |
 | Common columns | `created_at timestamptz NOT NULL DEFAULT now()`, `updated_at timestamptz NOT NULL DEFAULT now()`. Append-only tables (marked APPEND-ONLY) have no `updated_at`. These columns are not repeated in the tables below. |
 | Time | `timestamptz`, stored UTC, shown Asia/Dhaka. Calendar dates (birth date, report date) are `date`. |

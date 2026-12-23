@@ -173,14 +173,8 @@ const CATALOGUE_STEP_UP_ROLE = [
     'auth.admin_grant_cooldown_hours',
     // plan-WP-11 decisions 50 and 53: each guards a two-person rule, so a hijacked session must not loosen it.
     'doctors.approval.second_approver', 'doctors.account_recovery.second_admin_hours',
-];
-
-/**
- * Departure rows (no spec row) that change what the public sees, so they need a fresh step-up, class brand, like the
- * brand.* rows (plan-WP-10 "Shared base" item 5, lead decision O5 of 22 Dec). Without this list a row with no spec row
- * would be class none.
- */
-const CATALOGUE_STEP_UP_BRAND = [
+    // Shared base of WP-10 and WP-11 (lead decision of 22 Dec): opens the website to search engines. Not class brand:
+    // the settings editor refuses that class and /admin/brand writes the brand.* keys only, so no page could write it.
     'site.indexing_enabled',
 ];
 
@@ -403,8 +397,6 @@ function catalogueStepUpClass(string $key): string
     return match (true) {
         // A departure row (no spec row) is role when the list names it (WP-09 step 4: auth.staff_approval_minutes).
         in_array($key, CATALOGUE_STEP_UP_ROLE, true) => 'role',
-        // A departure row is brand when the list names it (shared base of WP-10 and WP-11: site.indexing_enabled).
-        in_array($key, CATALOGUE_STEP_UP_BRAND, true) => 'brand',
         // A departure row is money when the list names it (plan-WP-11 decision 28: the two fee bounds).
         $spec === null => in_array($key, CATALOGUE_STEP_UP_MONEY, true) ? 'money' : 'none',
         str_starts_with($key, 'brand.') => 'brand',
@@ -458,10 +450,10 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         ->and(count(catalogueRows()))->toBe(232)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
-        // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class brand (5 to 6).
+        // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
         // plan-WP-11 decision 53: 15 rows join, two of class money, two of class role, eleven of class none.
-        ->toBe(['brand' => 6, 'money' => 44, 'none' => 150, 'role' => 31, 'spec' => 1]);
+        ->toBe(['brand' => 5, 'money' => 44, 'none' => 150, 'role' => 32, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {

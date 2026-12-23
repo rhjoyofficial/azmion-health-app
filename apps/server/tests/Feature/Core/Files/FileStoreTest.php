@@ -141,6 +141,40 @@ it('stores public media plain and staging under bucket encryption only', functio
         ->and($this->files->read($staged))->toBe(pdfReport());
 });
 
+// plan-WP-10 T9 (P2): this id stands in a public address for ever; a version 7 id would tell the millisecond of the upload.
+it('gives a public file a random id, which does not tell when it was uploaded', function (ObjectPath $path): void {
+    $png = "\x89PNG\r\n\x1A\n".random_bytes(64);
+
+    foreach ([$this->files->store($path, $png, 'picture.png'), $this->files->storeGenerated($path, $png, 'image/png')] as $file) {
+        expect($file->id)->toMatch('/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/')
+            ->and($file->object_key)->toEndWith('/'.$file->id)
+            ->and($this->files->read(StoredFile::query()->findOrFail($file->id)))->toBe($png);
+    }
+})->with([
+    'the logo' => [ObjectPath::brand()],
+    'a website picture' => [ObjectPath::cmsImage()],
+    'a picture of one entry' => [ObjectPath::cms('0195b3c6-7f00-7000-8000-000000000001')],
+]);
+
+it('keeps an id made from the time of the Clock for a file of a private bucket', function (): void {
+    $id = fn (): string => (string) Str::uuid7();
+    $made = [
+        'vault' => $this->files->store(ObjectPath::vault($this->personId), pdfReport()),
+        'staging' => $this->files->store(ObjectPath::staging($this->user->id, $id()), pdfReport()),
+        'prescription' => $this->files->storeGenerated(ObjectPath::prescription($id(), 1), 'a pdf', 'application/pdf'),
+        'invoice' => $this->files->storeGenerated(ObjectPath::invoice(), 'a pdf', 'application/pdf'),
+        'export' => $this->files->storeGenerated(ObjectPath::export($id()), 'a zip', 'application/zip'),
+        'recording' => $this->files->storeGenerated(ObjectPath::recordingTrack($id(), $id(), $id(), 'audio', 'EG_test2', 'ogg'), 'OggS', 'audio/ogg'),
+        'health video' => $this->files->storeGenerated(ObjectPath::healthVideoSource($id()), 'a film', 'video/mp4'),
+    ];
+    // Version 7: the first 48 bits are the milliseconds since 1970, then the version.
+    $start = sprintf('%012x', $this->clock->now()->getTimestamp() * 1000).'7';
+
+    foreach ($made as $what => $file) {
+        expect(str_replace('-', '', $file->id))->toStartWith($start, "the id of a private file ({$what}) keeps its time");
+    }
+});
+
 it('records the SHA-256 of the plain content and finds duplicates by it', function (): void {
     $content = pdfReport();
     $sha = hash('sha256', $content);

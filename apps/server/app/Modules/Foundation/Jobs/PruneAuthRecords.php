@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Modules\Foundation\Jobs;
 
+use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -30,7 +31,7 @@ final class PruneAuthRecords implements ShouldQueue
 
     public function __construct()
     {
-        $this->onQueue('maintenance');
+        $this->onQueue(QueueName::Maintenance);
     }
 
     public function handle(Clock $clock, SettingsService $settings): void

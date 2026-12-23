@@ -18,6 +18,9 @@ use Illuminate\Support\Facades\Auth;
  * The model must say which rows a user may reach in scopeVisibleTo(). The same scope serves lists:
  * Model::query()->visibleTo($user). A public model says so on purpose by returning the query untouched.
  *
+ * A UUIDv7 tells the millisecond it was made. A model whose id guests see, and whose time is nobody's business,
+ * overrides newUniqueId() with a random UUID (Doctor does); never order such a model by id to get "newest".
+ *
  * @mixin Model
  */
 trait HasPublicUuid

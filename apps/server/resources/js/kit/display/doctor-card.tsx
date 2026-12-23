@@ -13,7 +13,7 @@ import { cn } from '@/lib/utils';
 import { Avatar } from './avatar';
 import { Badge } from './badge';
 
-/** The fields of the server's DoctorCard, under the same names (App\Core\Directory\DoctorCard). */
+/** What App\Core\Directory\DoctorCard::toArray() sends, under the same names. The doctor's sex is not sent. */
 export type DoctorCardData = {
     id: string;
     /** The name without the title. */
@@ -28,7 +28,6 @@ export type DoctorCardData = {
     bmdcNumber: string;
     /** Language codes ("bn", "en"). */
     languages: string[];
-    sex: string;
     /** The lowest scheduled fee in whole taka, or null. */
     feeFromTaka: number | null;
     /** An ISO moment in UTC, or null: the doctor has no free time listed. */
@@ -99,7 +98,7 @@ export function DoctorCard({
         <article
             aria-labelledby={headingId}
             className={cn(
-                'flex flex-col gap-3 rounded-md border border-border-default bg-surface-card p-4 shadow-card',
+                'flex min-w-0 flex-col gap-3 rounded-md border border-border-default bg-surface-card p-4 shadow-card',
                 className,
             )}
         >
@@ -125,7 +124,7 @@ export function DoctorCard({
                             ) : (
                                 <Link
                                     href={href}
-                                    className="inline-block min-h-touch content-center text-text-link hover:underline"
+                                    className="inline-block min-h-touch max-w-full content-center text-text-link hover:underline"
                                 >
                                     {name}
                                 </Link>

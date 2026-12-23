@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * A doctor's profile (spec/02 doctors). A trigger keeps user_id on a 'doctor' login.
@@ -31,6 +32,12 @@ final class Doctor extends Model
 
     /** @var list<string> */
     protected $hidden = ['payout_account_enc'];
+
+    /** The id is the public address of the profile: it must not tell when the doctor applied. */
+    public function newUniqueId(): string
+    {
+        return (string) Str::uuid();
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

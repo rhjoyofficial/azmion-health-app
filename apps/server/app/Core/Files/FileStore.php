@@ -401,7 +401,8 @@ final class FileStore
         ?string $uploadedBy,
     ): StoredFile {
         $now = $this->clock->now();
-        $id = strtolower((string) Str::uuid7($now));
+        // The id of a public file stands in its address for ever: it must not tell when somebody uploaded it.
+        $id = strtolower((string) ($path->bucket === Bucket::PublicMedia ? Str::uuid() : Str::uuid7($now)));
         $key = $path->key($id, $now);
         $encryption = $path->bucket->encryption();
         $owner = $this->owner($path, $ownerPersonId);

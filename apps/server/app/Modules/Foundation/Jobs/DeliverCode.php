@@ -7,6 +7,7 @@ namespace App\Modules\Foundation\Jobs;
 use App\Core\Crypto\BlindIndex;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Notify\Sms\SmsSender;
+use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Ui\BrandTheme;
@@ -67,7 +68,7 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
         public readonly string $locale,
         public readonly ?string $userId,
     ) {
-        $this->onQueue('default');
+        $this->onQueue(QueueName::Default);
     }
 
     public function handle(OtpHasher $hasher, SmsSender $sms, SettingsService $settings, Clock $clock): void
