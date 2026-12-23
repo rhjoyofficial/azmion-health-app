@@ -6,6 +6,7 @@ import {
     siteDoctorProps,
     siteDoctorsProps,
 } from '@/kit/test/site-fixtures-doctors';
+import { siteProps } from '@/kit/test/site-props';
 import Doctor from './doctor';
 import Doctors from './doctors';
 
@@ -19,6 +20,11 @@ vi.mock('@inertiajs/react', async (importOriginal) => ({
 
         return null;
     },
+    usePage: () => ({
+        component: 'website/test',
+        url: '/en',
+        props: siteProps('en'),
+    }),
 }));
 
 const list = siteDoctorsProps('en');

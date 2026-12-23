@@ -83,14 +83,16 @@ const press = (name: string) =>
     fireEvent.click(main().getByRole('button', { name }));
 const type = (label: string, value: string) =>
     fireEvent.change(main().getByLabelText(label), { target: { value } });
+// oxlint-disable-next-line typescript/unbound-method
+const get = vi.mocked(router.get);
 const lastVisit = () => {
-    const call = vi.mocked(router).get.mock.calls.at(-1)!;
+    const call = get.mock.calls.at(-1)!;
 
     return { href: call[0], query: call[1], options: call[2]! };
 };
 
 beforeEach(() => {
-    vi.mocked(router).get.mockClear();
+    get.mockClear();
 });
 
 afterEach(() => {
@@ -236,7 +238,7 @@ describe('the form', () => {
         expect(main().queryByText(message)).not.toBeInTheDocument();
         press('Show doctors');
 
-        expect(vi.mocked(router).get).not.toHaveBeenCalled();
+        expect(get).not.toHaveBeenCalled();
         const field = main().getByLabelText(label);
         expect(field).toHaveAttribute('aria-invalid', 'true');
         expect(field).toHaveAccessibleDescription(
@@ -247,7 +249,7 @@ describe('the form', () => {
         type(label, '');
         expect(field).not.toHaveAttribute('aria-invalid');
         press('Show doctors');
-        expect(vi.mocked(router).get).toHaveBeenCalledTimes(1);
+        expect(get).toHaveBeenCalledTimes(1);
     });
 
     it('does not send a highest fee below the lowest', () => {
@@ -256,7 +258,7 @@ describe('the form', () => {
         type('Highest fee', '500');
         press('Show doctors');
 
-        expect(vi.mocked(router).get).not.toHaveBeenCalled();
+        expect(get).not.toHaveBeenCalled();
         expect(
             main().getByText('The highest fee is below the lowest fee.'),
         ).toBeInTheDocument();
@@ -267,7 +269,7 @@ describe('the form', () => {
         type('Available from (date)', '23/01/2027');
         press('Show doctors');
 
-        expect(vi.mocked(router).get).not.toHaveBeenCalled();
+        expect(get).not.toHaveBeenCalled();
         expect(main().getByLabelText('Available from (date)')).toHaveAttribute(
             'aria-invalid',
             'true',
@@ -407,14 +409,18 @@ describe('the states', () => {
     it('on the way: grey cards in place of the old ones, said aloud', () => {
         show();
         press('Search');
-        act(() => void lastVisit().options.onStart!({} as never));
+        act(() => {
+            lastVisit().options.onStart!({} as never);
+        });
 
         expect(cards()).toHaveLength(0);
         expect(main().getByRole('status')).toHaveTextContent(
             'The doctor list is loading',
         );
 
-        act(() => void lastVisit().options.onFinish!({} as never));
+        act(() => {
+            lastVisit().options.onFinish!({} as never);
+        });
         expect(cards()).not.toHaveLength(0);
     });
 
@@ -427,9 +433,9 @@ describe('the states', () => {
             const { options, query } = lastVisit();
             let answer: unknown;
             act(() => {
-                void options.onStart!({} as never);
+                options.onStart!({} as never);
                 answer = options[failure]!({} as never);
-                void options.onFinish!({} as never);
+                options.onFinish!({} as never);
             });
 
             // Inertia's own box stays closed.
@@ -441,7 +447,7 @@ describe('the states', () => {
             expect(alert).toHaveTextContent('999');
 
             fireEvent.click(within(alert).getByRole('button'));
-            expect(vi.mocked(router).get).toHaveBeenCalledTimes(2);
+            expect(get).toHaveBeenCalledTimes(2);
             expect(lastVisit().query).toEqual(query);
         },
     );
