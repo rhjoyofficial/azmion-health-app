@@ -764,6 +764,8 @@ it('passes every registered save check (cross-setting and format) on the full se
     }
 
     // 23: BrandLogoFile joins (AdminServiceProvider, plan-WP-09 decision 25); its default null passes.
-    expect($checks)->toBe(23)
+    // 26: the fee range, the days free times are made ahead and the wait after a rejection (DoctorsServiceProvider,
+    // plan-WP-11 decision 53 and R7 (5)).
+    expect($checks)->toBe(26)
         ->and($problems)->toBe([]);
 });

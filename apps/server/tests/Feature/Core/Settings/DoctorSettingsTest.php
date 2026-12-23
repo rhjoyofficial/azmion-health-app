@@ -88,7 +88,8 @@ it('takes a value at each edge and refuses one step past it', function (string $
         expect(fn () => $settings->set($key, $value, SettingScope::global(), 'Past the edge'))->toThrow(InvalidSettingValue::class);
     }
 })->with([
-    ['doctors.reapply_after_days', 0, 365],
+    // R7 (5): never longer than retention.doctor_applications.rejected_days, 180 by default (its own top is 365).
+    ['doctors.reapply_after_days', 0, 180],
     ['doctors.draft_keep_days', 7, 180],
     ['doctors.document_max_mb', 1, 50],
     ['doctors.document_max_pages', 1, 200],
