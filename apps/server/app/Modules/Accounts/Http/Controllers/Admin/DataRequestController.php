@@ -17,9 +17,13 @@ use App\Core\Ui\Contracts\AuditActorLabels;
 use App\Core\Ui\RecordHistoryPage;
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Accounts\Actions\DataRights\AcceptDeletion;
 use App\Modules\Accounts\Actions\DataRights\MakeDataRequest;
 use App\Modules\Accounts\Actions\DataRights\TransitionDataRequest;
+use App\Modules\Accounts\Actions\DataRights\UndoDeletionAccept;
+use App\Modules\Accounts\Http\Requests\Admin\AcceptDeletionRequest;
 use App\Modules\Accounts\Http\Requests\Admin\OpenDataRequestRequest;
+use App\Modules\Accounts\Http\Requests\Admin\UndoAcceptRequest;
 use App\Modules\Accounts\Http\Requests\Admin\WorkDataRequestRequest;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
@@ -28,6 +32,8 @@ use App\Modules\Accounts\Support\AskerRight;
 use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\ExportJobs;
 use App\Modules\Accounts\Support\PeopleLists;
+use App\Modules\Accounts\Support\StopReasons;
+use App\Modules\Accounts\Support\SwitchedOff;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
@@ -35,7 +41,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * AD-23, the data rights queue (plan-WP-08 decision 35): the list by due day, one request with what the patient wrote,
@@ -84,7 +89,8 @@ final class DataRequestController
                 'origin' => (string) $row->getAttribute('origin'),
                 'assignedToName' => $row->assigned_to === null ? null : $names[$row->assigned_to],
                 'createdAt' => PeopleLists::iso($row->created_at),
-                'dueAt' => PeopleLists::iso($row->due_at),
+                // An accepted deletion waits for its own date (CR-28): the last day to come back.
+                'dueAt' => PeopleLists::iso($row->erase_after !== null && $row->status === 'switched_off' ? $row->erase_after : $row->due_at),
                 'overdue' => $this->overdue($row),
                 'url' => PublicUrl::to(self::LIST.'/'.$row->id),
             ])->toArray(),
@@ -109,8 +115,10 @@ final class DataRequestController
         $phone = $requester->phone_enc;
         $job = $exports->find($row->export_job_id);
         $export = $job === null ? null : $exports->view($job, 0);
-        $open = in_array($row->status, DataRequests::OPEN, true);
-        $next = TransitionDataRequest::next($row);
+        // While the person is switched off nothing about them changes but by the undo (409 request_switched_off).
+        $off = SwitchedOff::requestsOf([$row->person_id]) !== [];
+        $open = ! $off && in_array($row->status, DataRequests::OPEN, true);
+        $next = $off ? [] : TransitionDataRequest::next($row);
         $url = PublicUrl::to(self::LIST.'/'.$row->id);
         $log->log($row->person_id, $row, AccessBasis::StaffPermission);
 
@@ -129,6 +137,7 @@ final class DataRequestController
                 'dueAt' => PeopleLists::iso($row->due_at),
                 'overdue' => $this->overdue($row),
                 'closedAt' => $row->closed_at === null ? null : PeopleLists::iso($row->closed_at),
+                'switchedOff' => self::switchedOff($row),
                 'export' => $export === null ? null : [
                     'status' => $export['status'],
                     'expiresAt' => $export['expiresAt'] === null ? null : PeopleLists::iso($export['expiresAt']),
@@ -147,8 +156,11 @@ final class DataRequestController
                 'update' => $next === [] ? null : $url,
                 'assignToMe' => $open && $row->assigned_to !== $reader->id ? $url : null,
                 'retryExport' => $open && ExportJobs::restartable($job) && $this->requests->askerRight($row) === AskerRight::Holds ? $url : null,
-                // Group F puts the address of its run-deletion route here (decision 33).
+                // Decision 33: the accept and its undo. There is no address that starts the end of a deletion.
+                // `runDeletion` is what the page of before CR-28 asks for; it goes with that page.
                 'runDeletion' => null,
+                'acceptDeletion' => $open && AcceptDeletion::startsFrom($row) && Gate::allows('accept', $row) ? $url.'/accept-deletion' : null,
+                'undoAccept' => $row->status === 'switched_off' && Gate::allows('undoAccept', $row) ? $url.'/undo-accept' : null,
                 'history' => $url.'/history',
                 'back' => PublicUrl::to(self::LIST),
             ],
@@ -169,16 +181,16 @@ final class DataRequestController
         return self::saved(self::LIST.'/'.strtolower($req));
     }
 
-    /** Accept and switch off (decision 33). Part F1 calls AcceptDeletion here; until then 404. */
-    public function acceptDeletion(): RedirectResponse
+    /** Accept and switch off (decision 33). A refusal comes back under `acceptDeletion`, wrong characters under `typed`. */
+    public function acceptDeletion(AcceptDeletionRequest $request, string $req, AcceptDeletion $accept): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        return self::saved(self::LIST.'/'.$accept->handle(self::actor($request), $req, $request->typed())->id);
     }
 
-    /** Take the accept back (decision 33). Part F1 calls UndoDeletionAccept here; until then 404. */
-    public function undoAccept(): RedirectResponse
+    /** Take a wrong accept back (decision 33). */
+    public function undoAccept(UndoAcceptRequest $request, string $req, UndoDeletionAccept $undo): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        return self::saved(self::LIST.'/'.$undo->handle(self::actor($request), $req, $request->reason())->id);
     }
 
     public function store(OpenDataRequestRequest $request, MakeDataRequest $make): RedirectResponse
@@ -196,6 +208,26 @@ final class DataRequestController
 
         return RecordHistoryPage::render('data_request', Person::query()->findOrFail($row->person_id)->display_name,
             $trail->forModel($row, ListQuery::from($request)), self::LIST.'/'.$row->id);
+    }
+
+    /**
+     * The days of an accepted deletion, and why its end is held up: a sentence, never the word behind it.
+     *
+     * @return array{acceptedAt: string, eraseAfter: string, lastNoticeAt: string|null, stopped: array{at: string, reason: string}|null}|null
+     */
+    private static function switchedOff(DataRightsRequest $row): ?array
+    {
+        if ($row->status !== 'switched_off' || $row->switched_off_at === null || $row->erase_after === null) {
+            return null;
+        }
+
+        return [
+            'acceptedAt' => PeopleLists::iso($row->switched_off_at),
+            'eraseAfter' => PeopleLists::iso($row->erase_after),
+            'lastNoticeAt' => $row->last_notice_at === null ? null : PeopleLists::iso($row->last_notice_at),
+            'stopped' => $row->stopped_at === null || $row->stopped_by === null ? null
+                : ['at' => PeopleLists::iso($row->stopped_at), 'reason' => StopReasons::sentence($row->stopped_by)],
+        ];
     }
 
     private function overdue(DataRightsRequest $row): bool

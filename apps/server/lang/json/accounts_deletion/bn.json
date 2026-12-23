@@ -1,0 +1,16 @@
+{
+    "accounts_deletion.stop.account_locked": "অ্যাকাউন্টটি লক করা আছে।",
+    "accounts_deletion.stop.consent_given": "ব্যক্তিটি আবার শর্তে সম্মতি দিয়েছেন।",
+    "accounts_deletion.stop.dependant_restorable": "পরিবার এখনও এই সদস্যকে ফিরিয়ে আনতে পারে।",
+    "accounts_deletion.stop.export_open": "তথ্যের একটি কপি এখনও তৈরি হচ্ছে বা নামানো যাচ্ছে।",
+    "accounts_deletion.stop.failed": "মোছার কাজটি শেষ হয়নি। সিস্টেম প্রতিদিন আবার চেষ্টা করে।",
+    "accounts_deletion.stop.last_adult": "পরিবারের নির্ভরশীল সদস্যদের দেখাশোনা শুধু এই ব্যক্তিই করতে পারেন। আগে আরেকজন প্রাপ্তবয়স্ক যোগ করতে হবে, অথবা নির্ভরশীল সদস্যদের সরাতে হবে।",
+    "accounts_deletion.stop.legal_hold": "এই ব্যক্তির উপর আইনি সংরক্ষণ আছে।",
+    "accounts_deletion.stop.no_manager": "এই তথ্য রাখার জন্য পরিবারের কেউ এখন সাইন ইন করতে পারছেন না।",
+    "accounts_deletion.stop.number_move_open": "এই ব্যক্তির নম্বর বদলের একটি অনুরোধ খোলা আছে।",
+    "accounts_deletion.stop.open_critical_alert": "আগে একজন ডাক্তারের সঙ্গে খোলা একটি বিষয় শেষ করতে হবে।",
+    "accounts_deletion.stop.other": "সিস্টেমের অন্য একটি অংশের এই তথ্য এখনও দরকার।",
+    "accounts_deletion.stop.requester_not_entitled": "যিনি অনুরোধ করেছেন তিনি আর এই তথ্যের দেখাশোনা করেন না।",
+    "accounts_deletion.stop.sms_unavailable": "এখন এসএমএস পাঠানো যাচ্ছে না।",
+    "accounts_deletion.typed_wrong": "লেখাটি মেলেনি। পাতায় দেখে আবার লিখুন।"
+}

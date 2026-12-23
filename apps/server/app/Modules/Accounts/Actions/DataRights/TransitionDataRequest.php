@@ -14,6 +14,7 @@ use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\DeletionNotices;
 use App\Modules\Accounts\Support\ExportJobs;
 use App\Modules\Accounts\Support\LostRequests;
+use App\Modules\Accounts\Support\SwitchedOff;
 use Closure;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -28,6 +29,9 @@ use Illuminate\Support\Facades\Gate;
  * Each also asks whether the one who asked still may (DataRequests::askerRight): while their login is locked the request
  * waits (409 `requester_locked`); when the right has ended the request is closed and the step answers 409
  * `requester_without_right`, with nothing else changed.
+ *
+ * While the person is switched off (CR-28) nothing here changes, not even a request that waits: 409 `request_switched_off`.
+ * It is asked before the right of the asker, who cannot sign in now and has lost nothing.
  *
  * A deletion never closes as `done` here: only RunDeletion may say that, after it has erased. An export has no step at
  * all: its job closes it, and operations only make a failed one again.
@@ -54,6 +58,7 @@ final class TransitionDataRequest
         private readonly ApplyCorrection $correction,
         private readonly DeletionNotices $deletionNotices,
         private readonly ExportJobs $exports,
+        private readonly SwitchedOff $switchedOff,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -153,6 +158,9 @@ final class TransitionDataRequest
             $this->requests->lockPerson($found->person_id);
             $request = DataRightsRequest::query()->whereKey($found->id)->lockForUpdate()->firstOrFail();
             Gate::forUser($staff)->authorize('update', $request);
+            if ($this->switchedOff->isOff($found->person_id)) {
+                throw new AccountsProblem('request_switched_off', 409);
+            }
             if (! in_array($request->status, DataRequests::OPEN, true)) {
                 throw new AccountsProblem('data_request_closed', 409);
             }
