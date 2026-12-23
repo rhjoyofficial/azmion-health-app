@@ -72,7 +72,7 @@ it('takes about four times as long for a file of four times the size', function 
     'p02 streams that share one length object, listed as often' => [function (int $times): string {
         $file = HostilePdf::onePage()->object(5, '1');
         for ($n = 0; $n < $times; $n++) {
-            $file->raw(($n + 100)." 0 obj<</Length 5 0 R/Filter/DCTDecode>>stream\nx\nendstream endobj\n");
+            $file->raw(($n + 100)." 0 obj<</Length 5 0 R/Subtype/XML>>stream\nx\nendstream endobj\n");
         }
 
         return $file->end(rows: wp11kf_listedAgain($file, $times));
@@ -83,7 +83,7 @@ it('takes about four times as long for a file of four times the size', function 
         for ($n = 0; $n < $times; $n++) {
             $rows .= "5 1\n".sprintf('%010d %05d n ', strlen($file->bytes), $n)."\n";
             $file->raw("5 {$n} obj 1 endobj\n");
-            $streams .= ($n + 100)." 0 obj<</Length 5 {$n} R/Filter/DCTDecode>>stream\nx\nendstream endobj\n";
+            $streams .= ($n + 100)." 0 obj<</Length 5 {$n} R/Subtype/XML>>stream\nx\nendstream endobj\n";
         }
 
         return $file->raw($streams)->end(rows: $rows);
@@ -135,7 +135,7 @@ it('charges xref rows by their width, so a predictor cannot buy hours with zeros
 });
 
 it('reads at most 200 tokens of filter parameters in one stream', function (int $entries, int|string $answer): void {
-    $pdf = HostilePdf::onePage()->object(5, HostilePdf::stream('x', '/Filter /DCTDecode /DecodeParms ['.str_repeat('null ', $entries).']'))->end();
+    $pdf = HostilePdf::onePage()->object(5, HostilePdf::stream(HostilePdf::jpeg(), '/Width 8 /Height 8 /Filter /DCTDecode /DecodeParms ['.str_repeat('null ', $entries).']'))->end();
 
     expect(HostilePdf::count($pdf))->toBe($answer);
 })->with([
