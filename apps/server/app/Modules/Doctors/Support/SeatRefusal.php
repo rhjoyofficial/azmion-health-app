@@ -9,6 +9,8 @@ final readonly class SeatRefusal
 {
     public const string ROLE_MISSING = 'role_missing';
 
+    public const string SPECIALITY_MISSING = 'speciality_missing';
+
     public const string NOT_APPROVED = 'not_approved';
 
     public const string CREDENTIALS_END = 'credentials_end';

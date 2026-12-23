@@ -82,7 +82,7 @@ final class SaveShift
             throw ShiftDesk::refuse('shift_started');
         }
         foreach (DutyShiftMember::query()->where('duty_shift_id', $shift->id)->orderBy('doctor_id')->get() as $member) {
-            $this->rules->assertFits($actor, $member->doctor_id, MemberRole::from($member->role), $values['starts_at'], $values['ends_at'], $shift->id);
+            $this->rules->assertFits($actor, $member->doctor_id, MemberRole::from($member->role), $values['speciality_id'], $values['starts_at'], $values['ends_at'], $shift->id);
         }
 
         $before = array_intersect_key($shift->attributesToArray(), $values);

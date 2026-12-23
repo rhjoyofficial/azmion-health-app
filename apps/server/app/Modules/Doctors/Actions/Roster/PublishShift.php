@@ -93,7 +93,7 @@ final class PublishShift
             throw ShiftDesk::refuse('duty_doctor_needed', 422);
         }
         foreach ($members as $member) {
-            $this->rules->assertFits($actor, $member->doctor_id, MemberRole::from($member->role), $shift->starts_at, $shift->ends_at, $shift->id);
+            $this->rules->assertFits($actor, $member->doctor_id, MemberRole::from($member->role), $shift->speciality_id, $shift->starts_at, $shift->ends_at, $shift->id);
         }
     }
 }
