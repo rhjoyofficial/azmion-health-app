@@ -137,39 +137,70 @@ class OwnHelperFiles {
     }
 }
 
-/** The kind of a message of pdf.js that ends the drawing orders of a page with an error. */
+/** The kind of a message of pdf.js that ends a stream with an error. */
 const STREAM_ERROR = 5;
 
 /**
  * Listens to what the worker says beside pdf.js, which goes on when a part of a page is lost: it draws the rest and calls
  * the page done. A lost part is either an error in the middle of the drawing orders or a picture sent as nothing.
+ *
+ * A loss belongs to its page for as long as the document is open. pdf.js keeps the orders of a drawing that was stopped,
+ * so the next drawing of that page may hear of no loss again; and a loss may arrive while another page is drawn. Both
+ * messages name their page through the question that pdf.js asked for its orders. One that names no page we asked for
+ * is a loss of the whole document.
  */
 function watchForHoles(port: Worker) {
-    let isPageLost = false;
-    // A picture that several pages share is sent once: after that no page of the document is trusted.
-    let isSharedLost = false;
+    const lostPages = new Set<number>();
+    const pageOfStream = new Map<unknown, number>();
+    const pageOfProxy = new Map<unknown, number>();
+    // Also for a picture that several pages share: it is sent once, so after that no page is trusted.
+    let isDocumentLost = false;
+
+    const lose = (page: number | undefined) => {
+        if (page === undefined) {
+            isDocumentLost = true;
+        } else {
+            lostPages.add(page);
+        }
+    };
+
+    const ask = port.postMessage.bind(port) as (
+        message: unknown,
+        transfer?: Transferable[],
+    ) => void;
+    port.postMessage = (message: unknown, transfer?: unknown) => {
+        const { action, streamId, data } = (message ?? {}) as {
+            action?: string;
+            streamId?: number;
+            data?: { pageIndex: number; pageProxyId: number };
+        };
+
+        if (action === 'GetOperatorList' && data) {
+            pageOfStream.set(streamId, data.pageIndex + 1);
+            pageOfProxy.set(data.pageProxyId, data.pageIndex + 1);
+        }
+
+        ask(message, transfer as Transferable[] | undefined);
+    };
 
     port.addEventListener('message', ({ data }: MessageEvent) => {
-        const { action, stream, data: sent } = data ?? {};
+        const { action, stream, streamId, data: sent } = data ?? {};
 
         if (stream === STREAM_ERROR) {
-            isPageLost = true;
+            lose(pageOfStream.get(streamId));
         } else if (action === 'obj' && sent?.[2] === 'Image' && !sent[3]) {
-            isPageLost = true;
+            lose(pageOfProxy.get(sent[1]));
         } else if (
             action === 'commonobj' &&
             sent?.[1] === 'Image' &&
             !sent[2]
         ) {
-            isSharedLost = true;
+            isDocumentLost = true;
         }
     });
 
     return {
-        startPage: () => {
-            isPageLost = false;
-        },
-        isWhole: () => !isPageLost && !isSharedLost,
+        isWhole: (page: number) => !isDocumentLost && !lostPages.has(page),
     };
 }
 
@@ -298,7 +329,6 @@ export async function openPdf(
                 canvas.width = Math.max(1, Math.floor(viewport.width));
                 canvas.height = Math.max(1, Math.floor(viewport.height));
 
-                holes.startPage();
                 const task = page.render({
                     canvas,
                     viewport,
@@ -310,7 +340,7 @@ export async function openPdf(
                 try {
                     await within(task.promise, timeLimitMs, stop);
 
-                    if (!holes.isWhole()) {
+                    if (!holes.isWhole(number)) {
                         throw new PdfRefused('broken');
                     }
                 } catch (error) {
