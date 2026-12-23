@@ -24,7 +24,9 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-10 decision 36: twelve website settings join; the groups of round 2 read them: 180 to 192.
 // plan-WP-10 group D: CmsImageCopies reads site.image_widths and low_data.image_max_kb: 192 to 190.
 // plan-WP-10 group T: SetCmsEntryTopics reads site.post_topics_max: 190 to 189.
-const SETTINGS_NOT_READ_YET_MAX = 189;
+// plan-WP-10 group A: the pages read the two store addresses, the health note, the page size of the blog and the four counts
+// of the home page: 189 to 181.
+const SETTINGS_NOT_READ_YET_MAX = 181;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -84,9 +86,7 @@ const SETTINGS_NOT_READ_YET = [
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
     // plan-WP-10 decision 36, round 1.
-    'apps.android_store_url', 'apps.ios_store_url', 'site.doctors_per_page', 'site.feeds_max_age_seconds',
-    'site.health_note_text', 'site.home_doctors', 'site.home_posts', 'site.home_questions', 'site.home_services',
-    'site.posts_per_page',
+    'site.doctors_per_page', 'site.feeds_max_age_seconds',
 ];
 
 /**

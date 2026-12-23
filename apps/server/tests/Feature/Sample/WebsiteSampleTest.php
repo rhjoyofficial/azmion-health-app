@@ -8,6 +8,7 @@ use App\Core\Time\TestClock;
 use App\Modules\Admin\Actions\CmsImageCopies;
 use App\Modules\Admin\Models\CmsTopic;
 use Database\Seeders\DatabaseSeeder;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\CmsFixtures;
@@ -48,6 +49,16 @@ function websiteSampleSeed(): void
 function websiteSampleReset(): void
 {
     test()->artisan('sample:reset')->expectsQuestion('This removes every sample row. Type RESET to continue', 'RESET')->assertExitCode(0);
+}
+
+/**
+ * The pictures of the website and their copies; other parts of the sample store files too.
+ *
+ * @return Builder<StoredFile>
+ */
+function websiteSamplePictures(): Builder
+{
+    return StoredFile::query()->where('object_key', 'like', 'cms%');
 }
 
 /** @return array<string, int> */
@@ -131,14 +142,11 @@ it('resets when a sample topic stands on a real post: the post stays with its ow
 it('takes its photo and the copies of it away, and no other picture', function (): void {
     $other = CmsFixtures::liveImage();
     websiteSampleSeed();
-    $photo = StoredFile::query()->where('object_key', 'like', 'cms/images/%')->whereKeyNot($other->id)->sole();
-    $copy = SiteFixtures::imageCopy($photo->id, 480);
-    $kept = SiteFixtures::imageCopy($other->id, 480);
+    SiteFixtures::imageCopy($other->id, 480);
 
     websiteSampleReset();
 
-    expect(StoredFile::query()->pluck('id')->sort()->values()->all())->toBe(collect([$other->id, $kept->id])->sort()->values()->all())
-        ->and(StoredFile::query()->whereKey([$photo->id, $copy->id])->count())->toBe(0);
+    expect(websiteSamplePictures()->pluck('object_key')->all())->toEqualCanonicalizing(["cms-variants/{$other->id}/w480", $other->object_key]);
 });
 
 it('stores the small copies of its photo once, the smallest light enough for low data, and removes them', function (): void {
@@ -151,15 +159,15 @@ it('stores the small copies of its photo once, the smallest light enough for low
         ->and($copies[0]['bytes'])->toBeLessThanOrEqual(app(SettingsService::class)->int('low_data.image_max_kb') * 1024);
 
     websiteSampleSeed();
-    expect(StoredFile::query()->count())->toBe(3);
+    expect(websiteSamplePictures()->count())->toBe(3);
 
     // A photo that is there without its copies gets them.
     StoredFile::query()->where('object_key', 'like', 'cms-variants/%')->toBase()->delete();
     websiteSampleSeed();
-    expect(StoredFile::query()->count())->toBe(3);
+    expect(websiteSamplePictures()->count())->toBe(3);
 
     websiteSampleReset();
-    expect(StoredFile::query()->count())->toBe(0);
+    expect(websiteSamplePictures()->count())->toBe(0);
 });
 
 it('fills the website: a hero with its photo, three steps, services, questions and a post', function (): void {
