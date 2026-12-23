@@ -18,7 +18,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * Who may open a file of a doctor (plan-WP-11 decision 14): a page of a document, the photo, the photo that waits.
  * The doctor: own pictures at any time, an own PDF only inside OwnDocumentWindow. Staff: the two reviewer keys, and never
- * a file of an application that was not sent (R9, H2: no consent was given yet). Nobody else, and every refusal is a 404. The route names it as `can:doctors.credential_file.view,file`.
+ * a file of an application that was not sent (R9, H2: no consent was given yet) or that was erased. Nobody else, and every refusal is a 404. The route names it as `can:doctors.credential_file.view,file`.
  */
 final class CredentialFilePolicy extends BasePolicy
 {
@@ -40,7 +40,7 @@ final class CredentialFilePolicy extends BasePolicy
             return $this->notFound();
         }
         if (DoctorRows::staffHolds($user, ...self::STAFF_KEYS)) {
-            $isSent = DB::table('doctors')->where('id', $doctorId)->where('status', '<>', DoctorStatus::Draft->value)->exists();
+            $isSent = DB::table('doctors')->where('id', $doctorId)->whereNull('erased_at')->where('status', '<>', DoctorStatus::Draft->value)->exists();
 
             return $isSent ? Response::allow() : $this->notFound();
         }

@@ -56,6 +56,13 @@ final class HostilePdf
         return "<< {$dictionary}".($deflate ? ' /Filter /FlateDecode' : '').' /Length '.strlen($data)." >>\nstream\n{$data}\nendstream";
     }
 
+    /** The start of a JPEG with three colours up to its data, which is whatever follows. */
+    public static function jpeg(int $width = 8, int $height = 8): string
+    {
+        return "\xFF\xD8\xFF\xC0\0\x11\x08".pack('nn', $height, $width)."\x03\1\x11\0\2\x11\0\3\x11\0"
+            ."\xFF\xDA\0\x0C\x03\1\0\2\0\3\0\0\x3F\0";
+    }
+
     /** @param  array<int, string>  $objects */
     public static function objectStream(array $objects): string
     {

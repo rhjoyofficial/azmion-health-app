@@ -281,13 +281,14 @@ describe('the filters of page content: the viewer decodes it, so what it grows t
         'no end mark' => fn (): array => ['[ /ASCII85Decode /FlateDecode ]', wp11kf3_text((string) gzcompress('BT ET'))],
         'hex over Flate' => fn (): array => ['[ /ASCIIHexDecode /FlateDecode ]', bin2hex((string) gzcompress('BT ET')).'>'],
         'hex over Flate, the last digit left out' => fn (): array => ['[ /AHx /FlateDecode ]', strtoupper(bin2hex((string) gzcompress('BT ET'))).'0>'],
+        'hex over Flate, with every kind of white space' => fn (): array => ['[ /AHx /FlateDecode ]', implode(" \t\r\n\f\0", str_split(bin2hex((string) gzcompress('BT ET')), 5)).'>'],
         'text alone' => ['/ASCII85Decode', '6<#\'~>'],
         'hex alone' => ['/ASCIIHexDecode', '4254>'],
         'ImageMagick: run lengths' => ['[ /RunLengthDecode ]', "\x01ab\x80"],
-        'ReportLab: a picture as text' => ['[ /ASCII85Decode /DCTDecode ]', 's4IA0~>', '/Subtype /Image'],
-        'a picture as text over Flate' => ['[ /ASCII85Decode /FlateDecode ]', 'Gar8O~>', '/Subtype /Image'],
-        'a photo in Flate' => ['[ /FlateDecode /DCTDecode ]', 'x', '/Subtype /Image'],
-        'a picture in LZW' => ['/LZWDecode', "\x80\x0B\x60", '/Subtype /Image'],
+        'ReportLab: a picture as text' => fn (): array => ['[ /ASCII85Decode /DCTDecode ]', wp11kf3_text(HostilePdf::jpeg()).'~>', '/Subtype /Image /Width 8 /Height 8'],
+        'a picture as text over Flate' => fn (): array => ['[ /ASCII85Decode /FlateDecode ]', wp11kf3_text((string) gzcompress(str_repeat('a', 64))).'~>', '/Subtype /Image /Width 8 /Height 8 /BitsPerComponent 8 /ColorSpace /DeviceGray'],
+        'a photo in Flate' => fn (): array => ['[ /FlateDecode /DCTDecode ]', (string) gzcompress(HostilePdf::jpeg()), '/Subtype /Image /Width 8 /Height 8'],
+        'a picture in LZW' => ['/LZWDecode', "\x80\x0B\x60\x50\x22\x0C\x0C\x85\x01", '/Subtype /Image /Width 8 /Height 8 /BitsPerComponent 8 /ColorSpace /DeviceGray'],
     ]);
 
     it('refuses what can grow without a count', function (string $filter, string $data, string $more = ''): void {
@@ -311,6 +312,9 @@ describe('the filters of page content: the viewer decodes it, so what it grows t
         'text that is no zlib data' => ['[ /ASCII85Decode /FlateDecode ]', '87cURD]i~>'],
         'text cut off' => fn (): array => ['[ /ASCII85Decode /FlateDecode ]', substr(wp11kf3_text((string) gzcompress('BT (abc) Tj ET')), 0, 12).'~>'],
         'a character that is no digit' => fn (): array => ['[ /ASCII85Decode /FlateDecode ]', wp11kf3_sound('!!v!!~>')],
+        // White space by the PDF standard, but the viewer counts them as digits and gets other bytes than we would.
+        'text with a form feed' => fn (): array => ['[ /ASCII85Decode /FlateDecode ]', substr_replace(wp11kf3_sound('~>'), "\f", 5, 0)],
+        'text with a NUL' => fn (): array => ['[ /ASCII85Decode /FlateDecode ]', substr_replace(wp11kf3_sound('~>'), "\0", 5, 0)],
         'a group too large' => fn (): array => ['[ /ASCII85Decode /FlateDecode ]', wp11kf3_sound('uuuuu~>')],
         'one digit left over' => fn (): array => ['[ /ASCII85Decode /FlateDecode ]', wp11kf3_sound('!~>')],
         'more after the end mark' => fn (): array => ['[ /ASCII85Decode /FlateDecode ]', wp11kf3_sound('~>!!')],

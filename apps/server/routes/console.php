@@ -5,9 +5,11 @@ declare(strict_types=1);
 use App\Core\Audit\SealAuditDay;
 use App\Core\Http\Models\IdempotencyKey;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\Doctors\Jobs\ExpireCredentialsJob;
 use App\Modules\Doctors\Jobs\GenerateSlotsJob;
 use App\Modules\Doctors\Jobs\PruneSlotsJob;
 use App\Modules\Doctors\Jobs\ShiftTickJob;
+use App\Modules\Doctors\Jobs\WarnCredentialsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Foundation\Inspiring;
@@ -39,6 +41,11 @@ Schedule::job(new PromoteScheduledCms)->everyMinute()->withoutOverlapping();
 // Bookable times (plan-WP-11 decision 37): the new last day for every doctor, then the old free ones go.
 Schedule::job(new GenerateSlotsJob)->dailyAt('01:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new PruneSlotsJob)->dailyAt('02:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Doctors' documents (plan-WP-11 decision 17): one ends with its last day in Dhaka. Every hour, so a run that failed at midnight is
+// made good before the morning; the reminders go out at eight.
+Schedule::job(new ExpireCredentialsJob)->hourlyAt(5)->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new WarnCredentialsJob)->dailyAt('08:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
