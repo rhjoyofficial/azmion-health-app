@@ -87,10 +87,9 @@ export default function PhoneMove({
         move.status === 'pending' &&
         !returns &&
         move.oldNumberAnswer === 'does_not_know';
-    // In a way back both sides are heard and no answer stops the check.
+    // In a way back both sides are heard and no answer stops the check. Where one does, nothing is
+    // checked: the server asks for no face and no note, the reason says it all.
     const stops = !returns && said === 'does_not_know';
-    // With that answer the reason says it all: the server asks for no note.
-    const asksNote = said !== 'does_not_know';
     // For the one who may approve the server alone decides: no address yet, so the line stands. When
     // something else keeps the address away it tells nothing about the time, so the time is
     // compared with the moment the page was opened (no running timer).
@@ -128,7 +127,7 @@ export default function PhoneMove({
             next.old_number_answer = t('accounts.admin.move.error.answer');
         }
 
-        if (asksNote && written < NOTE.min) {
+        if (!stops && written < NOTE.min) {
             next.note =
                 written === 0
                     ? t('accounts.admin.move.error.note')
@@ -149,7 +148,7 @@ export default function PhoneMove({
         const atFields = Object.fromEntries(
             CHECK_FIELDS.filter(
                 (field) =>
-                    all[field] !== undefined && (field !== 'note' || asksNote),
+                    all[field] !== undefined && (field !== 'note' || !stops),
             ).map((field) => [field, all[field]]),
         ) as CheckErrors;
         const other = Object.entries(all).find(
@@ -190,7 +189,7 @@ export default function PhoneMove({
                 data:
                     pending === 'check'
                         ? {
-                              ...(asksNote ? { note: note.trim() } : {}),
+                              ...(stops ? {} : { note: note.trim() }),
                               reason,
                               face_matched: face,
                               old_number_answer: said,
@@ -495,7 +494,7 @@ export default function PhoneMove({
                                 onChange={(answer) => {
                                     setSaid(answer);
                                     setErrors(({ note: noteError }) =>
-                                        answer === 'does_not_know'
+                                        answer === 'does_not_know' && !returns
                                             ? {}
                                             : { note: noteError },
                                     );
@@ -524,7 +523,7 @@ export default function PhoneMove({
                                     </div>
                                 </Alert>
                             ) : null}
-                            {asksNote ? (
+                            {stops ? null : (
                                 <FormField
                                     label={t('accounts.admin.move.note')}
                                     hint={t('accounts.admin.move.note_hint', {
@@ -545,7 +544,7 @@ export default function PhoneMove({
                                         />
                                     )}
                                 </FormField>
-                            ) : null}
+                            )}
                             <Button
                                 variant={stops ? 'secondary' : 'primary'}
                                 className="self-start"
