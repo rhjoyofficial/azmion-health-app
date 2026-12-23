@@ -872,6 +872,14 @@ it('finds a header split anywhere across two 64 KiB reads', function (int $shift
     expect(pdfCheck($pdf))->toBe('pdf_unreadable');
 })->with(range(-4, 12));
 
+it('refuses a header in stream data or a text whose parts stand apart by a byte only PDFium takes for space (review RW11-1KA2, n08)', function (string $space): void {
+    $header = "\n9{$space}0{$space}obj";
+    expect(pdfCheck(pdfWith(pdfImage(4, "\xFF\xD8\xFF{$header}\n<< /S /JavaScript >>\nendobj\n\xFF\xD9"))))->toBe('pdf_unreadable')
+        ->and(pdfCheck(pdfWith(pdfImage(4, "\xFF\xD8\xFF{$header}{$space}<< /S /JavaScript >>"))))->toBe('pdf_unreadable')
+        ->and(pdfCheck(pdfWith(pdfImage(4, "\xFF\xD8\xFF{$space}trailer{$space}<< /Root 9 0 R >>"))))->toBe('pdf_unreadable')
+        ->and(pdfCheck(pdfWith("3 0 obj\n<< /Title (x{$header}\n<< /S /JavaScript >>\nendobj) >>\nendobj\n")))->toBe('pdf_unreadable');
+})->with(['0x80' => "\x80", '0xFF' => "\xFF", 'a plain space' => ' ']);
+
 it('refuses object syntax inside a text string or a comment, where a line-based repair finds it', function (string $object): void {
     expect(pdfCheck(pdfWith($object)))->toBe('pdf_unreadable');
 })->with([
