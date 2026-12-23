@@ -23,6 +23,8 @@ const DOCTOR_DOORS = [
 const DOCTOR_DOOR_GUARDS = [
     'database/migrations/2026_12_22_011000_extend_doctor_tables.php',
     'database/migrations/2026_12_22_011020_create_fee_offers_and_fee_guard.php',
+    // slots_taken_delete_guard: a taken slot of a sample doctor goes with sample:reset only.
+    'database/migrations/2026_12_22_011030_extend_schedule_tables.php',
 ];
 
 /** @return list<string> the server files that hold this text, relative to apps/server */
@@ -39,7 +41,7 @@ function wp11kb_files_with(string $text): array
     return $found;
 }
 
-test('a door of the doctor tables is opened by its one writer and read by the two guards only', function (string $flag, array $writers): void {
+test('a door of the doctor tables is opened by its one writer and read by the guards only', function (string $flag, array $writers): void {
     $found = wp11kb_files_with($flag);
 
     expect(array_values(array_diff($found, $writers, DOCTOR_DOOR_GUARDS)))->toBe([], "{$flag} is named by a file that may not open it")

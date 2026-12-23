@@ -126,6 +126,8 @@ describe('the status of a doctor', function (): void {
         $went = [];
         foreach (DoctorStatus::values() as $to) {
             $doctor = Doctor::factory()->create(['status' => $from, 'is_bookable' => false]);
+            // Who applies has the day of it, written with the move (doctors_applied_submitted_check).
+            $to === 'applied' && $doctor->fill(['submitted_at' => '2027-01-15 05:00:00+00']);
             try {
                 $doctor->transitionTo($to, 'a reason');
                 $went[] = $to;

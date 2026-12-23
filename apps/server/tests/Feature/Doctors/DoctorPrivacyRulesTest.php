@@ -106,7 +106,7 @@ it('has no file of an application that was never sent for staff, the photo neith
             ->and($this->answer->link($staff, $file))->toBeNull()
             ->and($may($doctor->user, $file))->toBeTrue();
     }
-    DB::table('doctors')->where('id', $doctor->id)->update(['status' => 'applied']);
+    DB::table('doctors')->where('id', $doctor->id)->update(['status' => 'applied', 'submitted_at' => '2027-01-15 05:00:00+00']);
     expect($may($staff, $paper))->toBeTrue()->and($may($staff, $photo))->toBeTrue();
 })->with(['doctors.applications.decide', 'doctors.credentials.approve']);
 

@@ -201,7 +201,8 @@ it('does not open a decided document with a link made while it waited, nor after
     $file = ($this->paper)(WP11KB_PNG, 'image/png');
     $this->actingAs($this->reviewer);
     $before = (string) $this->answer->link($this->reviewer, $file);
-    DoctorCredential::query()->where('file_id', $file->id)->sole()->update(['status' => 'verified']);
+    DoctorCredential::query()->where('file_id', $file->id)->sole()
+        ->update(['status' => 'verified', 'verified_by' => $this->reviewer->id, 'verified_at' => '2027-01-15 06:00:00+00']);
     $this->get($before)->assertNotFound();
 
     $url = $this->answer->linkWithReason($this->reviewer, $file, 'a second look');
