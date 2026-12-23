@@ -16,16 +16,21 @@ use stdClass;
 
 /**
  * Who may sit on a duty shift (plan-WP-11 decision 42): the role of the seat, an approved application, a registration that
- * lasts to the shift's last day in Dhaka, no other shift and no held or booked time in those hours. Asked under the
- * doctor's calendar lock when a seat is given, when the times change and at publish.
+ * lasts to the shift's last day in Dhaka, for a duty doctor the speciality of the shift, no other shift and no held or
+ * booked time in those hours. Asked under the doctor's calendar lock when a seat is given, when the shift changes and at
+ * publish.
  *
  * Operations read the whole reason and the times. A supervisor is a colleague: they learn only that this doctor cannot be
  * chosen, never about a registration, a status or an hour of another plan.
  */
 final class SeatRules
 {
-    /** The first reason that stands in the way, or null. $exceptShiftId: the shift the seat belongs to. */
-    public function refusal(string $doctorId, MemberRole $role, CarbonImmutable $startsAt, CarbonImmutable $endsAt, ?string $exceptShiftId = null): ?SeatRefusal
+    /**
+     * The first reason that stands in the way, or null. $exceptShiftId: the shift the seat belongs to.
+     *
+     * @param  string|null  $specialityId  the speciality of the shift; null for the kinds that name none
+     */
+    public function refusal(string $doctorId, MemberRole $role, ?string $specialityId, CarbonImmutable $startsAt, CarbonImmutable $endsAt, ?string $exceptShiftId = null): ?SeatRefusal
     {
         $doctor = DB::table('doctors')->where('id', $doctorId)->first(['user_id', 'status', 'erased_at', 'credentials_valid_until']);
         if ($doctor === null || $doctor->status !== DoctorStatus::Approved->value || $doctor->erased_at !== null) {
@@ -38,6 +43,11 @@ final class SeatRules
         }
         if (! self::holds((string) $doctor->user_id, $role)) {
             return new SeatRefusal($doctorId, SeatRefusal::ROLE_MISSING);
+        }
+        // The queue sends the patients of that speciality to the duty doctors; the supervisor only looks after the shift.
+        if ($specialityId !== null && $role === MemberRole::DutyDoctor
+            && ! DB::table('doctor_specialities')->where('doctor_id', $doctorId)->where('speciality_id', $specialityId)->exists()) {
+            return new SeatRefusal($doctorId, SeatRefusal::SPECIALITY_MISSING);
         }
 
         $window = [self::moment($startsAt), self::moment($endsAt)];
@@ -58,9 +68,9 @@ final class SeatRules
     }
 
     /** @throws DoctorProblem 422, in the words the reader may have */
-    public function assertFits(User $actor, string $doctorId, MemberRole $role, CarbonImmutable $startsAt, CarbonImmutable $endsAt, ?string $exceptShiftId = null): void
+    public function assertFits(User $actor, string $doctorId, MemberRole $role, ?string $specialityId, CarbonImmutable $startsAt, CarbonImmutable $endsAt, ?string $exceptShiftId = null): void
     {
-        $refusal = $this->refusal($doctorId, $role, $startsAt, $endsAt, $exceptShiftId);
+        $refusal = $this->refusal($doctorId, $role, $specialityId, $startsAt, $endsAt, $exceptShiftId);
         if ($refusal !== null) {
             throw self::problem($actor, $refusal);
         }

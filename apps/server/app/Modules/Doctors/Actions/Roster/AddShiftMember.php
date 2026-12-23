@@ -57,7 +57,7 @@ final class AddShiftMember
             if ($ended && Gate::forUser($actor)->denies('manage', $shift)) {
                 throw ShiftDesk::refuse('seat_ended', 409, 'doctor_id');
             }
-            $this->rules->assertFits($actor, $doctorId, $role, $shift->starts_at, $shift->ends_at, $shift->id);
+            $this->rules->assertFits($actor, $doctorId, $role, $shift->speciality_id, $shift->starts_at, $shift->ends_at, $shift->id);
 
             $gone = [];
             if ($role === MemberRole::Supervisor) {
