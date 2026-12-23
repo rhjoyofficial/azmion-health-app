@@ -97,6 +97,7 @@ final class AuthPages
 
         return match ($step) {
             SignInStep::SecondStep => "{$base}/sign-in/second-step",
+            SignInStep::GateSwitchedOff => "{$base}/sign-in/gates/keep-account",
             SignInStep::GateSetPin => "{$base}/sign-in/gates/set-pin",
             SignInStep::GateEnrol => "{$base}/sign-in/gates/enrol",
             SignInStep::GateConsent => "{$base}/sign-in/gates/consent",

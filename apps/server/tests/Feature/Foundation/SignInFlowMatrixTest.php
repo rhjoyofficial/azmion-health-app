@@ -242,7 +242,8 @@ it('answers each account state with the right step or problem (pairwise, decisio
         'patient locked' => ['problem', 'account_locked'],
         // Group A's DeliverCode sends no code to a locked staff account (enumeration-safe): any code is wrong.
         'staff locked' => ['problem', 'code_invalid'],
-        'patient closed' => ['problem', 'number_had_account'],
+        // plan-WP-08 decision 51 (CR-28): switched off, not gone. After the code and the PIN the person may keep the account.
+        'patient closed' => ['redirect', '/app/sign-in/gates/keep-account'],
         'patient reset required' => ['redirect', '/app/pin/forgot'],
         'staff reset required' => ['problem', 'ask_admin'],
         'staff without pin, window open' => ['redirect', '/admin/sign-in/gates/set-pin'],

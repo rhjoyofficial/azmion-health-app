@@ -20,7 +20,7 @@ use Illuminate\Support\Facades\Gate;
  */
 final class PeopleLists
 {
-    /** What own and family_manager hold: every scope that is not a single item or a removed record. */
+    /** What own and family_manager hold: every scope that is not a single item, a removed or a switched-off record. */
     private const array ALL_SCOPES = [
         'profile', 'bookings', 'consults', 'consult_on_behalf', 'prescriptions', 'vault_all', 'payments', 'recordings', 'act_for', 'manage',
     ];
@@ -48,7 +48,7 @@ final class PeopleLists
     {
         $actsForOthers = Gate::forUser($viewer)->allows(AccountPermissions::ACTING_FOR);
 
-        return array_values(Person::query()->whereNull('deleted_at')->whereNull('erased_at')
+        return array_values(Person::query()->open()
             ->where(fn ($people) => $people->where('user_id', $viewer->id)
                 ->when($actsForOthers, fn ($people) => $people->orWhereRaw(self::MANAGES, [$viewer->id])))
             ->orderByRaw('(user_id IS NOT DISTINCT FROM ?) DESC', [$viewer->id])->orderBy('display_name')->orderBy('id')->limit($limit)
@@ -79,7 +79,7 @@ final class PeopleLists
         $query = Person::query()->select('persons.*')
             ->selectRaw("{$manages} AS manages", [$viewer->id])
             ->selectRaw("{$scopes} AS caregiver_scopes", $scopeValues)
-            ->whereNull('deleted_at')->whereNull('erased_at')
+            ->open()
             ->where(fn ($people) => $people->where('user_id', $viewer->id)
                 ->when($actsForOthers, fn ($people) => $people->orWhereRaw($manages, [$viewer->id])->orWhereRaw("{$scopes} IS NOT NULL", $scopeValues)))
             ->orderByRaw('(user_id IS NOT DISTINCT FROM ?) DESC', [$viewer->id]);
@@ -140,9 +140,10 @@ final class PeopleLists
         }
         $now = $this->clock->now()->format('Y-m-d H:i:s.uP');
         $marks = implode(',', array_fill(0, count($personIds), '?'));
+        $open = SwitchedOff::openSql('p');
         $rows = DB::select(<<<SQL
             SELECT p.id FROM persons p
-            WHERE p.id IN ({$marks}) AND p.deleted_at IS NULL AND p.erased_at IS NULL AND (
+            WHERE p.id IN ({$marks}) AND {$open} AND (
                 p.user_id = ?
                 OR EXISTS (SELECT 1 FROM family_members d
                     JOIN family_members m ON m.family_group_id = d.family_group_id

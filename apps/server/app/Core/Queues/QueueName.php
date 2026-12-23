@@ -16,4 +16,7 @@ enum QueueName: string
 {
     case Default = 'default';
     case Maintenance = 'maintenance';
+
+    /** "My data" exports: up to 5 minutes each, read through the connection `redis-reports` (its longer retry_after). */
+    case Reports = 'reports';
 }

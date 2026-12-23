@@ -6,6 +6,7 @@ use App\Modules\Accounts\Actions\DataRights\TransitionDataRequest;
 use App\Modules\Accounts\Http\Requests\Admin\WorkDataRequestRequest;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Support\LegalHolds;
+use Carbon\CarbonImmutable;
 use Tests\Support\AccessFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
@@ -41,7 +42,7 @@ it('places a legal hold whatever the deletion request says and with the login sw
     foreach (['received' => [], 'in_progress' => ['in_progress'], 'waiting_patient' => ['in_progress', 'waiting_patient'], 'refused' => ['in_progress', 'refused']][$status] as $step) {
         $request->forceFill(['status' => $step])->save();
     }
-    $user->forceFill(['status' => 'closed'])->save();
+    $user->forceFill(['status' => 'closed', 'closed_at' => CarbonImmutable::now()])->save();
     RightsFixtures::panel(AccessFixtures::staff(['ADM'], 'Admin One'), stepUp: true);
 
     PeopleFixtures::form('post', '/admin/legal-holds', ['person_id' => $person->id, 'reason' => 'Court order 12 of 2027, police station Barguna'], '/admin/legal-holds')

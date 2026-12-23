@@ -150,7 +150,7 @@ return [
         'caregiver_links.ended_by', 'caregiver_links.invited_by', 'cms_entry_versions.edited_by',
         'complaint_events.by_user_id', 'complaints.assigned_to', 'consent_documents.published_by',
         'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'coupons.created_by',
-        'danger_sign_checks.checked_by_user_id', 'data_rights_requests.assigned_to', 'data_rights_requests.requested_by',
+        'danger_sign_checks.checked_by_user_id', 'data_rights_requests.accepted_by', 'data_rights_requests.assigned_to', 'data_rights_requests.requested_by',
         'device_sessions.revoked_by', 'doctor_approval_reviews.reviewer_id', 'doctor_credentials.verified_by',
         'doctors.approved_by', 'duty_shifts.created_by', 'emergency_accesses.reviewed_by', 'emergency_accesses.user_id',
         'export_jobs.requested_by', 'fee_schedules.created_by', 'files.uploaded_by', 'fraud_signals.reviewed_by',

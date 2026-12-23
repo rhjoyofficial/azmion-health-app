@@ -230,3 +230,34 @@ it('collects what a section exported and what it erased', function (): void {
             ['table' => 'consent_records', 'method' => 'kept', 'rows' => 3, 'detail' => 'retention.consent_records.years_after_close'],
         ]);
 });
+
+it('hands over the files of a section to delete after the commit, each id once (plan-WP-08 decision 31)', function (): void {
+    $first = (new ErasureReport)->files(['f-1', 'f-2'])->files(['f-2']);
+    $second = (new ErasureReport)->files(['f-3', 'f-3', 'f-1']);
+
+    expect($first->fileIds())->toBe(['f-1', 'f-2'])
+        ->and($second->fileIds())->toBe(['f-3', 'f-1'])
+        ->and(array_values(array_unique([...$first->fileIds(), ...$second->fileIds()])))->toBe(['f-1', 'f-2', 'f-3'])
+        ->and((new ErasureReport)->fileIds())->toBe([])
+        // The lines name only how many: an id is for the job, never for the outcome a person reads.
+        ->and((new ErasureReport)->deleted('files', 2)->files(['f-1', 'f-2'])->lines())->toBe([['table' => 'files', 'method' => 'deleted', 'rows' => 2, 'detail' => null]]);
+});
+
+it('refuses a blocker whose word is not one plain word, so nothing is accepted or erased', function (string $word, bool $good): void {
+    app()->instance('pdr.odd_blocker', new class($word) implements ErasureBlocker
+    {
+        public function __construct(private readonly string $word) {}
+
+        public function blocks(string $personId): ?string
+        {
+            return $this->word;
+        }
+    });
+    app()->tag(['pdr.odd_blocker'], PersonDataRegistry::BLOCKERS);
+    $ask = fn (): array => app(PersonDataRegistry::class)->blockersFor((string) Str::uuid7());
+
+    $good ? expect($ask())->toBe([$word]) : expect($ask)->toThrow(LogicException::class, 'blocker');
+})->with([
+    ['open_critical_alert', true], ['a', true], [str_repeat('a', 63), true],
+    ['', false], ['Open alert', false], ['1st', false], ["live_booking\n", false], ['live-booking', false], [str_repeat('a', 64), false],
+]);

@@ -10,6 +10,8 @@ use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\People\Contracts\SwitchedOffPeople;
+use App\Core\People\Contracts\WayBack;
 use App\Core\Settings\SettingChanged;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Actions\Consent\DeletionNotJoined;
@@ -27,8 +29,10 @@ use App\Modules\Accounts\Policies\LegalHoldPolicy;
 use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
+use App\Modules\Accounts\Support\AccountWayBack;
 use App\Modules\Accounts\Support\PatientDisplayNames;
 use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonFacts;
 use App\Modules\Accounts\Support\PrivacyFilter;
 use App\Modules\Accounts\Support\Sections\CaregiverSection;
 use App\Modules\Accounts\Support\Sections\ConsentSection;
@@ -36,6 +40,7 @@ use App\Modules\Accounts\Support\Sections\FamilySection;
 use App\Modules\Accounts\Support\Sections\ProfileSection;
 use App\Modules\Accounts\Support\Sections\RequestsSection;
 use App\Modules\Accounts\Support\Sections\SecuritySection;
+use App\Modules\Accounts\Support\SwitchedOff;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Routing\Router;
 use Illuminate\Support\Facades\Event;
@@ -60,6 +65,11 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->scoped(PersonAccess::class);
         $this->app->scoped(ActingForResolver::class, fn (Application $app): PersonAccess => $app->make(PersonAccess::class));
         $this->app->scoped(ShareResolver::class, fn (Application $app): PersonAccess => $app->make(PersonAccess::class));
+        // plan-WP-08 decision 51 (CR-28): who is switched off, for every module that acts for a person; and decision 3, the
+        // plain facts of a person for the modules that may not use our models.
+        $this->app->bind(SwitchedOffPeople::class, SwitchedOff::class);
+        $this->app->bind(WayBack::class, AccountWayBack::class);
+        $this->app->scoped(PersonFacts::class);
         // Review RW8AF, F1: the lock of an account ends the invitations it has sent.
         $this->app->bind(SentInvitations::class, EndSentInvitations::class);
         // plan-WP-08 decision 47: an export link never outlives its file.
@@ -98,7 +108,6 @@ final class AccountsServiceProvider extends ServiceProvider
         }
 
         Route::middleware('web')->group(__DIR__.'/routes/web.php');
-        Route::middleware('web')->group(__DIR__.'/routes/admin.php');
         Route::middleware('api')->prefix('api/v1')->group(__DIR__.'/routes/api.php');
         // plan-WP-08 group D2: the admin pages of the module (web routes; there is no admin API) and the policy of a number move.
         Gate::policy(PhoneChangeRequest::class, PhoneChangeRequestPolicy::class);

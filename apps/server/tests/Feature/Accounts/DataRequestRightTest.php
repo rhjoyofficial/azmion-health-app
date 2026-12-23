@@ -143,7 +143,22 @@ it('closes the requests of an adult who leaves or is taken out of the family, an
         ->and($other->person_id)->toBe($child->id)
         ->and($other->body_enc)->toBe('A data request about Tuni was closed before it was finished. You can ask again in My data.');
     drgStep($request, ['status' => 'in_progress'])->assertStatus(409)->assertJsonPath('code', 'data_request_closed');
-})->with(['leaves', 'is taken out'])->with(['correction', 'deletion', 'export']);
+})->with([
+    ['leaves', 'correction'], ['leaves', 'deletion'], ['leaves', 'export'], ['is taken out', 'correction'], ['is taken out', 'export'],
+]);
+
+/* The one that is missing above (plan decision 16, CR-28): while a deletion of a dependant is open, nobody puts a manager out. */
+it('keeps the adult who asked for a deletion in the family, and the request with them', function (): void {
+    ['salma' => $salma, 'karim' => $karim, 'group' => $group, 'child' => $child, 'member' => $member] = drgFamily();
+    $request = drgAsk($karim, $child, 'deletion');
+    PeopleFixtures::web($salma);
+
+    $answer = PeopleFixtures::form('delete', "/app/family/{$group->id}/members/{$member->id}", [], '/app/family')->assertStatus(303);
+
+    expect(PeopleFixtures::errors($answer))->toHaveKey('form')
+        ->and($member->refresh()->left_at)->toBeNull()
+        ->and($request->refresh()->status)->toBe('received');
+});
 
 it('closes what was asked about a dependant who is removed, and keeps the export for the restore window', function (): void {
     ['salma' => $salma, 'karim' => $karim, 'group' => $group, 'child' => $child] = drgFamily();
@@ -246,7 +261,7 @@ it('waits for a login that is locked, and closes the request of one that is clos
     $user->forceFill(['status' => 'active'])->save();
     drgStep($request, ['status' => 'in_progress'])->assertStatus(303);
     $afterUnlock = $request->refresh()->status;
-    $user->forceFill(['status' => 'closed'])->save();
+    $user->forceFill(['status' => 'closed', 'closed_at' => CarbonImmutable::now()])->save();
     drgStep($request, ['status' => 'done', 'outcome' => 'We corrected it'])->assertStatus(409)->assertJsonPath('code', 'requester_without_right');
 
     expect($whileLocked)->toBe('received')->and($afterUnlock)->toBe('in_progress');
@@ -258,7 +273,7 @@ it('waits for a login that is locked, and closes the request of one that is clos
 it('tells the family but not a closed login of an adult who had asked', function (): void {
     ['salma' => $salma, 'karim' => $karim, 'child' => $child] = drgFamily();
     $request = drgAsk($karim, $child, 'correction');
-    $karim->forceFill(['status' => 'closed'])->save();
+    $karim->forceFill(['status' => 'closed', 'closed_at' => CarbonImmutable::now()])->save();
 
     drgStep($request, ['status' => 'in_progress'])->assertStatus(409)->assertJsonPath('code', 'requester_without_right');
 
@@ -401,7 +416,7 @@ it('works on what operations opened while the person is a removed dependant, who
     RightsFixtures::panel($opener, stepUp: true);
     PeopleFixtures::form('post', '/admin/data-requests', ['person_id' => $child->id, 'type' => $type, 'reason' => 'The father wrote to us on paper'], '/admin/data-requests')->assertSessionHasNoErrors();
     $request = DataRightsRequest::query()->where('person_id', $child->id)->sole();
-    $opener->forceFill(['status' => 'closed'])->save();
+    $opener->forceFill(['status' => 'closed', 'closed_at' => CarbonImmutable::now()])->save();
     if ($restored) {
         DB::table('persons')->where('id', $child->id)->update(['deleted_at' => null]);
         DB::table('family_members')->where('person_id', $child->id)->update(['left_at' => null]);
@@ -448,7 +463,7 @@ it('offers to make a failed export again only while it can be made', function ()
     $request = drgAsk($user, $person, 'export');
     (new ExportDataJob((string) $request->export_job_id))->failed(new RuntimeException('no store'));
     $button = function (string $status) use ($user, $request): ?string {
-        $user->forceFill(['status' => $status])->save();
+        $user->forceFill(['status' => $status, 'closed_at' => $status === 'closed' ? now() : null])->save();
         RightsFixtures::panel($this->ops);
 
         return PeopleFixtures::page("/admin/data-requests/{$request->id}")[1]['actions']['retryExport'];

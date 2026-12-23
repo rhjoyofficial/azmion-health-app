@@ -226,6 +226,21 @@ return [
             'timeout' => 60,
             'nice' => 0,
         ],
+
+        // "My data" exports: long work with one worker of its own. Its connection waits 330 seconds before it hands a job to
+        // another worker, longer than the 300 an export may take (tests/Architecture/QueuesTest.php).
+        'supervisor-reports' => [
+            'connection' => 'redis-reports',
+            'queue' => [QueueName::Reports->value],
+            'balance' => false,
+            'maxProcesses' => 1,
+            'maxTime' => 0,
+            'maxJobs' => 0,
+            'memory' => 256,
+            'tries' => 1,
+            'timeout' => 300,
+            'nice' => 0,
+        ],
     ],
 
     'environments' => [

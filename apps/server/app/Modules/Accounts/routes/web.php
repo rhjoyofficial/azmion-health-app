@@ -13,8 +13,10 @@ use App\Modules\Accounts\Http\Controllers\Web\FreezeController;
 use App\Modules\Accounts\Http\Controllers\Web\HealthRowsController;
 use App\Modules\Accounts\Http\Controllers\Web\HiddenItemController;
 use App\Modules\Accounts\Http\Controllers\Web\InvitationController;
+use App\Modules\Accounts\Http\Controllers\Web\KeepAccountController;
 use App\Modules\Accounts\Http\Controllers\Web\LostNumberController;
 use App\Modules\Accounts\Http\Controllers\Web\NumberMoveObjectionController;
+use App\Modules\Accounts\Http\Controllers\Web\OwnAccountController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
@@ -40,6 +42,9 @@ Route::prefix('app')->middleware(['guest-surface:app', 'auth-page'])->name('app.
     Route::post('sign-up/cancel', [SignUpController::class, 'cancel'])->middleware('throttle:public')->name('sign-up.cancel');
     Route::get('sign-in/gates/consent', [ConsentController::class, 'showGate'])->middleware('throttle:public')->name('sign-in.gates.consent');
     Route::post('sign-in/gates/consent', [ConsentController::class, 'submitGate'])->middleware('throttle:second_step')->name('sign-in.gates.consent.submit');
+    // WP-08 group F (plan-WP-08 decision 51): the gate of a switched-off account, on the same second-step ticket.
+    Route::get('sign-in/gates/keep-account', [KeepAccountController::class, 'show'])->middleware('throttle:public')->name('sign-in.gates.keep-account');
+    Route::post('sign-in/gates/keep-account', [KeepAccountController::class, 'submit'])->middleware('throttle:second_step')->name('sign-in.gates.keep-account.submit');
 });
 
 // Group C (flows): the freeze link (R12): GET asks, POST (CSRF) freezes. Public by design: it is the owner's way back in.
@@ -123,6 +128,11 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::delete('family/{group}/dependants/{dependant}', [DependantController::class, 'destroy'])->middleware('step_up')->name('family.dependants.destroy');
             Route::post('family/{group}/dependants/{dependant}/restore', [DependantController::class, 'restore'])->name('family.dependants.restore');
         });
+        // Group F (decision 38), PA-92: `invites` and the SMS of the number are counted inside StartOwnAccountMove, like every invitation.
+        Route::middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api', 'person:manage'])->group(function (): void {
+            Route::get('people/{person}/own-account', [OwnAccountController::class, 'show'])->name('people.own-account');
+            Route::post('people/{person}/own-account', [OwnAccountController::class, 'start'])->middleware('step_up')->name('people.own-account.start');
+        });
     });
 
 // WP-08 group C (consent): the consents of a person (plan-WP-08 decisions 24, 28 and 50). No `consent-current` here:
@@ -183,6 +193,8 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::get('account/data-rights', [DataRightsController::class, 'index'])->middleware(['throttle:api', BindDataSubject::class])->name('account.data-rights');
         Route::post('people/{person}/data-requests', [DataRightsController::class, 'store'])->middleware(['throttle:exports', BindDataSubject::class])->name('people.data-requests.store');
         Route::post('data-requests/{req}/cancel', [DataRightsController::class, 'cancel'])->middleware('throttle:api')->name('data-requests.cancel');
+        // Group F (decision 51): no step-up, as a cancel; KeepDependant asks `switched_off_record` itself (404 without it).
+        Route::post('data-requests/{req}/keep', [DataRightsController::class, 'keep'])->middleware('throttle:api')->name('data-requests.keep');
         Route::get('data-requests/{req}/download', [DataRightsController::class, 'download'])->middleware('throttle:api')->name('data-requests.download');
     });
 

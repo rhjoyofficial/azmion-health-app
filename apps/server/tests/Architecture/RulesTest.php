@@ -347,3 +347,116 @@ test('every module Policy extends BasePolicy, so an ability it does not define i
     expect(glob($root.'/*/Policies/*.php'))->not->toBe([])
         ->and($wrong)->toBe([]);
 });
+
+/*
+ * plan-WP-08 decision 3 (F0): "a person who can be shown" is written in ONE place, Person::open() and the SQL of
+ * Support\SwitchedOff, so that a new state is added once. A file that filters `erased_at` by hand is named here with its
+ * reason, or it fails.
+ */
+const ARCH_ERASED_FILTERS = [
+    'app/Modules/Accounts/Support/SwitchedOff.php' => 'the one text, which Person::open() takes too',
+    'app/Modules/Accounts/Support/PersonAccess.php' => 'the one class that decides, in one query with every state',
+    'app/Modules/Accounts/Support/FormerFamily.php' => 'who managed a removed dependant: the person is removed on purpose',
+    'app/Modules/Accounts/Support/PersonFacts.php' => 'answers about a switched-off person too (a doctor with an open alert must be able to call)',
+    'app/Modules/Accounts/Actions/Family/RestoreDependant.php' => 'looks for a removed dependant',
+    'app/Modules/Accounts/Support/FamilyLists.php' => 'the removed dependants of the family page',
+    'app/Modules/Accounts/Support/CaregiverLists.php' => 'the links to removed and to switched-off people',
+    'app/Modules/Accounts/Support/FamiliesSinceMove.php' => 'takes back what a taken number did, whatever the account is now',
+    'app/Modules/Accounts/Support/DataRightsLists.php' => 'the data rights page shows switched-off people with their date (F1)',
+    'app/Modules/Accounts/Support/Sections/FamilySection.php' => 'the names of the family in an export',
+];
+
+/** @return list<string> */
+function archErasedFilters(array $files): array
+{
+    $found = [];
+    foreach ($files as $path) {
+        $code = '';
+        foreach (PhpToken::tokenize((string) file_get_contents($path)) as $token) {
+            $code .= $token->is([T_COMMENT, T_DOC_COMMENT]) ? str_repeat("\n", substr_count($token->text, "\n")) : $token->text;
+        }
+        foreach (explode("\n", $code) as $index => $line) {
+            if (preg_match('/where(Not)?Null\s*\([^()]*(\([^()]*)?erased_at|\berased_at\s+is\s+(not\s+)?null/i', $line) === 1) {
+                $root = str_replace('\\', '/', dirname(__DIR__, 2)).'/';
+                $found[] = str_replace([$root], '', str_replace('\\', '/', $path)).':'.($index + 1).' erased_at';
+            }
+        }
+    }
+
+    return $found;
+}
+
+test('the rule on hand-written person filters finds every planted one, and only those', function (): void {
+    $fixture = dirname(__DIR__).'/Fixtures/Architecture/PersonStateFilters.php';
+    $planted = array_keys(array_filter(file($fixture) ?: [], fn (string $line): bool => str_contains($line, '// BAD')));
+
+    expect($planted)->toHaveCount(6)
+        ->and(array_map(fn (string $hit): int => (int) preg_replace('/^.*:(\d+) .*$/', '$1', $hit) - 1, archErasedFilters([$fixture])))->toBe($planted);
+});
+
+test('no file filters persons by erased_at itself except the named ones: the rest ask Person::open() or SwitchedOff (plan-WP-08 decision 3)', function (): void {
+    expect(array_values(array_diff(archHitFiles(archErasedFilters(SourceScan::appFiles())), array_keys(ARCH_ERASED_FILTERS))))->toBe([]);
+    foreach (array_keys(ARCH_ERASED_FILTERS) as $file) {
+        expect(archErasedFilters([dirname(__DIR__, 2).'/'.$file]))->not->toBe([], "{$file} filters erased_at no more: delete its line");
+    }
+});
+
+/*
+ * plan-WP-08 decision 3 and Interfaces 20: PersonFacts answers without asking who reads, so each of its two methods names
+ * the files that may call it. Both lists are empty until WP-18 adds its classes.
+ */
+const ARCH_FACTS_CALLERS = ['forDuty' => [], 'birthDate' => []];
+
+test('PersonFacts is called only by the files named for each method', function (string $method, string $mark): void {
+    $fixture = dirname(__DIR__).'/Fixtures/Architecture/PersonFactsCalls.php';
+    $planted = array_keys(array_filter(file($fixture) ?: [], fn (string $line): bool => str_contains($line, "// {$mark}")));
+    $lines = array_map(fn (string $hit): int => (int) preg_replace('/^.*:(\d+) .*$/', '$1', $hit) - 1, SourceScan::methodCalls([$fixture], [strtolower($method)]));
+
+    expect($planted)->toHaveCount(1)
+        ->and($lines)->toBe($planted)
+        ->and(method_exists('App\Modules\Accounts\Support\PersonFacts', $method))->toBeTrue()
+        ->and(array_values(array_diff(archHitFiles(SourceScan::methodCalls(SourceScan::appFiles(), [strtolower($method)])), ARCH_FACTS_CALLERS[$method])))->toBe([]);
+})->with([['forDuty', 'DUTY'], ['birthDate', 'BIRTH']]);
+
+// plan-WP-08 decision 33: a run that names a person may tombstone that person's login, so only EraseAccount makes one.
+/** @return list<string> "path:line person" for each `new ErasureRun(...)` with its fifth argument, written by place or by name */
+function archRunsNamingAPerson(array $files): array
+{
+    $found = [];
+    foreach ($files as $path) {
+        $tokens = array_values(array_filter(PhpToken::tokenize((string) file_get_contents($path)), fn (PhpToken $token): bool => ! $token->isIgnorable()));
+        foreach ($tokens as $i => $token) {
+            if (! $token->is(T_NEW) || preg_match('/(^|\\\\)ErasureRun$/', $tokens[$i + 1]->text ?? '') !== 1 || ($tokens[$i + 2]->text ?? '') !== '(') {
+                continue;
+            }
+            [$depth, $arguments, $empty, $named] = [0, 0, true, false];
+            for ($at = $i + 2; isset($tokens[$at]); $at++) {
+                $text = $tokens[$at]->text;
+                $depth += in_array($text, ['(', '[', '{'], true) ? 1 : (in_array($text, [')', ']', '}'], true) ? -1 : 0);
+                if ($depth === 0) {
+                    break;
+                }
+                $named = $named || ($depth === 1 && ($text === '...' || ($text === 'personId' && ($tokens[$at + 1]->text ?? '') === ':')));
+                if ($at > $i + 2 && $empty) {
+                    [$arguments, $empty] = [$arguments + 1, false];
+                }
+                $empty = $empty || ($depth === 1 && $text === ',');
+            }
+            if ($named || $arguments > 4) {
+                $root = str_replace('\\', '/', dirname(__DIR__, 2)).'/';
+                $found[] = str_replace($root, '', str_replace('\\', '/', $path)).':'.$token->line.' person';
+            }
+        }
+    }
+
+    return $found;
+}
+
+test('only EraseAccount builds an erasure run that names a person', function (): void {
+    $fixture = dirname(__DIR__).'/Fixtures/Architecture/ErasureRunsWithPerson.php';
+    $planted = array_keys(array_filter(file($fixture) ?: [], fn (string $line): bool => str_contains($line, '// BAD')));
+
+    expect($planted)->toHaveCount(3)
+        ->and(array_map(fn (string $hit): int => (int) preg_replace('/^.*:(\d+) .*$/', '$1', $hit) - 1, archRunsNamingAPerson([$fixture])))->toBe($planted)
+        ->and(array_values(array_diff(archHitFiles(archRunsNamingAPerson(SourceScan::appFiles())), ['app/Modules/Accounts/Actions/DataRights/EraseAccount.php'])))->toBe([]);
+});

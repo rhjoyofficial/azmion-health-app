@@ -261,7 +261,7 @@ it('queues the delivery encrypted, so the phone number never sits in the queue i
 });
 
 it('writes a staff code only for an active account of the surface kind (decision 7, R3)', function (Surface $surface, string $kind, string $status, bool $written): void {
-    User::factory()->withPhone($this->phone)->kind($kind)->create(['status' => $status]);
+    User::factory()->withPhone($this->phone)->kind($kind)->create(['status' => $status, 'closed_at' => $status === 'closed' ? now() : null]);
 
     $this->request->handle($this->phone, 'sign_in', $surface);
 
@@ -284,7 +284,7 @@ it('writes a staff code only for an active account of the surface kind (decision
 ]);
 
 it('sends a patient-side code also to a locked or closed account, so the answer leaks nothing (decision 7)', function (string $status): void {
-    User::factory()->withPhone($this->phone)->create(['status' => $status]);
+    User::factory()->withPhone($this->phone)->create(['status' => $status, 'closed_at' => $status === 'closed' ? now() : null]);
 
     $this->request->handle($this->phone, 'sign_up', Surface::PatientWeb);
 
@@ -309,6 +309,16 @@ it('never sends a PIN reset code on the staff side; the patient side gets one wh
         ->and(OtpCode::query()->count())->toBe(2)
         ->and(MessageLog::query()->where('to_hash', Bytea::literal($unknown))->count())->toBe(0);
 });
+
+it('sends a PIN reset code also to a switched-off patient, and none to a locked one (plan-WP-08 decision 51)', function (string $status, bool $sent): void {
+    User::factory()->withPhone($this->phone)->create(['status' => $status, 'closed_at' => $status === 'closed' ? now() : null]);
+
+    $this->request->handle($this->phone, 'pin_reset', Surface::PatientWeb);
+
+    // A stand-in row is stored for the others (B-N1), so the answer tells nothing.
+    expect(codesRowsFor($this->hash)['codes']->pluck('purpose')->all())->toBe(['pin_reset'])
+        ->and(MessageLog::query()->where('to_hash', Bytea::literal($this->hash))->count())->toBe($sent ? 1 : 0);
+})->with(['closed' => ['closed', true], 'locked' => ['locked', false]]);
 
 it('sends the phone move codes: the new number always, the old one only to the signed-in account (decision 38)', function (): void {
     $user = User::factory()->withPhone($this->phone)->create();

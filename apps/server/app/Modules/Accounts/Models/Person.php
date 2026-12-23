@@ -6,6 +6,7 @@ namespace App\Modules\Accounts\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use App\Modules\Accounts\Support\SwitchedOff;
 use Database\Factories\Accounts\PersonFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -48,14 +49,15 @@ final class Person extends Model
     }
 
     /**
-     * A person who can be shown or picked: not removed and not erased. Every query that puts a person in front of somebody
-     * else takes this scope and never filters the columns by hand, so a new state (CR-28) is added here once.
+     * A person who can be shown or picked: not removed, not erased and not switched off (CR-28). Every query that puts a
+     * person in front of somebody else takes this scope and never filters by hand; a raw query takes the same text from
+     * SwitchedOff::openSql(). tests/Architecture/RulesTest.php names the few files that look for the others on purpose.
      *
      * @param  Builder<static>  $query
      */
     public function scopeOpen(Builder $query): void
     {
-        $query->whereNull($this->qualifyColumn('deleted_at'))->whereNull($this->qualifyColumn('erased_at'));
+        $query->whereRaw(SwitchedOff::openSql('persons'));
     }
 
     /** @return BelongsTo<User, $this> */

@@ -255,6 +255,8 @@ describe('2026_12_14_001900 down: rolling back to zero (verifier round 1 LOW 2)'
     // back empty and nullable. Both steps run inside a savepoint that is rolled back, so the schema stays as it is.
     it('refuses early, naming sample:reset, while users the starter users table cannot hold are left', function (): void {
         User::factory()->create();
+        // 003090 checks a new login at commit. A real rollback starts after that commit; here the check is made now.
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
         $starter = require database_path('migrations/2026_12_15_002000_remove_starter_sign_in.php');
         $migration = require database_path('migrations/2026_12_14_001900_add_wp05_cross_foreign_keys.php');
 

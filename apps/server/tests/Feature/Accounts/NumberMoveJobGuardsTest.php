@@ -37,7 +37,7 @@ it('U6: opens no request when no link can be put into the warning, and fails so 
 
 it('U7: opens no request for an account that was closed, or is no patient account, since the submit', function (string $what): void {
     if ($what === 'closed') {
-        DB::update("UPDATE users SET status = 'closed' WHERE id = ?", [$this->user->id]);
+        DB::update("UPDATE users SET status = 'closed', closed_at = now() WHERE id = ?", [$this->user->id]);
     } else {
         // The table changes no kind while roles are held, so the staff account itself stands in for one that became it.
         $this->user = AccessFixtures::staff(['OPS']);

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Factories\Accounts;
 
+use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
@@ -39,5 +40,29 @@ final class DataRightsRequestFactory extends Factory
     public function fromOperations(): static
     {
         return $this->state(fn (array $attributes) => ['origin' => 'operations']);
+    }
+
+    /**
+     * plan-WP-08 decisions 33 and 51: a deletion an admin accepted. The person is switched off until the end of the 60th
+     * day (Dhaka) from now; a login of theirs is closed with the same moment, as AcceptDeletion leaves it.
+     */
+    public function switchedOff(): static
+    {
+        return $this->state(function (array $attributes): array {
+            $now = CarbonImmutable::now();
+
+            return [
+                'type' => 'deletion',
+                'status' => 'switched_off',
+                'requested_by' => fn (array $row): string => (string) (Person::query()->whereKey($row['person_id'])->value('user_id') ?? User::factory()->create()->id),
+                'accepted_by' => User::factory()->kind('staff'),
+                'switched_off_at' => $now,
+                'erase_after' => DhakaTime::dayEnd($now)->addDays(60)->subSecond(),
+            ];
+        })->afterCreating(function (DataRightsRequest $request): void {
+            User::query()->where('account_kind', 'patient')->whereIn('status', ['active', 'locked'])
+                ->whereIn('id', Person::query()->select('user_id')->whereKey($request->person_id)->whereNotNull('user_id'))->get()
+                ->each(fn (User $user) => $user->forceFill(['closed_at' => $request->switched_off_at, 'status' => $user->status === 'active' ? 'closed' : $user->status])->save());
+        });
     }
 }
