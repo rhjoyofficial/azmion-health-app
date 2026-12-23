@@ -68,10 +68,10 @@ const SAMPLE_DATA_MENUS = [
     'OPS' => ['home', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'staff', 'areas', 'helplines', 'hospitals', 'security'],
     'FIN' => ['home', 'settings-all', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'helplines', 'hospitals', 'security'],
-    'ML' => ['home', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'ML' => ['home', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ADM' => [
-        'home', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'roles',
-        'staff', 'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
+        'home', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all',
+        'roles', 'staff', 'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
     ],
     'APR' => ['home', 'settings-all', 'security'],
 ];
