@@ -387,6 +387,7 @@ describe('family member page', () => {
             version: 'v-3',
             declaration: true,
             versions: { dependant_permission: 3 },
+            shownLocale: 'en',
         });
     });
 

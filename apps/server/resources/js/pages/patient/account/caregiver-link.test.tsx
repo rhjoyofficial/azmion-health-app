@@ -115,6 +115,7 @@ const sent = {
     scopes: ['bookings', 'consults'],
     end_preset_days: null,
     versions: { caregiver_link: 3 },
+    shownLocale: 'en',
 };
 
 useLooks();
