@@ -225,7 +225,7 @@ describe('an application', function (): void {
             ->toContain(['credentialId' => $registration->id, 'decision' => 'verified', 'issuedOn' => '2020-01-01', 'expiresOn' => '2030-12-31']);
 
         // The first one is no reviewer any more, so nobody has approved yet.
-        DB::table('users')->where('id', DB::table('doctor_approval_reviews')->where('doctor_id', $doctor->id)->value('reviewer_id'))->update(['status' => 'closed']);
+        DB::table('users')->where('id', DB::table('doctor_approval_reviews')->where('doctor_id', $doctor->id)->value('reviewer_id'))->update(['status' => 'closed', 'closed_at' => '2027-01-15 06:00:00+00']);
         expect(ReviewPages::open($this, $url, 'admin/doctor-applications/show')['secondApproval'])->toBe(['firstApprovedBy' => null, 'isFirstApprover' => false, 'firstChoices' => []]);
     });
 });

@@ -108,7 +108,7 @@ it('does not count the yes of a person who may not give one any more', function 
         ->and(($this->decide)(AccessFixtures::staff(['ML'])))->toBe('approved');
 })->with([
     'the role is gone' => [fn (User $user) => DB::table('user_roles')->where('user_id', $user->id)->update(['revoked_at' => '2027-01-15 07:00:00+00'])],
-    'the account is closed' => [fn (User $user) => DB::table('users')->where('id', $user->id)->update(['status' => 'closed'])],
+    'the account is closed' => [fn (User $user) => DB::table('users')->where('id', $user->id)->update(['status' => 'closed', 'closed_at' => '2027-01-15 06:00:00+00'])],
     'the account is locked' => [fn (User $user) => DB::table('users')->where('id', $user->id)->update(['status' => 'locked'])],
 ]);
 

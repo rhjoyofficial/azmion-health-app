@@ -150,6 +150,8 @@ describe('an approval', function (): void {
         'a consent to an older text' => [function (Doctor $d): void {
             $row = (array) DB::table('consent_documents')->where('key', 'doctor_onboarding')->where('status', 'published')->first();
             unset($row['id']);
+            // One published text of a kind at a time (WP-08).
+            DB::table('consent_documents')->where('key', 'doctor_onboarding')->where('locale', $row['locale'])->where('status', 'published')->update(['status' => 'retired']);
             DB::table('consent_documents')->insert([...$row, 'version' => $row['version'] + 1]);
         }, 'doctor_consent_required'],
     ]);

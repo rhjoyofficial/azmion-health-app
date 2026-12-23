@@ -79,7 +79,7 @@ it('erases on the day the page shows and not the day before', function (?string 
 
 it('says that it cannot be erased yet once the day is there and a hold stops it, and never why', function (): void {
     $patient = Erasing::patientWithTheNumberOf($this->doctor->user);
-    LegalHold::factory()->create(['person_id' => DB::table('persons')->where('user_id', $patient->id)->value('id'), 'reason' => 'MARKER-HOLD-REASON']);
+    LegalHold::factory()->create(['person_id' => DB::table('persons')->where('user_id', $patient->id)->value('id'), 'reason' => 'MARKER-HOLD-REASON of a court']);
     $day = wp11m8_day();
 
     // Before the day nothing is said: the hold is no business of this page.
