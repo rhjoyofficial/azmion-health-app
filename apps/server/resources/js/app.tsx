@@ -6,6 +6,7 @@ import { currentBrandName } from '@/kit/theme/brand-theme';
 import { wordSurfaceOf } from '@/kit/i18n/surfaces';
 import { KitRoot, preloadMessages } from '@/kit/theme/kit-root';
 import { keepSwitchesOnBack } from '@/kit/theme/switch-cookies';
+import { escapeHtml, siteHead } from '@/site/server-head';
 import type { Locale } from '@/types/ui-kit';
 import { configureEcho } from '@laravel/echo-react';
 
@@ -54,8 +55,13 @@ void createInertiaApp({
 
         return module.default;
     },
-    title: (title) =>
-        title ? `${title} - ${currentBrandName()}` : currentBrandName(),
+    // Inertia hands the title over as HTML and takes HTML back.
+    title: (title) => {
+        const brand = escapeHtml(currentBrandName());
+
+        return title ? `${title} - ${brand}` : brand;
+    },
+    serverHead: siteHead,
     // Every page renders its own kit layout inside KitRoot; the starter shell is gone (plan-WP-09 decision 47).
     layout: () => KitRoot,
     strictMode: true,
