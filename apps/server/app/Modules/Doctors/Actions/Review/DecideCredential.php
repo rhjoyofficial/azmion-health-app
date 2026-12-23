@@ -7,6 +7,7 @@ namespace App\Modules\Doctors\Actions\Review;
 use App\Core\Audit\AuditLogger;
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
+use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
@@ -21,6 +22,7 @@ use App\Modules\Doctors\Support\DoctorProblem;
 use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\ReviewGuard;
 use App\Modules\Foundation\Support\PermissionKeys;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -41,6 +43,7 @@ final class DecideCredential
 
     public function __construct(
         private readonly Clock $clock,
+        private readonly SettingsService $settings,
         private readonly ReviewGuard $guard,
         private readonly NotSelfRule $notSelf,
         private readonly RecomputeBookability $recompute,
@@ -136,16 +139,9 @@ final class DecideCredential
         $issuedOn = $choice->issuedOn ?? self::day($credential->getAttribute('issued_on'));
         $expiresOn = $choice->expiresOn ?? self::day($credential->getAttribute('expires_on'));
         $today = DhakaTime::date($this->clock->now());
-        $refuse = fn (string $code) => throw new DoctorProblem($code, 422, 'credentials', 'doctors_admin', ['type' => $credential->type]);
+        $refuse = fn (string $code) => throw self::refused($credential, $code);
 
-        foreach ([$issuedOn, $expiresOn] as $day) {
-            if ($day !== null && ! self::isDay($day)) {
-                $refuse('credential_date_wrong');
-            }
-        }
-        if ($issuedOn !== null && $issuedOn > $today) {
-            $refuse('credential_issued_later');
-        }
+        $this->assertDays($credential, $issuedOn, $expiresOn, $today);
         $ends = $credential->type === DoctorDocumentType::BMDC_REGISTRATION || (bool) $credential->documentType?->has_expiry;
         if ($ends && $expiresOn === null) {
             $refuse('credential_end_missing');
@@ -155,6 +151,53 @@ final class DecideCredential
         }
 
         return [$issuedOn, $expiresOn];
+    }
+
+    /**
+     * The dates of an accepted document as they are corrected afterwards (CorrectCredentialDates, the only caller): the same
+     * limits, but the end may be over, because that is what was typed wrong.
+     *
+     * @return array{string|null, string|null}
+     *
+     * @throws DoctorProblem 422
+     */
+    public function correctedDates(DoctorCredential $credential, ?string $issuedOn, ?string $expiresOn): array
+    {
+        $issuedOn ??= self::day($credential->getAttribute('issued_on'));
+        $expiresOn ??= self::day($credential->getAttribute('expires_on'));
+        $this->assertDays($credential, $issuedOn, $expiresOn, DhakaTime::date($this->clock->now()));
+        if ($issuedOn !== null && $expiresOn !== null && $expiresOn < $issuedOn) {
+            throw self::refused($credential, 'credential_issued_later');
+        }
+
+        return [$issuedOn, $expiresOn];
+    }
+
+    /**
+     * Real days, not issued in the future, and no end further away than a document can be valid (H2): the year 2072 typed for
+     * 2027 would keep somebody at work for 45 years.
+     *
+     * @throws DoctorProblem 422
+     */
+    private function assertDays(DoctorCredential $credential, ?string $issuedOn, ?string $expiresOn, string $today): void
+    {
+        foreach ([$issuedOn, $expiresOn] as $day) {
+            if ($day !== null && ! self::isDay($day)) {
+                throw self::refused($credential, 'credential_date_wrong');
+            }
+        }
+        if ($issuedOn !== null && $issuedOn > $today) {
+            throw self::refused($credential, 'credential_issued_later');
+        }
+        $latest = CarbonImmutable::parse($today, 'UTC')->addYearsNoOverflow($this->settings->int('doctors.document_max_valid_years'))->format('Y-m-d');
+        if ($expiresOn !== null && $expiresOn > $latest) {
+            throw self::refused($credential, 'credential_too_long');
+        }
+    }
+
+    private static function refused(DoctorCredential $credential, string $code): DoctorProblem
+    {
+        return new DoctorProblem($code, 422, 'credentials', 'doctors_admin', ['type' => $credential->type]);
     }
 
     private static function isDay(string $day): bool
