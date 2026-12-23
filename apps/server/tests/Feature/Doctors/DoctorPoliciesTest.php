@@ -85,14 +85,44 @@ describe('the doctor page of the admin panel', function (): void {
     });
 });
 
+describe('the own application', function (): void {
+    it('opens by its status, to its owner alone', function (string $status, array $allowed): void {
+        $doctor = Doctor::factory()->create(['status' => $status, 'is_bookable' => false]);
+        $answers = array_map(fn (string $ability): int => wp11kb_answer($doctor->user, $ability), array_keys(DoctorApplicationPolicy::ABILITIES));
+
+        expect(array_combine(array_keys(DoctorApplicationPolicy::ABILITIES), $answers))->toBe([
+            'doctor_application.view' => 200,
+            'doctor_application.edit' => in_array('edit', $allowed, true) ? 200 : 404,
+            'doctor_application.submit' => in_array('edit', $allowed, true) ? 200 : 404,
+            'doctor_application.withdraw' => in_array('withdraw', $allowed, true) ? 200 : 404,
+            'doctor_consent.give' => in_array('consent', $allowed, true) ? 200 : 404,
+        ]);
+    })->with([
+        'a draft' => ['draft', ['edit', 'withdraw']],
+        'sent' => ['applied', []],
+        'under review' => ['under_review', []],
+        'more information asked' => ['changes_requested', ['edit']],
+        'rejected, before the day to apply again' => ['rejected', []],
+        'approved' => ['approved', ['consent']],
+        'suspended' => ['suspended', ['consent']],
+        'left' => ['left', []],
+    ]);
+
+    it('is not found for a login without one, for staff and for a patient', function (): void {
+        Doctor::factory()->create(['status' => 'draft', 'is_bookable' => false]);
+        foreach ([FactorsFixtures::user(['DOC'], kind: 'doctor'), FactorsFixtures::user(['ADM'], kind: 'staff'), FactorsFixtures::user(['PAT'])] as $user) {
+            foreach (array_keys(DoctorApplicationPolicy::ABILITIES) as $ability) {
+                expect(wp11kb_answer($user, $ability))->toBe(404);
+            }
+        }
+    });
+});
+
 describe('the rules a group still writes', function (): void {
     it('answer no to everybody until then', function (): void {
         $doctor = Doctor::factory()->create(['user_id' => FactorsFixtures::user(['DOC'], kind: 'doctor')->id]);
         $admin = FactorsFixtures::user(['ADM'], kind: 'staff');
         foreach ([$doctor->user, $admin] as $user) {
-            foreach (array_keys(DoctorApplicationPolicy::ABILITIES) as $ability) {
-                expect(wp11kb_answer($user, $ability))->toBe(404);
-            }
             expect(wp11kb_answer($user, 'viewOwn', DoctorFeeOffer::class))->toBe(403)
                 ->and(wp11kb_answer($user, 'delete', ScheduleException::factory()->create(['doctor_id' => $doctor->id])))->toBe(403);
         }
