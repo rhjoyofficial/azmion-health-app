@@ -15,6 +15,7 @@ use App\Modules\Payments\Support\FeeBounds;
 use App\Modules\Payments\Support\FeeDeskGuard;
 use App\Modules\Payments\Support\FeeKey;
 use App\Modules\Payments\Support\FeeRows;
+use App\Modules\Payments\Support\OfferSide;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
@@ -38,7 +39,7 @@ final class SetFee
      *
      * @throws AuthProblem step_up_required
      * @throws ValidationException on booking_kind, mode, fee_taka, starts_on or speciality_id
-     * @throws DoctorProblem own_record, doctor_not_approved, future_fee_exists, fee_just_changed
+     * @throws DoctorProblem own_record, doctor_not_approved, offer_open, future_fee_exists, fee_just_changed
      * @throws ModelNotFoundException<Model>
      */
     public function handle(User $actor, string $specialityId, string $bookingKind, string $mode, ?string $doctorId, int $feeTaka, ?string $startsOn, string $reason): FeeSchedule
@@ -74,6 +75,12 @@ final class SetFee
         }
         if (DB::table('doctor_specialities')->where('doctor_id', $doctorId)->where('speciality_id', $key->specialityId)->doesntExist()) {
             throw ValidationException::withMessages(['speciality_id' => [Words::get('fees.error.not_their_speciality')]]);
+        }
+        // The doctor's yes to an open offer of the admin side must never meet a price only an admin could clear (decision 30).
+        $offered = DB::table('doctor_fee_offers')->where('doctor_id', $doctorId)->where('status', 'open')->where('made_by_side', OfferSide::Admin->value)
+            ->where('speciality_id', $key->specialityId)->where('booking_kind', $key->bookingKind)->where('mode', $key->mode)->exists();
+        if ($offered) {
+            throw new DoctorProblem('offer_open', 409, namespace: 'fees');
         }
     }
 }
