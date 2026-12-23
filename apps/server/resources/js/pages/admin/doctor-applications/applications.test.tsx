@@ -665,6 +665,7 @@ describe('AD-11, limits', () => {
                         reapplyFrom: '2027-03-01T06:00:00Z',
                         eraseAfter: '2027-06-01T06:00:00Z',
                         latestEraseAfter: '2031-12-01T06:00:00Z',
+                        notErasedYet: false,
                         changed: null,
                         save: {
                             url: '/admin/doctor-applications/d-1/retention',
@@ -699,4 +700,31 @@ describe('AD-11, limits', () => {
             (visit.mock.calls[0]![1] as { data: Record<string, unknown> }).data,
         ).not.toHaveProperty('erase_after');
     });
+
+    it.each([true, false])(
+        'says that it cannot be erased yet only when the server says so: %s',
+        (notErasedYet) => {
+            renderKit(
+                <DoctorApplicationShow
+                    {...page({
+                        status: 'rejected',
+                        actions: { ...page().actions, decide: null },
+                        retention: {
+                            rejectedAt: '2026-12-01T06:00:00Z',
+                            reapplyFrom: '2027-03-01T06:00:00Z',
+                            eraseAfter: '2027-06-01T06:00:00Z',
+                            latestEraseAfter: '2031-12-01T06:00:00Z',
+                            notErasedYet,
+                            changed: null,
+                            save: { url: '/x', stepUp: true },
+                        },
+                    })}
+                />,
+            );
+
+            expect(
+                screen.queryAllByText(word('retention.not_erased_yet')),
+            ).toHaveLength(notErasedYet ? 1 : 0);
+        },
+    );
 });

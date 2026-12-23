@@ -2,10 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Core\DataRights\ErasureRun;
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
-use App\Core\Settings\SettingsService;
-use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Doctors\Actions\Application\SubmitProfileChange;
@@ -13,22 +12,26 @@ use App\Modules\Doctors\Actions\Catalogue\SaveSpeciality;
 use App\Modules\Doctors\Actions\Review\DecideApplication;
 use App\Modules\Doctors\Actions\Review\DecideCredential;
 use App\Modules\Doctors\Actions\Review\DecideProfileChange;
+use App\Modules\Doctors\Actions\Review\EraseDoctorApplication;
 use App\Modules\Doctors\Actions\Review\ExpireCredentials;
 use App\Modules\Doctors\Actions\Review\SetApplicationRetention;
 use App\Modules\Doctors\Actions\Review\SetDoctorStatus;
 use App\Modules\Doctors\Actions\Roster\SetDutyStatus;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
 use App\Modules\Doctors\Enums\DutyAvailability;
+use App\Modules\Doctors\Enums\ErasureOutcome;
+use App\Modules\Doctors\Jobs\DeleteApplicationFilesJob;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Doctors\Support\CredentialChoice;
 use App\Modules\Doctors\Support\DoctorConsentStatus;
 use App\Modules\Doctors\Support\DoctorProblem;
-use App\Modules\Doctors\Support\RejectionDays;
+use App\Modules\Doctors\Support\ErasureDay;
 use App\Modules\Doctors\Support\ShiftLock;
 use App\Modules\Foundation\Actions\GrantRole;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Tests\Support\AccessFixtures;
@@ -42,8 +45,8 @@ use Tests\Support\ReviewRaces;
  * READ COMMITTED and at REPEATABLE READ (ReviewRaces). Who may act is not under test: every key and a fresh second step.
  *
  * The duty switch, the switch of a speciality and the doctor's own save of a profile are the real Actions of the other
- * groups. Two stand in: wp11b_publishShift() for the publish of group E1 (its locks, the mark, the new version; the Action
- * asks more, none of it about this race) and, as a contract, wp11b_wipe() for the wipe of group 3b.
+ * groups, and race 37 has the real eraser of group 3b. One stands in: wp11b_publishShift() for the publish of group E1 (its
+ * locks, the mark, the new version; the Action asks more, none of it about this race).
  */
 
 beforeEach(function (): void {
@@ -123,17 +126,10 @@ function wp11b_publishShift(string $shiftId, string $version): void
     ShiftLock::touch($shiftId);
 }
 
-/** Group 3b's wipe of one application: the row by a write, then the days once more, on the locked row. */
+/** What the night job does with one application, the real eraser (group 3b). False: it is not due, seen under the lock. */
 function wp11b_wipe(string $doctorId): bool
 {
-    DB::update('UPDATE doctors SET updated_at = updated_at WHERE id = ?::uuid', [$doctorId]);
-    $days = RejectionDays::of($doctorId, app(SettingsService::class));
-    if ($days === null || $days->eraseAfter > app(Clock::class)->now()) {
-        return false;
-    }
-
-    return DB::update('UPDATE doctors SET erased_at = ?, reapply_allowed_from = NULL, erase_after = NULL, retention_override_by = NULL, retention_override_reason = NULL
-        WHERE id = ?::uuid', ['2027-01-15 06:00:00+00', $doctorId]) === 1;
+    return app(EraseDoctorApplication::class)->handle($doctorId, fn (Doctor $now): ?ErasureRun => app(ErasureDay::class)->run($now, (string) Str::uuid7())) === ErasureOutcome::Erased;
 }
 
 /** The catalogue switches a speciality off, the real Action. False: refused, a doctor at work has it as the primary one. */
@@ -315,6 +311,7 @@ it('race 37: "keep longer" is saved while the application is wiped: kept, or gon
 
         return 'kept';
     };
+    Queue::fake([DeleteApplicationFilesJob::class]);
     $wipe = fn (): string => wp11b_wipe($doctor) ? 'wiped' : 'left alone';
 
     $answer = ReviewRaces::run($level, $keepFirst ? $keep : $wipe, $keepFirst ? $wipe : $keep, fn (): array => (array) DB::table('doctors')->where('id', $doctor)->first(['erased_at', 'erase_after']));

@@ -240,7 +240,7 @@ describe('a doctor', function (): void {
             ->and($page['profile'])->not->toBeNull()
             ->and([$page['credentials'], $page['history'], $page['fees'], $page['schedule'], $page['duty']])->toBe([null, null, null, null, null])
             ->and($page['doctor']['isBookable'])->toBeTrue()
-            ->and($page['status']['allowed'])->toBe(['suspend', 'hide'])
+            ->and($page['status']['allowed'])->toBe(['suspend', 'hide', 'mark_left'])
             ->and($page['account'])->toBeNull();
 
         $page = ReviewPages::open($this, "/admin/doctors/{$doctor->id}?tab=credentials", 'admin/doctors/show');
@@ -263,8 +263,11 @@ describe('a doctor', function (): void {
             ->and($page['doctor']['isBookable'])->toBeFalse();
         ReviewPages::send($this, 'PATCH', $page['status']['save']['url'], ['version' => $page['version'], 'action' => 'reinstate', 'reason' => 'solved'])->assertSessionHasNoErrors();
         expect($doctor->refresh()->status)->toBe('approved');
-        // The step that waits for the module that empties the drafts of a doctor who left.
-        $this->patchJson("/admin/doctors/{$doctor->id}/status", ['version' => ReviewFixtures::version('doctors', $doctor->id), 'action' => 'mark_left', 'reason' => 'x'])->assertUnprocessable();
+        $page = ReviewPages::open($this, "/admin/doctors/{$doctor->id}", 'admin/doctors/show');
+        ReviewPages::send($this, 'PATCH', $page['status']['save']['url'], ['version' => $page['version'], 'action' => 'mark_left', 'reason' => 'moved abroad'])->assertStatus(303)->assertSessionHasNoErrors();
+        $page = ReviewPages::open($this, "/admin/doctors/{$doctor->id}", 'admin/doctors/show');
+        expect([$page['doctor']['status'], $page['status']['allowed']])->toBe(['left', []])
+            ->and(ReviewPages::open($this, "/admin/doctors/{$doctor->id}?tab=credentials", 'admin/doctors/show')['credentials']['credentials'])->toBe([]);
     });
 
     it('gets another name, other specialities and the right number from the profile tab', function (): void {

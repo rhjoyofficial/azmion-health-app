@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Http\StaleWrite;
 use App\Core\Ids\SystemActor;
 use App\Models\User;
+use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Doctors\Actions\Review\ExpireCredentials;
 use App\Modules\Doctors\Actions\Review\SetDoctorStatus;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
@@ -15,11 +16,14 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use App\Modules\Doctors\Support\DoctorProblem;
+use App\Modules\Doctors\Support\LeftDoctorData;
 use App\Modules\Foundation\Support\AuthProblem;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Tests\Support\AccessFixtures;
+use Tests\Support\ApplicationErasureFixtures as Erasing;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\ReviewFixtures;
 
@@ -151,7 +155,7 @@ describe('mark as left', function (): void {
             ->and($request->refresh()->only(['status', 'decided_reason']))->toBe(['status' => 'closed', 'decided_reason' => 'doctor left'])
             ->and(ReviewFixtures::version('duty_shifts', $shift))->not->toBe($version)
             ->and(DB::table('schedule_templates')->where('doctor_id', $doctor->id)->exists())->toBeFalse()
-            ->and(DB::table('schedule_exceptions')->where('doctor_id', $doctor->id)->pluck('kind')->all())->toBe(['leave'])
+            ->and(DB::table('schedule_exceptions')->where('doctor_id', $doctor->id)->pluck('kind')->all())->toBe([])
             ->and(CalendarFixtures::starts($doctor->id))->toBe([])
             ->and(CalendarFixtures::state($held)[0])->toBe('held')
             ->and(DB::table('user_roles')->where('user_id', $doctor->user_id)->whereNull('revoked_at')->exists())->toBeFalse()
@@ -219,8 +223,41 @@ describe('mark as left', function (): void {
             ->and($doctor->refresh()->status)->toBe('left');
     });
 
-    it('is not offered on a page or taken by a route before the step that removes the data is there (group 3b)', function (): void {
-        expect(SetDoctorStatus::OFFERED)->toBe(['suspend', 'reinstate', 'hide', 'unhide']);
+    it('is offered, now that the step that removes the data is there (group 3b)', function (): void {
+        expect(SetDoctorStatus::OFFERED)->toBe(['suspend', 'reinstate', 'hide', 'unhide', 'mark_left']);
+    });
+
+    it('removes what was needed to work here, in the same moment, and keeps who signed', function (): void {
+        $doctor = ReviewFixtures::doctor(values: ['bio_en' => 'I treat children.', 'contact_phone' => '+8801700000123', 'payout_account_enc' => '0123456789']);
+        $name = $doctor->full_name;
+
+        wp11b_status($doctor, 'mark_left');
+
+        expect($doctor->refresh()->only(['full_name', 'status', 'bio_en', 'contact_phone', 'payout_account_enc', 'erased_at']))
+            ->toBe(['full_name' => $name, 'status' => 'left', 'bio_en' => null, 'contact_phone' => null, 'payout_account_enc' => null, 'erased_at' => null])
+            ->and(DB::table('doctor_credentials')->where('doctor_id', $doctor->id)->count())->toBe(0)
+            ->and(DB::table('doctor_consent_records')->where('doctor_id', $doctor->id)->count())->toBe(1)
+            ->and(DB::table('deletion_logs')->where('data_type', 'doctors')->where('record_id', $doctor->id)->pluck('rule_key')->all())->toBe(['doctors.doctor.left']);
+    });
+
+    it('lets the doctor leave while a hold on the same number keeps the data, and the night job asks again', function (): void {
+        $doctor = ReviewFixtures::doctor(values: ['bio_en' => 'I treat children.']);
+        $patient = Erasing::patientWithTheNumberOf($doctor->user);
+        LegalHold::factory()->create(['person_id' => DB::table('persons')->where('user_id', $patient->id)->value('id')]);
+
+        wp11b_status($doctor, 'mark_left');
+
+        expect($doctor->refresh()->only(['status', 'bio_en']))->toBe(['status' => 'left', 'bio_en' => 'I treat children.'])
+            ->and(LeftDoctorData::waiting())->toBe([$doctor->id]);
+    });
+
+    it('is undone as a whole when the removal fails', function (): void {
+        $doctor = ReviewFixtures::doctor();
+        DB::unprepared("CREATE FUNCTION wp11b_never() RETURNS trigger LANGUAGE plpgsql AS 'BEGIN RAISE EXCEPTION ''no removal''; END';
+            CREATE TRIGGER wp11b_never BEFORE DELETE ON doctor_credentials FOR EACH ROW EXECUTE FUNCTION wp11b_never();");
+
+        expect(fn () => wp11b_status($doctor, 'mark_left'))->toThrow(QueryException::class, 'no removal')
+            ->and($doctor->refresh()->status)->toBe('approved');
     });
 });
 

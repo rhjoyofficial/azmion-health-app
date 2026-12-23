@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Core\Http\StaleWrite;
 use App\Core\Settings\SettingsService;
+use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Doctors\Actions\Review\SetApplicationRetention;
 use App\Modules\Doctors\Models\Doctor;
@@ -63,7 +64,7 @@ it('lets one application come back earlier and be kept longer, and keeps who sai
 
     $doctor->refresh();
     expect($doctor->reapply_allowed_from?->format('Y-m-d H:i:s'))->toBe('2027-01-15 06:00:00')
-        ->and($doctor->erase_after?->format('Y-m-d H:i:s'))->toBe('2028-12-31 18:00:00')
+        ->and($doctor->erase_after?->format('Y-m-d H:i:s'))->toBe('2028-12-30 18:00:00')
         ->and($doctor->retention_override_by)->toBe($this->reviewer->id)
         ->and($doctor->retention_override_reason)->toBe('agreed by phone')
         ->and($doctor->status)->toBe('rejected');
@@ -76,7 +77,7 @@ it('changes one side and leaves the other', function (): void {
     wp11b_keep($doctor, null, '2027-03-01');
 
     expect($doctor->refresh()->reapply_allowed_from)->toBeNull()
-        ->and($doctor->erase_after?->format('Y-m-d H:i:s'))->toBe('2027-03-01 18:00:00');
+        ->and($doctor->erase_after?->format('Y-m-d H:i:s'))->toBe('2027-02-28 18:00:00');
 });
 
 it('refuses a day that cannot stand, and writes nothing', function (?string $reapply, ?string $erase, string $code): void {
@@ -90,15 +91,21 @@ it('refuses a day that cannot stand, and writes nothing', function (?string $rea
     'back yesterday' => ['2027-01-14', null, 'retention_day_past'],
     'back later than the setting says' => ['2027-02-10', null, 'retention_only_earlier'],
     'erased yesterday' => [null, '2027-01-14', 'retention_day_past'],
-    'kept one day too long' => [null, '2029-01-10', 'retention_too_long'],
+    // The job of this morning is over, so "today" would be a day nobody keeps.
+    'erased today' => [null, '2027-01-15', 'retention_day_past'],
+    'kept one day too long' => [null, '2029-01-11', 'retention_too_long'],
     'erased before the person may come back' => [null, '2027-02-08', 'retention_erased_first'],
+    // It goes in the night before that day begins for anybody.
+    'erased on the day the person may come back' => [null, '2027-02-09', 'retention_erased_first'],
 ]);
 
-it('takes the last day the ceiling allows', function (): void {
+it('takes the last day the ceiling allows, the one the form names, and the page shows the day that was typed', function (): void {
     $doctor = wp11b_rejected();
-    wp11b_keep($doctor, null, '2029-01-09');
+    $latest = DhakaTime::date(wp11b_daysOf($doctor)->latestEraseAfter);
+    wp11b_keep($doctor, null, $latest);
 
-    expect($doctor->refresh()->erase_after?->format('Y-m-d'))->toBe('2029-01-09');
+    expect($latest)->toBe('2029-01-10')
+        ->and(DhakaTime::date(wp11b_daysOf($doctor)->eraseAfter))->toBe('2029-01-10');
 });
 
 it('shows a stored day never later than a ceiling that was lowered meanwhile', function (): void {
