@@ -144,13 +144,13 @@ it('closes the requests of an adult who leaves or is taken out of the family, an
         ->and($other->body_enc)->toBe('A data request about Tuni was closed before it was finished. You can ask again in My data.');
     drgStep($request, ['status' => 'in_progress'])->assertStatus(409)->assertJsonPath('code', 'data_request_closed');
 })->with([
-    ['leaves', 'correction'], ['leaves', 'deletion'], ['leaves', 'export'], ['is taken out', 'correction'], ['is taken out', 'export'],
+    ['leaves', 'correction'], ['leaves', 'deletion'], ['leaves', 'export'], ['is taken out', 'correction'], ['is taken out', 'deletion'], ['is taken out', 'export'],
 ]);
 
-/* The one that is missing above (plan decision 16, CR-28): while a deletion of a dependant is open, nobody puts a manager out. */
-it('keeps the adult who asked for a deletion in the family, and the request with them', function (): void {
-    ['salma' => $salma, 'karim' => $karim, 'group' => $group, 'child' => $child, 'member' => $member] = drgFamily();
-    $request = drgAsk($karim, $child, 'deletion');
+/* A deletion protects the other manager and never the adult who asked for it (review RW8F0, L4); see SwitchedOffFamilyActionsTest. */
+it('keeps the other manager in the family while a deletion of a dependant is open, and the request too', function (): void {
+    ['salma' => $salma, 'group' => $group, 'child' => $child, 'member' => $member] = drgFamily();
+    $request = drgAsk($salma, $child, 'deletion');
     PeopleFixtures::web($salma);
 
     $answer = PeopleFixtures::form('delete', "/app/family/{$group->id}/members/{$member->id}", [], '/app/family')->assertStatus(303);

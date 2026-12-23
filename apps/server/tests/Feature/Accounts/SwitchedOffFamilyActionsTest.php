@@ -100,6 +100,8 @@ it('lets the holder remove an adult when no deletion waits that this adult could
 it('protects nobody by the deletion they asked for themself: the removal cancels it while it is open (review RW8F0, L4)', function (string $status): void {
     [$holder, $adult, $group, $child, $member] = sofaFamily();
     $request = DataRightsRequest::factory()->create(['person_id' => $child->id, 'requested_by' => $adult->id, 'type' => 'deletion', 'status' => $status]);
+    // The history names whoever is signed in.
+    PeopleFixtures::web($holder);
 
     app(RemoveFamilyAdult::class)->handle($holder, $group->id, $member->id);
 
