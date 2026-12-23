@@ -175,7 +175,19 @@ export default function Sharing(props: SharingPageProps) {
                                 legend={t('accounts.sharing.family.with', {
                                     name: grantee.name,
                                 })}
-                                offered={shareScopes}
+                                // Nothing new for somebody who is switched off: only what they hold, to keep or to end.
+                                hint={
+                                    grantee.notInUse
+                                        ? t('accounts.sharing.not_in_use')
+                                        : undefined
+                                }
+                                offered={
+                                    grantee.notInUse
+                                        ? shareScopes.filter((scope) =>
+                                              grantee.scopes.includes(scope),
+                                          )
+                                        : shareScopes
+                                }
                                 value={snapshot.grants[grantee.userId] ?? []}
                                 onChange={(next) => {
                                     setSaved(false);
@@ -228,6 +240,11 @@ export default function Sharing(props: SharingPageProps) {
                                 <h3 className="min-w-0 text-body-strong break-words text-text-primary">
                                     {caregiver.name}
                                 </h3>
+                                {caregiver.notInUse ? (
+                                    <p className="text-body text-text-secondary">
+                                        {t('accounts.sharing.not_in_use')}
+                                    </p>
+                                ) : null}
                                 {caregiver.scopes.length === 0 ? (
                                     <p className="text-body text-text-secondary">
                                         {t(
@@ -270,9 +287,12 @@ export default function Sharing(props: SharingPageProps) {
                                     href={caregiver.url}
                                     className="inline-flex min-h-touch items-center self-start text-label text-text-link underline underline-offset-4"
                                 >
-                                    {t('accounts.sharing.caregivers.change', {
-                                        name: caregiver.name,
-                                    })}
+                                    {t(
+                                        caregiver.notInUse
+                                            ? 'accounts.sharing.caregivers.remove'
+                                            : 'accounts.sharing.caregivers.change',
+                                        { name: caregiver.name },
+                                    )}
                                 </Link>
                             </li>
                         ))}
