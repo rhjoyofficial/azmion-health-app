@@ -339,6 +339,21 @@ describe('WebsiteTopBar (Website)', () => {
 });
 
 describe('WebsiteFooter (55:1594)', () => {
+    it.each([
+        [true, 1],
+        [false, 0],
+    ])(
+        'sample data %s: the line about the photos stands %i time (lead decision G10)',
+        (sampleMode, times) => {
+            setPageProps({ prefs: prefs(), sampleMode });
+            renderKit(<WebsiteFooter columns={websiteFooterColumns('en')} />);
+
+            expect(screen.queryAllByText(/^Photos: Unsplash/)).toHaveLength(
+                times,
+            );
+        },
+    );
+
     it('shows the emergency call first, three columns and the language', async () => {
         const { container } = renderKit(
             <WebsiteFooter columns={websiteFooterColumns('en')} year={2026} />,

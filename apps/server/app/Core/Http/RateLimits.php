@@ -178,9 +178,14 @@ final class RateLimits
     /** Search text as it was sent, before any validation, so a search that is refused later is counted too. */
     private static function hasSearchText(Request $request): bool
     {
-        $text = $request->query('q');
+        // input() too: a GET with a JSON body carries it there, and a Form Request reads it.
+        foreach ([$request->query('q'), $request->input('q')] as $text) {
+            if (is_array($text) ? $text !== [] : trim((string) $text) !== '') {
+                return true;
+            }
+        }
 
-        return is_array($text) ? $text !== [] : trim((string) $text) !== '';
+        return false;
     }
 
     private static function pair(mixed $value, string $key): Limit
@@ -211,9 +216,22 @@ final class RateLimits
         return [1, 1];
     }
 
+    /**
+     * The visitor's address as a count sees it. One phone or home gets a whole IPv6 network (/64), so its addresses count as
+     * one; an IPv4 address written in the IPv6 form is that IPv4 address.
+     */
     private static function ip(Request $request): string
     {
-        return (string) $request->ip();
+        $ip = (string) $request->ip();
+        $bytes = filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) === false ? false : inet_pton($ip);
+        if ($bytes === false) {
+            return $ip;
+        }
+        if (str_starts_with($bytes, str_repeat("\0", 10)."\xff\xff")) {
+            return (string) inet_ntop(substr($bytes, 12));
+        }
+
+        return inet_ntop(substr($bytes, 0, 8).str_repeat("\0", 8)).'/64';
     }
 
     /** Signed in: the user; a guest: the IP. */

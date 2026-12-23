@@ -149,6 +149,15 @@ it('takes no path of another area', function (string $path): void {
     '/brand/gone.png', '/brand/logo/x', '/media', '/media/x', '/media/x/y/z', '/up', '/up/x',
 ]);
 
+it('takes a picture copy by a width of two to four digits only', function (string $width, string $answer): void {
+    expect(siteRouteOf('/media/0193b6f2-7c1a-7000-8000-000000000001/'.$width))->toBe($answer);
+})->with([['48', 'public.media.variant'], ['1920', 'public.media.variant'], ['4', 'none'], ['19200', 'none'], ['wide', 'none']]);
+
+it('takes a doctor address of at most 80 characters', function (): void {
+    expect(siteRouteOf('/bn/doctors/'.str_repeat('a', 80)))->toBe('site.doctors.show')
+        ->and(siteRouteOf('/bn/doctors/'.str_repeat('a', 81)))->toBe('site.fallback');
+});
+
 it('leaves every other GET route its own addresses', function (): void {
     $taken = [];
     $untried = [];
