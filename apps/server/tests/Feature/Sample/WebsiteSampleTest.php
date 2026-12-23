@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Core\Files\Models\StoredFile;
+use App\Core\Settings\SettingsService;
 use App\Core\Time\TestClock;
+use App\Modules\Admin\Actions\CmsImageCopies;
 use App\Modules\Admin\Models\CmsTopic;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
@@ -15,7 +17,7 @@ use Tests\Support\SiteFixturesCms;
 
 /*
  * The sample website (plan-WP-10 decision 25): what a tester sees is not empty, is clearly sample, promises nothing, and
- * is gone after a reset, also when a topic of it was put on a real post. (The small copies of the photo: group D.)
+ * is gone after a reset, also when a topic of it was put on a real post.
  */
 
 /** kind/slug of every entry this part writes, in both languages. */
@@ -137,6 +139,27 @@ it('takes its photo and the copies of it away, and no other picture', function (
 
     expect(StoredFile::query()->pluck('id')->sort()->values()->all())->toBe(collect([$other->id, $kept->id])->sort()->values()->all())
         ->and(StoredFile::query()->whereKey([$photo->id, $copy->id])->count())->toBe(0);
+});
+
+it('stores the small copies of its photo once, the smallest light enough for low data, and removes them', function (): void {
+    websiteSampleSeed();
+    $photo = StoredFile::query()->where('object_key', 'like', 'cms/images/%')->sole();
+    $copies = app(CmsImageCopies::class)->forFiles([$photo->id])[$photo->id];
+
+    // The photo is 1280 wide: no copy is wider.
+    expect(array_column($copies, 'width'))->toBe([480, 960])
+        ->and($copies[0]['bytes'])->toBeLessThanOrEqual(app(SettingsService::class)->int('low_data.image_max_kb') * 1024);
+
+    websiteSampleSeed();
+    expect(StoredFile::query()->count())->toBe(3);
+
+    // A photo that is there without its copies gets them.
+    StoredFile::query()->where('object_key', 'like', 'cms-variants/%')->toBase()->delete();
+    websiteSampleSeed();
+    expect(StoredFile::query()->count())->toBe(3);
+
+    websiteSampleReset();
+    expect(StoredFile::query()->count())->toBe(0);
 });
 
 it('fills the website: a hero with its photo, three steps, services, questions and a post', function (): void {
