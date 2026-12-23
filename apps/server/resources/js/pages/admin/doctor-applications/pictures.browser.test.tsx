@@ -197,6 +197,7 @@ const credentials: DoctorCredentialsTab = {
                 url: '/admin/doctors/d-1/credentials/c-1/decision',
                 stepUp: true,
             },
+            correctDates: null,
         },
         {
             ...sampleCredential({
@@ -206,6 +207,7 @@ const credentials: DoctorCredentialsTab = {
             }),
             version: 'W/"c2"',
             decide: null,
+            correctDates: null,
         },
     ],
     missingDocuments: [
