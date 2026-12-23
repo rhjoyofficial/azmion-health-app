@@ -183,5 +183,6 @@
     "permissions.accounts.security.manage_own": "নিজের সাইন-ইন নিরাপত্তা পরিচালনা",
     "permissions.accounts.patient_lookup": "ফোন নম্বর দিয়ে রোগীর অ্যাকাউন্ট খোঁজা",
     "permissions.foundation.legal_holds.manage": "আইনি স্থগিতাদেশ দেওয়া বা তুলে নেওয়া",
-    "permissions.accounts.deletion.accept": "মুছে ফেলার অনুরোধ গ্রহণ করা বা গ্রহণ ফিরিয়ে নেওয়া"
+    "permissions.accounts.deletion.accept": "মুছে ফেলার অনুরোধ গ্রহণ করা বা গ্রহণ ফিরিয়ে নেওয়া",
+    "permissions.accounts.consent_log.read": "অন্যদের সম্মতির ইতিহাস দেখা"
 }

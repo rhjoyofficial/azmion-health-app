@@ -32,7 +32,7 @@ use InvalidArgumentException;
 
 /**
  * AD-57, the consent log (plan-WP-08 decision 28; props: types/admin-pages.d.ts ConsentLogPageProps). The routes carry
- * `accounts.consent_history.read` on the admin surface, and Support\ConsentLogReader lets in only those who may read
+ * `accounts.consent_log.read` on the admin surface, and Support\ConsentLogReader lets in only those who may read
  * OTHER people's consents: an admin, and operations with a written reason. Until there is a search with its reason the
  * page shows neither a person nor a row: one gate for both, so a phone never turns into a name unwritten.
  *

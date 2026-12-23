@@ -207,7 +207,7 @@ export const adminNav: NavNode[] = [
                 key: 'consent-log',
                 labelKey: 'admin_nav.consent_log',
                 href: '/admin/consent-log',
-                permissions: ['accounts.consent_history.read'],
+                permissions: ['accounts.consent_log.read'],
             },
         ],
     },

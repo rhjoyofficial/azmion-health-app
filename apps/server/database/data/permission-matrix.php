@@ -1186,4 +1186,11 @@ return [
         'scope' => null,
         'reason' => 'CR-28 and plan-WP-08 decision 40: operations prepare a deletion, an admin accepts it, with a fresh step-up',
     ],
+    [
+        'key' => 'accounts.consent_log.read', 'module' => 'M02', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Read the consent history of another person (AD-57, the consent log)',
+        'letters' => 'N N - N N N N N N R N N N A N',
+        'scope' => 'R: a written reason before a person or a row shows',
+        'reason' => 'plan-WP-08 decision 28: accounts.consent_history.read is also held for the own history, and its holders saw a menu item that refused them',
+    ],
 ];

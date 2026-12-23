@@ -15,5 +15,8 @@ final class ConsentPermissions
 
     public const string HISTORY = 'accounts.consent_history.read';
 
+    /** Other people's consents (AD-57). HISTORY is the own one. */
+    public const string LOG = 'accounts.consent_log.read';
+
     public const string PUBLISH_TEXTS = 'accounts.consent_texts.publish';
 }

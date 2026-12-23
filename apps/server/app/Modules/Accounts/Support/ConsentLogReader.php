@@ -9,10 +9,9 @@ use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 /**
- * Who reads another person's consent history on AD-57 (plan-WP-08 decision 28). The key `accounts.consent_history.read`
- * alone does not say it: patients, doctors and health workers hold it too, for their OWN history (the letter O of the
- * permission matrix). Here only the two letters that reach other people count: an admin (A) reads, operations (R) read
- * with a written reason. A custom role counts as the system role it was copied from. Everybody else is refused.
+ * Who reads another person's consent history on AD-57 (plan-WP-08 decision 28), behind the key
+ * `accounts.consent_log.read`: an admin (A) reads, operations (R) read with a written reason. A custom role counts as the
+ * system role it was copied from. Everybody else is refused, also when a role was given the key by hand.
  */
 final class ConsentLogReader
 {
