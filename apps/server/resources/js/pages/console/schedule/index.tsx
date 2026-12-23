@@ -17,8 +17,7 @@ export default function Schedule({
         <AuthWorkArea
             surface="console"
             title={t('schedule.title')}
-            // The menu of the console and its item for this page are the lead's.
-            activeKey="home"
+            activeKey="schedule"
         >
             <Head title={t('schedule.title')} />
             <div className="mx-auto flex w-full max-w-[1200px] flex-col gap-6">

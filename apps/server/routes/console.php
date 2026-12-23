@@ -5,6 +5,8 @@ declare(strict_types=1);
 use App\Core\Audit\SealAuditDay;
 use App\Core\Http\Models\IdempotencyKey;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\Doctors\Jobs\GenerateSlotsJob;
+use App\Modules\Doctors\Jobs\PruneSlotsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Foundation\Inspiring;
@@ -32,3 +34,7 @@ Schedule::job(new TwoStepRoleGuardJob)->dailyAt('03:15')->timezone('Asia/Dhaka')
 
 // CMS (plan-WP-09 decision 41): fold due schedules into the published pointer; the reader already serves them.
 Schedule::job(new PromoteScheduledCms)->everyMinute()->withoutOverlapping();
+
+// Bookable times (plan-WP-11 decision 37): the new last day for every doctor, then the old free ones go.
+Schedule::job(new GenerateSlotsJob)->dailyAt('01:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new PruneSlotsJob)->dailyAt('02:30')->timezone('Asia/Dhaka')->withoutOverlapping();

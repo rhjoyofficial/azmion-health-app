@@ -52,10 +52,11 @@ final class NotificationTemplateSeeder extends Seeder
         'security.admin_role_granted' => ['অ্যাডমিন ভূমিকা দেওয়া হয়েছে', 'একজন অ্যাডমিন আরেকটি অ্যাকাউন্টকে অ্যাডমিন ভূমিকা দিয়েছেন। কর্মী তালিকায় দেখুন।', 'Admin role given', 'An admin gave the admin role to another account. See the staff list.'],
     ];
 
-    /** plan-WP-11 decision 51, group A: in-app only, general words. @var array<string, array{0: string, 1: string, 2: string, 3: string}> */
+    /** plan-WP-11 decision 51: in-app only, general words. @var array<string, array{0: string, 1: string, 2: string, 3: string}> */
     public const array DOCTORS = [
         'doctor.application_received' => ['আপনার আবেদন জমা হয়েছে', 'একজন যাচাইকারী আপনার আবেদন দেখবেন। উত্তর এলে আপনি বার্তা পাবেন।', 'Your application was sent', 'A reviewer will check your application. You get a message when there is an answer.'],
         'staff.doctor_application_waiting' => ['ডাক্তারের আবেদন যাচাইয়ের অপেক্ষায়', 'একজন ডাক্তারের আবেদন, নথি বা প্রোফাইল পরিবর্তন যাচাইয়ের অপেক্ষায় আছে।', 'A doctor waits for review', 'An application, a document or a profile change of a doctor waits for review.'],
+        'doctor.schedule_changed_by_staff' => ['আপনার সময়সূচি বদলানো হয়েছে', 'দরদীর একজন কর্মী আপনার সময়সূচি বদলেছেন। নতুন সময়সূচি দেখে নিন।', 'Your schedule was changed', 'Dorodi staff changed your schedule. Please check the new one.'],
     ];
 
     /**

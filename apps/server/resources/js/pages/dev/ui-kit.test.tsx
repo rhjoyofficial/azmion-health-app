@@ -11,6 +11,7 @@ vi.mock('./ui-kit/sections/forms', () => ({ default: () => null }));
 vi.mock('./ui-kit/sections/feedback', () => ({ default: () => null }));
 vi.mock('./ui-kit/sections/data', () => ({ default: () => null }));
 vi.mock('./ui-kit/sections/navigation', () => ({ default: () => null }));
+vi.mock('./ui-kit/sections/schedule', () => ({ default: () => null }));
 
 const noSwitches = {
     lang: null,
