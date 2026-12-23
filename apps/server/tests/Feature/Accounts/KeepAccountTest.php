@@ -158,8 +158,9 @@ it('shows the last day to come back and nothing to tick, and signing in alone ch
     $props = kaPage();
     kaPage();
 
+    ksort($props);
     expect($props)->toBe([
-        'eraseAfter' => '2027-03-16T17:59:59Z', 'datePassed' => false, 'consent' => null, 'problem' => null, 'actions' => ['submit' => KA_PAGE],
+        'actions' => ['submit' => KA_PAGE], 'consent' => null, 'datePassed' => false, 'eraseAfter' => '2027-03-16T17:59:59Z', 'problem' => null,
     ])
         ->and(kaState())->toBe($before);
     $this->assertGuest();
