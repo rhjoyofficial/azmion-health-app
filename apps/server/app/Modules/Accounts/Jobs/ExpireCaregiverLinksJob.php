@@ -31,10 +31,11 @@ final class ExpireCaregiverLinksJob implements ShouldQueue
             ->chunkById(self::AT_ONCE, function ($passed) use ($links, $roles): void {
                 foreach ($passed as $link) {
                     DB::transaction(function () use ($link, $links, $roles): void {
+                        $links->lockLogins($link);
                         if ($links->expire($link)) {
                             $roles->handle(User::query()->findOrFail($link->caregiver_user_id));
                         }
-                    });
+                    }, 2);
                 }
             });
         $roles->repair();

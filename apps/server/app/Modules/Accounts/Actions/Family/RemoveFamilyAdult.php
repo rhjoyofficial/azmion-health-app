@@ -7,9 +7,12 @@ namespace App\Modules\Accounts\Actions\Family;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
+use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\FamilyShares;
 use App\Modules\Accounts\Support\LostRequests;
@@ -20,7 +23,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 /**
  * The holder takes an adult out of the family (plan-WP-08 decision 16, G12): never themself (LeaveFamily) and never a
  * dependant (RemoveDependant). The adult keeps their own record and loses the family's at once. No step-up: it only
- * takes access away, and a wrong acceptance must be undone in one tap (decision 14).
+ * takes access away, and a wrong acceptance must be undone in one tap (decision 14). While the deletion of a dependant of
+ * this family waits, an adult who manages dependants stays (409 `deletion_waiting`, CR-28): each manager can keep the child
+ * alone, and the holder must not put the other parent out before they press "Keep". Leaving by oneself stays possible.
  */
 final class RemoveFamilyAdult
 {
@@ -44,6 +49,9 @@ final class RemoveFamilyAdult
             $row ?? throw new NotFoundHttpException;
             $person = Person::query()->findOrFail($row->person_id);
             $removed = User::query()->findOrFail($person->user_id);
+            if ($row->can_manage_dependants && $this->deletionWaits($groupId)) {
+                throw new AccountsProblem('deletion_waiting', 409);
+            }
 
             $now = $this->clock->now();
             $this->families->mapped(fn (): bool => $row->forceFill(['left_at' => $now, 'updated_at' => $now])->save());
@@ -55,5 +63,13 @@ final class RemoveFamilyAdult
             $this->requests->closeOf($removed, $groupId);
             $this->shares->endInvitations($groupId, $removed);
         }, 2);
+    }
+
+    /** A deletion of a dependant of this family is asked, or accepted and waits for its date. */
+    private function deletionWaits(string $groupId): bool
+    {
+        return DataRightsRequest::query()->where('type', 'deletion')->whereIn('status', DataRequests::LIVE)
+            ->whereIn('person_id', FamilyMember::query()->select('person_id')->where('family_group_id', $groupId)->where('member_role', 'dependant')->whereNull('left_at'))
+            ->exists();
     }
 }

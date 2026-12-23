@@ -44,7 +44,8 @@ final class EndCaregiverLink
             ? $this->guard->asCaregiverOf((string) $seen->person_id)
             : $this->guard->authorize($actor, (string) $seen->person_id, Scope::Manage);
 
-        DB::transaction(function () use ($actor, $linkId, $byCaregiver): void {
+        DB::transaction(function () use ($actor, $linkId, $byCaregiver, $seen): void {
+            $this->links->lockLogins($seen);
             $link = $this->links->find($linkId, lock: true);
             $person = Person::query()->findOrFail($link->person_id);
             $caregiver = User::query()->findOrFail($link->caregiver_user_id);
