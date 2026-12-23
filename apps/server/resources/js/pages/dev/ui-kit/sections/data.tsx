@@ -24,6 +24,7 @@ import { StatTile } from '@/kit/display/stat-tile';
 import { StatusBadge } from '@/kit/display/status-badge';
 import { DateText, MoneyText, NumberText } from '@/kit/display/text';
 import { Timeline, TimelineItem } from '@/kit/display/timeline';
+import { PlayRefused, VideoPlayer } from '@/kit/media';
 
 type Consult = {
     id: string;
@@ -452,6 +453,26 @@ export default function DataSection() {
                             nextFreeAt: null,
                         }}
                         headingLevel={4}
+                    />
+                </div>
+            </Row>
+            <Row title="VideoPlayer: before the press; no address here, so a press shows the refusal">
+                <div className="grid gap-4 md:grid-cols-2">
+                    <VideoPlayer
+                        title="Sample: what diabetes is"
+                        seconds={245}
+                        poster={null}
+                        bytes={{ standard: 56_250_000, lowData: 6_750_000 }}
+                        onAsk={() => Promise.reject(new PlayRefused(0))}
+                        allHref="#videos"
+                    />
+                    <VideoPlayer
+                        title="Sample: a video that was taken off"
+                        seconds={3725}
+                        poster={null}
+                        bytes={{ standard: 840_000_000, lowData: 101_000_000 }}
+                        onAsk={() => Promise.reject(new PlayRefused(404))}
+                        allHref="#videos"
                     />
                 </div>
             </Row>

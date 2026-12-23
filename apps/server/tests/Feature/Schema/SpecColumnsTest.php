@@ -38,6 +38,8 @@ const SPEC_COLUMN_DEPARTURES = [
     'roles' => ['code' => 'D3', 'account_kind' => 'D3', 'no_health_data' => 'WP-09 30', 'based_on_role_id' => 'WP-09 55'],
     // plan-WP-09: publish at a time (decision 41) and the order on the website (decision 42a, handed over by plan-WP-10).
     'cms_entries' => ['scheduled_version_id' => 'WP-09 41', 'scheduled_for' => 'WP-09 41', 'sort' => 'WP-09 42a'],
+    // plan-WP-10 decision 24 (CR-19): which health videos anybody may see without signing in.
+    'health_videos' => ['is_public' => 'CR-19'],
     // plan-WP-04 review item R7: the cause a rule-made refund is for, so the same cause is never refunded twice.
     'refunds' => ['cause_ref' => 'WP-04 R7'],
     // plan-WP-05 departure 35 (R1): the expiring UPDATE stamps what the lot held, for the expiry debit check.

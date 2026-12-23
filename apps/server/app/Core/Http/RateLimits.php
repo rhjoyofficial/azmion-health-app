@@ -20,8 +20,8 @@ use LogicException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * The 14 named rate limiters of spec/03 8.3 (plan-WP-07 decision 29, R3, R18), `media` (plan-WP-09 decision 28) and `site`
- * and `site_search` (plan-WP-10 decision 10), each read from its `rate_limits.*`
+ * The 14 named rate limiters of spec/03 8.3 (plan-WP-07 decision 29, R3, R18), `media` (plan-WP-09 decision 28), `site` and
+ * `site_search` (plan-WP-10 decision 10) and `site_video` (its decision 24a), each read from its `rate_limits.*`
  * setting at every request through SettingsService, so an admin change applies at once. Routes use them as
  * `throttle:<name>`; `RateLimits::register()` must have run (a provider's boot), or Laravel refuses the route.
  *
@@ -35,7 +35,7 @@ use Symfony\Component\HttpFoundation\Response;
  * - pin_verify, second_step, two_factor: per account. Signed in: the user. A guest at the second step: the ticket the
  *   handler uses (currentTicket(): the session's on the web, ignoring any form ticket; the `ticket` input only on a
  *   stateless API request, and only in the issued format) AND the IP, so a new ticket never resets the count (B-A3);
- * - media, site, site_search: the IP only, never the user (see limitsFor()). site_search counts a request that carries
+ * - media, site, site_search, site_video: the IP only, never the user (see limitsFor()). site_search counts a request that carries
  *   search text and no other;
  * - ai_helper: per hour and per day; hw_lookup: per health worker here, per phone in the lookup Action (hitPhone).
  * The per-IP count of otp_send, otp_verify, pin_verify, second_step and two_factor is the setting's own `per_ip` member,
@@ -92,9 +92,9 @@ final class RateLimits
                 self::count($value['day'] ?? null, 1440, 'day:'.self::callerKey($request)),
             ],
             'hw_lookup' => [self::pair($value['per_user'] ?? null, self::callerKey($request))],
-            // By IP only (plan-WP-09 decision 28, plan-WP-10 decision 10): the key never asks for the user, which would wake
+            // By IP only (plan-WP-09 decision 28, plan-WP-10 decisions 10 and 24a): the key never asks for the user, which would wake
             // the session guard and its remember-me cookie on a picture or website route that has no session.
-            'media' => [self::pair($value, 'ip:'.self::ip($request))],
+            'media', 'site_video' => [self::pair($value, 'ip:'.self::ip($request))],
             'site' => [self::sitePair($value, $request)],
             'site_search' => self::hasSearchText($request) ? [self::sitePair($value, $request)] : [],
             default => [self::pair($value, self::callerKey($request))],

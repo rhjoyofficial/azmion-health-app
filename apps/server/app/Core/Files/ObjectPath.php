@@ -108,10 +108,36 @@ final class ObjectPath
         return new self(Bucket::PublicMedia, 'cms-variants/'.self::id($fileId)."/w{$width}");
     }
 
-    /** Source upload of a health video (CR-11); the two HLS renditions are written by the transcoder WP. */
+    /** Source upload of a health video (CR-11). It is never played: only the two streams made of it are. */
     public static function healthVideoSource(string $videoId): self
     {
         return new self(Bucket::HealthVideos, 'videos/'.self::id($videoId).'/source/{fileId}');
+    }
+
+    /** videos/{videoId}/{standard|low_data}/{fileId}.mp4: one stream of a health video, one MP4 file (plan-WP-10 decision 24a). */
+    public static function healthVideoRendition(string $videoId, string $kind): self
+    {
+        if (! in_array($kind, ['standard', 'low_data'], true)) {
+            throw new InvalidArgumentException("a stream is standard or low_data, got {$kind}");
+        }
+
+        return new self(Bucket::HealthVideos, 'videos/'.self::id($videoId)."/{$kind}/{fileId}.mp4");
+    }
+
+    /** video-covers/{videoId}/{fileId}: the cover of a health video as drawn; only its copies are ever sent (decision 24b). */
+    public static function healthVideoCover(string $videoId): self
+    {
+        return new self(Bucket::PublicMedia, 'video-covers/'.self::id($videoId).'/{fileId}');
+    }
+
+    /** video-cover-variants/{fileId of the cover}/w{width}: a small copy of a cover, one object per width. */
+    public static function healthVideoCoverVariant(string $coverFileId, int $width): self
+    {
+        if ($width < 1) {
+            throw new InvalidArgumentException("the width of a copy must be 1 or more, got {$width}");
+        }
+
+        return new self(Bucket::PublicMedia, 'video-cover-variants/'.self::id($coverFileId)."/w{$width}");
     }
 
     /** brand/{fileId}: logo (FR-ADM-09). */

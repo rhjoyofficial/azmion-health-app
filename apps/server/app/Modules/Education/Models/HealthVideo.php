@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 /**
  * A general health video by a doctor or by the company (spec/02 health_videos, CR-11, FR-EDU-02 to 05). Not a health
@@ -22,6 +23,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  *   published for a company video; rejected > draft; failed > processing); a company video is never reviewed;
  * - `published` unless both renditions (standard and low_data) are ready;
  * - a reviewer who is the uploader; leaving review without a reviewer and a review time not before the submission;
+ * - `is_public` on a video that is not published, or on a doctor's video nobody reviewed (plan-WP-10 decision 24);
  * - a change of publisher or uploader; a new source file outside draft and failed; deleting a published video.
  * The publisher line (name, BMDC) is read from the Doctors module at show time, never copied here.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
@@ -47,6 +49,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string|null $review_note
  * @property string|null $unpublish_reason
  * @property int $play_count
+ * @property bool $is_public
  * @property bool $is_sample
  * @property CarbonImmutable $created_at
  * @property CarbonImmutable $updated_at
@@ -57,9 +60,18 @@ final class HealthVideo extends Model
     /** @use HasFactory<HealthVideoFactory> */
     use HasFactory, ModuleRecord;
 
+    /** What a stream is: one MP4 file, never an HLS playlist (plan-WP-10 decision 24a). */
+    public const string STREAM_MIME = 'video/mp4';
+
     protected $table = 'health_videos';
 
     protected $guarded = [];
+
+    /** The id is the public address of the video: it must not tell when somebody uploaded it. */
+    public function newUniqueId(): string
+    {
+        return (string) Str::uuid();
+    }
 
     /** @return array<string, string> */
     protected function casts(): array
@@ -67,6 +79,7 @@ final class HealthVideo extends Model
         return [
             'duration_seconds' => 'integer',
             'play_count' => 'integer',
+            'is_public' => 'boolean',
             'is_sample' => 'boolean',
             'submitted_at' => 'immutable_datetime',
             'reviewed_at' => 'immutable_datetime',

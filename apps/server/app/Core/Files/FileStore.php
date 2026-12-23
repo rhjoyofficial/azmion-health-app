@@ -8,14 +8,17 @@ use App\Core\Audit\AuditLogger;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
+use Aws\S3\Exception\S3Exception;
 use Closure;
 use Generator;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Contracts\Encryption\StringEncrypter;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Filesystem\FilesystemManager;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as PlainResponse;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Exceptions\InvalidSignatureException;
 use Illuminate\Routing\UrlGenerator;
@@ -26,7 +29,9 @@ use League\Flysystem\FilesystemException;
 use LogicException;
 use RuntimeException;
 use Symfony\Component\HttpFoundation\HeaderUtils;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Mime\MimeTypes;
 use Throwable;
@@ -50,6 +55,9 @@ final class FileStore
     private const int MEMORY_BYTES = 8 * self::MB;
 
     private const int CHUNK = 65536;
+
+    /** The most play() sends at once, so that no viewer holds a worker for a whole video (plan-WP-10 decision 24a). */
+    private const int PIECE_BYTES = self::MB;
 
     // Download extensions for the upload safe list; server-made types fall back to Symfony's MIME table.
     private const array EXTENSIONS = [
@@ -290,6 +298,84 @@ final class FileStore
     }
 
     /**
+     * The address under which play() plays this file, for anybody who holds it (plan-WP-10 decision 24a): signed for this
+     * file only, without a host, alive for files.url_minutes and the $seconds the recording lasts, so a normal viewing
+     * never runs out half way. Give it out only after the module's own check.
+     *
+     * @param  string  $routeName  a route with a {file} parameter that answers with play()
+     */
+    public function playLink(StoredFile $file, string $routeName, int $seconds): string
+    {
+        if ($seconds < 0) {
+            throw new InvalidArgumentException('playLink: a recording never lasts less than no time');
+        }
+        if (! self::isPlayed($file)) {
+            throw new InvalidArgumentException("playLink: a file in {$file->bucket->value} is not played");
+        }
+        if ($file->isDeleted()) {
+            throw FileUnavailable::deleted($file->id);
+        }
+
+        $expires = $this->clock->now()->addMinutes($this->settings->int('files.url_minutes'))->addSeconds($seconds);
+
+        return $this->url->temporarySignedRoute($routeName, $expires, ['file' => $file->id], absolute: false);
+    }
+
+    /**
+     * Answers one request of a <video> element for an address of playLink(): one piece of at most PIECE_BYTES, never the
+     * whole file. The address is checked before the database is asked, and $mayPlay is asked for every piece, so a
+     * recording that was stopped stops here whatever its address still allows. Only the asked bytes leave the storage.
+     *
+     * 206 the piece; 400 no Range; 416 a Range outside the file, malformed or of several pieces.
+     *
+     * @param  Closure(StoredFile): mixed  $mayPlay  the caller's own rule; anything but true is a no
+     *
+     * @throws InvalidSignatureException 403: changed, expired or for another file
+     * @throws AccessDeniedHttpException 403: another website plays our file
+     * @throws NotFoundHttpException 404: unknown, deleted, of a bucket that is not played, or $mayPlay said no
+     * @throws FileUnavailable the object is gone or shorter than its row says
+     */
+    public function play(Request $request, string $fileId, Closure $mayPlay): Response
+    {
+        $expires = $request->query('expires');
+        if (! is_string($request->query('signature')) || ! is_string($expires) || ! ctype_digit($expires)
+            || ! $this->url->hasCorrectSignature($request, absolute: false)
+            || $this->clock->now()->getTimestamp() > (int) $expires) {
+            throw new InvalidSignatureException;
+        }
+        if ($request->headers->get('Sec-Fetch-Site') === 'cross-site') {
+            throw new AccessDeniedHttpException;
+        }
+
+        $file = Str::isUuid($fileId) ? StoredFile::query()->find($fileId) : null;
+        if ($file === null || $file->isDeleted() || ! self::isPlayed($file) || $mayPlay($file) !== true) {
+            throw new NotFoundHttpException;
+        }
+
+        // A Range counts on GET only (RFC 9110, 14.2).
+        $header = $request->isMethod('GET') ? $request->headers->get('Range') : null;
+        if ($header === null) {
+            return new PlainResponse('', 400, ['Cache-Control' => 'private, no-store']);
+        }
+        $range = ByteRange::read($header, $file->size_bytes, self::PIECE_BYTES);
+        if ($range === null) {
+            return new PlainResponse('', 416, ['Cache-Control' => 'private, no-store', 'Content-Range' => "bytes */{$file->size_bytes}"]);
+        }
+
+        return new PlainResponse($this->readPiece($file, $range), 206, [
+            'Content-Type' => $file->mime,
+            'Content-Length' => (string) $range->length(),
+            'Content-Range' => "bytes {$range->first}-{$range->last}/{$file->size_bytes}",
+            'Accept-Ranges' => 'bytes',
+            'Content-Disposition' => 'inline',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-store',
+            'Content-Security-Policy' => "default-src 'none'",
+            'Cross-Origin-Resource-Policy' => 'same-origin',
+        ]);
+    }
+
+    /**
      * Removes the object and marks the row deleted (the row stays: records point at it). Doing it twice is a no-op.
      * The object is removed inside the transaction, so a storage failure leaves the row live and readable.
      */
@@ -384,7 +470,8 @@ final class FileStore
     ): StoredFile {
         $now = $this->clock->now();
         // The id of a public file stands in its address for ever: it must not tell when somebody uploaded it.
-        $id = strtolower((string) ($path->bucket === Bucket::PublicMedia ? Str::uuid() : Str::uuid7($now)));
+        $isPublic = in_array($path->bucket, [Bucket::PublicMedia, Bucket::HealthVideos], true);
+        $id = strtolower((string) ($isPublic ? Str::uuid() : Str::uuid7($now)));
         $key = $path->key($id, $now);
         $encryption = $path->bucket->encryption();
         $owner = $this->owner($path, $ownerPersonId);
@@ -488,6 +575,41 @@ final class FileStore
         } finally {
             fclose($stream);
         }
+    }
+
+    /** In a bucket that is only played, and stored so that a piece can be read without the rest. */
+    private static function isPlayed(StoredFile $file): bool
+    {
+        return $file->bucket->isStreamOnly() && $file->encryption !== Encryption::Envelope;
+    }
+
+    /** These bytes and no others from the storage: Flysystem reads whole objects only, so the S3 client is asked itself. */
+    private function readPiece(StoredFile $file, ByteRange $range): string
+    {
+        $disk = $this->disk($file->bucket);
+        if (! $disk instanceof AwsS3V3Adapter) {
+            throw new LogicException('play() reads pieces from an S3 disk only');
+        }
+
+        try {
+            $answer = $disk->getClient()->getObject([
+                'Bucket' => $file->bucket->s3Name(),
+                'Key' => $disk->path($file->object_key),
+                'Range' => "bytes={$range->first}-{$range->last}",
+            ]);
+        } catch (S3Exception $e) {
+            throw in_array($e->getStatusCode(), [404, 416], true)
+                ? FileUnavailable::damaged($file->id, 'object missing from storage or shorter than its row')
+                : $e;
+        }
+
+        $piece = (string) $answer['Body'];
+        // Checked before a byte is sent: a storage that ignores the range, or a cut object, must not pass as this piece.
+        if (($answer['@metadata']['statusCode'] ?? null) !== 206 || strlen($piece) !== $range->length()) {
+            throw FileUnavailable::damaged($file->id, 'the storage gave other bytes than asked for');
+        }
+
+        return $piece;
     }
 
     private function unwrap(StoredFile $file): string
