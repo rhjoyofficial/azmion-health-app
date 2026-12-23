@@ -277,6 +277,7 @@ describe('invitations page', () => {
             code: '481205',
             ticks: { family_membership: true },
             versions: { family_membership: 2 },
+            shownLocale: 'en',
         });
     });
 
@@ -315,6 +316,7 @@ describe('invitations page', () => {
             code: null,
             ticks: { signup_required: true, signup_optional: false },
             versions: { signup_required: 4, signup_optional: 3 },
+            shownLocale: 'en',
         });
     });
 

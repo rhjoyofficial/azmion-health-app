@@ -72,9 +72,7 @@ describe('number move objection', () => {
         ).toBeVisible();
         expect(screen.getByText('Our support team is told.')).toBeVisible();
         expect(
-            screen.getByText(
-                'Your account is not locked. You can keep using it.',
-            ),
+            screen.getByText('This does not lock your account.'),
         ).toBeVisible();
     });
 

@@ -3,24 +3,40 @@
 declare(strict_types=1);
 
 use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Http\ETag;
 use App\Models\User;
+use App\Modules\Accounts\Models\AccessGrant;
+use App\Modules\Accounts\Models\CaregiverLink;
+use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Accounts\Support\SensitiveAction;
 use App\Modules\Foundation\Support\AuthProblem;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\Middleware\ValidateCsrfToken;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
+use Tests\Support\ActingFor;
+use Tests\Support\ConsentFixtures;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\MoveFixtures;
+use Tests\Support\PeopleFixtures;
+use Tests\Support\RightsFixtures;
 
 /*
  * plan-WP-08 decision 46 (review R10): step-up and the PIN-reset cool-off. Step 1 builds the guard every Action on
- * the list calls, SensitiveAction::check(); the data-driven pass over the routes of decision 46 (web and API, each
- * action refused without a fresh step-up, refused in the cool-off, passing with both, and the narrowing twins passing
- * with neither) is added here by the lead in step 4, once the routes exist.
+ * the list calls, SensitiveAction::check(). Step 4 adds the data-driven pass over the routes of decision 46: web and API,
+ * each action refused without a fresh step-up, refused in the cool-off, passing with both, and the narrowing twins
+ * passing with neither. The own-account move is group F's: only its routes are on the list here.
  */
 
 beforeEach(function (): void {
     $this->clock = AccessFixtures::boot();
+});
+
+afterEach(function (): void {
+    RightsFixtures::cleanFiles();
 });
 
 function sulFresh(bool $fresh): void
@@ -152,3 +168,167 @@ it('sends an Inertia page back with cooloff_active and the minutes, and the page
     expect($words)->toBeString()->not->toBe($key)->toContain('{m}')
         ->and(str_replace('{m}', '30', (string) $words))->toBe(SUL_COOLOFF_WORDS[$locale]);
 })->with(['bn', 'en']);
+
+// Step 4: the routes of decision 46.
+
+/** The Accounts routes that ask for the step-up before the controller runs. The others on the list ask in their Action, because only a part of what they do needs it. */
+const SUL_STEP_UP_ROUTES = [
+    // WP-07: the own phone number.
+    'POST admin/settings/phone', 'POST app/settings/phone', 'POST console/settings/phone', 'POST api/v1/me/phone-change',
+    'DELETE api/v1/profiles/{person}', 'DELETE api/v1/profiles/{person}/hidden-items/{rule}',
+    'DELETE app/family/{group}/dependants/{dependant}', 'DELETE app/people/{person}/hidden-items/{rule}',
+    'POST api/v1/families/{group}/holder', 'POST api/v1/families/{group}/invitations',
+    'POST api/v1/profiles/{person}/caregiver-links', 'POST api/v1/profiles/{person}/move-to-own-account',
+    'POST app/family/invitations', 'POST app/family/{group}/holder', 'POST app/family/{group}/invitations',
+    'POST app/people/{person}/caregivers', 'POST app/people/{person}/own-account', 'PUT app/people/{person}/identity',
+    'DELETE admin/legal-holds/{hold}', 'POST admin/consent-texts/{key}/{version}/publish', 'POST admin/data-requests/{req}/accept-deletion',
+    'POST admin/data-requests/{req}/undo-accept', 'POST admin/legal-holds', 'POST admin/phone-moves/{move}/approve',
+];
+
+it('has the step-up on exactly the routes of the list', function (): void {
+    $found = [];
+    foreach (Route::getRoutes()->getRoutes() as $route) {
+        if (str_starts_with($route->getActionName(), 'App\\Modules\\Accounts\\') && in_array('step_up', $route->gatherMiddleware(), true)) {
+            $found[] = collect($route->methods())->first(fn (string $method): bool => $method !== 'HEAD').' '.$route->uri();
+        }
+    }
+
+    expect($found)->toEqualCanonicalizing(SUL_STEP_UP_ROUTES);
+});
+
+/**
+ * What $user does in $case, on the web or in the app, in a family of their own: Karim holds the group, Salma is an adult
+ * who manages nobody, Tuni a dependant, a caregiver has Karim's bookings and consults.
+ *
+ * @return array{0: User, 1: string, 2: string, 3: array<string, mixed>, 4: array<string, string>} who, method, url, form, extra headers of the app
+ */
+function sulCase(string $case, string $side): array
+{
+    [$user, $karim] = PeopleFixtures::patient('Karim Ali');
+    $group = PeopleFixtures::group($karim);
+    [$salma, $salmaP] = PeopleFixtures::patient('Salma Ali');
+    $member = PeopleFixtures::adult($group, $salmaP, manages: false);
+    $child = PeopleFixtures::dependant($group);
+    ActingFor::asCaregiver($karim, ['bookings', 'consults']);
+    $link = CaregiverLink::query()->where('person_id', $karim->id)->sole();
+    $web = $side === 'web';
+    $person = $web ? "/app/people/{$karim->id}" : "/api/v1/profiles/{$karim->id}";
+    $family = $web ? "/app/family/{$group->id}" : "/api/v1/families/{$group->id}";
+    $linkUrl = ($web ? '/app' : '/api/v1')."/caregiver-links/{$link->id}";
+    $put = $web ? 'put' : 'patch';
+    $sharing = function (array $grants) use ($user, $karim, $person, $web): array {
+        $version = ETag::ofSet('person_sharing', AccessGrant::query()->where('person_id', $karim->id)->whereNull('revoked_at')->pluck('id')->all());
+
+        return [$user, 'put', "{$person}/sharing", ['grants' => $grants] + ($web ? ['version' => $version] : []), ['If-Match' => $version]];
+    };
+    $withdraw = function (string $key) use ($user, $karim, $person, $web): array {
+        $consent = DB::table('consent_current')->where('person_id', $karim->id)->where('key', $key)->value('id');
+
+        return [$user, 'post', $web ? "{$person}/consents/{$key}/withdraw" : "/api/v1/me/consents/{$consent}/withdraw", [], []];
+    };
+    $ask = fn (string $type): array => [$user, 'post', $web ? "{$person}/data-requests" : '/api/v1/me/data-requests', ['type' => $type], []];
+    $onRequest = fn (string $id, string $what): string => ($web ? '/app' : '/api/v1/me')."/data-requests/{$id}/{$what}";
+
+    return match ($case) {
+        'save the address' => [$user, 'put', "{$person}/identity", ['address' => 'House 7, Barguna'], []],
+        'invite an adult' => [$user, 'post', "{$family}/invitations", ['phone' => '01711000321', 'confirmed' => true, 'relationship' => 'sibling'], []],
+        'invite an adult into the first group' => [PeopleFixtures::patient('Rahima Begum')[0], 'post', '/app/family/invitations', ['phone' => '01711000321', 'confirmed' => true, 'relationship' => 'sibling'], []],
+        'hand the family over' => [$user, 'post', "{$family}/holder", ['member_id' => $member->id], []],
+        'remove a dependant' => [$user, 'delete', $web ? "{$family}/dependants/{$child->id}" : "/api/v1/profiles/{$child->id}", [], []],
+        'invite a caregiver' => [$user, 'post', $web ? "{$person}/caregivers" : "{$person}/caregiver-links",
+            ['phone' => '01711000322', 'confirmed' => true, 'scopes' => ['bookings'], 'end_preset_days' => null, 'versions' => ['caregiver_link' => 1]], []],
+        'give a caregiver more' => [$user, $put, $linkUrl, ['scopes' => ['bookings', 'consults', 'prescriptions']], []],
+        'move the end of a link' => [$user, $put, $linkUrl, ['scopes' => ['bookings', 'consults'], 'end_preset_days' => 90], []],
+        'share more' => $sharing([$salma->id => ['profile']]),
+        'withdraw the required tick' => $withdraw('signup_required'),
+        'ask for an export' => $ask('export'),
+        'ask for a deletion' => $ask('deletion'),
+        'download an export' => [$user, 'get', $onRequest(RightsFixtures::export($user, $karim)[0]->id, 'download'), [], []],
+        'show a hidden item again' => [$user, 'delete', "{$person}/hidden-items/".PrivacyRule::factory()->create(['person_id' => $karim->id, 'item_type' => 'consult', 'item_id' => (string) Str::uuid7()])->id, [], []],
+        // The narrowing twins.
+        'turn AI listening off' => [$user, 'put', "{$person}/ai-listening", ['enabled' => false], []],
+        'withdraw the optional tick' => $withdraw('signup_optional'),
+        'remove a caregiver' => [$user, 'delete', $linkUrl, [], []],
+        'give a caregiver less' => [$user, $put, $linkUrl, ['scopes' => ['bookings']], []],
+        'share less' => (function () use ($karim, $salma, $sharing): array {
+            PeopleFixtures::share($karim, $salma, ['profile', 'payments']);
+
+            return $sharing([$salma->id => ['profile']]);
+        })(),
+        'hide an item' => [$user, 'post', "{$person}/hidden-items", ['item_type' => 'consult', 'item_id' => (string) Str::uuid7()], []],
+        'cancel a request' => [$user, 'post', $onRequest(DeletionFixtures::asked($karim, $user, ['status' => 'received'])->id, 'cancel'), [], []],
+        'keep the record of a dependant' => [$user, 'post', ($web ? '/app' : '/api/v1').'/data-requests/'.DeletionFixtures::off($child, $user)->id.'/keep', [], []],
+        'object to a number move' => [$user, 'post', $web ? '/app/phone-moves/'.MoveFixtures::request($user)->id.'/object' : '/api/v1/me/phone-change-requests/'.MoveFixtures::request($user)->id.'/object', [], []],
+    };
+}
+
+/** Does it and gives the code of the refusal, or null when it went through. */
+function sulDo(string $side, array $case, bool $stepUp): ?string
+{
+    [$user, $method, $url, $form, $headers] = $case;
+    if ($side === 'app') {
+        $answer = PeopleFixtures::api(strtoupper($method), $url, $form, PeopleFixtures::app($user, $stepUp) + $headers + ['Idempotency-Key' => (string) Str::uuid7()]);
+        expect($answer->status())->toBe(match ($code = $answer->isSuccessful() ? null : $answer->json('code')) {
+            null => $answer->status(), 'step_up_required' => 403, 'cooloff_active' => 409, default => $code,
+        });
+
+        return $code;
+    }
+    PeopleFixtures::web($user, $stepUp);
+    $answer = $method === 'get' ? PeopleFixtures::visit($url) : PeopleFixtures::form($method, $url, $form);
+    $answer->assertSessionHasNoErrors();
+    $code = session(AuthProblem::FLASH.'.code');
+    expect($answer->status())->toBe($method === 'get' && $code === null ? 200 : 303);
+
+    return $code;
+}
+
+function sulResetPin(User $user, bool $reset): void
+{
+    $user->refresh()->forceFill(['pin_reset_at' => $reset ? CarbonImmutable::now()->subHour() : null])->save();
+}
+
+it('asks a fresh step-up and the end of the cool-off of every widening action, and lets it through with both', function (string $case, string $side): void {
+    // The deletion a withdrawal opens is group F's join; here only that the withdrawal is let through.
+    ConsentFixtures::deletions();
+    $action = sulCase($case, $side);
+
+    expect(sulDo($side, $action, stepUp: false))->toBe('step_up_required');
+    sulResetPin($action[0], true);
+    expect(sulDo($side, $action, stepUp: true))->toBe('cooloff_active');
+    sulResetPin($action[0], false);
+    expect(sulDo($side, $action, stepUp: true))->toBeNull();
+})->with(function (): array {
+    $rows = [];
+    foreach (['invite an adult', 'hand the family over', 'remove a dependant', 'invite a caregiver', 'give a caregiver more', 'move the end of a link', 'share more',
+        'withdraw the required tick', 'ask for an export', 'ask for a deletion', 'download an export', 'show a hidden item again'] as $case) {
+        $rows["{$case}, web"] = [$case, 'web'];
+        $rows["{$case}, app"] = [$case, 'app'];
+    }
+
+    // The app has no identity form and no invitation without a group.
+    return $rows + ['save the address, web' => ['save the address', 'web'], 'invite an adult into the first group, web' => ['invite an adult into the first group', 'web']];
+});
+
+it('never asks either of them of somebody who protects themself', function (string $case, string $side): void {
+    $action = sulCase($case, $side);
+    sulResetPin($action[0], true);
+
+    expect(sulDo($side, $action, stepUp: false))->toBeNull();
+})->with(['turn AI listening off', 'withdraw the optional tick', 'remove a caregiver', 'give a caregiver less', 'share less', 'hide an item', 'cancel a request',
+    'keep the record of a dependant', 'object to a number move'])->with(['web', 'app']);
+
+it('asks a fresh step-up of staff before the controller runs', function (string $method, string $url): void {
+    $admin = AccessFixtures::staff(['ADM'], 'Sadia Admin');
+    RightsFixtures::panel($admin);
+
+    PeopleFixtures::form($method, str_replace('{id}', (string) Str::uuid7(), $url), [], '/admin')->assertStatus(303)
+        ->assertSessionHas(AuthProblem::FLASH.'.code', 'step_up_required');
+})->with([
+    'publish a consent text' => ['post', '/admin/consent-texts/signup_required/1/publish'],
+    'accept a deletion' => ['post', '/admin/data-requests/{id}/accept-deletion'],
+    'undo the accept' => ['post', '/admin/data-requests/{id}/undo-accept'],
+    'place a legal hold' => ['post', '/admin/legal-holds'],
+    'release a legal hold' => ['delete', '/admin/legal-holds/{id}'],
+    'approve a number move' => ['post', '/admin/phone-moves/{id}/approve'],
+]);
