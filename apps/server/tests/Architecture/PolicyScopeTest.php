@@ -45,7 +45,7 @@ function policyScopeRows(): array
     $user = static fn (User $user): array => [$user];
 
     return [
-        DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user]],
+        DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request]],
         LegalHoldPolicy::class => [LegalHoldPolicy::KEY, ['ADM'], ['viewAny' => $user, 'create' => $user, 'release' => $hold]],
     ];
 }
@@ -75,6 +75,37 @@ it('denies every role without a scope rule, whatever key it holds', function (st
 
     expect($others)->not->toBe([])->and($wrong)->toBe([]);
 })->with(array_keys(policyScopeRows()));
+
+it('lets an admin with the key accept a deletion or undo it, and no other role, whatever keys it holds (CR-28)', function (): void {
+    AccessFixtures::boot();
+    DB::statement('ALTER TABLE role_permissions DISABLE TRIGGER USER');
+    DB::insert('INSERT INTO role_permissions (role_id, permission_id) SELECT r.id, p.id FROM roles r, permissions p WHERE r.has_login AND p.key IN (?, ?) ON CONFLICT DO NOTHING',
+        [DataRequests::PROCESS, 'accounts.deletion.accept']);
+    DB::statement('ALTER TABLE role_permissions ENABLE TRIGGER USER');
+    app(PermissionSet::class)->flush();
+    $allowed = [];
+
+    foreach (DB::table('roles')->where('has_login', true)->orderBy('code')->pluck('code') as $role) {
+        $user = FactorsFixtures::user([(string) $role]);
+        $request = DataRightsRequest::factory()->create(['type' => 'deletion', 'assigned_to' => $user->id]);
+        foreach (['accept', 'undoAccept'] as $method) {
+            if (app(DataRightsRequestPolicy::class)->{$method}($user, $request)->allowed()) {
+                $allowed[] = "{$role} {$method}";
+            }
+        }
+    }
+
+    expect($allowed)->toBe(['ADM accept', 'ADM undoAccept']);
+
+    DB::statement('ALTER TABLE role_permissions DISABLE TRIGGER USER');
+    DB::delete("DELETE FROM role_permissions WHERE permission_id = (SELECT id FROM permissions WHERE key = 'accounts.deletion.accept')");
+    DB::statement('ALTER TABLE role_permissions ENABLE TRIGGER USER');
+    app(PermissionSet::class)->flush();
+    $admin = FactorsFixtures::user(['ADM']);
+    $request = DataRightsRequest::factory()->create(['type' => 'deletion']);
+    expect(app(DataRightsRequestPolicy::class)->accept($admin, $request)->allowed())->toBeFalse()
+        ->and(app(DataRightsRequestPolicy::class)->undoAccept($admin, $request)->allowed())->toBeFalse();
+});
 
 it('holds every method of every record Policy of the modules', function (): void {
     $found = [];
