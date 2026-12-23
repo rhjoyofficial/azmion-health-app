@@ -97,7 +97,12 @@ function shlDoor(string $door, array $change): TestResponse
     if (str_starts_with($door, 'app renew')) {
         $url = $door === 'app renew, own' ? '/api/v1/me/consents' : "/api/v1/profiles/{$child->id}/consents";
 
-        return PeopleFixtures::api('POST', $url, $body, shlKeyed(PeopleFixtures::app($holder)));
+        $headers = shlKeyed(PeopleFixtures::app($holder));
+        app('auth')->forgetGuards();
+        app()->forgetScopedInstances();
+
+        // Not PeopleFixtures::api(): it adds a missing language as the app does, and this door must send exactly $body.
+        return test()->postJson($url, $body, $headers);
     }
     if ($door === 'web sign-up') {
         shlSignUp();
