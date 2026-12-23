@@ -44,7 +44,7 @@ final class KeepAccountController
         if ($facts === null) {
             return AuthPages::restart($request, Surface::PatientWeb);
         }
-        $texts = $facts->consentNeeded ? ConsentPages::documents($consent->shown(app()->getLocale())->only(['signup_required'])) : [];
+        $texts = $facts->consentNeeded ? ConsentPages::documents($consent->shown(app()->getLocale())->where('key', 'signup_required')) : [];
 
         return AuthPages::render('patient/auth/keep-account', [
             'eraseAfter' => PeopleLists::iso($facts->eraseAfter),

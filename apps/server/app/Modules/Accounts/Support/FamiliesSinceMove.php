@@ -99,7 +99,7 @@ final class FamiliesSinceMove
         $own = $this->personOf($accountId);
         $going = [];
         foreach ($own === null ? [] : $this->groupIds($own, $since) as $groupId) {
-            $users = $this->leaving($groupId, $accountId, $since)->map(fn (FamilyMember $row): ?string => $row->person?->user_id)->filter(is_string(...))->values()->all();
+            $users = $this->leaving($groupId, $accountId, $since)->map(fn (FamilyMember $row): ?string => $row->person?->user_id)->filter(fn (?string $id): bool => $id !== null)->values()->all();
             if ($users !== []) {
                 $going[$groupId] = array_values($users);
             }
