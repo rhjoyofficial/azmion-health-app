@@ -22,6 +22,7 @@ use App\Modules\Doctors\Support\DoctorConsentStatus;
 use App\Modules\Doctors\Support\DoctorNotices;
 use App\Modules\Doctors\Support\DoctorProblem;
 use App\Modules\Doctors\Support\NotSelfRule;
+use App\Modules\Doctors\Support\RegistrationNumber;
 use App\Modules\Doctors\Support\RequiredDocuments;
 use App\Modules\Doctors\Support\ReviewGuard;
 use App\Modules\Foundation\Support\PermissionKeys;
@@ -35,7 +36,8 @@ use Illuminate\Support\Facades\DB;
  * The decision about an application: approve, reject, or ask for more (plan-WP-11 decisions 20 to 22). An approval lets a
  * person treat patients, so everything is asked again here, under the locks, from the database: the key and a fresh
  * confirmation, never oneself, the page's version, every item of the checklist, every document the admin's list asks for,
- * a primary speciality that is in use, and the onboarding consent in its newest version.
+ * the claimed BMDC number on the registration, a primary speciality that is in use, and the onboarding consent in its
+ * newest version.
  *
  * One decision wins. Two reviewers meet on the `users` row and then on the `doctors` row; the second one's version is old
  * and the answer is `stale_write`.
@@ -142,7 +144,7 @@ final class DecideApplication
             throw new DoctorProblem('second_approver_must_differ', 409, namespace: 'doctors_admin');
         }
         $choices = [...$this->choicesOf($earlier, $doctor->id), ...$choices];
-        $this->assertComplete($doctor->id, $items, $choices);
+        $this->assertComplete($doctor, $items, $choices);
         $this->write($reviewer, $doctor, self::APPROVE, null, $items, $choices);
 
         if ($needsTwo && $earlier === []) {
@@ -184,8 +186,9 @@ final class DecideApplication
      *
      * @throws DoctorProblem 422, each naming what is missing
      */
-    private function assertComplete(string $doctorId, array $items, array $choices): void
+    private function assertComplete(Doctor $doctor, array $items, array $choices): void
     {
+        $doctorId = $doctor->id;
         $refuse = fn (string $code, string $field, array $facts = []) => throw new DoctorProblem($code, 422, $field, 'doctors_admin', $facts);
 
         $open = array_values(array_filter($items, fn (array $item): bool => ! $item['is_ticked']));
@@ -198,6 +201,8 @@ final class DecideApplication
         if ($missing->isNotEmpty()) {
             $refuse('documents_missing', 'credentials', ['missing' => $missing->pluck('code')->all()]);
         }
+        // Asked here for the first of two approvals too; ApproveDoctor asks it once more of what then stands.
+        RegistrationNumber::assertSame($doctor, $verifying);
         $hasPrimary = DB::table('doctor_specialities as l')->join('specialities as s', 's.id', '=', 'l.speciality_id')
             ->where('l.doctor_id', $doctorId)->where('l.is_primary', true)->where('s.is_active', true)->exists();
         if (! $hasPrimary) {

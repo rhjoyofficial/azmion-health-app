@@ -9,9 +9,9 @@ import type { RunAction } from '@/kit/auth/step-up-dialog';
 import { keepUnlessStale } from '@/kit/data/stale-write';
 import { Badge } from '@/kit/display/badge';
 import { ApprovalReviews } from '@/kit/doctors/approval-reviews';
-import { CredentialRow } from '@/kit/doctors/credential-row';
+import { CredentialRow, NumberMatch } from '@/kit/doctors/credential-row';
 import { DoctorIdentity } from '@/kit/doctors/doctor-identity';
-import { RestOfErrors } from '@/kit/doctors/form-parts';
+import { ChangedMeanwhile, RestOfErrors } from '@/kit/doctors/form-parts';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { Checkbox } from '@/kit/forms/checkbox';
@@ -50,6 +50,9 @@ export default function DoctorApplicationShow(
     const name = [applicant.title, applicant.fullName]
         .filter(Boolean)
         .join(' ');
+    const showsOtherNumber = props.credentials.some(
+        (row) => row.numberMatch === 'other',
+    );
 
     const start = () => {
         setIsStarting(true);
@@ -71,6 +74,7 @@ export default function DoctorApplicationShow(
             }}
             dialog={dialog}
         >
+            <ChangedMeanwhile />
             {props.isOwnApplication ? (
                 <Alert tone="info" title={t('doctors_admin.own.title')}>
                     {t('doctors_admin.own.body')}
@@ -127,6 +131,7 @@ export default function DoctorApplicationShow(
                         <span className="text-mono">
                             {applicant.bmdcNumber}
                         </span>
+                        {showsOtherNumber ? <NumberMatch match="other" /> : null}
                     </Fact>
                     {props.submittedAt === null ? null : (
                         <Fact label={t('doctors_admin.facts.sent')}>
@@ -213,6 +218,17 @@ function Review({
         (row) =>
             Object.keys(judgementProblems(row, judgementOf(row), t)).length > 0,
     );
+    // The registration that stands after this decision: one accepted now takes the place of the older one.
+    const accepting = judged.filter(
+        (row) =>
+            row.typeCode === 'bmdc_registration' &&
+            judgementOf(row).decision === 'verified',
+    );
+    const hasOtherNumber = (
+        accepting.length > 0
+            ? accepting
+            : credentials.filter((row) => row.status === 'verified')
+    ).some((row) => row.numberMatch === 'other');
     const hasAllTicks = checklist.every((item) => ticks.includes(item.key));
     const needsReason = decision !== null && decision !== 'approve';
     const isReasonMissing = needsReason && reason.trim() === '';
@@ -227,6 +243,9 @@ function Review({
                       : t('doctors_admin.decide.open.consent'),
                   judged.length < waiting.length
                       ? t('doctors_admin.decide.open.documents')
+                      : null,
+                  hasOtherNumber
+                      ? t('doctors_admin.decide.open.number')
                       : null,
                   hasAllTicks ? null : t('doctors_admin.decide.open.ticks'),
               ].filter((text): text is string => text !== null)

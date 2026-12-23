@@ -11,6 +11,7 @@ use App\Modules\Doctors\Events\DoctorApproved;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\CredentialChoice;
 use App\Modules\Doctors\Support\DoctorNotices;
+use App\Modules\Doctors\Support\RegistrationNumber;
 use App\Modules\Foundation\Actions\GrantRole;
 use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Foundation\Support\SecurityNotices;
@@ -48,6 +49,7 @@ final class ApproveDoctor
 
         // The trigger of the credentials wrote the end date into the row meanwhile.
         $doctor->refresh();
+        RegistrationNumber::assertSame($doctor);
         $doctor->fill(['approved_at' => $this->clock->now(), 'approved_by' => $reviewer->id]);
         $doctor->transitionTo(DoctorStatus::Approved, null, $reviewer);
 

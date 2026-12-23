@@ -90,6 +90,11 @@ export function CredentialRow({
                     </Badge>
                 ) : null}
             </div>
+            {credential.wasAccepted ? (
+                <p className="text-body text-text-primary">
+                    {t('doctors_admin.credential.again')}
+                </p>
+            ) : null}
             <dl className="flex flex-wrap gap-x-8 gap-y-3">
                 {facts.map(([label, value]) => (
                     <div key={label} className="flex min-w-0 flex-col gap-1">
@@ -102,6 +107,9 @@ export function CredentialRow({
                     </div>
                 ))}
             </dl>
+            {credential.numberMatch === null ? null : (
+                <NumberMatch match={credential.numberMatch} />
+            )}
             {credential.checkNote ? (
                 <div className="flex flex-col gap-1">
                     <p className="text-small text-text-secondary">
@@ -134,6 +142,27 @@ export function CredentialRow({
             )}
             {children}
         </article>
+    );
+}
+
+/** How the number on the registration stands to the one the doctor claims, in words: colour alone says nothing. */
+export function NumberMatch({
+    match,
+}: {
+    match: NonNullable<ReviewCredential['numberMatch']>;
+}) {
+    const { t } = useI18n();
+
+    return (
+        <p
+            className={
+                match === 'other'
+                    ? 'text-body-strong text-text-danger'
+                    : 'text-body text-text-secondary'
+            }
+        >
+            {t(`doctors_admin.match.${match}`)}
+        </p>
     );
 }
 

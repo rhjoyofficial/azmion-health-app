@@ -1,4 +1,5 @@
 // Small shared parts of the review forms (plan-WP-11, group B).
+import { usePage } from '@inertiajs/react';
 import type { ActionMethod } from '@/kit/auth/step-up-dialog';
 import { Alert } from '@/kit/feedback/alert';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -24,6 +25,21 @@ export function RestOfErrors({
             {[...new Set(rest.map(([, message]) => message))].map((message) => (
                 <p key={message}>{message}</p>
             ))}
+        </Alert>
+    );
+}
+
+/**
+ * A save refused because the record changed while it was open: the page is already the new one. Nothing was saved, and what
+ * was judged before must be looked at again.
+ */
+export function ChangedMeanwhile() {
+    const { t } = useI18n();
+    const { errors } = usePage().props as { errors?: Record<string, string> };
+
+    return errors?.stale_write === undefined ? null : (
+        <Alert tone="danger" title={t('doctors_admin.stale.title')} announce>
+            {t('doctors_admin.stale.body')}
         </Alert>
     );
 }
