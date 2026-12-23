@@ -177,7 +177,7 @@ describe('request status', () => {
         (locale, text) => {
             renderKit(
                 <RequestStatus
-                    status={'switched_off' as RequestStatusCode}
+                    status={'a_word_of_tomorrow' as RequestStatusCode}
                     dueAt="2026-12-01T12:00:00+06:00"
                     overdue
                 />,
@@ -187,7 +187,35 @@ describe('request status', () => {
             expect(
                 screen.getByText(text).closest('[data-tone]'),
             ).toHaveAttribute('data-tone', 'neutral');
-            expect(screen.queryByText(/switched_off/)).toBeNull();
+            expect(screen.queryByText(/a_word_of_tomorrow/)).toBeNull();
+        },
+    );
+
+    it.each([
+        ['en', 'patient', 'Switched off'],
+        ['bn', 'patient', 'বন্ধ আছে'],
+        ['en', 'staff', 'Switched off'],
+        ['bn', 'staff', 'বন্ধ আছে'],
+    ] as const)(
+        'an accepted deletion is switched off, never overdue and with no day to answer by: %s, %s',
+        (locale, viewer, text) => {
+            renderKit(
+                <RequestStatus
+                    status="switched_off"
+                    viewer={viewer}
+                    dueAt="2026-12-01T12:00:00+06:00"
+                    overdue
+                />,
+                { locale },
+            );
+
+            expect(
+                screen.getByText(text).closest('[data-tone]'),
+            ).toHaveAttribute('data-tone', 'warning');
+            expect(screen.queryByText(/01\/12\/2026/)).toBeNull();
+            expect(screen.queryByText('Overdue')).toBeNull();
+            expect(screen.queryByText('সময় পেরিয়ে গেছে')).toBeNull();
+            expect(isOpenRequest('switched_off')).toBe(false);
         },
     );
 
