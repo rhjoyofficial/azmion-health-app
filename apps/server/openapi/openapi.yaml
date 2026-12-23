@@ -54,6 +54,115 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/HealthReport'
+    /meta/app-config:
+        get:
+            operationId: appConfig
+            summary: What every app reads before sign-in - brand, languages, versions, public switches.
+            tags: [Public]
+            security: []
+            responses:
+                '200':
+                    description: The settings.
+                    headers:
+                        ETag:
+                            description: Send it back as If-None-Match; the same body then answers 304.
+                            schema:
+                                type: string
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/AppConfig'
+                '304':
+                    description: The app already holds this body.
+                '429': { $ref: '#/components/responses/Problem' }
+    /cms/pages/{slug}:
+        get:
+            operationId: publicPage
+            summary: A live page of the website - page, FAQ, legal text or service.
+            tags: [Public]
+            security: []
+            parameters:
+                - name: slug
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+                - $ref: '#/components/parameters/TextLocale'
+            responses:
+                '200':
+                    description: The page.
+                    headers:
+                        ETag:
+                            description: Send it back as If-None-Match; the same body then answers 304.
+                            schema:
+                                type: string
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PublicText'
+                '304':
+                    description: The app already holds this body.
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /cms/posts:
+        get:
+            operationId: publicPosts
+            summary: The live posts of the website, newest first.
+            tags: [Public]
+            security: []
+            parameters:
+                - $ref: '#/components/parameters/TextLocale'
+                - $ref: '#/components/parameters/Cursor'
+                - $ref: '#/components/parameters/Limit'
+            responses:
+                '200':
+                    description: One page of posts.
+                    headers:
+                        ETag:
+                            description: Send it back as If-None-Match; the same body then answers 304.
+                            schema:
+                                type: string
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PublicPosts'
+                '304':
+                    description: The app already holds this body.
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
+    /cms/posts/{slug}:
+        get:
+            operationId: publicPost
+            summary: A live post of the website.
+            tags: [Public]
+            security: []
+            parameters:
+                - name: slug
+                  in: path
+                  required: true
+                  schema:
+                      type: string
+                      pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'
+                - $ref: '#/components/parameters/TextLocale'
+            responses:
+                '200':
+                    description: The post.
+                    headers:
+                        ETag:
+                            description: Send it back as If-None-Match; the same body then answers 304.
+                            schema:
+                                type: string
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PublicText'
+                '304':
+                    description: The app already holds this body.
+                '404': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /auth/otp/request:
         post:
             operationId: requestCode
@@ -2094,6 +2203,13 @@ components:
             description: next_cursor of the page before.
             schema:
                 type: string
+        TextLocale:
+            name: locale
+            in: query
+            description: The language of the text; without it the default language of patients.
+            schema:
+                type: string
+                enum: [bn, en]
     requestBodies:
         ConsentTicks:
             required: true
@@ -2495,6 +2611,229 @@ components:
                                         type: array
                                         items: { type: string }
     schemas:
+        AppConfig:
+            type: object
+            additionalProperties: false
+            required: [brand, lang, app, app_lock, switches]
+            properties:
+                brand:
+                    type: object
+                    additionalProperties: false
+                    required:
+                        [
+                            name_en,
+                            name_bn,
+                            logo_url,
+                            colour_tokens,
+                            support_phone,
+                            brand_version,
+                        ]
+                    properties:
+                        name_en: { type: string }
+                        name_bn: { type: string }
+                        logo_url: { type: [string, 'null'] }
+                        colour_tokens:
+                            description: Token name to colour, each #RRGGBB.
+                            type: object
+                            additionalProperties:
+                                { type: string, pattern: '^#[0-9A-Fa-f]{6}$' }
+                        support_phone: { type: string }
+                        brand_version: { type: integer }
+                lang:
+                    type: object
+                    additionalProperties: false
+                    required:
+                        [
+                            enabled,
+                            patient_default,
+                            staff_default,
+                            digits,
+                            number_grouping,
+                        ]
+                    properties:
+                        enabled:
+                            type: array
+                            items: { type: string, enum: [bn, en] }
+                        patient_default: { type: string, enum: [bn, en] }
+                        staff_default: { type: string, enum: [bn, en] }
+                        digits: { type: string, enum: [latin, bangla] }
+                        number_grouping:
+                            { type: string, enum: [lakh, international] }
+                app:
+                    type: object
+                    additionalProperties: false
+                    required: [min_version, latest]
+                    properties:
+                        min_version:
+                            description: App (patient, doctor), then platform (android, ios), to the lowest version allowed.
+                            type: object
+                            additionalProperties:
+                                type: object
+                                additionalProperties: { type: string }
+                        latest:
+                            description: App (patient_app, doctor_app), then platform (android, ios); empty while no version is stored.
+                            type: object
+                            additionalProperties:
+                                type: object
+                                additionalProperties:
+                                    type: object
+                                    additionalProperties: false
+                                    required:
+                                        [
+                                            latest_version,
+                                            min_supported_version,
+                                            store_url,
+                                        ]
+                                    properties:
+                                        latest_version: { type: string }
+                                        min_supported_version: { type: string }
+                                        store_url: { type: [string, 'null'] }
+                app_lock:
+                    type: object
+                    additionalProperties: false
+                    required: [background_seconds]
+                    properties:
+                        background_seconds: { type: integer }
+                switches:
+                    type: object
+                    additionalProperties: false
+                    required:
+                        [ai_indicator, reviews_ratings_enabled, videos_enabled]
+                    properties:
+                        ai_indicator: { type: boolean }
+                        reviews_ratings_enabled: { type: boolean }
+                        videos_enabled: { type: boolean }
+        PublicSpans:
+            description: Pieces of one text; only a piece with an address is a link.
+            type: array
+            items:
+                type: object
+                additionalProperties: false
+                required: [text]
+                properties:
+                    text: { type: string }
+                    marks:
+                        type: array
+                        items: { type: string, enum: [bold, italic] }
+                    href: { type: string }
+        PublicBlock:
+            oneOf:
+                - type: object
+                  additionalProperties: false
+                  required: [type, level, text]
+                  properties:
+                      type: { type: string, enum: [heading] }
+                      level: { type: integer, enum: [2, 3] }
+                      text: { type: string }
+                - type: object
+                  additionalProperties: false
+                  required: [type, spans]
+                  properties:
+                      type: { type: string, enum: [paragraph] }
+                      spans: { $ref: '#/components/schemas/PublicSpans' }
+                - type: object
+                  additionalProperties: false
+                  required: [type, ordered, items]
+                  properties:
+                      type: { type: string, enum: [list] }
+                      ordered: { type: boolean }
+                      items:
+                          {
+                              type: array,
+                              items:
+                                  { $ref: '#/components/schemas/PublicSpans' },
+                          }
+                - type: object
+                  additionalProperties: false
+                  required: [type, question, answer]
+                  properties:
+                      type: { type: string, enum: [faq] }
+                      question: { type: string }
+                      answer: { $ref: '#/components/schemas/PublicSpans' }
+                - type: object
+                  additionalProperties: false
+                  required: [type, tone, spans]
+                  properties:
+                      type: { type: string, enum: [callout] }
+                      tone: { type: string, enum: [info, warning] }
+                      spans: { $ref: '#/components/schemas/PublicSpans' }
+                - type: object
+                  additionalProperties: false
+                  required: [type, url, alt, caption]
+                  properties:
+                      type: { type: string, enum: [image] }
+                      url: { type: string }
+                      alt: { type: string }
+                      caption: { type: [string, 'null'] }
+                - type: object
+                  additionalProperties: false
+                  required: [type, label, href]
+                  properties:
+                      type: { type: string, enum: [button] }
+                      label: { type: string }
+                      href: { type: string }
+                - type: object
+                  additionalProperties: false
+                  required: [type]
+                  properties:
+                      type: { type: string, enum: [divider] }
+        PublicText:
+            description: A live text of the website. A legal text that is still a draft says so in `draft`.
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    kind,
+                    slug,
+                    locale,
+                    title,
+                    summary,
+                    blocks,
+                    seo,
+                    draft,
+                    live_at,
+                    changed_at,
+                ]
+            properties:
+                kind: { type: string, enum: [page, legal, faq, service, post] }
+                slug: { type: string }
+                locale: { type: string, enum: [bn, en] }
+                title: { type: string }
+                summary: { type: [string, 'null'] }
+                blocks:
+                    type: array
+                    items: { $ref: '#/components/schemas/PublicBlock' }
+                seo:
+                    type: object
+                    additionalProperties: false
+                    required: [title, description]
+                    properties:
+                        title: { type: [string, 'null'] }
+                        description: { type: [string, 'null'] }
+                draft: { type: boolean }
+                live_at: { type: string, format: date-time }
+                changed_at: { type: string, format: date-time }
+        PublicPosts:
+            type: object
+            additionalProperties: false
+            required: [data, next_cursor, has_more]
+            properties:
+                data:
+                    type: array
+                    items:
+                        type: object
+                        additionalProperties: false
+                        required:
+                            [slug, locale, title, summary, live_at, changed_at]
+                        properties:
+                            slug: { type: string }
+                            locale: { type: string, enum: [bn, en] }
+                            title: { type: string }
+                            summary: { type: [string, 'null'] }
+                            live_at: { type: string, format: date-time }
+                            changed_at: { type: string, format: date-time }
+                next_cursor: { type: [string, 'null'] }
+                has_more: { type: boolean }
         ShownLocale:
             description: 'The language of the texts the app showed, sent back beside their versions.'
             type: string
