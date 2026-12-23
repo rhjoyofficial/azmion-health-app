@@ -47,7 +47,7 @@ final class BuildHomePage
         $photo = $home === null ? null : SiteBlocks::firstImage($home['blocks']);
         $posts = $this->posts($locale);
         // The photo of the hero and the pictures of the posts, together.
-        $copies = $this->blocks->copiesOf([$photo['fileId'] ?? null, ...array_column($posts, 'image_file_id')]);
+        $copies = $this->blocks->copiesOf([$photo['fileId'] ?? null, ...array_column($posts, 'image_file_id')], $lowData);
         $picture = $photo === null ? null : $this->blocks->picture($photo['fileId'], $lowData, $copies);
 
         return [

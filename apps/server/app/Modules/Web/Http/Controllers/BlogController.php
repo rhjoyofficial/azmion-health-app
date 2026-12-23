@@ -78,7 +78,8 @@ final class BlogController
     public function show(Request $request, string $locale, string $slug): Response
     {
         $post = $this->reader->post($slug, $locale, withTopics: true) ?? abort(404);
-        $copies = $this->blocks->copies($post['blocks']);
+        $lowData = UiPreferences::for($request)->lowData();
+        $copies = $this->blocks->copies($lowData, $post['blocks']);
         $note = $this->settings->json('site.health_note_text');
 
         return Inertia::render('website/post', [
@@ -93,7 +94,7 @@ final class BlogController
             'title' => $post['title'],
             'publishedOn' => DhakaTime::date($post['live_at']),
             'topics' => self::links($post['topics'] ?? [], $locale),
-            'blocks' => $this->blocks->build($post['blocks'], UiPreferences::for($request)->lowData(), $copies),
+            'blocks' => $this->blocks->build($post['blocks'], $lowData, $copies),
             'healthNote' => is_string($note[$locale] ?? null) ? $note[$locale] : '',
         ]);
     }

@@ -40,7 +40,8 @@ final class CmsPageController
         if ($page === null || $page['kind'] !== 'page') {
             abort(404);
         }
-        $copies = $this->blocks->copies($page['blocks']);
+        $lowData = UiPreferences::for($request)->lowData();
+        $copies = $this->blocks->copies($lowData, $page['blocks']);
 
         return Inertia::render('website/cms-page', [
             ...$this->props->page($request, new Seo(
@@ -52,7 +53,7 @@ final class CmsPageController
             )),
             'title' => $page['title'],
             'summary' => $page['summary'],
-            'blocks' => $this->blocks->build($page['blocks'], UiPreferences::for($request)->lowData(), $copies),
+            'blocks' => $this->blocks->build($page['blocks'], $lowData, $copies),
             'doctorSignUpHref' => $slug === self::FOR_DOCTORS ? SiteLinks::doctorSignUp() : null,
         ]);
     }

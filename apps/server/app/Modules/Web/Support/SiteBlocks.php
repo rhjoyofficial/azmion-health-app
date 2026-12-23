@@ -26,6 +26,8 @@ use App\Modules\Admin\Actions\CmsImageCopies;
  * All pictures of one page are looked up in ONE query: a page with several texts asks copies() once and gives the answer to
  * build(), picture() and largest().
  *
+ * A copy of width 0 is the original itself (withOriginals()).
+ *
  * @phpstan-type Copies array<string, list<array{width: int, bytes: int}>>
  * @phpstan-type Picture array{url: string, copies: list<array{url: string, width: int}>}
  */
@@ -33,9 +35,6 @@ final class SiteBlocks
 {
     /** First path parts a visitor is never sent to: the admin panel, the API and the tools of the developers. */
     private const array STAFF_AREAS = ['admin', 'api', 'dev', 'horizon'];
-
-    /** @var array<string, int> file id => bytes of the originals looked up so far */
-    private array $originals = [];
 
     public function __construct(
         private readonly CmsImageCopies $images,
@@ -45,12 +44,13 @@ final class SiteBlocks
     /**
      * The live pictures of these texts with their small copies, in one query (none when there is no picture).
      *
+     * @param  bool  $lowData  as given to build() and picture() afterwards
      * @param  list<array<string, mixed>>  ...$texts  the blocks of each text
      * @return Copies
      */
-    public function copies(array ...$texts): array
+    public function copies(bool $lowData, array ...$texts): array
     {
-        return $this->images->forFiles(array_merge(...array_map(CmsBlocks::imageIds(...), array_values($texts))));
+        return $this->copiesOf(array_merge(...array_map(CmsBlocks::imageIds(...), array_values($texts))), $lowData);
     }
 
     /**
@@ -59,9 +59,9 @@ final class SiteBlocks
      * @param  list<string|null>  $fileIds
      * @return Copies
      */
-    public function copiesOf(array $fileIds): array
+    public function copiesOf(array $fileIds, bool $lowData): array
     {
-        return $this->images->forFiles(array_values(array_filter($fileIds, is_string(...))));
+        return self::withOriginals($this->images->forFiles(array_values(array_filter($fileIds, is_string(...)))), $lowData);
     }
 
     /**
@@ -71,7 +71,7 @@ final class SiteBlocks
      */
     public function build(array $blocks, bool $lowData, ?array $copies = null): array
     {
-        $copies ??= $this->copies($blocks);
+        $copies ??= $this->copies($lowData, $blocks);
 
         $sent = [];
         foreach ($blocks as $block) {
@@ -112,17 +112,16 @@ final class SiteBlocks
     public function picture(string $fileId, bool $lowData, ?array $copies = null): ?array
     {
         $id = strtolower($fileId);
-        $copies ??= $this->copiesOf([$id]);
+        $copies ??= $this->copiesOf([$id], $lowData);
         if (! array_key_exists($id, $copies)) {
             return null;
         }
         $own = $copies[$id];
 
         if ($lowData) {
-            // A picture narrower than every copy has none: then the original counts.
-            $smallest = $own[0] ?? ['width' => null, 'bytes' => $this->originalBytes($id, $copies)];
+            $smallest = $own[0] ?? null;
 
-            return $smallest['bytes'] <= $this->settings->int('low_data.image_max_kb') * 1024
+            return $smallest !== null && $smallest['bytes'] <= $this->settings->int('low_data.image_max_kb') * 1024
                 ? ['url' => self::address($id, $smallest['width']), 'copies' => []]
                 : null;
         }
@@ -147,7 +146,7 @@ final class SiteBlocks
         }
         $own = $copies[$id];
 
-        return self::address($id, $own === [] ? null : $own[count($own) - 1]['width']);
+        return self::address($id, $own === [] ? 0 : $own[count($own) - 1]['width']);
     }
 
     /**
@@ -302,21 +301,22 @@ final class SiteBlocks
     }
 
     /**
-     * The size of a stored original. The first picture that asks reads the sizes of every picture without a copy among
-     * these, in one query: a page in low data makes at most one read more.
+     * In low data a picture narrower than every copy, which has none, gets its original as the one "copy" of width 0. The
+     * sizes of all such originals of a page are one read more.
      *
      * @param  Copies  $copies
+     * @return Copies
      */
-    private function originalBytes(string $id, array $copies): int
+    private static function withOriginals(array $copies, bool $lowData): array
     {
-        if (! array_key_exists($id, $this->originals)) {
-            $plain = array_keys(array_filter($copies, fn (array $own): bool => $own === []));
+        $plain = $lowData ? array_keys(array_filter($copies, fn (array $own): bool => $own === [])) : [];
+        if ($plain !== []) {
             foreach (StoredFile::query()->whereKey($plain)->whereNull('deleted_at')->get(['id', 'size_bytes']) as $file) {
-                $this->originals[$file->id] = $file->size_bytes;
+                $copies[$file->id] = [['width' => 0, 'bytes' => $file->size_bytes]];
             }
         }
 
-        return $this->originals[$id] ?? PHP_INT_MAX;
+        return $copies;
     }
 
     /** @param  array<string, mixed>  $block */
@@ -325,8 +325,8 @@ final class SiteBlocks
         return is_string($block[$key] ?? null) ? $block[$key] : '';
     }
 
-    private static function address(string $fileId, ?int $width = null): string
+    private static function address(string $fileId, int $width = 0): string
     {
-        return "/media/{$fileId}".($width === null ? '' : "/{$width}");
+        return "/media/{$fileId}".($width === 0 ? '' : "/{$width}");
     }
 }

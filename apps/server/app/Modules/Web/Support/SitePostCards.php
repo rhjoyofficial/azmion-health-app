@@ -22,7 +22,7 @@ final class SitePostCards
      */
     public function of(array $posts, string $locale, bool $lowData, ?array $copies = null): array
     {
-        $copies ??= $this->blocks->copiesOf(array_column($posts, 'image_file_id'));
+        $copies ??= $this->blocks->copiesOf(array_column($posts, 'image_file_id'), $lowData);
 
         return array_map(fn (array $post): array => [
             'title' => $post['title'],
