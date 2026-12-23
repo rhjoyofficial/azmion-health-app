@@ -48,7 +48,8 @@ final class DoctorDirectoryAdapter implements PublicDoctorDirectory
             self::card($row, $details, $locale),
             self::text($first) ?? self::text($second),
             array_map(fn (stdClass $one): array => ['degree' => $one->degree, 'institute' => $one->institute, 'year' => $one->year], $details['qualifications'][$row->id] ?? []),
-            array_map(fn (stdClass $fee): DoctorFee => new DoctorFee($names[$fee->speciality_id], $fee->booking_kind, $fee->mode, $fee->fee_taka), $this->doctors->feesOf($row->id)),
+            // Specialities and prices are two reads: one switched on in between has a price here and no name yet.
+            array_map(fn (stdClass $fee): DoctorFee => new DoctorFee($names[$fee->speciality_id], $fee->booking_kind, $fee->mode, $fee->fee_taka), array_values(array_filter($this->doctors->feesOf($row->id), fn (stdClass $fee): bool => isset($names[$fee->speciality_id])))),
         );
     }
 

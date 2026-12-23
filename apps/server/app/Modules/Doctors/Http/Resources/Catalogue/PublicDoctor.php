@@ -60,9 +60,10 @@ final class PublicDoctor
             'bio_en' => $row->bio_en,
             'bio_bn' => $row->bio_bn,
             'qualifications' => array_map(fn (stdClass $one): array => ['degree' => $one->degree, 'institute' => $one->institute, 'year' => $one->year], $details['qualifications'][$row->id] ?? []),
+            // Specialities and prices are two reads: one switched on in between has a price here and no name yet.
             'fees' => array_map(fn (stdClass $fee): array => [
                 'speciality' => $specialities[$fee->speciality_id], 'kind' => $fee->booking_kind, 'mode' => $fee->mode, 'fee_taka' => $fee->fee_taka,
-            ], $fees),
+            ], array_values(array_filter($fees, fn (stdClass $fee): bool => isset($specialities[$fee->speciality_id])))),
             'next_free_by_mode' => ['video' => self::time($free['video'] ?? null), 'audio' => self::time($free['audio'] ?? null)],
         ];
     }
