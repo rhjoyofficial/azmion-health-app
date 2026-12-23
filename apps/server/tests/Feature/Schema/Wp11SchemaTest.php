@@ -14,6 +14,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
+use Symfony\Component\Console\Output\ConsoleOutput;
 
 /*
  * The database rules of WP-11's six migrations (plan-WP-11 decisions 3, 7 to 11, 15 to 17, 24, 26, 30 to 34, 40 to 43,
@@ -47,7 +48,9 @@ function wp11SchemaDoctor(array $values = []): string
     return (string) DB::table('doctors')->insertGetId([
         'user_id' => $values['user_id'] ?? wp11SchemaUser('doctor'), 'full_name' => 'Dr. Schema',
         'bmdc_number' => 'SAMPLE-'.Str::upper(Str::random(10)), 'sex' => 'female', 'languages' => '{bn}',
-        'status' => 'approved', 'is_sample' => true, ...$values,
+        'status' => 'approved', 'is_sample' => true,
+        // Whoever applied, or was refused after applying, has the day of it (R10 L4).
+        ...(in_array($values['status'] ?? null, ['applied', 'rejected'], true) ? ['submitted_at' => '2026-12-01 00:00+00'] : []), ...$values,
     ]);
 }
 
@@ -55,7 +58,8 @@ function wp11SchemaCredential(string $doctorId, array $values = []): string
 {
     return (string) DB::table('doctor_credentials')->insertGetId([
         'doctor_id' => $doctorId, 'type' => 'bmdc_registration', 'issued_on' => '2020-01-01', 'expires_on' => '2030-12-31',
-        'file_id' => DoctorCredentialFactory::sampleFileId(), 'status' => 'verified', ...$values,
+        'file_id' => DoctorCredentialFactory::sampleFileId(), 'status' => 'verified', 'verified_by' => SystemActor::ID, 'verified_at' => DB::raw('now()'),
+        'check_note' => 'checked', ...$values,
     ]);
 }
 
@@ -105,17 +109,26 @@ function wp11SchemaBooked(string $doctorId, string $booking = 'cancelled'): stri
     return $slotId;
 }
 
+/** A weekly Monday block of 15-minute consults, in the columns both schemas have. */
+function wp11SchemaBlock(string $doctorId, string $from, string $to): string
+{
+    return (string) DB::table('schedule_templates')->insertGetId([
+        'doctor_id' => $doctorId, 'weekday' => 1, 'start_time' => $from, 'end_time' => $to, 'slot_minutes' => 15, 'modes' => '{video}', 'valid_from' => '2027-01-01',
+    ]);
+}
+
 function wp11SchemaSlotStatus(string $slotId): string
 {
     return (string) DB::table('slots')->where('id', $slotId)->value('status');
 }
 
-/** A draft shift, 1 March 2027 09:00 to 13:00 UTC. */
+/** A draft shift, 1 March 2027 09:00 to 13:00 UTC. The two actors are named beforehand (R10 L11), where the schema has them. */
 function wp11SchemaShift(array $values = []): string
 {
     return (string) DB::table('duty_shifts')->insertGetId([
         'kind' => 'instant_gp', 'starts_at' => '2027-03-01 09:00+00', 'ends_at' => '2027-03-01 13:00+00',
-        'rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'status' => 'planned', 'created_by' => SystemActor::ID, ...$values,
+        'rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'status' => 'planned', 'created_by' => SystemActor::ID,
+        ...(Schema::hasColumn('duty_shifts', 'published_by') ? ['published_by' => SystemActor::ID, 'cancelled_by' => SystemActor::ID] : []), ...$values,
     ]);
 }
 
@@ -146,13 +159,14 @@ function wp11SchemaFee(array $values = []): string
     ]);
 }
 
-/** An open offer by the doctor's side; it is its own thread. */
+/** An open offer by the doctor's own login; it is its own thread, or it stays with the speciality of the thread it is given. */
 function wp11SchemaOffer(string $doctorId, array $values = []): string
 {
     $id = (string) Str::uuid7();
     DB::table('doctor_fee_offers')->insert([
-        'id' => $id, 'doctor_id' => $doctorId, 'speciality_id' => $values['speciality_id'] ?? wp11SchemaSpeciality(), 'mode' => 'video',
-        'thread_id' => $id, 'made_by_side' => 'doctor', 'made_by' => SystemActor::ID, 'fee_taka' => 700, ...$values,
+        'id' => $id, 'doctor_id' => $doctorId, 'mode' => 'video',
+        'speciality_id' => $values['speciality_id'] ?? DB::table('doctor_fee_offers')->where('id', $values['thread_id'] ?? $id)->value('speciality_id') ?? wp11SchemaSpeciality(),
+        'thread_id' => $id, 'made_by_side' => 'doctor', 'made_by' => DB::table('doctors')->where('id', $doctorId)->value('user_id'), 'fee_taka' => 700, ...$values,
     ]);
 
     return $id;
@@ -167,9 +181,10 @@ function wp11SchemaAnswer(string $status, array $values = []): array
 /** An accepted offer whose fee starts in ten days. @return array{0: string, 1: string} [offer, fee] */
 function wp11SchemaAcceptedOffer(string $doctorId): array
 {
-    $feeId = wp11SchemaFee(['doctor_id' => $doctorId, 'valid_from' => DB::raw("now() + interval '10 days'")]);
+    $terms = ['speciality_id' => wp11SchemaSpeciality(), 'fee_taka' => 700];
+    $feeId = wp11SchemaFee(['doctor_id' => $doctorId, 'valid_from' => DB::raw("now() + interval '10 days'"), ...$terms]);
 
-    return [wp11SchemaOffer($doctorId, wp11SchemaAnswer('accepted', ['applies_from' => '2027-02-01', 'fee_schedule_id' => $feeId])), $feeId];
+    return [wp11SchemaOffer($doctorId, wp11SchemaAnswer('accepted', ['applies_from' => '2027-02-01', 'fee_schedule_id' => $feeId, ...$terms])), $feeId];
 }
 
 /** Runs $write with the flag open for its own time only. */
@@ -232,13 +247,29 @@ function wp11SchemaMigration(int $index): object
     return require database_path('migrations/'.WP11_SCHEMA_MIGRATIONS[$index].'.php');
 }
 
-/** Takes the six migrations down inside this test's transaction (rolled back with it). */
-function wp11SchemaAllDown(): void
+/**
+ * Takes the six migrations down inside this test's transaction (rolled back with it).
+ *
+ * @return object{text: string} the terminal: what the way up writes to it afterwards
+ */
+function wp11SchemaAllDown(): object
 {
+    $terminal = new class extends ConsoleOutput
+    {
+        public string $text = '';
+
+        protected function doWrite(string $message, bool $newline): void
+        {
+            $this->text .= $message.($newline ? "\n" : '');
+        }
+    };
+    app()->instance(ConsoleOutput::class, $terminal);
     DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
     foreach (array_reverse(array_keys(WP11_SCHEMA_MIGRATIONS)) as $index) {
         wp11SchemaMigration($index)->down();
     }
+
+    return $terminal;
 }
 
 function wp11SchemaAllUp(): void
@@ -319,6 +350,58 @@ describe('doctors', function (): void {
             ->update(['status' => 'applied', 'erase_after' => null, 'retention_override_by' => null, 'retention_override_reason' => null]));
     });
 
+    it('takes only a number it can compare: Latin letters and digits', function (string $number): void {
+        schemaRefuses(fn () => wp11SchemaDoctor(['bmdc_number' => $number, 'is_sample' => false]), 'doctors_bmdc_number_check');
+    })->with([
+        'Bangla digits' => ['১২৩৪৫'], 'a letter and Bangla digits' => ['A-১২৩৪৫'], 'dashes' => ['---'], 'nothing' => [''], 'two lines' => ["A-1\nA-2"],
+    ]);
+
+    it('takes the ways a real number is written', function (string $number): void {
+        schemaAccepts(fn () => wp11SchemaDoctor(['bmdc_number' => $number, 'is_sample' => false]));
+    })->with(['A-12345', 'a 12345', '12345', 'A/12.345']);
+
+    it('has the day of an application that waits', function (): void {
+        schemaRefuses(fn () => wp11SchemaDoctor(['status' => 'applied', 'submitted_at' => null]), 'doctors_applied_submitted_check');
+        $draft = wp11SchemaDoctor(['status' => 'draft']);
+        schemaRefuses(fn () => DB::table('doctors')->where('id', $draft)->update(['status' => 'applied']), 'doctors_applied_submitted_check');
+        schemaAccepts(fn () => DB::table('doctors')->where('id', $draft)->update(['status' => 'applied', 'submitted_at' => DB::raw('now()')]));
+    });
+
+    it('keeps the time and the actor of a recovery mark together', function (string $time, string $actor, string $constraint): void {
+        $doctorId = wp11SchemaDoctor();
+        $write = fn (array $values): int => DB::table('doctors')->where('id', $doctorId)->update($values);
+
+        schemaRefuses(fn () => $write([$time => DB::raw('now()')]), $constraint);
+        schemaRefuses(fn () => $write([$actor => SystemActor::ID]), $constraint);
+        schemaAccepts(fn () => $write([$time => DB::raw('now()'), $actor => SystemActor::ID]));
+        schemaAccepts(fn () => $write([$time => null, $actor => null]));
+    })->with([
+        'phone' => ['phone_changed_at', 'phone_changed_by', 'doctors_phone_changed_pair_check'],
+        'second step' => ['second_step_reset_at', 'second_step_reset_by', 'doctors_second_step_reset_pair_check'],
+    ]);
+
+    it('freezes a tombstone, and lets what hangs on it go', function (): void {
+        [$photo, $waiting] = [DoctorCredentialFactory::sampleFileId(), DoctorCredentialFactory::sampleFileId()];
+        $doctorId = wp11SchemaDoctor(['status' => 'rejected', 'photo_file_id' => $photo, 'pending_photo_file_id' => $waiting]);
+        wp11SchemaCredential($doctorId);
+        $doctor = DB::table('doctors')->where('id', $doctorId);
+        // The erasure itself: one UPDATE of a row that is not erased yet.
+        schemaAccepts(fn () => $doctor->clone()->update(['full_name' => 'Erased', 'erased_at' => DB::raw('now()')]));
+
+        foreach ([
+            ['erased_at' => null], ['full_name' => 'Dr. Back'], ['status' => 'left'], ['is_hidden' => true], ['submitted_at' => null],
+            ['credentials_valid_until' => '2031-01-01'], ['photo_file_id' => $waiting], ['pending_photo_file_id' => $photo],
+        ] as $values) {
+            schemaRefuses(fn () => $doctor->clone()->update($values), 'is erased: this UPDATE is refused');
+        }
+        // The row lock, the documents and the pictures.
+        schemaAccepts(fn () => $doctor->clone()->update(['updated_at' => DB::raw('updated_at')]));
+        schemaAccepts(fn () => DB::table('doctor_credentials')->where('doctor_id', $doctorId)->delete());
+        schemaAccepts(fn () => DB::table('files')->whereIn('id', [$photo, $waiting])->delete());
+        expect($doctor->clone()->first(['credentials_valid_until', 'photo_file_id', 'pending_photo_file_id', 'full_name']))
+            ->toEqual((object) ['credentials_valid_until' => null, 'photo_file_id' => null, 'pending_photo_file_id' => null, 'full_name' => 'Erased']);
+    });
+
     it('drops only the reference when a waiting photo file goes', function (): void {
         $fileId = DoctorCredentialFactory::sampleFileId();
         $doctorId = wp11SchemaDoctor(['pending_photo_file_id' => $fileId, 'pending_submitted_at' => DB::raw('now()')]);
@@ -375,6 +458,17 @@ describe('the evidence tables', function (): void {
         }
     })->with(WP11_SCHEMA_EVIDENCE);
 
+    it('know only the words of the two status lists', function (string $table, string $column, string $word): void {
+        $id = wp11SchemaEvidence($table, wp11SchemaDoctor());
+        $row = array_diff_key((array) DB::table($table)->where('id', $id)->first(), ['id' => true]);
+
+        schemaRefuses(fn () => DB::table($table)->insert([...$row, $column => $word]), "{$table}_{$column}_check");
+        schemaAccepts(fn () => DB::table($table)->insert([...$row, 'from_status' => null]));
+    })->with([
+        ['doctor_status_history', 'from_status', 'aproved'], ['doctor_status_history', 'to_status', 'available'],
+        ['duty_status_events', 'from_status', 'approved'], ['duty_status_events', 'to_status', 'on duty'],
+    ]);
+
     it('hold a consent that was given or withdrawn by a tick in the app, and nothing else', function (): void {
         $doctorId = wp11SchemaDoctor();
         $insert = fn (array $values): bool => DB::table('doctor_consent_records')->insert(wp11SchemaConsent($doctorId, $values));
@@ -408,9 +502,28 @@ describe('doctor_document_types', function (): void {
         'no format' => ['other', ['accepts' => '{}'], 'doctor_document_types_accepts_check'],
         'a fourth format' => ['other', ['accepts' => '{image/png,image/heic}'], 'doctor_document_types_accepts_check'],
         'an unknown moment' => ['other', ['required_when' => 'sometimes'], 'doctor_document_types_required_when_check'],
-        'a code that is no slug' => ['other', ['code' => 'Other Paper'], 'doctor_document_types_code_check'],
-        'a code twice' => ['other', ['code' => 'nid'], 'doctor_document_types_code_unique'],
+        'a registration with no end date' => ['bmdc_registration', ['has_expiry' => false], 'doctor_document_types_registration_check'],
+        'a blank Bangla name' => ['other', ['name_bn' => ' '], 'doctor_document_types_names_check'],
+        'a blank English name' => ['other', ['name_en' => ''], 'doctor_document_types_names_check'],
     ]);
+
+    it('takes a new type with a slug nobody has', function (string $code, string $constraint): void {
+        schemaRefuses(fn () => DB::table('doctor_document_types')->insert([
+            'code' => $code, 'name_bn' => 'x', 'name_en' => 'x', 'is_required' => false, 'accepts' => '{image/png}', 'sort' => 9,
+        ]), $constraint);
+    })->with([
+        'no slug' => ['Other Paper', 'doctor_document_types_code_check'],
+        'a code twice' => ['nid', 'doctor_document_types_code_unique'],
+    ]);
+
+    it('keeps every type and its code, used or not', function (): void {
+        $type = fn (string $code) => DB::table('doctor_document_types')->where('code', $code);
+
+        schemaRefuses(fn () => $type('bmdc_registration')->delete(), 'never deleted (DELETE)');
+        schemaRefuses(fn () => $type('other')->delete(), 'never deleted (DELETE)');
+        schemaRefuses(fn () => $type('nid')->update(['code' => 'national-id', 'has_number' => true]), 'its code never changes');
+        schemaAccepts(fn () => $type('other')->update(['code' => 'other', 'name_en' => 'Another document']));
+    });
 
     it('lets the other types be changed and new ones be added', function (): void {
         schemaAccepts(fn () => DB::table('doctor_document_types')->where('code', 'degree_certificate')
@@ -420,13 +533,13 @@ describe('doctor_document_types', function (): void {
         ]));
     });
 
-    it('is the list a credential type comes from, and a code in use never changes', function (): void {
+    it('is the list a credential type comes from, and a type in use stays', function (): void {
         $doctorId = wp11SchemaDoctor();
 
         schemaRefuses(fn () => wp11SchemaCredential($doctorId, ['type' => 'passport']), 'doctor_credentials_type_foreign');
         wp11SchemaCredential($doctorId, ['type' => 'background', 'status' => 'pending']);
-        schemaRefuses(fn () => DB::table('doctor_document_types')->where('code', 'background')->update(['code' => 'cv']), 'doctor_credentials_type_foreign');
-        schemaRefuses(fn () => DB::table('doctor_document_types')->where('code', 'background')->delete(), 'doctor_credentials_type_foreign');
+        schemaRefuses(fn () => DB::table('doctor_document_types')->where('code', 'background')->update(['code' => 'cv']), 'its code never changes');
+        schemaRefuses(fn () => DB::table('doctor_document_types')->where('code', 'background')->delete(), 'never deleted');
     });
 });
 
@@ -440,6 +553,26 @@ describe('doctor_credentials', function (): void {
         schemaAccepts(fn () => wp11SchemaCredential($doctorId, ['type' => 'nid', 'number' => null, 'expires_on' => null]));
         schemaRefuses(fn () => wp11SchemaCredential($doctorId, ['expires_on' => null]), 'doctor_credentials_registration_expiry_check');
         schemaAccepts(fn () => wp11SchemaCredential($doctorId, ['expires_on' => null, 'status' => 'pending']));
+    });
+
+    it('says who checked it and when, why it was refused, and ends on a real day', function (): void {
+        $doctorId = wp11SchemaDoctor();
+        $other = fn (array $values): string => wp11SchemaCredential($doctorId, ['type' => 'other', ...$values]);
+
+        schemaRefuses(fn () => $other(['verified_by' => null]), 'doctor_credentials_verified_by_check');
+        schemaRefuses(fn () => $other(['verified_at' => null]), 'doctor_credentials_verified_by_check');
+        schemaRefuses(fn () => $other(['status' => 'rejected', 'check_note' => null]), 'doctor_credentials_rejected_note_check');
+        schemaRefuses(fn () => $other(['status' => 'rejected', 'check_note' => '  ']), 'doctor_credentials_rejected_note_check');
+        schemaRefuses(fn () => $other(['expires_on' => 'infinity']), 'doctor_credentials_expires_on_check');
+        $nobody = ['verified_by' => null, 'verified_at' => null, 'check_note' => null];
+        $waiting = $other(['status' => 'pending', ...$nobody]);
+        schemaRefuses(fn () => DB::table('doctor_credentials')->where('id', $waiting)->update(['replaces_id' => $waiting]), 'doctor_credentials_replaces_other_check');
+        schemaAccepts(fn () => $other(['status' => 'expired', ...$nobody]));
+        schemaAccepts(fn () => $other(['status' => 'rejected', ...$nobody, 'check_note' => 'the scan is not readable']));
+    });
+
+    it('refuses TRUNCATE, which would leave the doctors bookable', function (): void {
+        schemaRefuses(fn () => DB::statement('TRUNCATE doctor_credentials CASCADE'), 'append-only table doctor_credentials: TRUNCATE refused');
     });
 
     it('allows one verified registration and one verified NID per doctor, and several degrees', function (): void {
@@ -534,6 +667,16 @@ describe('doctor_credentials', function (): void {
         expect(DB::table('doctor_credential_files')->where('credential_id', $credentialId)->exists())->toBeFalse();
     });
 
+    it('counts the sheets of a page file from one up, or not at all', function (): void {
+        $credentialId = wp11SchemaCredential(wp11SchemaDoctor());
+        $page = fn (int $sort, ?int $count): bool => DB::table('doctor_credential_files')
+            ->insert(['credential_id' => $credentialId, 'file_id' => DoctorCredentialFactory::sampleFileId(), 'sort' => $sort, 'page_count' => $count]);
+
+        schemaRefuses(fn () => $page(1, 0), 'doctor_credential_files_page_count_check');
+        schemaAccepts(fn () => $page(1, 1));
+        schemaAccepts(fn () => $page(2, null));
+    });
+
     it('refuses a review by the doctor, also through a second account on the same phone', function (): void {
         $phone = '+8801711000011';
         $login = User::factory()->kind('doctor')->withPhone($phone)->create();
@@ -546,6 +689,12 @@ describe('doctor_credentials', function (): void {
         $samePhone = User::factory()->kind('staff')->withPhone($phone)->create();
         schemaRefuses(fn () => $review($samePhone->id), 'a doctor cannot review their own application');
         schemaAccepts(fn () => $review(User::factory()->kind('staff')->withPhone('+8801711000012')->create()->id));
+        // The doctor's own login is refused by itself, not only through the phone.
+        $noPhone = wp11SchemaUser('doctor');
+        schemaRefuses(fn () => DB::table('doctor_approval_reviews')->insert([
+            'doctor_id' => wp11SchemaDoctor(['user_id' => $noPhone, 'status' => 'under_review']), 'reviewer_id' => $noPhone, 'checklist' => '{}',
+            'decision' => 'approve', 'decided_at' => DB::raw('now()'),
+        ]), 'a doctor cannot review their own application');
         // No phone on either side is not "the same phone".
         schemaAccepts(fn () => DB::table('doctor_approval_reviews')->insert([
             'doctor_id' => wp11SchemaDoctor(), 'reviewer_id' => wp11SchemaUser(), 'checklist' => '{}', 'decision' => 'approve', 'decided_at' => DB::raw('now()'),
@@ -568,6 +717,7 @@ describe('doctor_fee_offers', function (): void {
         'an answer at no time' => [['status' => 'countered', 'answered_by' => SystemActor::ID], 'doctor_fee_offers_answered_check'],
         'an admin declines with no reason' => [['status' => 'declined', 'answered_by' => SystemActor::ID, 'answered_at' => '2027-01-01 00:00+00'], 'doctor_fee_offers_declined_reason_check'],
         'a note of 501 characters' => [['note' => str_repeat('x', 501)], 'doctor_fee_offers_note_check'],
+        'a reason of 501 characters' => [['status' => 'withdrawn', 'answer_reason' => str_repeat('x', 501)], 'doctor_fee_offers_answer_reason_check'],
         'a withdrawal mark on an open offer' => [['fee_withdrawn_at' => '2027-01-01 00:00+00', 'fee_withdrawn_by' => SystemActor::ID], 'doctor_fee_offers_fee_only_accepted_check'],
     ]);
 
@@ -578,9 +728,10 @@ describe('doctor_fee_offers', function (): void {
 
     it('accepts only with a day and exactly one of a fee or a withdrawal mark', function (): void {
         $doctorId = wp11SchemaDoctor();
-        $feeId = wp11SchemaFee(['doctor_id' => $doctorId]);
+        $terms = ['speciality_id' => wp11SchemaSpeciality(), 'fee_taka' => 700];
+        $feeId = wp11SchemaFee(['doctor_id' => $doctorId, ...$terms]);
         $mark = ['fee_withdrawn_at' => '2027-01-01 00:00+00', 'fee_withdrawn_by' => SystemActor::ID];
-        $accepted = fn (array $values): string => wp11SchemaOffer($doctorId, wp11SchemaAnswer('accepted', ['applies_from' => '2027-02-01', ...$values]));
+        $accepted = fn (array $values): string => wp11SchemaOffer($doctorId, wp11SchemaAnswer('accepted', ['applies_from' => '2027-02-01', ...$terms, ...$values]));
 
         schemaRefuses(fn () => $accepted(['applies_from' => null, 'fee_schedule_id' => $feeId]), 'doctor_fee_offers_accepted_check');
         schemaRefuses(fn () => $accepted([]), 'doctor_fee_offers_accepted_check');
@@ -617,7 +768,8 @@ describe('doctor_fee_offers', function (): void {
         schemaAccepts(fn () => $offer->clone()->update(['updated_at' => DB::raw('updated_at')]));
         $offer->clone()->update(['applies_from' => '2027-02-01']);
         schemaRefuses(fn () => $offer->clone()->update(['applies_from' => '2027-03-01']), 'is frozen: this UPDATE is refused');
-        schemaAccepts(fn () => $offer->clone()->update(wp11SchemaAnswer('accepted', ['fee_schedule_id' => wp11SchemaFee(['doctor_id' => $doctorId])])));
+        $fee = ['doctor_id' => $doctorId, 'speciality_id' => $offer->clone()->value('speciality_id'), 'fee_taka' => 700];
+        schemaAccepts(fn () => $offer->clone()->update(wp11SchemaAnswer('accepted', ['fee_schedule_id' => wp11SchemaFee($fee)])));
     });
 
     it('changes an answered row in one case only: the withdrawal of the fee it made', function (): void {
@@ -639,6 +791,78 @@ describe('doctor_fee_offers', function (): void {
         schemaRefuses(fn () => DB::table('doctor_fee_offers')->where('id', $declined)->update(['answer_reason' => 'other']), 'is frozen: this UPDATE is refused');
     });
 
+    it('lets an accepted offer name only the fee it made', function (array $fee): void {
+        $doctorId = wp11SchemaDoctor();
+        $offerId = wp11SchemaOffer($doctorId);
+        $fee = array_map(fn (mixed $value): mixed => match ($value) {
+            'a doctor' => wp11SchemaDoctor(), 'a speciality' => wp11SchemaSpeciality(), default => $value,
+        }, $fee);
+        $feeId = wp11SchemaFee([
+            'doctor_id' => $doctorId, 'speciality_id' => DB::table('doctor_fee_offers')->where('id', $offerId)->value('speciality_id'), 'fee_taka' => 700, ...$fee,
+        ]);
+
+        schemaRefuses(fn () => DB::table('doctor_fee_offers')->where('id', $offerId)
+            ->update(wp11SchemaAnswer('accepted', ['applies_from' => '2027-02-01', 'fee_schedule_id' => $feeId])), 'doctor_fee_offers_fee_schedule_id_foreign');
+    })->with([
+        'of another doctor' => [['doctor_id' => 'a doctor']], 'the fee of the speciality' => [['doctor_id' => null]],
+        'another amount' => [['fee_taka' => 1500]], 'another mode' => [['mode' => 'audio']],
+        'another speciality' => [['speciality_id' => 'a speciality']], 'another kind' => [['booking_kind' => 'instant']],
+    ]);
+
+    it('gives one fee to one offer', function (): void {
+        $doctorId = wp11SchemaDoctor();
+        [$offerId, $feeId] = wp11SchemaAcceptedOffer($doctorId);
+        $speciality = DB::table('doctor_fee_offers')->where('id', $offerId)->value('speciality_id');
+
+        schemaRefuses(fn () => wp11SchemaOffer($doctorId, wp11SchemaAnswer('accepted', [
+            'speciality_id' => $speciality, 'applies_from' => '2027-02-01', 'fee_schedule_id' => $feeId,
+        ])), 'doctor_fee_offers_fee_schedule_id_unique');
+    });
+
+    it('marks no fee as withdrawn once it has started', function (): void {
+        $doctorId = wp11SchemaDoctor();
+        $offerId = wp11SchemaOffer($doctorId);
+        $offer = DB::table('doctor_fee_offers')->where('id', $offerId);
+        $feeId = wp11SchemaFee(['doctor_id' => $doctorId, 'speciality_id' => $offer->clone()->value('speciality_id'), 'fee_taka' => 700]);
+        $offer->clone()->update(wp11SchemaAnswer('accepted', ['applies_from' => '2026-01-01', 'fee_schedule_id' => $feeId]));
+
+        schemaRefuses(fn () => $offer->clone()
+            ->update(['fee_schedule_id' => null, 'fee_withdrawn_at' => DB::raw('now()'), 'fee_withdrawn_by' => SystemActor::ID]), 'is frozen: this UPDATE is refused');
+    });
+
+    it('keeps a thread with one doctor, one speciality and one mode', function (): void {
+        $doctorId = wp11SchemaDoctor();
+        $first = wp11SchemaOffer($doctorId, wp11SchemaAnswer('countered'));
+
+        schemaRefuses(fn () => wp11SchemaOffer(wp11SchemaDoctor(), ['thread_id' => $first]), 'doctor_fee_offers_thread_id_foreign');
+        schemaRefuses(fn () => wp11SchemaOffer($doctorId, ['thread_id' => $first, 'mode' => 'audio']), 'doctor_fee_offers_thread_id_foreign');
+        schemaRefuses(fn () => wp11SchemaOffer($doctorId, ['thread_id' => $first, 'speciality_id' => wp11SchemaSpeciality()]), 'doctor_fee_offers_thread_id_foreign');
+        schemaAccepts(fn () => wp11SchemaOffer($doctorId, ['thread_id' => $first, 'fee_taka' => 650]));
+    });
+
+    it('is answered by another user than the one who made it', function (string $status): void {
+        $doctorId = wp11SchemaDoctor();
+        $offerId = wp11SchemaOffer($doctorId, ['made_by_side' => 'admin', 'made_by' => SystemActor::ID]);
+        $offer = DB::table('doctor_fee_offers')->where('id', $offerId);
+        $fee = ['doctor_id' => $doctorId, 'speciality_id' => $offer->clone()->value('speciality_id'), 'fee_taka' => 700];
+        $answer = wp11SchemaAnswer($status, $status === 'accepted' ? ['applies_from' => '2027-02-01', 'fee_schedule_id' => wp11SchemaFee($fee)] : []);
+
+        schemaRefuses(fn () => $offer->clone()->update($answer), 'doctor_fee_offers_not_own_answer_check');
+        schemaAccepts(fn () => $offer->clone()->update([...$answer, 'answered_by' => DB::table('doctors')->where('id', $doctorId)->value('user_id')]));
+    })->with(['accepted', 'countered', 'declined']);
+
+    it('may be taken back by the one who made it', function (): void {
+        $offerId = wp11SchemaOffer(wp11SchemaDoctor(), ['made_by_side' => 'admin', 'made_by' => SystemActor::ID]);
+
+        schemaAccepts(fn () => DB::table('doctor_fee_offers')->where('id', $offerId)->update(wp11SchemaAnswer('withdrawn')));
+    });
+
+    it('has no answer while it is open', function (array $values): void {
+        schemaRefuses(fn () => wp11SchemaOffer(wp11SchemaDoctor(), $values), 'doctor_fee_offers_open_unanswered_check');
+    })->with([
+        'by somebody' => [['answered_by' => SystemActor::ID]], 'at a time' => [['answered_at' => '2027-01-01 00:00+00']], 'for a reason' => [['answer_reason' => 'x']],
+    ]);
+
     it('keeps the fee an accepted offer points at', function (): void {
         [$offerId, $feeId] = wp11SchemaAcceptedOffer(wp11SchemaDoctor());
 
@@ -655,7 +879,7 @@ describe('the doors to doctor_fee_offers and fee_schedules', function (): void {
 
         schemaRefuses(fn () => DB::table('doctor_fee_offers')->where('id', $offerId)->delete(), 'is history: DELETE refused');
         schemaRefuses(fn () => DB::statement('TRUNCATE doctor_fee_offers'), 'append-only table doctor_fee_offers: TRUNCATE refused');
-        schemaRefuses(fn () => DB::statement('TRUNCATE fee_schedules CASCADE'), 'TRUNCATE refused');
+        schemaRefuses(fn () => DB::statement('TRUNCATE fee_schedules CASCADE'), 'append-only table fee_schedules: TRUNCATE refused');
     });
 
     it('opens for the doctor in the flag once the fact is on the row', function (string $flag, array $fact): void {
@@ -825,6 +1049,7 @@ describe('schedule_exceptions', function (): void {
         schemaRefuses(fn () => $exception('leave', ['speciality_id' => wp11SchemaSpeciality()]), 'schedule_exceptions_extra_hours_check');
         schemaRefuses(fn () => $exception('extra_hours', [...$extra, 'slot_minutes' => 4]), 'schedule_exceptions_slot_minutes_check');
         schemaRefuses(fn () => $exception('extra_hours', [...$extra, 'modes' => '{chat}']), 'schedule_exceptions_modes_check');
+        schemaRefuses(fn () => $exception('extra_hours', [...$extra, 'modes' => '{}']), 'schedule_exceptions_modes_check');
         schemaRefuses(fn () => $exception('leave', ['ends_at' => '2028-03-03 09:00+00']), 'schedule_exceptions_length_check');
         schemaRefuses(fn () => $exception('leave', ['created_by' => null]), 'null value in column "created_by"');
         schemaAccepts(fn () => $exception('leave', ['ends_at' => '2028-03-01 09:00+00']));
@@ -834,6 +1059,24 @@ describe('schedule_exceptions', function (): void {
         schemaRefuses(fn () => $exception('extra_hours', [...$extra, 'starts_at' => '2027-03-01 11:00+00', 'ends_at' => '2027-03-01 13:00+00']), 'schedule_exceptions_extra_no_overlap');
         schemaAccepts(fn () => $exception('extra_hours', [...$extra, 'starts_at' => '2027-03-01 12:00+00', 'ends_at' => '2027-03-01 13:00+00']));
         schemaAccepts(fn () => $exception('leave'));
+    });
+
+    it('holds extra hours to the rules of a weekly block, and leave to none of them', function (): void {
+        $doctorId = wp11SchemaDoctor();
+        $exception = fn (string $kind, string $from, string $to, array $values = []): bool => DB::table('schedule_exceptions')->insert([
+            'doctor_id' => $doctorId, 'kind' => $kind, 'starts_at' => $from, 'ends_at' => $to, 'created_by' => SystemActor::ID,
+            ...($kind === 'extra_hours' ? ['slot_minutes' => 15, 'modes' => '{video,audio}'] : []), ...$values,
+        ]);
+
+        schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:07:13+00', '2027-03-01 09:37:13+00'), 'schedule_exceptions_times_mark_check');
+        schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:00+00', '2027-03-01 09:32+00', ['slot_minutes' => 32]), 'schedule_exceptions_times_mark_check');
+        schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:02+00', '2027-03-01 09:10+00', ['slot_minutes' => 8]), 'schedule_exceptions_times_mark_check');
+        schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:00+00', '2027-03-01 09:40+00'), 'schedule_exceptions_whole_slots_check');
+        schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:00+00', '2027-03-01 09:30+00', ['slot_minutes' => 0]), 'schedule_exceptions_slot_minutes_check');
+        schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:00+00', '2027-03-02 09:15+00'), 'schedule_exceptions_length_check');
+        schemaRefuses(fn () => $exception('extra_hours', '2027-03-01 09:00+00', '2027-03-01 10:00+00', ['modes' => '{video,video}']), 'schedule_exceptions_modes_check');
+        schemaAccepts(fn () => $exception('extra_hours', '2027-03-01 09:05+00', '2027-03-02 09:05+00'));
+        schemaAccepts(fn () => $exception('leave', '2027-03-01 09:07:13+00', '2027-03-01 09:12+00'));
     });
 });
 
@@ -873,6 +1116,60 @@ describe('slots', function (): void {
 
         expect([wp11SchemaSlotStatus($held), wp11SchemaSlotStatus($booked)])->toBe([$mark, $mark]);
     })->with(['open', 'blocked', 'void']);
+
+    it('is clean when it is let go, so the next patient never meets the old booking', function (string $mark): void {
+        $held = wp11SchemaHeld(wp11SchemaDoctor(), ['release_to' => $mark]);
+        $booked = wp11SchemaBooked(wp11SchemaDoctor());
+        DB::table('slots')->where('id', $booked)->update(['release_to' => $mark]);
+
+        DB::table('slots')->whereIn('id', [$held, $booked])->update(['status' => 'open']);
+
+        foreach ([$held, $booked] as $slotId) {
+            expect(DB::table('slots')->where('id', $slotId)->first(['status', 'booking_id', 'hold_expires_at']))
+                ->toEqual((object) ['status' => $mark, 'booking_id' => null, 'hold_expires_at' => null]);
+        }
+    })->with(['open', 'blocked', 'void']);
+
+    it('ends by the mark that stood there, not by one written with the release', function (): void {
+        $slotId = wp11SchemaHeld(wp11SchemaDoctor(), ['release_to' => 'void']);
+
+        DB::table('slots')->where('id', $slotId)->update(['status' => 'open', 'release_to' => 'open']);
+
+        expect(wp11SchemaSlotStatus($slotId))->toBe('void');
+    });
+
+    it('names a booking only while it is taken', function (string $status): void {
+        $slotId = wp11SchemaSlot(wp11SchemaDoctor(), ['status' => $status]);
+        $bookingId = Booking::factory()->create(['slot_id' => $slotId, 'status' => 'cancelled'])->id;
+
+        schemaRefuses(fn () => DB::table('slots')->where('id', $slotId)->update(['booking_id' => $bookingId]), 'slots_free_no_booking_check');
+    })->with(['open', 'blocked', 'void']);
+
+    it('is never taken once it is void, and comes back through the reconcile only', function (): void {
+        $slotId = wp11SchemaSlot(wp11SchemaDoctor(), ['status' => 'void', 'release_to' => 'void']);
+        $bookingId = Booking::factory()->create(['slot_id' => $slotId, 'status' => 'cancelled'])->id;
+        $slot = DB::table('slots')->where('id', $slotId);
+
+        schemaRefuses(fn () => $slot->clone()->update(['status' => 'held', 'hold_expires_at' => '2027-03-01 08:00+00']), 'is void: it cannot be held');
+        schemaRefuses(fn () => $slot->clone()->update(['status' => 'booked', 'booking_id' => $bookingId]), 'is void: it cannot be booked');
+        schemaAccepts(fn () => $slot->clone()->update(['status' => 'open', 'release_to' => 'open']));
+    });
+
+    it('is not deleted while a patient has it; only the sample reset may', function (): void {
+        $delete = fn (string $id): int => DB::table('slots')->where('id', $id)->delete();
+        $held = wp11SchemaHeld(wp11SchemaDoctor());
+        $booked = wp11SchemaBooked(wp11SchemaDoctor());
+        $real = wp11SchemaHeld(wp11SchemaDoctor(['is_sample' => false]));
+
+        schemaRefuses(fn () => $delete($held), 'is held: DELETE refused');
+        schemaRefuses(fn () => $delete($booked), 'is booked: DELETE refused');
+        schemaRefuses(fn () => wp11SchemaDoor('sample_reset', 'on', fn () => $delete($real)), 'is held: DELETE refused');
+        schemaRefuses(fn () => wp11SchemaDoor('sample_reset', 'yes', fn () => $delete($held)), 'is held: DELETE refused');
+        schemaAccepts(fn () => wp11SchemaDoor('sample_reset', 'on', fn () => expect($delete($held))->toBe(1)));
+        foreach (['open', 'blocked', 'void'] as $status) {
+            schemaAccepts(fn () => $delete(wp11SchemaSlot(wp11SchemaDoctor(), ['status' => $status])));
+        }
+    });
 
     it('does not rewrite the reopening of a blocked slot by the reconcile', function (): void {
         $slotId = wp11SchemaSlot(wp11SchemaDoctor(), ['status' => 'blocked', 'release_to' => 'blocked']);
@@ -919,6 +1216,41 @@ describe('slots', function (): void {
         schemaAccepts(fn () => DB::table('slots')->where('id', $blocked)->update(['status' => 'open']));
     });
 
+    it('never becomes free inside a shift that runs now', function (): void {
+        $doctorId = wp11SchemaDoctor();
+        DB::table('duty_shifts')->where('id', wp11SchemaLiveShift($doctorId))->update(['status' => 'active']);
+
+        schemaRefuses(fn () => wp11SchemaSlot($doctorId), 'the slot cannot be open');
+    });
+
+    it('lets a patient go inside a live shift, and the time does not come back on sale', function (string $taken): void {
+        $doctorId = wp11SchemaDoctor();
+        $slotId = wp11SchemaSlot($doctorId);
+        wp11SchemaLiveShift($doctorId);
+        $bookingId = $taken === 'booked' ? Booking::factory()->create(['slot_id' => $slotId, 'status' => 'cancelled'])->id : null;
+        DB::table('slots')->where('id', $slotId)->update(['status' => $taken, 'hold_expires_at' => '2027-03-01 08:00+00', 'booking_id' => $bookingId]);
+
+        schemaAccepts(fn () => DB::table('slots')->where('id', $slotId)->update(['status' => 'open']));
+        expect(DB::table('slots')->where('id', $slotId)->first(['status', 'booking_id', 'hold_expires_at']))
+            ->toEqual((object) ['status' => 'blocked', 'booking_id' => null, 'hold_expires_at' => null]);
+    })->with(['held', 'booked']);
+
+    it('is not moved into a live shift of its doctor, free or held', function (): void {
+        $doctorId = wp11SchemaDoctor();
+        $day = ['starts_at' => '2027-03-02 09:00+00', 'ends_at' => '2027-03-02 09:30+00'];
+        $free = wp11SchemaSlot($doctorId, $day);
+        $held = wp11SchemaHeld($doctorId, ['starts_at' => '2027-03-02 10:00+00', 'ends_at' => '2027-03-02 10:30+00']);
+        $colleague = wp11SchemaSlot(wp11SchemaDoctor());
+        wp11SchemaLiveShift($doctorId);
+        $inside = ['starts_at' => '2027-03-01 12:45+00', 'ends_at' => '2027-03-01 13:15+00'];
+
+        schemaRefuses(fn () => DB::table('slots')->where('id', $free)->update($inside), 'the slot cannot be open');
+        schemaRefuses(fn () => DB::table('slots')->where('id', $held)->update($inside), 'the slot cannot be held');
+        schemaRefuses(fn () => DB::table('slots')->where('id', $free)->update(['starts_at' => '2027-03-01 12:45+00']), 'the slot cannot be open');
+        schemaRefuses(fn () => DB::table('slots')->where('id', $colleague)->update(['doctor_id' => $doctorId]), 'the slot cannot be open');
+        schemaAccepts(fn () => DB::table('slots')->where('id', $free)->update(['ends_at' => '2027-03-02 09:15+00']));
+    });
+
     it('may be free inside a draft shift', function (): void {
         $doctorId = wp11SchemaDoctor();
         wp11SchemaSeat(wp11SchemaShift(), $doctorId);
@@ -951,11 +1283,14 @@ describe('duty_shifts', function (): void {
         'no such rate' => [['rate_setting_key' => 'shifts.max_hours'], 'duty_shifts_rate_key_check'],
         'closed with no rate' => [['status' => 'closed', 'published_at' => '2027-01-01 00:00+00'], 'duty_shifts_closed_rate_check'],
         'a negative rate' => [['hourly_rate_taka' => -1], 'duty_shifts_hourly_rate_check'],
+        'published by nobody' => [['published_at' => '2027-01-01 00:00+00', 'published_by' => null], 'duty_shifts_published_by_check'],
+        'cancelled by nobody' => [['status' => 'cancelled', 'cancelled_at' => '2027-01-01 00:00+00', 'cancelled_by' => null], 'duty_shifts_cancelled_by_check'],
         'a speciality shift with no speciality' => [['kind' => 'speciality', 'rate_setting_key' => 'shifts.rate.speciality_hour_taka'], 'duty_shifts_speciality_check'],
     ]);
 
     it('takes a published, a closed, a cancelled and a speciality shift', function (): void {
         schemaRefuses(fn () => wp11SchemaShift(['speciality_id' => wp11SchemaSpeciality()]), 'duty_shifts_speciality_check');
+        schemaRefuses(fn () => wp11SchemaShift(['kind' => 'speciality', 'speciality_id' => wp11SchemaSpeciality()]), 'duty_shifts_rate_key_check');
         schemaAccepts(fn () => wp11SchemaShift(['status' => 'active', 'published_at' => '2027-01-01 00:00+00']));
         schemaAccepts(fn () => wp11SchemaShift(['status' => 'closed', 'published_at' => '2027-01-01 00:00+00', 'hourly_rate_taka' => 0]));
         schemaAccepts(fn () => wp11SchemaShift(['status' => 'cancelled', 'cancelled_at' => '2027-01-01 00:00+00']));
@@ -986,6 +1321,73 @@ describe('duty_shifts', function (): void {
         expect(DB::table('doctor_calendars')->where('doctor_id', $doctorId)->exists())->toBeTrue();
     });
 
+    it('refuses a shift made longer into the next shift of its doctor', function (): void {
+        $doctorId = wp11SchemaDoctor();
+        $first = wp11SchemaShift();
+        wp11SchemaSeat($first, $doctorId);
+        wp11SchemaSeat(wp11SchemaShift(['starts_at' => '2027-03-01 13:00+00', 'ends_at' => '2027-03-01 16:00+00']), $doctorId);
+
+        schemaRefuses(fn () => DB::table('duty_shifts')->where('id', $first)->update(['ends_at' => '2027-03-01 14:00+00']), 'is already on duty shift');
+    });
+
+    it('is not published over a time a patient has', function (Closure $take): void {
+        $doctorId = wp11SchemaDoctor();
+        $slotId = wp11SchemaSlot($doctorId);
+        $shiftId = wp11SchemaShift();
+        wp11SchemaSeat($shiftId, $doctorId);
+        $take($slotId);
+        $shift = DB::table('duty_shifts')->where('id', $shiftId);
+
+        schemaRefuses(fn () => $shift->clone()->update(['published_at' => DB::raw('now()')]), 'duty shift overlaps held or booked slot');
+        DB::table('slots')->where('id', $slotId)->update(['status' => 'open']);
+        schemaAccepts(fn () => $shift->clone()->update(['published_at' => DB::raw('now()')]));
+    })->with([
+        'held' => [fn (string $id) => DB::table('slots')->where('id', $id)->update(['status' => 'held', 'hold_expires_at' => '2027-03-01 08:00+00'])],
+        'booked' => [fn (string $id) => DB::table('slots')->where('id', $id)
+            ->update(['status' => 'booked', 'booking_id' => Booking::factory()->create(['slot_id' => $id, 'status' => 'cancelled'])->id])],
+    ]);
+
+    it('does not come back from cancelled over a time a patient has', function (): void {
+        $doctorId = wp11SchemaDoctor();
+        $shiftId = wp11SchemaLiveShift($doctorId);
+        $shift = DB::table('duty_shifts')->where('id', $shiftId);
+        $shift->clone()->update(['status' => 'cancelled', 'cancelled_at' => DB::raw('now()')]);
+        $held = wp11SchemaHeld($doctorId);
+
+        schemaRefuses(fn () => $shift->clone()->update(['status' => 'planned', 'cancelled_at' => null]), 'duty shift overlaps held or booked slot');
+        DB::table('slots')->where('id', $held)->update(['status' => 'open']);
+        schemaAccepts(fn () => $shift->clone()->update(['status' => 'planned', 'cancelled_at' => null]));
+    });
+
+    it('is frozen once it is closed', function (): void {
+        $shiftId = wp11SchemaShift(['status' => 'closed', 'published_at' => '2027-01-01 00:00+00', 'hourly_rate_taka' => 400]);
+        $shift = DB::table('duty_shifts')->where('id', $shiftId);
+
+        foreach ([['hourly_rate_taka' => 900], ['status' => 'planned'], ['ends_at' => '2027-03-01 15:00+00'], ['published_by' => wp11SchemaUser()]] as $values) {
+            schemaRefuses(fn () => $shift->clone()->update($values), 'is closed: this UPDATE is refused');
+        }
+        // The row lock; and closing itself writes the rate.
+        schemaAccepts(fn () => $shift->clone()->update(['updated_at' => DB::raw('updated_at')]));
+        $running = wp11SchemaShift(['status' => 'active', 'published_at' => '2027-01-01 00:00+00']);
+        schemaAccepts(fn () => DB::table('duty_shifts')->where('id', $running)->update(['status' => 'closed', 'hourly_rate_taka' => 400]));
+    });
+
+    it('changes the supervisor who was on duty by a second seat: the old seat stays as history (R10 g)', function (): void {
+        $shiftId = wp11SchemaLiveShift(wp11SchemaDoctor());
+        $seat = DB::table('duty_shift_members')->where('duty_shift_id', $shiftId)->where('role', 'supervisor');
+        $seatId = (string) $seat->clone()->value('id');
+        DB::table('duty_status_events')->insert(['duty_shift_member_id' => $seatId, 'from_status' => 'off', 'to_status' => 'available', 'changed_at' => DB::raw('now()')]);
+
+        schemaRefuses(fn () => $seat->clone()->delete(), 'duty_status_events_duty_shift_member_id_foreign');
+        schemaAccepts(function () use ($shiftId, $seatId): void {
+            DB::table('duty_shift_members')->where('id', $seatId)->update(['role' => 'duty_doctor', 'availability' => 'off']);
+            wp11SchemaSeat($shiftId, wp11SchemaDoctor(), 'supervisor');
+            DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        });
+        expect(DB::table('duty_status_events')->where('duty_shift_member_id', $seatId)->count())->toBe(1)
+            ->and(DB::table('duty_shift_members')->where('duty_shift_id', $shiftId)->count())->toBe(3);
+    });
+
     it('does not take the calendar of a doctor who only changes availability', function (): void {
         $definition = (string) DB::scalar("SELECT pg_get_triggerdef(oid) FROM pg_trigger WHERE tgname = 'duty_shift_members_one_place_guard'");
 
@@ -1009,6 +1411,8 @@ describe('duty_shifts', function (): void {
         DB::statement('SET CONSTRAINTS ALL DEFERRED');
         schemaRefuses($check(fn () => DB::table('duty_shift_members')->where('id', $seat)->delete()), 'has no supervisor');
         schemaRefuses($check(fn () => DB::table('duty_shift_members')->where('id', $seat)->update(['role' => 'duty_doctor'])), 'has no supervisor');
+        $draft = wp11SchemaShift(['starts_at' => '2027-03-02 09:00+00', 'ends_at' => '2027-03-02 13:00+00']);
+        schemaRefuses($check(fn () => DB::table('duty_shift_members')->where('id', $seat)->update(['duty_shift_id' => $draft])), 'has no supervisor');
         // A swap: delete, then insert, in one transaction.
         schemaAccepts($check(function () use ($seat, $shiftId): void {
             DB::table('duty_shift_members')->where('id', $seat)->delete();
@@ -1047,7 +1451,7 @@ describe('the roster guards when two transactions meet', function (): void {
         }
         $shift = [
             'kind' => 'instant_gp', 'starts_at' => '2030-03-01 09:00+00', 'ends_at' => '2030-03-01 13:00+00', 'status' => 'planned',
-            'rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'created_by' => $this->users[0],
+            'rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'created_by' => $this->users[0], 'published_by' => $this->users[0],
         ];
         $this->shifts = [(string) $a->table('duty_shifts')->insertGetId($shift), (string) $a->table('duty_shifts')->insertGetId($shift)];
     });
@@ -1095,6 +1499,29 @@ describe('the roster guards when two transactions meet', function (): void {
         expect($a->table('duty_shift_members')->where('doctor_id', $this->doctors[0])->count())->toBe(1);
     })->with(['READ COMMITTED', 'REPEATABLE READ']);
 
+    it('lets a seat given and new times of that shift never pass side by side', function (string $isolation) use ($begin): void {
+        [$a, $b] = [DB::connection('wp11_a'), DB::connection('wp11_b')];
+        $nextDay = ['starts_at' => '2030-03-02 09:00+00', 'ends_at' => '2030-03-02 13:00+00'];
+        $seat = ['doctor_id' => $this->doctors[0], 'role' => 'duty_doctor', 'availability' => 'off'];
+        // The doctor sits on the shift of the next day; the first shift is about to be moved onto that day.
+        $a->table('duty_shifts')->where('id', $this->shifts[1])->update($nextDay);
+        $a->table('duty_shift_members')->insert(['duty_shift_id' => $this->shifts[1], ...$seat]);
+        $move = fn (): int => $b->table('duty_shifts')->where('id', $this->shifts[0])->update($nextDay);
+
+        $begin($a, $isolation);
+        $a->table('duty_shift_members')->insert(['duty_shift_id' => $this->shifts[0], ...$seat]);
+        $begin($b, $isolation);
+        expect($move)->toThrow(QueryException::class, 'lock timeout');
+        $b->rollBack();
+
+        $begin($b, $isolation);
+        $a->commit();
+        expect($move)->toThrow(QueryException::class, $isolation === 'READ COMMITTED' ? 'is already on duty shift' : 'could not serialize');
+        $b->rollBack();
+
+        expect((string) $a->table('duty_shifts')->where('id', $this->shifts[0])->value('starts_at'))->toBe('2030-03-01 09:00:00+00');
+    })->with(['READ COMMITTED', 'REPEATABLE READ']);
+
     it('never publishes a shift while its supervisor is taken off', function (string $isolation) use ($begin): void {
         [$a, $b] = [DB::connection('wp11_a'), DB::connection('wp11_b')];
         $a->table('duty_shift_members')->insert(['duty_shift_id' => $this->shifts[0], 'doctor_id' => $this->doctors[0], 'role' => 'supervisor', 'availability' => 'off']);
@@ -1127,6 +1554,8 @@ describe('duty_shift_swap_requests', function (): void {
         'declined with no reason' => [['status' => 'declined', 'decided_by' => SystemActor::ID, 'decided_at' => '2027-01-01 00:00+00'], 'duty_shift_swap_requests_reason_check'],
         'closed with no reason' => [['status' => 'closed', 'decided_by' => SystemActor::ID, 'decided_at' => '2027-01-01 00:00+00'], 'duty_shift_swap_requests_reason_check'],
         'declined by nobody' => [['status' => 'declined', 'decided_reason' => 'x', 'decided_at' => '2027-01-01 00:00+00'], 'duty_shift_swap_requests_decided_check'],
+        'closed by nobody' => [['status' => 'closed', 'decided_reason' => 'x', 'decided_at' => '2027-01-01 00:00+00'], 'duty_shift_swap_requests_decided_check'],
+        'approved by nobody' => [['status' => 'approved', 'replaced_by_doctor_id' => 'a doctor', 'decided_at' => '2027-01-01 00:00+00'], 'duty_shift_swap_requests_decided_check'],
         'approved for nobody' => [['status' => 'approved', 'decided_by' => SystemActor::ID, 'decided_at' => '2027-01-01 00:00+00'], 'duty_shift_swap_requests_replaced_check'],
         'a replacement on an open request' => [['replaced_by_doctor_id' => 'a doctor'], 'duty_shift_swap_requests_replaced_check'],
         'a note of 501 characters' => [['note' => str_repeat('x', 501)], 'duty_shift_swap_requests_note_check'],
@@ -1146,6 +1575,31 @@ describe('duty_shift_swap_requests', function (): void {
         ] as $values) {
             schemaAccepts(fn () => wp11SchemaSwap($shiftId, $seatId, $values));
         }
+    });
+
+    it('names a seat of its own shift', function (): void {
+        $seatId = wp11SchemaSeat(wp11SchemaShift(), wp11SchemaDoctor());
+
+        schemaRefuses(fn () => wp11SchemaSwap(wp11SchemaShift(), $seatId), 'duty_shift_swap_requests_duty_shift_member_id_foreign');
+    });
+
+    it('is approved only after the yes of its colleague and only for that colleague; a no ends it', function (): void {
+        $shiftId = wp11SchemaShift();
+        $seatId = wp11SchemaSeat($shiftId, wp11SchemaDoctor());
+        $colleague = wp11SchemaDoctor();
+        $asked = ['kind' => 'swap', 'to_doctor_id' => $colleague];
+        $approved = [...$asked, 'status' => 'approved', 'replaced_by_doctor_id' => $colleague, 'decided_by' => SystemActor::ID, 'decided_at' => '2027-01-01 00:00+00'];
+
+        schemaRefuses(fn () => wp11SchemaSwap($shiftId, $seatId, [...$approved, 'colleague_answer' => 'waiting']), 'duty_shift_swap_requests_yes_first_check');
+        schemaRefuses(fn () => wp11SchemaSwap($shiftId, $seatId, [...$approved, 'colleague_answer' => 'accepted', 'replaced_by_doctor_id' => wp11SchemaDoctor()]), 'duty_shift_swap_requests_yes_first_check');
+        schemaRefuses(fn () => wp11SchemaSwap($shiftId, $seatId, [...$asked, 'colleague_answer' => 'declined']), 'duty_shift_swap_requests_no_ends_it_check');
+        schemaRefuses(fn () => wp11SchemaSwap($shiftId, $seatId, ['status' => 'colleague_declined']), 'duty_shift_swap_requests_no_ends_it_check');
+        schemaRefuses(fn () => wp11SchemaSwap($shiftId, $seatId, [...$asked, 'status' => 'colleague_declined', 'colleague_answer' => 'waiting']), 'duty_shift_swap_requests_no_ends_it_check');
+        // The seat goes to the colleague, the old member row away, the request stays.
+        $requestId = wp11SchemaSwap($shiftId, $seatId, [...$approved, 'colleague_answer' => 'accepted']);
+        schemaAccepts(fn () => DB::table('duty_shift_members')->where('id', $seatId)->delete());
+        expect(DB::table('duty_shift_swap_requests')->where('id', $requestId)->first(['duty_shift_id', 'duty_shift_member_id']))
+            ->toEqual((object) ['duty_shift_id' => $shiftId, 'duty_shift_member_id' => null]);
     });
 
     it('keeps one open request per seat, and the seat while its request is open', function (): void {
@@ -1231,6 +1685,118 @@ describe('the migrations with rows in the tables', function (): void {
             ->and(DB::table('doctor_credential_files')->pluck('file_id', 'credential_id')->all())->toBe([$credentials[0] => $files[0]]);
     });
 
+    it('gives an old slot the speciality of its booking, else of its block, else the primary one', function (): void {
+        [$primary, $second] = [wp11SchemaSpeciality(), wp11SchemaSpeciality()];
+        $doctorId = wp11SchemaDoctor();
+        DB::table('doctor_specialities')->insert(['doctor_id' => $doctorId, 'speciality_id' => $primary, 'is_primary' => true]);
+        // A doctor without a primary speciality is no reason to stop when the block names one.
+        $other = wp11SchemaDoctor();
+        $block = fn (string $doctor): string => (string) DB::table('schedule_templates')->insertGetId([
+            'doctor_id' => $doctor, 'weekday' => 1, 'start_time' => '09:00', 'end_time' => '13:00', 'slot_minutes' => 30, 'modes' => '{video}',
+            'valid_from' => '2027-01-01', 'speciality_id' => $second,
+        ]);
+        $template = $block($doctorId);
+        $slot = fn (string $doctor, string $hour, ?string $from): string => wp11SchemaSlot($doctor, [
+            'speciality_id' => $primary, 'starts_at' => "2027-03-01 {$hour}:00+00", 'ends_at' => "2027-03-01 {$hour}:30+00", 'generated_from_template_id' => $from,
+        ]);
+        [$booked, $free, $plain, $elsewhere] = [$slot($doctorId, '09', $template), $slot($doctorId, '10', $template), $slot($doctorId, '11', null), $slot($other, '09', $block($other))];
+        $booking = Booking::factory()->create(['slot_id' => $booked, 'status' => 'confirmed']);
+        DB::table('slots')->where('id', $booked)->update(['status' => 'booked', 'booking_id' => $booking->id]);
+
+        wp11SchemaAllDown();
+        wp11SchemaAllUp();
+
+        expect(DB::table('slots')->pluck('speciality_id', 'id')->all())
+            ->toEqual([$booked => $booking->speciality_id, $free => $second, $plain => $primary, $elsewhere => $second])
+            ->and($booking->speciality_id)->not->toBe($second);
+    });
+
+    it('gives a waiting application of the older schema the day its row was made', function (): void {
+        $rows = [];
+        foreach (['applied', 'under_review', 'approved'] as $status) {
+            $rows[$status] = wp11SchemaDoctor(['status' => $status, 'created_at' => '2026-11-05 10:00+00']);
+        }
+        wp11SchemaAllDown();
+        wp11SchemaAllUp();
+        $day = fn (string $status): ?string => DB::table('doctors')->where('id', $rows[$status])->value('submitted_at');
+
+        expect([$day('applied'), $day('under_review'), $day('approved')])->toBe(['2026-11-05 10:00:00+00', '2026-11-05 10:00:00+00', null]);
+    });
+
+    it('pays an old closed shift by the settings that stand in the database, and names who published it', function (): void {
+        [$dear, $cleared] = [wp11SchemaSpeciality(), wp11SchemaSpeciality()];
+        $keys = ['instant_gp' => 'shifts.rate.instant_gp_hour_taka', 'speciality' => 'shifts.rate.speciality_hour_taka', 'chat_review' => 'shifts.rate.chat_review_hour_taka'];
+        foreach ($keys as $key) {
+            DB::table('setting_definitions')->updateOrInsert(['key' => $key], [
+                'group' => 'shifts', 'type' => 'money_taka', 'default_value' => '321', 'edit_permission' => 'settings.edit', 'takes_effect' => 'new_records',
+                'is_sensitive' => true, 'description_en' => 'x', 'scope_types' => '{global,speciality}',
+            ]);
+        }
+        $change = fn (string $kind, int $version, string $from, ?int $value, ?string $speciality = null): bool => DB::table('setting_changes')->insert([
+            'key' => $keys[$kind], 'scope_type' => $speciality === null ? 'global' : 'speciality', 'scope_id' => $speciality,
+            'action' => $value === null ? 'clear' : 'set', 'new_value' => $value === null ? 'null' : (string) $value, 'version' => $version,
+            'changed_by' => SystemActor::ID, 'effective_from' => DB::raw("now() + interval '{$from}'"), 'changed_at' => DB::raw('now()'),
+        ]);
+        $change('instant_gp', 1, '-9 days', 450);
+        $change('instant_gp', 2, '-2 days', 480);
+        $change('instant_gp', 3, '5 days', 999);
+        $change('speciality', 1, '-9 days', 500);
+        $change('speciality', 1, '-8 days', 750, $dear);
+        $change('speciality', 1, '-8 days', 800, $cleared);
+        $change('speciality', 2, '-1 day', null, $cleared);
+        wp11SchemaAllDown();
+        $closed = fn (string $kind, string $day, ?string $speciality = null): string => wp11SchemaShift([
+            'kind' => $kind, 'rate_setting_key' => $keys[$kind], 'speciality_id' => $speciality, 'status' => 'closed',
+            'starts_at' => "2026-11-{$day} 09:00+00", 'ends_at' => "2026-11-{$day} 13:00+00",
+        ]);
+        $shifts = [$closed('instant_gp', '01'), $closed('speciality', '02', $dear), $closed('speciality', '03', $cleared), $closed('chat_review', '04')];
+        wp11SchemaAllUp();
+
+        expect(DB::table('duty_shifts')->whereIn('id', $shifts)->orderBy('starts_at')->pluck('hourly_rate_taka')->all())->toBe([480, 750, 500, 321])
+            ->and(DB::table('duty_shifts')->whereIn('id', $shifts)->pluck('published_by')->unique()->all())->toBe([SystemActor::ID]);
+    });
+
+    it('names in the terminal the credentials that got no page, and does not stop for them', function (): void {
+        $doctorId = wp11SchemaDoctor();
+        $file = function (string $mime, string $bucket = 'vault'): string {
+            $fileId = DoctorCredentialFactory::sampleFileId();
+            DB::table('files')->where('id', $fileId)->update(['bucket' => $bucket, 'mime' => $mime]);
+
+            return $fileId;
+        };
+        $shared = $file('image/png');
+        $degree = fn (string $fileId): string => wp11SchemaCredential($doctorId, ['type' => 'degree_certificate', 'file_id' => $fileId]);
+        $with = [$degree($shared), $degree($file('image/jpeg'))];
+        $without = [$degree($shared), $degree($file('application/pdf')), $degree($file('image/jpeg', 'clinical-docs'))];
+        $terminal = wp11SchemaAllDown();
+        wp11SchemaAllUp();
+
+        expect(DB::table('doctor_credential_files')->pluck('credential_id')->all())->toEqualCanonicalizing($with)
+            ->and($terminal->text)->toContain('3 credential(s) got no page', ...$without)
+            ->not->toContain($with[0])
+            ->not->toContain($with[1]);
+    });
+
+    it('says nothing in the terminal when every credential has its page', function (): void {
+        $terminal = wp11SchemaAllDown();
+        wp11SchemaAllUp();
+
+        expect($terminal->text)->toBe('');
+    });
+
+    it('stops for a free slot that still names its booking', function (): void {
+        $doctorId = wp11SchemaDoctor();
+        DB::table('doctor_specialities')->insert(['doctor_id' => $doctorId, 'speciality_id' => wp11SchemaSpeciality(), 'is_primary' => true]);
+        $slotId = wp11SchemaBooked($doctorId);
+        wp11SchemaAllDown();
+        DB::table('slots')->where('id', $slotId)->update(['status' => 'open']);
+        foreach (range(0, 2) as $step) {
+            wp11SchemaMigration($step)->up();
+        }
+
+        expect(fn () => wp11SchemaMigration(3)->up())->toThrow(RuntimeException::class, 'a free slot still names a booking. 1 row(s): '.$slotId);
+    });
+
     it('stops on the way up with the rows it cannot bring into a rule', function (int $index, Closure $row, string $why): void {
         wp11SchemaAllDown();
         $id = $row();
@@ -1251,6 +1817,53 @@ describe('the migrations with rows in the tables', function (): void {
 
             return $doctorId;
         }, 'a doctor has slots and no primary speciality'],
+        'a bookable doctor who is not approved' => [0, function (): string {
+            $doctorId = wp11SchemaDoctor(['status' => 'suspended', 'is_bookable' => true]);
+            wp11SchemaCredential($doctorId);
+
+            return $doctorId;
+        }, 'a bookable doctor is not approved'],
+        'a document that ends before its issue' => [1, fn (): string => wp11SchemaCredential(wp11SchemaDoctor(), ['type' => 'other', 'issued_on' => '2025-01-02', 'expires_on' => '2025-01-01']), 'a credential ends before it was issued'],
+        'an NID number' => [1, fn (): string => wp11SchemaCredential(wp11SchemaDoctor(), ['type' => 'nid', 'number' => '1234567890']), 'an NID number is stored'],
+        'a renewal of another doctor' => [1, fn (): string => wp11SchemaCredential(wp11SchemaDoctor(), ['status' => 'pending', 'replaces_id' => wp11SchemaCredential(wp11SchemaDoctor())]), 'a renewal replaces a credential of another doctor or type'],
+        'old extra hours' => [3, fn (): string => (string) DB::table('schedule_exceptions')->insertGetId(['doctor_id' => wp11SchemaDoctor(), 'kind' => 'extra_hours', 'starts_at' => '2027-04-01 00:00+00', 'ends_at' => '2027-04-01 02:00+00']), 'an extra-hours exception has no consult length and no modes'],
+        'a number in Bangla digits' => [0, fn (): string => wp11SchemaDoctor(['bmdc_number' => '১২৩৪৫', 'is_sample' => false]), 'a BMDC number is not written in Latin letters and digits'],
+        'a credential that replaces itself' => [1, function (): string {
+            $id = wp11SchemaCredential(wp11SchemaDoctor(), ['status' => 'pending']);
+            DB::table('doctor_credentials')->where('id', $id)->update(['replaces_id' => $id]);
+
+            return $id;
+        }, 'a credential replaces itself'],
+        'two renewals that wait' => [1, function (): string {
+            $doctorId = wp11SchemaDoctor();
+            $old = wp11SchemaCredential($doctorId);
+            wp11SchemaCredential($doctorId, ['status' => 'pending', 'replaces_id' => $old]);
+            wp11SchemaCredential($doctorId, ['status' => 'pending', 'replaces_id' => $old]);
+
+            return $old;
+        }, 'a credential has two renewals waiting'],
+        'verified by nobody' => [1, fn (): string => wp11SchemaCredential(wp11SchemaDoctor(), ['verified_by' => null]), 'a verified credential does not say who checked it and when'],
+        'rejected for no reason' => [1, fn (): string => wp11SchemaCredential(wp11SchemaDoctor(), ['status' => 'rejected', 'check_note' => null]), 'a rejected credential has no reason'],
+        'an end that never comes' => [1, fn (): string => wp11SchemaCredential(wp11SchemaDoctor(), ['expires_on' => 'infinity']), 'a credential ends at no real day'],
+        'a leave of 367 days' => [3, fn (): string => (string) DB::table('schedule_exceptions')->insertGetId(['doctor_id' => wp11SchemaDoctor(), 'kind' => 'leave', 'starts_at' => '2027-04-01 00:00+00', 'ends_at' => '2028-04-02 00:00+00']), 'an exception is longer than 366 days'],
+        'a block at 09:07' => [3, fn (): string => wp11SchemaBlock(wp11SchemaDoctor(), '09:07', '09:37'), 'a working block does not start and end on a 5-minute mark'],
+        'a block of two consults and a half' => [3, fn (): string => wp11SchemaBlock(wp11SchemaDoctor(), '09:00', '09:40'), 'a working block is not a whole number of consults'],
+        'two blocks over one hour' => [3, function (): string {
+            $doctorId = wp11SchemaDoctor();
+            wp11SchemaBlock($doctorId, '09:00', '10:00');
+            wp11SchemaBlock($doctorId, '09:45', '10:45');
+
+            return $doctorId;
+        }, 'a doctor has two working blocks over the same hour'],
+        'a rate of another kind' => [4, fn (): string => wp11SchemaShift(['rate_setting_key' => 'shifts.rate.chat_review_hour_taka']), 'the rate setting of a shift does not match its kind'],
+        'a GP shift with a speciality' => [4, fn (): string => wp11SchemaShift(['speciality_id' => wp11SchemaSpeciality()]), 'a speciality shift names no speciality, or another kind names one'],
+        'a doctor on two shifts at one time' => [4, function (): string {
+            $doctorId = wp11SchemaDoctor();
+            wp11SchemaSeat(wp11SchemaShift(), $doctorId);
+            wp11SchemaSeat(wp11SchemaShift(['starts_at' => '2027-03-01 12:00+00', 'ends_at' => '2027-03-01 15:00+00']), $doctorId);
+
+            return $doctorId;
+        }, 'a doctor is on two shifts at one time'],
         'an active shift with no supervisor' => [4, fn (): string => wp11SchemaShift(['status' => 'active']), 'an active shift has no supervisor'],
     ]);
 
@@ -1267,6 +1880,10 @@ describe('the migrations with rows in the tables', function (): void {
             return wp11SchemaDoctor(['bmdc_number' => 'SAMPLE-TWICE', 'status' => 'applied']);
         }, 'two doctor rows share one BMDC number'],
         'a document type of the new list' => [1, fn (): string => wp11SchemaCredential(wp11SchemaDoctor(), ['type' => 'background']), 'a credential has a document type the older schema does not know'],
+        'extra hours' => [3, fn (): string => (string) DB::table('schedule_exceptions')->insertGetId([
+            'doctor_id' => wp11SchemaDoctor(), 'kind' => 'extra_hours', 'starts_at' => '2027-04-01 09:00+00', 'ends_at' => '2027-04-01 11:00+00',
+            'slot_minutes' => 15, 'modes' => '{video}', 'created_by' => SystemActor::ID,
+        ]), 'an extra-hours exception would lose its consult length and modes'],
         'a cancelled shift' => [4, fn (): string => wp11SchemaShift(['status' => 'cancelled', 'cancelled_at' => '2027-01-01 00:00+00']), 'a shift is cancelled'],
     ]);
 });

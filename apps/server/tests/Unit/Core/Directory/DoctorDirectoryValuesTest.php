@@ -64,8 +64,20 @@ it('holds nothing a guest must never see: no phone, credential fact, status, his
     $forbidden = '/phone|mobile|contact|email|nid|credential|licen|expir|status|histor|document|file|address|birth|pending|note/i';
 
     expect(array_values(array_filter($names, fn (string $name): bool => preg_match($forbidden, $name) === 1)))->toBe([])
-        ->and(array_keys(directoryCard()->toArray()))->toBe(DIRECTORY_VALUE_FIELDS[DoctorCard::class]);
+        ->and(array_keys(directoryCard()->toArray()))->toBe(array_values(array_diff(DIRECTORY_VALUE_FIELDS[DoctorCard::class], ['sex'])));
 });
+
+// plan-WP-10 T9 (P3): nothing prints a doctor's sex, and `other` beside a full name can put a doctor in danger.
+it('keeps the sex of a doctor for the filter and never sends it, in a card or in a profile', function (string $sex): void {
+    $card = directoryCard(['sex' => $sex]);
+    $profile = new DoctorProfile($card, null, [], []);
+
+    expect($card->sex)->toBe($sex);
+    foreach ([$card->toArray(), $profile->toArray()] as $sent) {
+        expect($sent)->not->toHaveKey('sex')
+            ->and(in_array($sex, $sent, true))->toBeFalse('the value travels under another name');
+    }
+})->with(['female', 'male', 'other']);
 
 it('has exactly the four reads of the contract, with their parameters; there is no featured()', function (): void {
     $methods = [];
@@ -97,7 +109,7 @@ it('writes in the doc block of the contract every rule both work packages build 
     'FRESH on every request', 'never from a cached id list', 'nextCursor', 'prevCursor', '1 to 48', 'InvalidListQuery', 'first page',
     'never a 500', 'AS A LITERAL', '`%`, `_` and the escape character are escaped', 'ANY speciality', 'Never a query per row',
     'whole taka', 'lowest scheduled fee', 'UTC', 'never an invented time', 'isSample', 'contact phone', 'status history', 'document',
-    'same-origin',
+    'same-origin', '`female` and `male` only', '`other` is never offered',
 ]);
 
 it('makes every filter optional: an empty filter set asks for the whole directory', function (): void {
@@ -193,7 +205,6 @@ it('gives the card and the profile as page props under the names of the contract
         'qualificationLine' => 'MBBS, FCPS (Medicine)',
         'bmdcNumber' => 'SAMPLE-A-00001',
         'languages' => ['bn', 'en'],
-        'sex' => 'female',
         'feeFromTaka' => 600,
         'nextFreeAt' => '2027-01-15T09:30:00Z',
         'isSample' => true,

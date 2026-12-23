@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
  *   it started). A DELETE goes through one of three doors, each a transaction-local flag that one named class sets AND a
  *   fact on the doctor's row: erasure (dorodi.doctor_erase = the doctor, erased_at set), "left" (dorodi.doctor_left = the
  *   doctor, status left), sample reset (dorodi.sample_reset = on, a sample doctor).
+ *   An accepted offer names the one fee it made: same doctor, speciality, kind, mode and amount (a six-column FK), one
+ *   offer per fee. A thread stays with one doctor, speciality, kind and mode. The user who made an offer never answers
+ *   it; that a second admin does not answer an admin's offer is the Action's rule (made_by_side).
  * - fee_schedules_frozen_guard: a price that has started is history. Only its end may be written (once), and an end that
  *   is still ahead may be taken back. A row that has not started may be deleted. "Still ahead" is read from the database
  *   clock, a named exception to decision 59 (b).
@@ -22,6 +25,10 @@ return new class extends Migration
     public function up(): void
     {
         DB::unprepared(<<<'SQL'
+            -- What an accepted offer points at. A fee never changes these columns (fee_schedules_frozen_guard).
+            ALTER TABLE fee_schedules ADD CONSTRAINT fee_schedules_id_terms_unique
+                UNIQUE (id, doctor_id, speciality_id, booking_kind, mode, fee_taka);
+
             CREATE TABLE doctor_fee_offers (
                 id uuid PRIMARY KEY DEFAULT uuidv7(),
                 doctor_id uuid NOT NULL,
@@ -48,10 +55,14 @@ return new class extends Migration
                 CONSTRAINT doctor_fee_offers_doctor_id_foreign FOREIGN KEY (doctor_id) REFERENCES doctors (id) ON DELETE RESTRICT,
                 CONSTRAINT doctor_fee_offers_speciality_id_foreign FOREIGN KEY (speciality_id) REFERENCES specialities (id) ON DELETE RESTRICT,
                 -- NO ACTION: one DELETE takes a whole thread, first offer included.
-                CONSTRAINT doctor_fee_offers_thread_id_foreign FOREIGN KEY (thread_id) REFERENCES doctor_fee_offers (id),
+                CONSTRAINT doctor_fee_offers_id_thread_unique UNIQUE (id, doctor_id, speciality_id, booking_kind, mode),
+                CONSTRAINT doctor_fee_offers_thread_id_foreign FOREIGN KEY (thread_id, doctor_id, speciality_id, booking_kind, mode)
+                    REFERENCES doctor_fee_offers (id, doctor_id, speciality_id, booking_kind, mode),
                 CONSTRAINT doctor_fee_offers_made_by_foreign FOREIGN KEY (made_by) REFERENCES users (id) ON DELETE RESTRICT,
                 CONSTRAINT doctor_fee_offers_answered_by_foreign FOREIGN KEY (answered_by) REFERENCES users (id) ON DELETE RESTRICT,
-                CONSTRAINT doctor_fee_offers_fee_schedule_id_foreign FOREIGN KEY (fee_schedule_id) REFERENCES fee_schedules (id) ON DELETE RESTRICT,
+                CONSTRAINT doctor_fee_offers_fee_schedule_id_foreign FOREIGN KEY
+                    (fee_schedule_id, doctor_id, speciality_id, booking_kind, mode, fee_taka)
+                    REFERENCES fee_schedules (id, doctor_id, speciality_id, booking_kind, mode, fee_taka) ON DELETE RESTRICT,
                 CONSTRAINT doctor_fee_offers_fee_withdrawn_by_foreign FOREIGN KEY (fee_withdrawn_by) REFERENCES users (id) ON DELETE RESTRICT,
                 -- The only kind an offer covers now; more kinds are one CHECK.
                 CONSTRAINT doctor_fee_offers_booking_kind_check CHECK (booking_kind = 'scheduled'),
@@ -61,6 +72,10 @@ return new class extends Migration
                 CONSTRAINT doctor_fee_offers_status_check CHECK (status IN ('open','accepted','countered','declined','withdrawn')),
                 CONSTRAINT doctor_fee_offers_answered_check CHECK (status NOT IN ('accepted','countered','declined')
                     OR (answered_by IS NOT NULL AND answered_at IS NOT NULL)),
+                CONSTRAINT doctor_fee_offers_not_own_answer_check CHECK (
+                    status NOT IN ('accepted','countered','declined') OR answered_by <> made_by),
+                CONSTRAINT doctor_fee_offers_open_unanswered_check CHECK (
+                    status <> 'open' OR num_nonnulls(answered_by, answered_at, answer_reason) = 0),
                 -- An admin who declines says why; for a doctor it is optional.
                 CONSTRAINT doctor_fee_offers_declined_reason_check CHECK (
                     status <> 'declined' OR answer_reason IS NOT NULL OR made_by_side = 'admin'),
@@ -81,7 +96,8 @@ return new class extends Migration
             CREATE INDEX doctor_fee_offers_speciality_id_index ON doctor_fee_offers (speciality_id);
             CREATE INDEX doctor_fee_offers_made_by_index ON doctor_fee_offers (made_by);
             CREATE INDEX doctor_fee_offers_answered_by_index ON doctor_fee_offers (answered_by);
-            CREATE INDEX doctor_fee_offers_fee_schedule_id_index ON doctor_fee_offers (fee_schedule_id);
+            -- One fee, one offer (also serves the fee foreign key).
+            CREATE UNIQUE INDEX doctor_fee_offers_fee_schedule_id_unique ON doctor_fee_offers (fee_schedule_id);
             CREATE INDEX doctor_fee_offers_fee_withdrawn_by_index ON doctor_fee_offers (fee_withdrawn_by);
 
             CREATE OR REPLACE FUNCTION doctor_fee_offers_frozen_guard() RETURNS trigger
@@ -114,7 +130,9 @@ return new class extends Migration
                 IF OLD.status = 'accepted'
                    AND (to_jsonb(NEW) - withdrawal) = (to_jsonb(OLD) - withdrawal)
                    AND OLD.fee_schedule_id IS NOT NULL AND NEW.fee_schedule_id IS NULL
-                   AND NEW.fee_withdrawn_at IS NOT NULL AND NEW.fee_withdrawn_by IS NOT NULL THEN
+                   AND NEW.fee_withdrawn_at IS NOT NULL AND NEW.fee_withdrawn_by IS NOT NULL
+                   -- "Withdrawn before it started" is only true while the fee is still ahead.
+                   AND EXISTS (SELECT 1 FROM fee_schedules f WHERE f.id = OLD.fee_schedule_id AND f.valid_from > clock_timestamp()) THEN
                     RETURN NEW;
                 END IF;
                 RAISE EXCEPTION 'fee offer % (%) is frozen: this UPDATE is refused', OLD.id, OLD.status
@@ -164,6 +182,7 @@ return new class extends Migration
             DROP FUNCTION fee_schedules_frozen_guard();
             DROP TABLE doctor_fee_offers;
             DROP FUNCTION doctor_fee_offers_frozen_guard();
+            ALTER TABLE fee_schedules DROP CONSTRAINT fee_schedules_id_terms_unique;
             SQL);
     }
 };

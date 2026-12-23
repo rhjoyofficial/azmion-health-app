@@ -10,6 +10,9 @@ use App\Core\Sample\SampleData;
 use App\Core\Sample\SampleMode;
 use App\Core\Sample\SampleTally;
 use App\Core\Time\Clock;
+use App\Modules\Doctors\Enums\DutyAvailability;
+use App\Modules\Doctors\Jobs\ReconcileDoctorSlotsJob;
+use App\Modules\Doctors\Models\DutyShiftMember;
 use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Query\Builder;
@@ -146,7 +149,12 @@ abstract class SamplePart implements SampleData
     protected function removeDoctors(SampleTally $tally, array $users): void
     {
         $doctors = DB::table('doctors')->whereIn('user_id', $users)->where('is_sample', true)->pluck('id')->all();
-        $shifts = DB::table('duty_shift_members')->whereIn('doctor_id', $doctors)->distinct()->pluck('duty_shift_id')->all();
+        // A shift these logins made and nobody sits in is found by its maker only: it goes too. One with a seat of another
+        // doctor stays, and LoginsSample keeps its maker.
+        $shifts = DB::table('duty_shift_members')->whereIn('doctor_id', $doctors)->distinct()->pluck('duty_shift_id')
+            ->merge(DB::table('duty_shifts')->whereIn('created_by', $users)
+                ->whereNotExists(fn (Builder $m) => $m->from('duty_shift_members')->whereColumn('duty_shift_members.duty_shift_id', 'duty_shifts.id'))
+                ->pluck('id'))->unique()->values()->all();
         $credentials = DB::table('doctor_credentials')->whereIn('doctor_id', $doctors)->pluck('file_id', 'id')->all();
         $files = DB::table('doctor_credential_files')->whereIn('credential_id', array_keys($credentials))->pluck('file_id')
             ->merge($credentials)->unique()->values()->all();
@@ -154,6 +162,7 @@ abstract class SamplePart implements SampleData
 
         $this->delete($tally, 'duty_shift_swap_requests', fn (Builder $q) => $q->whereIn('duty_shift_id', $shifts)
             ->orWhereIn('to_doctor_id', $doctors)->orWhereIn('replaced_by_doctor_id', $doctors));
+        $this->callOffWithoutSupervisor($doctors);
         $this->delete($tally, 'duty_status_events', fn (Builder $q) => $q->whereIn('duty_shift_member_id',
             fn (Builder $m) => $m->from('duty_shift_members')->select('id')->whereIn('doctor_id', $doctors)));
         $this->delete($tally, 'duty_shift_members', $ofDoctors);
@@ -168,6 +177,32 @@ abstract class SamplePart implements SampleData
         }
         $this->delete($tally, 'files', fn (Builder $q) => $q->whereIn('id', $files));
         $this->delete($tally, 'doctors', fn (Builder $q) => $q->whereIn('id', $doctors));
+    }
+
+    /**
+     * A published shift with a doctor of the running service whose supervisor leaves with the sample data is called off: the
+     * database refuses a live shift without a supervisor, and the real doctor's seat and duty history may not go.
+     *
+     * @param  array<array-key, mixed>  $doctors  the sample doctors that are about to go
+     */
+    private function callOffWithoutSupervisor(array $doctors): void
+    {
+        $seats = fn (Builder $m): Builder => $m->from('duty_shift_members')->whereColumn('duty_shift_members.duty_shift_id', 'duty_shifts.id');
+        $shifts = DB::table('duty_shifts')->whereNotNull('published_at')->whereIn('status', ['planned', 'active'])
+            ->whereExists(fn (Builder $m) => $seats($m)->where('role', 'supervisor')->whereIn('doctor_id', $doctors))
+            ->whereExists(fn (Builder $m) => $seats($m)->whereNotIn('doctor_id', $doctors))->orderBy('id')->pluck('id')->all();
+        $left = DutyShiftMember::query()->whereIn('duty_shift_id', $shifts)->whereNotIn('doctor_id', $doctors)->orderBy('id')->get();
+        foreach ($left as $seat) {
+            if ($seat->availability !== DutyAvailability::Off->value) {
+                $seat->transitionTo(DutyAvailability::Off, 'sample data removed');
+            }
+        }
+        $now = $this->clock->now()->format('Y-m-d H:i:s.uP');
+        DB::table('duty_shifts')->whereIn('id', $shifts)->update([
+            'status' => 'cancelled', 'cancelled_at' => $now, 'cancelled_by' => SystemActor::ID, 'cancel_reason' => 'The supervisor was sample data.', 'updated_at' => $now,
+        ]);
+        // The own hours of the doctors who stay come back on sale.
+        ReconcileDoctorSlotsJob::queueFor(array_values($left->pluck('doctor_id')->unique()->all()));
     }
 
     /**

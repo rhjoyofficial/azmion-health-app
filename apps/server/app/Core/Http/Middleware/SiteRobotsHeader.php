@@ -10,6 +10,8 @@ use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
+ * Also marks the request as an anonymous website request, so it must never stand on a signed-in route.
+ *
  * The first middleware of every public website route and of the public picture routes (shared base of WP-10 and
  * WP-11; plan-WP-10 decisions 5 and 12). It lives in Core because routes of several modules carry it (Web, Admin,
  * Doctors) and a module may not use another module's classes. It does two things:
@@ -19,6 +21,9 @@ use Symfony\Component\HttpFoundation\Response;
  * 2. While IndexingRule says no, it puts `X-Robots-Tag: noindex, nofollow` on every answer that passes it on the way
  *    out: a page, a redirect, a 404, a 429 of an inner limiter and an error answer alike. An answer for a path no
  *    route matched never passes a route middleware: the website catches those with its own fallback route.
+ *
+ * tests/Feature/Core/Http/SiteRobotsPlacementTest.php fails for a route that carries it together with a session or any
+ * sign-in middleware (plan review R2-16).
  *
  * Put it first in a group or on a route (`SiteRobotsHeader::class`): only answers made behind it get the header.
  */

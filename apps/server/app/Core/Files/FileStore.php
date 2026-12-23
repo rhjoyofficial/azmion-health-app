@@ -90,7 +90,43 @@ final class FileStore
         ?string $ownerPersonId = null,
         ?string $uploadedBy = null,
     ): StoredFile {
+        return $this->accept($path, $content, $originalName, $ownerPersonId, $uploadedBy, null)[0];
+    }
+
+    /**
+     * A person's upload that must be a PDF of at most $maxPages pages: the rules of store(), and the pages, counted in the
+     * same reading of the file. PdfPageCount refuses whatever store() refuses in a PDF, and any open action too.
+     *
+     * @param  UploadedFile|string|resource  $content
+     *
+     * @throws FileRefused
+     */
+    public function storePdf(ObjectPath $path, mixed $content, int $maxPages, ?string $uploadedBy = null): StoredPdf
+    {
+        [$file, $pages] = $this->accept($path, $content, null, null, $uploadedBy, $maxPages);
+
+        return new StoredPdf($file, $pages ?? throw new LogicException('a PDF was kept without a count of its pages'));
+    }
+
+    /**
+     * The one check of an upload. With $maxPages only a PDF is taken, and its pages are counted while it is checked.
+     *
+     * @return array{StoredFile, int|null}
+     *
+     * @throws FileRefused
+     */
+    private function accept(
+        ObjectPath $path,
+        mixed $content,
+        ?string $originalName,
+        ?string $ownerPersonId,
+        ?string $uploadedBy,
+        ?int $maxPages,
+    ): array {
         $allowed = $this->settings->list('uploads.allowed_types');
+        if ($maxPages !== null) {
+            $allowed = array_values(array_intersect($allowed, ['application/pdf']));
+        }
         $maxMb = $this->settings->int('uploads.max_original_mb');
 
         if ($content instanceof UploadedFile) {
@@ -107,11 +143,17 @@ final class FileStore
             if ($mime === null || ! in_array($mime, $allowed, true)) {
                 throw FileRefused::type($mime, $allowed);
             }
-            if ($mime === 'application/pdf' && ($refusal = PdfActiveContent::check($intake['stream'])) !== null) {
+            $pages = null;
+            if ($maxPages !== null) {
+                $pages = PdfPageCount::of($intake['stream']);
+                if ($pages > $maxPages) {
+                    throw FileRefused::pdfPages($maxPages);
+                }
+            } elseif ($mime === 'application/pdf' && ($refusal = PdfActiveContent::check($intake['stream'])) !== null) {
                 throw $refusal;
             }
 
-            return $this->keep($path, $intake, $mime, $originalName, $ownerPersonId, $uploadedBy);
+            return [$this->keep($path, $intake, $mime, $originalName, $ownerPersonId, $uploadedBy), $pages];
         } finally {
             fclose($intake['stream']);
         }
@@ -401,7 +443,8 @@ final class FileStore
         ?string $uploadedBy,
     ): StoredFile {
         $now = $this->clock->now();
-        $id = strtolower((string) Str::uuid7($now));
+        // The id of a public file stands in its address for ever: it must not tell when somebody uploaded it.
+        $id = strtolower((string) ($path->bucket === Bucket::PublicMedia ? Str::uuid() : Str::uuid7($now)));
         $key = $path->key($id, $now);
         $encryption = $path->bucket->encryption();
         $owner = $this->owner($path, $ownerPersonId);

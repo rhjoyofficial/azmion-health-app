@@ -436,7 +436,7 @@ function raceCommitted(Closure $make): mixed
     }
 }
 
-/** Removes every row committed since $marker (a UUIDv7): rows keyed by a time-ordered uuid, plus the two keyless tables the factories touch. */
+/** Removes every row committed since $marker (a UUIDv7): rows keyed by a time-ordered uuid, plus the doctors (random ids) and the two keyless tables the factories touch. */
 function raceCleanupSince(PDO $pdo, string $marker): void
 {
     $pdo->exec("SET lock_timeout = '0'");
@@ -445,11 +445,13 @@ function raceCleanupSince(PDO $pdo, string $marker): void
         JOIN pg_namespace n ON n.oid = c.relnamespace
         JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
         WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition")->fetchAll(PDO::FETCH_COLUMN);
-    foreach ($tables as $table) {
+    // A doctor's id is random (plan-WP-10 T9), so it says nothing about when the row was made: its login does.
+    raceRowCount($pdo, 'DELETE FROM doctor_specialities WHERE doctor_id IN (SELECT id FROM doctors WHERE user_id >= ?::uuid)', [$marker]);
+    raceRowCount($pdo, 'DELETE FROM doctors WHERE user_id >= ?::uuid', [$marker]);
+    foreach (array_diff($tables, ['doctors']) as $table) {
         raceRowCount($pdo, "DELETE FROM \"{$table}\" WHERE id >= ?::uuid", [$marker]);
     }
     raceRowCount($pdo, 'DELETE FROM ledger_balances WHERE account_id >= ?::uuid', [$marker]);
-    raceRowCount($pdo, 'DELETE FROM doctor_specialities WHERE doctor_id >= ?::uuid', [$marker]);
     $pdo->exec('SET session_replication_role = DEFAULT');
 }
 

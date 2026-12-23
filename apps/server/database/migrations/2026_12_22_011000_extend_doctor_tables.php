@@ -14,7 +14,10 @@ use Illuminate\Support\Facades\Schema;
  * - doctors: two more statuses (draft, changes_requested), the BMDC number as a key ("A-12345" = "a 12345"), the copy
  *   of the registration's end date, hidden, a waiting profile change, the marks of the two account-recovery actions
  *   and the retention override of one rejection. The number is unique only among doctors who can work (approved or
- *   suspended): a stranger who applies with a real doctor's number never locks that doctor out.
+ *   suspended): a stranger who applies with a real doctor's number never locks that doctor out. It is stored in Latin
+ *   letters and digits, so its key is never empty (the form turns Bangla digits into Latin ones).
+ * - doctors_erased_guard: a tombstone stays one. After erased_at is set the row only loses what still hangs on it (the
+ *   two picture references, the copied registration date), so the whole erasure of the row is ONE UPDATE.
  * - doctors_bookable_floor_check: whatever writes `is_bookable`, only an approved, visible, not erased doctor with a
  *   registration end date can carry it.
  * - doctor_status_history and doctor_consent_records are evidence: append-only through doctors_refuse_change(), which
@@ -55,7 +58,13 @@ return new class extends Migration
             $table->text('retention_override_reason')->nullable();
         });
 
+        $this->stopOn(
+            "SELECT id FROM doctors WHERE bmdc_number !~ '^[A-Za-z0-9][A-Za-z0-9 /.-]*$' ORDER BY id",
+            'a BMDC number is not written in Latin letters and digits',
+        );
         DB::unprepared(<<<'SQL'
+            -- The older schema has no draft: a waiting application was sent when its row was made.
+            UPDATE doctors SET submitted_at = created_at WHERE status IN ('applied','under_review');
             UPDATE doctors d SET credentials_valid_until = (
                 SELECT max(c.expires_on) FROM doctor_credentials c
                  WHERE c.doctor_id = d.id AND c.type = 'bmdc_registration' AND c.status = 'verified');
@@ -121,6 +130,13 @@ return new class extends Migration
             ALTER TABLE doctors
                 ADD CONSTRAINT doctors_status_check CHECK (status IN
                     ('draft','applied','under_review','changes_requested','approved','rejected','suspended','left')),
+                -- Latin letters and digits: two spellings of one number always meet in bmdc_number_key.
+                ADD CONSTRAINT doctors_bmdc_number_check CHECK (bmdc_number ~ '^[A-Za-z0-9][A-Za-z0-9 /.-]*$'),
+                -- The queue goes by submitted_at: without it an application waits for ever.
+                ADD CONSTRAINT doctors_applied_submitted_check CHECK (status <> 'applied' OR submitted_at IS NOT NULL),
+                -- Decision 50 compares the two admins, so a mark always has its time and its actor.
+                ADD CONSTRAINT doctors_phone_changed_pair_check CHECK ((phone_changed_at IS NULL) = (phone_changed_by IS NULL)),
+                ADD CONSTRAINT doctors_second_step_reset_pair_check CHECK ((second_step_reset_at IS NULL) = (second_step_reset_by IS NULL)),
                 ADD CONSTRAINT doctors_bookable_floor_check CHECK (NOT is_bookable OR
                     (status = 'approved' AND NOT is_hidden AND credentials_valid_until IS NOT NULL AND erased_at IS NULL)),
                 ADD CONSTRAINT doctors_erased_status_check CHECK (erased_at IS NULL OR
@@ -141,6 +157,32 @@ return new class extends Migration
             CREATE INDEX doctors_pending_profile_index ON doctors (pending_submitted_at) WHERE pending_submitted_at IS NOT NULL;
             -- Q: the nightly wipe of rejected applications.
             CREATE INDEX doctors_rejected_to_wipe_index ON doctors (id) WHERE status = 'rejected' AND erased_at IS NULL;
+
+            CREATE OR REPLACE FUNCTION doctors_erased_guard() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            DECLARE
+                -- The generated key has no value yet in a BEFORE trigger. The other three may only go to NULL: a deleted
+                -- picture and a deleted registration do that by themselves.
+                loose text[] := '{updated_at,bmdc_number_key,credentials_valid_until,photo_file_id,pending_photo_file_id}';
+            BEGIN
+                IF (to_jsonb(NEW) - loose) = (to_jsonb(OLD) - loose)
+                   AND (NEW.credentials_valid_until IS NULL OR NEW.credentials_valid_until IS NOT DISTINCT FROM OLD.credentials_valid_until)
+                   AND (NEW.photo_file_id IS NULL OR NEW.photo_file_id IS NOT DISTINCT FROM OLD.photo_file_id)
+                   AND (NEW.pending_photo_file_id IS NULL OR NEW.pending_photo_file_id IS NOT DISTINCT FROM OLD.pending_photo_file_id) THEN
+                    RETURN NEW;
+                END IF;
+                RAISE EXCEPTION 'doctor % is erased: this UPDATE is refused', OLD.id USING ERRCODE = 'restrict_violation';
+            END;
+            $$;
+            CREATE TRIGGER doctors_erased_guard BEFORE UPDATE ON doctors
+                FOR EACH ROW WHEN (OLD.erased_at IS NOT NULL) EXECUTE FUNCTION doctors_erased_guard();
+
+            -- A row of this table can never be put right, so a wrong word is refused.
+            ALTER TABLE doctor_status_history
+                ADD CONSTRAINT doctor_status_history_from_status_check CHECK (from_status IN
+                    ('draft','applied','under_review','changes_requested','approved','rejected','suspended','left')),
+                ADD CONSTRAINT doctor_status_history_to_status_check CHECK (to_status IN
+                    ('draft','applied','under_review','changes_requested','approved','rejected','suspended','left'));
 
             ALTER TABLE doctor_consent_records
                 ADD CONSTRAINT doctor_consent_records_action_check CHECK (action IN ('given','withdrawn')),
@@ -214,11 +256,17 @@ return new class extends Migration
             CREATE TRIGGER doctor_approval_reviews_append_only BEFORE UPDATE OR DELETE ON doctor_approval_reviews
                 FOR EACH ROW EXECUTE FUNCTION core_refuse_change();
             DROP FUNCTION doctors_refuse_change();
+            DROP TRIGGER doctors_erased_guard ON doctors;
+            DROP FUNCTION doctors_erased_guard();
 
             DROP INDEX doctors_bmdc_number_key_unique, doctors_application_queue_index, doctors_pending_profile_index,
                 doctors_rejected_to_wipe_index;
             ALTER TABLE doctors
                 DROP CONSTRAINT doctors_status_check,
+                DROP CONSTRAINT doctors_bmdc_number_check,
+                DROP CONSTRAINT doctors_applied_submitted_check,
+                DROP CONSTRAINT doctors_phone_changed_pair_check,
+                DROP CONSTRAINT doctors_second_step_reset_pair_check,
                 DROP CONSTRAINT doctors_bookable_floor_check,
                 DROP CONSTRAINT doctors_erased_status_check,
                 DROP CONSTRAINT doctors_retention_override_actor_check,

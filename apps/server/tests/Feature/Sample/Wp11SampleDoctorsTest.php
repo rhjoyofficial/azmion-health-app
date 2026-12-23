@@ -66,7 +66,7 @@ function wp11SampleHistory(string $doctorId): void
     $offer = (string) Str::uuid7();
     DB::table('doctor_fee_offers')->insert([
         'id' => $offer, 'doctor_id' => $doctorId, 'speciality_id' => $speciality, 'mode' => 'video', 'thread_id' => $offer, 'made_by_side' => 'doctor',
-        'made_by' => $by, 'fee_taka' => 700, 'applies_from' => '2026-01-01', 'status' => 'accepted', 'answered_by' => $by, 'answered_at' => $now, 'fee_schedule_id' => $fee,
+        'made_by' => DB::table('doctors')->where('id', $doctorId)->value('user_id'), 'fee_taka' => 700, 'applies_from' => '2026-01-01', 'status' => 'accepted', 'answered_by' => $by, 'answered_at' => $now, 'fee_schedule_id' => $fee,
     ]);
     DB::table('schedule_templates')->insert(['doctor_id' => $doctorId, 'weekday' => 1, 'start_time' => '09:00', 'end_time' => '10:00', 'slot_minutes' => 15, 'modes' => '{video}', 'valid_from' => '2027-01-01']);
     DB::table('schedule_exceptions')->insert(['doctor_id' => $doctorId, 'kind' => 'leave', 'starts_at' => '2027-03-01 00:00+00', 'ends_at' => '2027-03-02 00:00+00', 'created_by' => $by]);

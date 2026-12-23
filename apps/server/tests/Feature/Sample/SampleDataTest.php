@@ -65,13 +65,13 @@ const SAMPLE_DATA_MENUS = [
     'PAT' => null, 'FAD' => null, 'CG' => null, 'DOC' => null, 'DUT' => null, 'SUP' => null,
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
-    'OPS' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'staff', 'areas', 'helplines', 'hospitals', 'security'],
+    'OPS' => ['home', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'staff', 'areas', 'helplines', 'hospitals', 'security'],
     'FIN' => ['home', 'settings-all', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'helplines', 'hospitals', 'security'],
-    'ML' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'ML' => ['home', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ADM' => [
-        'home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'roles', 'staff',
-        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
+        'home', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all',
+        'roles', 'staff', 'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
     ],
     'APR' => ['home', 'settings-all', 'security'],
 ];
@@ -332,7 +332,7 @@ describe('sample:seed', function (): void {
     it('writes the WP-09 seed version on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp09-1');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-1');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {

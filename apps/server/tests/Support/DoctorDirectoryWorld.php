@@ -20,9 +20,10 @@ interface DoctorDirectoryWorld
     /**
      * Makes one doctor a guest may see (BR-03) and returns its public id. The name is stored exactly as given, the
      * title kept apart. `$nextFreeAt` is the doctor's only free time (a UTC moment after the clock's now), or null
-     * for a doctor with no free time at all.
+     * for a doctor with no free time at all. `$sex` is `female`, `male` or `other`; null leaves it to the world, which
+     * takes `female` or `male`.
      */
-    public function publicDoctor(string $name, ?CarbonInterface $nextFreeAt): string;
+    public function publicDoctor(string $name, ?CarbonInterface $nextFreeAt, ?string $sex = null): string;
 
     /**
      * Makes one doctor for EVERY reason a doctor is not public in this binding (not approved yet, suspended,

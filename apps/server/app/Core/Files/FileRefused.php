@@ -8,7 +8,8 @@ use RuntimeException;
 
 /**
  * An upload FileStore will not keep. $reason is stable for API error codes and tests: type, size, active_content,
- * pdf_encrypted, pdf_unreadable, pdf_picture_too_large; from ImageReencoder: image_too_small, image_too_large, image_unreadable.
+ * pdf_encrypted, pdf_unreadable, pdf_picture_too_large, pdf_pages; from ImageReencoder: image_too_small, image_too_large,
+ * image_unreadable.
  * Messages never repeat the file's name (spec/03 section 8.6).
  */
 final class FileRefused extends RuntimeException
@@ -41,6 +42,12 @@ final class FileRefused extends RuntimeException
     public static function pdfEncrypted(): self
     {
         return new self('pdf_encrypted', 'PDF is protected with a password or encryption. Save it again without a password and upload that copy.');
+    }
+
+    /** FileStore::storePdf(): more pages than the caller takes. */
+    public static function pdfPages(int $maxPages): self
+    {
+        return new self('pdf_pages', "PDF has too many pages; at most {$maxPages} are allowed.");
     }
 
     /** The PDF could not be fully checked (unknown filter, broken or oversized compressed data): refused, not guessed. */

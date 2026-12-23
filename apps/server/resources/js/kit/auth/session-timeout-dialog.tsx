@@ -5,7 +5,17 @@
 // up it says so and offers to sign in again; the server has already ended the session. The frame
 // also shows the one-time "set up your authenticator again" banner after a recovery-code sign-in.
 import { router, usePage } from '@inertiajs/react';
-import { House, ShieldCheck, TimerReset } from 'lucide-react';
+import {
+    BadgeCheck,
+    Banknote,
+    CalendarDays,
+    CalendarClock,
+    FileText,
+    House,
+    ShieldCheck,
+    TimerReset,
+    UserRound,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -148,6 +158,49 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: House,
             href: '/console',
         },
+        // WP-11: every doctor sees it until the console menu of WP-19 asks for a key; a doctor
+        // without a duty role gets the 404 of the page.
+        {
+            key: 'shifts',
+            labelKey: 'roster.my.title',
+            icon: CalendarClock,
+            href: '/console/shifts',
+        },
+        {
+            // No key: an applicant has no role, and the page answers 404 to a login without an application.
+            key: 'application',
+            labelKey: 'nav.console.application',
+            icon: FileText,
+            href: '/console/application',
+        },
+        {
+            key: 'schedule',
+            labelKey: 'nav.console.schedule',
+            icon: CalendarDays,
+            href: '/console/schedule',
+            permission: 'doctors.schedule.edit_own',
+        },
+        {
+            key: 'credentials',
+            labelKey: 'nav.console.credentials',
+            icon: BadgeCheck,
+            href: '/console/credentials',
+            permission: 'doctors.credentials.upload_own',
+        },
+        {
+            key: 'profile',
+            labelKey: 'doctors.profile.page_title',
+            icon: UserRound,
+            href: '/console/profile',
+            permission: 'doctors.application.submit_own',
+        },
+        {
+            // No key, as the application: the offer flow begins before the approval.
+            key: 'fee-offers',
+            labelKey: 'fees.own.title',
+            icon: Banknote,
+            href: '/console/fee-offers',
+        },
         {
             key: 'security',
             labelKey: 'auth.security.title',
@@ -176,7 +229,15 @@ export function AuthWorkArea({
 }: {
     surface: AuthSurface;
     title: string;
-    activeKey: 'home' | 'security';
+    activeKey:
+        | 'home'
+        | 'shifts'
+        | 'application'
+        | 'schedule'
+        | 'credentials'
+        | 'profile'
+        | 'fee-offers'
+        | 'security';
     children: ReactNode;
 }) {
     const { t } = useI18n();

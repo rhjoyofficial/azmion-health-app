@@ -15,7 +15,7 @@ final readonly class DirectoryOptions
     /**
      * @param  list<array{slug: string, name: string}>  $specialities  only specialities with at least one public doctor; the name in the language asked
      * @param  list<string>  $languages  the language codes in use
-     * @param  list<string>  $sexes  the sexes in use (`female`, `male`, `other`)
+     * @param  list<string>  $sexes  the sexes in use among `female` and `male`; `other` is never offered
      */
     public function __construct(
         public array $specialities,
