@@ -13,9 +13,9 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One stream of a health video, standard or low_data, as an HLS playlist (spec/02 health_video_renditions,
- * FR-EDU-01, 06). One per kind per video. A rendition never changes video or kind; while its video is published it
- * cannot be deleted, cannot leave `ready` and keeps its playlist file (plan-WP-05 R24). Removed with its video (CASCADE).
+ * One stream of a health video, standard or low_data: one MP4 file (H.264 in yuv420p, a key frame every 2 seconds at
+ * most, AAC-LC or no sound, the index in front), not the HLS playlist of spec/02 (plan-WP-10 decision 24a; FR-EDU-01, 06). One per kind per video. A rendition never changes video or kind; while its video is published it
+ * cannot be deleted, cannot leave `ready` and keeps its file (plan-WP-05 R24). Removed with its video (CASCADE).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
  *
  * @property string $id

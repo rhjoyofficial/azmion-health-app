@@ -277,6 +277,8 @@
     "settings_catalogue.rate_limits.site.description": "একটি আইপি ঠিকানা থেকে ওয়েবসাইটের কতগুলো পাতা খোলা যাবে: কত মিনিটে কতবার।",
     "settings_catalogue.rate_limits.site_search.label": "প্রতি আইপি থেকে ডাক্তার খোঁজার অনুরোধ",
     "settings_catalogue.rate_limits.site_search.description": "একটি আইপি ঠিকানা থেকে ওয়েবসাইটে কতবার ডাক্তার খোঁজা যাবে: কত মিনিটে কতবার। কিছু না লিখে তালিকা খুললে গোনা হয় না।",
+    "settings_catalogue.rate_limits.site_video.label": "প্রতি আইপি থেকে ভিডিওর অংশ",
+    "settings_catalogue.rate_limits.site_video.description": "একটি আইপি ঠিকানা থেকে স্বাস্থ্য ভিডিওর কতটি অংশ আনা যাবে: নির্দিষ্ট মিনিটে মোট সংখ্যা। একটি অংশ সর্বোচ্চ ১ এমবি।",
     "settings_catalogue.api.idempotency_hours.label": "আইডেমপোটেন্সি কী মনে রাখা",
     "settings_catalogue.api.idempotency_hours.description": "একটি Idempotency-Key কত ঘণ্টা মনে রাখা হয়।",
     "settings_catalogue.api.v1_sunset_days.label": "এপিআই সংস্করণ ১ বন্ধের সময়",
@@ -526,5 +528,9 @@
     "settings_catalogue.site.image_widths.label": "ছবির কপির প্রস্থ (পিক্সেল)",
     "settings_catalogue.site.image_widths.description": "ওয়েবসাইটের প্রতিটি ছবির ছোট কপি কত পিক্সেল চওড়া হয়। শুধু নতুন ছবির জন্য; পুরোনো ছবির কপি আলাদা কমান্ডে তৈরি হয়।",
     "settings_catalogue.site.post_topics_max.label": "প্রতি পোস্টে বিষয়",
-    "settings_catalogue.site.post_topics_max.description": "একটি ব্লগ পোস্টে সর্বোচ্চ কতটি বিষয় দেওয়া যায়।"
+    "settings_catalogue.site.post_topics_max.description": "একটি ব্লগ পোস্টে সর্বোচ্চ কতটি বিষয় দেওয়া যায়।",
+    "settings_catalogue.site.videos_per_page.label": "প্রতি পাতায় ভিডিও",
+    "settings_catalogue.site.videos_per_page.description": "সবার জন্য খোলা ভিডিও তালিকার এক পাতায় কতটি ভিডিও থাকে।",
+    "settings_catalogue.site.video_more_count.label": "আরও ভিডিও",
+    "settings_catalogue.site.video_more_count.description": "একটি ভিডিওর পাশে “আরও ভিডিও” অংশে কতটি ভিডিও থাকে। ০ দিলে অংশটি দেখা যায় না।"
 }

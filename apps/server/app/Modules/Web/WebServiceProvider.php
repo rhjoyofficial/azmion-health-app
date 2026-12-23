@@ -30,6 +30,7 @@ final class WebServiceProvider extends ServiceProvider
 
         Route::group([], __DIR__.'/routes/site-meta.php');
         Route::middleware(SiteRequest::PAGES)->group(__DIR__.'/routes/site-doctors.php');
+        Route::middleware(SiteRequest::PAGES)->group(__DIR__.'/routes/site-videos.php');
         Route::middleware(SiteRequest::PAGES)->group(__DIR__.'/routes/site-cms.php');
     }
 }

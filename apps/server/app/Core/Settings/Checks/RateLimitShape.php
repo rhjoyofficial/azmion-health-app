@@ -23,6 +23,7 @@ final class RateLimitShape implements CrossSettingCheck
         'booking_write', 'upload', 'ai_helper', 'hw_lookup', 'webhooks', 'exports',
         'media', // plan-WP-09 decision 28: pictures, per IP only
         'site', 'site_search', // plan-WP-10 decision 10: website pages, and doctor searches on top; per IP only
+        'site_video', // plan-WP-10 decision 24a: pieces of public health videos, per IP only
     ];
 
     private const int MAX_MINUTES = 1440;

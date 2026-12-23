@@ -64,7 +64,7 @@ declare(strict_types=1);
  * Named departures of plan-WP-10 (decision 10; spec_row rate_limits.<limiter>, sensitive like its siblings, class none):
  * NEW rate_limits.site [300, 1] and rate_limits.site_search [60, 1], both per IP only: the pages of the public website, and
  * on top of that a request to the doctor list that carries search text (60 a minute is the number spec/03 8.3 gives guest
- * doctor search).
+ * doctor search). And rate_limits.site_video [240, 1] (decision 24a): pieces of public health videos, at most 1 MB each.
  */
 
 return [
@@ -942,6 +942,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Rate limit on doctor searches on the public website, per IP only: [count, minutes]. A list opened without search text is not counted.',
+    ],
+    [
+        'key' => 'rate_limits.site_video', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [240, 1], // plan-WP-10 decision 24a
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Video pieces sent per IP: [count, minutes].',
     ],
     [
         'key' => 'api.idempotency_hours', 'spec_row' => 'api.idempotency_hours', 'type' => 'int',
@@ -1936,5 +1944,21 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Topics one blog post may have.',
+    ],
+    [
+        'key' => 'site.videos_per_page', 'spec_row' => null, 'type' => 'int',
+        'default' => 12,
+        'min' => 3, 'max' => 48, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Videos on one page of the public list.',
+    ],
+    [
+        'key' => 'site.video_more_count', 'spec_row' => null, 'type' => 'int',
+        'default' => 8,
+        'min' => 0, 'max' => 24, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Videos under More videos, beside a public video. 0 hides them.',
     ],
 ];
