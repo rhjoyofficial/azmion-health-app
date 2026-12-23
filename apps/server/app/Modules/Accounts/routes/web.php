@@ -18,6 +18,7 @@ use App\Modules\Accounts\Http\Controllers\Web\LostNumberController;
 use App\Modules\Accounts\Http\Controllers\Web\NumberMoveObjectionController;
 use App\Modules\Accounts\Http\Controllers\Web\OwnAccountController;
 use App\Modules\Accounts\Http\Controllers\Web\PhoneMoveController;
+use App\Modules\Accounts\Http\Controllers\Web\PickPersonController;
 use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
 use App\Modules\Accounts\Http\Controllers\Web\SharingController;
@@ -76,6 +77,8 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::get('account', [ProfileController::class, 'own'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('account');
         Route::get('account/preferences', [PreferencesController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('account.preferences');
         Route::get('people/{person}', [ProfileController::class, 'show'])->middleware([$profile, 'throttle:api', 'person:profile'])->name('people.show');
+        // Decision 2: for the picker and the bar only; the pick opens nothing.
+        Route::post('people/{person}/pick', PickPersonController::class)->middleware([$profile, 'throttle:api', 'person:profile'])->name('people.pick');
         Route::put('people/{person}/profile', [ProfileController::class, 'update'])->middleware([$profile, 'throttle:api', 'person:manage,act_for'])->name('people.profile');
         // The NID tries are counted inside SaveIdentity (`nid_save`): an address alone is no try (decision 7).
         Route::put('people/{person}/identity', [ProfileController::class, 'saveIdentity'])->middleware([$profile, 'throttle:api', 'person:manage', 'step_up'])->name('people.identity');
