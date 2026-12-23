@@ -1017,7 +1017,8 @@ export type PhoneMovePageProps = {
         /**
          * POST { note, reason, face_matched, old_number_answer }: pending only; null otherwise. `old_number_answer` is
          * knows, does_not_know or no_answer. `face_matched` must be true, except with does_not_know on a move that is no way
-         * back: that answer is kept without it, and answers 409 phone_move_owner_does_not_know.
+         * back: that answer is kept without it, and answers 409 phone_move_owner_does_not_know. `note` (10 to 500) is left out
+         * with does_not_know and required with every other answer.
          */
         check: string | null;
         /**

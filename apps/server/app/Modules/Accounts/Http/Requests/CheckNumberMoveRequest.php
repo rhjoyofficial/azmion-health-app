@@ -17,13 +17,15 @@ final class CheckNumberMoveRequest extends FormRequest
     /** @return array<string, mixed> */
     public function rules(): array
     {
+        $doesNotKnow = $this->input('old_number_answer') === CheckSupportNumberMove::DOES_NOT_KNOW;
+
         return [
-            'note' => ['required', 'string', 'min:10', 'max:500'],
+            // Not asked for with "does not know": there the reason says it.
+            'note' => [$doesNotKnow ? 'nullable' : 'required', 'string', 'min:'.CheckSupportNumberMove::NOTE_MIN, 'max:500'],
             'reason' => ['required', 'string', 'max:500'],
             // The person on the new number was seen by video and the face matched the photo; no other answer checks a move. Only
             // "does not know" may come without it: the Action knows under its lock whether that answer stops the check.
-            'face_matched' => $this->input('old_number_answer') === CheckSupportNumberMove::DOES_NOT_KNOW
-                ? ['nullable', 'boolean'] : ['required', 'accepted'],
+            'face_matched' => $doesNotKnow ? ['nullable', 'boolean'] : ['required', 'accepted'],
             'old_number_answer' => ['required', Rule::in(CheckSupportNumberMove::ANSWERS)],
         ];
     }
