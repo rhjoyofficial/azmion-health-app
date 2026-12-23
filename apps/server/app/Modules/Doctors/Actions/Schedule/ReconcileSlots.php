@@ -25,28 +25,53 @@ use Illuminate\Support\Facades\DB;
  * over every live row. If a hold on a row is not committed yet, the UPDATE waits for it and then judges the newest version
  * of the row; if the UPDATE came first, the hold waits and then finds no open row. Split into "mark the taken ones" and
  * "withdraw the free ones", in either order, a hold that commits in between is missed and its time comes back on sale
- * (Wp11RaceTest shows it with ReconcileSlotsNaive). Never add a condition on open, held or booked to its WHERE.
+ * (Wp11RaceTest shows it with ReconcileSlotsNaive).
+ *
+ * Which conditions its WHERE may have. PostgreSQL first picks rows by the version it saw when the statement began, waits for
+ * who is writing them, and then checks the WHERE again on the newest version. A row that is not picked is never looked at
+ * again. So a condition is safe only if a row it leaves out stays right whatever a patient does to it meanwhile:
+ * - safe: doctor, start time, `status <> 'void'`. A patient changes none of them, and a void slot cannot be taken.
+ * - safe: "status and release_to are not yet what they must be". A row left out has the right mark already. A hold does not
+ *   touch the mark, and a release goes by it. (A release inside a live shift ends `blocked` and not by its mark, but no
+ *   taken slot can stand in a live shift: giving a seat, moving the times and publishing each refuse it.)
+ * - NOT safe: a condition on open, held or booked alone, SKIP LOCKED, or a value worked out outside the row, in a CTE or a
+ *   second look at `slots`: after the wait only the row is read anew.
+ *
+ * `kept` is read after that statement: rows with nothing to change are not in its RETURNING. A slot that is being let go at
+ * that moment may still be in the list; the next run has it right.
  *
  * @phpstan-type KeptSlot array{id: string, starts_at: CarbonImmutable, ends_at: CarbonImmutable, status: string, release_to: string}
  * @phpstan-type SlotChanges array{kept: list<KeptSlot>, made: int, withdrawn: int, blocked: int, reopened: int}
  */
 final class ReconcileSlots
 {
-    /** A slot is the wanted one when its times, speciality and set of modes are the same. */
-    private const string MARK_AND_WITHDRAW = <<<'SQL'
-        UPDATE slots s
-           SET status = CASE WHEN s.status IN ('open','blocked')
-                             THEN CASE WHEN EXISTS (SELECT 1 FROM wanted_slots w
-                                                     WHERE w.starts_at = s.starts_at AND w.ends_at = s.ends_at AND w.speciality_id = s.speciality_id
-                                                       AND w.modes @> s.modes AND w.modes <@ s.modes)
-                                       THEN :target::text ELSE 'void' END
-                             ELSE s.status END,
-               release_to = CASE WHEN EXISTS (SELECT 1 FROM wanted_slots w
-                                               WHERE w.starts_at = s.starts_at AND w.ends_at = s.ends_at AND w.speciality_id = s.speciality_id
-                                                 AND w.modes @> s.modes AND w.modes <@ s.modes)
-                                 THEN :target::text ELSE 'void' END
+    /**
+     * What the live row `s` must be: (status, release_to). A slot is the wanted one when its times, speciality and set of
+     * modes are the same. One text for the SET and the WHERE of MARK_AND_WITHDRAW, so the two cannot drift apart.
+     */
+    private const string BECOMES = <<<'SQL'
+        (SELECT CASE WHEN s.status IN ('open','blocked') THEN m.mark ELSE s.status END, m.mark
+           FROM (SELECT CASE WHEN EXISTS (SELECT 1 FROM wanted_slots w
+                                           WHERE w.starts_at = s.starts_at AND w.ends_at = s.ends_at AND w.speciality_id = s.speciality_id
+                                             AND w.modes @> s.modes AND w.modes <@ s.modes)
+                             THEN :target::text ELSE 'void' END AS mark) m)
+        SQL;
+
+    /** `<>` and not IS DISTINCT FROM: PostgreSQL takes a subquery only with `<>`, and no value here is ever NULL. */
+    private const string MARK_AND_WITHDRAW = 'UPDATE slots s SET (status, release_to) = '.self::BECOMES.<<<'SQL'
+
          WHERE s.doctor_id = :doctor::uuid AND s.status <> 'void' AND s.starts_at >= :from::timestamptz AND s.starts_at < :to::timestamptz
-        RETURNING s.id, s.starts_at, s.ends_at, old.status AS was, new.status, new.release_to
+           AND (s.status, s.release_to) <>
+        SQL.self::BECOMES.<<<'SQL'
+
+        RETURNING s.id, old.status AS was, new.status
+        SQL;
+
+    private const string KEPT = <<<'SQL'
+        SELECT id, starts_at, ends_at, status, release_to FROM slots
+         WHERE doctor_id = :doctor::uuid AND status IN ('held','booked') AND release_to <> 'open'
+           AND starts_at >= :from::timestamptz AND starts_at < :to::timestamptz
+         ORDER BY starts_at
         SQL;
 
     /** The rest of the wanted times; ON CONFLICT is a belt, the EXCLUDE slots_doctor_overlap_excl is the wall. */
@@ -91,44 +116,44 @@ final class ReconcileSlots
 
         SlotRule::wanted($doctorId, $from, $to, $now);
 
-        $rows = DB::select(self::MARK_AND_WITHDRAW, [
-            'target' => $target,
+        $window = [
             'doctor' => $doctorId,
             // What has started is over for the plan: the first moment the rule can want is the one after now.
             'from' => max(DhakaTime::dayStart($from), $now->addMicrosecond())->format('Y-m-d H:i:s.uP'),
             'to' => DhakaTime::dayEnd($to)->format('Y-m-d H:i:s.uP'),
-        ]);
+        ];
+        $rows = DB::select(self::MARK_AND_WITHDRAW, ['target' => $target, ...$window]);
+        $kept = DB::select(self::KEPT, $window);
         $made = DB::affectingStatement(self::MAKE_MISSING, ['doctor' => $doctorId, 'target' => $target]);
 
         DB::update(<<<'SQL'
             UPDATE doctor_calendars SET reconciled_at = ?::timestamptz, generated_through = coalesce(?::date, generated_through) WHERE doctor_id = ?::uuid
             SQL, [$now->format('Y-m-d H:i:s.uP'), $fromDay === null && $toDay === null ? $horizon : null, $doctorId]);
 
-        return $this->changes($rows, $made);
+        return $this->changes($rows, $kept, $made);
     }
 
     /**
      * @param  array<array-key, mixed>  $rows
+     * @param  array<array-key, mixed>  $kept
      * @return SlotChanges
      */
-    private function changes(array $rows, int $made): array
+    private function changes(array $rows, array $kept, int $made): array
     {
         $changes = ['kept' => [], 'made' => $made, 'withdrawn' => 0, 'blocked' => 0, 'reopened' => 0];
+        foreach ($kept as $row) {
+            $changes['kept'][] = [
+                'id' => $row->id, 'starts_at' => CarbonImmutable::parse($row->starts_at)->utc(), 'ends_at' => CarbonImmutable::parse($row->ends_at)->utc(),
+                'status' => $row->status, 'release_to' => $row->release_to,
+            ];
+        }
         foreach ($rows as $row) {
-            if (in_array($row->status, ['held', 'booked'], true)) {
-                if ($row->release_to !== 'open') {
-                    $changes['kept'][] = [
-                        'id' => $row->id, 'starts_at' => CarbonImmutable::parse($row->starts_at)->utc(), 'ends_at' => CarbonImmutable::parse($row->ends_at)->utc(),
-                        'status' => $row->status, 'release_to' => $row->release_to,
-                    ];
-                }
-            } elseif ($row->was !== $row->status) {
+            if ($row->was !== $row->status) {
                 $changes[match ($row->status) {
                     'void' => 'withdrawn', 'blocked' => 'blocked', default => 'reopened'
                 }]++;
             }
         }
-        usort($changes['kept'], fn (array $a, array $b): int => $a['starts_at'] <=> $b['starts_at']);
 
         return $changes;
     }

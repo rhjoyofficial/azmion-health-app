@@ -66,6 +66,22 @@ it('changes nothing the second time', function (): void {
         ->and(DB::table('slots')->where('doctor_id', $this->doctor)->orderBy('id')->get()->all())->toEqual($before);
 });
 
+it('writes no slot row when nothing changed, and still lists every taken time that does not fit', function (): void {
+    CalendarFixtures::hold($slot = wp11cSunday($this->doctor));
+    CalendarFixtures::exception($this->doctor, 'leave', '2027-01-17 10:00', '2027-01-17 10:30');
+    CalendarFixtures::hold(CalendarFixtures::slotAt($this->doctor, '2027-01-24 09:00'));
+    $kept = wp11cReconcile($this->doctor)['kept'];
+    expect(array_column($kept, 'release_to', 'id'))->toBe([$slot => 'void']);
+
+    // xmin is the transaction that wrote the row, ctid its place on disk: any UPDATE gives it another place.
+    $versions = fn (): array => DB::table('slots')->where('doctor_id', $this->doctor)->orderBy('id')->selectRaw('id, xmin::text, ctid::text')->get()->all();
+    $before = $versions();
+    $again = DB::transaction(fn (): array => wp11cReconcile($this->doctor));
+
+    expect($versions())->toEqual($before)
+        ->and($again)->toEqual(['kept' => $kept, 'made' => 0, 'withdrawn' => 0, 'blocked' => 0, 'reopened' => 0]);
+});
+
 it('voids and remakes the free slots of a block whose length, modes or speciality changed', function (Closure $edit, array $starts, string $modes): void {
     wp11cSunday($this->doctor);
     $edit($this->doctor);
@@ -360,6 +376,6 @@ it('asks the database the same small number of questions for a month of slots as
     CalendarFixtures::everyDay($this->doctor, '00:00', '24:00', 15);
     $queries($one); // the setting is in the cache from here on
 
-    expect($queries($this->doctor))->toBe($queries($one))->toBeLessThanOrEqual(10)
+    expect($queries($this->doctor))->toBe($queries($one))->toBeLessThanOrEqual(11)
         ->and(count(CalendarFixtures::starts($this->doctor)))->toBeGreaterThan(2_900);
 });

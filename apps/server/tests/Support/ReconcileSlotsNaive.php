@@ -17,11 +17,12 @@ use InvalidArgumentException;
  *
  * - mark_then_withdraw: marks the taken slots, then withdraws the free ones. Misses a hold that commits in between.
  * - withdraw_then_mark: the other order. Misses a RELEASE that commits in between.
+ * - stale_cte: one statement, but what each row becomes is worked out in a CTE. After a wait the row is read anew and the CTE is not.
  * - skip_locked: passes over the rows somebody else is writing, "to be quick". Misses both, at every isolation level.
  */
 final class ReconcileSlotsNaive
 {
-    public const array SHAPES = ['mark_then_withdraw', 'withdraw_then_mark', 'skip_locked'];
+    public const array SHAPES = ['mark_then_withdraw', 'withdraw_then_mark', 'stale_cte', 'skip_locked'];
 
     private const string FITS = 'EXISTS (SELECT 1 FROM wanted_slots w WHERE w.starts_at = s.starts_at AND w.ends_at = s.ends_at
         AND w.speciality_id = s.speciality_id AND w.modes @> s.modes AND w.modes <@ s.modes)';
@@ -52,6 +53,8 @@ final class ReconcileSlotsNaive
         match ($this->shape) {
             'mark_then_withdraw' => [DB::update($mark, $values), DB::update($withdraw, $values)],
             'withdraw_then_mark' => [DB::update($withdraw, $values), DB::update($mark, $values)],
+            'stale_cte' => DB::update("WITH becomes AS (SELECT s.id, CASE WHEN s.status IN ('open','blocked') THEN {$becomes} ELSE s.status END AS status, {$becomes} AS mark FROM slots s WHERE ".self::LIVE.')
+                UPDATE slots s SET status = b.status, release_to = b.mark FROM becomes b WHERE b.id = s.id AND (s.status, s.release_to) <> (b.status, b.mark)', $values),
             'skip_locked' => DB::update("UPDATE slots s SET status = CASE WHEN s.status IN ('open','blocked') THEN {$becomes} ELSE s.status END, release_to = {$becomes}
                 WHERE s.id IN (SELECT s.id FROM slots s WHERE ".self::LIVE.' FOR UPDATE SKIP LOCKED)', $values),
         };

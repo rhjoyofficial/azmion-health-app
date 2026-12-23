@@ -29,7 +29,7 @@ use Tests\Support\ReconcileSlotsNaive;
  *   the same end state.
  *
  * To see that a race can fail, run it against a wrong shape:
- *   WP11_RECONCILE=mark_then_withdraw|withdraw_then_mark|skip_locked   (races 5, 7, 13, 20; ReconcileSlotsNaive)
+ *   WP11_RECONCILE=mark_then_withdraw|withdraw_then_mark|stale_cte|skip_locked   (races 5, 7, 13, 20; ReconcileSlotsNaive)
  *   WP11_SHIFT_LOCK=without                                            (race 36: no second read of the members, no touch)
  *
  * What stands in for later work, and is the contract for it: CalendarFixtures::hold(), release(), book(), cancel() for WP-12;
@@ -355,6 +355,32 @@ it('races 5 and 7, the other way round: the hours are gone first, the hold finds
         ->and($answer['value'])->toBe(0)
         ->and(wp11cOnFirst(fn (): array => CalendarFixtures::state($this->slot)))->toBe(['void', 'void']);
 })->with(WP11C_LEVELS);
+
+it('a reconcile with nothing to change does not wait for a patient, and what the patient does stays right', function (string $level, bool $held, bool $marked, string $act, array $ends): void {
+    wp11cCommitted(function () use ($held, $marked): void {
+        if ($held) {
+            CalendarFixtures::hold($this->slot);
+        }
+        if ($marked) {
+            CalendarFixtures::exception($this->doctor, 'leave', '2027-01-17 10:00', '2027-01-17 10:30');
+            app(ReconcileSlots::class)->handle($this->doctor);
+        }
+    });
+    $answer = wp11cRace($level,
+        fn () => CalendarFixtures::{$act}($this->slot),
+        fn (): array => array_column(app(ReconcileSlots::class)->handle($this->doctor)['kept'], 'release_to', 'id'),
+    );
+
+    // It ran before the patient's commit, so a marked slot that is being let go is still in its list.
+    expect($answer)->toBe(['waited' => false, 'value' => $marked ? [$this->slot => 'void'] : [], 'error' => null])
+        ->and(wp11cOnFirst(fn (): array => CalendarFixtures::state($this->slot)))->toBe($ends)
+        ->and(wp11cCommitted(fn (): array => app(ReconcileSlots::class)->handle($this->doctor)))
+        ->toBe(['kept' => [], 'made' => 0, 'withdrawn' => 0, 'blocked' => 0, 'reopened' => 0]);
+})->with(WP11C_LEVELS)->with([
+    'a free slot is taken' => [false, false, 'hold', ['held', 'open']],
+    'a slot in the plan is let go' => [true, false, 'release', ['open', 'open']],
+    'a slot outside the plan is let go' => [true, true, 'release', ['void', 'void']],
+]);
 
 it('race 6: two reconciles of one doctor make each slot once and neither fails', function (string $level): void {
     wp11cCommitted(function (): void {
