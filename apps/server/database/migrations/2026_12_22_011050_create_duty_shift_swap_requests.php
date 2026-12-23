@@ -45,6 +45,11 @@ return new class extends Migration
 
         DB::unprepared(<<<'SQL'
             ALTER TABLE duty_shift_members ADD CONSTRAINT duty_shift_members_id_shift_unique UNIQUE (id, duty_shift_id);
+            -- "First free duty doctor" (FR-BKG-03) asks for NULLS FIRST; the index of WP-03 keeps the order NULLS LAST, so its plan
+            -- needed a sort and was only level with the key above. In the order of the query it reads one row and sorts nothing.
+            DROP INDEX duty_shift_members_duty_shift_id_availability_last_assigned_at_;
+            CREATE INDEX duty_shift_members_duty_shift_id_availability_last_assigned_at_
+                ON duty_shift_members (duty_shift_id, availability, last_assigned_at NULLS FIRST);
             ALTER TABLE duty_shift_swap_requests
                 ADD CONSTRAINT duty_shift_swap_requests_duty_shift_member_id_foreign FOREIGN KEY (duty_shift_member_id, duty_shift_id)
                     REFERENCES duty_shift_members (id, duty_shift_id) ON DELETE SET NULL (duty_shift_member_id),
@@ -73,6 +78,11 @@ return new class extends Migration
     public function down(): void
     {
         Schema::dropIfExists('duty_shift_swap_requests');
-        DB::statement('ALTER TABLE duty_shift_members DROP CONSTRAINT duty_shift_members_id_shift_unique');
+        DB::unprepared(<<<'SQL'
+            ALTER TABLE duty_shift_members DROP CONSTRAINT duty_shift_members_id_shift_unique;
+            DROP INDEX duty_shift_members_duty_shift_id_availability_last_assigned_at_;
+            CREATE INDEX duty_shift_members_duty_shift_id_availability_last_assigned_at_
+                ON duty_shift_members (duty_shift_id, availability, last_assigned_at);
+            SQL);
     }
 };
