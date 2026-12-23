@@ -999,7 +999,7 @@
     "accounts.data_rights.no_cancel": "এই অনুরোধ এখান থেকে বাতিল করা যাবে না। কোনো প্রশ্ন থাকলে সাপোর্টে যোগাযোগ করুন।",
     "accounts.data_rights.status.switched_off": "বন্ধ আছে",
     "accounts.data_rights.off_until": "{date} পর্যন্ত রাখা যাবে",
-    "accounts.data_rights.off_body": "{name}-এর তথ্য এখন কেউ খুলতে পারবেন না। {date} তারিখের পর এটি স্থায়ীভাবে মুছে যাবে।",
+    "accounts.data_rights.off_body": "{name}-এর তথ্য এখন পরিবারের কেউ বা যাঁদের সাথে শেয়ার করা ছিল তাঁরা কেউ খুলতে পারবেন না। {date} তারিখের পর এটি স্থায়ীভাবে মুছে যাবে।",
     "accounts.data_rights.off_passed": "{date} তারিখ পার হয়েছে। {name}-এর তথ্য এখনও মোছা হয়নি।",
     "accounts.data_rights.off_passed_keep": "{date} তারিখ পার হয়েছে। {name}-এর তথ্য এখনও মোছা হয়নি। আপনি এখনও এই তথ্য রাখতে পারেন।",
     "accounts.data_rights.keep_for": "{name}-এর তথ্য রাখুন",
