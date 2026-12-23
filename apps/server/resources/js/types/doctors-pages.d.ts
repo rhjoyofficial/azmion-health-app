@@ -1205,6 +1205,7 @@ export type RosterPageProps = {
               startsAt: IsoTime;
               reason:
                   | 'role_missing'
+                  | 'speciality_missing'
                   | 'not_approved'
                   | 'credentials_end'
                   | 'shift_overlap'

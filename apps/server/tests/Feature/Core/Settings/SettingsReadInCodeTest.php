@@ -25,7 +25,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // 1K-b: OwnDocumentWindow reads doctors.own_document_open_hours: 192 to 191.
 // The join of the application (A) and the fees with the public list (C): nine keys are read now: 191 to 182.
 // Group D reads consult.default_minutes and slots.keep_past_days: 182 to 180.
-const SETTINGS_NOT_READ_YET_MAX = 180;
+// Group E1 reads shifts.max_hours and the three shift rates: 180 to 176.
+const SETTINGS_NOT_READ_YET_MAX = 176;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -76,8 +77,6 @@ const SETTINGS_NOT_READ_YET = [
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
     'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
     'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
-    'shifts.rate.chat_review_hour_taka',
-    'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka',
     'support.first_reply_hours', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
@@ -88,7 +87,6 @@ const SETTINGS_NOT_READ_YET = [
     'doctors.approval.second_approver',
     'doctors.account_recovery.second_admin_hours', 'retention.doctor_applications.rejected_days',
     'retention.doctor_applications.max_keep_years', 'payments.fee.min_taka', 'payments.fee.max_taka',
-    'shifts.max_hours',
 ];
 
 /**

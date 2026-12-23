@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Core\Http\Middleware\Idempotency;
+use App\Modules\Doctors\Http\Controllers\Api\DutyController;
 use App\Modules\Doctors\Http\Controllers\Api\OwnScheduleController;
+use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Illuminate\Support\Facades\Route;
 use Laravel\Sanctum\Http\Middleware\CheckAbilities;
@@ -20,3 +22,9 @@ Route::prefix('doctor/me')->name('api.doctor.')->whereUuid('exception')
         Route::post('leaves', [OwnScheduleController::class, 'addLeave'])->middleware(Idempotency::class)->name('leaves.add');
         Route::delete('leaves/{exception}', [OwnScheduleController::class, 'removeLeave'])->middleware('can:remove,exception')->name('leaves.remove');
     });
+
+// Group E1: the own shifts and the duty switch.
+Route::middleware(['auth:sanctum', 'token-fresh', CheckAbilities::class.':app:doctor'])->name('api.doctor.')->group(function (): void {
+    Route::get('doctor/me/shifts', [DutyController::class, 'shifts'])->middleware(['can:viewOwn,'.DutyShift::class, 'throttle:api'])->name('shifts');
+    Route::post('duty/status', [DutyController::class, 'status'])->middleware(['can:'.PermissionKeys::DUTY_STATUS_SET_OWN, Idempotency::class, 'throttle:api'])->name('duty.status');
+});

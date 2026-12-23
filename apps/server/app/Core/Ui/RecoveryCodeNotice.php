@@ -49,6 +49,7 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/home',
         'admin/roles/index',
         'admin/roles/show',
+        'admin/roster/index',
         'admin/rule-data/diff',
         'admin/rule-data/index',
         'admin/rule-data/show',
@@ -69,6 +70,7 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'console/profile/edit',
         'console/schedule/index',
         'console/settings/security',
+        'console/shifts/index',
         'patient/home',
         'patient/settings/security',
     ];
