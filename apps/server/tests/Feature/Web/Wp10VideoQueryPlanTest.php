@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Modules\Admin\Actions\CmsImageCopies;
 use App\Modules\Education\Actions\ReadPublicVideos;
 use App\Modules\Education\Models\HealthVideo;
 use Illuminate\Support\Facades\DB;
@@ -111,3 +112,29 @@ it('finds one video, one file and one cover by their own indexes', function (): 
         expect($plan)->not->toContain('Seq Scan')->not->toContain('health_videos_public_index');
     }
 });
+
+it('finds the small copies of a picture by the start of their keys, not by reading every public file', function (Closure $read): void {
+    Videos::cover($this->video);
+    DB::statement(<<<'SQL'
+        INSERT INTO files (id, bucket, object_key, mime, size_bytes, sha256, encryption)
+        SELECT uuidv4(), 'public-media', folder || '/' || uuidv4() || '/w' || width, 'image/webp', 4096, sha256('x'), 'none'
+          FROM generate_series(1, 500) n CROSS JOIN (VALUES ('cms-variants'), ('video-cover-variants')) folders (folder) CROSS JOIN (VALUES (480), (960)) widths (width)
+        SQL);
+    $sent = [];
+    DB::listen(function ($query) use (&$sent): void {
+        if (str_contains($query->sql, '-variants/')) {
+            $sent[] = [$query->sql, $query->bindings];
+        }
+    });
+    $read($this->video->id);
+    $reads = $sent;
+    DB::statement('ANALYZE files');
+
+    expect($reads)->toHaveCount(1);
+    $plan = implode("\n", array_column(DB::select('EXPLAIN '.$reads[0][0], $reads[0][1]), 'QUERY PLAN'));
+    expect($plan)->toContain('files_live_key_index')->not->toContain('Seq Scan on files');
+})->with([
+    'the covers of a list' => [fn (string $id) => app(ReadPublicVideos::class)->list('bn', null, null, null, 12)],
+    'the cover of one video' => [fn (string $id) => app(ReadPublicVideos::class)->find($id, 'bn')],
+    'the pictures of a page' => [fn (string $id) => app(CmsImageCopies::class)->pictures([$id])],
+]);
