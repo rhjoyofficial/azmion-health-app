@@ -293,6 +293,28 @@ describe('the check and the approval of a way back', () => {
         expect(post).not.toHaveBeenCalled();
     });
 
+    it('"does not know" asks for no note here either, and saves the check', async () => {
+        const user = userEvent.setup();
+        renderKit(<PhoneMove {...returnMove} />);
+
+        await user.click(
+            screen.getByRole('checkbox', { name: /the face matches/ }),
+        );
+        await user.click(
+            screen.getByRole('radio', { name: 'They do not know about it' }),
+        );
+        expect(screen.queryByRole('textbox')).toBeNull();
+        await user.click(button('Mark as checked'));
+        await confirmWithReason(user, 'Mark as checked');
+
+        const { data } = lastWrite('post');
+        expect(data).toMatchObject({
+            face_matched: true,
+            old_number_answer: 'does_not_know',
+        });
+        expect(data).not.toHaveProperty('note');
+    });
+
     it('the checker of the first move is told why they can neither check nor approve', () => {
         const words =
             'You checked the move that this request wants to undo. Two other people must check and approve it.';

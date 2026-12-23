@@ -393,6 +393,57 @@ describe('the check', () => {
         });
     });
 
+    it('"does not know" asks for no note: only the reason is kept', async () => {
+        const user = userEvent.setup();
+        renderKit(<PhoneMove {...pendingMove} />);
+
+        // An error of the note goes with its field.
+        await user.click(button('Mark as checked'));
+        expect(screen.getByText('Write what you checked.')).toBeInTheDocument();
+        await user.click(
+            screen.getByRole('radio', { name: 'They do not know about it' }),
+        );
+        expect(screen.queryByRole('textbox')).toBeNull();
+        expect(screen.queryByText('Write what you checked.')).toBeNull();
+
+        await user.click(button('Save this answer'));
+        await confirmWithReason(user, 'Save this answer');
+
+        const { data } = lastWrite('post');
+        expect(data).toMatchObject({
+            reason: expect.any(String),
+            old_number_answer: 'does_not_know',
+        });
+        expect(data).not.toHaveProperty('note');
+    });
+
+    it('a note typed before "does not know" is not sent, and is back with another answer', async () => {
+        const user = userEvent.setup();
+        renderKit(<PhoneMove {...pendingMove} />);
+
+        await fillCheck(user, 'They do not know about it');
+        await user.click(button('Save this answer'));
+        await confirmWithReason(user, 'Save this answer');
+        expect(lastWrite('post').data).not.toHaveProperty('note');
+
+        // The server says something about a field that is not there: it is said on the page.
+        refuse('post', { note: 'Say it about the note.' });
+        expect(screen.getByRole('alert')).toHaveTextContent(
+            'Say it about the note.',
+        );
+
+        await user.click(
+            screen.getByRole('radio', { name: 'Nobody answered' }),
+        );
+        expect(
+            screen.getByRole('textbox', { name: /^Check note/ }),
+        ).toHaveValue('Video call done, the face matches the photo');
+        await user.clear(screen.getByRole('textbox', { name: /^Check note/ }));
+        await user.click(button('Mark as checked'));
+        expect(screen.getByText('Write what you checked.')).toBeInTheDocument();
+        expect(post).toHaveBeenCalledTimes(1);
+    });
+
     it('asks for the face again when the answer changes', async () => {
         const user = userEvent.setup();
         renderKit(<PhoneMove {...pendingMove} />);

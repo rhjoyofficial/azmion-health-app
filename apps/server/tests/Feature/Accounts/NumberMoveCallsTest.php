@@ -252,3 +252,82 @@ it('keeps that answer in the Action without a face, and still checks nothing', f
 
     expect($this->move->refresh())->status->toBe('pending')->face_matched->toBeNull()->old_number_answer->toBe('does_not_know');
 });
+
+/*
+ * Lead decision of 23 Dec 2026: with "does not know" no check note is asked for, on a normal move and on a way back; the reason
+ * stays, in the audit row. Every other answer still needs a note of 10 characters or more, in the form and in the Action.
+ */
+
+/** The form of a check without its note, $fields over it. @return array<string, mixed> */
+function callsNoNote(array $fields): array
+{
+    return $fields + array_diff_key(MoveFixtures::checked(['reason' => 'She answered the call']), ['note' => 1]);
+}
+
+it('asks for no note with "does not know" on a normal move, and keeps the reason', function (array $note): void {
+    AccessFixtures::signIn($this->checker);
+
+    callsPost('check', callsNoNote($note + ['old_number_answer' => 'does_not_know', 'face_matched' => false]))
+        ->assertStatus(409)->assertJsonPath('code', 'phone_move_owner_does_not_know');
+
+    $audit = AccessFixtures::audits('phone_move.owner_does_not_know');
+    expect($this->move->refresh())->status->toBe('pending')->check_note->toBeNull()->old_number_answer->toBe('does_not_know')
+        ->and($audit)->toHaveCount(1)
+        ->and($audit[0]->reason)->toBe('She answered the call');
+})->with(['the note left out' => [[]], 'an empty note' => [['note' => '']]]);
+
+it('asks for no note with "does not know" on a way back: the check is written, with its reason', function (array $note): void {
+    callsWayBack();
+    AccessFixtures::signIn($this->checker);
+
+    callsPost('check', callsNoNote($note + ['old_number_answer' => 'does_not_know']))->assertStatus(303);
+
+    $audit = AccessFixtures::audits('phone_move.checked');
+    expect($this->move->refresh())->status->toBe('verified')->face_matched->toBeTrue()->check_note->toBeNull()
+        ->old_number_answer->toBe('does_not_know')
+        ->and($audit)->toHaveCount(1)
+        ->and($audit[0]->reason)->toBe('She answered the call')
+        ->and(callsPage()['move'])->toMatchArray(['checkNote' => null, 'oldNumberAnswer' => 'does_not_know']);
+})->with(['the note left out' => [[]], 'an empty note' => [['note' => '']]]);
+
+it('still wants the reason with "does not know"', function (bool $wayBack): void {
+    $wayBack && callsWayBack();
+    AccessFixtures::signIn($this->checker);
+
+    $refused = callsPost('check', ['old_number_answer' => 'does_not_know', 'face_matched' => true])->assertStatus(422);
+
+    expect(array_keys($refused->json('errors')))->toBe(['reason']);
+    callsNothingWritten();
+})->with(['a normal move' => [false], 'a way back' => [true]]);
+
+it('still wants the note with every other answer', function (bool $wayBack, string $answer, array $note): void {
+    $wayBack && callsWayBack();
+    AccessFixtures::signIn($this->checker);
+
+    $refused = callsPost('check', callsNoNote($note + ['old_number_answer' => $answer]))->assertStatus(422);
+
+    expect(array_keys($refused->json('errors')))->toBe(['note']);
+    callsNothingWritten();
+})->with(['a normal move' => [false], 'a way back' => [true]])->with(['knows', 'no_answer'])
+    ->with(['the note left out' => [[]], 'a note of 9' => [['note' => 'Nine char']]]);
+
+it('is refused by the Action itself without a note, whatever a form let through', function (bool $wayBack, string $answer, ?string $note): void {
+    $wayBack && callsWayBack();
+
+    expect(fn () => app(CheckSupportNumberMove::class)->handle($this->checker, $this->move->id, $note, 'Checked', $answer, true))
+        ->toThrow(function (ValidationException $refused): void {
+            expect(array_keys($refused->errors()))->toBe(['note']);
+        });
+
+    callsNothingWritten();
+})->with(['a normal move' => [false], 'a way back' => [true]])->with(['knows', 'no_answer'])
+    ->with(['none' => [null], '9 characters' => ['Nine char'], 'only spaces' => ['            ']]);
+
+it('names the face and the note together when the Action misses both', function (): void {
+    expect(fn () => app(CheckSupportNumberMove::class)->handle($this->checker, $this->move->id, null, 'Checked', 'knows', false))
+        ->toThrow(function (ValidationException $refused): void {
+            expect(array_keys($refused->errors()))->toEqualCanonicalizing(['face_matched', 'note']);
+        });
+
+    callsNothingWritten();
+});
