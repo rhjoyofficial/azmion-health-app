@@ -7,6 +7,7 @@ use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PrivacyRule;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\PeopleLists;
 use Carbon\CarbonImmutable;
@@ -146,6 +147,30 @@ it('marks a switched-off caregiver of the viewer, whose link the viewer may stil
         ->and($props['given'][0]['removeUrl'])->not->toBeNull();
 });
 
+it('names a switched-off caregiver and a switched-off adult on the sharing page: not in use now', function (): void {
+    [$user, $person] = PeopleFixtures::patient('Karim Ali');
+    [$salma, $salmaPerson] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult(PeopleFixtures::group($person), $salmaPerson, manages: false);
+    $caregiver = ActingFor::asCaregiver($person, ['bookings']);
+    DB::table('persons')->where('user_id', $caregiver->id)->update(['display_name' => 'Nasrin Akter']);
+    PrivacyRule::factory()->create(['person_id' => $person->id, 'item_type' => 'prescription', 'hidden_from_user_id' => $salma->id]);
+
+    DeletionFixtures::off(Person::query()->where('user_id', $caregiver->id)->sole());
+    DeletionFixtures::off($salmaPerson);
+    PeopleFixtures::web($user);
+    [$component, $props] = PeopleFixtures::page("/app/people/{$person->id}/sharing");
+    $api = PeopleFixtures::api('GET', "/api/v1/profiles/{$person->id}/sharing", headers: PeopleFixtures::app($user))->assertOk();
+
+    expect(AccountsPagesContract::mismatches($component, $props))->toBe([])
+        ->and($props['caregivers'][0]['name'])->toBe('Nasrin Akter')
+        ->and($props['caregivers'][0]['notInUse'])->toBeTrue()
+        ->and($props['hidden'][0]['hiddenFrom'])->toBe(['id' => $salma->id, 'name' => 'Salma Khatun'])
+        // Salma holds no share, so nothing is offered to her.
+        ->and($props['grantees'])->toBe([])
+        ->and($api->json('caregivers.0.name'))->toBe('Nasrin Akter')
+        ->and($api->json('caregivers.0.in_use'))->toBeFalse();
+});
+
 it('does not offer the invitation to care for somebody who is switched off, and offers it again after', function (): void {
     [$holder, , , $child] = RightsFixtures::family();
     [$invitee] = PeopleFixtures::patient('Nasrin Akter');
@@ -168,6 +193,8 @@ it('treats a switched-off adult as no member of the family in every family quest
     [$holder, , $group] = RightsFixtures::family();
     [$salma, $salmaPerson] = PeopleFixtures::patient('Salma Khatun');
     PeopleFixtures::adult($group, $salmaPerson);
+    // The database keeps one adult in use beside the child (003090): Rafiq, who manages nobody.
+    PeopleFixtures::adult($group, PeopleFixtures::patient('Rafiq Ali')[1], manages: false);
     $families = app(Families::class);
     expect($families->adult($salma, $group->id))->toBeInstanceOf(FamilyMember::class)
         ->and($families->mayInviteAdults($holder, $group->id))->toBeTrue();
