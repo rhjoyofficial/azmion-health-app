@@ -58,8 +58,14 @@ const limit = (over: Partial<typeof answer> = {}) => {
 
 /** Inertia's own dialog for an answer it cannot show: an iframe in a <dialog>. */
 const inertiaDialog = () => document.querySelector('dialog, iframe');
-const toastOf = async (words: string) =>
-    (await screen.findByText(words)).closest('[data-testid="kit-toast"]');
+// The words stand at the form too (kit/accounts/limit-line): this is the one in the toast.
+const toastOf = async (words: string) => {
+    const found = await screen.findAllByText(words);
+
+    return found
+        .map((node) => node.closest('[data-testid="kit-toast"]'))
+        .find((node) => node !== null);
+};
 
 beforeAll(() => {
     // jsdom has no <dialog> methods; Inertia's own dialog opens with them.

@@ -18,6 +18,7 @@ import {
     NumberConfirmDialog,
 } from '@/kit/accounts/invitation-parts';
 import { ScopePicker } from '@/kit/accounts/scope-picker';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import type { FieldErrors } from '@/kit/auth/code-step';
@@ -282,6 +283,7 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
                             error={shown.versions}
                         />
                     ) : null}
+                    <LimitLine sending={busy && !confirmOpen && !removeOpen} />
                     <Button type="submit" block loading={busy && !confirmOpen}>
                         {link === null
                             ? t('accounts.caregiver_link.send')
@@ -326,7 +328,9 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
                                 },
                             )
                         }
-                    />
+                    >
+                        <LimitLine sending={busy} />
+                    </ConfirmDialog>
                 </AccountCard>
             ) : null}
 
@@ -339,6 +343,7 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
                 busy={busy}
                 onConfirm={sendInvite}
             >
+                <LimitLine sending={busy} />
                 {scopes.length === 0 ? (
                     <p>{t('accounts.caregivers.only_profile')}</p>
                 ) : (

@@ -16,6 +16,7 @@ const post = vi.mocked(router.post);
 
 const confirm: NumberMoveObjectPageProps = {
     state: 'confirm',
+    returns: false,
     actions: { confirm: '/phone-move/object/abc', home: '/' },
 };
 
@@ -37,6 +38,7 @@ describe.each(looks)('number move objection, %s, %s', (locale, theme) => {
             const { container } = renderKit(
                 <NumberMoveObject
                     state={state}
+                    returns={false}
                     actions={state === 'confirm' ? confirm.actions : closed}
                 />,
                 { locale },
@@ -131,7 +133,9 @@ describe('number move objection', () => {
     });
 
     it('done: says the move was stopped and links home, with no button', () => {
-        renderKit(<NumberMoveObject state="done" actions={closed} />);
+        renderKit(
+            <NumberMoveObject state="done" returns={false} actions={closed} />,
+        );
 
         expect(screen.getByText('The request was stopped')).toBeVisible();
         expect(
@@ -164,9 +168,16 @@ describe('number move objection', () => {
     ] as const)(
         'moved, %s: says so and what still helps, with no button',
         (locale, title, body, home) => {
-            renderKit(<NumberMoveObject state="moved" actions={closed} />, {
-                locale,
-            });
+            renderKit(
+                <NumberMoveObject
+                    state="moved"
+                    returns={false}
+                    actions={closed}
+                />,
+                {
+                    locale,
+                },
+            );
 
             expect(screen.getByText(title)).toBeVisible();
             expect(screen.getByText(body)).toBeVisible();
@@ -182,7 +193,13 @@ describe('number move objection', () => {
     );
 
     it('invalid: says the link does not work, with no button', () => {
-        renderKit(<NumberMoveObject state="invalid" actions={closed} />);
+        renderKit(
+            <NumberMoveObject
+                state="invalid"
+                returns={false}
+                actions={closed}
+            />,
+        );
 
         expect(screen.getByText('This link does not work')).toBeVisible();
         expect(
@@ -191,7 +208,13 @@ describe('number move objection', () => {
     });
 
     it('confirm without a URL is shown as a link that does not work', () => {
-        renderKit(<NumberMoveObject state="confirm" actions={closed} />);
+        renderKit(
+            <NumberMoveObject
+                state="confirm"
+                returns={false}
+                actions={closed}
+            />,
+        );
 
         expect(screen.getByText('This link does not work')).toBeVisible();
         expect(

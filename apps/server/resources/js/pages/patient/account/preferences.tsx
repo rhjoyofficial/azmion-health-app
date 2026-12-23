@@ -4,6 +4,7 @@
 // with the page in the new language and digits. Radios and ticks, not a segmented control or a
 // switch: every target is 44 px, and nothing changes until Save is pressed.
 import { useState } from 'react';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import {
     AccountCard,
@@ -137,6 +138,7 @@ export default function Preferences({ tabs, actions }: PreferencesPageProps) {
                             title={t('accounts.preferences.saved')}
                         />
                     ) : null}
+                    <LimitLine sending={busy} />
                     <Button type="submit" loading={busy} className="self-start">
                         {t('common.actions.save')}
                     </Button>

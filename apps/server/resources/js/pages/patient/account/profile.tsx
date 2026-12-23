@@ -5,6 +5,7 @@
 // conditions. Every URL comes from the props.
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import {
     AccountCard,
@@ -147,6 +148,7 @@ export default function Profile(props: ProfilePageProps) {
                             errors={fieldErrors}
                         />
                         <SavedNote shown={saved} />
+                        <LimitLine sending={busy} />
                         <Button
                             type="submit"
                             loading={busy}

@@ -39,6 +39,7 @@ const props: ConsentRenewPersonPageProps = {
             changes: [],
         },
     ],
+    own: false,
     aiListeningOff: false,
     problem: null,
     actions: {
@@ -199,11 +200,16 @@ describe('consent for a dependant', () => {
         });
     });
 
-    // The page of `actions.agreeOptional`: the optional text alone, of the viewer or of a dependant.
+    // The page of `actions.agreeOptional` for the viewer (`own`): the optional text alone. The page of a
+    // dependant names them: consent-own.test.tsx.
     it('with the optional text alone: nothing is needed, nothing waits, and nobody is acted for', async () => {
         const user = userEvent.setup();
         renderKit(
-            <ConsentRenewPerson {...props} documents={[props.documents[1]]} />,
+            <ConsentRenewPerson
+                {...props}
+                own
+                documents={[props.documents[1]]}
+            />,
         );
 
         expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
@@ -211,7 +217,7 @@ describe('consent for a dependant', () => {
         );
         expect(
             screen.getByText(
-                'This is about Nusrat Jahan. You can agree or leave it. Care stays the same.',
+                'This is about you. You can agree or leave it. Your care stays the same.',
             ),
         ).toBeVisible();
         expect(screen.queryByText(/Consent needed/)).toBeNull();

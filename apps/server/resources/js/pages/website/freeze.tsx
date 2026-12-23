@@ -4,6 +4,7 @@
 import { Head, Link, router } from '@inertiajs/react';
 import { CircleCheck, Link2Off, Snowflake } from 'lucide-react';
 import { useState } from 'react';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button, buttonVariants } from '@/kit/actions/button';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
@@ -41,6 +42,7 @@ export default function Freeze({ state, actions }: FreezePageProps) {
                             <li>{t('auth.freeze.effect_locked')}</li>
                             <li>{t('auth.freeze.effect_support')}</li>
                         </ul>
+                        <LimitLine sending={busy} />
                         <div className="flex flex-wrap gap-3">
                             <Button
                                 variant="danger"

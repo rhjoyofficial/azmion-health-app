@@ -19,6 +19,7 @@ import {
     useIntoView,
     wrapButton,
 } from '@/kit/accounts/account-page';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import { StepUpDialog, needsStepUp } from '@/kit/auth/step-up-dialog';
@@ -198,6 +199,14 @@ function RequestRow({
                     ) : null}
                 </div>
             ) : null}
+            {/* Every other open request has a cancel button: say why this one has none. */}
+            {request.origin === 'operations' &&
+            request.closedAt === null &&
+            cancelUrl === null ? (
+                <p className="text-small text-text-secondary">
+                    {t('accounts.data_rights.no_cancel')}
+                </p>
+            ) : null}
             {downloadUrl || cancelUrl ? (
                 <div className="flex flex-wrap gap-2">
                     {downloadUrl ? (
@@ -274,6 +283,7 @@ function CorrectionForm({
                     />
                 )}
             </FormField>
+            <LimitLine sending={busy} />
             <Button
                 type="submit"
                 variant="secondary"
@@ -622,6 +632,7 @@ export default function DataRights(props: DataRightsPageProps) {
                     onConfirm={confirm}
                 >
                     {shown.more ? <p>{shown.more}</p> : null}
+                    <LimitLine sending={busy} />
                 </ConfirmDialog>
             ) : null}
             <StepUpDialog

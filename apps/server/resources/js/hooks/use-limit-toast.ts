@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { toast } from '@/kit/feedback/toast';
 
 /** The words of a used-up limit: HTTP 429 with problem+json (App\Core\Http\RateLimits); null for any other answer. */
-function limitWords(response: {
+export function limitWords(response: {
     status: number;
     data: unknown;
     headers: Record<string, unknown>;
