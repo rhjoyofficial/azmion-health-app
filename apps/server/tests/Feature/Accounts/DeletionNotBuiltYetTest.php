@@ -6,7 +6,6 @@ use App\Modules\Accounts\Actions\Consent\DeletionOfWithdrawal;
 use App\Modules\Accounts\Actions\DataRights\EraseAccount;
 use App\Modules\Accounts\Actions\DataRights\EraseDependant;
 use App\Modules\Accounts\Actions\DataRights\KeepAccount;
-use App\Modules\Accounts\Actions\DataRights\KeepDependant;
 use App\Modules\Accounts\Actions\DataRights\RunDeletion;
 use App\Modules\Accounts\Actions\Moves\AcceptOwnAccountMove;
 use App\Modules\Accounts\Actions\Moves\StartOwnAccountMove;
@@ -65,7 +64,6 @@ it('refuses in every Action and one-person job of the part that is not built', f
         ->and(dnbState())->toBe($before);
 })->with([
     'F1 keep the account' => [KeepAccount::class, ['surface', 'ticket', 'list', 'list', 'bn']],
-    'F1 keep a dependant' => [KeepDependant::class, ['user', 'id']],
     'F2 run' => [RunDeletion::class, ['id']],
     'F2 erase an account' => [EraseAccount::class, ['request']],
     'F2 erase a dependant' => [EraseDependant::class, ['request']],
@@ -123,13 +121,11 @@ it('takes no ticket at the gate of the app', function (): void {
 });
 
 it('answers 404 on the signed-in routes that lead to a part not built', function (): void {
-    [$holder, , , $child] = RightsFixtures::family();
-    $request = DeletionFixtures::off($child, $holder);
+    $holder = RightsFixtures::family()[0];
     $other = PeopleFixtures::dependant(PeopleFixtures::group(PeopleFixtures::patient('Other')[1]));
     $before = dnbState();
     PeopleFixtures::web($holder, stepUp: true);
 
-    $this->post("/app/data-requests/{$request->id}/keep")->assertNotFound();
     $this->get("/app/people/{$other->id}/own-account")->assertNotFound();
     expect(dnbState())->toBe($before);
 });
