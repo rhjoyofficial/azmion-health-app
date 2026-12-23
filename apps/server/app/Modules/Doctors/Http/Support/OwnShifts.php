@@ -43,6 +43,7 @@ final class OwnShifts
         $seats = $shifts->map(fn (DutyShift $shift): DutyShiftMember => $this->seat($shift, $doctor));
         $supervised = $shifts->filter(fn (DutyShift $shift): bool => $this->seat($shift, $doctor)->role === MemberRole::Supervisor->value && $this->view->isOpen($shift))->values();
         $coming = $shifts->filter(fn (DutyShift $shift): bool => $shift->isLive() && ! $this->view->hasStarted($shift));
+        $decisions = $this->swaps->decisions($reader);
         $handOver = array_values(array_unique($coming->map(fn (DutyShift $shift): string => $this->seat($shift, $doctor)->role)->all()));
 
         return [
@@ -53,8 +54,9 @@ final class OwnShifts
             'swapAsks' => $this->swaps->asks($reader),
             'colleagues' => $this->view->choices(array_map(MemberRole::from(...), $handOver), $doctor->id),
             'supervised' => $this->supervised($doctor, $supervised),
-            'seatChoices' => $supervised->isEmpty() ? [] : $this->view->choices([MemberRole::DutyDoctor], $doctor->id),
-            'swapDecisions' => $this->swaps->decisions($reader, $supervised),
+            // Also for a request that waits on a shift of another week.
+            'seatChoices' => $supervised->isEmpty() && $decisions === [] ? [] : $this->view->choices([MemberRole::DutyDoctor], $doctor->id),
+            'swapDecisions' => $decisions,
         ];
     }
 

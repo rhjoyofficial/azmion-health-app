@@ -10,8 +10,10 @@ import { AuthWorkArea } from '@/kit/auth/session-timeout-dialog';
 import { keepUnlessStale } from '@/kit/data/stale-write';
 import { DutyStatusSwitch } from '@/kit/doctors/duty-status-switch';
 import {
+    MissingSeats,
     SeatList,
     ShiftStatusBadge,
+    TakeOffWords,
     WeekNav,
     dhakaDay,
     useShiftWords,
@@ -66,7 +68,7 @@ export default function ConsoleShifts(props: ShiftsPageProps) {
                 <SwapAnswer
                     swapAsks={props.swapAsks}
                     swapDecisions={props.swapDecisions}
-                    colleagues={props.colleagues}
+                    seatChoices={props.seatChoices}
                 />
                 <WeekNav week={props.week} />
                 <section className="flex flex-col gap-3">
@@ -226,6 +228,7 @@ function Supervised({
                                     setRemoving({ shift: row, seat })
                                 }
                             />
+                            <MissingSeats shift={row.shift} seats={row.seats} />
                             {row.addMemberUrl === null ? null : (
                                 <Button
                                     variant="secondary"
@@ -293,7 +296,14 @@ function Supervised({
                 title={t('roster.confirm.remove.title', {
                     name: removing?.seat.doctorName ?? '',
                 })}
-                description={t('roster.confirm.remove.body')}
+                description={
+                    removing === null ? undefined : (
+                        <TakeOffWords
+                            seat={removing.seat}
+                            seats={removing.shift.seats}
+                        />
+                    )
+                }
                 confirmLabel={t('roster.action.remove')}
                 busy={busy}
                 onConfirm={remove}

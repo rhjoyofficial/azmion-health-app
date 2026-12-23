@@ -123,6 +123,63 @@ export function WeekNav({
     );
 }
 
+/** What a shift lacks, until it is over. A published one without a duty doctor has nobody to call: red. */
+export function MissingSeats({
+    shift,
+    seats,
+    isDraft = false,
+}: {
+    shift: ShiftFacts;
+    seats: ShiftSeat[];
+    isDraft?: boolean;
+}) {
+    const { t } = useI18n();
+    const lacks = (role: ShiftSeat['role']) =>
+        !seats.some((seat) => seat.role === role);
+    const isOver = shift.status === 'closed' || shift.status === 'cancelled';
+
+    return isOver || !(lacks('supervisor') || lacks('duty_doctor')) ? null : (
+        <div className="flex flex-wrap gap-2">
+            {lacks('supervisor') ? (
+                <Badge tone="warning">{t('roster.seats.no_supervisor')}</Badge>
+            ) : null}
+            {lacks('duty_doctor') ? (
+                <Badge tone={isDraft ? 'warning' : 'danger'}>
+                    {t('roster.seats.no_duty_doctor')}
+                </Badge>
+            ) : null}
+        </div>
+    );
+}
+
+/** What taking this doctor off means; on a published shift the last duty doctor is said out loud. */
+export function TakeOffWords({
+    seat,
+    seats,
+    isDraft = false,
+}: {
+    seat: ShiftSeat;
+    seats: ShiftSeat[];
+    isDraft?: boolean;
+}) {
+    const { t } = useI18n();
+    const isLast =
+        !isDraft &&
+        seat.role === 'duty_doctor' &&
+        seats.filter((other) => other.role === 'duty_doctor').length === 1;
+
+    return (
+        <>
+            {isLast ? (
+                <strong className="mb-2 block font-medium text-text-primary">
+                    {t('roster.confirm.remove.last')}
+                </strong>
+            ) : null}
+            {t('roster.confirm.remove.body')}
+        </>
+    );
+}
+
 /** The seats of a shift, the supervisor first. */
 export function SeatList({
     seats,
