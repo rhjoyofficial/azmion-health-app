@@ -120,7 +120,7 @@ describe('the page of the young person', () => {
         renderKit(<Invitations {...invitations} />);
 
         await user.click(
-            screen.getByRole('checkbox', { name: /signup_required/ }),
+            screen.getByRole('checkbox', { name: /I agree.*\(required\)/ }),
         );
         await user.click(screen.getByRole('button', { name: 'Accept' }));
 

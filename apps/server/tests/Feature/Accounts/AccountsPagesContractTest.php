@@ -15,13 +15,13 @@ use Tests\Support\PagesContract;
  * reader, so a name the reader's files do not declare is a contract bug.
  */
 
-/** The 18 WP-08 patient and website pages (Files, Web). */
+/** The 19 WP-08 patient and website pages (Files, Web). */
 const APC_PATIENT_PAGES = [
     'patient/account/profile', 'patient/account/family', 'patient/account/family-member',
     'patient/account/add-dependant', 'patient/account/invite-adult', 'patient/account/invitations',
     'patient/account/caregivers', 'patient/account/caregiver-link', 'patient/account/sharing',
     'patient/account/access-log', 'patient/account/consents', 'patient/account/consent-renew-person',
-    'patient/account/data-rights', 'patient/account/own-account', 'patient/account/preferences',
+    'patient/account/data-rights', 'patient/account/own-account', 'patient/account/own-account-stay', 'patient/account/preferences',
     'patient/auth/keep-account', 'patient/auth/lost-number', 'website/number-move-object',
 ];
 
@@ -106,7 +106,7 @@ function apcUnknownNames(array $files, string $typeName): array
     return $unknown;
 }
 
-it('lists exactly the 18 WP-08 patient and website pages, each a page file on disk', function (): void {
+it('lists exactly the 19 WP-08 patient and website pages, each a page file on disk', function (): void {
     expect(array_keys(AccountsPagesContract::components()))->toEqualCanonicalizing(APC_PATIENT_PAGES)
         ->and(apcPagesOnDisk('patient/account/*.tsx'))->toEqualCanonicalizing(
             array_values(array_filter(APC_PATIENT_PAGES, fn (string $page): bool => str_starts_with($page, 'patient/account/'))),

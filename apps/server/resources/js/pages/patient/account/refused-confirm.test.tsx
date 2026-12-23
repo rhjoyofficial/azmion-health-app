@@ -131,6 +131,7 @@ const invite: InviteAdultPageProps = {
 const ownAccount: OwnAccountPageProps = {
     person: nusrat,
     ownAccountAge: 18,
+    waitDays: 0,
     pending: null,
     stepUp,
     problem: null,
@@ -144,6 +145,7 @@ const moveWaits: OwnAccountPageProps = {
         phoneMasked: '********432',
         startedBy: 'Karim Uddin',
         startedAt: '2026-12-20T04:00:00Z',
+        acceptFrom: null,
         expiresAt: '2026-12-27T04:00:00Z',
         cancelUrl: '/app/people/p2/own-account/i7',
     },
@@ -234,11 +236,13 @@ const newLink: CaregiverLinkPageProps = {
 };
 
 const invitations: InvitationsPageProps = {
+    stay: null,
     invitations: [
         {
             invitationId: 'i2',
             kind: 'caregiver',
             expiresAt: '2026-12-28T04:00:00Z',
+            acceptFrom: null,
             codeLength: 6,
             documents: [],
             turnsOnTwoStep: true,
