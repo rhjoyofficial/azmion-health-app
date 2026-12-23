@@ -4,6 +4,15 @@ declare(strict_types=1);
 
 use App\Core\Audit\SealAuditDay;
 use App\Core\Http\Models\IdempotencyKey;
+use App\Modules\Accounts\Jobs\CloseOldNumberMovesJob;
+use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
+use App\Modules\Accounts\Jobs\ExpireCaregiverLinksJob;
+use App\Modules\Accounts\Jobs\ExpireInvitationsJob;
+use App\Modules\Accounts\Jobs\LookAgainAtStoppedDeletionsJob;
+use App\Modules\Accounts\Jobs\OwnAccountAgeJob;
+use App\Modules\Accounts\Jobs\PruneExportsJob;
+use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
+use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
@@ -32,3 +41,27 @@ Schedule::job(new TwoStepRoleGuardJob)->dailyAt('03:15')->timezone('Asia/Dhaka')
 
 // CMS (plan-WP-09 decision 41): fold due schedules into the published pointer; the reader already serves them.
 Schedule::job(new PromoteScheduledCms)->everyMinute()->withoutOverlapping();
+
+// Accounts (plan-WP-08 decision 15): tidy up passed invitations and caregiver links, and repair the FAD and CG roles.
+Schedule::job(new ExpireInvitationsJob)->hourly()->withoutOverlapping();
+Schedule::job(new ExpireCaregiverLinksJob)->hourly()->withoutOverlapping();
+
+// WP-08 group C (consent), plan-WP-08 decision 25: ask again whoever a lost publish job missed.
+Schedule::job(new ConsentVersionCheckJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// WP-08 group D1 (rights), plan-WP-08 decision 30: exports past their hour expire; their files go after retention.exports.days.
+Schedule::job(new PruneExportsJob)->hourly()->withoutOverlapping();
+// Accounts, group D2 (plan-WP-08 decision 37): close the lost-number requests nobody decided for 14 days.
+Schedule::job(new CloseOldNumberMovesJob)->hourly()->withoutOverlapping();
+
+// Accounts, group D2 (plan-WP-08 decision 37): delete the ID photos of lost-number requests past accounts.phone_move_evidence_days.
+Schedule::job(new PurgePhoneMoveEvidenceJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Accounts, group F (plan-WP-08 decisions 51 and 38). A cron line, not `between`: the run of 17:00 starts a second after it.
+// The stopped ones are looked at once a day, on a line of its own, so that a late queue skips no day.
+Schedule::job(new LookAgainAtStoppedDeletionsJob)->dailyAt('10:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new RunDueDeletionsJob)->cron('0 10-17 * * *')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new OwnAccountAgeJob)->dailyAt('06:00')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
+Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

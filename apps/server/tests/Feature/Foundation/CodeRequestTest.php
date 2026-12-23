@@ -261,7 +261,7 @@ it('queues the delivery encrypted, so the phone number never sits in the queue i
 });
 
 it('writes a staff code only for an active account of the surface kind (decision 7, R3)', function (Surface $surface, string $kind, string $status, bool $written): void {
-    User::factory()->withPhone($this->phone)->kind($kind)->create(['status' => $status]);
+    User::factory()->withPhone($this->phone)->kind($kind)->create(['status' => $status, 'closed_at' => $status === 'closed' ? now() : null]);
 
     $this->request->handle($this->phone, 'sign_in', $surface);
 
@@ -284,7 +284,7 @@ it('writes a staff code only for an active account of the surface kind (decision
 ]);
 
 it('sends a patient-side code also to a locked or closed account, so the answer leaks nothing (decision 7)', function (string $status): void {
-    User::factory()->withPhone($this->phone)->create(['status' => $status]);
+    User::factory()->withPhone($this->phone)->create(['status' => $status, 'closed_at' => $status === 'closed' ? now() : null]);
 
     $this->request->handle($this->phone, 'sign_up', Surface::PatientWeb);
 
@@ -309,6 +309,16 @@ it('never sends a PIN reset code on the staff side; the patient side gets one wh
         ->and(OtpCode::query()->count())->toBe(2)
         ->and(MessageLog::query()->where('to_hash', Bytea::literal($unknown))->count())->toBe(0);
 });
+
+it('sends a PIN reset code also to a switched-off patient, and none to a locked one (plan-WP-08 decision 51)', function (string $status, bool $sent): void {
+    User::factory()->withPhone($this->phone)->create(['status' => $status, 'closed_at' => $status === 'closed' ? now() : null]);
+
+    $this->request->handle($this->phone, 'pin_reset', Surface::PatientWeb);
+
+    // A stand-in row is stored for the others (B-N1), so the answer tells nothing.
+    expect(codesRowsFor($this->hash)['codes']->pluck('purpose')->all())->toBe(['pin_reset'])
+        ->and(MessageLog::query()->where('to_hash', Bytea::literal($this->hash))->count())->toBe($sent ? 1 : 0);
+})->with(['closed' => ['closed', true], 'locked' => ['locked', false]]);
 
 it('sends the phone move codes: the new number always, the old one only to the signed-in account (decision 38)', function (): void {
     $user = User::factory()->withPhone($this->phone)->create();
@@ -339,3 +349,56 @@ function codesRequestSetting(string $key, mixed $value): void
     DB::table('setting_definitions')->where('key', $key)->update(['default_value' => json_encode($value)]);
     app(SettingsService::class)->forget([$key]);
 }
+
+// plan-WP-08 decisions 14 and 37 (hand-over 8.5 of plan-WP-11): server-only purposes go through one optional last
+// argument; the guest's number-move code phone_move_new is one of them.
+
+it('sends a server-only purpose through the serverPurpose argument and never reads the asked string (plan-WP-08 decision 14)', function (string $asked): void {
+    $answer = $this->request->handle($this->phone, $asked, Surface::PatientWeb, 'en', null, CodePurpose::PhoneMoveNew);
+    $rows = codesRowsFor($this->hash);
+
+    expect($answer->purpose)->toBe(CodePurpose::PhoneMoveNew)
+        ->and($rows['codes'])->toHaveCount(1)
+        ->and($rows['codes'][0]->purpose)->toBe('phone_move_new')
+        ->and($rows['codes'][0]->audience)->toBe('patient')
+        ->and($rows['messages'])->toHaveCount(1);
+})->with(['sign_in', 'open_sesame', '']);
+
+it('writes the phone_move_new code for every number and names no account, with or without one (plan-WP-08 decision 37)', function (): void {
+    $other = '+8801812345678';
+    User::factory()->withPhone($other)->create();
+
+    $this->request->handle($this->phone, 'x', Surface::PatientWeb, 'en', null, CodePurpose::PhoneMoveNew);
+    $this->request->handle($other, 'x', Surface::PatientWeb, 'en', null, CodePurpose::PhoneMoveNew);
+    $this->request->handle($other, 'x', Surface::PatientWeb, 'en', null, CodePurpose::PhoneMoveNew);
+
+    expect(codesRowsFor($this->hash)['codes'])->toHaveCount(1)
+        ->and(codesRowsFor(BlindIndex::of(BlindIndex::PHONE, $other))['codes'])->toHaveCount(2)
+        ->and(AuthEvent::query()->where('event', 'code_voided')->pluck('user_id')->all())->toBe([null]);
+});
+
+it('refuses phone_move_new asked by name on every surface with 422 purpose_not_allowed and writes nothing (plan-WP-08 decision 37)', function (Surface $surface): void {
+    try {
+        $this->request->handle($this->phone, 'phone_move_new', $surface);
+        $this->fail('expected a refusal');
+    } catch (CodeProblem $problem) {
+        expect($problem->status)->toBe(422)->and($problem->problemCode)->toBe('purpose_not_allowed');
+    }
+
+    expect(OtpCode::query()->count())->toBe(0)->and(MessageLog::query()->count())->toBe(0);
+})->with([Surface::PatientWeb, Surface::PatientApp, Surface::Console, Surface::Admin]);
+
+it('voids only older phone_move_new codes of the phone, never a live sign-in code (plan-WP-08 decision 37)', function (): void {
+    $this->request->handle($this->phone, 'sign_in', Surface::PatientWeb, 'en');
+    $this->request->handle($this->phone, 'x', Surface::PatientWeb, 'en', null, CodePurpose::PhoneMoveNew);
+    $this->request->handle($this->phone, 'x', Surface::PatientWeb, 'en', null, CodePurpose::PhoneMoveNew);
+
+    $live = OtpCode::query()->where('phone_hash', Bytea::literal($this->hash))->whereNull('consumed_at')->orderBy('purpose')->pluck('purpose')->all();
+
+    expect($live)->toBe(['phone_move_new', 'sign_up']);
+});
+
+it('keeps phone_move_new off the requestable list, in a purpose family of its own', function (): void {
+    expect(CodePurpose::forRequest('phone_move_new', Surface::PatientWeb))->toBeNull()
+        ->and(CodePurpose::PhoneMoveNew->storedValues())->toBe(['phone_move_new']);
+});

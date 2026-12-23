@@ -80,6 +80,17 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->group(SiteRequest::FEEDS, [SiteRobotsHeader::class, 'throttle:site']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // A refused web form flashes what was typed into the session. Never a second copy there of a NID, an address, a
+        // phone number, a PIN, a code or a ticket (review RW8A-SEC, M4), nor a word about someone's health: every field of
+        // the allergy and condition forms and the blood group (review RW8AF, F4), nor a name, a birth date or a text written about a
+        // person: a correction, a note, an outcome, a reason (review RW8AF2, finding 4). Laravel adds its own three password fields.
+        $exceptions->dontFlash([
+            'nid', 'address', 'phone', 'code', 'pin', 'pin_confirmation', 'current_pin', 'old_code', 'new_code',
+            'totp_code', 'recovery_code', 'ticket', 'trust_token',
+            'substance', 'generic_name', 'reaction', 'severity', 'condition', 'onset_date', 'status', 'blood_group',
+            'old_phone', 'details', 'note', 'outcome', 'reason', 'name', 'birth_date',
+        ]);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

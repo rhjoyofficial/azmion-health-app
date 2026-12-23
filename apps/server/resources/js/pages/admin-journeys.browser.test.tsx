@@ -90,9 +90,13 @@ afterEach(() => {
 
 /**
  * Catches every write and answers it later, as Inertia does (a page sets its busy flag after the
- * call). `reply` gets the write and how many times this method and address were sent so far.
+ * call). `reply` gets the write and how many times this method and address were sent so far, `props`
+ * are the props of the page that comes back.
  */
-function server(reply: (call: Sent, nth: number) => Reply = () => 'ok') {
+function server(
+    reply: (call: Sent, nth: number) => Reply = () => 'ok',
+    props: Record<string, unknown> = {},
+) {
     const answer = (call: Sent, options?: Options) => {
         sent.push(call);
         const nth = sent.filter(
@@ -103,12 +107,12 @@ function server(reply: (call: Sent, nth: number) => Reply = () => 'ok') {
         setTimeout(() => {
             if (result === 'step-up') {
                 options?.onSuccess?.({
-                    props: { problem: { code: 'step_up_required' } },
+                    props: { ...props, problem: { code: 'step_up_required' } },
                 });
             } else if (typeof result === 'object') {
                 options?.onError?.(result.errors);
             } else {
-                options?.onSuccess?.({ props: { problem: null } });
+                options?.onSuccess?.({ props: { ...props, problem: null } });
             }
             options?.onFinish?.();
         }, 0);
@@ -1141,7 +1145,6 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
             url: '/brand/dorodi-mark-full-colour.svg',
             deleteUrl: '/admin/cms/images/f9',
         }));
-        server();
         const empty = cmsEdit({
             draft: {
                 versionNo: 0,
@@ -1157,6 +1160,7 @@ describe('WP-09 journeys in Chromium (plan-WP-09 Proof "Screens")', () => {
                 scheduledFor: null,
             },
         });
+        server(undefined, { draft: empty.draft });
         const view = await open(
             <CmsEdit {...empty} />,
             '/admin/cms/entries/p3',

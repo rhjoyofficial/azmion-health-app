@@ -14,6 +14,7 @@
     "auth_errors.pin_mismatch": "The two PINs do not match.",
     "auth_errors.pin_format": "The PIN is exactly 6 digits.",
     "auth_errors.pin_resets_exhausted": "The PIN was reset too many times this week. Please contact support.",
+    "auth_errors.cooloff_active": "Your PIN was reset recently. You can do this in {m} minutes.",
     "auth_errors.use_authenticator": "Use the code from your authenticator app.",
     "auth_errors.totp_invalid": "This authenticator code is wrong.",
     "auth_errors.recovery_invalid": "This recovery code is wrong or was already used.",

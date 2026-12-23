@@ -3,10 +3,13 @@
 // (never the full list, decision 33), the role version (decision 53) and a reason, behind a
 // step-up. The admin role is read-only (decision 29). A custom role nobody ever held can be
 // deleted. A stale save comes back as `stale_write` and the page is visited again by Inertia.
+// The ticks and the version they stand on are one snapshot (kit/data/versioned-form): a right that
+// another admin gave meanwhile is never taken away by old ticks under the new version.
 import { History, Save, Trash2 } from 'lucide-react';
 import { Link } from '@inertiajs/react';
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
+import { ChangedElsewhere, useVersionedForm } from '@/kit/data/versioned-form';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
@@ -14,6 +17,13 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { PermissionMatrix } from '@/kit/admin/permission-matrix';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type { RoleShowPageProps } from '@/types/admin-pages';
+
+/** The rights the role holds, in the fixed order of the page. */
+const heldBy = (permissions: RoleShowPageProps['permissions']) =>
+    permissions.filter((row) => row.granted).map((row) => row.key);
+
+const sameRights = (a: string[], b: string[]) =>
+    a.length === b.length && a.every((key) => b.includes(key));
 
 export default function RoleShow({
     role,
@@ -23,14 +33,10 @@ export default function RoleShow({
 }: RoleShowPageProps) {
     const { t, locale } = useI18n();
     const { run, dialog } = useAdminRun();
-    const granted = useMemo(
-        () =>
-            new Set(
-                permissions.filter((row) => row.granted).map((row) => row.key),
-            ),
-        [permissions],
-    );
-    const [checked, setChecked] = useState<Set<string>>(() => new Set(granted));
+    const held = heldBy(permissions);
+    const form = useVersionedForm({ version, values: held }, sameRights);
+    const granted = new Set(held);
+    const checked = new Set(form.typed);
     const [confirm, setConfirm] = useState<'save' | 'delete' | null>(null);
     const [busy, setBusy] = useState(false);
     const name = locale === 'bn' ? role.nameBn : role.nameEn;
@@ -93,7 +99,7 @@ export default function RoleShow({
                     {readOnly ? null : (
                         <Button
                             icon={Save}
-                            disabled={!changed}
+                            disabled={!changed || form.outdated}
                             onClick={() => setConfirm('save')}
                         >
                             {t('admin_roles.save')}
@@ -121,6 +127,9 @@ export default function RoleShow({
                         {t('admin_roles.matrix.fixed_body')}
                     </Alert>
                 ) : null}
+                {form.outdated && !readOnly ? (
+                    <ChangedElsewhere onReload={form.refill} />
+                ) : null}
                 <PermissionMatrix
                     label={name}
                     permissions={permissions}
@@ -128,17 +137,10 @@ export default function RoleShow({
                     readOnly={readOnly}
                     noHealthData={role.noHealthData}
                     onChange={(key, on) =>
-                        setChecked((current) => {
-                            const next = new Set(current);
-
-                            if (on) {
-                                next.add(key);
-                            } else {
-                                next.delete(key);
-                            }
-
-                            return next;
-                        })
+                        form.setTyped((current) => [
+                            ...current.filter((one) => one !== key),
+                            ...(on ? [key] : []),
+                        ])
                     }
                 />
             </AdminCard>
@@ -162,7 +164,7 @@ export default function RoleShow({
                         send('put', actions.savePermissions ?? '', {
                             add,
                             remove,
-                            version,
+                            version: form.version,
                             reason,
                         })
                     }

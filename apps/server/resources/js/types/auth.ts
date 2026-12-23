@@ -60,3 +60,14 @@ export type SharedAuthProblem = {
 export type SharedNotices = {
     recoveryCodeUsed: number | null;
 };
+
+/**
+ * The shared prop `pickedPerson` (plan-WP-08 decision 2): whose records the patient website shows; null in the own
+ * account, for a guest and on every other surface. It gives no access.
+ */
+export type SharedPickedPerson = {
+    personId: string;
+    name: string;
+    /** POST: ends the pick (back to the viewer's own account). */
+    backUrl?: string | null;
+} | null;

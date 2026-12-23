@@ -13,19 +13,26 @@ use App\Core\Auth\Contracts\ActingForResolver;
 use App\Core\Auth\Contracts\ConsultAccessResolver;
 use App\Core\Auth\Contracts\EmergencyAccessResolver;
 use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Auth\Contracts\SentInvitations;
 use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\Auth\Contracts\StepUpGate;
+use App\Core\Auth\Contracts\StillSignedIn;
 use App\Core\Auth\Defaults\ClosedSignInGates;
 use App\Core\Auth\Defaults\NeverFresh;
 use App\Core\Auth\Defaults\NobodyActsFor;
+use App\Core\Auth\Defaults\NobodySignedIn;
 use App\Core\Auth\Defaults\NoConsultAccess;
 use App\Core\Auth\Defaults\NoEmergencyAccess;
 use App\Core\Auth\Defaults\NoPermissions;
+use App\Core\Auth\Defaults\NoSentInvitations;
 use App\Core\Auth\Defaults\NoShares;
 use App\Core\Auth\KindRoutedDisplayName;
 use App\Core\Database\NestedConcurrencyErrorDetector;
 use App\Core\Database\PartitionsCommand;
+use App\Core\DataRights\Defaults\NoBlockers;
+use App\Core\DataRights\Defaults\NothingLive;
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Directory\EmptyDoctorDirectory;
 use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Files\FileStore;
@@ -37,6 +44,10 @@ use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\Sms\SmsSender;
 use App\Core\Notify\Sms\UnavailableSmsSender;
+use App\Core\People\Contracts\SwitchedOffPeople;
+use App\Core\People\Contracts\WayBack;
+use App\Core\People\Defaults\NobodyOff;
+use App\Core\People\Defaults\NoWayBack;
 use App\Core\RuleSets\Contracts\NamedClinicians;
 use App\Core\RuleSets\Defaults\NoNamedClinicians;
 use App\Core\RuleSets\RuleSetService;
@@ -140,6 +151,11 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->singletonIf(ShareResolver::class, NoShares::class);
         $this->app->singletonIf(EmergencyAccessResolver::class, NoEmergencyAccess::class);
 
+        // Person data (plan-WP-08 decisions 31 and 33): the default blocker and removal check answer "nothing", so
+        // the two tags always resolve; WP-12 and WP-13 tag their own beside them.
+        $this->app->tag([NoBlockers::class], PersonDataRegistry::BLOCKERS);
+        $this->app->tag([NothingLive::class], PersonDataRegistry::REMOVAL_CHECKS);
+
         // The public read of doctors (shared base of WP-10 and WP-11; plan-WP-10 decision 27): no doctor is public
         // until the Doctors module binds its adapter. bindIf, so that binding wins whichever provider registers first.
         $this->app->bindIf(PublicDoctorDirectory::class, EmptyDoctorDirectory::class);
@@ -155,6 +171,11 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(AccountDisplayName::class, KindRoutedDisplayName::class);
         $this->app->bind(AuditActorLabels::class, KindRoutedDisplayName::class);
         $this->app->singletonIf(SignInGates::class, ClosedSignInGates::class);
+        $this->app->bindIf(SentInvitations::class, NoSentInvitations::class);
+        // plan-WP-08 decision 51: who is switched off is the Accounts module's answer.
+        $this->app->bindIf(SwitchedOffPeople::class, NobodyOff::class);
+        $this->app->bindIf(WayBack::class, NoWayBack::class);
+        $this->app->bindIf(StillSignedIn::class, NobodySignedIn::class);
         // The areas reader: straight from the table until WP-09 binds its cached reader in front.
         $this->app->singletonIf(AreaTree::class, PlainAreaTree::class);
 

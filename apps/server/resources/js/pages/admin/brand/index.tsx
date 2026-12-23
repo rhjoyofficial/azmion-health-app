@@ -4,13 +4,15 @@
 // preview (CSS variables and contrast pairs, decision 27); Save stays off while a pair fails or a
 // colour is not #RRGGBB, and the server refuses anyway. One save writes every key with one
 // reason, a fresh step-up and the brand version the page showed (decision 26). The logo the
-// admin uploads is not public until a save names it (decision 28).
+// admin uploads is not public until a save names it (decision 28). The typed values and the brand
+// version they stand on are one snapshot (kit/data/versioned-form), since one save writes them all.
 import { Link, usePage } from '@inertiajs/react';
 import { Check, History, TriangleAlert } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { BUNDLED_MARK_URL, BrandPreview } from '@/kit/admin/brand-preview';
 import { requestJson } from '@/kit/admin/request-json';
+import { ChangedElsewhere, useVersionedForm } from '@/kit/data/versioned-form';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
@@ -31,6 +33,30 @@ type PreviewAnswer = {
     contrast?: ContrastPair[];
 };
 
+type BrandForm = {
+    nameEn: string;
+    nameBn: string;
+    tokens: Record<string, string>;
+    supportPhone: string;
+    logo: BrandPageProps['values']['logo'];
+};
+
+/** Equal as the server would store it: words trimmed, colours in any case, the logo by its file. */
+function sameBrand(a: BrandForm, b: BrandForm): boolean {
+    const names = new Set([...Object.keys(a.tokens), ...Object.keys(b.tokens)]);
+
+    return (
+        a.nameEn.trim() === b.nameEn.trim() &&
+        a.nameBn.trim() === b.nameBn.trim() &&
+        a.supportPhone.trim() === b.supportPhone.trim() &&
+        (a.logo?.fileId ?? null) === (b.logo?.fileId ?? null) &&
+        [...names].every(
+            (name) =>
+                a.tokens[name]?.toLowerCase() === b.tokens[name]?.toLowerCase(),
+        )
+    );
+}
+
 export default function BrandIndex({
     values,
     brandVersion,
@@ -45,15 +71,27 @@ export default function BrandIndex({
     const { run, dialog } = useAdminRun();
     const logoInputId = useId();
 
-    const [nameEn, setNameEn] = useState(values.nameEn);
-    const [nameBn, setNameBn] = useState(values.nameBn);
-    const [tokens, setTokens] = useState<Record<string, string>>(() =>
-        Object.fromEntries(
-            tokenNames.map((name) => [name, values.colourTokens[name] ?? '']),
-        ),
+    const form = useVersionedForm<BrandForm>(
+        {
+            version: brandVersion,
+            values: {
+                nameEn: values.nameEn,
+                nameBn: values.nameBn,
+                tokens: Object.fromEntries(
+                    tokenNames.map((name) => [
+                        name,
+                        values.colourTokens[name] ?? '',
+                    ]),
+                ),
+                supportPhone: values.supportPhone,
+                logo: values.logo,
+            },
+        },
+        sameBrand,
     );
-    const [supportPhone, setSupportPhone] = useState(values.supportPhone);
-    const [logo, setLogo] = useState(values.logo);
+    const { nameEn, nameBn, tokens, supportPhone, logo } = form.typed;
+    const set = (change: Partial<BrandForm>) =>
+        form.setTyped((current) => ({ ...current, ...change }));
     const [logoError, setLogoError] = useState<string>();
     const [uploading, setUploading] = useState(false);
     const [cssVars, setCssVars] = useState<Record<string, string>>({});
@@ -68,7 +106,11 @@ export default function BrandIndex({
     const failing = contrast.filter((pair) => !pair.passes);
     const nameValid = nameEn.trim().length >= 2 && nameEn.trim().length <= 40;
     const canSave =
-        failing.length === 0 && badTokens.length === 0 && nameValid && !busy;
+        failing.length === 0 &&
+        badTokens.length === 0 &&
+        nameValid &&
+        !form.outdated &&
+        !busy;
     const logoFileId = logo?.fileId ?? null;
     const tokensKey = JSON.stringify(tokens);
 
@@ -124,11 +166,11 @@ export default function BrandIndex({
         }
 
         setUploading(true);
-        const form = new FormData();
-        form.append('file', file);
+        const upload = new FormData();
+        upload.append('file', file);
         const result = await requestJson<{ fileId: string; url: string }>(
             actions.uploadLogo,
-            { body: form },
+            { body: upload },
         );
         setUploading(false);
 
@@ -142,7 +184,7 @@ export default function BrandIndex({
             return;
         }
 
-        setLogo({ fileId: result.data.fileId, url: result.data.url });
+        set({ logo: { fileId: result.data.fileId, url: result.data.url } });
     };
 
     const save = (reason?: string) => {
@@ -156,7 +198,8 @@ export default function BrandIndex({
                     colourTokens: tokens,
                     supportPhone: supportPhone.trim(),
                     logoFileId,
-                    brandVersion,
+                    // The version these values stand on, never a newer one.
+                    brandVersion: form.version,
                     reason,
                 },
             },
@@ -192,6 +235,7 @@ export default function BrandIndex({
             {errors.stale_write ? (
                 <Alert tone="danger" title={errors.stale_write} announce />
             ) : null}
+            {form.outdated ? <ChangedElsewhere onReload={form.refill} /> : null}
             <div className="grid gap-6 xl:grid-cols-2">
                 <AdminCard
                     title={t('admin_brand.identity')}
@@ -214,7 +258,7 @@ export default function BrandIndex({
                                 maxLength={40}
                                 value={nameEn}
                                 onChange={(event) =>
-                                    setNameEn(event.target.value)
+                                    set({ nameEn: event.target.value })
                                 }
                             />
                         )}
@@ -232,7 +276,7 @@ export default function BrandIndex({
                                 maxLength={40}
                                 value={nameBn}
                                 onChange={(event) =>
-                                    setNameBn(event.target.value)
+                                    set({ nameBn: event.target.value })
                                 }
                             />
                         )}
@@ -287,7 +331,7 @@ export default function BrandIndex({
                                 size="sm"
                                 variant="ghost"
                                 className="self-start"
-                                onClick={() => setLogo(null)}
+                                onClick={() => set({ logo: null })}
                             >
                                 {t('admin_brand.logo.use_bundled')}
                             </Button>
@@ -306,7 +350,7 @@ export default function BrandIndex({
                                 maxLength={20}
                                 value={supportPhone}
                                 onChange={(event) =>
-                                    setSupportPhone(event.target.value)
+                                    set({ supportPhone: event.target.value })
                                 }
                             />
                         )}
@@ -352,9 +396,12 @@ export default function BrandIndex({
                                     autoComplete="off"
                                     value={tokens[name] ?? ''}
                                     onChange={(event) =>
-                                        setTokens((current) => ({
+                                        form.setTyped((current) => ({
                                             ...current,
-                                            [name]: event.target.value,
+                                            tokens: {
+                                                ...current.tokens,
+                                                [name]: event.target.value,
+                                            },
                                         }))
                                     }
                                 />

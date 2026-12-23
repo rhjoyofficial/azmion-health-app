@@ -29,4 +29,10 @@ final class ExportJobFactory extends Factory
             'status' => 'queued',
         ];
     }
+
+    /** plan-WP-08 decision 34: a finished export, downloaded $times times. */
+    public function downloaded(int $times = 1): static
+    {
+        return $this->state(fn (array $attributes) => ['status' => 'ready', 'download_count' => $times]);
+    }
 }

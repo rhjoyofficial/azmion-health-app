@@ -17,6 +17,7 @@ use Carbon\CarbonImmutable;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -108,11 +109,15 @@ final class LoginsSample extends SamplePart
             'preferred_language' => 'bn', 'completeness_pct' => 40, 'created_by' => $users['PAT'],
         ]);
 
+        // plan-WP-08 decision 12: the group points at PAT's holder member row (a deferred FK: the row follows the group
+        // in this transaction), and the database takes holder_user_id from that row's login.
+        $holderRow = (string) Str::uuid7();
         $family = $this->ensure($tally, 'family_groups', ['name' => self::FAMILY, 'holder_user_id' => $users['PAT']], [
-            'max_members_snapshot' => app(SettingsService::class)->int('family.max_members'),
+            'max_members_snapshot' => app(SettingsService::class)->int('family.max_members'), 'holder_member_id' => $holderRow,
         ]);
         foreach ([[$persons['PAT'], 'holder', null, true], [$persons['FAD'], 'adult', 'spouse', true], [$dependant, 'dependant', 'child', false]] as [$personId, $role, $relationship, $manage]) {
             $this->ensure($tally, 'family_members', ['family_group_id' => $family, 'person_id' => $personId, 'left_at' => null], [
+                ...($role === 'holder' ? ['id' => $holderRow] : []),
                 'member_role' => $role, 'relationship' => $relationship, 'can_manage_dependants' => $manage, 'joined_at' => $now,
             ]);
         }

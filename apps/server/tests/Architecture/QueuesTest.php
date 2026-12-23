@@ -2,7 +2,11 @@
 
 declare(strict_types=1);
 
+use App\Modules\Accounts\Jobs\ExportDataJob;
+use App\Modules\Accounts\Jobs\PublishConsentVersionJob;
+use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
+use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Queue;
@@ -29,9 +33,40 @@ function queuesSupervisors(): array
     $plan = new ProvisioningPlan('test', config('horizon.environments'), config('horizon.defaults', []));
 
     return array_map(fn ($supervisors): array => collect($supervisors)
-        // Horizon does not start a supervisor without processes; `redis` is the connection the app queues on.
-        ->filter(fn (SupervisorOptions $options): bool => $options->maxProcesses > 0 && $options->connection === 'redis')
+        // Horizon does not start a supervisor without processes. The app queues on the connection `redis`; a connection of
+        // the same driver on the same Redis reads the same lists, whatever its own retry_after (plan-WP-08 decision 30).
+        ->filter(fn (SupervisorOptions $options): bool => $options->maxProcesses > 0 && in_array($options->connection, queuesConnections(), true))
         ->all(), $plan->parsed);
+}
+
+/** @return list<string> the queue connections that read the lists `redis` writes */
+function queuesConnections(): array
+{
+    return array_keys(array_filter(config('queue.connections'), fn (array $connection): bool => $connection['driver'] === 'redis'
+        && $connection['connection'] === config('queue.connections.redis.connection')));
+}
+
+/**
+ * Every job of the app that states its own time limit, with the queue it names (null = none named).
+ *
+ * @return array<class-string, array{timeout: int, queue: ?string}>
+ */
+function queuesTimedJobs(): array
+{
+    $app = str_replace('\\', '/', dirname(__DIR__, 2)).'/app/';
+    $jobs = [];
+    foreach (SourceScan::serverFiles(['app'], []) as $file) {
+        $class = 'App\\'.str_replace('/', '\\', substr(str_replace('\\', '/', $file), strlen($app), -4));
+        if (! class_exists($class) || ! is_subclass_of($class, ShouldQueue::class)) {
+            continue;
+        }
+        $timeout = (new ReflectionClass($class))->getDefaultProperties()['timeout'] ?? null;
+        if (is_int($timeout)) {
+            $jobs[$class] = ['timeout' => $timeout, 'queue' => QueueScan::names([$file])[0]['queue'] ?? null];
+        }
+    }
+
+    return $jobs;
 }
 
 /** @return array<string, list<string>> environment => the queues that are read there */
@@ -128,5 +163,43 @@ test('a worker is stopped before its job is handed out again (timeout below retr
         foreach ($supervisors as $name => $options) {
             expect($options->timeout)->toBeLessThan(config("queue.connections.{$options->connection}.retry_after"), "{$environment} {$name}");
         }
+    }
+});
+
+test('the own time limit of a job is below the retry_after of every connection that reads its queue', function (): void {
+    $jobs = queuesTimedJobs();
+
+    expect($jobs[ExportDataJob::class] ?? null)->toBe(['timeout' => 300, 'queue' => 'reports']);
+    foreach (queuesSupervisors() as $environment => $supervisors) {
+        foreach ($jobs as $class => $job) {
+            $readers = array_filter($supervisors, fn (SupervisorOptions $options): bool => in_array($job['queue'] ?? queuesUnnamed(), explode(',', $options->queue), true));
+            expect($readers)->not->toBe([], "{$environment} {$class}");
+            foreach ($readers as $name => $options) {
+                expect($job['timeout'])->toBeLessThan(config("queue.connections.{$options->connection}.retry_after"), "{$environment} {$name} {$class}");
+            }
+        }
+    }
+});
+
+// A supervisor tries a job once (config/horizon.php): a job that says nothing is lost at its first hiccup, and two-step
+// would stay off for a whole day, or a published text would ask nobody.
+test('a job that must not be lost is tried three times, with a pause between (spec/01 section 7)', function (string $job): void {
+    $defaults = (new ReflectionClass($job))->getDefaultProperties();
+
+    expect($defaults['tries'] ?? null)->toBe(3)
+        ->and($defaults['backoff'] ?? null)->toBe([60, 300, 900]);
+})->with([TwoStepRoleGuardJob::class, PromoteScheduledCms::class, PublishConsentVersionJob::class]);
+
+test('an export has one worker of its own, on a connection that waits longer than the export may take', function (): void {
+    foreach (queuesSupervisors() as $environment => $supervisors) {
+        $readers = array_filter($supervisors, fn (SupervisorOptions $options): bool => in_array('reports', explode(',', $options->queue), true));
+
+        expect($readers)->toHaveCount(1, $environment);
+        $reader = array_values($readers)[0];
+        expect($reader->queue)->toBe('reports', $environment)
+            ->and($reader->connection)->toBe('redis-reports', $environment)
+            ->and($reader->maxProcesses)->toBe(1, $environment)
+            ->and($reader->timeout)->toBe(300, $environment)
+            ->and(config('queue.connections.redis-reports.retry_after'))->toBe(330);
     }
 });

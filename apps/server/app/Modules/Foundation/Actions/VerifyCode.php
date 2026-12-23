@@ -44,10 +44,11 @@ final class VerifyCode
      *
      * @throws CodeProblem for a bad number or purpose (nothing is written then)
      */
-    public function handle(string $phone, string $purpose, Surface $surface, string $code): CodeCheck
+    /** @param  CodePurpose|null  $serverPurpose  a server-only purpose (plan-WP-08 decision 14), never read from a request */
+    public function handle(string $phone, string $purpose, Surface $surface, string $code, ?CodePurpose $serverPurpose = null): CodeCheck
     {
         $e164 = BdPhone::tryParse($phone) ?? throw CodeProblem::phoneInvalid();
-        $asked = CodePurpose::forRequest($purpose, $surface) ?? throw CodeProblem::purposeNotAllowed();
+        $asked = $serverPurpose ?? CodePurpose::forRequest($purpose, $surface) ?? throw CodeProblem::purposeNotAllowed();
         // DeliverCode never sends a PIN reset code to a staff surface (R1); its check is refused there too (B-A2).
         if ($asked === CodePurpose::PinReset && ! $surface->isPatientSide()) {
             throw CodeProblem::purposeNotAllowed();
@@ -244,6 +245,19 @@ final class VerifyCode
                 updated_at = ?
             WHERE id = ? AND attempts < ? AND consumed_at IS NULL
             RETURNING attempts', [$maxAttempts, $at, $at, $codeId, $maxAttempts]];
+    }
+
+    /**
+     * Spend every code still open that was sent to a number for one audience, whatever it was for: "sign out everywhere"
+     * (review RW8D2, L-4), or a code read before it would let the same person in again after it. Rows in id order, under
+     * the lock of the account.
+     */
+    public function voidAll(string $phoneHash, string $audience): void
+    {
+        $at = $this->clock->now()->format('Y-m-d H:i:s.uP');
+        DB::update('UPDATE otp_codes SET consumed_at = ?, updated_at = ? WHERE id IN (
+            SELECT id FROM otp_codes WHERE phone_hash = ? AND audience = ? AND consumed_at IS NULL ORDER BY id FOR UPDATE)',
+            [$at, $at, Bytea::literal($phoneHash), $audience]);
     }
 
     /** @return array{id: string, code_hash: string, purpose: string}|null */

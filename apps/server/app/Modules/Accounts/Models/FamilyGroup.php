@@ -16,6 +16,8 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 /**
  * A family (spec/02 family_groups). max_members_snapshot is the setting at creation; later changes apply to new groups.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property string $holder_member_id the live holder row (003010)
  */
 #[UseFactory(FamilyGroupFactory::class)]
 final class FamilyGroup extends Model

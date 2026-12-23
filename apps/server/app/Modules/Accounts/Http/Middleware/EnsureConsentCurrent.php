@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Http\Middleware;
 
 use App\Core\Http\ProblemDetails;
+use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Actions\ConsentStatus;
+use App\Modules\Accounts\Support\PersonGuard;
 use Closure;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
@@ -23,12 +26,17 @@ use Symfony\Component\HttpFoundation\Response;
  */
 final class EnsureConsentCurrent
 {
-    public function __construct(private readonly ConsentStatus $consent) {}
+    public function __construct(private readonly ConsentStatus $consent, private readonly PersonGuard $guard, private readonly Clock $clock) {}
 
     public function handle(Request $request, Closure $next): Response
     {
         $user = $request->user();
-        if (! $user instanceof User || $user->account_kind !== 'patient' || ! $user->consent_check_due || $this->consent->isCurrent($user)) {
+        if (! $user instanceof User || $user->account_kind !== 'patient' || ! $user->consent_check_due) {
+            return $next($request);
+        }
+        if ($this->consent->isCurrent($user) && $this->clear($user)) {
+            $user->setAttribute('consent_check_due', false)->syncOriginalAttribute('consent_check_due');
+
             return $next($request);
         }
         if ($request->is('api/*')) {
@@ -36,5 +44,31 @@ final class EnsureConsentCurrent
         }
 
         return redirect('/app/consent/renew', 303);
+    }
+
+    /**
+     * plan-WP-08 decision 25: the flag is cleared as soon as the person is found current, so the consent queries do not
+     * run on every later request of every patient after one publish. Asked again under the person lock and with the texts
+     * held (review of group C, M3): a withdrawal or a publish that commits in between keeps its flag.
+     *
+     * @return bool false when the consent is not current any more
+     */
+    private function clear(User $user): bool
+    {
+        return DB::transaction(function () use ($user): bool {
+            $personId = $this->consent->personId($user);
+            if ($personId === null) {
+                return false;
+            }
+            $this->guard->lock($personId);
+            $this->consent->hold();
+            if (! $this->consent->isCurrentFor($personId)) {
+                return false;
+            }
+            DB::table('users')->where('id', $user->id)->where('consent_check_due', true)
+                ->update(['consent_check_due' => false, 'updated_at' => $this->clock->now()->format('Y-m-d H:i:s.uP')]);
+
+            return true;
+        }, 2);
     }
 }

@@ -1165,4 +1165,32 @@ return [
         'scope' => 'O: the user\'s own account',
         'reason' => 'plan-WP-07 decisions 13 to 15, 25 and the security pages (WB-27, DC-30, staff security page)',
     ],
+    [
+        'key' => 'accounts.patient_lookup', 'module' => 'M02', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Look up a patient account by its exact phone number (AD-09), with a written reason',
+        'letters' => 'N N - N N N N N N R N N N R N',
+        'scope' => 'R: exact phone only, a written reason before the result shows; patient accounts only, no clinical data',
+        'reason' => 'plan-WP-08 decisions 36 and 40 (review R15): its own key, not foundation.users.lock',
+    ],
+    [
+        'key' => 'foundation.legal_holds.manage', 'module' => 'M01', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Place or release a legal hold on a person or a consult',
+        'letters' => 'N N - N N N N N N N N N N R N',
+        'scope' => 'R: written reason and a fresh step-up; every release is told to every active admin',
+        'reason' => 'plan-WP-08 decisions 34 and 40 (spec/03 9.1, spec/05 /admin/legal-holds)',
+    ],
+    [
+        'key' => 'accounts.deletion.accept', 'module' => 'M02', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Accept a deletion request (the person is switched off until the date), or undo the accept',
+        'letters' => 'N N - N N N N N N N N N N A N',
+        'scope' => null,
+        'reason' => 'CR-28 and plan-WP-08 decision 40: operations prepare a deletion, an admin accepts it, with a fresh step-up',
+    ],
+    [
+        'key' => 'accounts.consent_log.read', 'module' => 'M02', 'touches_health_data' => false,
+        'spec_action' => null, 'description' => 'Read the consent history of another person (AD-57, the consent log)',
+        'letters' => 'N N - N N N N N N R N N N A N',
+        'scope' => 'R: a written reason before a person or a row shows',
+        'reason' => 'plan-WP-08 decision 28: accounts.consent_history.read is also held for the own history, and its holders saw a menu item that refused them',
+    ],
 ];

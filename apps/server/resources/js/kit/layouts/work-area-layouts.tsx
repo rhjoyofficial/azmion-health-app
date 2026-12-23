@@ -5,6 +5,7 @@
 // <main id="main">. The page renders its own <Head title> (Inertia's Head belongs to the page).
 import type { ReactNode } from 'react';
 import { SidebarProvider } from '@/components/ui/sidebar';
+import { PickedPersonBar } from '@/kit/accounts/acting-for-bar';
 import { useI18n } from '@/kit/i18n/i18n';
 import { UserMenu } from '@/kit/navigation/account';
 import { SampleDataRibbon, SkipLink } from '@/kit/navigation/bars';
@@ -125,22 +126,25 @@ export function PatientWebLayout({
 }: Common & {
     /** AccountSwitcher: whose records the page shows. */
     accountSwitcher?: ReactNode;
-    /** ActingForBar while a caregiver or guardian acts for someone. */
+    /**
+     * The acting-for bar. Left out, the layout shows the bar of the picked person of the shared
+     * props by itself (WP-08: kit/accounts PickedPersonBar, nothing while nobody is picked);
+     * `null` shows no bar at all.
+     */
     actingFor?: ReactNode;
 }) {
     const { t } = useI18n();
+    const bar = actingFor === undefined ? <PickedPersonBar /> : actingFor;
 
     return (
         <WorkArea
             {...rest}
             areaLabel={t('nav.area.patient')}
             banner={
-                actingFor || banner ? (
-                    <>
-                        {actingFor}
-                        {banner}
-                    </>
-                ) : null
+                <>
+                    {bar}
+                    {banner}
+                </>
             }
             topBar={
                 <WorkTopBar

@@ -203,14 +203,22 @@ it('does not let a duty shift slip past a hold that is still in flight (RT-27 gu
 });
 
 it('keeps an adult in the family when the last two adults leave at the same moment, at either isolation level', function (string $isolation): void {
+    // plan-WP-08 decision 12: a holder has a login, and the group points at its holder row (a deferred FK), so the
+    // group and that row are written in one committed transaction.
+    $holderUser = (string) raceValue($this->a, "INSERT INTO users (account_kind, email) VALUES ('patient', ?) RETURNING id",
+        ['race-holder-'.Str::lower(Str::random(8)).'@example.test']);
     $holder = (string) raceValue($this->a, "INSERT INTO persons (user_id, display_name, birth_date, sex, preferred_language, completeness_pct, created_by, is_sample)
-        VALUES (?, 'Race Holder', '1980-01-01', 'female', 'bn', 50, ?, true) RETURNING id", [null, $this->ids['patient_user']]);
+        VALUES (?, 'Race Holder', '1980-01-01', 'female', 'bn', 50, ?, true) RETURNING id", [$holderUser, $this->ids['patient_user']]);
     $child = (string) raceValue($this->a, "INSERT INTO persons (user_id, display_name, birth_date, sex, preferred_language, completeness_pct, created_by, is_sample)
         VALUES (NULL, 'Race Child', '2020-01-01', 'male', 'bn', 50, ?, true) RETURNING id", [$this->ids['patient_user']]);
-    $group = (string) raceValue($this->a, "INSERT INTO family_groups (name, holder_user_id, max_members_snapshot) VALUES ('Race family', ?, 6) RETURNING id",
-        [$this->ids['patient_user']]);
     $member = 'INSERT INTO family_members (family_group_id, person_id, member_role, can_manage_dependants, joined_at) VALUES (?, ?, ?, ?, now()) RETURNING id';
-    $holderRow = (string) raceValue($this->a, $member, [$group, $holder, 'holder', 'true']);
+    $holderRow = (string) Str::uuid7();
+    $this->a->beginTransaction();
+    $group = (string) raceValue($this->a, "INSERT INTO family_groups (name, holder_user_id, holder_member_id, max_members_snapshot) VALUES ('Race family', ?, ?, 6) RETURNING id",
+        [$holderUser, $holderRow]);
+    raceRowCount($this->a, 'INSERT INTO family_members (id, family_group_id, person_id, member_role, can_manage_dependants, joined_at) VALUES (?, ?, ?, ?, ?, now())',
+        [$holderRow, $group, $holder, 'holder', 'true']);
+    $this->a->commit();
     $adultRow = (string) raceValue($this->a, $member, [$group, $this->ids['person'], 'adult', 'true']);
     raceValue($this->a, $member, [$group, $child, 'dependant', 'false']);
     $leave = 'UPDATE family_members SET left_at = now() WHERE id = ?';
@@ -244,6 +252,7 @@ it('keeps an adult in the family when the last two adults leave at the same mome
     raceRowCount($this->a, 'DELETE FROM family_members WHERE family_group_id = ?', [$group]);
     raceRowCount($this->a, 'DELETE FROM family_groups WHERE id = ?', [$group]);
     raceRowCount($this->a, 'DELETE FROM persons WHERE id IN (?, ?)', [$holder, $child]);
+    raceRowCount($this->a, 'DELETE FROM users WHERE id = ?', [$holderUser]);
     $this->a->exec('SET session_replication_role = DEFAULT');
 })->with(['READ COMMITTED', 'REPEATABLE READ']);
 

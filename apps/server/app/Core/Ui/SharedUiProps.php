@@ -7,6 +7,7 @@ namespace App\Core\Ui;
 use App\Core\Auth\Contracts\AccountDisplayName;
 use App\Core\Auth\Contracts\AdminSurfacePrompts;
 use App\Core\Auth\Contracts\PermissionLookup;
+use App\Core\Auth\Contracts\PickedPerson;
 use App\Core\Auth\Contracts\SessionTimeouts;
 use App\Core\Sample\SampleMode;
 use App\Core\Settings\UnknownSetting;
@@ -47,6 +48,9 @@ final class SharedUiProps
             // page; null everywhere else. Bound by Foundation (AdminPrompts); Core names only the contract (R9).
             'stepUp' => fn (): ?array => app()->bound(AdminSurfacePrompts::class) ? app(AdminSurfacePrompts::class)->stepUp($request) : null,
             'problem' => fn (): ?array => app()->bound(AdminSurfacePrompts::class) ? app(AdminSurfacePrompts::class)->problem($request) : null,
+            // plan-WP-08 decision 2: whose records the patient website shows as picked, for the acting-for bar; null everywhere
+            // else. Bound by Accounts; it gives no access (R9: Core names only the contract).
+            'pickedPerson' => fn (): ?array => app()->bound(PickedPerson::class) ? app(PickedPerson::class)->for($request) : null,
             // `notices` (plan-WP-07 decision 14, B-V4, N8) is the one shared prop that is not in this list: its value
             // depends on the page being built, so RecoveryCodeNotice provides it (HandleInertiaRequests::handle).
         ];

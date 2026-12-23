@@ -8,6 +8,8 @@
 // with two named exceptions: the TOTP enrolment page (secret text + QR, shown once) and the
 // recovery codes panel (shown once); both pages are history-encrypted and sent with no-store (R20).
 
+import type { Relationship } from './accounts-pages';
+
 /** Where the page is: patient website, doctor console, admin panel. */
 export type AuthSurface = 'patient_web' | 'console' | 'admin';
 
@@ -65,6 +67,8 @@ export type SignInPageProps = {
 export type ConsentDocument = {
     key: 'signup_required' | 'signup_optional';
     version: number;
+    /** The language of this text: sent back as `shownLocale`, so the consent names the words that were read. */
+    locale: 'bn' | 'en';
     required: boolean;
     title: string;
     /** Plain text paragraphs in the page language; carries the legal draft mark until AD-36 replaces it. */
@@ -76,7 +80,7 @@ export type SignUpConsentPageProps = {
     phoneMasked: string;
     documents: ConsentDocument[];
     problem: AuthProblem | null;
-    /** POST { ticks: { signup_required: boolean, signup_optional: boolean }, versions: { [key]: number } } */
+    /** POST { ticks: { signup_required: boolean, signup_optional: boolean }, versions: { [key]: number }, shownLocale: documents[0].locale } */
     actions: { submit: string; cancel: string };
 };
 
@@ -169,8 +173,14 @@ export type RenewConsentPageProps = {
     })[];
     /** Shown when the required tick is declined (FL-43 step 4). */
     dataRightsUrl: string;
+    /** AI listening was withdrawn alone and stays off (plan-WP-08 decision 24). Optional until groups C and E1 are joined. */
+    aiListeningOff?: boolean;
+    /** Pages without `consent-current`; `signOut` is a POST. Null at the sign-in gate: the person is still a guest there. */
+    links?: { consentHistory: string; devices: string; signOut: string } | null;
+    /** Each managed dependant whose consent is due, with its own page (decision 50); empty at the sign-in gate. */
+    dependantsDue?: { personId: string; name: string; consentUrl: string }[];
     problem: AuthProblem | null;
-    /** POST { ticks, versions }; declining the required tick signs the person out. */
+    /** POST { ticks, versions, shownLocale }; declining the required tick signs the person out. */
     actions: { submit: string };
 };
 
@@ -269,9 +279,36 @@ export type ConsoleHomePageProps = {
     comingIn: string;
 };
 
+/** One person the viewer may pick (PA-17, plan-WP-08 decisions 2 and 50). */
+export type PickerPerson = {
+    personId: string;
+    name: string;
+    /** The viewer, a dependant the viewer manages, or a person the viewer is caregiver for. */
+    kind: 'self' | 'dependant' | 'cared_for';
+    relationship: Relationship | null;
+    /** A dependant whose consent is due (decision 50); false for everyone else. */
+    consentNeeded: boolean;
+    /** GET the consent page of that dependant; null unless consentNeeded. */
+    consentUrl: string | null;
+    /** POST: makes this person the picked one. */
+    pickUrl: string;
+};
+
+/** The picker of the patient home page. */
+export type HomePicker = {
+    /** The viewer first, then the dependants they manage and the people they care for, by name. */
+    people: PickerPerson[];
+    /** The picked person, or the viewer's own person while nobody is picked. */
+    currentId: string;
+    /** GET the family page ("Add family member"); null hides the entry. */
+    addUrl: string | null;
+};
+
 /** Patient home placeholder until WP-08 / WP-10 (component `patient/home`). */
 export type PatientHomePageProps = {
     comingIn: string;
+    /** Null for an account without a person of its own. */
+    picker?: HomePicker | null;
 };
 
 /** AD-61 message log, developer PC only (component `dev/messages`). */

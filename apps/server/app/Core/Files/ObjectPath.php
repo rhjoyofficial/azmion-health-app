@@ -146,6 +146,15 @@ final class ObjectPath
         return new self(Bucket::PublicMedia, 'brand/{fileId}');
     }
 
+    /**
+     * identity-evidence/{evidenceId}/{fileId}: the ID photo of a guest's lost-number request (plan-WP-08 decision 37). It
+     * has no owner on purpose: it was sent by a stranger ABOUT an account, so it is in no list, export or erasure of it.
+     */
+    public static function identityEvidence(string $evidenceId): self
+    {
+        return new self(Bucket::Vault, 'identity-evidence/'.self::id($evidenceId).'/{fileId}');
+    }
+
     /** The object key for one file. Dates are UTC, like every stored time. */
     public function key(string $fileId, CarbonImmutable $at): string
     {

@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace App\Core\Ui;
 
+use App\Core\Http\Middleware\SiteRobotsHeader;
 use App\Core\Time\Clock;
+use App\Models\User;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
 use Symfony\Component\HttpFoundation\Cookie;
@@ -13,9 +15,9 @@ use Symfony\Component\HttpFoundation\Cookie;
  * The interface preferences of one request (plan-WP-06 decisions 17, 18, 20, R1, R14, R23):
  * language, digits, number grouping, large text, low data, theme and the sidebar state.
  *
- * Order: gallery override (dev only) > cookie > setting > built-in default. The users columns
- * (locale, digits, low_data_mode, large_text) are NOT read yet: their database defaults would beat
- * the settings for everyone (R1). WP-08 turns them on behind an explicit "chosen" marker.
+ * Order: gallery override (dev only) > cookie > the signed-in person's own choice > setting > built-in default.
+ * A users column (locale, digits, low_data_mode, large_text) is read only while its name is in `users.ui_chosen`
+ * (plan-WP-08 decision 10): every column has a database default, which would beat the settings for everyone (R1).
  * Every cookie value is allow-listed before it is used anywhere (R23).
  *
  * On the public website the language in the address wins over all of it (plan-WP-10 decision 4): SiteLocale puts it on the
@@ -122,7 +124,7 @@ final class UiPreferences
         return $this->memo['locale'] ??= (function (): string {
             $enabled = $this->locales();
 
-            foreach ([$this->overrides?->locale, $this->request->cookie(self::LOCALE_COOKIE)] as $chosen) {
+            foreach ([$this->overrides?->locale, $this->request->cookie(self::LOCALE_COOKIE), $this->chosen('locale')] as $chosen) {
                 if (is_string($chosen) && in_array($chosen, $enabled, true)) {
                     return $chosen;
                 }
@@ -143,6 +145,11 @@ final class UiPreferences
             return $override;
         }
 
+        $chosen = $this->chosen('digits');
+        if (in_array($chosen, ['latin', 'bangla'], true)) {
+            return $chosen;
+        }
+
         return $this->memo['digits'] ??= $this->settings->oneOf('lang.digits', 'latin', ['latin', 'bangla']);
     }
 
@@ -155,6 +162,7 @@ final class UiPreferences
     {
         return $this->overrides->largeText
             ?? $this->cookieFlag(self::LARGE_TEXT_COOKIE)
+            ?? $this->chosenFlag('large_text')
             ?? ($this->memo['large'] ??= $this->settings->bool('ui.large_text_default', false));
     }
 
@@ -162,6 +170,7 @@ final class UiPreferences
     {
         return $this->overrides->lowData
             ?? $this->cookieFlag(self::LOW_DATA_COOKIE)
+            ?? $this->chosenFlag('low_data_mode')
             ?? ($this->memo['low'] ??= $this->settings->bool('low_data.default_on', false));
     }
 
@@ -207,6 +216,29 @@ final class UiPreferences
             'low_data' => $this->lowData(),
             'theme' => $this->theme(),
         ];
+    }
+
+    /** What the signed-in person chose for this column; null for a guest, on the public website and for a column they never chose. */
+    private function chosen(string $column): mixed
+    {
+        // A page of the public website never asks who is reading (plan-WP-10 decision 5).
+        if (SiteRobotsHeader::isSiteRequest($this->request)) {
+            return null;
+        }
+        $user = $this->request->user();
+        // An account made in this very request does not hold the database defaults yet: it has chosen nothing.
+        if (! $user instanceof User || ! isset($user->getAttributes()['ui_chosen'])) {
+            return null;
+        }
+
+        return in_array($column, $user->ui_chosen, true) ? $user->getAttribute($column) : null;
+    }
+
+    private function chosenFlag(string $column): ?bool
+    {
+        $value = $this->chosen($column);
+
+        return $value === null ? null : (bool) $value;
     }
 
     private function cookieFlag(string $name): ?bool

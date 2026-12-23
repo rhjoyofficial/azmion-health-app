@@ -75,7 +75,8 @@ final class AppConfigController
                 'digits' => $this->value('lang.digits'),
                 'number_grouping' => $this->value('lang.number_grouping'),
             ],
-            'app' => ['min_version' => $this->value('app.min_version'), 'latest' => $latest],
+            // An object also while no version is stored: an empty PHP array would go out as a list.
+            'app' => ['min_version' => $this->value('app.min_version'), 'latest' => (object) $latest],
             'app_lock' => ['background_seconds' => $this->value('app_lock.background_seconds')],
             'switches' => [
                 'ai_indicator' => $this->value('ai.indicator'),

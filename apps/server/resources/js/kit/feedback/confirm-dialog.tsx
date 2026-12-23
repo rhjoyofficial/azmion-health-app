@@ -29,6 +29,8 @@ export type ReasonRule = {
     maxLength?: number;
     /** Field label; default "Reason". */
     label?: string;
+    /** Hint under the field; default: how long the reason must be. */
+    hint?: string;
 };
 
 export type ConfirmDialogProps = {
@@ -151,7 +153,8 @@ export function ConfirmDialog({
                                         t('feedback.confirm.reason_label')
                                     }
                                     hint={
-                                        anyReason
+                                        reasonRequired.hint ??
+                                        (anyReason
                                             ? t(
                                                   'feedback.confirm.reason_hint_any',
                                               )
@@ -160,7 +163,7 @@ export function ConfirmDialog({
                                                   {
                                                       min: reasonRequired.minLength,
                                                   },
-                                              )
+                                              ))
                                     }
                                     required
                                     disabled={busy}

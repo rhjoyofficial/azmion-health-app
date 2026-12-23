@@ -47,6 +47,14 @@ const CATALOGUE_DEPARTURES = [
     'retention.auth_events.days' => 'plan-WP-07 R26 owner decision, by CR: retention of auth_events and auth_tickets',
     'auth.staff_approval_minutes' => 'WP-09 security review 19 Dec (FIX-1): life of a request that waits for a second admin',
     'auth.admin_grant_cooldown_hours' => 'owner decision B, item 8 (21 Dec): hours a sole admin who locked an admin or removed ADM waits before granting admin power alone',
+    // plan-WP-08 decision 47 (by CR): the six account settings that are not limiters.
+    'accounts.invite_valid_days' => 'plan-WP-08 decisions 14 and 47: days an invitation stays open',
+    'accounts.own_account_wait_days' => 'plan-WP-08 decision 38 (lead, 23 Dec 2026): days another manager may object before an own-account move can be accepted',
+    'caregiver.link_end_presets_days' => 'plan-WP-08 decisions 21 and 47: the end dates a patient may pick for a caregiver link',
+    'data_rights.export_link_hours' => 'plan-WP-08 decisions 30 and 47: hours an export download link works',
+    'data_rights.export_max_downloads' => 'plan-WP-08 decisions 30 and 47: downloads one export allows',
+    'accounts.patient_lookup_daily_alert' => 'plan-WP-08 decisions 36 and 47 (review R15): look-ups by one staff user in a day above which admins are told',
+    'accounts.dependant_restore_days' => 'plan-WP-08 decisions 47 and 49 (review R26): days a removed dependant can be restored and exported',
     'site.indexing_enabled' => 'plan-WP-10 decision 12 and "Shared base" item 5 (lead decision O4, 22 Dec): search engines stay out until the owner switches this on',
     'site.health_note_text' => 'plan-WP-10 decision 36: the note under every health text of the website, in both languages',
     'apps.android_store_url' => 'plan-WP-10 decision 36: the Google Play address of the app (CR-20); empty shows "Coming soon"',
@@ -62,6 +70,10 @@ const CATALOGUE_DEPARTURES = [
     'site.post_topics_max' => 'plan-WP-10 decision 36: topics on one blog post at most',
     'site.videos_per_page' => 'plan-WP-10 decision 36, group V: videos on one page of the public list',
     'site.video_more_count' => 'plan-WP-10 decision 36, group V: more videos beside a video, 0 hides them',
+    // CR-33 (owner decision, 22 Dec 2026).
+    'accounts.phone_move_wait_hours' => 'plan-WP-08 decision 37 and CR-33: hours a lost-number request waits before support may approve it',
+    // CR-28 (owner decision, 22 Dec 2026).
+    'data_rights.deletion_wait_days' => 'plan-WP-08 decisions 33 and 47 and CR-28: days between the accept of a deletion and the erasure',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -70,6 +82,10 @@ const CATALOGUE_NEW_LIMITERS = [
     'site' => 'plan-WP-10 decision 10: page views of the public website per IP',
     'site_search' => 'plan-WP-10 decision 10 (lead amendment of 17 Dec 2026): doctor searches per IP, the spec number of guest search',
     'site_video' => 'plan-WP-10 decision 24a: pieces of public health videos per IP, at most 1 MB each',
+    'invites' => 'plan-WP-08 decisions 14 and 41: invitations per inviter',
+    'invite_sms' => 'plan-WP-08 decisions 14 and 41 (review R5): invitation SMS per invitee phone, never the sign-in code budget',
+    'nid_save' => 'plan-WP-08 decisions 7 and 41 (review R14): NID save tries per account',
+    'patient_lookup' => 'plan-WP-08 decisions 36 and 41 (review R15): patient look-ups per staff user',
 ];
 
 /** Rows spec/08's section would make sensitive that every app must read before sign-in (plan-WP-09 decision 52 c). */
@@ -104,6 +120,11 @@ const CATALOGUE_DEFAULT_CHANGES = [
     'rate_limits.site_search' => [60, 1],
     // plan-WP-10 decision 24a: 240 pieces of 1 MB a minute, about 12 people on standard behind one carrier address.
     'rate_limits.site_video' => [240, 1],
+    // plan-WP-08 decision 47: four new limiters, so their defaults are this plan's.
+    'rate_limits.invites' => [10, 1440],
+    'rate_limits.invite_sms' => ['per_phone' => [1, 1440]],
+    'rate_limits.nid_save' => [3, 1440],
+    'rate_limits.patient_lookup' => [30, 60],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */
@@ -117,7 +138,8 @@ const CATALOGUE_ALLOWED_LISTS = [
     'two_step.roles_may_disable' => ['PAT', 'FAD', 'DOC', 'DUT'],
     'lang.enabled' => ['bn', 'en'],
     'consult.types' => ['video', 'audio'],
-    'accounts.profile_required_fields' => ['name', 'birth_date', 'sex', 'area', 'blood_group', 'photo', 'preferred_language'],
+    // plan-WP-08 decision 6 (by CR): photo leaves the list; no persons column and no screen hold a photo.
+    'accounts.profile_required_fields' => ['name', 'birth_date', 'sex', 'area', 'blood_group', 'preferred_language'],
     // The checkout purpose types of spec/02 M08 (checkouts_purpose_type_check).
     'documents.invoice_purposes' => ['booking', 'doctor_chat', 'package', 'plan', 'service_order', 'wallet_topup', 'fee_difference'],
 ];
@@ -175,11 +197,21 @@ const CATALOGUE_STEP_UP_ROLE = [
     // Owner decision B, item 8: how long a sole admin who lowered the admin count waits before granting admin power
     // alone; a hijacked session could otherwise shorten it (security value, class role).
     'auth.admin_grant_cooldown_hours',
+    // plan-WP-08 decisions 46 and 47 (lead decision O2, 21 Dec 2026): how long someone may act in another person's
+    // record (caregiver end dates, the restore window of a removed dependant) and the insider look-up alarm of AD-09.
+    'caregiver.link_end_presets_days', 'accounts.dependant_restore_days', 'rate_limits.patient_lookup',
+    'accounts.patient_lookup_daily_alert',
     // Shared base of WP-10 and WP-11 (lead decision of 22 Dec): opens the website to search engines. Not class brand:
     // the settings editor refuses that class and /admin/brand writes the brand.* keys only, so no page could write it.
     'site.indexing_enabled',
     // plan-WP-10 decision 36 (lead decision O5): a link on the public home page, so a stolen session cannot change it.
     'apps.android_store_url', 'apps.ios_store_url',
+    // CR-33: the time an owner has to stop a move of their account to another number; a hijacked session could end it.
+    'accounts.phone_move_wait_hours',
+    // CR-28: how long a person can come back after an accepted deletion.
+    'data_rights.deletion_wait_days',
+    // Decision 38: the days another manager has to stop the hand-over of a child's record; a hijacked session could end them.
+    'accounts.own_account_wait_days',
 ];
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
@@ -304,7 +336,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 234 definitions with unique keys and every field', function (): void {
+it('holds 247 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -323,8 +355,8 @@ it('holds 234 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(234)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(234)
+    expect($rows)->toHaveCount(247)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(247)
         ->and($problems)->toBe([]);
 });
 
@@ -450,7 +482,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(234)
+        ->and(count(catalogueRows()))->toBe(247)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -458,7 +490,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-10 decision 36: the twelve website settings join, ten of class none (141 to 151), the two store addresses role (30 to 32).
         // plan-WP-10 group V: rate_limits.site_video, site.videos_per_page and site.video_more_count join, class none (151 to 154).
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 154, 'role' => 32, 'spec' => 1]);
+        // plan-WP-10: 17 new rows, two of them role; plan-WP-08: 13 new rows, seven of them role (its decisions 38 and 47, CR-28, CR-33).
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 160, 'role' => 39, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -490,7 +523,7 @@ it('sweeps the whole catalogue for money and role settings: each needs step-up o
     }
 
     expect($problems)->toBe([])
-        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(80);
+        ->and(collect(catalogueRows())->where('step_up', true)->count())->toBe(87); // plan-WP-10: the two store addresses; CR-33: accounts.phone_move_wait_hours; CR-28: data_rights.deletion_wait_days; decision 38: accounts.own_account_wait_days
 });
 
 it('keeps the departure rows as decided (J1)', function (): void {
@@ -640,7 +673,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 234 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 247 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -689,7 +722,7 @@ it('seeds exactly the 234 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(234)
+    expect($stored)->toHaveCount(247)
         ->and($problems)->toBe([]);
 });
 
@@ -763,6 +796,16 @@ it('passes every registered save check (cross-setting and format) on the full se
 
     // 23: BrandLogoFile joins (AdminServiceProvider, plan-WP-09 decision 25); its default null passes.
     // 24: StoreAddress joins (WebServiceProvider, plan-WP-10 decision 36); its empty default passes.
-    expect($checks)->toBe(24)
+    // 25: ExportLinkWithinRetention joins (AccountsServiceProvider, plan-WP-08 decision 47); 24 hours within 7 days.
+    // 26: DeletionWaitWithinSecurityLog joins (AccountsServiceProvider, plan-WP-08 decision 51); 60 days within 90.
+    expect($checks)->toBe(26)
         ->and($problems)->toBe([]);
+});
+
+it('waits 60 days before an accepted deletion ends, never under 14 or over 90, for new acceptances only (CR-28)', function (): void {
+    expect(catalogueRows()['data_rights.deletion_wait_days'])->toMatchArray([
+        'spec_row' => null, 'type' => 'int', 'default' => 60, 'min' => 14, 'max' => 90,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+    ]);
 });

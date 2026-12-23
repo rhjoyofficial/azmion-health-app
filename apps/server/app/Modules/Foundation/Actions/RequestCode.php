@@ -37,11 +37,15 @@ final class RequestCode
      *
      * @throws CodeProblem
      */
-    public function handle(string $phone, string $purpose, Surface $surface, string $locale = 'bn', ?User $user = null): CodeRequested
+    /**
+     * @param  CodePurpose|null  $serverPurpose  a server-only purpose (plan-WP-08 decision 14): when given it replaces
+     *                                           what the request asked for; it is never read from a request
+     */
+    public function handle(string $phone, string $purpose, Surface $surface, string $locale = 'bn', ?User $user = null, ?CodePurpose $serverPurpose = null): CodeRequested
     {
         $e164 = BdPhone::tryParse($phone) ?? throw CodeProblem::phoneInvalid();
 
-        $asked = CodePurpose::forRequest($purpose, $surface) ?? throw CodeProblem::purposeNotAllowed();
+        $asked = $serverPurpose ?? CodePurpose::forRequest($purpose, $surface) ?? throw CodeProblem::purposeNotAllowed();
         // The phone move codes belong to the signed-in account; no other purpose carries a user to the job.
         $userId = null;
         if (in_array($asked, [CodePurpose::PhoneChangeOld, CodePurpose::PhoneChangeNew], true)) {

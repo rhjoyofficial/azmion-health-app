@@ -33,7 +33,8 @@ export function RadioGroup<T extends string>({
     hint?: ReactNode;
     error?: string;
     options: RadioOption<T>[];
-    value?: T;
+    /** `null` = nothing chosen (a form that starts clean again); left out = the group keeps it itself. */
+    value?: T | null;
     defaultValue?: T;
     onChange?: (value: T) => void;
     name?: string;

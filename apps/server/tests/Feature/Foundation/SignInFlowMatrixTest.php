@@ -242,7 +242,8 @@ it('answers each account state with the right step or problem (pairwise, decisio
         'patient locked' => ['problem', 'account_locked'],
         // Group A's DeliverCode sends no code to a locked staff account (enumeration-safe): any code is wrong.
         'staff locked' => ['problem', 'code_invalid'],
-        'patient closed' => ['problem', 'number_had_account'],
+        // plan-WP-08 decision 51 (CR-28): switched off, not gone. After the code and the PIN the person may keep the account.
+        'patient closed' => ['redirect', '/app/sign-in/gates/keep-account'],
         'patient reset required' => ['redirect', '/app/pin/forgot'],
         'staff reset required' => ['problem', 'ask_admin'],
         'staff without pin, window open' => ['redirect', '/admin/sign-in/gates/set-pin'],
@@ -263,7 +264,7 @@ it('answers each account state with the right step or problem (pairwise, decisio
 
 it('a gate URL opened without passing the step before it is refused and restarts the sign-in (decision 26)', function (string $url): void {
     $this->get($url)->assertRedirect(preg_replace('#/(sign-in/.*|pin/forgot.*)$#', '/sign-in', $url) ?? $url);
-    $this->post($url, ['pin' => '927361', 'pin_confirmation' => '927361', 'method' => 'pin', 'ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1]])->assertRedirect(preg_replace('#/(sign-in/.*|pin/forgot.*)$#', '/sign-in', $url) ?? $url);
+    $this->post($url, ['pin' => '927361', 'pin_confirmation' => '927361', 'method' => 'pin', 'ticks' => ['signup_required' => true], 'versions' => ['signup_required' => 1], 'shownLocale' => 'bn'])->assertRedirect(preg_replace('#/(sign-in/.*|pin/forgot.*)$#', '/sign-in', $url) ?? $url);
     $this->assertGuest();
 })->with(['/console/sign-in/second-step', '/admin/sign-in/gates/set-pin', '/admin/sign-in/gates/enrol', '/app/sign-in/gates/consent']);
 

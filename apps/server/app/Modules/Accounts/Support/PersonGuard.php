@@ -1,0 +1,89 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Support;
+
+use App\Core\Audit\AuditContext;
+use App\Models\User;
+use App\Modules\Accounts\Models\FamilyMember;
+use App\Modules\Accounts\Models\Person;
+use Illuminate\Support\Facades\Gate;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+
+/**
+ * May this viewer do this to that person (plan-WP-08 decisions 3 and 4, review RW8A-SEC M3): PersonAccess names the
+ * basis, a basis that is not the viewer's own also needs `accounts.acting_for.use`, and the audit context gets the role
+ * the viewer acts in. BindPerson asks it for every route with `{person}`; a route that finds its person through a link or
+ * a group asks it in its Action. No yes is a 404, never a 403.
+ *
+ * Two written exceptions, which ask PersonAccess or the link alone: RestoreDependant (the last holder has lost the family
+ * role with the removal it undoes), and a caregiver who ends their own link (giving access up needs no permission).
+ */
+final class PersonGuard
+{
+    public function __construct(
+        private readonly PersonAccess $access,
+        private readonly Families $families,
+        private readonly AuditContext $audit,
+    ) {}
+
+    /** The basis of the first of $scopes that says yes, or 404. */
+    public function authorize(User $viewer, string $personId, Scope ...$scopes): PersonBasis
+    {
+        $basis = null;
+        foreach ($scopes as $scope) {
+            $basis ??= $this->access->allows($viewer, $personId, $scope);
+        }
+        if ($basis === null || ! self::holdsKey($viewer, $basis)) {
+            throw new NotFoundHttpException;
+        }
+        $this->audit->setActorRole(match ($basis) {
+            PersonBasis::Own => 'PAT',
+            PersonBasis::Caregiver => 'CG',
+            PersonBasis::FamilyManager, PersonBasis::Shared => 'FAD',
+        });
+
+        return $basis;
+    }
+
+    /**
+     * The same question about someone who is not the caller (the sender of an invitation, at its accept): the basis or
+     * null, and nothing written into the audit context, which is the caller's.
+     */
+    public function basisOf(User $someone, string $personId, Scope $scope): ?PersonBasis
+    {
+        $basis = $this->access->basis($someone, $personId, $scope);
+
+        return $basis !== null && self::holdsKey($someone, $basis) ? $basis : null;
+    }
+
+    private static function holdsKey(User $user, PersonBasis $basis): bool
+    {
+        return $basis === PersonBasis::Own || Gate::forUser($user)->allows(AccountPermissions::ACTING_FOR);
+    }
+
+    /**
+     * Locks the family that manages this person, then the person (the lock order of Families), and forgets every answer
+     * given before: whoever asks next reads what is true until this transaction ends. An Action that gives access away asks
+     * once before it, for the quick 404, and once after it: the manager may have been removed in between (review L6).
+     */
+    public function lock(string $personId): Person
+    {
+        $groups = FamilyMember::query()->where('person_id', $personId)->where('member_role', 'dependant')->whereNull('left_at')
+            ->orderBy('family_group_id')->pluck('family_group_id');
+        foreach ($groups as $groupId) {
+            $this->families->lock((string) $groupId);
+        }
+        $person = Person::query()->whereKey($personId)->lockForUpdate()->firstOrFail();
+        $this->access->forget();
+
+        return $person;
+    }
+
+    /** The caregiver of a link gives it up: the audit rows name the caregiver role and the person, also a removed one. */
+    public function asCaregiverOf(string $personId): void
+    {
+        $this->audit->setActorRole('CG')->setActingForPersonId($personId);
+    }
+}

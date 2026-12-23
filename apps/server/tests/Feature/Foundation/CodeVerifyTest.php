@@ -279,3 +279,45 @@ it('adds the audience by a reversible migration that voids the codes issued with
         ->and($old->audience)->toBe('patient')
         ->and($old->consumed_at)->not->toBeNull();
 });
+
+// plan-WP-08 decisions 14 and 37: a server-only purpose is checked through the same optional last argument; the
+// guest's phone_move_new code and the signed-in phone_change_new code never pass for each other.
+
+it('passes a phone_move_new code only through the serverPurpose argument (plan-WP-08 decision 14)', function (): void {
+    app(RequestCode::class)->handle($this->phone, 'x', Surface::PatientWeb, 'en', null, CodePurpose::PhoneMoveNew);
+    $body = MessageLog::query()->where('to_hash', Bytea::literal($this->hash))->orderByDesc('created_at')->orderByDesc('id')->firstOrFail()->body_enc;
+    preg_match('/\b(\d{6})\b/', $body, $match);
+
+    try {
+        $this->verify->handle($this->phone, 'phone_move_new', Surface::PatientWeb, $match[1]);
+        $this->fail('expected a refusal');
+    } catch (CodeProblem $problem) {
+        expect($problem->problemCode)->toBe('purpose_not_allowed');
+    }
+
+    $check = $this->verify->handle($this->phone, 'sign_in', Surface::PatientWeb, $match[1], CodePurpose::PhoneMoveNew);
+
+    expect($check->passed)->toBeTrue()
+        ->and($check->purpose)->toBe(CodePurpose::PhoneMoveNew)
+        ->and(codesVerifyRow($this->hash)->consumed_at)->not->toBeNull();
+});
+
+it('never lets a phone_move_new code pass a sign-in check, nor a sign-in code pass a phone_move_new check (plan-WP-08 decision 37)', function (): void {
+    app(RequestCode::class)->handle($this->phone, 'x', Surface::PatientWeb, 'en', null, CodePurpose::PhoneMoveNew);
+    $move = MessageLog::query()->where('to_hash', Bytea::literal($this->hash))->orderByDesc('created_at')->orderByDesc('id')->firstOrFail()->body_enc;
+    preg_match('/\b(\d{6})\b/', $move, $match);
+
+    expect($this->verify->handle($this->phone, 'sign_in', Surface::PatientWeb, $match[1])->passed)->toBeFalse();
+
+    $signIn = codesVerifyAsk($this->phone, 'sign_in', Surface::PatientWeb);
+
+    expect($this->verify->handle($this->phone, 'x', Surface::PatientWeb, $signIn, CodePurpose::PhoneMoveNew)->passed)->toBeFalse();
+});
+
+it('never lets a signed-in phone_change_new code pass the guest check (plan-WP-08 decision 37)', function (): void {
+    $user = User::factory()->withPhone('+8801812345678')->create();
+    $code = codesVerifyAsk($this->phone, 'phone_change_new', Surface::PatientWeb, $user);
+
+    expect($this->verify->handle($this->phone, 'x', Surface::PatientWeb, $code, CodePurpose::PhoneMoveNew)->passed)->toBeFalse()
+        ->and($this->verify->handle($this->phone, 'phone_change_new', Surface::PatientWeb, $code)->passed)->toBeTrue();
+});

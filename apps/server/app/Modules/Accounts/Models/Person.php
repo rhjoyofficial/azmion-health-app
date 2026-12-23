@@ -6,8 +6,11 @@ namespace App\Modules\Accounts\Models;
 
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use App\Modules\Accounts\Support\SwitchedOff;
+use Carbon\CarbonImmutable;
 use Database\Factories\Accounts\PersonFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,6 +22,10 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * A trigger keeps user_id on patient logins only. deleted_at is a plain column, not Laravel soft deletes:
  * the profile's records stay and the module's Actions decide what a removed profile still shows.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property CarbonImmutable|null $birth_date
+ * @property CarbonImmutable|null $own_account_offer_at
+ * @property CarbonImmutable|null $own_account_moved_at
  */
 #[UseFactory(PersonFactory::class)]
 final class Person extends Model
@@ -44,6 +51,29 @@ final class Person extends Model
             'created_at' => 'immutable_datetime',
             'updated_at' => 'immutable_datetime',
         ];
+    }
+
+    /**
+     * A person who can be shown or picked: not removed, not erased and not switched off (CR-28). Every query that puts a
+     * person in front of somebody else takes this scope and never filters by hand; a raw query takes the same text from
+     * SwitchedOff::openSql(). tests/Architecture/RulesTest.php names the few files that look for the others on purpose.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopeOpen(Builder $query): void
+    {
+        $query->whereRaw(SwitchedOff::openSql('persons'));
+    }
+
+    /**
+     * A person who is still there: open() and the switched-off. Only for a row that must outlive the wait of a deletion
+     * (whom something is shared with or hidden from, and the name in such a row); it never says that a record may be read.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopePresent(Builder $query): void
+    {
+        $query->whereRaw(SwitchedOff::presentSql('persons'));
     }
 
     /** @return BelongsTo<User, $this> */

@@ -23,6 +23,9 @@ enum CodePurpose: string
     case CaregiverInvite = 'caregiver_invite';
     case ConsentProof = 'consent_proof';
     case AssistSession = 'assist_session';
+    // plan-WP-08 decision 37: the guest's code on the lost-number page. Server-only: sent and checked only through the
+    // $serverPurpose argument of RequestCode and VerifyCode, never on the requestable list, a family of its own.
+    case PhoneMoveNew = 'phone_move_new';
 
     private const array REQUESTABLE = ['sign_up', 'sign_in', 'staff_sign_in', 'new_device', 'pin_reset', 'phone_change_old', 'phone_change_new'];
 

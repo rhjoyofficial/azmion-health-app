@@ -82,15 +82,18 @@ final class ConsumeTicket
      * ended a phone move still open, the round 5 follow-up every other kind too: a forgot-PIN ticket won before the
      * lock still reset the PIN after it). A spent ticket answers 409 ticket_used, also after an unlock. Called under
      * the account's row lock. Returns how many were open.
+     *
+     * @param  bool  $freezeToo  also the freeze links: when a number comes back, the one a thief's number got must not
+     *                           lock the owner out again (plan-WP-08 decision 37)
      */
-    public function voidAll(string $userId): int
+    public function voidAll(string $userId, bool $freezeToo = false): int
     {
         $at = $this->clock->now()->format('Y-m-d H:i:s.uP');
 
         // Every kind that acts on the account (pin_reset, second_step, phone_change; sign_up has no account yet), never
         // the freeze link: it is bound to the replaced number and must keep working after a lock (round 5 follow-up).
-        return DB::update('UPDATE auth_tickets SET consumed_at = ?, updated_at = ? WHERE user_id = ? AND kind <> ? AND consumed_at IS NULL',
-            [$at, $at, $userId, TicketKind::Freeze->value]);
+        return DB::update('UPDATE auth_tickets SET consumed_at = ?, updated_at = ? WHERE user_id = ? AND (? OR kind <> ?) AND consumed_at IS NULL',
+            [$at, $at, $userId, $freezeToo ? 'true' : 'false', TicketKind::Freeze->value]);
     }
 
     /**

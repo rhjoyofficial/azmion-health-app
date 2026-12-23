@@ -27,24 +27,33 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-10 group A: the pages read the two store addresses, the health note, the page size of the blog and the four counts
 // of the home page: 189 to 181.
 // plan-WP-10 group V: the video pages read videos.enabled and videos.disclaimer_text; rate_limits.site_video joins: 178 to 177.
-const SETTINGS_NOT_READ_YET_MAX = 177;
+// plan-WP-08 decision 47: the ten new definitions join with their definitions (the four limiters are read at run time
+// by name; the six others leave as the WP-08 code that reads them lands, step 1 and waves 1 and 2): 178 to 188.
+// plan-WP-08 decision 49: PersonAccess reads accounts.dependant_restore_days (the restore window): 188 to 187.
+// plan-WP-08 step 2 group A: family.max_members, accounts.invite_valid_days, caregiver.may_share_recordings and
+// caregiver.link_end_presets_days are read now: 187 to 183.
+// plan-WP-08 step 2 group D2: accounts.patient_lookup_daily_alert is read now (Support\StaffLookups): 183 to 182.
+// plan-WP-08 step 2 group D1: the settings of data requests and exports are read now: 182 to 178.
+// The same group: accounts.phone_move_evidence_days is read now (Jobs\PurgePhoneMoveEvidenceJob): 178 to 177.
+// WP-10 and WP-08 joined: 178, one less by each: 176.
+const SETTINGS_NOT_READ_YET_MAX = 176;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
     'access.emergency_review_days',
-    'accounts.phone_move_evidence_days', 'ai.adapter.llm', 'ai.adapter.ocr',
+    'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
     'booking.hold_minutes', 'booking.max_reschedules', 'booking.reschedule_min_hours',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
-    'calls.sms_fallback_seconds', 'calls.token_minutes', 'caregiver.may_share_recordings', 'complaints.resolve_days',
-    'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'data_rights.response_days', 'doctor.brief',
+    'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
+    'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka', 'doctors.approval_checklist', 'doctors.credential_warn_days',
     'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
-    'family.max_members', 'followup.report_window_days', 'fraud.max_accounts_per_device',
+    'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'intake.voice_note.max_seconds', 'invite.reward_tokens', 'invite.reward_tokens_new_user',
@@ -71,7 +80,7 @@ const SETTINGS_NOT_READ_YET = [
     'retention.audit_logs.years', 'retention.backup_runs.days', 'retention.call_quality.days',
     'retention.complaints.years', 'retention.consent_records.years_after_close', 'retention.data_rights.years',
     'retention.deletion_logs.years', 'retention.device_sessions.days_after_revoke',
-    'retention.doctors.years_after_leave', 'retention.exports.days', 'retention.finance.years',
+    'retention.doctors.years_after_leave', 'retention.finance.years',
     'retention.fraud_signals.years', 'retention.health_records.years_after_last_activity',
     'retention.incidents.years', 'retention.message_logs.days', 'retention.notifications.days',
     'retention.operations.years', 'retention.perks.years', 'retention.quality.years', 'retention.recordings.years',
@@ -86,6 +95,8 @@ const SETTINGS_NOT_READ_YET = [
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
     'videos.doctor_needs_approval', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
+    // plan-WP-08 decision 47: new definitions, by CR.
+    'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
 ];
 
 /**

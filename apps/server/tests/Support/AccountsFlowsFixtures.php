@@ -40,6 +40,8 @@ final class AccountsFlowsFixtures
             'ticket' => $ticket,
             'ticks' => ['signup_required' => true, 'signup_optional' => false],
             'versions' => self::versions(),
+            // The language of the texts the app showed (WP-08, consent): one text per key, version and language.
+            'shownLocale' => 'bn',
             'name' => 'Rahima Begum',
             'birth_date' => '1990-04-12',
             'sex' => 'female',
@@ -55,10 +57,15 @@ final class AccountsFlowsFixtures
         return (string) DB::table('areas')->where('level', 'upazila')->orderBy('sort')->value('id');
     }
 
-    /** Publish a new version of a sign-up document (both languages); every older consent becomes stale. */
+    /**
+     * Publish a new version of a sign-up document (both languages); every older consent becomes stale. As
+     * PublishConsentText does (plan-WP-08 decision 25), the published version it replaces is retired first: the
+     * database keeps one published version per key and language.
+     */
     public static function publishNewVersion(string $key = 'signup_required'): int
     {
         $rows = DB::table('consent_documents')->where('key', $key)->orderByDesc('version')->get()->groupBy('locale');
+        DB::table('consent_documents')->where('key', $key)->where('status', 'published')->update(['status' => 'retired']);
         $version = 0;
         foreach ($rows as $versions) {
             $latest = (array) $versions->first();

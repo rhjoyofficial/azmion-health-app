@@ -68,15 +68,21 @@ const SAMPLE_DATA_TABLES = [
  */
 const SAMPLE_DATA_MENUS = [
     'PAT' => null, 'FAD' => null, 'CG' => null, 'DOC' => null, 'DUT' => null, 'SUP' => null,
-    'HW' => ['home', 'security'],
-    'PU' => ['home', 'security'],
-    'OPS' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'staff', 'areas', 'helplines', 'hospitals', 'security'],
+    // The key of the consent log is also the right to one's own history, so its item shows to a health worker and a
+    // partner; the page itself lets in admins and, with a reason, operations (plan-WP-08 decision 28).
+    'HW' => ['home', 'consent-log', 'security'],
+    'PU' => ['home', 'consent-log', 'security'],
+    'OPS' => [
+        'home', 'patient-lookup', 'phone-moves', 'data-requests', 'medicine-rules', 'danger-signs', 'critical-values',
+        'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'security',
+    ],
     'FIN' => ['home', 'settings-all', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'settings-all', 'helplines', 'hospitals', 'security'],
-    'ML' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'ML' => ['home', 'data-requests', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ADM' => [
-        'home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'settings-all', 'roles', 'staff',
-        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
+        'home', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'medicine-rules', 'danger-signs',
+        'critical-values', 'pages', 'blog', 'blog-topics', 'consent-texts', 'settings-all', 'roles', 'staff', 'staff-approvals', 'areas',
+        'helplines', 'hospitals', 'brand', 'consent-log', 'security',
     ],
     'APR' => ['home', 'settings-all', 'security'],
 ];

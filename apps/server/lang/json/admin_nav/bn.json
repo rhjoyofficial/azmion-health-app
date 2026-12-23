@@ -43,5 +43,11 @@
     "admin_nav.helplines": "হেল্পলাইন",
     "admin_nav.hospitals": "হাসপাতাল",
     "admin_nav.settings_all": "সব সেটিংস",
-    "admin_nav.staff_approvals": "অনুমোদনের অপেক্ষায়"
+    "admin_nav.staff_approvals": "অনুমোদনের অপেক্ষায়",
+    "admin_nav.patient_lookup": "রোগীর অ্যাকাউন্ট",
+    "admin_nav.phone_moves": "নম্বর স্থানান্তরের অনুরোধ",
+    "admin_nav.data_requests": "ডেটা অধিকারের অনুরোধ",
+    "admin_nav.legal_holds": "আইনি সংরক্ষণ",
+    "admin_nav.consent_texts": "সম্মতির লেখা",
+    "admin_nav.consent_log": "সম্মতির লগ"
 }

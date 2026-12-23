@@ -8,6 +8,7 @@ import type { LucideIcon } from 'lucide-react';
 import { toast as sonner } from 'sonner';
 import { Toaster } from '@/components/ui/sonner';
 import { useFlashToast } from '@/hooks/use-flash-toast';
+import { useLimitToast } from '@/hooks/use-limit-toast';
 import { Icon } from '@/kit/icons/icon';
 import { useI18n } from '@/kit/i18n/i18n';
 import { cn } from '@/lib/utils';
@@ -101,12 +102,13 @@ export const toast = {
 
 /**
  * The toast region with its name in the page language. KitRoot mounts it once (it needs the
- * I18nProvider); server flashes (`Inertia::flash('toast', ...)`) show through it.
+ * I18nProvider); server flashes (`Inertia::flash('toast', ...)`) and used-up limits show through it.
  */
 export function KitToaster() {
     const { t } = useI18n();
 
     useFlashToast();
+    useLimitToast();
 
     return <Toaster containerAriaLabel={t('feedback.toast.region')} />;
 }

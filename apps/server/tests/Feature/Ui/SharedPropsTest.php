@@ -48,9 +48,11 @@ it('shares exactly the allow-listed keys and nothing else', function (): void {
 
     // `name` and `sidebarOpen` left with the starter shell (plan-WP-09 decision 47).
     // `stepUp` and `problem` (lead change L-1, plan-WP-09 step 4) are null off the signed-in admin surface.
-    expect(array_keys($props))->toEqualCanonicalizing(['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem'])
+    expect(array_keys($props))->toEqualCanonicalizing(['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson'])
         ->and($props['stepUp'])->toBeNull()
         ->and($props['problem'])->toBeNull()
+        // The person picked on the patient website (plan-WP-08 decision 2): null for a guest and everywhere else.
+        ->and($props['pickedPerson'])->toBeNull()
         ->and(array_keys($props['prefs']))->toEqualCanonicalizing(['locale', 'locales', 'digits', 'number_grouping', 'large_text', 'low_data', 'theme'])
         ->and(array_keys($props['brand']))->toEqualCanonicalizing(['name_en', 'name_bn', 'name', 'logo_url', 'css_vars', 'version']);
 });

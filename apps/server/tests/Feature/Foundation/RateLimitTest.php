@@ -57,7 +57,7 @@ function codesLimitSetting(string $key, mixed $value): void
     app(SettingsService::class)->forget([$key]);
 }
 
-it('registers all 18 limiters (spec/03 8.3, media, site, site_search and site_video), each read from its rate_limits setting', function (string $name, array $expected): void {
+it('registers all 22 limiters (spec/03 8.3, media, the three of the website and the four of WP-08), each read from its rate_limits setting', function (string $name, array $expected): void {
     $limits = codesLimitsFor($name, codesLimitRequest(headers: ['X-Device-Id' => 'install-1'], input: ['phone' => '01712345678']));
 
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
@@ -80,7 +80,22 @@ it('registers all 18 limiters (spec/03 8.3, media, site, site_search and site_vi
     'site (website pages, per IP; plan-WP-10 decision 10)' => ['site', [[300, 60]]],
     'site_search (a request without search text is not counted; plan-WP-10 decision 10)' => ['site_search', []],
     'site_video (pieces of a video, per IP; plan-WP-10 decision 24a)' => ['site_video', [[240, 60]]],
+    // plan-WP-08 decision 41: per inviter, per account and per staff user (the caller key).
+    'invites (per inviter; plan-WP-08)' => ['invites', [[10, 86400]]],
+    'nid_save (per account; plan-WP-08)' => ['nid_save', [[3, 86400]]],
+    'patient_lookup (per staff user; plan-WP-08)' => ['patient_lookup', [[30, 3600]]],
+    // invite_sms is an object counted only by hitPhone in the Action; a route that named it would fail closed.
+    'invite_sms (no route carries it: one try a minute; plan-WP-08)' => ['invite_sms', [[1, 60]]],
 ]);
+
+it('counts invitation SMS per invitee phone through hitPhone, apart from the sign-in code budget (plan-WP-08 decision 14)', function (): void {
+    $hash = BlindIndex::of(BlindIndex::PHONE, '+8801712345678');
+
+    expect(RateLimits::hitPhone('invite_sms', 'per_phone', $hash))->toBeNull()
+        ->and(RateLimits::hitPhone('invite_sms', 'per_phone', $hash))->toBeInt()->toBeGreaterThan(3600)->toBeLessThanOrEqual(86400)
+        ->and(RateLimits::hitPhone('otp_send', 'per_phone', $hash))->toBeNull()
+        ->and(RateLimits::hitPhone('invite_sms', 'per_phone', BlindIndex::of(BlindIndex::PHONE, '+8801812345678')))->toBeNull();
+});
 
 it('reads the per-IP count of the sign-in limiters from their own per_ip member, never the per-account one (B-A5)', function (string $name, string $main, array $mainPair): void {
     $request = codesLimitRequest('203.0.113.7', ['phone' => '01712345678', 'ticket' => codesLimitTicket('a')]);
@@ -104,8 +119,9 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 18 limiters of the settings catalogue', function (): void {
-    expect(RateLimits::LIMITERS)->toHaveCount(18)
+it('names exactly the 22 limiters of the settings catalogue', function (): void {
+    // The 15 of main, three of plan-WP-10 (site, site_search, site_video) and four of plan-WP-08 decision 41.
+    expect(RateLimits::LIMITERS)->toHaveCount(22)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 

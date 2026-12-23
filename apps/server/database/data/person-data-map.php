@@ -1,0 +1,185 @@
+<?php
+
+declare(strict_types=1);
+
+/*
+ * The person-data map (plan-WP-08 decision 31): what an export and an erasure do with EVERY column that holds or points
+ * at a person. Read by App\Core\DataRights\PersonDataMap; tests/Feature/Core/DataRights/PersonDataMapTest.php fails the
+ * build when a foreign key to `persons` or `users`, a column of the Core README "No FK by design" list or a column of
+ * `identifying_columns` has no row here.
+ *
+ * rows: 'table.column' => the five fields.
+ *   subject      'person' (the default kind: a patient or a dependant) or 'user' (a login with no person: doctor,
+ *                staff, partner; handled by a UserDataSection of its own work package, decision 31).
+ *   export       the key of the section that exports it, or 'none: <reason>'.
+ *   erase        'delete', 'anonymise:<column,column>', 'keep_tombstoned: <legal reason>' or
+ *                'keep_until_retention:<setting key>' (App\Core\DataRights\ErasureStrategy reads it).
+ *   owner_wp     the work package that builds the section.
+ *   implemented  true only when a registered section handles it; each later work package flips its own rows, and
+ *                WP-26's trace check requires none left false.
+ *
+ * actor_reference: columns that only record who did something. Kept; the `users` row they point at becomes a
+ * tombstone. They need no row, but a new one is still seen by the test (it must join this list or get a row).
+ *
+ * identifying_columns: columns that identify a person without any id (decision 31 point 4). Each has a row too.
+ */
+
+return [
+    'rows' => [
+        // M02 Accounts (WP-08).
+        'persons.id' => ['subject' => 'person', 'export' => 'accounts.profile', 'erase' => 'keep_tombstoned: the row stays as the tombstone other records point at ("Erased person", fields emptied, erased_at)', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'persons.user_id' => ['subject' => 'person', 'export' => 'accounts.profile', 'erase' => 'keep_tombstoned: points at the login, which is tombstoned by TombstoneLogin', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'person_identities.person_id' => ['subject' => 'person', 'export' => 'accounts.profile', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'person_allergies.person_id' => ['subject' => 'person', 'export' => 'accounts.profile', 'erase' => 'keep_tombstoned: doctor-recorded entries are clinical records kept restricted (BR-13); patient-recorded entries are deleted', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'person_conditions.person_id' => ['subject' => 'person', 'export' => 'accounts.profile', 'erase' => 'keep_tombstoned: doctor-recorded entries are clinical records kept restricted (BR-13); patient-recorded entries are deleted', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'privacy_rules.person_id' => ['subject' => 'person', 'export' => 'accounts.profile', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'privacy_rules.hidden_from_user_id' => ['subject' => 'person', 'export' => 'none: the rule is another person\'s choice', 'erase' => 'keep_tombstoned: the rule belongs to the other person and points at the tombstoned login', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'family_groups.holder_user_id' => ['subject' => 'person', 'export' => 'accounts.family', 'erase' => 'keep_tombstoned: a group that lives on is handed to another adult first; a group that dissolves keeps no holder', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'family_groups.name' => ['subject' => 'person', 'export' => 'accounts.family', 'erase' => 'anonymise:name', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'family_members.person_id' => ['subject' => 'person', 'export' => 'accounts.family', 'erase' => 'keep_tombstoned: the person leaves every group; the left row is the record of who managed whom', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'account_invitations.person_id' => ['subject' => 'person', 'export' => 'accounts.family', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'account_invitations.accepted_user_id' => ['subject' => 'person', 'export' => 'accounts.family', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'account_invitations.phone_hash' => ['subject' => 'person', 'export' => 'none: a keyed hash, it names nobody by itself', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'account_invitations.phone_last3' => ['subject' => 'person', 'export' => 'accounts.family', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'caregiver_links.person_id' => ['subject' => 'person', 'export' => 'accounts.caregivers', 'erase' => 'keep_tombstoned: every link is ended; the ended row is the record of who acted for the person', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'caregiver_links.caregiver_user_id' => ['subject' => 'person', 'export' => 'accounts.caregivers', 'erase' => 'keep_tombstoned: every link is ended; the ended row is the record of who acted for the person', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'access_grants.person_id' => ['subject' => 'person', 'export' => 'accounts.caregivers', 'erase' => 'keep_tombstoned: every grant is revoked; the revoked row is the record of who could see what', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'access_grants.grantee_id' => ['subject' => 'person', 'export' => 'accounts.caregivers', 'erase' => 'keep_tombstoned: every grant is revoked; the revoked row is the record of who could see what', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'consent_records.person_id' => ['subject' => 'person', 'export' => 'accounts.consent', 'erase' => 'keep_until_retention:retention.consent_records.years_after_close', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'data_rights_requests.person_id' => ['subject' => 'person', 'export' => 'accounts.requests', 'erase' => 'keep_until_retention:retention.data_rights.years', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'data_rights_requests.details_enc' => ['subject' => 'person', 'export' => 'accounts.requests', 'erase' => 'anonymise:details_enc', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'data_rights_requests.outcome_enc' => ['subject' => 'person', 'export' => 'accounts.requests', 'erase' => 'anonymise:outcome_enc', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'export_jobs.person_id' => ['subject' => 'person', 'export' => 'none: the export itself; its file is deleted at erasure', 'erase' => 'keep_until_retention:retention.exports.days', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'legal_holds.person_id' => ['subject' => 'person', 'export' => 'none: a legal hold is not shown to the person (decision 34)', 'erase' => 'keep_tombstoned: a live hold blocks erasure; a released hold is kept as the legal record', 'owner_wp' => 'WP-08', 'implemented' => true],
+
+        // M01 Foundation and the Core logs the erasure keeps or deletes (WP-08, decision 33).
+        'users.id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'keep_tombstoned: the login is tombstoned by TombstoneLogin (status erased); other records point at it', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'user_roles.user_id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'keep_tombstoned: every role is revoked; the row is the record of who held which role', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'user_two_factor.user_id' => ['subject' => 'person', 'export' => 'none: two-step secrets are never exported', 'erase' => 'keep_tombstoned: two-step is forced on and its secrets cleared by TombstoneLogin', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'device_sessions.user_id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'auth_events.user_id' => ['subject' => 'person', 'export' => 'none: security log of the login', 'erase' => 'keep_until_retention:retention.auth_events.days', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'auth_events.phone_hash' => ['subject' => 'person', 'export' => 'none: a keyed hash, it names nobody by itself', 'erase' => 'keep_until_retention:retention.auth_events.days', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'auth_tickets.user_id' => ['subject' => 'person', 'export' => 'none: short-lived sign-in tickets', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'otp_codes.phone_hash' => ['subject' => 'person', 'export' => 'none: short-lived sign-in codes', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'phone_change_requests.user_id' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'phone_change_requests.old_phone_hash' => ['subject' => 'person', 'export' => 'none: a keyed hash, it names nobody by itself', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'phone_change_requests.new_phone_hash' => ['subject' => 'person', 'export' => 'none: a keyed hash, it names nobody by itself', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'phone_change_requests.new_phone_enc' => ['subject' => 'person', 'export' => 'foundation.security', 'erase' => 'anonymise:new_phone_enc', 'owner_wp' => 'WP-08', 'implemented' => true],
+        // No key to a person: the ID photo of a number move hangs on its request.
+        'phone_change_evidence.request_id' => ['subject' => 'person', 'export' => 'none: the photo staff compared, deleted after its days', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'idempotency_keys.user_id' => ['subject' => 'person', 'export' => 'none: technical replay keys', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'sessions.user_id' => ['subject' => 'person', 'export' => 'none: framework web session', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'sessions.payload' => ['subject' => 'person', 'export' => 'none: framework web session', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'personal_access_tokens.tokenable_id' => ['subject' => 'person', 'export' => 'none: app tokens are never exported', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'notifications.user_id' => ['subject' => 'person', 'export' => 'none: notices already sent to the person', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'notifications.person_id' => ['subject' => 'person', 'export' => 'none: notices already sent to the person', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'notifications.title' => ['subject' => 'person', 'export' => 'none: notices already sent to the person', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'notifications.body_enc' => ['subject' => 'person', 'export' => 'none: notices already sent to the person', 'erase' => 'delete', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'message_logs.to_hash' => ['subject' => 'person', 'export' => 'none: delivery log; account SMS bodies carry no name (decision 42)', 'erase' => 'keep_until_retention:retention.message_logs.days', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'message_logs.to_masked' => ['subject' => 'person', 'export' => 'none: delivery log; account SMS bodies carry no name (decision 42)', 'erase' => 'keep_until_retention:retention.message_logs.days', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'access_logs.person_id' => ['subject' => 'person', 'export' => 'none: shown on the access-log page', 'erase' => 'keep_until_retention:retention.access_logs.years', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'access_logs.user_id' => ['subject' => 'person', 'export' => 'none: shown on the access-log page', 'erase' => 'keep_until_retention:retention.access_logs.years', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'audit_logs.actor_user_id' => ['subject' => 'person', 'export' => 'none: the audit trail is operations evidence; personal values there are keyed hashes', 'erase' => 'keep_until_retention:retention.audit_logs.years', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'audit_logs.acting_for_person_id' => ['subject' => 'person', 'export' => 'none: the audit trail is operations evidence; personal values there are keyed hashes', 'erase' => 'keep_until_retention:retention.audit_logs.years', 'owner_wp' => 'WP-08', 'implemented' => true],
+        'deletion_logs.person_id' => ['subject' => 'person', 'export' => 'none: the proof of an erasure outlives what it describes', 'erase' => 'keep_until_retention:retention.deletion_logs.years', 'owner_wp' => 'WP-08', 'implemented' => true],
+
+        // Logins with no person (decision 31, subject user): their own work packages build the user sections.
+        'doctors.user_id' => ['subject' => 'user', 'export' => 'doctors.profile', 'erase' => 'keep_until_retention:retention.doctors.years_after_leave', 'owner_wp' => 'WP-11', 'implemented' => false],
+        'staff_profiles.user_id' => ['subject' => 'user', 'export' => 'staff.profile', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-25', 'implemented' => false],
+        'staff_approvals.target_user_id' => ['subject' => 'user', 'export' => 'staff.profile', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-25', 'implemented' => false],
+        'staff_approvals.new_phone_enc' => ['subject' => 'user', 'export' => 'none: an approval record of operations', 'erase' => 'anonymise:new_phone_enc', 'owner_wp' => 'WP-25', 'implemented' => false],
+        'partner_users.user_id' => ['subject' => 'user', 'export' => 'partners.users', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-22', 'implemented' => false],
+
+        // Later modules: the strategy proposed now, flipped by the owner work package.
+        'bookings.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => false],
+        'bookings.cancelled_by' => ['subject' => 'person', 'export' => 'none: who cancelled; the booking itself is exported', 'erase' => 'keep_tombstoned: points at the tombstoned login', 'owner_wp' => 'WP-12', 'implemented' => false],
+        'booking_status_history.changed_by' => ['subject' => 'person', 'export' => 'none: who changed the status; the booking itself is exported', 'erase' => 'keep_tombstoned: points at the tombstoned login', 'owner_wp' => 'WP-12', 'implemented' => false],
+        'danger_sign_checks.person_id' => ['subject' => 'person', 'export' => 'booking.bookings', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-12', 'implemented' => false],
+        'checkouts.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
+        'checkouts.payer_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
+        'invoices.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
+        'patient_dues.person_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
+        'patient_dues.payer_user_id' => ['subject' => 'person', 'export' => 'payments.money', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-13', 'implemented' => false],
+        'coupon_redemptions.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.perks.years', 'owner_wp' => 'WP-14', 'implemented' => false],
+        'invite_codes.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'delete', 'owner_wp' => 'WP-14', 'implemented' => false],
+        'invite_redemptions.invitee_user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.perks.years', 'owner_wp' => 'WP-14', 'implemented' => false],
+        'loyalty_status.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'delete', 'owner_wp' => 'WP-14', 'implemented' => false],
+        'token_lots.user_id' => ['subject' => 'person', 'export' => 'perks.perks', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-14', 'implemented' => false],
+        'scheduled_notifications.user_id' => ['subject' => 'person', 'export' => 'none: pending reminders', 'erase' => 'delete', 'owner_wp' => 'WP-15', 'implemented' => false],
+        'complaints.person_id' => ['subject' => 'person', 'export' => 'support.complaints', 'erase' => 'keep_until_retention:retention.complaints.years', 'owner_wp' => 'WP-15', 'implemented' => false],
+        'complaints.raised_by' => ['subject' => 'person', 'export' => 'support.complaints', 'erase' => 'keep_until_retention:retention.complaints.years', 'owner_wp' => 'WP-15', 'implemented' => false],
+        'reviews.author_user_id' => ['subject' => 'person', 'export' => 'support.reviews', 'erase' => 'keep_until_retention:retention.reviews.years', 'owner_wp' => 'WP-15', 'implemented' => false],
+        'support_threads.person_id' => ['subject' => 'person', 'export' => 'support.threads', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => false],
+        'support_threads.user_id' => ['subject' => 'person', 'export' => 'support.threads', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => false],
+        'support_messages.sender_user_id' => ['subject' => 'person', 'export' => 'support.threads', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => false],
+        'support_tasks.person_id' => ['subject' => 'person', 'export' => 'none: an operations task about the person', 'erase' => 'keep_until_retention:retention.support.years', 'owner_wp' => 'WP-15', 'implemented' => false],
+        'consults.person_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
+        'call_invites.invited_user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
+        'call_messages.sender_user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
+        'call_participants.user_id' => ['subject' => 'person', 'export' => 'calls.consults', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-16', 'implemented' => false],
+        'recording_access_logs.user_id' => ['subject' => 'person', 'export' => 'none: who watched a recording, operations evidence', 'erase' => 'keep_until_retention:retention.recordings.years', 'owner_wp' => 'WP-16', 'implemented' => false],
+        'prescriptions.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-17', 'implemented' => false],
+        'medication_reminders.person_id' => ['subject' => 'person', 'export' => 'prescriptions.prescriptions', 'erase' => 'delete', 'owner_wp' => 'WP-17', 'implemented' => false],
+        'vault_items.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => false],
+        'observations.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-18', 'implemented' => false],
+        'timeline_entries.person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-18', 'implemented' => false],
+        'files.owner_person_id' => ['subject' => 'person', 'export' => 'vault.items', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => false],
+        'upload_sessions.person_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => false],
+        'upload_sessions.user_id' => ['subject' => 'person', 'export' => 'none: unfinished uploads', 'erase' => 'delete', 'owner_wp' => 'WP-18', 'implemented' => false],
+        'doctor_chats.person_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => false],
+        'doctor_chat_messages.sender_user_id' => ['subject' => 'person', 'export' => 'doctors.chats', 'erase' => 'keep_until_retention:retention.health_records.years_after_last_activity', 'owner_wp' => 'WP-19', 'implemented' => false],
+        'emergency_accesses.person_id' => ['subject' => 'person', 'export' => 'none: shown on the access-log page', 'erase' => 'keep_until_retention:retention.access_logs.years', 'owner_wp' => 'WP-19', 'implemented' => false],
+        'ai_drafts.person_id' => ['subject' => 'person', 'export' => 'none: a doctor\'s working draft; the signed record is exported', 'erase' => 'keep_until_retention:retention.ai_jobs.days', 'owner_wp' => 'WP-20', 'implemented' => false],
+        'ai_chat_sessions.person_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
+        'ai_chat_sessions.user_id' => ['subject' => 'person', 'export' => 'ai.chats', 'erase' => 'keep_until_retention:retention.ai_chat.days', 'owner_wp' => 'WP-21', 'implemented' => false],
+        'service_orders.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
+        'package_purchases.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
+        'plan_members.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
+        'plan_subscriptions.holder_user_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
+        'insurance_claims.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
+        'entitlement_usages.person_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'keep_until_retention:retention.finance.years', 'owner_wp' => 'WP-22', 'implemented' => false],
+        'bionic_links.user_id' => ['subject' => 'person', 'export' => 'services.orders', 'erase' => 'delete', 'owner_wp' => 'WP-22', 'implemented' => false],
+        'health_video_events.user_id' => ['subject' => 'person', 'export' => 'none: viewing events', 'erase' => 'keep_until_retention:retention.video_events.days', 'owner_wp' => 'WP-23', 'implemented' => false],
+        'health_video_reports.reporter_user_id' => ['subject' => 'person', 'export' => 'none: a report about a video', 'erase' => 'keep_tombstoned: points at the tombstoned login; the report is about a video', 'owner_wp' => 'WP-23', 'implemented' => false],
+        'assist_sessions.person_id' => ['subject' => 'person', 'export' => 'none: an operations record of a health worker\'s help', 'erase' => 'keep_until_retention:retention.operations.years', 'owner_wp' => 'WP-24', 'implemented' => false],
+        'incidents.person_id' => ['subject' => 'person', 'export' => 'none: an operations record', 'erase' => 'keep_until_retention:retention.incidents.years', 'owner_wp' => 'WP-24', 'implemented' => false],
+        // Handled although the page is WP-25's: an erasure keeps it, and foundation.security says so in the outcome (review W8F2, H1).
+        'fraud_signals.subject_id' => ['subject' => 'person', 'export' => 'none: fraud review evidence', 'erase' => 'keep_until_retention:retention.fraud_signals.years', 'owner_wp' => 'WP-25', 'implemented' => true],
+    ],
+
+    'actor_reference' => [
+        'access_grants.granted_by', 'account_invitations.invited_by', 'assist_sessions.health_worker_user_id',
+        'bookings.assisted_by_user_id', 'bookings.booked_by_user_id', 'call_invites.invited_by',
+        'caregiver_links.ended_by', 'caregiver_links.invited_by', 'cms_entry_versions.edited_by',
+        'complaint_events.by_user_id', 'complaints.assigned_to', 'consent_documents.published_by',
+        'consent_records.given_by_user_id', 'consults.assisted_by_user_id', 'coupons.created_by',
+        'danger_sign_checks.checked_by_user_id', 'data_rights_requests.accepted_by', 'data_rights_requests.assigned_to', 'data_rights_requests.requested_by',
+        'device_sessions.revoked_by', 'doctor_approval_reviews.reviewer_id', 'doctor_credentials.verified_by',
+        'doctors.approved_by', 'duty_shifts.created_by', 'emergency_accesses.reviewed_by', 'emergency_accesses.user_id',
+        'export_jobs.requested_by', 'fee_schedules.created_by', 'files.uploaded_by', 'fraud_signals.reviewed_by',
+        'health_video_reports.handled_by', 'health_videos.reviewed_by', 'health_videos.unpublished_by',
+        'health_videos.uploaded_by', 'incident_events.by_user_id', 'incidents.investigator_id', 'incidents.reported_by',
+        'intake_forms.submitted_by', 'journal_entries.created_by', 'legal_holds.placed_by', 'legal_holds.released_by',
+        'medication_reminders.paused_by', 'medicine_import_batches.imported_by', 'notification_templates.edited_by',
+        'observations.entered_by', 'patient_dues.waived_by', 'payout_runs.approved_by', 'payout_runs.created_by',
+        'person_allergies.recorded_by', 'person_conditions.recorded_by', 'person_identities.verified_by',
+        'persons.created_by', 'phone_change_requests.approved_by', 'phone_change_requests.checked_by',
+        'prescription_shares.shared_by', 'quality_reviews.reviewer_id', 'recording_mode_rules.set_by',
+        'recording_requests.approved_by', 'recording_requests.requested_by', 'refunds.approved_by', 'refunds.requested_by',
+        'reviews.moderated_by', 'rule_set_contributors.user_id', 'rule_sets.created_by', 'rule_sets.published_by',
+        'rule_sets.reviewed_by', 'service_order_events.by_user_id', 'service_orders.ordered_by',
+        'setting_changes.changed_by', 'settings.updated_by', 'settlement_imports.imported_by',
+        'settlement_rows.resolved_by', 'staff_approvals.decided_by', 'staff_approvals.requested_by',
+        'staff_profiles.created_by', 'staff_profiles.updated_by', 'support_tasks.assigned_to',
+        'support_threads.assigned_to', 'token_earn_rules.created_by', 'user_roles.granted_by',
+        'user_two_factor.enrol_opened_by', 'vault_items.uploaded_by', 'withdrawal_requests.decided_by',
+    ],
+
+    'identifying_columns' => [
+        'account_invitations.phone_hash', 'account_invitations.phone_last3', 'phone_change_requests.old_phone_hash',
+        'phone_change_requests.new_phone_hash', 'phone_change_requests.new_phone_enc', 'otp_codes.phone_hash',
+        'auth_events.phone_hash', 'family_groups.name', 'notifications.title', 'notifications.body_enc',
+        'data_rights_requests.details_enc', 'data_rights_requests.outcome_enc', 'sessions.payload',
+        'staff_approvals.new_phone_enc', 'message_logs.to_hash', 'message_logs.to_masked',
+    ],
+];

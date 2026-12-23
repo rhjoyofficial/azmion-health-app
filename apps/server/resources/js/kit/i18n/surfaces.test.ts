@@ -9,7 +9,10 @@ import { SITE_WORDS, wordSurfaceOf } from './surfaces';
 
 const jsRoot = resolve('resources/js');
 const langRoot = resolve('lang/json');
-const namespaces = readdirSync(langRoot);
+// `accounts_deletion` is never sent to a page: words the server sends to staff as text (CR-28).
+const namespaces = readdirSync(langRoot).filter(
+    (name) => name !== 'accounts_deletion',
+);
 const never = [
     ...namespaces.filter((name) => name.startsWith('admin_')),
     'settings_catalogue',

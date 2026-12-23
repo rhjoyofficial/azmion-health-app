@@ -1,0 +1,108 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Accounts\Actions\Profile;
+
+use App\Core\Audit\AuditLogger;
+use App\Core\Http\ETag;
+use App\Models\User;
+use App\Modules\Accounts\Actions\Consent\RecordConsent;
+use App\Modules\Accounts\Actions\Family\AddDependant;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AccountsProblem;
+use App\Modules\Accounts\Support\BirthDate;
+use App\Modules\Accounts\Support\ConsentRows;
+use App\Modules\Accounts\Support\PersonAccess;
+use Carbon\CarbonImmutable;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Saves the profile fields of the own person or of a person the actor manages or cares for (plan-WP-08 decisions 5, 8
+ * and 48; FR-ACC-02, FR-ACC-17). One transaction: the version check under the row lock (StaleWrite when another save
+ * came first), the changed fields, the completeness, the new version, one audit row. A field the actor's basis may not
+ * edit refuses the whole save (422 `field_not_allowed`), never in silence. A save that changes nothing writes nothing.
+ */
+final class UpdateProfile
+{
+    /** The fields this Action writes; allergies, conditions, the NID and the address have their own. */
+    private const array FIELDS = ['display_name', 'birth_date', 'sex', 'upazila_id', 'preferred_language', 'blood_group'];
+
+    public function __construct(
+        private readonly PersonAccess $access,
+        private readonly BirthDate $birthDate,
+        private readonly ComputeCompleteness $completeness,
+        private readonly ConsentRows $consent,
+        private readonly RecordConsent $record,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    /**
+     * @param  array<string, string|null>  $fields  column => value, checked by the Form Request; birth_date is Y-m-d
+     * @param  string|null  $version  the version the form was opened with
+     * @param  array<array-key, mixed>  $versions  document key => the version of the text the form showed
+     * @param  bool  $declared  the declaration that an adult dependant agreed
+     * @param  string|null  $shownLocale  the language of that text; null: the one of the request
+     * @return string the version after the save
+     */
+    public function handle(User $actor, string $personId, array $fields, ?string $version, array $versions = [], bool $declared = false, ?string $shownLocale = null): string
+    {
+        $allowed = array_intersect(self::FIELDS, $this->access->editableFields($actor, $personId));
+        if (array_diff(array_keys($fields), $allowed) !== []) {
+            throw new AccountsProblem('field_not_allowed');
+        }
+
+        return DB::transaction(function () use ($actor, $personId, $fields, $version, $versions, $declared, $shownLocale): string {
+            $current = ETag::check('persons', $personId, $version);
+            $person = Person::query()->findOrFail($personId);
+            $changed = array_filter($fields, fn (?string $value, string $field): bool => $value !== self::now($person, $field), ARRAY_FILTER_USE_BOTH);
+            if (isset($changed['birth_date'])) {
+                $birth = CarbonImmutable::parse($changed['birth_date'], 'UTC');
+                $this->birthDate->assertPossible($birth);
+                if ($person->user_id === $actor->id) {
+                    $this->birthDate->assertOwnAccountAge($birth);
+                } elseif ($this->birthDate->hasOwnAccountAge($birth) && ! $this->consent->isGiven($person->id, AddDependant::DECLARATION)) {
+                    $this->declare($actor, $person, $versions, $declared, $shownLocale);
+                }
+            }
+
+            $before = array_map(fn (string $field): ?string => self::now($person, $field), array_combine(array_keys($changed), array_keys($changed)));
+            $person->forceFill($changed);
+            $pct = $this->completeness->handle($person)['pct'];
+            if ($changed === [] && $pct === $person->completeness_pct) {
+                return $current;
+            }
+            if ($pct !== $person->completeness_pct) {
+                $before['completeness_pct'] = $person->completeness_pct;
+                $changed['completeness_pct'] = $pct;
+            }
+            $person->forceFill(['completeness_pct' => $pct])->save();
+            $this->audit->audit('person.updated', $person, before: $before, after: $changed);
+
+            return ETag::touch('persons', $person->id);
+        }, 2);
+    }
+
+    /**
+     * Decision 13 for an edit: the new birth date makes this dependant an adult, so whoever manages them declares, on this
+     * form and in this transaction, that they agreed; a refused save writes neither (review RW8A-SEC, M1).
+     *
+     * @param  array<array-key, mixed>  $versions
+     */
+    private function declare(User $actor, Person $person, array $versions, bool $declared, ?string $shownLocale): void
+    {
+        if (! $declared) {
+            throw new AccountsProblem('declaration_required', 422, 'declaration');
+        }
+        $document = $this->consent->held($shownLocale, AddDependant::DECLARATION)->firstOrFail();
+        ConsentRows::assertVersion($document, $versions);
+        $this->record->handle($person->id, $document, 'given', 'in_app_tick', 'dependant', $actor);
+    }
+
+    private static function now(Person $person, string $field): ?string
+    {
+        $value = $person->getAttribute($field);
+
+        return $field === 'birth_date' && $value !== null ? CarbonImmutable::parse($value)->format('Y-m-d') : ($value === null ? null : (string) $value);
+    }
+}

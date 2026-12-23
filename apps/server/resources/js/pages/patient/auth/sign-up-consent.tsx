@@ -80,7 +80,10 @@ export function ConsentDocumentBlock({
     );
 }
 
-/** The tick payload: { ticks: { key: boolean }, versions: { key: number } }. */
+/**
+ * The tick payload: { ticks: { key: boolean }, versions: { key: number }, shownLocale }. The language is the one of
+ * the texts on the page, never the one of the interface: the consent names the words the person read.
+ */
 export function consentPayload(
     documents: ConsentDocument[],
     ticks: Record<string, boolean>,
@@ -95,6 +98,7 @@ export function consentPayload(
         versions: Object.fromEntries(
             documents.map((document) => [document.key, document.version]),
         ),
+        shownLocale: documents[0]?.locale,
     };
 }
 
