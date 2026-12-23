@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Doctors\Actions\Review;
+
+use App\Core\Audit\AuditLogger;
+use App\Core\Http\ETag;
+use App\Core\Http\StaleWrite;
+use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
+use App\Models\User;
+use App\Modules\Doctors\Enums\CredentialStatus;
+use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DoctorCredential;
+use App\Modules\Doctors\Models\DoctorDocumentType;
+use App\Modules\Doctors\Support\CredentialChoice;
+use App\Modules\Doctors\Support\DoctorNotices;
+use App\Modules\Doctors\Support\DoctorProblem;
+use App\Modules\Doctors\Support\NotSelfRule;
+use App\Modules\Doctors\Support\ReviewGuard;
+use App\Modules\Foundation\Support\PermissionKeys;
+use Carbon\CarbonInterface;
+use Illuminate\Support\Facades\DB;
+use LogicException;
+
+/**
+ * One document of a doctor who works here already: a renewal, or a kind that was asked for later (plan-WP-11 decision 16).
+ * The document of an application is decided with the application (DecideApplication), through the same apply().
+ *
+ * The order of the statements is the rule. Only one registration may be verified at a time, and the database takes
+ * bookability away the moment there is none: so the doctor row is taken first and what it said is remembered, the old
+ * document steps down, the new one takes its place, and RecomputeBookability compares with what was remembered. Nobody
+ * outside this transaction ever sees the moment in between, and no free time is lost on the way.
+ */
+final class DecideCredential
+{
+    /** Of these a doctor has one accepted document at a time (doctor_credentials_one_verified_unique). */
+    private const array ONE_AT_A_TIME = [DoctorDocumentType::BMDC_REGISTRATION, DoctorDocumentType::NID];
+
+    public function __construct(
+        private readonly Clock $clock,
+        private readonly ReviewGuard $guard,
+        private readonly NotSelfRule $notSelf,
+        private readonly RecomputeBookability $recompute,
+        private readonly AuditLogger $audit,
+    ) {}
+
+    /** @throws DoctorProblem|StaleWrite */
+    public function handle(User $reviewer, string $doctorId, string $credentialId, CredentialChoice $choice, ?string $version): void
+    {
+        $this->guard->check($reviewer, PermissionKeys::DOCTOR_CREDENTIALS_APPROVE);
+
+        DB::transaction(function () use ($reviewer, $doctorId, $credentialId, $choice, $version): void {
+            // A real write, never a lock-only read: a second reviewer waits here at every isolation level.
+            $was = DB::selectOne('UPDATE doctors SET updated_at = updated_at WHERE id = ?::uuid RETURNING is_bookable', [$doctorId]);
+            $doctor = Doctor::query()->whereNull('erased_at')->findOrFail($doctorId);
+            $credential = DoctorCredential::query()->where('doctor_id', $doctorId)->findOrFail($credentialId);
+            $this->notSelf->assertNotSelf($reviewer, $doctorId);
+            ETag::check('doctor_credentials', $credential->id, $version);
+            if (! in_array($doctor->status, [DoctorStatus::Approved->value, DoctorStatus::Suspended->value], true)) {
+                throw new DoctorProblem('doctor_not_approved', 409, namespace: 'doctors_admin');
+            }
+
+            $this->apply($doctor, $credential->id, $choice, $reviewer);
+            $changes = $this->recompute->handle($doctorId, (bool) $was->is_bookable);
+            ScheduleClash::tell($doctorId, 'expired', $changes);
+            ETag::touch('doctor_credentials', $credential->id);
+            DoctorNotices::sendAfterCommit($doctor->user_id,
+                $choice->isVerified ? 'doctor.credential_renewal_verified' : 'doctor.credential_renewal_rejected');
+        }, 3);
+    }
+
+    /**
+     * Writes one choice. The caller holds the doctor row and recomputes the bookability after its last choice.
+     *
+     * @throws DoctorProblem 409 `credential_already_decided`, 422 for dates that cannot stand
+     */
+    public function apply(Doctor $doctor, string $credentialId, CredentialChoice $choice, User $reviewer): DoctorCredential
+    {
+        if (DB::transactionLevel() === 0) {
+            throw new LogicException('DecideCredential::apply() must run inside the transaction that holds the doctor row.');
+        }
+        $credential = DoctorCredential::query()->where('doctor_id', $doctor->id)->findOrFail($credentialId);
+        if ($credential->status !== CredentialStatus::Pending->value) {
+            throw new DoctorProblem('credential_already_decided', 409, namespace: 'doctors_admin');
+        }
+        $before = ['status' => $credential->status, 'issued_on' => $credential->issued_on, 'expires_on' => $credential->expires_on];
+
+        if ($choice->isVerified) {
+            [$issuedOn, $expiresOn] = $this->dates($credential, $choice);
+            $this->stepDown($credential, $reviewer);
+            $credential->fill([
+                'status' => CredentialStatus::Verified->value, 'issued_on' => $issuedOn, 'expires_on' => $expiresOn,
+                'verified_by' => $reviewer->id, 'verified_at' => $this->clock->now(), 'check_note' => $choice->text, 'warned_at' => null,
+            ])->save();
+        } else {
+            $credential->fill(['status' => CredentialStatus::Rejected->value, 'check_note' => $choice->text])->save();
+        }
+        $this->audit->audit('doctor_credential.decided', $credential, $before, [
+            'status' => $credential->status, 'issued_on' => $credential->issued_on, 'expires_on' => $credential->expires_on,
+            'number_masked' => $credential->maskedNumber(), 'check_note' => $credential->check_note,
+        ]);
+
+        return $credential;
+    }
+
+    /** The accepted document this one takes the place of: the one it renews, and any other where only one may stand. */
+    private function stepDown(DoctorCredential $new, User $reviewer): void
+    {
+        $old = DoctorCredential::query()->where('doctor_id', $new->doctor_id)->where('status', CredentialStatus::Verified->value)
+            ->where('type', $new->type)->whereKeyNot($new->id)
+            ->when(! in_array($new->type, self::ONE_AT_A_TIME, true), fn ($query) => $query->whereKey($new->replaces_id))
+            ->orderBy('id')->get();
+        foreach ($old as $credential) {
+            $credential->update(['status' => CredentialStatus::Superseded->value]);
+            $this->audit->audit('doctor_credential.decided', $credential, ['status' => CredentialStatus::Verified->value],
+                ['status' => CredentialStatus::Superseded->value]);
+        }
+    }
+
+    private static function day(mixed $given): ?string
+    {
+        return $given instanceof CarbonInterface ? $given->format('Y-m-d') : null;
+    }
+
+    /**
+     * The dates as typed, else as the doctor gave them. A kind of document that ends is accepted only with an end that is
+     * still to come: one that ended yesterday would be taken away again the same night.
+     *
+     * @return array{string|null, string|null}
+     */
+    private function dates(DoctorCredential $credential, CredentialChoice $choice): array
+    {
+        $issuedOn = $choice->issuedOn ?? self::day($credential->getAttribute('issued_on'));
+        $expiresOn = $choice->expiresOn ?? self::day($credential->getAttribute('expires_on'));
+        $today = DhakaTime::date($this->clock->now());
+        $refuse = fn (string $code) => throw new DoctorProblem($code, 422, 'credentials', 'doctors_admin', ['type' => $credential->type]);
+
+        foreach ([$issuedOn, $expiresOn] as $day) {
+            if ($day !== null && ! self::isDay($day)) {
+                $refuse('credential_date_wrong');
+            }
+        }
+        if ($issuedOn !== null && $issuedOn > $today) {
+            $refuse('credential_issued_later');
+        }
+        $ends = $credential->type === DoctorDocumentType::BMDC_REGISTRATION || (bool) $credential->documentType?->has_expiry;
+        if ($ends && $expiresOn === null) {
+            $refuse('credential_end_missing');
+        }
+        if ($expiresOn !== null && ($expiresOn <= $today || ($issuedOn !== null && $expiresOn < $issuedOn))) {
+            $refuse('credential_ended');
+        }
+
+        return [$issuedOn, $expiresOn];
+    }
+
+    private static function isDay(string $day): bool
+    {
+        return preg_match('/\A(\d{4})-(\d{2})-(\d{2})\z/', $day, $part) === 1 && checkdate((int) $part[2], (int) $part[3], (int) $part[1]);
+    }
+}
