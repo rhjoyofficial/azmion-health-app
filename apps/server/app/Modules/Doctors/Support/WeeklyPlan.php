@@ -126,6 +126,20 @@ final readonly class WeeklyPlan
         }
     }
 
+    /**
+     * The speciality that extra hours name: the doctor's own, and one that is still offered.
+     *
+     * @throws DoctorProblem 422 `not_own_speciality`
+     */
+    public function assertOwnActiveSpeciality(string $doctorId, string $specialityId, string $field): void
+    {
+        $isOwn = DB::table('doctor_specialities as d')->join('specialities as s', 's.id', '=', 'd.speciality_id')
+            ->where('d.doctor_id', $doctorId)->where('d.speciality_id', $specialityId)->where('s.is_active', true)->exists();
+        if (! $isOwn) {
+            throw new DoctorProblem('not_own_speciality', 422, $field, 'schedule');
+        }
+    }
+
     /** @param  list<Block>  $blocks */
     private function assertOwnSpecialities(string $doctorId, array $blocks): void
     {

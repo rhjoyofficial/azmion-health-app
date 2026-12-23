@@ -15,9 +15,11 @@ import {
     MINUTE_CHOICES,
     WEEK,
     blockProblem,
+    clockText,
     weekdayName,
 } from './plan';
 import type { BlockDraft } from './plan';
+import { SpecialityField } from './speciality-field';
 
 export function BlockSheet({
     block,
@@ -39,7 +41,7 @@ export function BlockSheet({
     onRemove: () => void;
     onClose: () => void;
 }) {
-    const { t, locale } = useI18n();
+    const { t, digits } = useI18n();
     const formId = useId();
     const [days, setDays] = useState<Weekday[]>([block.weekday]);
     const [start, setStart] = useState<string | null>(
@@ -55,11 +57,15 @@ export function BlockSheet({
         const found: Record<string, string> = {};
 
         if (start === null) {
-            found.start = t('schedule.error.no_time');
+            found.start = t('schedule.error.no_time', {
+                time: clockText('09:00', digits),
+            });
         }
 
         if (end === null) {
-            found.end = t('schedule.error.no_time');
+            found.end = t('schedule.error.no_time', {
+                time: clockText('09:00', digits),
+            });
         }
 
         if (days.length === 0) {
@@ -85,7 +91,11 @@ export function BlockSheet({
             const problem = blockProblem(one, others);
 
             if (problem) {
-                const words = t(problem.key, problem.values);
+                const words = t(problem.key, {
+                    n: 5,
+                    time: clockText('09:05', digits),
+                    ...problem.values,
+                });
                 setErrors({
                     // With more than one day the words say which day it is.
                     [problem.field]:
@@ -185,7 +195,9 @@ export function BlockSheet({
                 </FormField>
                 <FormField
                     label={t('schedule.field.end')}
-                    hint={t('schedule.block.end_hint')}
+                    hint={t('schedule.block.end_hint', {
+                        time: clockText('24:00', digits),
+                    })}
                     error={errors.end}
                     required
                 >
@@ -221,34 +233,11 @@ export function BlockSheet({
                     onChange={setModes}
                     error={errors.modes}
                 />
-                {specialities.length > 1 ? (
-                    <FormField label={t('schedule.field.speciality')}>
-                        {(control) => (
-                            <Select
-                                {...control}
-                                placeholder={false}
-                                value={specialityId ?? ''}
-                                onChange={(event) =>
-                                    setSpecialityId(event.target.value || null)
-                                }
-                                options={[
-                                    {
-                                        value: '',
-                                        label: t('schedule.block.primary', {
-                                            name:
-                                                specialities[0]?.name[locale] ??
-                                                '',
-                                        }),
-                                    },
-                                    ...specialities.map((one) => ({
-                                        value: one.id,
-                                        label: one.name[locale],
-                                    })),
-                                ]}
-                            />
-                        )}
-                    </FormField>
-                ) : null}
+                <SpecialityField
+                    specialities={specialities}
+                    value={specialityId}
+                    onChange={setSpecialityId}
+                />
                 {isNew ? null : (
                     <Button variant="secondary" block onClick={onRemove}>
                         {t('schedule.block.remove')}

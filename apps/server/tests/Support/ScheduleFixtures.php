@@ -52,7 +52,7 @@ final class ScheduleFixtures
 
         return [
             'kind' => $kind, 'starts_at' => DhakaTime::fromDhaka($from), 'ends_at' => DhakaTime::fromDhaka($to), 'note' => null,
-            'slot_minutes' => $isExtra ? 30 : null, 'modes' => $isExtra ? ['video', 'audio'] : null, ...$values,
+            'slot_minutes' => $isExtra ? 30 : null, 'modes' => $isExtra ? ['video', 'audio'] : null, 'speciality_id' => null, ...$values,
         ];
     }
 

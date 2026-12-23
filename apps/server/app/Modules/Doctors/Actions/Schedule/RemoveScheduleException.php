@@ -46,7 +46,8 @@ final readonly class RemoveScheduleException
 
             $this->audit->audit('schedule.exception_removed', $exception, [
                 'doctor_id' => $doctorId, 'kind' => $exception->kind, 'starts_at' => $exception->starts_at, 'ends_at' => $exception->ends_at,
-                'slot_minutes' => $exception->slot_minutes, 'modes' => $exception->modes, 'has_note' => $exception->note !== null,
+                'slot_minutes' => $exception->slot_minutes, 'modes' => $exception->modes, 'speciality_id' => $exception->speciality_id,
+                'has_note' => $exception->note !== null,
             ], ['made_count' => $answer['made'], 'withdrawn_count' => $answer['withdrawn'], 'kept_count' => count($answer['kept'])], $reason);
 
             return $answer;

@@ -19,7 +19,7 @@ use Illuminate\Support\Facades\DB;
 /**
  * A leave, a break, extra hours or, by staff, a blocked time (plan-WP-11 decisions 32, 35 and 39). An absence is saved even
  * when patients are booked inside it: they keep their time and are in the answer. Extra hours never lie over working hours
- * or over other extra hours.
+ * or over other extra hours, and they are for the main speciality of the doctor unless they name another own one.
  *
  * @phpstan-import-type KeptSlot from ReconcileSlots
  */
@@ -31,7 +31,7 @@ final readonly class AddScheduleException
     public function __construct(private Clock $clock, private WeeklyPlan $plan, private CalendarChange $change, private AuditLogger $audit) {}
 
     /**
-     * @param  array{kind: ExceptionKind, starts_at: CarbonImmutable, ends_at: CarbonImmutable, note: string|null, slot_minutes: int|null, modes: list<string>|null}  $values
+     * @param  array{kind: ExceptionKind, starts_at: CarbonImmutable, ends_at: CarbonImmutable, note: string|null, slot_minutes: int|null, modes: list<string>|null, speciality_id: string|null}  $values
      * @return array{exception: ScheduleException, version: int, kept: list<KeptSlot>, made: int, withdrawn: int}
      *
      * @throws DoctorProblem
@@ -67,7 +67,8 @@ final readonly class AddScheduleException
             // The words of the note stay out of the log, even as a hash: it may say why somebody is ill.
             $this->audit->audit('schedule.exception_added', $exception, [], [
                 'doctor_id' => $doctorId, 'kind' => $kind->value, 'starts_at' => $values['starts_at'], 'ends_at' => $values['ends_at'],
-                'slot_minutes' => $values['slot_minutes'], 'modes' => $values['modes'], 'has_note' => $values['note'] !== null,
+                'slot_minutes' => $values['slot_minutes'], 'modes' => $values['modes'], 'speciality_id' => $values['speciality_id'],
+                'has_note' => $values['note'] !== null,
                 'made_count' => $answer['made'], 'withdrawn_count' => $answer['withdrawn'], 'kept_count' => count($answer['kept']),
             ], $reason);
 
@@ -75,7 +76,7 @@ final readonly class AddScheduleException
         }, 3);
     }
 
-    /** @param  array{kind: ExceptionKind, starts_at: CarbonImmutable, ends_at: CarbonImmutable, note: string|null, slot_minutes: int|null, modes: list<string>|null}  $values */
+    /** @param  array{kind: ExceptionKind, starts_at: CarbonImmutable, ends_at: CarbonImmutable, note: string|null, slot_minutes: int|null, modes: list<string>|null, speciality_id: string|null}  $values */
     private function assertMayBeAdded(string $doctorId, array $values): void
     {
         $now = $this->clock->now();
@@ -94,6 +95,9 @@ final readonly class AddScheduleException
         if ($values['kind'] === ExceptionKind::ExtraHours
             && $coming()->where('kind', ExceptionKind::ExtraHours->value)->where('starts_at', '<', $values['ends_at'])->where('ends_at', '>', $values['starts_at'])->exists()) {
             throw new DoctorProblem('overlaps_working_hours', 422, 'starts_at', 'schedule');
+        }
+        if ($values['speciality_id'] !== null) {
+            $this->plan->assertOwnActiveSpeciality($doctorId, $values['speciality_id'], 'speciality_id');
         }
     }
 }

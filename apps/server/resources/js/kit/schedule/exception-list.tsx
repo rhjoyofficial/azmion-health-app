@@ -5,7 +5,7 @@ import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
 import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
-import type { PlanException } from '@/types/doctors-pages';
+import type { PlanException, SpecialityChoice } from '@/types/doctors-pages';
 import { spanText } from './plan';
 
 const TONE = {
@@ -17,12 +17,15 @@ const TONE = {
 
 export function ExceptionList({
     exceptions,
+    specialities = [],
     onRemove,
 }: {
     exceptions: PlanException[];
+    /** Of the doctor, the main one first; extra hours name theirs when there is more than one. */
+    specialities?: SpecialityChoice[];
     onRemove: (exception: PlanException) => void;
 }) {
-    const { t, digits } = useI18n();
+    const { t, locale, digits } = useI18n();
 
     if (exceptions.length === 0) {
         return (
@@ -43,6 +46,17 @@ export function ExceptionList({
                     exception.startsAt,
                     exception.endsAt,
                 );
+
+                // Without a word of it, extra hours are for the main one.
+                const speciality =
+                    exception.kind === 'extra_hours' && specialities.length > 1
+                        ? specialities.find(
+                              ({ id }) =>
+                                  id ===
+                                  (exception.specialityId ??
+                                      specialities[0]?.id),
+                          )
+                        : undefined;
 
                 return (
                     <li
@@ -67,6 +81,9 @@ export function ExceptionList({
                                             t(`schedule.mode.${mode}`),
                                         )
                                         .join(', ')}
+                                    {speciality
+                                        ? `, ${speciality.name[locale]}`
+                                        : null}
                                 </span>
                             )}
                             {exception.note ? (

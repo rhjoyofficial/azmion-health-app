@@ -11,9 +11,16 @@ import { Select } from '@/kit/forms/select';
 import { Textarea } from '@/kit/forms/textarea';
 import { TimeInput } from '@/kit/forms/time-input';
 import { useI18n } from '@/kit/i18n/i18n';
-import type { ConsultMode, IsoDay, PlanException } from '@/types/doctors-pages';
+import type {
+    ConsultMode,
+    IsoDay,
+    PlanException,
+    SpecialityChoice,
+} from '@/types/doctors-pages';
+
 import { ModeField } from './mode-field';
-import { MINUTE_CHOICES, addDays, nextMark } from './plan';
+import { MINUTE_CHOICES, addDays, clockText, nextMark } from './plan';
+import { SpecialityField } from './speciality-field';
 
 type Kind = PlanException['kind'];
 
@@ -24,6 +31,7 @@ const FIELDS = [
     'ends_at',
     'slot_minutes',
     'modes',
+    'speciality_id',
     'note',
     'reason',
 ];
@@ -31,6 +39,7 @@ const FIELDS = [
 export function ExceptionSheet({
     firstDay,
     defaultMinutes,
+    specialities,
     isStaff,
     busy,
     errors,
@@ -40,6 +49,8 @@ export function ExceptionSheet({
     /** Today in Dhaka. */
     firstDay: IsoDay;
     defaultMinutes: number;
+    /** The main one first. */
+    specialities: SpecialityChoice[];
     /** Staff may block a time and must give a reason. */
     isStaff: boolean;
     busy: boolean;
@@ -48,7 +59,7 @@ export function ExceptionSheet({
     onSend: (body: Record<string, unknown>) => void;
     onClose: () => void;
 }) {
-    const { t } = useI18n();
+    const { t, digits } = useI18n();
     const formId = useId();
     const [kind, setKind] = useState<Kind>(isStaff ? 'blocked' : 'leave');
     const [isWholeDays, setIsWholeDays] = useState(true);
@@ -58,6 +69,8 @@ export function ExceptionSheet({
     const [toTime, setToTime] = useState<string | null>(null);
     const [slotMinutes, setSlotMinutes] = useState(defaultMinutes);
     const [modes, setModes] = useState<ConsultMode[]>(['video', 'audio']);
+    // Null is the main one, as in a block of the weekly plan.
+    const [specialityId, setSpecialityId] = useState<string | null>(null);
     const [note, setNote] = useState('');
     const [reason, setReason] = useState('');
     const [missing, setMissing] = useState<Record<string, string>>({});
@@ -73,16 +86,19 @@ export function ExceptionSheet({
 
     const submit = () => {
         const found: Record<string, string> = {};
+        const noTime = t('schedule.error.no_time', {
+            time: clockText('09:00', digits),
+        });
         const lastDay = isLong ? (toDay ?? fromDay) : fromDay;
 
         if (fromDay === null) {
             found.starts_at = t('schedule.error.no_date');
         } else if (!isWhole && fromTime === null) {
-            found.start_time = t('schedule.error.no_time');
+            found.start_time = noTime;
         }
 
         if (!isWhole && toTime === null) {
-            found.ends_at = t('schedule.error.no_time');
+            found.ends_at = noTime;
         }
 
         if (isExtra && modes.length === 0) {
@@ -120,6 +136,9 @@ export function ExceptionSheet({
             ends_at: `${endDay} ${isWhole ? '00:00' : toTime}`,
             note: note.trim() === '' ? null : note.trim(),
             ...(isExtra ? { slot_minutes: slotMinutes, modes } : {}),
+            ...(isExtra && specialities.length > 1
+                ? { speciality_id: specialityId }
+                : {}),
             ...(isStaff ? { reason: reason.trim() } : {}),
         });
     };
@@ -268,7 +287,9 @@ export function ExceptionSheet({
                 {isWhole ? null : (
                     <FormField
                         label={t('schedule.field.end')}
-                        hint={t('schedule.block.end_hint')}
+                        hint={t('schedule.block.end_hint', {
+                            time: clockText('24:00', digits),
+                        })}
                         error={said.ends_at}
                         required
                     >
@@ -313,6 +334,14 @@ export function ExceptionSheet({
                             error={said.modes}
                         />
                     </>
+                ) : null}
+                {isExtra ? (
+                    <SpecialityField
+                        specialities={specialities}
+                        value={specialityId}
+                        onChange={setSpecialityId}
+                        error={said.speciality_id}
+                    />
                 ) : null}
                 <FormField
                     label={t('schedule.field.note')}

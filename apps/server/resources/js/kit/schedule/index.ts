@@ -6,5 +6,6 @@ export * from './mode-field';
 export * from './plan';
 export * from './schedule-editor';
 export * from './slot-preview';
+export * from './speciality-field';
 export * from './time-block';
 export * from './week-grid';

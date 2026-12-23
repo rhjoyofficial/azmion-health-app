@@ -14,15 +14,14 @@ use App\Modules\Doctors\Http\Requests\Schedule\AddExceptionRequest;
 use App\Modules\Doctors\Http\Requests\Schedule\RemoveExceptionRequest;
 use App\Modules\Doctors\Http\Requests\Schedule\WeeklyPlanRequest;
 use App\Modules\Doctors\Http\Support\CalendarToast;
+use App\Modules\Doctors\Http\Support\ConsentDue;
 use App\Modules\Doctors\Http\Support\WeeklyPlanProps;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\ScheduleException;
-use App\Modules\Doctors\Support\DoctorConsentStatus;
 use App\Modules\Doctors\Support\DoctorRows;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -34,15 +33,12 @@ final class ScheduleController
 {
     public const string PATH = '/console/schedule';
 
-    public function index(Request $request, WeeklyPlanProps $props, DoctorConsentStatus $consent): Response
+    public function index(Request $request, WeeklyPlanProps $props, ConsentDue $consent): Response
     {
         [$user, $doctor] = [self::user($request), self::ownDoctor($request)];
-        $isConsentDue = $consent->currentVersion() !== null && ! $consent->isCurrent($doctor->id);
-        // The page of the consent is group A's; without it there is nothing to open.
-        $consentPage = Route::getRoutes()->getByName('console.consent.doctor');
 
         return Inertia::render('console/schedule/index', [
-            'consentDueUrl' => $isConsentDue && $consentPage !== null ? PublicUrl::to('/'.$consentPage->uri()) : null,
+            'consentDueUrl' => $consent->addressWhenDue($doctor),
             'plan' => $props->plan($doctor, $user, self::PATH),
             'actions' => [
                 'preview' => PublicUrl::to(self::PATH.'/preview'),

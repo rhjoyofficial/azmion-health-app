@@ -488,7 +488,7 @@ export type SchedulePageProps = {
         preview: string;
         /** PUT { effective_from, blocks } with the version. */
         save: string;
-        /** POST { kind, starts_at, ends_at, note?, slot_minutes?, modes? }. */
+        /** POST { kind, starts_at, ends_at, note?, slot_minutes?, modes?, speciality_id? }. */
         addException: string;
     };
 };
