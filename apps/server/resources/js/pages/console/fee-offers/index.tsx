@@ -44,8 +44,7 @@ export default function FeeOffers({
         <AuthWorkArea
             surface="console"
             title={title}
-            // The menu of the console and its item for this page are the lead's.
-            activeKey="home"
+            activeKey="fee-offers"
         >
             <Head title={title} />
             <div className="flex max-w-2xl flex-col gap-5">

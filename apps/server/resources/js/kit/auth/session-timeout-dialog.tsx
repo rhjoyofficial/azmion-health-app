@@ -7,6 +7,7 @@
 import { router, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
+    Banknote,
     FileText,
     House,
     ShieldCheck,
@@ -177,6 +178,13 @@ const menus: Record<AuthSurface, NavNode[]> = {
             permission: 'doctors.application.submit_own',
         },
         {
+            // No key, as the application: the offer flow begins before the approval.
+            key: 'fee-offers',
+            labelKey: 'fees.own.title',
+            icon: Banknote,
+            href: '/console/fee-offers',
+        },
+        {
             key: 'security',
             labelKey: 'auth.security.title',
             icon: ShieldCheck,
@@ -204,7 +212,13 @@ export function AuthWorkArea({
 }: {
     surface: AuthSurface;
     title: string;
-    activeKey: 'home' | 'application' | 'credentials' | 'profile' | 'security';
+    activeKey:
+        | 'home'
+        | 'application'
+        | 'credentials'
+        | 'profile'
+        | 'fee-offers'
+        | 'security';
     children: ReactNode;
 }) {
     const { t } = useI18n();
