@@ -38,6 +38,7 @@ final class LegalController
         return Inertia::render('website/legal-index', [
             ...$this->props->page($request, new Seo(
                 title: Words::get('site.legal.heading'),
+                description: Words::get('site.seo.legal_description'),
                 canonical: SiteUrl::path('site.legal', $locale),
                 alternates: SiteAlternates::of('site.legal'),
             )),

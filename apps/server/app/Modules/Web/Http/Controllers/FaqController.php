@@ -34,6 +34,7 @@ final class FaqController
         return Inertia::render('website/faq', [
             ...$this->props->page($request, new Seo(
                 title: Words::get('site.faq.heading'),
+                description: Words::get('site.seo.faq_description'),
                 canonical: SiteUrl::path('site.faq', $locale),
                 alternates: SiteAlternates::of('site.faq'),
                 structuredData: SeoJson::faq(array_merge(...array_column($topics, 'questions'))),

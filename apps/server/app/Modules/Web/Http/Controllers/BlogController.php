@@ -64,6 +64,7 @@ final class BlogController
         return Inertia::render('website/blog', [
             ...$this->props->page($request, new Seo(
                 title: Seo::first(self::nameOf($topics, $topic), Words::get('site.blog.heading')),
+                description: Words::get('site.seo.blog_description'),
                 canonical: self::address($locale, $own ? $topic : null),
                 alternates: $own ? $twins : SiteAlternates::of('site.blog'),
                 mayBeIndexed: $own,
