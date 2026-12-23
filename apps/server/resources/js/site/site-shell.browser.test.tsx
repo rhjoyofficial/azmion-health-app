@@ -228,7 +228,9 @@ describe.each(['bn', 'en'] as const)('the frame, %s', (locale) => {
         expect(smallControls(footer)).toEqual([]);
 
         await page.viewport(1280, 900);
-        const switches = within(footer).getByRole('group').parentElement!;
+        // A fold is a group too, until the footer has seen the new width.
+        const switches = (await within(footer).findByRole('group'))
+            .parentElement!;
         expect(smallControls(switches)).toEqual([]);
         // Dense rows are for a mouse only: a tablet is touched at these widths too.
         expect(window.matchMedia('(pointer: fine)').matches).toBe(true);
