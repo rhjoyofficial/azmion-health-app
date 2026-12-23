@@ -35,9 +35,10 @@ it('U6: opens no request when no link can be put into the warning, and fails so 
         ->and(AccessFixtures::texts($this->old))->toBe([]);
 });
 
-it('U7: opens no request for an account that was closed, or is no patient account, since the submit', function (string $what): void {
-    if ($what === 'closed') {
-        DB::update("UPDATE users SET status = 'closed', closed_at = now() WHERE id = ?", [$this->user->id]);
+// A switched-off account may move a lost number (plan decision 51, SupportNumberMoveTest); an erased one has nothing left to move.
+it('U7: opens no request for an account that was erased, or is no patient account, since the submit', function (string $what): void {
+    if ($what === 'erased') {
+        DB::update("UPDATE users SET phone_enc = NULL, phone_hash = NULL, frozen_phone_hash = NULL, email = NULL, pin_hash = NULL, status = 'erased', erased_at = now() WHERE id = ?", [$this->user->id]);
     } else {
         // The table changes no kind while roles are held, so the staff account itself stands in for one that became it.
         $this->user = AccessFixtures::staff(['OPS']);
@@ -48,4 +49,4 @@ it('U7: opens no request for an account that was closed, or is no patient accoun
 
     expect(PhoneChangeRequest::query()->where('user_id', $this->user->id)->count())->toBe(0)
         ->and(AccessFixtures::texts($this->old))->toBe([]);
-})->with(['closed', 'a staff account']);
+})->with(['erased', 'a staff account']);

@@ -461,17 +461,18 @@ it('writes nothing when the new number has a patient account by now, and leaves 
     expect($request->refresh()->status)->toBe('rejected');
 });
 
-it('moves no account that changed after the request: another number, closed', function (string $how): void {
+// A switched-off account is moved (plan decision 51, SwitchedOffTest); an erased one is not.
+it('moves no account that changed after the request: another number, erased', function (string $how): void {
     [$user, $request] = moveChecked();
     $moved = FlowsFixtures::phone();
-    $user->forceFill($how === 'closed' ? ['status' => 'closed', 'closed_at' => CarbonImmutable::now()] : ['phone_enc' => $moved, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $moved)])->save();
+    $user->forceFill($how === 'erased' ? ['status' => 'erased', 'erased_at' => CarbonImmutable::now(), 'phone_enc' => null, 'phone_hash' => null, 'email' => null, 'pin_hash' => null] : ['phone_enc' => $moved, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $moved)])->save();
     $before = moveSnapshot($request);
     AccessFixtures::signIn($this->approver);
 
     $this->postJson("/admin/phone-moves/{$request->id}/approve", MoveFixtures::approval($request, 'All in order'))->assertStatus(409)->assertJsonPath('code', 'phone_move_account_changed');
 
     expect(moveSnapshot($request))->toEqual($before);
-})->with(['another number', 'closed']);
+})->with(['another number', 'erased']);
 
 it('moves a locked account and leaves the lock on it', function (): void {
     [$user, $request, , $new] = moveChecked();
