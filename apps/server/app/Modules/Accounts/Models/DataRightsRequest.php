@@ -9,6 +9,7 @@ use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\Casts\PgArray;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Accounts\DataRightsRequestFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,6 +22,16 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * `switched_off` (CR-28) means accepted and waiting: the person is off until `erase_after`, `users.closed_at` mirrors it.
  * `last_notice_to` holds the logins the last notice was handed over for (plan-WP-08 decision 51).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * The columns of migration 003090, which adds them in SQL:
+ *
+ * @property string|null $accepted_by
+ * @property CarbonImmutable|null $switched_off_at
+ * @property CarbonImmutable|null $erase_after
+ * @property CarbonImmutable|null $last_notice_at
+ * @property list<string>|null $last_notice_to
+ * @property CarbonImmutable|null $stopped_at
+ * @property string|null $stopped_by
  */
 #[UseFactory(DataRightsRequestFactory::class)]
 final class DataRightsRequest extends Model implements DeclaresAuditFields

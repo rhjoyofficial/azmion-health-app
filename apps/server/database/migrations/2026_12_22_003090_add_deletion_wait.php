@@ -171,6 +171,9 @@ return new class extends Migration
     /**
      * The function body of 003010 with its member limit, and one more condition on an adult who counts (decision 12).
      * down() writes it with no condition: the body of 003010.
+     *
+     * @param  literal-string  $counts
+     * @return literal-string
      */
     private function lastAdultGuard(string $counts): string
     {

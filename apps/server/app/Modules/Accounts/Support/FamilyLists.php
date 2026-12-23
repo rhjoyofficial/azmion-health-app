@@ -95,7 +95,7 @@ final class FamilyLists
             'members' => array_values($members->map(fn (object $row): array => [
                 'id' => data_get($row, 'id'), 'person_id' => data_get($row, 'person_id'), 'name' => data_get($row, 'display_name'),
                 'role' => data_get($row, 'member_role'), 'relationship' => data_get($row, 'relationship'),
-                'joined_at' => PeopleLists::iso(data_get($row, 'joined_at')),
+                'joined_at' => PeopleLists::iso(data_get($row, 'joined_at')), 'in_use' => ! data_get($row, 'is_off'),
             ])->all()),
         ];
     }
@@ -107,7 +107,7 @@ final class FamilyLists
             ->addSelect(['me.id as my_member_id', 'me.member_role as my_role', 'me.can_manage_dependants as my_manages'])
             ->join('family_members as me', 'me.family_group_id', '=', 'family_groups.id')
             ->join('persons as mine', 'mine.id', '=', 'me.person_id')
-            ->where('mine.user_id', $viewer->id)->whereNull('mine.deleted_at')->whereNull('mine.erased_at')
+            ->where('mine.user_id', $viewer->id)->whereRaw(SwitchedOff::openSql('mine'))
             ->whereNull('me.left_at')->whereIn('me.member_role', ['holder', 'adult']);
     }
 
@@ -120,7 +120,7 @@ final class FamilyLists
         return DB::table('family_members as m')->join('persons as p', 'p.id', '=', 'm.person_id')
             ->whereIn('m.family_group_id', $groupIds)->whereNull('m.left_at')
             ->orderByRaw("array_position(ARRAY['holder','adult','dependant'], m.member_role)")->orderBy('p.display_name')->orderBy('m.id')
-            ->get(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.relationship', 'm.joined_at', 'p.display_name'])
+            ->get(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.relationship', 'm.joined_at', 'p.display_name', DB::raw(SwitchedOff::sql('p.id').' AS is_off')])
             ->groupBy('family_group_id');
     }
 
@@ -171,8 +171,9 @@ final class FamilyLists
         $full = $count >= $group->max_members_snapshot;
         $base = "/app/family/{$group->id}";
         $myId = (string) $group->getAttribute('my_member_id');
-        $adults = $members->filter(fn (object $row): bool => data_get($row, 'member_role') !== 'dependant')->count();
-        $lastAdult = $adults === 1 && $members->count() > 1;
+        [$dependants, $grown] = $members->partition(fn (object $row): bool => data_get($row, 'member_role') === 'dependant');
+        // A switched-off adult can keep nobody (the last-adult rule of migration 003090 counts the same way).
+        $lastAdult = $dependants->isNotEmpty() && $grown->filter(fn (object $row): bool => ! data_get($row, 'is_off'))->count() === 1;
 
         return [
             'groupId' => $group->id,
@@ -203,7 +204,9 @@ final class FamilyLists
         $personId = (string) data_get($row, 'person_id');
         $role = (string) data_get($row, 'member_role');
         $isMe = $id === $myId;
-        $waiting = DependantOffers::of($personId, $role === 'dependant' && $manages);
+        // The row stays, with the name and "Not in use now": no link, and no reason (decision 51).
+        $off = (bool) data_get($row, 'is_off');
+        $waiting = DependantOffers::of($personId, $role === 'dependant' && $manages && ! $off);
 
         return [
             'memberId' => $id,
@@ -213,15 +216,16 @@ final class FamilyLists
             'relationship' => data_get($row, 'relationship'),
             'joinedAt' => PeopleLists::iso(data_get($row, 'joined_at')),
             'isMe' => $isMe,
+            'notInUse' => $off,
             'consentNeeded' => $waiting['consentNeeded'],
             'ownAccountOffered' => $waiting['ownAccountOffered'],
-            'url' => $isMe || isset($openable[$personId]) ? "/app/people/{$personId}" : null,
+            'url' => ! $off && ($isMe || isset($openable[$personId])) ? "/app/people/{$personId}" : null,
             'consentUrl' => $waiting['consentUrl'],
             'removeUrl' => match (true) {
-                $role === 'dependant' => $manages ? "{$base}/dependants/{$personId}" : null,
+                $role === 'dependant' => $manages && ! $off ? "{$base}/dependants/{$personId}" : null,
                 default => $holds && ! $isMe ? "{$base}/members/{$id}" : null,
             },
-            'makeHolderUrl' => $holds && $role === 'adult' ? "{$base}/holder" : null,
+            'makeHolderUrl' => $holds && $role === 'adult' && ! $off ? "{$base}/holder" : null,
         ];
     }
 

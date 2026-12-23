@@ -25,17 +25,18 @@ final class CaregiverLists
 
     public function __construct(private readonly CaregiverLinks $links, private readonly PeopleLists $people, private readonly Clock $clock) {}
 
-    /** @return array{given: list<array<string, mixed>>, pending: list<array<string, mixed>>, caringFor: list<array<string, mixed>>, formerCaringFor: list<array{linkId: string, relationship: string|null, removeUrl: string}>, people: list<array<string, mixed>>} */
+    /** @return array{given: list<array<string, mixed>>, pending: list<array<string, mixed>>, caringFor: list<array<string, mixed>>, notInUseCaringFor: list<array{linkId: string, name: string, removeUrl: string}>, formerCaringFor: list<array{linkId: string, relationship: string|null, removeUrl: string}>, people: list<array<string, mixed>>} */
     public function forPage(User $viewer): array
     {
         $managed = $this->people->managed($viewer, self::ON_PAGE);
         $refs = array_column($managed, null, 'personId');
         $given = $this->links->live()->whereIn('person_id', array_keys($refs))->orderByDesc('accepted_at')->orderBy('id')->limit(self::ON_PAGE)->get();
         $caring = $this->links->live()->where('caregiver_user_id', $viewer->id)
-            ->whereIn('person_id', Person::query()->select('id')->whereNull('deleted_at')->whereNull('erased_at'))
+            ->whereIn('person_id', Person::query()->open()->select('id'))
             ->orderByDesc('accepted_at')->orderBy('id')->limit(self::ON_PAGE)->get();
         $scopes = $this->scopes($given->concat($caring)->pluck('id'));
-        $names = Person::query()->whereIn('user_id', $given->pluck('caregiver_user_id'))->pluck('display_name', 'user_id');
+        $caregivers = Person::query()->whereIn('user_id', $given->pluck('caregiver_user_id'))->select(['id', 'user_id', 'display_name'])
+            ->selectRaw(SwitchedOff::sql('persons.id').' AS is_off')->get()->keyBy('user_id');
         $caredFor = Person::query()->whereIn('id', $caring->pluck('person_id'))->pluck('display_name', 'id');
         $pending = AccountInvitation::query()->where('kind', 'caregiver')->whereIn('person_id', array_keys($refs))->where('status', 'pending')
             ->where('expires_at', '>', $this->clock->now())->orderByDesc('created_at')->orderBy('id')->limit(self::ON_PAGE)->get();
@@ -44,7 +45,8 @@ final class CaregiverLists
             'given' => array_values($given->map(fn (CaregiverLink $link): array => [
                 'linkId' => $link->id,
                 'person' => $refs[(string) $link->person_id],
-                'caregiverName' => (string) $names->get((string) $link->caregiver_user_id, ''),
+                'caregiverName' => (string) $caregivers->get((string) $link->caregiver_user_id)?->display_name,
+                'notInUse' => (bool) $caregivers->get((string) $link->caregiver_user_id)?->getAttribute('is_off'),
                 'scopes' => $scopes[$link->id] ?? [],
                 'validUntil' => self::until($link),
                 'acceptedAt' => PeopleLists::iso($link->accepted_at),
@@ -68,9 +70,30 @@ final class CaregiverLists
                 'personUrl' => "/app/people/{$link->person_id}",
                 'removeUrl' => "/app/caregiver-links/{$link->id}",
             ])->all()),
+            'notInUseCaringFor' => $this->notInUse($viewer),
             'formerCaringFor' => $this->former($viewer),
             'people' => array_map(fn (array $ref): array => $ref + ['inviteUrl' => "/app/people/{$ref['personId']}/caregivers/new"], $managed),
         ];
+    }
+
+    /**
+     * The viewer's live links to people who are switched off (decision 51): the row stays with the name, without a link to
+     * the record, without what was shared and without a reason. The caregiver may still end it.
+     *
+     * @return list<array{linkId: string, name: string, removeUrl: string}>
+     */
+    private function notInUse(User $viewer): array
+    {
+        $off = Person::query()->whereNull('deleted_at')->whereNull('erased_at')->whereRaw(SwitchedOff::sql('persons.id'));
+        $links = $this->links->live()->where('caregiver_user_id', $viewer->id)->whereIn('person_id', (clone $off)->select('id'))
+            ->orderByDesc('accepted_at')->orderBy('id')->limit(self::ON_PAGE)->get();
+        $names = $off->whereIn('id', $links->pluck('person_id'))->pluck('display_name', 'id');
+
+        return array_values($links->map(fn (CaregiverLink $link): array => [
+            'linkId' => $link->id,
+            'name' => (string) $names->get((string) $link->person_id, ''),
+            'removeUrl' => "/app/caregiver-links/{$link->id}",
+        ])->all());
     }
 
     /**

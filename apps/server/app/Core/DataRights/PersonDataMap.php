@@ -117,6 +117,50 @@ final class PersonDataMap
         return $problems;
     }
 
+    /**
+     * The tables that hold data of this person and whose row nobody has built an eraser for (`implemented` false), each once,
+     * by name. While there is one, a deletion is refused: a module that is not ready never loses or leaks data (plan-WP-08
+     * decision 33). A column that no id leads to (a hash, a name) cannot be looked up, so it counts as data.
+     *
+     * @param  string|null  $userId  the person's own login; null for a dependant
+     * @return list<string>
+     */
+    public function unhandledFor(string $personId, ?string $userId): array
+    {
+        $open = array_keys(array_filter($this->rows(), fn (array $row): bool => $row['subject'] === 'person' && ! $row['implemented']));
+        if ($open === []) {
+            return [];
+        }
+        $marks = implode(',', array_fill(0, count($open), '?'));
+        $types = [];
+        foreach (DB::select("SELECT table_name || '.' || column_name AS col, udt_name AS type FROM information_schema.columns
+            WHERE table_schema = current_schema() AND table_name || '.' || column_name IN ({$marks})", $open) as $row) {
+            $types[(string) data_get($row, 'col')] = (string) data_get($row, 'type');
+        }
+
+        $ids = $userId === null ? [$personId] : [$personId, $userId];
+        $places = implode(',', array_fill(0, count($ids), '?'));
+        [$found, $asked, $values] = [[], [], []];
+        foreach ($open as $column) {
+            [$table, $name] = explode('.', $column, 2);
+            if (in_array($column, $this->identifyingColumns(), true) || ($types[$column] ?? null) !== 'uuid') {
+                $found[] = $table;
+            } else {
+                $asked[] = "SELECT '{$table}' AS name WHERE EXISTS (SELECT 1 FROM {$table} WHERE {$name} IN ({$places}))";
+                array_push($values, ...$ids);
+            }
+        }
+        if ($asked !== []) {
+            foreach (DB::select(implode(' UNION ', $asked), $values) as $row) {
+                $found[] = (string) data_get($row, 'name');
+            }
+        }
+        $found = array_values(array_unique($found));
+        sort($found);
+
+        return $found;
+    }
+
     /** @return array{rows: int, implemented: int, left: array<string, int>} rows left per owner work package, in name order */
     public function summary(): array
     {

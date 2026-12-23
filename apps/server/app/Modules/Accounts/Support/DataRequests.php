@@ -32,6 +32,9 @@ final class DataRequests
 
     public const array OPEN = ['received', 'in_progress', 'waiting_patient'];
 
+    /** Open, or accepted and waiting for its date: a person with a deletion in one of these gets no second one (CR-28). */
+    public const array LIVE = [...self::OPEN, 'switched_off'];
+
     /** One open request per person for these types (the partial unique index of migration 003060). */
     public const array ONE_OPEN = ['export', 'deletion'];
 
@@ -132,7 +135,8 @@ final class DataRequests
      * May the one who asked still ask for this today: the right this type is asked with, by plain reads that write nothing
      * into the audit context (decisions after review RW8D1). Ask it after lockPerson(), so the answer is true until the
      * transaction ends. What operations opened stands on the state of the record, not on the staff account that opened it.
-     * (Group F: a closed login keeps its own deletion that is `switched_off`, CR-28.)
+     * While the person is switched off (CR-28) nobody holds Manage: whoever asked for the deletion keeps it when it is their
+     * own closed login, or when they are a manager who could keep the record now.
      */
     public function askerRight(DataRightsRequest $request): AskerRight
     {
@@ -140,6 +144,9 @@ final class DataRequests
             return $this->isRemovedPastWindow(Person::query()->findOrFail($request->person_id)) ? AskerRight::Holds : AskerRight::Lost;
         }
         $asker = User::query()->find($request->requested_by);
+        if ($request->type === 'deletion' && $request->status === 'switched_off') {
+            return $this->rightWhileOff($request, $asker);
+        }
         if ($asker === null || ! in_array($asker->status, ['active', 'locked'], true)) {
             return AskerRight::Lost;
         }
@@ -151,6 +158,22 @@ final class DataRequests
             $asker->status === 'locked' => AskerRight::Paused,
             default => AskerRight::Holds,
         };
+    }
+
+    private function rightWhileOff(DataRightsRequest $request, ?User $asker): AskerRight
+    {
+        if ($asker === null) {
+            return AskerRight::Lost;
+        }
+        if (Person::query()->whereKey($request->person_id)->where('user_id', $asker->id)->whereNull('deleted_at')->exists()) {
+            return match ($asker->status) {
+                'closed' => AskerRight::Holds,
+                'locked' => AskerRight::Paused,
+                default => AskerRight::Lost,
+            };
+        }
+
+        return $this->guard->basisOf($asker, $request->person_id, Scope::SwitchedOffRecord) === null ? AskerRight::Lost : AskerRight::Holds;
     }
 
     /** A dependant removed longer ago than the restore window, neither brought back nor erased: only operations open a request for them (decision 49). */

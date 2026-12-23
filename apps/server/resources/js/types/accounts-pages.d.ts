@@ -394,6 +394,11 @@ export type FamilyMemberRow = {
     joinedAt: string;
     isMe: boolean;
     /**
+     * The person is switched off (CR-28): the row stays with the name and "Not in use now", without a link and without a
+     * reason. Always sent; optional until the page shows it (F4).
+     */
+    notInUse?: boolean;
+    /**
      * A dependant whose consent is due (decision 50): the "Consent needed for {name}" badge. False for a viewer who
      * does not manage this dependant.
      */
@@ -588,6 +593,8 @@ export type CaregiverLinkRow = {
     linkId: string;
     person: PersonRef;
     caregiverName: string;
+    /** The caregiver is switched off (CR-28): the name with "Not in use now"; only the end action. Always sent; optional until F4. */
+    notInUse?: boolean;
     scopes: CaregiverScope[];
     validUntil: string | null;
     acceptedAt: string;
@@ -632,12 +639,25 @@ export type FormerCaredForRow = {
     removeUrl: string;
 };
 
+/**
+ * A link to somebody who is switched off now (CR-28): the name with "Not in use now" and the end action. No link to the
+ * person, nothing of what was shared and no reason.
+ */
+export type NotInUseCaredForRow = {
+    linkId: string;
+    name: string;
+    /** DELETE: the caregiver may end the link. */
+    removeUrl: string;
+};
+
 /** PA-90 Caregivers (WB-27): GET /app/caregivers (links I gave, people I care for). */
 export type CaregiversPageProps = {
     tabs: AccountTab[];
     given: CaregiverLinkRow[];
     pending: SentCaregiverInvitationRow[];
     caringFor: CaredForRow[];
+    /** Always sent; optional until the page shows it (F4). */
+    notInUseCaringFor?: NotInUseCaredForRow[];
     formerCaringFor: FormerCaredForRow[];
     /** The own person and the dependants the viewer manages, each with its "Link a caregiver" page. */
     people: (PersonRef & { inviteUrl: string })[];

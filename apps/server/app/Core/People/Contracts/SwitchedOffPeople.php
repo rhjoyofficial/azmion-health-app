@@ -7,8 +7,8 @@ namespace App\Core\People\Contracts;
 /**
  * Is this person switched off: a deletion of their record was accepted and they may still come back (CR-28, plan-WP-08
  * decision 51)? Then nobody opens the record, nothing new starts for them and nothing is sent about them. The Accounts
- * module answers; every module that books, reminds, offers or shares asks it before it acts for a person. For a list use
- * the SQL of `App\Modules\Accounts\Support\SwitchedOff` through an Action or event of that module, never a query of its tables.
+ * module answers; every module that books, reminds, offers or shares asks it before it acts for a person. For a list there
+ * is the same answer as SQL text in the Accounts module (`Support\SwitchedOff::sql()`).
  */
 interface SwitchedOffPeople
 {

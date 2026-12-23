@@ -8,6 +8,7 @@ use App\Core\Database\Casts\Bytea;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
+use App\Modules\Accounts\Models\Person;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -36,7 +37,8 @@ final class ReceivedInvitations
 
     /**
      * The open ones of a sender whose account is active: the accept refuses the others (AcceptInvitation), so they are not
-     * offered either; one is offered again when a locked account is opened again.
+     * offered either; one is offered again when a locked account is opened again. The same for an invitation to care for
+     * somebody who is removed or switched off now.
      *
      * @return list<array<string, mixed>> ReceivedInvitationRow of types/accounts-pages.d.ts, the oldest first
      */
@@ -45,6 +47,7 @@ final class ReceivedInvitations
         $now = $this->clock->now();
         $rows = $this->to($user)->where('status', 'pending')->where('expires_at', '>', $now)
             ->whereIn('invited_by', User::query()->select('id')->where('status', 'active'))
+            ->where(fn (Builder $q) => $q->whereNull('person_id')->orWhereIn('person_id', Person::query()->open()->select('id')))
             ->where(fn (Builder $q) => $q->whereNull('link_valid_until')->orWhere('link_valid_until', '>', $now))
             ->orderBy('created_at')->orderBy('id')->limit(self::ON_PAGE)->get();
         $membership = $rows->contains('kind', 'family_adult') ? ConsentPages::documents($this->consent->current('family_membership')) : [];

@@ -19,20 +19,22 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The one class that decides who may touch whose data (plan-WP-08 decision 3, Risks 1). One indexed query per
- * (viewer, person) per request reads every fact the twelve scopes need; the facts are memoised for the request only
+ * (viewer, person) per request reads every fact the thirteen scopes need; the facts are memoised for the request only
  * (the class is bound with `scoped()`, so a queue worker never carries them into its next job), and nothing is cached
  * across requests, so a revoke applies on the next request. Time is the Clock's, so a passed `valid_until` or restore
  * window ends access at read time; the hourly jobs only tidy up.
  *
- * - own: the person row is the viewer's own, not erased or removed; every scope but removed_record.
+ * - own: the person row is the viewer's own, not erased or removed; every scope but removed_record and switched_off_record.
  * - family_manager: an ACTIVE dependant of a group where the viewer's own person is an active holder or adult with
- *   can_manage_dependants (RL-04); every scope but removed_record. Inside the restore window of a removed dependant
+ *   can_manage_dependants (RL-04); every scope but those two. Inside the restore window of a removed dependant
  *   (decision 49) those of them who also managed it at the removal hold removed_record and nothing else (FormerFamily).
  * - caregiver: an active link (person, viewer) whose valid_until is NULL or future, AND a live grant of that link for
  *   exactly the scope asked (RL-05). No scope implies another; manage is never a caregiver's.
  * - shared: a live family_share grant for the scope while the two still share a family (the viewer an active holder or
  *   adult of a group where the person is an active member, their own profile not removed), or a live doctor_share of the
  *   viewer's own doctor row.
+ * - a switched-off person (CR-28, decision 51) answers null to everybody, the person included, for every scope but one: a
+ *   manager of a live dependant holds switched_off_record, to see the request with its date and to keep the record.
  * - an account that is locked or closed holds nothing but its own record (the way back of CR-28): a request is stopped long
  *   before this class, a job or a notice that asks here is not.
  * - otherwise null; erased and removed persons answer null to everyone (removed_record aside).
@@ -64,7 +66,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         'nid', 'address',
     ];
 
-    /** @var array<string, array{user_id: ?string, deleted_at: ?string, erased_at: ?string, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>}|null> */
+    /** @var array<string, array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>}|null> */
     private array $facts = [];
 
     public function __construct(
@@ -81,11 +83,14 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             return null;
         }
         if ($facts['deleted_at'] !== null) {
-            return $scope === Scope::RemovedRecord && $facts['manages_removed'] && $this->insideRestoreWindow($facts['deleted_at'])
+            return $scope === Scope::RemovedRecord && ! $facts['off'] && $facts['manages_removed'] && $this->insideRestoreWindow($facts['deleted_at'])
                 ? PersonBasis::FamilyManager
                 : null;
         }
-        if ($scope === Scope::RemovedRecord) {
+        if ($facts['off']) {
+            return $scope === Scope::SwitchedOffRecord && $facts['user_id'] === null && $facts['manages'] ? PersonBasis::FamilyManager : null;
+        }
+        if ($scope === Scope::RemovedRecord || $scope === Scope::SwitchedOffRecord) {
             return null;
         }
         if ($facts['user_id'] === $viewer->id) {
@@ -113,7 +118,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     public function anyBasis(User $viewer, string $personId): ?PersonBasis
     {
         $facts = $this->facts($viewer, $personId);
-        if ($facts === null || $facts['erased_at'] !== null || $facts['deleted_at'] !== null) {
+        if ($facts === null || $facts['erased_at'] !== null || $facts['deleted_at'] !== null || $facts['off']) {
             return null;
         }
 
@@ -244,9 +249,9 @@ final class PersonAccess implements ActingForResolver, ShareResolver
     }
 
     /**
-     * Every fact the twelve scopes need, in ONE query, memoised for the request.
+     * Every fact the thirteen scopes need, in ONE query, memoised for the request.
      *
-     * @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>}|null
+     * @return array{user_id: ?string, deleted_at: ?string, erased_at: ?string, off: bool, manages: bool, manages_removed: bool, caregiver: list<string>, shared: list<string>}|null
      */
     private function facts(User $viewer, string $personId): ?array
     {
@@ -262,8 +267,10 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         // Who managed the family at the removal and manages it today; basis() adds the restore window (decision 49).
         $removed = FormerFamily::sql('p.id', ':viewer2');
 
+        $off = SwitchedOff::sql('p.id');
+
         $row = DB::selectOne(<<<SQL
-            SELECT p.user_id, p.deleted_at, p.erased_at,
+            SELECT p.user_id, p.deleted_at, p.erased_at, {$off} AS off,
                 EXISTS (SELECT 1 FROM users vu WHERE vu.id = :viewer8 AND vu.status = 'active') AS viewer_active,
                 EXISTS (
                     SELECT 1 FROM family_members d
@@ -318,6 +325,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
             'user_id' => $row->user_id === null ? null : (string) $row->user_id,
             'deleted_at' => $row->deleted_at === null ? null : (string) $row->deleted_at,
             'erased_at' => $row->erased_at === null ? null : (string) $row->erased_at,
+            'off' => (bool) $row->off,
             'manages' => $active && (bool) $row->manages,
             'manages_removed' => $active && (bool) $row->manages_removed,
             'caregiver' => $active ? self::textArray($row->caregiver) : [],

@@ -51,7 +51,7 @@ final class Families
         }
 
         $row = FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])
-            ->whereIn('person_id', Person::query()->select('id')->where('user_id', $actor->id)->whereNull('deleted_at')->whereNull('erased_at'))
+            ->whereIn('person_id', Person::query()->open()->select('id')->where('user_id', $actor->id))
             ->first() ?? throw new NotFoundHttpException;
         $this->audit->setActorRole('FAD');
 
@@ -78,7 +78,7 @@ final class Families
     public function mayInviteAdults(User $user, string $groupId): bool
     {
         return FamilyMember::query()->where('family_group_id', $groupId)->whereNull('left_at')->where('member_role', 'holder')
-            ->whereIn('person_id', Person::query()->select('id')->where('user_id', $user->id)->whereNull('deleted_at')->whereNull('erased_at'))
+            ->whereIn('person_id', Person::query()->open()->select('id')->where('user_id', $user->id))
             ->exists() && Gate::forUser($user)->allows(AccountPermissions::FAMILY);
     }
 
@@ -96,7 +96,7 @@ final class Families
      */
     public function ownPerson(User $actor): Person
     {
-        $person = Person::query()->where('user_id', $actor->id)->whereNull('deleted_at')->whereNull('erased_at')->first() ?? throw new NotFoundHttpException;
+        $person = Person::query()->open()->where('user_id', $actor->id)->first() ?? throw new NotFoundHttpException;
         $this->audit->setActorRole('PAT');
 
         return $person;
@@ -152,6 +152,19 @@ final class Families
             ->whereIn('id', FamilyMember::query()->select('person_id')->where('family_group_id', $groupId)->whereNull('left_at')
                 ->whereIn('member_role', ['holder', 'adult'])->where('can_manage_dependants', true)))
             ->orderBy('id')->get()->all());
+    }
+
+    /**
+     * managersOf() for a module that holds only the id (decision 3, Interfaces 20): empty for an unknown id and for an erased
+     * person. The own login is there whatever its status, so whoever sends something outward asks SwitchedOffPeople first.
+     *
+     * @return list<User>
+     */
+    public function managersOfId(string $personId): array
+    {
+        $person = Str::isUuid($personId) ? Person::query()->find($personId) : null;
+
+        return $person === null || $person->erased_at !== null ? [] : $this->managersOf($person);
     }
 
     /**
