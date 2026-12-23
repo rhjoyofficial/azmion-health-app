@@ -4,7 +4,9 @@ declare(strict_types=1);
 
 namespace Database\Sample;
 
-use App\Core\Database\Casts\Bytea;
+use App\Core\Files\FileStore;
+use App\Core\Files\Models\StoredFile;
+use App\Core\Files\ObjectPath;
 use App\Core\Ids\SystemActor;
 use App\Core\Sample\SampleData;
 use App\Core\Sample\SampleMode;
@@ -17,6 +19,7 @@ use Carbon\CarbonImmutable;
 use Closure;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
@@ -106,7 +109,7 @@ abstract class SamplePart implements SampleData
         $now = $this->clock->now();
         $isNew = DB::table('doctors')->where('bmdc_number', $bmdc)->doesntExist();
         $doctorId = $this->ensure($tally, 'doctors', ['bmdc_number' => $bmdc], [
-            'user_id' => $userId, 'full_name' => $name, 'title' => 'Dr.', 'sex' => $sex, 'languages' => self::textArray(['bn', 'en']),
+            'user_id' => $userId, 'full_name' => Str::after($name, 'Dr. '), 'title' => 'Dr.', 'sex' => $sex, 'languages' => self::textArray(['bn', 'en']),
             'bio_en' => 'Sample doctor for testing.', 'bio_bn' => 'পরীক্ষার জন্য নমুনা ডাক্তার।', 'status' => 'approved', 'is_bookable' => false,
             'approved_at' => $now, 'approved_by' => SystemActor::ID, 'is_sample' => true,
         ]);
@@ -121,22 +124,51 @@ abstract class SamplePart implements SampleData
         $this->ensureKeyed($tally, 'doctor_calendars', ['doctor_id' => $doctorId]);
 
         if ($isNew) {
-            // A picture row in the vault, as a real upload makes one (a row only: no object is stored).
-            $objectKey = "sample/credentials/{$bmdc}.jpg";
-            $fileId = $this->ensure($tally, 'files', ['bucket' => 'vault', 'object_key' => $objectKey], [
-                'mime' => 'image/jpeg', 'size_bytes' => 1024, 'sha256' => Bytea::literal(hash('sha256', $objectKey, true)),
-                'encryption' => 'bucket',
-            ]);
             $day = CarbonImmutable::parse($today);
-            $credentialId = $this->ensure($tally, 'doctor_credentials', ['doctor_id' => $doctorId, 'type' => 'bmdc_registration', 'replaces_id' => null], [
+            $this->paper($tally, $doctorId, $userId, 'bmdc_registration', [
                 'number' => $bmdc, 'issued_on' => $day->subYears(5)->toDateString(), 'expires_on' => $day->addDays($credentialDays)->toDateString(),
-                'file_id' => $fileId, 'status' => 'verified', 'verified_by' => SystemActor::ID, 'verified_at' => $now,
+                'status' => 'verified', 'verified_by' => SystemActor::ID, 'verified_at' => $now,
             ]);
-            $this->ensure($tally, 'doctor_credential_files', ['credential_id' => $credentialId, 'sort' => 1], ['file_id' => $fileId]);
             DB::table('doctors')->where('id', $doctorId)->update(['is_bookable' => true]);
         }
 
         return $doctorId;
+    }
+
+    /**
+     * A document of a sample doctor with its one page: a picture in the vault, as a real upload keeps it.
+     *
+     * @param  array<string, mixed>  $values
+     */
+    protected function paper(SampleTally $tally, string $doctorId, string $userId, string $type, array $values): string
+    {
+        $file = app(FileStore::class)->storeGenerated(ObjectPath::doctorCredential($doctorId), self::picture($type, (string) ($values['number'] ?? '')), 'image/jpeg', createdBy: $userId);
+        $tally->add('files', 1);
+        $credentialId = (string) DB::table('doctor_credentials')->insertGetId(['doctor_id' => $doctorId, 'type' => $type, 'file_id' => $file->id, ...$values]);
+        $tally->add('doctor_credentials', 1);
+        $this->ensure($tally, 'doctor_credential_files', ['credential_id' => $credentialId, 'sort' => 1], ['file_id' => $file->id]);
+
+        return $credentialId;
+    }
+
+    /** A small placeholder that says SAMPLE across it, so that nobody takes it for somebody's document. */
+    private static function picture(string $type, string $number): string
+    {
+        $image = imagecreatetruecolor(640, 420);
+        $paper = (int) imagecolorallocate($image, 250, 248, 240);
+        $ink = (int) imagecolorallocate($image, 60, 70, 90);
+        $mark = (int) imagecolorallocate($image, 200, 60, 60);
+        imagefilledrectangle($image, 0, 0, 639, 419, $paper);
+        imagerectangle($image, 12, 12, 627, 407, $ink);
+        imagestring($image, 5, 40, 40, strtoupper(str_replace('_', ' ', $type)), $ink);
+        imagestring($image, 4, 40, 70, $number === '' ? 'No number' : $number, $ink);
+        foreach ([130, 200, 270, 340] as $line => $top) {
+            imagestring($image, 5, 40 + 60 * $line, $top, 'SAMPLE   SAMPLE   SAMPLE   SAMPLE', $mark);
+        }
+        ob_start();
+        imagejpeg($image, null, 70);
+
+        return (string) ob_get_clean();
     }
 
     /**
@@ -155,9 +187,8 @@ abstract class SamplePart implements SampleData
             ->merge(DB::table('duty_shifts')->whereIn('created_by', $users)
                 ->whereNotExists(fn (Builder $m) => $m->from('duty_shift_members')->whereColumn('duty_shift_members.duty_shift_id', 'duty_shifts.id'))
                 ->pluck('id'))->unique()->values()->all();
-        $credentials = DB::table('doctor_credentials')->whereIn('doctor_id', $doctors)->pluck('file_id', 'id')->all();
-        $files = DB::table('doctor_credential_files')->whereIn('credential_id', array_keys($credentials))->pluck('file_id')
-            ->merge($credentials)->unique()->values()->all();
+        $credentials = DB::table('doctor_credentials')->whereIn('doctor_id', $doctors)->pluck('id')->all();
+        $files = self::filesOf($doctors);
         $ofDoctors = fn (Builder $q): Builder => $q->whereIn('doctor_id', $doctors);
 
         $this->delete($tally, 'duty_shift_swap_requests', fn (Builder $q) => $q->whereIn('duty_shift_id', $shifts)
@@ -170,13 +201,36 @@ abstract class SamplePart implements SampleData
             ->whereNotExists(fn (Builder $m) => $m->from('duty_shift_members')->whereColumn('duty_shift_members.duty_shift_id', 'duty_shifts.id')));
         $this->delete($tally, 'doctor_fee_offers', $ofDoctors);
         $this->delete($tally, 'fee_schedules', $ofDoctors);
-        $this->delete($tally, 'doctor_credential_files', fn (Builder $q) => $q->whereIn('credential_id', array_keys($credentials)));
+        $this->delete($tally, 'doctor_credential_files', fn (Builder $q) => $q->whereIn('credential_id', $credentials));
         foreach (['doctor_credentials', 'doctor_approval_reviews', 'doctor_status_history', 'doctor_consent_records', 'slots',
             'schedule_exceptions', 'schedule_templates', 'doctor_calendars', 'doctor_specialities', 'doctor_qualifications'] as $table) {
             $this->delete($tally, $table, $ofDoctors);
         }
-        $this->delete($tally, 'files', fn (Builder $q) => $q->whereIn('id', $files));
         $this->delete($tally, 'doctors', fn (Builder $q) => $q->whereIn('id', $doctors));
+        // The object before its row, so that nothing stays in the storage without a name.
+        foreach (StoredFile::query()->whereIn('id', $files)->orderBy('id')->get() as $file) {
+            app(FileStore::class)->delete($file, 'sample data removed');
+        }
+        $this->delete($tally, 'files', fn (Builder $q) => $q->whereIn('id', $files));
+        $this->delete($tally, 'notifications', fn (Builder $q) => $q->whereIn('user_id', $users));
+    }
+
+    /**
+     * Every file of these doctors: the documents, the photos, and what lies in their folders without a row that shows it.
+     *
+     * @param  array<array-key, mixed>  $doctors
+     * @return list<string>
+     */
+    private static function filesOf(array $doctors): array
+    {
+        $linked = DB::table('doctor_credentials')->whereIn('doctor_id', $doctors)->select('file_id')
+            ->union(DB::table('doctor_credential_files as p')->join('doctor_credentials as c', 'c.id', '=', 'p.credential_id')->whereIn('c.doctor_id', $doctors)->select('p.file_id'))
+            ->union(DB::table('doctors')->whereIn('id', $doctors)->whereNotNull('photo_file_id')->select('photo_file_id'))
+            ->union(DB::table('doctors')->whereIn('id', $doctors)->whereNotNull('pending_photo_file_id')->select('pending_photo_file_id'));
+        $inFolders = DB::table('files as f')->whereExists(fn (Builder $d) => $d->selectRaw('1')->from('doctors as d')->whereIn('d.id', $doctors)
+            ->whereRaw("(starts_with(f.object_key, 'doctor-credentials/' || d.id || '/') OR starts_with(f.object_key, 'doctors/' || d.id || '/'))"));
+
+        return array_values($linked->pluck('file_id')->merge($inFolders->pluck('f.id'))->map(strval(...))->unique()->all());
     }
 
     /**
