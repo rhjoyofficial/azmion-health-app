@@ -9,7 +9,6 @@ use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\FamilyMember;
-use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Families;
@@ -53,7 +52,9 @@ final class RemoveDependant
             $this->families->lock($groupId);
             $this->families->manager($actor, $groupId);
             $row = $this->row($personId, $groupId) ?? throw new NotFoundHttpException;
-            $person = Person::query()->whereKey($personId)->lockForUpdate()->firstOrFail();
+            $person = $this->guard->lock($personId);
+            // Asked again under the locks: a child whose deletion was accepted a moment ago is switched off, and stays (CR-28).
+            $this->guard->authorize($actor, $personId, Scope::Manage);
             if ($this->registry->liveItemsFor($personId) !== []) {
                 throw new AccountsProblem('dependant_has_live_items', 409);
             }

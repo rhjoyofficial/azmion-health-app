@@ -17,6 +17,7 @@ use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\AskerRight;
 use App\Modules\Accounts\Support\DataRequests;
+use App\Modules\Accounts\Support\DeletionNotices;
 use App\Modules\Accounts\Support\ExportJobs;
 use App\Modules\Accounts\Support\LostRequests;
 use App\Modules\Accounts\Support\SensitiveAction;
@@ -28,7 +29,8 @@ use Illuminate\Support\Facades\Gate;
  * 29; FR-ACC-11, FL-31). An export and a deletion need a fresh step-up and wait out the PIN-reset cool-off (decision
  * 46, C-16); a correction does not. One transaction under the person row lock: one open export and one open deletion
  * per person, so a second ask gets the open one back and writes nothing. An export also gets its `export_jobs` row and
- * the job, queued once the transaction has committed (decision 30).
+ * the job, queued once the transaction has committed (decision 30). The other managers of a dependant hear of a deletion,
+ * for each of them can cancel it alone (decision 51).
  */
 final class MakeDataRequest
 {
@@ -41,12 +43,14 @@ final class MakeDataRequest
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
         private readonly AccessLogger $accessLog,
+        private readonly DeletionNotices $deletionNotices,
     ) {}
 
     /**
      * @param  'export'|'correction'|'deletion'  $type
      * @param  string|null  $details  what is wrong, in the asker's words (a correction); never logged or audited
-     * @param  'request'|'consent_withdrawal'  $origin  asked on the page, or born from a tick-1 withdrawal (decision 24)
+     * @param  'request'|'consent_withdrawal'  $origin  asked on the page, or born from a tick-1 withdrawal (decision 24): the
+     *                                                  withdrawal calls this inside its own transaction, so both stand or fall
      * @return array{0: DataRightsRequest, 1: bool} the request, and whether this call made it
      */
     public function handle(User $actor, string $personId, string $type, ?string $details = null, string $origin = 'request'): array
@@ -90,7 +94,8 @@ final class MakeDataRequest
 
     /**
      * Under the person row lock: an open export or deletion of the person is used again (one open at a time), unless the
-     * one who asked for it may ask no more: that one is closed, and whoever asks now gets their own. Else a new request
+     * one who asked for it may ask no more: that one is closed, and whoever asks now gets their own. A deletion that was
+     * accepted and waits for its date is always given back, never closed here (CR-28). Else a new request
      * with its due day, its audit row and, for an export, its job. Operations hear of what waits for them: a
      * correction or a deletion; an export runs by itself.
      *
@@ -101,8 +106,8 @@ final class MakeDataRequest
     private function make(User $actor, string $personId, string $type, string $origin, ?string $details, ?string $reason): array
     {
         if (in_array($type, DataRequests::ONE_OPEN, true)) {
-            $open = DataRightsRequest::query()->where('person_id', $personId)->where('type', $type)->whereIn('status', DataRequests::OPEN)->lockForUpdate()->first();
-            if ($open !== null && $this->requests->askerRight($open) !== AskerRight::Lost) {
+            $open = DataRightsRequest::query()->where('person_id', $personId)->where('type', $type)->whereIn('status', DataRequests::LIVE)->lockForUpdate()->first();
+            if ($open !== null && ($open->status === 'switched_off' || $this->requests->askerRight($open) !== AskerRight::Lost)) {
                 return [$open, false];
             }
             if ($open !== null) {
@@ -128,6 +133,9 @@ final class MakeDataRequest
                 if ($staff->id !== $actor->id) {
                     AccountNotices::sendAfterCommit($staff, 'accounts.data_request_new');
                 }
+            }
+            if ($type === 'deletion') {
+                $this->deletionNotices->requested($request, $actor);
             }
         }
 

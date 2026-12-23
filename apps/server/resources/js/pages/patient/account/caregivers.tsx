@@ -13,6 +13,7 @@ import {
     usePlainRun,
     wrapButton,
 } from '@/kit/accounts/account-page';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { Badge } from '@/kit/display/badge';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
@@ -403,7 +404,9 @@ export default function Caregivers(props: CaregiversPageProps) {
                         );
                     }
                 }}
-            />
+            >
+                <LimitLine sending={busy} />
+            </ConfirmDialog>
         </AccountPage>
     );
 }

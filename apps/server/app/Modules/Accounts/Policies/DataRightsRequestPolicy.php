@@ -52,6 +52,23 @@ final class DataRightsRequestPolicy extends BasePolicy
         return $this->reach($user) === 'all';
     }
 
+    /** Switches the person off until the date (CR-28, decision 33): admins alone, with their own key. */
+    public function accept(User $user, DataRightsRequest $request): Response
+    {
+        $view = $this->view($user, $request);
+        if ($view->denied()) {
+            return $view;
+        }
+
+        return Gate::forUser($user)->allows(DataRequests::ACCEPT_DELETION) && in_array('ADM', $this->permissions->rolesFor($user), true)
+            ? Response::allow() : Response::deny();
+    }
+
+    public function undoAccept(User $user, DataRightsRequest $request): Response
+    {
+        return $this->accept($user, $request);
+    }
+
     /**
      * The requests on the reader's list, as SQL: the same rule as view().
      *

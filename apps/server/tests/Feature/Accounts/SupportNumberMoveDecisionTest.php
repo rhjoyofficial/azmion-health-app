@@ -20,6 +20,7 @@ use App\Modules\Foundation\Support\PermissionSet;
 use App\Modules\Foundation\Support\PinHasher;
 use App\Modules\Foundation\Support\PinResetCooloff;
 use App\Modules\Foundation\Support\TicketKind;
+use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
@@ -463,7 +464,7 @@ it('writes nothing when the new number has a patient account by now, and leaves 
 it('moves no account that changed after the request: another number, closed', function (string $how): void {
     [$user, $request] = moveChecked();
     $moved = FlowsFixtures::phone();
-    $user->forceFill($how === 'closed' ? ['status' => 'closed'] : ['phone_enc' => $moved, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $moved)])->save();
+    $user->forceFill($how === 'closed' ? ['status' => 'closed', 'closed_at' => CarbonImmutable::now()] : ['phone_enc' => $moved, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $moved)])->save();
     $before = moveSnapshot($request);
     AccessFixtures::signIn($this->approver);
 

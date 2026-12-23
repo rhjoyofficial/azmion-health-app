@@ -35,6 +35,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * AD-23, the data rights queue (plan-WP-08 decision 35): the list by due day, one request with what the patient wrote,
@@ -166,6 +167,18 @@ final class DataRequestController
         }
 
         return self::saved(self::LIST.'/'.strtolower($req));
+    }
+
+    /** Accept and switch off (decision 33). Part F1 calls AcceptDeletion here; until then 404. */
+    public function acceptDeletion(): RedirectResponse
+    {
+        throw new NotFoundHttpException;
+    }
+
+    /** Take the accept back (decision 33). Part F1 calls UndoDeletionAccept here; until then 404. */
+    public function undoAccept(): RedirectResponse
+    {
+        throw new NotFoundHttpException;
     }
 
     public function store(OpenDataRequestRequest $request, MakeDataRequest $make): RedirectResponse

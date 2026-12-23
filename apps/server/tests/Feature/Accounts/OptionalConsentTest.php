@@ -95,6 +95,17 @@ it('shows the optional text alone, on the page of a person\'s consent, in the sh
         ->and($props['actions'])->toBe(['submit' => opcUrl($child), 'back' => "/app/people/{$child->id}/consents"]);
 });
 
+it('says whose optional consent the page is about: the viewer\'s own, or a dependant\'s', function (): void {
+    [, $own, $child] = opcFamily();
+
+    foreach ([[$own, true], [$child, false]] as [$person, $isOwn]) {
+        [$component, $props] = PeopleFixtures::page(opcUrl($person));
+
+        expect(AccountsPagesContract::mismatches($component, $props))->toBe([])
+            ->and($props['own'])->toBe($isOwn);
+    }
+});
+
 it('gives the optional consent back: one row on the text that was shown, and the purposes count again', function (string $who): void {
     [$holder, $own, $child] = opcFamily();
     $person = $who === 'the own person' ? $own : $child;

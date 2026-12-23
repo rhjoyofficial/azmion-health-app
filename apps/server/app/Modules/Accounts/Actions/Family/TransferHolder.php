@@ -15,6 +15,7 @@ use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\SensitiveAction;
+use App\Modules\Accounts\Support\SwitchedOff;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -23,7 +24,8 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * The holder hands the family to another live adult of it (plan-WP-08 decision 16). In one transaction: the old holder
  * row becomes `adult`, the new row `holder`, then the group points at it (holder_user_id follows by trigger). It hands
  * over who may invite and remove, so it needs a step-up and no cool-off. An adult who already holds a family of their
- * own cannot take a second one (decision 12, `family_members_one_held_group`).
+ * own cannot take a second one (decision 12, `family_members_one_held_group`), and nor can one who is switched off (CR-28):
+ * nobody could invite, remove or keep for as long as they are.
  */
 final class TransferHolder
 {
@@ -31,6 +33,7 @@ final class TransferHolder
         private readonly Families $families,
         private readonly SensitiveAction $sensitive,
         private readonly EndSentInvitations $invitations,
+        private readonly SwitchedOff $switchedOff,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -45,6 +48,10 @@ final class TransferHolder
             $old = $this->families->holder($actor, $groupId);
             $new = FamilyMember::query()->whereKey($memberId)->where('family_group_id', $groupId)->where('member_role', 'adult')
                 ->whereNull('left_at')->first() ?? throw new NotFoundHttpException;
+            // True until commit: an accept takes this family row first (decision 33).
+            if ($this->switchedOff->isOff($new->person_id)) {
+                throw new AccountsProblem('member_holds_family', 409);
+            }
 
             $now = $this->clock->now();
             $old->forceFill(['member_role' => 'adult', 'can_manage_dependants' => true, 'updated_at' => $now])->save();

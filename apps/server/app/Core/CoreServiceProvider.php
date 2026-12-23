@@ -44,6 +44,10 @@ use App\Core\Notify\Notifier;
 use App\Core\Notify\NotifyChannel;
 use App\Core\Notify\Sms\SmsSender;
 use App\Core\Notify\Sms\UnavailableSmsSender;
+use App\Core\People\Contracts\SwitchedOffPeople;
+use App\Core\People\Contracts\WayBack;
+use App\Core\People\Defaults\NobodyOff;
+use App\Core\People\Defaults\NoWayBack;
 use App\Core\RuleSets\Contracts\NamedClinicians;
 use App\Core\RuleSets\Defaults\NoNamedClinicians;
 use App\Core\RuleSets\RuleSetService;
@@ -168,6 +172,9 @@ final class CoreServiceProvider extends ServiceProvider
         $this->app->bind(AuditActorLabels::class, KindRoutedDisplayName::class);
         $this->app->singletonIf(SignInGates::class, ClosedSignInGates::class);
         $this->app->bindIf(SentInvitations::class, NoSentInvitations::class);
+        // plan-WP-08 decision 51: who is switched off is the Accounts module's answer.
+        $this->app->bindIf(SwitchedOffPeople::class, NobodyOff::class);
+        $this->app->bindIf(WayBack::class, NoWayBack::class);
         $this->app->bindIf(StillSignedIn::class, NobodySignedIn::class);
         // The areas reader: straight from the table until WP-09 binds its cached reader in front.
         $this->app->singletonIf(AreaTree::class, PlainAreaTree::class);

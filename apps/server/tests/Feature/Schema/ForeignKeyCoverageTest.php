@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\DB;
 
 /*
- * plan-WP-05 review item R14: every reference column (a uuid or uuid[] whose name ends in _id, _ids or _by) has a
+ * plan-WP-05 review item R14: every reference column (a uuid or uuid[] whose name ends in _id, _ids, _by or _to) has a
  * foreign key, unless it is named here with its reason. The same columns are listed under "No FK by design" in
  * app/Core/README.md and the module READMEs; a new column with no FK must join both lists in the same change.
  */
@@ -65,6 +65,7 @@ const FK_COVERAGE_EXCEPTIONS = [
     'danger_sign_checks.ticked_sign_ids' => 'array',
     'queue_entries.declined_doctor_ids' => 'array',
     'insurance_claims.document_file_ids' => 'array (decision 4)',
+    'data_rights_requests.last_notice_to' => 'array (plan-WP-08 decision 51)',
     // spec/02 names no FK (plan-WP-03).
     'bookings.cancelled_by' => 'spec/02 names none',
     'booking_status_history.changed_by' => 'spec/02 names none',
@@ -78,7 +79,7 @@ it('has a foreign key on every reference column, except the named ones (R14)', f
          JOIN pg_attribute a ON a.attrelid = c.oid AND a.attnum > 0 AND NOT a.attisdropped
          WHERE c.relkind IN ('r', 'p') AND NOT c.relispartition
            AND a.atttypid IN ('uuid'::regtype, 'uuid[]'::regtype)
-           AND a.attname ~ '(_id|_ids|_by)$'
+           AND a.attname ~ '(_id|_ids|_by|_to)$'
            AND NOT EXISTS (SELECT 1 FROM pg_constraint k WHERE k.contype = 'f' AND k.conrelid = c.oid AND a.attnum = ANY (k.conkey))
          ORDER BY 1"
     ));

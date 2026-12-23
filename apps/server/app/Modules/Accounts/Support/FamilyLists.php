@@ -11,6 +11,7 @@ use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Accounts\Models\AccountInvitation;
+use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
@@ -54,9 +55,12 @@ final class FamilyLists
         $openable = array_flip($this->people->openable($viewer, array_values($members->flatten(1)->pluck('person_id')->unique()->all())));
         $pending = $this->pending($ids);
         $removed = $this->removed($viewer, $ids);
+        // Only a dependant can be kept from here: a switched-off adult keeps the own account at the sign-in gate.
+        $waits = SwitchedOff::requestsOf(array_values($members->flatten(1)
+            ->filter(fn (object $row): bool => data_get($row, 'is_off') && data_get($row, 'member_role') === 'dependant')->pluck('person_id')->unique()->all()));
 
         return array_values($groups->map(fn (FamilyGroup $group): array => $this->view(
-            $group, $members->get($group->id, collect()), $openable, $pending->get($group->id, collect()), $removed->get($group->id, collect()),
+            $group, $members->get($group->id, collect()), $openable, $waits, $pending->get($group->id, collect()), $removed->get($group->id, collect()),
         ))->all());
     }
 
@@ -95,7 +99,7 @@ final class FamilyLists
             'members' => array_values($members->map(fn (object $row): array => [
                 'id' => data_get($row, 'id'), 'person_id' => data_get($row, 'person_id'), 'name' => data_get($row, 'display_name'),
                 'role' => data_get($row, 'member_role'), 'relationship' => data_get($row, 'relationship'),
-                'joined_at' => PeopleLists::iso(data_get($row, 'joined_at')),
+                'joined_at' => PeopleLists::iso(data_get($row, 'joined_at')), 'in_use' => ! data_get($row, 'is_off'),
             ])->all()),
         ];
     }
@@ -107,7 +111,7 @@ final class FamilyLists
             ->addSelect(['me.id as my_member_id', 'me.member_role as my_role', 'me.can_manage_dependants as my_manages'])
             ->join('family_members as me', 'me.family_group_id', '=', 'family_groups.id')
             ->join('persons as mine', 'mine.id', '=', 'me.person_id')
-            ->where('mine.user_id', $viewer->id)->whereNull('mine.deleted_at')->whereNull('mine.erased_at')
+            ->where('mine.user_id', $viewer->id)->whereRaw(SwitchedOff::openSql('mine'))
             ->whereNull('me.left_at')->whereIn('me.member_role', ['holder', 'adult']);
     }
 
@@ -120,7 +124,7 @@ final class FamilyLists
         return DB::table('family_members as m')->join('persons as p', 'p.id', '=', 'm.person_id')
             ->whereIn('m.family_group_id', $groupIds)->whereNull('m.left_at')
             ->orderByRaw("array_position(ARRAY['holder','adult','dependant'], m.member_role)")->orderBy('p.display_name')->orderBy('m.id')
-            ->get(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.relationship', 'm.joined_at', 'p.display_name'])
+            ->get(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.relationship', 'm.joined_at', 'p.display_name', DB::raw(SwitchedOff::sql('p.id').' AS is_off')])
             ->groupBy('family_group_id');
     }
 
@@ -137,7 +141,7 @@ final class FamilyLists
     /**
      * @param  list<string>  $groupIds
      * @return Collection<array-key, Collection<int, \stdClass>> the dependants the viewer can bring back, under the group each was removed from (decision 49);
-     *                                                                     without a viewer every one of them: the staff look-up only (decision 36), which has no family member who looks
+     *                                                           without a viewer every one of them: the staff look-up only (decision 36), which has no family member who looks
      */
     public function removed(?User $viewer, array $groupIds): Collection
     {
@@ -159,11 +163,12 @@ final class FamilyLists
     /**
      * @param  Collection<int, \stdClass>  $members
      * @param  array<string, int>  $openable
+     * @param  array<string, DataRightsRequest>  $waits
      * @param  Collection<int, AccountInvitation>  $pending
      * @param  Collection<int, \stdClass>  $removed
      * @return array<string, mixed>
      */
-    private function view(FamilyGroup $group, Collection $members, array $openable, Collection $pending, Collection $removed): array
+    private function view(FamilyGroup $group, Collection $members, array $openable, array $waits, Collection $pending, Collection $removed): array
     {
         $holds = $group->getAttribute('my_role') === 'holder';
         $manages = (bool) $group->getAttribute('my_manages');
@@ -171,8 +176,9 @@ final class FamilyLists
         $full = $count >= $group->max_members_snapshot;
         $base = "/app/family/{$group->id}";
         $myId = (string) $group->getAttribute('my_member_id');
-        $adults = $members->filter(fn (object $row): bool => data_get($row, 'member_role') !== 'dependant')->count();
-        $lastAdult = $adults === 1 && $members->count() > 1;
+        [$dependants, $grown] = $members->partition(fn (object $row): bool => data_get($row, 'member_role') === 'dependant');
+        // A switched-off adult can keep nobody (the last-adult rule of migration 003090 counts the same way).
+        $lastAdult = $dependants->isNotEmpty() && $grown->filter(fn (object $row): bool => ! data_get($row, 'is_off'))->count() === 1;
 
         return [
             'groupId' => $group->id,
@@ -181,7 +187,7 @@ final class FamilyLists
             'canManageDependants' => $manages,
             'maxMembers' => $group->max_members_snapshot,
             'memberCount' => $count,
-            'members' => array_values($members->map(fn (object $row): array => $this->member($row, $base, $myId, $holds, $manages, $openable))->all()),
+            'members' => array_values($members->map(fn (object $row): array => $this->member($row, $base, $myId, $holds, $manages, $openable, $waits))->all()),
             'pendingInvitations' => $holds ? array_values($pending->map(fn (AccountInvitation $row): array => self::sentInvitation($row))->all()) : [],
             'removed' => $manages ? array_values($removed->map(fn (object $row): array => $this->removedRow($row, $base))->all()) : [],
             'lastAdultWithDependants' => $lastAdult,
@@ -195,15 +201,19 @@ final class FamilyLists
 
     /**
      * @param  array<string, int>  $openable
+     * @param  array<string, DataRightsRequest>  $waits
      * @return array<string, mixed>
      */
-    private function member(object $row, string $base, string $myId, bool $holds, bool $manages, array $openable): array
+    private function member(object $row, string $base, string $myId, bool $holds, bool $manages, array $openable, array $waits): array
     {
         $id = (string) data_get($row, 'id');
         $personId = (string) data_get($row, 'person_id');
         $role = (string) data_get($row, 'member_role');
         $isMe = $id === $myId;
-        $waiting = DependantOffers::of($personId, $role === 'dependant' && $manages);
+        // The row stays, with the name and "Not in use now": no link, and no reason (decision 51).
+        $off = (bool) data_get($row, 'is_off');
+        $wait = $manages ? ($waits[$personId] ?? null) : null;
+        $waiting = DependantOffers::of($personId, $role === 'dependant' && $manages && ! $off);
 
         return [
             'memberId' => $id,
@@ -213,15 +223,17 @@ final class FamilyLists
             'relationship' => data_get($row, 'relationship'),
             'joinedAt' => PeopleLists::iso(data_get($row, 'joined_at')),
             'isMe' => $isMe,
+            'notInUse' => $off,
+            'keep' => $wait === null ? null : ['url' => "/app/data-requests/{$wait->id}/keep", 'until' => PeopleLists::iso($wait->erase_after)],
             'consentNeeded' => $waiting['consentNeeded'],
             'ownAccountOffered' => $waiting['ownAccountOffered'],
-            'url' => $isMe || isset($openable[$personId]) ? "/app/people/{$personId}" : null,
+            'url' => ! $off && ($isMe || isset($openable[$personId])) ? "/app/people/{$personId}" : null,
             'consentUrl' => $waiting['consentUrl'],
             'removeUrl' => match (true) {
-                $role === 'dependant' => $manages ? "{$base}/dependants/{$personId}" : null,
+                $role === 'dependant' => $manages && ! $off ? "{$base}/dependants/{$personId}" : null,
                 default => $holds && ! $isMe ? "{$base}/members/{$id}" : null,
             },
-            'makeHolderUrl' => $holds && $role === 'adult' ? "{$base}/holder" : null,
+            'makeHolderUrl' => $holds && $role === 'adult' && ! $off ? "{$base}/holder" : null,
         ];
     }
 

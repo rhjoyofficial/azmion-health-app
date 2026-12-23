@@ -84,7 +84,8 @@ export default function AccessLog(props: AccessLogPageProps) {
                             const role = t(
                                 `accounts.access_log.role.${knownRoles.includes(entry.viewerRole) ? entry.viewerRole : 'staff'}`,
                             );
-                            // A row may come without a name: then the role says who it was.
+                            // A row may come without a name: then the role says who it was, and a
+                            // line says that the name is missing.
                             const name = entry.viewerLabel?.trim() || null;
 
                             return (
@@ -100,6 +101,11 @@ export default function AccessLog(props: AccessLogPageProps) {
                                             <Badge tone="neutral">{role}</Badge>
                                         )}
                                     </div>
+                                    {name === null ? (
+                                        <p className="text-body text-text-secondary">
+                                            {t('accounts.access_log.no_name')}
+                                        </p>
+                                    ) : null}
                                     {entry.basis === 'emergency' ? (
                                         <div className="flex flex-wrap items-center gap-2">
                                             <Badge

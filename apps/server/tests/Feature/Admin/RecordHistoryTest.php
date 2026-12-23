@@ -121,6 +121,7 @@ function recordHistoryAuditedActions(): array
 
 it('has one history route per record type, each behind the read right of its record (decision 48)', function (): void {
     expect(recordHistoryRouteKeys())->toBe([
+        'admin/accounts/lookups/{lookup}/history' => ['accounts.patient_lookup'],
         'admin/areas/{area}/history' => ['admin.areas.manage'],
         'admin/brand/history' => ['admin.brand.set'],
         'admin/cms/entries/{entry}/history' => ['admin.web_pages.edit'],

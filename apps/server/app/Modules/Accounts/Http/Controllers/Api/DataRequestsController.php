@@ -17,6 +17,7 @@ use App\Modules\Accounts\Support\DataRightsLists;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * The data rights of the patient app (spec/05 M02; plan-WP-08 decisions 29 and 30): `/me/data-requests` is the caller's
@@ -46,6 +47,12 @@ final class DataRequestsController
     public function cancel(Request $request, CancelDataRequest $cancel): JsonResponse
     {
         return $this->answer($cancel->handle(AccountPages::user($request), (string) $request->route('req')), $request);
+    }
+
+    /** Keep the record of a dependant (decision 51). Part F1 calls KeepDependant here; until then 404. */
+    public function keep(): JsonResponse
+    {
+        throw new NotFoundHttpException;
     }
 
     /** The zip itself, in this answer: there is no link to it. */

@@ -394,6 +394,16 @@ export type FamilyMemberRow = {
     joinedAt: string;
     isMe: boolean;
     /**
+     * The person is switched off (CR-28): the row stays with the name and "Not in use now", without a link and without a
+     * reason. Always sent; optional until the page shows it (F4).
+     */
+    notInUse?: boolean;
+    /**
+     * A switched-off dependant, for a viewer who manages them: POST `url` keeps the record (no step-up), "Can be kept
+     * until {until}". Null otherwise. Always sent; optional until the page shows it (F4).
+     */
+    keep?: { url: string; until: string } | null;
+    /**
      * A dependant whose consent is due (decision 50): the "Consent needed for {name}" badge. False for a viewer who
      * does not manage this dependant.
      */
@@ -588,6 +598,8 @@ export type CaregiverLinkRow = {
     linkId: string;
     person: PersonRef;
     caregiverName: string;
+    /** The caregiver is switched off (CR-28): the name with "Not in use now"; only the end action. Always sent; optional until F4. */
+    notInUse?: boolean;
     scopes: CaregiverScope[];
     validUntil: string | null;
     acceptedAt: string;
@@ -632,12 +644,25 @@ export type FormerCaredForRow = {
     removeUrl: string;
 };
 
+/**
+ * A link to somebody who is switched off now (CR-28): the name with "Not in use now" and the end action. No link to the
+ * person, nothing of what was shared and no reason.
+ */
+export type NotInUseCaredForRow = {
+    linkId: string;
+    name: string;
+    /** DELETE: the caregiver may end the link. */
+    removeUrl: string;
+};
+
 /** PA-90 Caregivers (WB-27): GET /app/caregivers (links I gave, people I care for). */
 export type CaregiversPageProps = {
     tabs: AccountTab[];
     given: CaregiverLinkRow[];
     pending: SentCaregiverInvitationRow[];
     caringFor: CaredForRow[];
+    /** Always sent; optional until the page shows it (F4). */
+    notInUseCaringFor?: NotInUseCaredForRow[];
     formerCaringFor: FormerCaredForRow[];
     /** The own person and the dependants the viewer manages, each with its "Link a caregiver" page. */
     people: (PersonRef & { inviteUrl: string })[];
@@ -833,6 +858,12 @@ export type ConsentsPageProps = {
  */
 export type ConsentRenewPersonPageProps = {
     person: PersonRef;
+    /**
+     * True when the person is the viewer (only the optional text can be: the own renew page is WP-07's).
+     * False for a dependant, on their optional page and on their renew page alike: the page then
+     * shows the "Acting for" bar and each tick names them.
+     */
+    own: boolean;
     /** The sign-up texts asked of this person, with what changed (the shape of WP-07's renew page). */
     documents: (ConsentDocument & {
         changes: string[];
@@ -871,6 +902,17 @@ export type DataRequestRow = {
     cancelUrl: string | null;
     /** GET: step-up and cool-off; null unless the export is ready with downloads left. */
     downloadUrl: string | null;
+    /**
+     * An accepted deletion (CR-28): set exactly while `status` is `switched_off`, a word `DataRequestStatus` gets when the
+     * old props go (the lead, at the merge of F4), so read this first. `eraseAfter` is the last day to come back and
+     * `datePassed` says it is over but nothing is deleted yet. `keepUrl`: POST, for a dependant the viewer manages; the
+     * own account is kept at the sign-in gate. Optional until F1 sends it.
+     */
+    switchedOff?: {
+        eraseAfter: string;
+        datePassed: boolean;
+        keepUrl: string | null;
+    } | null;
 };
 
 /** PA-97 My data rights (WB-27): GET /app/account/data-rights. */
@@ -884,7 +926,14 @@ export type DataRightsPageProps = {
         removed: boolean;
         /** POST { type, details }: step-up and cool-off for export and deletion. */
         requestUrl: string;
+        /**
+         * On the own person only: the names of the dependants nobody else could keep (the "two waits" sentence), empty
+         * when there is none. Optional until F1 sends it.
+         */
+        soleManagerOf?: string[];
     })[];
+    /** `data_rights.deletion_wait_days`, for the {days} sentences. Optional until F1 sends it. */
+    deletionWaitDays?: number;
     /** `?person={uuid}` when that person is in `people`, else null; the page starts on this person. `people[0]` is the own person. */
     selectedPersonId: string | null;
     /**
@@ -899,6 +948,25 @@ export type DataRightsPageProps = {
     exportMaxDownloads: number;
     stepUp: AccountStepUp;
     problem: AuthProblem | null;
+};
+
+/**
+ * "Keep your account?" (component `patient/auth/keep-account`, decision 51): GET /app/sign-in/gates/keep-account, a guest
+ * whose sign-in stands at the gate of a switched-off account. The page file is F4's; the lead adds the component to
+ * `AccountsPageComponents` with it.
+ */
+export type KeepAccountPageProps = {
+    /** The last day to come back. */
+    eraseAfter: string;
+    /** That day is over and nothing is deleted yet: the account can still be kept. */
+    datePassed: boolean;
+    /** The required text to tick before "Keep"; null when the consent stands. */
+    consent: AccountConsentText | null;
+    problem: AuthProblem | null;
+    actions: {
+        /** POST { choice: 'keep' | 'delete', ticks, versions, shownLocale } (the last three only with `consent`). */
+        submit: string;
+    };
 };
 
 // ---------------------------------------------------------------- Lost number and objection (group D)
@@ -943,6 +1011,11 @@ export type NumberMoveObjectPageProps = {
      * know that both sides say the account is theirs, and call both numbers.
      */
     state: 'confirm' | 'done' | 'noted' | 'moved' | 'invalid';
+    /**
+     * A way back: the request asks to give the account back to a number it left. In `confirm` the press then stops nothing,
+     * and in `moved` no later text message can lock the account. Always true in `noted`, false in `done` and `invalid`.
+     */
+    returns: boolean;
     actions: {
         /** POST; null unless state is confirm. */
         confirm: string | null;

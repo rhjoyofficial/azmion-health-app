@@ -8,8 +8,10 @@ use App\Modules\Accounts\Jobs\CloseOldNumberMovesJob;
 use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
 use App\Modules\Accounts\Jobs\ExpireCaregiverLinksJob;
 use App\Modules\Accounts\Jobs\ExpireInvitationsJob;
+use App\Modules\Accounts\Jobs\OwnAccountAgeJob;
 use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
+use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
@@ -53,3 +55,7 @@ Schedule::job(new CloseOldNumberMovesJob)->hourly()->withoutOverlapping();
 
 // Accounts, group D2 (plan-WP-08 decision 37): delete the ID photos of lost-number requests past accounts.phone_move_evidence_days.
 Schedule::job(new PurgePhoneMoveEvidenceJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Accounts, group F (plan-WP-08 decisions 51 and 38). A cron line, not `between`: the run of 17:00 starts a second after it.
+Schedule::job(new RunDueDeletionsJob)->cron('0 10-17 * * *')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new OwnAccountAgeJob)->dailyAt('06:00')->timezone('Asia/Dhaka')->withoutOverlapping();

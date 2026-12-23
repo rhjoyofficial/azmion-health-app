@@ -55,9 +55,10 @@ function objectionState(TestResponse $answer): string
 {
     $answer->assertOk();
     $page = json_decode(json_encode($answer->viewData('page')), true);
-    $props = array_intersect_key($page['props'], ['state' => 0, 'actions' => 0]);
+    $props = array_intersect_key($page['props'], ['state' => 0, 'returns' => 0, 'actions' => 0]);
     expect($page['component'])->toBe('website/number-move-object')
         ->and(AccountsPagesContract::mismatches($page['component'], $props))->toBe([])
+        ->and($props['returns'])->toBeFalse()
         ->and($props['actions']['confirm'] !== null)->toBe($props['state'] === 'confirm');
 
     return $props['state'];

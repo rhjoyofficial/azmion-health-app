@@ -25,7 +25,8 @@ use Throwable;
  * The one SMS an invitee gets (plan-WP-08 decision 14, T13): an invitation waits, sign in with this number. No inviter, no
  * relation, no code. `invite_sms` counts per invitee phone, whoever invites: over it the invitation is silent (no SMS,
  * `sms_sent_at` stays NULL) and is still there at the next sign-in. The budget of the sign-in codes is never touched.
- * An account with that number also gets the in-app notice, with the SMS only, so a silent one stays silent.
+ * An account with that number also gets the in-app notice, with the SMS only, so a silent one stays silent. A switched-off
+ * account (CR-28) gets no text, the notice waits in the app for its return, and the inviter sees no difference.
  */
 final class InvitationTexts
 {
@@ -44,10 +45,15 @@ final class InvitationTexts
             if (RateLimits::hitPhone('invite_sms', 'per_phone', $phoneHash) !== null) {
                 return;
             }
-            $account = User::query()->where('phone_hash', Bytea::literal($phoneHash))->where('account_kind', 'patient')->where('status', 'active')->first();
+            $account = User::query()->where('phone_hash', Bytea::literal($phoneHash))->where('account_kind', 'patient')->whereIn('status', ['active', 'closed'])->first();
             $locale = $account->locale ?? $this->settings->oneOf('lang.patient_default', 'bn', UiPreferences::LOCALES);
             $template = NotificationTemplate::query()->publishedFor(self::KEY, NotifyChannel::Sms, $locale)->firstOrFail();
             try {
+                if ($account?->status === 'closed') {
+                    AccountNotices::sendAfterCommit($account, self::KEY);
+
+                    return;
+                }
                 $this->sms->send($phone, $this->renderer->render((string) $template->body, ['brand' => BrandTheme::for(Request::create('/'))->name($template->locale)]), self::KEY);
                 AccountInvitation::query()->whereKey($invitationId)->update(['sms_sent_at' => $this->clock->now()]);
             } catch (SmsUnavailable) {

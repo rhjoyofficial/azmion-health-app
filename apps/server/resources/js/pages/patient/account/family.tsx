@@ -21,6 +21,7 @@ import {
     wrapButton,
 } from '@/kit/accounts/account-page';
 import { WaitingInvitation } from '@/kit/accounts/invitation-parts';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import type { PendingAction } from '@/kit/auth/step-up-dialog';
@@ -450,6 +451,7 @@ function FirstGroup({
                         />
                     )}
                 </FormField>
+                <LimitLine sending={busy} />
                 <Button
                     type="submit"
                     variant="secondary"
@@ -609,6 +611,7 @@ export default function Family(props: FamilyPageProps) {
                             onChange={setReason}
                         />
                     ) : null}
+                    <LimitLine sending={busy} />
                 </ConfirmDialog>
             ) : null}
         </AccountPage>

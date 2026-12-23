@@ -182,5 +182,6 @@
     "permissions.foundation.second_step.reset": "Reset another account's second step",
     "permissions.accounts.security.manage_own": "Manage own sign-in security",
     "permissions.accounts.patient_lookup": "Look up a patient account by phone number",
-    "permissions.foundation.legal_holds.manage": "Place or release a legal hold"
+    "permissions.foundation.legal_holds.manage": "Place or release a legal hold",
+    "permissions.accounts.deletion.accept": "Accept a deletion request or undo the accept"
 }

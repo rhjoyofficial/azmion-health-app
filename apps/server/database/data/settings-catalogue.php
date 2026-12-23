@@ -73,6 +73,8 @@ declare(strict_types=1);
  *
  * - NEW by CR-33 (227 become 228): accounts.phone_move_wait_hours (24, 0 to 72, class role): the time an owner has to
  *   stop a move of their account to another number.
+ * - NEW by CR-28 (228 become 229): data_rights.deletion_wait_days (60, 14 to 90, class role): how long a person can come
+ *   back after an accepted deletion. The floor of 14 stands in the database too (migration 003090).
  */
 
 return [
@@ -1434,6 +1436,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Days to answer a data rights request.',
+    ],
+    [
+        'key' => 'data_rights.deletion_wait_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 60,
+        'min' => 14, 'max' => 90, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Days between the accept of a deletion and the erasure, in which the person can come back (CR-28). Written on each request at the accept; a date already given never changes with it.',
     ],
     [
         'key' => 'data_rights.export_link_hours', 'spec_row' => null, 'type' => 'int',

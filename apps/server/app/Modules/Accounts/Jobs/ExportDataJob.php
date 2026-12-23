@@ -10,6 +10,7 @@ use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
+use App\Core\Queues\QueueName;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Modules\Accounts\Models\DataRightsRequest;
@@ -38,7 +39,7 @@ use Throwable;
  * and the devices of that person's login) goes in only when that login itself asked: a family manager who exports
  * someone gets no login data, neither the other person's nor their own (decisions 48 and 49).
  *
- * Safe to run twice: only a `queued` or `running` export is built, and it becomes `ready` under the person row lock
+ * Safe to run twice: only a `queued` export is built, or a `running` one whose worker died, and it becomes `ready` under the person row lock
  * only while the person is not erased, the request is still open and the one who asked still may (the same question is
  * asked before anything is read); otherwise the export is `expired` and the file deleted again. A section that gives something ExportFile does not write fails the export: nothing is left out in
  * silence. Every try first deletes what an earlier one left in the store. After 3 tries the export is `failed`, operations are told, and the request stays open for them.
@@ -49,14 +50,17 @@ final class ExportDataJob implements ShouldQueue
 
     public int $tries = 3;
 
-    public int $timeout = 300;
+    public int $timeout = ExportJobs::TRY_SECONDS;
+
+    /** Seconds until a delivery that met a running try asks again: longer than that try can last. */
+    private const int ASK_AGAIN = 330;
 
     /** @var list<int> seconds before the second and the third try */
     public array $backoff = [30, 120];
 
     public function __construct(public readonly string $exportJobId)
     {
-        $this->onQueue('reports');
+        $this->onQueue(QueueName::Reports);
     }
 
     public function handle(
@@ -73,17 +77,48 @@ final class ExportDataJob implements ShouldQueue
         if ($job === null || ! in_array($job->status, ['queued', 'running'], true)) {
             return;
         }
-        $person = DB::transaction(function () use ($job, $jobs, $requests, $lost): ?Person {
+        [$person, $started] = DB::transaction(function () use ($job, $jobs, $requests, $lost): array {
             $person = $requests->lockPerson($job->person_id);
+            if ($this->wanted($person, $requests, $lost) === null) {
+                return [null, false];
+            }
 
-            return $this->wanted($person, $requests, $lost) !== null && $jobs->start($job->id) ? $person : null;
+            return [$person, $jobs->start($job->id)];
         }, 2);
         if ($person === null) {
             $jobs->stop($job->id, 'expired');
 
             return;
         }
+        if (! $started) {
+            // The same export is being built by another worker: nothing is touched, and this delivery looks again later.
+            $this->release(self::ASK_AGAIN);
 
+            return;
+        }
+
+        try {
+            $this->build($person, $job, $jobs, $requests, $lost, $registry, $files, $settings, $audit, $clock);
+        } catch (Throwable $problem) {
+            // The next try would find it `running` and wait for a worker that is no more.
+            $jobs->waitAgain($job->id);
+            throw $problem;
+        }
+    }
+
+    /** @param  object{id: string, status: string, person_id: string, requested_by: string, file_id: ?string, expires_at: ?string, download_count: int}  $job */
+    private function build(
+        Person $person,
+        object $job,
+        ExportJobs $jobs,
+        DataRequests $requests,
+        LostRequests $lost,
+        PersonDataRegistry $registry,
+        FileStore $files,
+        SettingsService $settings,
+        AuditLogger $audit,
+        Clock $clock,
+    ): void {
         // Under the person row lock, as the last step below: a try that is still running either has named its file, and then it
         // is no leftover, or finds it deleted and stops.
         DB::transaction(function () use ($jobs, $requests, $files, $job): void {

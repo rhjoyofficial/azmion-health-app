@@ -33,7 +33,11 @@ const SPEC_COLUMN_DEPARTURES = [
     // plan-WP-08: where a grant came from and the caregiver link it belongs to (decisions 17, 21).
     'access_grants' => ['source' => 'WP-08 17', 'caregiver_link_id' => 'WP-08 21'],
     // plan-WP-08: a request the staff opened for the person, not the person (decision 29).
-    'data_rights_requests' => ['origin' => 'WP-08 29'],
+    // The days between the accept of a deletion and the erasure (decisions 33 and 51).
+    'data_rights_requests' => [
+        'origin' => 'WP-08 29', 'accepted_by' => 'WP-08 33', 'switched_off_at' => 'WP-08 33', 'erase_after' => 'WP-08 33',
+        'last_notice_at' => 'WP-08 51', 'last_notice_to' => 'WP-08 51', 'stopped_at' => 'WP-08 51', 'stopped_by' => 'WP-08 51',
+    ],
     // plan-WP-08: the download limit of an export (decision 30).
     'export_jobs' => ['download_count' => 'WP-08 30'],
     // plan-WP-08: the support-checked number move with two people (decision 37).

@@ -378,6 +378,8 @@
     "settings_catalogue.reports.min_cell_size.description": "সমষ্টিগত রিপোর্টে দেখানো সবচেয়ে ছোট দল।",
     "settings_catalogue.data_rights.response_days.label": "ডেটা অধিকারের উত্তরের সময়",
     "settings_catalogue.data_rights.response_days.description": "ডেটা অধিকারের অনুরোধের উত্তর দেওয়ার দিন।",
+    "settings_catalogue.data_rights.deletion_wait_days.label": "মোছার আগে অপেক্ষার দিন",
+    "settings_catalogue.data_rights.deletion_wait_days.description": "মোছার অনুরোধ গ্রহণের কত দিন পর তথ্য মুছে যায়। এই সময়ের মধ্যে ব্যক্তি ফিরে আসতে পারেন। বদলালে শুধু নতুন গ্রহণে কাজ করবে; আগে জানানো তারিখ বদলায় না।",
     "settings_catalogue.tokens.per_taka.label": "প্রতি টাকায় টোকেন",
     "settings_catalogue.tokens.per_taka.description": "কতগুলো টোকেনের দাম এক টাকা।",
     "settings_catalogue.tokens.default_earn_per_taka.label": "টোকেন অর্জনের সাধারণ হার",

@@ -24,18 +24,19 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AccessFixtures;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\FactorsFixtures;
 
 /*
  * plan-WP-08 decision 3, 19, 48 and 49, Risks 1: who may touch whose data. One class decides (PersonAccess); the two
- * Core resolvers are bound to it. The matrix: viewer relation x person state x scope (all 12) x grant state x grant
+ * Core resolvers are bound to it. The matrix: viewer relation x person state x scope (all 13) x grant state x grant
  * source; a basis exists only in the cells decision 3 names. A second pass covers the field groups of decision 48, a
  * time-travel pass crosses each valid_until and the end of the restore window.
  */
 
 const PAM_SCOPES = [
     'profile', 'bookings', 'consults', 'consult_on_behalf', 'prescriptions', 'vault_all', 'vault_item', 'payments',
-    'recordings', 'act_for', 'manage', 'removed_record',
+    'recordings', 'act_for', 'manage', 'removed_record', 'switched_off_record',
 ];
 
 /** The scopes a grant row may hold (access_grants.scope after migration 003030). */
@@ -207,18 +208,18 @@ function pamWorld(): array
         'erasedP', 'doctor', 'staff');
 }
 
-it('answers own for the own person in every scope but removed_record, and null once the person is erased', function (): void {
+it('answers own for the own person in every scope but the two of a record out of use, and null once the person is erased', function (): void {
     $w = pamWorld();
 
-    expect(pamAnswers($w['holder'], $w['holderP']))->toBe(pamExpect('own', pamAllBut('removed_record')))
+    expect(pamAnswers($w['holder'], $w['holderP']))->toBe(pamExpect('own', pamAllBut('removed_record', 'switched_off_record')))
         ->and(pamAnswers($w['erasedUser'], $w['erasedP']))->toBe(pamExpect(null, []))
-        ->and(pamAnswers($w['movedUser'], $w['moved']))->toBe(pamExpect('own', pamAllBut('removed_record')));
+        ->and(pamAnswers($w['movedUser'], $w['moved']))->toBe(pamExpect('own', pamAllBut('removed_record', 'switched_off_record')));
 });
 
-it('answers family_manager to the holder and a managing adult for an active dependant, in every scope but removed_record (RL-04)', function (string $viewer): void {
+it('answers family_manager to the holder and a managing adult for an active dependant, in every scope but the two of a record out of use (RL-04)', function (string $viewer): void {
     $w = pamWorld();
 
-    expect(pamAnswers($w[$viewer], $w['dep']))->toBe(pamExpect('family_manager', pamAllBut('removed_record')));
+    expect(pamAnswers($w[$viewer], $w['dep']))->toBe(pamExpect('family_manager', pamAllBut('removed_record', 'switched_off_record')));
 })->with(['holder', 'manager']);
 
 it('answers null for a dependant to an adult without manage, an adult who left, an adult of another group, a stranger, a doctor and staff', function (string $viewer): void {
@@ -251,6 +252,67 @@ it('answers null to the managers of a dependant who moved to an own account, and
     expect(pamAnswers($w['holder'], $w['moved']))->toBe(pamExpect(null, []))
         ->and(pamAnswers($w['holder'], $w['erasedDep']))->toBe(pamExpect(null, []))
         ->and(pamAnswers($w['manager'], $w['erasedDep']))->toBe(pamExpect(null, []));
+});
+
+it('answers null for every scope to everybody about a switched-off adult: self, a manager, a sharer and a caregiver (CR-28, decision 51)', function (): void {
+    $w = pamWorld();
+    [$caregiver] = pamPatient('Caregiver');
+    pamCaregiver($w['managerP'], $caregiver, ['bookings', 'act_for', 'prescriptions']);
+    pamGrant($w['managerP'], $w['plain'], 'consults');
+    expect(pamAnswers($caregiver, $w['managerP'])['bookings'])->toBe('caregiver')
+        ->and(pamAnswers($w['plain'], $w['managerP'])['consults'])->toBe('shared');
+
+    DeletionFixtures::off($w['managerP']);
+
+    foreach (['manager', 'holder', 'plain', 'stranger', 'staff'] as $viewer) {
+        expect(pamAnswers(User::query()->findOrFail($w[$viewer]->id), $w['managerP']))->toBe(pamExpect(null, []), $viewer);
+    }
+    expect(pamAnswers($caregiver, $w['managerP']))->toBe(pamExpect(null, []))
+        ->and(app(PersonAccess::class)->anyBasis($caregiver, $w['managerP']->id))->toBeNull()
+        ->and(app(PersonAccess::class)->anyBasis($w['plain'], $w['managerP']->id))->toBeNull()
+        ->and(app(PersonAccess::class)->readableFields($w['manager'], $w['managerP']->id))->toBe([])
+        ->and(app(PersonAccess::class)->editableFields($w['manager'], $w['managerP']->id))->toBe([]);
+});
+
+it('answers only switched_off_record about a switched-off dependant, and only to a manager who is not off (CR-28, decision 51)', function (): void {
+    $w = pamWorld();
+    [$caregiver] = pamPatient('Caregiver');
+    pamCaregiver($w['dep'], $caregiver, ['bookings', 'act_for']);
+    pamGrant($w['dep'], $w['plain'], 'consults');
+    DeletionFixtures::off($w['dep'], $w['holder']);
+
+    expect(pamAnswers($w['holder'], $w['dep']))->toBe(pamExpect('family_manager', ['switched_off_record']))
+        ->and(pamAnswers($w['manager'], $w['dep']))->toBe(pamExpect('family_manager', ['switched_off_record']))
+        ->and(app(PersonAccess::class)->anyBasis($w['manager'], $w['dep']->id))->toBeNull();
+    foreach (['plain', 'left', 'other', 'stranger', 'staff'] as $viewer) {
+        expect(pamAnswers($w[$viewer], $w['dep']))->toBe(pamExpect(null, []), $viewer);
+    }
+    expect(pamAnswers($caregiver, $w['dep']))->toBe(pamExpect(null, []));
+
+    DeletionFixtures::off($w['managerP']);
+    expect(pamAnswers(User::query()->findOrFail($w['manager']->id), $w['dep']))->toBe(pamExpect(null, []))
+        ->and(pamAnswers($w['holder'], $w['dep']))->toBe(pamExpect('family_manager', ['switched_off_record']));
+});
+
+it('gives nothing about a removed dependant who is switched off, inside the restore window or after it (CR-28, decisions 49 and 51)', function (): void {
+    $w = pamWorld();
+    DeletionFixtures::off($w['removed'], $w['holder']);
+    DeletionFixtures::off($w['removedOld'], $w['holder']);
+
+    expect(pamAnswers($w['holder'], $w['removed']))->toBe(pamExpect(null, []))
+        ->and(pamAnswers($w['holder'], $w['removedOld']))->toBe(pamExpect(null, []));
+});
+
+it('gives everything back as it was when the request ends without an erasure, and asks no other request (CR-28)', function (): void {
+    $w = pamWorld();
+    $before = pamAnswers($w['holder'], $w['dep']);
+    $request = DeletionFixtures::off($w['dep'], $w['holder']);
+
+    DB::table('data_rights_requests')->where('id', $request->id)->update(['status' => 'cancelled']);
+    expect(pamAnswers($w['holder'], $w['dep']))->toBe($before);
+
+    DeletionFixtures::asked($w['dep'], $w['holder'], ['status' => 'waiting_patient']);
+    expect(pamAnswers($w['holder'], $w['dep']))->toBe($before);
 });
 
 it('answers caregiver for exactly the scopes of the live grants of an active link, no scope implying another (RL-05)', function (): void {
@@ -292,7 +354,7 @@ it('answers null to a caregiver whose link is revoked, expired by valid_until be
     expect(pamAnswers($caregiver, $patient))->toBe(pamExpect(null, []));
 })->with(['revoked', 'expired', 'invited']);
 
-it('answers null to a caregiver of an erased person, and never manage or removed_record to a caregiver with every grant', function (): void {
+it('answers null to a caregiver of an erased person, and never manage, removed_record or switched_off_record to a caregiver with every grant', function (): void {
     [, $patient] = pamPatient('Cared for');
     [$caregiver] = pamPatient('Caregiver');
     pamCaregiver($patient, $caregiver, PAM_GRANT_SCOPES);
@@ -557,7 +619,7 @@ it('answers every scope for one viewer and person with one query (decision 3)', 
     expect($queries)->toBe(1);
 });
 
-it('has exactly the 12 scopes and 4 bases of decision 3, each scope one plain lower-case word', function (): void {
+it('has exactly the 13 scopes and 4 bases of decision 3, each scope one plain lower-case word', function (): void {
     expect(array_map(fn (Scope $s): string => $s->value, Scope::cases()))->toBe(PAM_SCOPES)
         ->and(array_map(fn (PersonBasis $b): string => $b->value, PersonBasis::cases()))->toBe(['own', 'family_manager', 'caregiver', 'shared']);
     foreach (Scope::cases() as $scope) {

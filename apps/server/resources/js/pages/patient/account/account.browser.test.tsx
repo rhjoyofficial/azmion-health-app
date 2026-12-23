@@ -629,6 +629,7 @@ const consents: ConsentsPageProps = {
 
 const consentRenewPerson: ConsentRenewPersonPageProps = {
     person: child,
+    own: false,
     documents: documents.map((document) => ({
         ...document,
         changes: ['রেকর্ডিং এখন ৯০ দিন রাখা হয়।'],
@@ -797,7 +798,60 @@ const shots: Shot[] = [
         name: 'consent-renew-person',
         render: () => <ConsentRenewPerson {...consentRenewPerson} />,
     },
+    ...([true, false] as const).map((own) => ({
+        name: `the optional consent alone (${own ? 'own' : 'of a dependant'})`,
+        render: () => (
+            <ConsentRenewPerson
+                {...consentRenewPerson}
+                person={own ? me : child}
+                own={own}
+                aiListeningOff={false}
+                documents={consentRenewPerson.documents
+                    .slice(0, 1)
+                    .map((document) => ({
+                        ...document,
+                        key: 'signup_optional',
+                        required: false,
+                        changes: [],
+                    }))}
+            />
+        ),
+    })),
+    {
+        name: 'access-log (a row without a name)',
+        render: () => (
+            <AccessLog
+                {...accessLog}
+                entries={{
+                    ...accessLog.entries,
+                    data: accessLog.entries.data.map((entry) => ({
+                        ...entry,
+                        viewerLabel: null,
+                    })),
+                }}
+            />
+        ),
+    },
     { name: 'data-rights', render: () => <DataRights {...dataRights} /> },
+    {
+        name: 'data-rights (a request support opened)',
+        render: () => (
+            <DataRights
+                {...dataRights}
+                requests={{
+                    ...dataRights.requests,
+                    data: dataRights.requests.data
+                        .slice(1, 2)
+                        .map((request) => ({
+                            ...request,
+                            type: 'export',
+                            origin: 'operations',
+                            cancelUrl: null,
+                        })),
+                }}
+            />
+        ),
+    },
     {
         name: 'home with the picker',
         render: () => (
@@ -844,12 +898,23 @@ const shots: Shot[] = [
         guest: true,
         render: () => <LostNumber {...lostNumber(step)} />,
     })),
-    ...(['confirm', 'done', 'moved', 'invalid'] as const).map((state) => ({
-        name: `number-move-object (${state})`,
+    ...(
+        [
+            ['confirm', false],
+            ['confirm', true],
+            ['done', false],
+            ['noted', true],
+            ['moved', false],
+            ['moved', true],
+            ['invalid', false],
+        ] as const
+    ).map(([state, returns]) => ({
+        name: `number-move-object (${state}${returns ? ', way back' : ''})`,
         guest: true,
         render: () => (
             <NumberMoveObject
                 state={state}
+                returns={returns}
                 actions={{
                     confirm:
                         state === 'confirm' ? '/phone-move/object/t' : null,

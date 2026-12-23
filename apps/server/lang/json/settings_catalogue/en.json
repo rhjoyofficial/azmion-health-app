@@ -378,6 +378,8 @@
     "settings_catalogue.reports.min_cell_size.description": "Smallest group shown in aggregate reports.",
     "settings_catalogue.data_rights.response_days.label": "Data rights answer time",
     "settings_catalogue.data_rights.response_days.description": "Days to answer a data rights request.",
+    "settings_catalogue.data_rights.deletion_wait_days.label": "Wait before an accepted deletion",
+    "settings_catalogue.data_rights.deletion_wait_days.description": "Days an accepted deletion waits before the data is deleted. The person can come back in that time. A change counts for new acceptances only; a date already given stays.",
     "settings_catalogue.tokens.per_taka.label": "Tokens per taka",
     "settings_catalogue.tokens.per_taka.description": "Tokens worth one taka.",
     "settings_catalogue.tokens.default_earn_per_taka.label": "Default token earning",

@@ -3,8 +3,12 @@
 declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
+use App\Core\DataRights\ErasureContext;
+use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\ErasureRun;
+use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataRegistry;
+use App\Core\DataRights\PersonDataSection;
 use App\Core\DataRights\UserDataSection;
 use App\Core\Files\Bucket;
 use App\Core\Files\Encryption;
@@ -254,6 +258,76 @@ it('does nothing the second time it runs', function (): void {
     expect(StoredFile::query()->count())->toBe(1)
         ->and($job->refresh()->status)->toBe('ready')
         ->and(AccessFixtures::notices($user, 'accounts.export_ready'))->toBe(1);
+});
+
+it('never builds one export twice: a delivery that meets a running one leaves it alone and comes back later', function (int $age, bool $taken): void {
+    Queue::fake([ExportDataJob::class]);
+    [$user, $person] = PeopleFixtures::patient();
+    [$request, $job] = expAsk($user, $person);
+    $started = $this->clock->now()->subSeconds($age)->format('Y-m-d H:i:s.uP');
+    DB::table('export_jobs')->where('id', $job->id)->update(['status' => 'running', 'updated_at' => $started]);
+    $before = (array) DB::table('export_jobs')->where('id', $job->id)->first();
+    $second = (new ExportDataJob($job->id))->withFakeQueueInteractions();
+
+    app()->call([$second, 'handle']);
+
+    if ($taken) {
+        // The first worker has been stopped for certain (its own time limit), so this one builds the file.
+        $second->assertNotReleased();
+        expect($job->refresh()->status)->toBe('ready')->and($request->refresh()->status)->toBe('done')
+            ->and(StoredFile::query()->count())->toBe(1);
+
+        return;
+    }
+    $second->assertReleased(330);
+    expect((array) DB::table('export_jobs')->where('id', $job->id)->first())->toBe($before)
+        ->and($request->refresh()->status)->toBe('received')
+        ->and(StoredFile::query()->count())->toBe(0)
+        ->and(AccessFixtures::notices($user, 'accounts.export_ready'))->toBe(0);
+})->with([
+    'just started' => [0, false], 'at its time limit' => [300, false], 'past its time limit' => [301, true],
+]);
+
+it('puts a try that failed back in line, so the next try is not refused as running', function (): void {
+    Queue::fake([ExportDataJob::class]);
+    [$user, $person] = PeopleFixtures::patient();
+    [, $job] = expAsk($user, $person);
+    $broken = new ArrayObject(['throws' => true]);
+    app()->instance('exp.broken', new class($broken) implements PersonDataSection
+    {
+        public function __construct(private readonly ArrayObject $state) {}
+
+        public function key(): string
+        {
+            return 'exp.broken';
+        }
+
+        public function tables(): array
+        {
+            return [];
+        }
+
+        public function export(string $personId, ExportBundle $bundle): void
+        {
+            if ($this->state['throws']) {
+                throw new RuntimeException('the section did not answer');
+            }
+        }
+
+        public function erase(string $personId, ErasureContext $ctx): ErasureReport
+        {
+            return new ErasureReport;
+        }
+    });
+    app()->tag(['exp.broken'], PersonDataRegistry::SECTIONS);
+    $run = fn () => app()->call([(new ExportDataJob($job->id))->withFakeQueueInteractions(), 'handle']);
+
+    expect($run)->toThrow(RuntimeException::class, 'the section did not answer')
+        ->and($job->refresh()->status)->toBe('queued');
+    $broken['throws'] = false;
+    $run();
+
+    expect($job->refresh()->status)->toBe('ready')->and(StoredFile::query()->count())->toBe(1);
 });
 
 it('tries three times, then marks the export failed and tells operations, never the patient', function (): void {

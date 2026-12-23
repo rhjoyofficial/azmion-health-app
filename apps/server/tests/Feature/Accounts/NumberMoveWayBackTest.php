@@ -72,12 +72,18 @@ function wayBackLink(User $user): string
 /** The state of the page of that link, its props held to the contract. */
 function wayBackState(string $verb, string $link): string
 {
+    return wayBackSays($verb, $link)[0];
+}
+
+/** @return array{0: string, 1: bool} the state of the page of that link, and whether it says that this is a way back */
+function wayBackSays(string $verb, string $link): array
+{
     $page = json_decode((string) json_encode(test()->{$verb}($link)->assertOk()->viewData('page')), true);
-    $props = array_intersect_key($page['props'], array_flip(['state', 'actions']));
+    $props = array_intersect_key($page['props'], array_flip(['state', 'returns', 'actions']));
     expect(AccountsPagesContract::mismatches('website/number-move-object', $props))->toBe([])
         ->and($props['actions']['confirm'] !== null)->toBe($props['state'] === 'confirm');
 
-    return $props['state'];
+    return [$props['state'], $props['returns']];
 }
 
 it('opens a way back for the holder of the marked number, tells the number of now and the staff', function (string $method): void {
@@ -263,6 +269,40 @@ it('leaves the place to an honest request once an admin has unlocked the account
     expect($dead->refresh()->status)->toBe('rejected')
         ->and(wayBackOpen($this->user))->toHaveCount(1)
         ->and(wayBackOpen($this->user)[0]->returns)->toBeFalse();
+});
+
+// The page of the link promises what the press does: a way back is not stopped by it, every other request is.
+it('tells the holder of the link that it is a way back, before the press and after it', function (): void {
+    MoveFixtures::wrongMove($this->user);
+    MoveFixtures::wayBack($this->user, $this->old);
+    $link = wayBackLink($this->user);
+
+    expect(wayBackSays('get', $link))->toBe(['confirm', true])
+        ->and(wayBackSays('post', $link))->toBe(['noted', true])
+        ->and(wayBackSays('get', $link))->toBe(['noted', true]);
+});
+
+it('says no way back once the mark is gone: then the press stops the request', function (): void {
+    MoveFixtures::wrongMove($this->user);
+    MoveFixtures::wayBack($this->user, $this->old);
+    $link = wayBackLink($this->user);
+    app(UnlockAccount::class)->handle(AccessFixtures::staff(['ADM'], 'Admin One'), $this->user->id, 'The holder of N proved to be the owner');
+
+    expect(wayBackSays('get', $link))->toBe(['confirm', false])
+        ->and(wayBackSays('post', $link))->toBe(['done', false])
+        ->and(wayBackSays('get', $link))->toBe(['done', false]);
+});
+
+it('says after the approval that the account went back: no later text can lock it', function (): void {
+    MoveFixtures::wrongMove($this->user);
+    $request = wayBackChecked($this->user, $this->old, $this->checker);
+    $link = wayBackLink($this->user);
+    expect(wayBackApprove($request, AccessFixtures::staff(['ADM'], 'Admin One')))->toBeNull();
+
+    expect(wayBackSays('get', $link))->toBe(['moved', true])
+        ->and(wayBackSays('post', $link))->toBe(['moved', true]);
+    $this->clock->advance('14 days');
+    expect(wayBackSays('get', $link))->toBe(['invalid', false]);
 });
 
 /** The way back of $user, checked by $checker and old enough to be approved. */

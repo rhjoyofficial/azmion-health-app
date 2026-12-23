@@ -18,6 +18,7 @@ import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { useI18n } from '@/kit/i18n/i18n';
 import { useBusy } from './account-page';
+import { LimitLine } from './limit-line';
 
 export function IdentityCard({
     nidMasked,
@@ -200,7 +201,9 @@ export function IdentityCard({
                             },
                         )
                     }
-                />
+                >
+                    <LimitLine sending={busy} />
+                </ConfirmDialog>
             ) : null}
             {saveUrl && editing ? (
                 <form
@@ -288,6 +291,7 @@ export function IdentityCard({
                     <p className="text-small text-text-secondary">
                         {t('accounts.identity.step_up_note')}
                     </p>
+                    <LimitLine sending={busy} />
                     <div className="flex flex-wrap gap-2">
                         <Button type="submit" loading={busy}>
                             {t('common.actions.save')}

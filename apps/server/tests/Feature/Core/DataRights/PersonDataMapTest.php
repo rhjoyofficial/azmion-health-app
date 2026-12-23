@@ -9,7 +9,10 @@ use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataMap;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\PersonDataSection;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PersonAllergy;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /*
  * plan-WP-08 decision 31: every table that holds data about a person says what an export and an erasure do with it,
@@ -164,3 +167,58 @@ final class PdmStraySection implements PersonDataSection
         return new ErasureReport;
     }
 }
+
+/** The real map with these columns not handled yet and everything else handled. */
+function pdmMapWithout(string ...$columns): PersonDataMap
+{
+    $data = require database_path('data/person-data-map.php');
+    foreach ($data['rows'] as $column => $row) {
+        $data['rows'][$column]['implemented'] = ! in_array($column, $columns, true);
+    }
+    $path = (string) tempnam(sys_get_temp_dir(), 'pdm-');
+    file_put_contents($path, '<?php return '.var_export($data, true).';');
+    $map = new PersonDataMap($path);
+    $map->rows();
+    unlink($path);
+
+    return $map;
+}
+
+it('names the tables that hold data of a person and that nobody can erase yet (decision 33: a module without an eraser stops the deletion)', function (): void {
+    $person = Person::factory()->create();
+    $login = (string) $person->user_id;
+    $other = Person::factory()->create();
+    PersonAllergy::factory()->create(['person_id' => $person->id]);
+    DB::table('sessions')->insert(['id' => Str::random(40), 'user_id' => $login, 'payload' => 'x', 'last_activity' => 1]);
+
+    // By the person, by the login, and only where there is a row of this one.
+    expect(pdmMapWithout()->unhandledFor($person->id, $login))->toBe([])
+        ->and(pdmMapWithout('person_allergies.person_id')->unhandledFor($person->id, $login))->toBe(['person_allergies'])
+        ->and(pdmMapWithout('person_allergies.person_id')->unhandledFor($other->id, (string) $other->user_id))->toBe([])
+        ->and(pdmMapWithout('person_conditions.person_id', 'sessions.user_id', 'persons.id')->unhandledFor($person->id, $login))->toBe(['persons', 'sessions'])
+        ->and(pdmMapWithout('users.id', 'persons.user_id')->unhandledFor($person->id, $login))->toBe(['persons', 'users'])
+        ->and(pdmMapWithout('users.id', 'sessions.user_id')->unhandledFor($person->id, null))->toBe([]);
+});
+
+it('counts a column nobody can look up by an id as data, so the deletion waits (fail closed)', function (): void {
+    $person = Person::factory()->create();
+
+    expect(pdmMapWithout('otp_codes.phone_hash')->unhandledFor($person->id, (string) $person->user_id))->toBe(['otp_codes'])
+        ->and(pdmMapWithout('family_groups.name')->unhandledFor($person->id, null))->toBe(['family_groups']);
+});
+
+it('leaves out the rows of logins that have no person', function (): void {
+    $person = Person::factory()->create();
+    $userRows = array_keys(array_filter((new PersonDataMap)->rows(), fn (array $row): bool => $row['subject'] === 'user'));
+
+    expect($userRows)->not->toBe([])
+        ->and(pdmMapWithout(...$userRows)->unhandledFor($person->id, (string) $person->user_id))->toBe([]);
+});
+
+it('answers for the real map without an error, one answer for each table', function (): void {
+    $person = Person::factory()->create();
+    $tables = (new PersonDataMap)->unhandledFor($person->id, (string) $person->user_id);
+
+    expect($tables)->toBe(array_values(array_unique($tables)))
+        ->and(array_diff($tables, array_map(fn (string $column): string => explode('.', $column)[0], array_keys((new PersonDataMap)->rows()))))->toBe([]);
+});

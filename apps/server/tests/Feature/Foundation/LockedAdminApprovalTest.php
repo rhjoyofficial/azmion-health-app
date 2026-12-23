@@ -45,7 +45,7 @@ beforeEach(function (): void {
 /** The account status written straight, as a lock leaves it, without the lock's own sign-out. */
 function lockedAdminSetStatus(User $user, string $status): void
 {
-    DB::table('users')->where('id', $user->id)->update(['status' => $status]);
+    DB::table('users')->where('id', $user->id)->update(['status' => $status, 'closed_at' => $status === 'closed' ? now() : null]);
 }
 
 function lockedAdminFresh(User $user): User

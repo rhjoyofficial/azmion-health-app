@@ -52,7 +52,12 @@ final class PersonDataRegistry
         return null;
     }
 
-    /** @return list<string> the data-type words of the blockers that keep the person's data now */
+    /**
+     * The words of the blockers that keep the person's data now. A word is stored on the request (`stopped_by`), so it is
+     * one plain word; a blocker that answers anything else is a bug, and it stops the caller instead of being passed over.
+     *
+     * @return list<string>
+     */
     public function blockersFor(string $personId): array
     {
         $words = [];
@@ -60,6 +65,9 @@ final class PersonDataRegistry
             /** @var ErasureBlocker $blocker */
             $word = $blocker->blocks($personId);
             if ($word !== null) {
+                if (preg_match('/\A[a-z][a-z0-9_]{0,62}\z/', $word) !== 1) {
+                    throw new LogicException('the blocker '.$blocker::class.' answers with something that is not one plain word');
+                }
                 $words[] = $word;
             }
         }

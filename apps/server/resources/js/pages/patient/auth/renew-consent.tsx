@@ -10,6 +10,7 @@
 import { Head, Link } from '@inertiajs/react';
 import { useId, useState } from 'react';
 import { useConsentTicks } from '@/kit/accounts/consent-text';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import {
     AuthFrame,
@@ -99,6 +100,7 @@ export default function RenewConsent(props: RenewConsentPageProps) {
                             ) : null}
                         </ConsentDocumentBlock>
                     ))}
+                    <LimitLine sending={busy && !declineOpen} />
                     <Button type="submit" block loading={busy}>
                         {t('auth.continue')}
                     </Button>
@@ -197,7 +199,9 @@ export default function RenewConsent(props: RenewConsentPageProps) {
                     confirmLabel={t('auth.renew.decline_confirm')}
                     busy={busy}
                     onConfirm={() => submit(props.actions.submit, payload)}
-                />
+                >
+                    <LimitLine sending={busy} />
+                </ConfirmDialog>
             </AuthFrame>
         </>
     );

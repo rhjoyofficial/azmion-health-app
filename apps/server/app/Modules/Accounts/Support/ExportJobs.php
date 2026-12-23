@@ -22,6 +22,9 @@ final class ExportJobs
 {
     public const string KIND = 'my_data';
 
+    /** How long one try may last (ExportDataJob::$timeout): a running export older than this has lost its worker. */
+    public const int TRY_SECONDS = 300;
+
     private const string TIME = 'Y-m-d H:i:s.uP';
 
     public function __construct(private readonly Clock $clock) {}
@@ -66,10 +69,24 @@ final class ExportJobs
         return $found;
     }
 
-    /** The job takes a waiting export: queued (or running, a retry) becomes running. False when it is no longer wanted. */
+    /**
+     * A try takes the export: a queued one, or a running one nobody has touched for longer than a try may last (its worker
+     * died). One conditional UPDATE, so two deliveries of one job never both build it. False while another try runs.
+     */
     public function start(string $id): bool
     {
-        return $this->move($id, ['queued', 'running'], ['status' => 'running']);
+        $now = $this->clock->now();
+
+        return DB::table('export_jobs')->where('id', $id)->where('kind', self::KIND)
+            ->where(fn (QueryBuilder $row) => $row->where('status', 'queued')->orWhere(fn (QueryBuilder $row) => $row->where('status', 'running')
+                ->where('updated_at', '<', $now->subSeconds(self::TRY_SECONDS)->format(self::TIME))))
+            ->update(['status' => 'running', 'updated_at' => $now->format(self::TIME)]) === 1;
+    }
+
+    /** A try ended with an error: the export waits again, so that the next try may take it at once. */
+    public function waitAgain(string $id): void
+    {
+        $this->move($id, ['running'], ['status' => 'queued']);
     }
 
     /** A waiting export ends without a file: `expired` (no longer wanted) or `failed` (the job gave up). False when it was not waiting. */

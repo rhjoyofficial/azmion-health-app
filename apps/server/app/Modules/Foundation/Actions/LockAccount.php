@@ -116,6 +116,7 @@ final class LockAccount
 
     private function lockNow(User $target, string $reason, ?string $by, string $action): null
     {
+        // `closed_at` stays as it is: an account that waits for its deletion is still that after the unlock (CR-28).
         $before = (string) DB::table('users')->where('id', $target->id)->value('status');
         DB::update("UPDATE users SET status = 'locked', updated_at = now() WHERE id = ?", [$target->id]);
         // Every open ticket that acts on the account is spent with the lock (round 5 follow-up): a forgot-PIN or sign-in

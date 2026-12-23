@@ -64,7 +64,7 @@
     "accounts_errors.phone_move_same_person": "You checked this request yourself. Another staff member must approve it.",
     "accounts_errors.phone_move_text_not_sent": "No text message can be sent right now, so nothing was changed. Please try again later.",
     "accounts_errors.phone_move_too_early": "This move can be approved from {time}. Until then the owner has time to stop it.",
-    "accounts_errors.phone_move_unavailable": "This number cannot be used for a move. Contact support.",
+    "accounts_errors.phone_move_unavailable": "This new number already has an account, so another account cannot move to it. Use a different new number, or contact support.",
     "accounts_errors.precondition_required": "This change could not be sent. Open the page again and try once more.",
     "accounts_errors.record_read_only": "This is part of the medical record. It cannot be changed here. Ask for a correction.",
     "accounts_errors.request_cancelled": "This request was cancelled. Nothing was done.",
@@ -74,5 +74,18 @@
     "accounts_errors.scope_needs_consults": "To let them agree to a consult, also let them join the consults.",
     "accounts_errors.scope_not_offered": "One of these permissions cannot be given now. Open the page again and choose.",
     "accounts_errors.hidden_list_full": "The list of hidden items is full. Show one again before you hide a new one.",
-    "accounts_errors.hide_from_unknown": "This person cannot be chosen now. Open the page again and choose."
+    "accounts_errors.hide_from_unknown": "This person cannot be chosen now. Open the page again and choose.",
+    "accounts_errors.request_switched_off": "This account is switched off. Nothing was changed.",
+    "accounts_errors.dependant_restorable": "The family can still restore this person until {date}. Accept it after that day.",
+    "accounts_errors.legal_hold": "A legal hold is on this person. Nothing can be deleted until it is released.",
+    "accounts_errors.export_open": "A copy of the data is still being made or can still be downloaded. Accept it after that.",
+    "accounts_errors.keep_needs_consent": "Please agree to the terms to keep your account.",
+    "accounts_errors.account_deleted": "This account has already been deleted.",
+    "accounts_errors.account_locked": "This account is locked. Unlock it first, or refuse the request.",
+    "accounts_errors.number_move_open": "A number change is still open for this person. Finish or refuse it first.",
+    "accounts_errors.deletion_waiting": "A deletion of a family member is waiting. Remove this adult after it has ended.",
+    "accounts_errors.no_manager": "No parent or manager can sign in now to keep this record. Accept it when one can.",
+    "accounts_errors.requester_not_entitled": "The person who asked no longer manages this record. Refuse the request.",
+    "accounts_errors.sms_unavailable": "Text messages cannot be sent now, so the person would not learn the date. Accept it when they can.",
+    "accounts_errors.same_person": "You opened this request. Another admin must accept it."
 }

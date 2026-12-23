@@ -74,6 +74,7 @@ describe('a tick belongs to the version it was put on', () => {
                     changes: [],
                 },
             ],
+            own: false,
             aiListeningOff: false,
             problem: null,
             actions: {

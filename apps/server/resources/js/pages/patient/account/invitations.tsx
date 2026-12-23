@@ -18,6 +18,7 @@ import {
     consentTextPayload,
     useConsentTicks,
 } from '@/kit/accounts/consent-text';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button } from '@/kit/actions/button';
 import { usePageErrors } from '@/kit/auth/code-step';
 import type { FieldErrors } from '@/kit/auth/code-step';
@@ -182,6 +183,7 @@ function InvitationCard({
                         }
                     />
                 ))}
+                <LimitLine sending={sent === 'accept'} />
                 <div className="flex flex-wrap gap-2">
                     <Button
                         type="submit"
@@ -211,7 +213,9 @@ function InvitationCard({
                 cancelLabel={t('accounts.invitations.keep')}
                 busy={sent === 'decline'}
                 onConfirm={decline}
-            />
+            >
+                <LimitLine sending={sent === 'decline'} />
+            </ConfirmDialog>
         </AccountCard>
     );
 }

@@ -12,6 +12,8 @@ use App\Modules\Accounts\Actions\Access\GrantAccess;
 use App\Modules\Accounts\Actions\Access\RevokeAccess;
 use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\CaregiverLink;
+use App\Modules\Accounts\Models\Person;
+use App\Modules\Foundation\Support\SecondStepLock;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
@@ -33,6 +35,7 @@ final class CaregiverLinks
         private readonly SettingsService $settings,
         private readonly GrantAccess $grant,
         private readonly RevokeAccess $revoke,
+        private readonly SecondStepLock $rows,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
     ) {}
@@ -76,6 +79,20 @@ final class CaregiverLinks
         $link = Str::isUuid($linkId) ? $this->live()->whereKey($linkId)->when($lock, fn (Builder $q) => $q->lockForUpdate())->first() : null;
 
         return $link ?? throw new NotFoundHttpException;
+    }
+
+    /**
+     * The logins of the two people of a link, locked in id order and before the link itself: the lock order of an erasure
+     * (plan-WP-08 decision 33), which takes both logins and then the links. A dependant has no login. Call it with the link as
+     * it was read without a lock, inside a transaction that is tried twice; its two people never change.
+     */
+    public function lockLogins(CaregiverLink $link): void
+    {
+        $logins = array_filter([(string) $link->caregiver_user_id, (string) Person::query()->whereKey($link->person_id)->value('user_id')]);
+        sort($logins);
+        foreach (array_unique($logins) as $userId) {
+            $this->rows->lockUser($userId);
+        }
     }
 
     /** @return list<string> the ticked scopes the link has now */

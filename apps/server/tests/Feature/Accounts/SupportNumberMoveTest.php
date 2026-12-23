@@ -159,7 +159,7 @@ it('keeps the photo re-encoded in the vault under a path of its own, of no owner
 it('answers every old number alike, and opens no request where no patient account holds it', function (string $side): void {
     [$match] = PeopleFixtures::patient();
     $closed = PeopleFixtures::patient()[0];
-    $closed->forceFill(['status' => 'closed'])->save();
+    $closed->forceFill(['status' => 'closed', 'closed_at' => CarbonImmutable::now()])->save();
     $form = MoveFixtures::form($match);
     $olds = [
         'nobody' => FlowsFixtures::phone(),

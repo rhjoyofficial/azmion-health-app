@@ -35,6 +35,7 @@ describe('the document title names nobody', () => {
             <ConsentRenewPerson
                 person={nusrat}
                 documents={[]}
+                own={false}
                 aiListeningOff={false}
                 problem={null}
                 actions={{

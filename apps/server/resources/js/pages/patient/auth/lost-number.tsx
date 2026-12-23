@@ -8,6 +8,7 @@
 // never put in a store, a URL or the title. After a reload it is gone, and the page asks again.
 import { Head, Link } from '@inertiajs/react';
 import { useState } from 'react';
+import { LimitLine } from '@/kit/accounts/limit-line';
 import { Button, buttonVariants } from '@/kit/actions/button';
 import {
     AuthFrame,
@@ -107,6 +108,7 @@ function NumberForm({
                     />
                 )}
             </FormField>
+            <LimitLine sending={busy} />
             <Button type="submit" block loading={busy}>
                 {t('auth.send_code')}
             </Button>
@@ -299,6 +301,7 @@ function DetailsForm({
                 ) : null}
             </div>
             <Alert tone="info" title={t('accounts.lost_number.what_next')} />
+            <LimitLine sending={busy} />
             <Button type="submit" block loading={busy}>
                 {t('accounts.lost_number.submit')}
             </Button>
@@ -376,9 +379,10 @@ export default function LostNumber(props: LostNumberPageProps) {
                     />
                 )}
                 {/* A refusal of step 3 spends the checked number, so the server starts over at step 1:
-                    the page says why it is back (the fields it names are not here to link to). */}
+                    the page says why it is back (the fields it names are not here to link to). A
+                    refusal of the whole form comes from step 3 too: the new number has an account. */}
                 {step === 'number' &&
-                DETAIL_FIELDS.some((field) => errors[field]) ? (
+                (refusal || DETAIL_FIELDS.some((field) => errors[field])) ? (
                     <Alert
                         tone="info"
                         title={t('accounts.lost_number.start_again')}
@@ -428,6 +432,7 @@ export default function LostNumber(props: LostNumberPageProps) {
                             }
                             onChangeNumber={() => submit(actions.changeNumber)}
                         />
+                        <LimitLine sending={busy} />
                         <DevMessagesHint url={props.devMessagesUrl} />
                     </>
                 ) : null}
@@ -438,6 +443,7 @@ export default function LostNumber(props: LostNumberPageProps) {
                             tone="info"
                             title={t('accounts.lost_number.retype')}
                         />
+                        <LimitLine sending={busy} />
                         <Button
                             block
                             loading={busy}
@@ -480,6 +486,12 @@ export default function LostNumber(props: LostNumberPageProps) {
                             <p>{t('accounts.lost_number.done_wait')}</p>
                             <p>{t('accounts.lost_number.done_next')}</p>
                         </Alert>
+                        {/* Nobody is told whether the old number has an account, so a mistyped number
+                            gets no call: the page says what to do then. */}
+                        <div className="flex flex-col gap-2 text-body text-text-primary">
+                            <p>{t('accounts.lost_number.done_silence')}</p>
+                            <p>{t('accounts.lost_number.done_pin')}</p>
+                        </div>
                         <Link
                             href={actions.signIn}
                             className={buttonVariants({

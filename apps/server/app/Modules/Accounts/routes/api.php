@@ -10,9 +10,11 @@ use App\Modules\Accounts\Http\Controllers\Api\ConsentTextsController;
 use App\Modules\Accounts\Http\Controllers\Api\DataRequestsController;
 use App\Modules\Accounts\Http\Controllers\Api\FamiliesController;
 use App\Modules\Accounts\Http\Controllers\Api\GateConsentController;
+use App\Modules\Accounts\Http\Controllers\Api\GateKeepAccountController;
 use App\Modules\Accounts\Http\Controllers\Api\HiddenItemsController;
 use App\Modules\Accounts\Http\Controllers\Api\InvitationsController;
 use App\Modules\Accounts\Http\Controllers\Api\NumberMoveController;
+use App\Modules\Accounts\Http\Controllers\Api\OwnAccountController;
 use App\Modules\Accounts\Http\Controllers\Api\PhoneMoveController;
 use App\Modules\Accounts\Http\Controllers\Api\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Api\ProfilesController;
@@ -32,6 +34,7 @@ use Laravel\Sanctum\Http\Middleware\CheckForAnyAbility;
 // Group C (flows): sign-up and the re-consent gate of the patient app (decisions 33, 36). Public; the ticket rides in the body.
 Route::post('auth/register', RegisterController::class)->middleware('throttle:second_step')->name('api.auth.register');
 Route::post('auth/gates/consent', GateConsentController::class)->middleware('throttle:second_step')->name('api.auth.gates.consent');
+Route::post('auth/gates/keep-account', GateKeepAccountController::class)->middleware('throttle:second_step')->name('api.auth.gates.keep-account');
 Route::get('consent-texts/current', ConsentTextsController::class)->middleware('throttle:public')->name('api.consent-texts.current');
 
 // Group C (flows): the phone move (decision 38): STEP on start; the app keeps the ticket. Behind the re-consent gate (B-N3).
@@ -56,6 +59,7 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         Route::delete('profiles/{person}', [ProfilesController::class, 'destroy'])->middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api', 'person:manage', 'step_up'])->name('profiles.destroy');
         // {dependant}: a removed person is reached under `removed_record`, which RestoreDependant asks itself (decision 49).
         Route::post('profiles/{dependant}/restore', [ProfilesController::class, 'restore'])->whereUuid('dependant')->middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api'])->name('profiles.restore');
+        Route::post('profiles/{person}/move-to-own-account', [OwnAccountController::class, 'start'])->middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api', 'person:manage', 'step_up'])->name('profiles.own-account');
 
         Route::middleware(['can:'.AccountPermissions::FAMILY, 'throttle:api'])->group(function (): void {
             Route::get('families/mine', [FamiliesController::class, 'mine'])->name('families.mine');
@@ -132,6 +136,7 @@ Route::middleware(['auth:sanctum', 'token-fresh', CheckForAnyAbility::class.':ap
         Route::post('profiles/{person}/data-requests', [DataRequestsController::class, 'store'])->middleware(['throttle:exports', BindDataSubject::class, Idempotency::class])->name('profiles.data-requests.store');
         Route::get('profiles/{person}/data-requests', [DataRequestsController::class, 'index'])->middleware(['throttle:api', BindDataSubject::class])->name('profiles.data-requests.index');
         Route::post('me/data-requests/{req}/cancel', [DataRequestsController::class, 'cancel'])->middleware('throttle:api')->name('me.data-requests.cancel');
+        Route::post('data-requests/{req}/keep', [DataRequestsController::class, 'keep'])->middleware('throttle:api')->name('data-requests.keep');
         Route::get('me/data-requests/{req}/download', [DataRequestsController::class, 'download'])->middleware('throttle:api')->name('me.data-requests.download');
     });
 

@@ -9,6 +9,7 @@ use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
@@ -134,7 +135,7 @@ it('announces the deletion of a removed dependant to the managers they were remo
 });
 
 it('leaves out a manager who left that family or whose login is not open', function (): void {
-    [$father, $aunt, , , $request] = coutRemovedDeletion(static fn (User $father, User $aunt) => $aunt->forceFill(['status' => 'closed'])->save());
+    [$father, $aunt, , , $request] = coutRemovedDeletion(static fn (User $father, User $aunt) => $aunt->forceFill(['status' => 'closed', 'closed_at' => CarbonImmutable::now()])->save());
 
     coutPatch($request, ['status' => 'in_progress'])->assertStatus(303);
 

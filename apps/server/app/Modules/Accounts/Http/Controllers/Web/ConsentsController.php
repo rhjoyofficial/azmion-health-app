@@ -101,6 +101,7 @@ final class ConsentsController
 
         return AccountPages::render('consent-renew-person', [
             'person' => ['personId' => $person->id, 'name' => $person->display_name],
+            'own' => false,
             'documents' => ConsentPages::documents($due, true),
             'aiListeningOff' => $listening->withdrawnAlone($person->id),
             'problem' => AccountPages::problem($request),
@@ -130,6 +131,7 @@ final class ConsentsController
 
         return AccountPages::render('consent-renew-person', [
             'person' => ['personId' => $person->id, 'name' => $person->display_name],
+            'own' => BindPerson::basis($request) === PersonBasis::Own,
             'documents' => ConsentPages::documents($optional, true),
             // This text says nothing about AI listening.
             'aiListeningOff' => false,

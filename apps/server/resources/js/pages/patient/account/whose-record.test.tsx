@@ -209,6 +209,7 @@ describe('the "Acting for" bar of the Account pages', () => {
                 <ConsentRenewPerson
                     person={nusrat}
                     documents={[]}
+                    own={false}
                     aiListeningOff={false}
                     problem={null}
                     actions={{
