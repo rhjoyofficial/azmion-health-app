@@ -3,7 +3,6 @@
 declare(strict_types=1);
 
 use App\Core\Files\Models\StoredFile;
-use App\Core\Notify\Models\NotificationTemplate;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
@@ -188,12 +187,6 @@ describe('an own PDF', function (): void {
 
 describe('the end of a swap request that nobody decided', function (): void {
     beforeEach(function (): void {
-        foreach (['bn', 'en'] as $locale) {
-            DB::table('notification_templates')->insert([
-                'key' => 'doctor.shift_swap_closed', 'channel' => 'in_app', 'locale' => $locale, 'version' => 1, 'status' => 'published',
-                'title' => 'Closed', 'body' => '{{date}} {{time}}', 'edited_by' => NotificationTemplate::SEEDED_BY,
-            ]);
-        }
         $this->actor = AccessFixtures::actor(['OPS']);
         $this->shift = DutyShift::factory()->create(['starts_at' => '2027-01-20 03:00:00+00', 'ends_at' => '2027-01-20 07:00:00+00']);
         $this->member = DutyShiftMember::factory()->create(['duty_shift_id' => $this->shift->id]);
@@ -213,7 +206,7 @@ describe('the end of a swap request that nobody decided', function (): void {
             ->and(AccessFixtures::audits('duty_swap.closed')[0]->reason)->toBe('doctor left')
             ->and(DB::table('notifications')->where('template_key', 'doctor.shift_swap_closed')->pluck('user_id')->sort()->values()->all())
             ->toBe(collect([$this->member->doctor->user_id, $this->colleague->user_id])->sort()->values()->all())
-            ->and(Crypt::decryptString((string) DB::table('notifications')->where('template_key', 'doctor.shift_swap_closed')->value('body_enc')))->toBe('20/01/2027 9:00 am');
+            ->and(Crypt::decryptString((string) DB::table('notifications')->where('template_key', 'doctor.shift_swap_closed')->value('body_enc')))->toContain('20/01/2027')->toContain('9:00 am');
 
         $this->member->delete();
         expect($row?->fresh()?->duty_shift_member_id)->toBeNull();

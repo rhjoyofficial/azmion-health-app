@@ -71,7 +71,8 @@ function wp11SampleHistory(string $doctorId): void
     DB::table('schedule_templates')->insert(['doctor_id' => $doctorId, 'weekday' => 1, 'start_time' => '09:00', 'end_time' => '10:00', 'slot_minutes' => 15, 'modes' => '{video}', 'valid_from' => '2027-01-01']);
     DB::table('schedule_exceptions')->insert(['doctor_id' => $doctorId, 'kind' => 'leave', 'starts_at' => '2027-03-01 00:00+00', 'ends_at' => '2027-03-02 00:00+00', 'created_by' => $by]);
     DB::table('slots')->insert(['doctor_id' => $doctorId, 'speciality_id' => $speciality, 'starts_at' => '2027-04-01 09:00+00', 'ends_at' => '2027-04-01 09:15+00', 'modes' => '{video}', 'status' => 'open']);
-    $seat = DB::table('duty_shift_members')->where('doctor_id', $doctorId)->first();
+    // The seat of the seed day: the seats of the coming shifts may carry a swap request already.
+    $seat = DB::table('duty_shift_members')->where('doctor_id', $doctorId)->whereIn('duty_shift_id', DB::table('duty_shifts')->where('status', 'active')->select('id'))->sole();
     DB::table('duty_status_events')->insert(['duty_shift_member_id' => $seat->id, 'from_status' => 'off', 'to_status' => 'available', 'changed_by' => $by, 'changed_at' => $now]);
     DB::table('duty_shift_swap_requests')->insert(['duty_shift_id' => $seat->duty_shift_id, 'duty_shift_member_id' => $seat->id, 'requested_by' => $by, 'kind' => 'give_up', 'status' => 'open']);
 }
@@ -92,7 +93,7 @@ it('makes 20 doctors the way the database allows: a picture in the vault, a date
 });
 
 it('publishes the shift of the seed day, with its supervisor', function (): void {
-    $shift = DB::table('duty_shifts')->sole();
+    $shift = DB::table('duty_shifts')->where('status', 'active')->sole();
 
     // The deferred "a live shift has a supervisor" runs now.
     DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
