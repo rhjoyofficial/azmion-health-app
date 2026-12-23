@@ -72,14 +72,20 @@ final class CmsImageCopies
             return [];
         }
 
-        // The ids are uuids, so no pattern character reaches the LIKE.
-        $keys = [
-            ...array_map(fn (string $id): string => "cms/images/{$id}", $ids),
-            ...array_map(fn (string $id): string => "cms-variants/{$id}/w%", $ids),
-        ];
+        $list = '{'.implode(',', $ids).'}';
         $rows = DB::select(
-            'SELECT object_key, size_bytes, width_px, height_px FROM files WHERE bucket = ? AND deleted_at IS NULL AND object_key LIKE ANY (?::text[])',
-            [Bucket::PublicMedia->value, '{'.implode(',', $keys).'}'],
+            <<<'SQL'
+                SELECT k.object_key, k.size_bytes, k.width_px, k.height_px
+                FROM unnest(?::uuid[]) c (id)
+                JOIN files k ON k.bucket = ? AND k.deleted_at IS NULL AND k.object_key COLLATE "C" = 'cms/images/' || c.id
+                UNION ALL
+                SELECT k.object_key, k.size_bytes, NULL, NULL
+                FROM unnest(?::uuid[]) c (id)
+                JOIN files k ON k.bucket = ? AND k.deleted_at IS NULL
+                    AND k.object_key COLLATE "C" >= 'cms-variants/' || c.id || '/w'
+                    AND k.object_key COLLATE "C" < 'cms-variants/' || c.id || '/x'
+                SQL,
+            [$list, Bucket::PublicMedia->value, $list, Bucket::PublicMedia->value],
         );
 
         $live = $copies = [];

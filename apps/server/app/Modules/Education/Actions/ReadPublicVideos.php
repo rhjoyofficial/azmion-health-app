@@ -123,7 +123,9 @@ final class ReadPublicVideos
                 (SELECT json_agg(json_build_object('width', substr(split_part(k.object_key, '/', 3), 2)::int, 'bytes', k.size_bytes)
                                  ORDER BY substr(split_part(k.object_key, '/', 3), 2)::int)
                    FROM files k
-                  WHERE k.bucket = ? AND k.deleted_at IS NULL AND k.object_key LIKE 'video-cover-variants/' || c.id || '/w%') AS copies
+                  WHERE k.bucket = ? AND k.deleted_at IS NULL
+                    AND k.object_key COLLATE "C" >= 'video-cover-variants/' || c.id || '/w'
+                    AND k.object_key COLLATE "C" < 'video-cover-variants/' || c.id || '/x') AS copies
                 SQL,
             [Bucket::PublicMedia->value],
         )->first() : null;
@@ -274,7 +276,7 @@ final class ReadPublicVideos
     /**
      * The small copies of these covers in one query: cover file id => its copies, small to large.
      *
-     * @param  list<string>  $coverIds  ids from the database, so no pattern character reaches the LIKE
+     * @param  list<string>  $coverIds  ids from the database
      * @return array<string, list<array{width: int, bytes: int}>>
      */
     private function copies(array $coverIds): array
@@ -285,12 +287,14 @@ final class ReadPublicVideos
 
         $rows = DB::select(
             <<<'SQL'
-                SELECT split_part(object_key, '/', 2) AS cover_id, substr(split_part(object_key, '/', 3), 2)::int AS width, size_bytes
-                FROM files
-                WHERE bucket = ? AND deleted_at IS NULL AND object_key LIKE ANY (?::text[])
+                SELECT c.id AS cover_id, substr(split_part(k.object_key, '/', 3), 2)::int AS width, k.size_bytes
+                FROM unnest(?::uuid[]) c (id)
+                JOIN files k ON k.bucket = ? AND k.deleted_at IS NULL
+                    AND k.object_key COLLATE "C" >= 'video-cover-variants/' || c.id || '/w'
+                    AND k.object_key COLLATE "C" < 'video-cover-variants/' || c.id || '/x'
                 ORDER BY width
                 SQL,
-            [Bucket::PublicMedia->value, '{'.implode(',', array_map(fn (string $id): string => "video-cover-variants/{$id}/w%", $coverIds)).'}'],
+            ['{'.implode(',', array_unique($coverIds)).'}', Bucket::PublicMedia->value],
         );
 
         $copies = [];

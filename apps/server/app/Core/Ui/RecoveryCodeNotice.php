@@ -43,6 +43,7 @@ final class RecoveryCodeNotice implements ProvidesInertiaProperties
         'admin/brand/index',
         'admin/cms/edit',
         'admin/cms/index',
+        'admin/cms/topics',
         'admin/history',
         'admin/home',
         'admin/roles/index',
