@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Modules\Doctors\Actions\Review\CorrectBmdcNumber;
 use App\Modules\Doctors\Actions\Review\DecideApplication;
+use App\Modules\Doctors\Actions\Review\DecideCredential;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorApprovalReview;
 use App\Modules\Doctors\Models\DoctorCredential;
@@ -122,6 +124,37 @@ it('is asked for the first of two approvals too', function (): void {
     expect(ReviewFixtures::refusal(fn () => wp11b_numberDecide($doctor)))->toBe(['registration_number_differs', 422])
         ->and(DoctorApprovalReview::query()->where('doctor_id', $doctor->id)->exists())->toBeFalse();
 });
+
+it('refuses a new registration with another number for a doctor who works here, until the number is corrected', function (): void {
+    ReviewFixtures::templates('doctor.credential_renewal_verified', 'doctor.credential_renewal_rejected');
+    $doctor = ReviewFixtures::doctor(values: ['bmdc_number' => 'SAMPLE-11111']);
+    $this->clock->advance('1 second');
+    $renewal = ReviewFixtures::paper($doctor, 'bmdc_registration', values: ['number' => 'SAMPLE-22222']);
+    $accept = fn () => app(DecideCredential::class)->handle($this->reviewer, $doctor->id, $renewal->id,
+        CredentialChoice::from(['decision' => 'verified', 'expires_on' => '2030-12-31']), ReviewFixtures::version('doctor_credentials', $renewal->id));
+
+    expect(ReviewFixtures::refusal($accept))->toBe(['renewal_number_differs', 422])
+        ->and(wp11b_registrations($doctor))->toBe([['verified', 'SAMPLE-11111'], ['pending', 'SAMPLE-22222']])
+        ->and($doctor->refresh()->is_bookable)->toBeTrue()
+        ->and(ReviewFixtures::notices($doctor->user_id))->toBe([]);
+
+    app(CorrectBmdcNumber::class)->handle($this->reviewer, $doctor->id, 'sample 22222', 'as in the register', ReviewFixtures::version('doctors', $doctor->id));
+    $accept();
+    expect(wp11b_registrations($doctor))->toBe([['superseded', 'SAMPLE-11111'], ['verified', 'SAMPLE-22222']])
+        ->and($doctor->refresh()->is_bookable)->toBeTrue();
+});
+
+it('lets a new registration with another number be refused, and one without a number be accepted', function (?string $number, array $choice, string $status): void {
+    ReviewFixtures::templates('doctor.credential_renewal_verified', 'doctor.credential_renewal_rejected');
+    $doctor = ReviewFixtures::doctor(values: ['bmdc_number' => 'SAMPLE-11111']);
+    $renewal = ReviewFixtures::paper($doctor, 'bmdc_registration', values: ['number' => $number]);
+
+    app(DecideCredential::class)->handle($this->reviewer, $doctor->id, $renewal->id, CredentialChoice::from($choice), ReviewFixtures::version('doctor_credentials', $renewal->id));
+    expect($renewal->refresh()->status)->toBe($status);
+})->with([
+    'refused' => ['SAMPLE-22222', ['decision' => 'rejected', 'reason' => 'of another person'], 'rejected'],
+    'without a number' => [null, ['decision' => 'verified', 'expires_on' => '2030-12-31'], 'verified'],
+]);
 
 describe('the page', function (): void {
     it('says beside the document whether the numbers are one', function (?string $onPaper, string $match): void {

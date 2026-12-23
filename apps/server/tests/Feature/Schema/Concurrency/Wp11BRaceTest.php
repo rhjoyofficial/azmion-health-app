@@ -9,20 +9,27 @@ use App\Core\Time\Clock;
 use App\Core\Time\TestClock;
 use App\Models\User;
 use App\Modules\Doctors\Actions\Application\SubmitProfileChange;
+use App\Modules\Doctors\Actions\Catalogue\SaveSpeciality;
 use App\Modules\Doctors\Actions\Review\DecideApplication;
 use App\Modules\Doctors\Actions\Review\DecideCredential;
 use App\Modules\Doctors\Actions\Review\DecideProfileChange;
 use App\Modules\Doctors\Actions\Review\ExpireCredentials;
 use App\Modules\Doctors\Actions\Review\SetApplicationRetention;
 use App\Modules\Doctors\Actions\Review\SetDoctorStatus;
+use App\Modules\Doctors\Actions\Roster\SetDutyStatus;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
+use App\Modules\Doctors\Enums\DutyAvailability;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Doctors\Support\CredentialChoice;
+use App\Modules\Doctors\Support\DoctorProblem;
 use App\Modules\Doctors\Support\RejectionDays;
 use App\Modules\Doctors\Support\ShiftLock;
+use App\Modules\Foundation\Actions\GrantRole;
 use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\Support\AccessFixtures;
 use Tests\Support\CalendarFixtures;
 use Tests\Support\FactorsFixtures;
@@ -33,10 +40,9 @@ use Tests\Support\ReviewRaces;
  * The races of the review (plan-WP-11, Proof, numbers 1, 2, 16, 17, 21, 22, 27, 30, 37 and 40): two connections that commit, at
  * READ COMMITTED and at REPEATABLE READ (ReviewRaces). Who may act is not under test: every key and a fresh second step.
  *
- * What stands in for later work, and is the contract for it: wp11b_goOnDuty() for the duty switch of group E2 (it takes the
- * `doctors` row by a write and reads the status and the registration on it), wp11b_publishShift() for the publish of group
- * E1, wp11b_wipe() for the wipe of group 3b, wp11b_switchOff() for the switch of a speciality of group C. The doctor's own save
- * of a profile is the real Action of group A. Once the real Actions are merged these races are to be run with them.
+ * The duty switch, the switch of a speciality and the doctor's own save of a profile are the real Actions of the other
+ * groups. Two stand in: wp11b_publishShift() for the publish of group E1 (its locks, the mark, the new version; the Action
+ * asks more, none of it about this race) and, as a contract, wp11b_wipe() for the wipe of group 3b.
  */
 
 beforeEach(function (): void {
@@ -86,15 +92,16 @@ function wp11b_raceDoctor(array $values = [], string $validUntil = '2030-12-31')
     return ReviewFixtures::doctor($validUntil, ['id' => ReviewRaces::id(), ...$values])->id;
 }
 
-/** Group E2's switch: the doctor row by a write, then who the doctor is now, then the seat. False: refused. */
-function wp11b_goOnDuty(string $doctorId, string $shiftId): bool
+/** The doctor's own duty switch, the real Action. False: refused, whatever the reason. */
+function wp11b_goOnDuty(string $doctorId): bool
 {
-    $doctor = DB::selectOne('UPDATE doctors SET updated_at = updated_at WHERE id = ?::uuid RETURNING status, credentials_valid_until', [$doctorId]);
-    if ($doctor->status !== 'approved' || $doctor->credentials_valid_until === null || $doctor->credentials_valid_until < '2027-01-15') {
+    try {
+        app(SetDutyStatus::class)->handle(User::query()->findOrFail(DB::table('doctors')->where('id', $doctorId)->value('user_id')), DutyAvailability::Available);
+    } catch (DoctorProblem|AuthorizationException) {
         return false;
     }
 
-    return DB::table('duty_shift_members')->where('duty_shift_id', $shiftId)->where('doctor_id', $doctorId)->update(['availability' => 'available']) === 1;
+    return true;
 }
 
 /** @return list<string> the availability of the doctor's seats; empty when there is none */
@@ -124,14 +131,17 @@ function wp11b_wipe(string $doctorId): bool
         WHERE id = ?::uuid", ['2027-01-15 06:00:00+00', $doctorId]) === 1;
 }
 
-/** Group C's switch: the speciality's own row by a write, then whether a doctor at work has it as the primary one. False: refused. */
+/** The catalogue switches a speciality off, the real Action. False: refused, a doctor at work has it as the primary one. */
 function wp11b_switchOff(string $specialityId): bool
 {
-    DB::update('UPDATE specialities SET updated_at = updated_at WHERE id = ?::uuid', [$specialityId]);
-    $isUsed = DB::table('doctor_specialities as l')->join('doctors as d', 'd.id', '=', 'l.doctor_id')
-        ->where('l.speciality_id', $specialityId)->where('l.is_primary', true)->whereIn('d.status', ['approved', 'suspended'])->exists();
+    $values = (array) DB::table('specialities')->where('id', $specialityId)->first(['name_en', 'name_bn', 'department_id', 'is_gp', 'sort', 'is_active']);
+    try {
+        app(SaveSpeciality::class)->update($specialityId, [...$values, 'is_active' => false], ReviewFixtures::version('specialities', $specialityId), 'not offered any more');
+    } catch (ValidationException) {
+        return false;
+    }
 
-    return ! $isUsed && DB::table('specialities')->where('id', $specialityId)->update(['is_active' => false]) === 1;
+    return true;
 }
 
 function wp11b_raceStatus(User $by, string $doctorId, string $action, ?string $version = null): void
@@ -203,6 +213,7 @@ it('race 16: a renewal is accepted while the expiry job runs: the doctor works o
 it('races 17, 21 and 22: the work is taken away while the doctor goes on duty: not on duty at the end', function (string $level, string $how, bool $dutyFirst): void {
     [$doctor, $shift] = ReviewRaces::committed(function () use ($how): array {
         $doctor = wp11b_raceDoctor(validUntil: $how === 'expire' ? '2027-01-14' : '2030-12-31');
+        app(GrantRole::class)->handle(Doctor::query()->findOrFail($doctor)->user()->sole(), 'DUT', AccessFixtures::staff(['ADM']));
 
         // One that leaves may not stand in a shift that runs, so that one begins later.
         $shift = CalendarFixtures::shift([$doctor], $how === 'mark_left' ? '2027-01-15 13:00' : '2027-01-15 11:00', '2027-01-15 16:00');
@@ -213,7 +224,7 @@ it('races 17, 21 and 22: the work is taken away while the doctor goes on duty: n
 
         return [$doctor, $shift];
     });
-    $duty = fn (): bool => wp11b_goOnDuty($doctor, $shift);
+    $duty = fn (): bool => wp11b_goOnDuty($doctor);
     $take = function () use ($how, $doctor): string {
         $how === 'expire' ? app(ExpireCredentials::class)->handle($doctor) : wp11b_raceStatus($this->one, $doctor, $how);
 
@@ -333,6 +344,7 @@ it('race 40: a doctor is marked as left while a shift they supervise is publishe
 
 it('a speciality is switched off while a doctor with it is approved: nobody works in one that is off', function (bool $approveFirst): void {
     [$doctor, $speciality] = ReviewRaces::committed(function (): array {
+        Speciality::factory()->gp()->create(); // One for general practice always stays.
         $doctor = wp11b_raceApplication();
 
         return [$doctor, CalendarFixtures::primary($doctor)];
