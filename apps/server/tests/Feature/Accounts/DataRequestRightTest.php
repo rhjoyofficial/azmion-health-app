@@ -143,7 +143,22 @@ it('closes the requests of an adult who leaves or is taken out of the family, an
         ->and($other->person_id)->toBe($child->id)
         ->and($other->body_enc)->toBe('A data request about Tuni was closed before it was finished. You can ask again in My data.');
     drgStep($request, ['status' => 'in_progress'])->assertStatus(409)->assertJsonPath('code', 'data_request_closed');
-})->with(['leaves', 'is taken out'])->with(['correction', 'deletion', 'export']);
+})->with([
+    ['leaves', 'correction'], ['leaves', 'deletion'], ['leaves', 'export'], ['is taken out', 'correction'], ['is taken out', 'export'],
+]);
+
+/* The one that is missing above (plan decision 16, CR-28): while a deletion of a dependant is open, nobody puts a manager out. */
+it('keeps the adult who asked for a deletion in the family, and the request with them', function (): void {
+    ['salma' => $salma, 'karim' => $karim, 'group' => $group, 'child' => $child, 'member' => $member] = drgFamily();
+    $request = drgAsk($karim, $child, 'deletion');
+    PeopleFixtures::web($salma);
+
+    $answer = PeopleFixtures::form('delete', "/app/family/{$group->id}/members/{$member->id}", [], '/app/family')->assertStatus(303);
+
+    expect(PeopleFixtures::errors($answer))->toHaveKey('form')
+        ->and($member->refresh()->left_at)->toBeNull()
+        ->and($request->refresh()->status)->toBe('received');
+});
 
 it('closes what was asked about a dependant who is removed, and keeps the export for the restore window', function (): void {
     ['salma' => $salma, 'karim' => $karim, 'group' => $group, 'child' => $child] = drgFamily();
