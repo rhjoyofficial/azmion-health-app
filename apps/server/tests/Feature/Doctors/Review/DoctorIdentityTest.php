@@ -130,9 +130,9 @@ describe('the BMDC number', function (): void {
         AccessFixtures::sampleModeOff();
         $doctor = ReviewFixtures::doctor(values: ['bmdc_number' => 'A-11111']);
 
-        wp11b_bmdc($doctor, ' a 22222 ');
+        wp11b_bmdc($doctor, ' a-22222 ');
 
-        expect($doctor->refresh()->bmdc_number)->toBe(BmdcNumber::tryFrom(' a 22222 ')?->value)
+        expect($doctor->refresh()->bmdc_number)->toBe(BmdcNumber::tryFrom(' a-22222 ')?->value)
             ->and(AccessFixtures::audits('doctor.bmdc_corrected'))->toHaveCount(1);
     });
 
@@ -174,8 +174,8 @@ describe('a new bio or photo', function (): void {
 
         expect($doctor->refresh()->only(['bio_en', 'bio_bn', 'photo_file_id', 'pending_bio_en', 'pending_photo_file_id', 'pending_submitted_at']))
             ->toBe(['bio_en' => 'new', 'bio_bn' => null, 'photo_file_id' => $new, 'pending_bio_en' => null, 'pending_photo_file_id' => null, 'pending_submitted_at' => null])
-            ->and(StoredFile::query()->whereKey($old)->exists())->toBeFalse()
-            ->and(StoredFile::query()->whereKey($new)->exists())->toBeTrue()
+            ->and(StoredFile::query()->whereKey($old)->whereNull('deleted_at')->exists())->toBeFalse()
+            ->and(StoredFile::query()->whereKey($new)->whereNull('deleted_at')->exists())->toBeTrue()
             ->and(ReviewFixtures::notices($doctor->user_id))->toBe(['doctor.profile_change_decided']);
     });
 
@@ -187,8 +187,8 @@ describe('a new bio or photo', function (): void {
 
         expect($doctor->refresh()->only(['bio_en', 'bio_bn', 'photo_file_id', 'pending_bio_en', 'pending_submitted_at']))
             ->toBe(['bio_en' => 'old', 'bio_bn' => 'পুরোনো', 'photo_file_id' => $old, 'pending_bio_en' => null, 'pending_submitted_at' => null])
-            ->and(StoredFile::query()->whereKey($new)->exists())->toBeFalse()
-            ->and(StoredFile::query()->whereKey($old)->exists())->toBeTrue();
+            ->and(StoredFile::query()->whereKey($new)->whereNull('deleted_at')->exists())->toBeFalse()
+            ->and(StoredFile::query()->whereKey($old)->whereNull('deleted_at')->exists())->toBeTrue();
     });
 
     it('keeps the photo when only the words change', function () use ($given, $decide): void {

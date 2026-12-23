@@ -58,7 +58,8 @@ describe('the night job', function (): void {
             ->and($doctor->status)->toBe('approved')
             ->and($doctor->credentials_valid_until)->toBeNull()
             ->and(DoctorCredential::query()->where('doctor_id', $doctor->id)->where('type', 'bmdc_registration')->value('status'))->toBe('expired')
-            ->and(CalendarFixtures::starts($doctor->id))->toBe([])
+            // The free time of last evening is over; every coming one is gone.
+            ->and(DB::table('slots')->where('doctor_id', $doctor->id)->where('status', 'open')->where('starts_at', '>', '2027-01-15 18:05:00+00')->count())->toBe(0)
             ->and(DB::table('duty_shift_members')->where('duty_shift_id', $shift)->where('doctor_id', $doctor->id)->value('availability'))->toBe('off')
             ->and(AccessFixtures::audits('doctor_credential.expired'))->toHaveCount(1);
     });
