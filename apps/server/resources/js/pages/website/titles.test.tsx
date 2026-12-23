@@ -51,7 +51,22 @@ function propsOf(file: string): Record<string, unknown> {
         video: siteVideoProps('bn'),
     };
 
-    return content[name] ?? siteDoctorFixtures[name] ?? videos[name] ?? {};
+    // A page of the accounts in the frame of the website: the link of an old number.
+    const accounts: Record<string, Record<string, unknown>> = {
+        'number-move-object': {
+            state: 'confirm',
+            returns: false,
+            actions: { confirm: '/phone-move/object/abc', home: '/' },
+        },
+    };
+
+    return (
+        content[name] ??
+        siteDoctorFixtures[name] ??
+        videos[name] ??
+        accounts[name] ??
+        {}
+    );
 }
 
 it.each(Object.keys(modules))('%s names the tab', (file) => {
