@@ -51,7 +51,7 @@ const smallControls = () =>
                 getComputedStyle(element, '::after').position !== 'absolute',
         )
         .filter((element) => element.getBoundingClientRect().height < 43.9)
-        .map((element) => element.outerHTML.slice(0, 120));
+        .map((element) => `${element.tagName}.${element.className}`);
 
 const box = (selector: string) =>
     document.querySelector(selector)!.getBoundingClientRect();

@@ -8,6 +8,7 @@ import { pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 
 const CLIP = 'নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে';
+const MENU = 'মেনু খুলুন';
 const PLAY = 'চালান';
 const PIECE = 1024 * 1024;
 
@@ -68,10 +69,9 @@ async function visitor(browser, site, { width, height, lowData = false }) {
 async function openClip({ page, asked }, site, fromMenu) {
     await page.goto(`${site.origin}${fromMenu ? '/bn' : '/bn/videos'}`);
     if (fromMenu) {
-        await page
-            .locator('header a[href="/bn/videos"]:visible')
-            .first()
-            .click();
+        // Last in rank, so it stands in the menu behind the button at every width (lead decision K1).
+        await page.getByRole('button', { name: MENU }).click();
+        await page.locator('[role="dialog"] a[href="/bn/videos"]').click();
         await page.waitForURL('**/bn/videos');
     }
     await page.getByRole('link', { name: CLIP }).click();

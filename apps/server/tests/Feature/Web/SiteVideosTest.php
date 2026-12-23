@@ -303,8 +303,10 @@ it('shows as many more videos as the setting says, and none at 0', function (): 
 });
 
 it('answers every "no" with the common 404, byte for byte', function (Closure $address): void {
+    // The video first: both pages then have the same menu, which names the videos while one is public.
+    $path = $address();
     $unknown = $this->get('/bn/unknown-slug')->assertNotFound();
-    $answer = $this->get($address())->assertNotFound();
+    $answer = $this->get($path)->assertNotFound();
 
     expect(SiteFixtures::withoutUrl($answer))->toBe(SiteFixtures::withoutUrl($unknown));
 })->with([
