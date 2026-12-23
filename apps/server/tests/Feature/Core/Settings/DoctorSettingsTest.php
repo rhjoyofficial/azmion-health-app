@@ -23,7 +23,7 @@ use Tests\Support\FactorsFixtures;
 
 /** key => [type, default, min, max, step-up class] */
 const WP11K_SETTINGS = [
-    'rate_limits.doctor_registration' => ['json', [3, 1440], 1, 10000, 'none'],
+    'rate_limits.doctor_registration' => ['json', [10, 1440], 1, 10000, 'none'],
     'doctors.registration_open' => ['bool', true, null, null, 'none'],
     'doctors.reapply_after_days' => ['int', 30, 0, 365, 'none'],
     'doctors.draft_keep_days' => ['int', 30, 7, 180, 'none'],
@@ -125,11 +125,11 @@ describe('the limit of the doctor sign-up', function (): void {
             ->and($asked)->toBe(0);
     });
 
-    it('lets three through from one address in a day, refuses the fourth and leaves other addresses alone', function (): void {
+    it('lets ten through from one address in a day, refuses the eleventh and leaves other addresses alone', function (): void {
         Route::post('/_kit/wp11k-sign-up', fn (): string => 'started')->middleware('throttle:doctor_registration');
         $from = fn (string $ip) => $this->withServerVariables(['REMOTE_ADDR' => $ip])->postJson('/_kit/wp11k-sign-up');
 
-        foreach (range(1, 3) as $try) {
+        foreach (range(1, 10) as $try) {
             $from('203.0.113.7')->assertOk();
         }
         // Signing in first gives no second count.

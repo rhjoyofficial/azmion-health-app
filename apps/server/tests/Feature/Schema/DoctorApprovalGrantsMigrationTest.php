@@ -160,7 +160,8 @@ it('changes nothing on a second run, and the seeder after it gives nothing back'
 
     expect(wp11k_grantsMigration('up'))->toBe('')
         ->and(ETag::of('roles', wp11k_roleId('OPS')))->toBe($version)
-        ->and(Cache::get(PermissionSet::VERSION_KEY))->toBe($cache)
+        // R7 point 4: the cache is emptied all the same, a run before this one may have stopped after its commit.
+        ->and(Cache::get(PermissionSet::VERSION_KEY))->not->toBe($cache)
         ->and(wp11k_roleAudits('OPS'))->toHaveCount(1);
 
     $this->seed(PermissionCatalogueSeeder::class);

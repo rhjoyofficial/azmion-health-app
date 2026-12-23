@@ -509,7 +509,7 @@ Laravel named rate limiters keyed by user id, or by IP for guests (pattern check
 | `hw_lookup` | 20 per hour per health worker; 3 per phone number per day (RT-08) |
 | `webhooks` | 300 per minute per source |
 | `exports` | 5 per day per user (data export, reports) |
-| `doctor_registration` (guest: a new doctor application) | 3 per day per IP (plan-WP-11 decision 5) |
+| `doctor_registration` (guest: a new doctor application) | 10 per day per IP (plan-WP-11 decision 5, R7) |
 Responses over the limit: HTTP 429 with a problem body and `Retry-After` (05-api.md).
 
 ### 8.4 Encryption

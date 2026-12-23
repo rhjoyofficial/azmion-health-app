@@ -21,6 +21,10 @@ use Symfony\Component\Console\Output\ConsoleOutput;
  *   terminal, so an admin can look at them.
  * - Together with the grants: the role's version moves (an open role form is stale), one audit row by the system (no
  *   signed-in person) names the keys, and the permission cache version is bumped after the commit.
+ * - The permission cache is emptied in every case, also when nothing is taken (R7): a run whose cache did not answer after
+ *   its commit is run again, finds nothing to take, and must still make the old answers stale.
+ * - When a person had given a key to the whole role (the newest audit row says so), the terminal names OPS: the key goes
+ *   all the same, and the admin can give it again on a copy.
  * - A database without the old grants (new, or not seeded yet) is not touched.
  *
  * down() gives a key back only when the newest audit row about that key on this role is this migration's own taking:
@@ -38,18 +42,26 @@ return new class extends Migration
 
     public function up(): void
     {
-        DB::transaction(function (): void {
+        $givenByPerson = [];
+        DB::transaction(function () use (&$givenByPerson): void {
             $ops = $this->lockOperations();
             $taken = $ops === null ? [] : $this->held($ops);
             if ($ops === null || $taken === []) {
                 return;
             }
+            $givenByPerson = array_filter(array_values($taken), fn (string $key): bool => $this->lastWord($ops, $key)?->given_by_person === true);
 
             DB::table('role_permissions')->where('role_id', $ops)->whereIn('permission_id', array_keys($taken))->delete();
             $this->record($ops, [], array_values($taken), self::TAKEN);
         });
 
+        if ($givenByPerson !== []) {
+            $keys = implode(', ', $givenByPerson);
+            app(ConsoleOutput::class)->writeln("The operations role (OPS) lost what an admin had given to it by hand: {$keys}. Give it on a copy of the role if it is still wanted.");
+        }
         $this->nameTheCopies();
+        // Last: when the cache does not answer, the names are said all the same.
+        $this->emptyCache();
     }
 
     public function down(): void
@@ -69,6 +81,7 @@ return new class extends Migration
             }
             if ($given !== []) {
                 $this->record($ops, $given, [], self::GIVEN_BACK);
+                $this->emptyCache();
             }
         });
     }
@@ -98,21 +111,33 @@ return new class extends Migration
     {
         ETag::touch('roles', $roleId);
         app(AuditLogger::class)->audit('role.permissions_changed', Role::query()->findOrFail($roleId), [], ['added' => $added, 'removed' => $removed], $reason);
+    }
+
+    /** Only after the commit (the migrator's own transaction included): before it, a request would cache the old grants again. */
+    private function emptyCache(): void
+    {
         DB::afterCommit(fn () => app(PermissionSet::class)->flush());
     }
 
     /** Is the newest audit row that names this key on this role the one up() wrote when it took the key? */
     private function lastWordIsOurs(string $roleId, string $key): bool
     {
+        return $this->lastWord($roleId, $key)?->reason === self::TAKEN;
+    }
+
+    /** @return object{reason: string|null, given_by_person: bool}|null the newest audit row that names this key on this role */
+    private function lastWord(string $roleId, string $key): ?object
+    {
+        /** @var object{reason: string|null, given_by_person: bool}|null $last */
         $last = DB::selectOne(
-            "SELECT reason FROM audit_logs
+            "SELECT reason, actor_user_id IS NOT NULL AND jsonb_exists(after -> 'added', ?) AS given_by_person FROM audit_logs
               WHERE subject_type = 'roles' AND subject_id = ?::uuid AND action = 'role.permissions_changed'
                 AND (jsonb_exists(after -> 'added', ?) OR jsonb_exists(after -> 'removed', ?))
               ORDER BY occurred_at DESC, id DESC LIMIT 1",
-            [$roleId, $key, $key],
+            [$key, $roleId, $key, $key],
         );
 
-        return $last !== null && $last->reason === self::TAKEN;
+        return $last;
     }
 
     private function nameTheCopies(): void

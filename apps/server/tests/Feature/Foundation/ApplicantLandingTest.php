@@ -142,8 +142,9 @@ it('takes the first landing that answers and keeps the message of the sign-in fo
     wp11k_landing(fn (): string => '/console/wp11k-application', 'wp11k.first');
     $later = wp11k_landing(fn (): string => '/console/wp11k-other', 'wp11k.later');
     $doctor = wp11k_applicant();
+    // As the answer of the sign-in left it: flashed there and saved, so it lives for this one request more.
     $this->actingAs($doctor)->withSession(FlowsFixtures::webSession($doctor, Surface::Console) + [
-        'wp11k' => 'welcome', '_flash' => ['new' => ['wp11k'], 'old' => []],
+        'wp11k' => 'welcome', '_flash' => ['new' => [], 'old' => ['wp11k']],
     ]);
 
     $this->get('/console')->assertRedirect('/console/wp11k-application');
