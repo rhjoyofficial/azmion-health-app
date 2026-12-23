@@ -29,7 +29,7 @@ const PERMS_ROUTE_PUBLIC = [
     '#^(GET|POST) app/sign-up(/.*)?$#' => 'patient sign-up steps (sign-up ticket in the session)',
     '#^(GET|POST) app/pin/forgot(/.*)?$#' => 'patient PIN reset by phone code (R1: patient side only)',
     '#^(GET|POST) freeze/\{[a-z_]+\}$#' => 'the "this was not me" link: signed, single use, confirm page then POST (R12)',
-    '#^POST api/v1/auth/(otp/request|otp/verify|register|pin/verify|pin/reset|staff/otp/verify|two-factor/challenge|gates/set-pin|gates/consent)$#' => 'app sign-in steps (spec/05 PUBLIC rows, each limited; the two gates carry the second-step ticket, plan-WP-07 departure)',
+    '#^POST api/v1/auth/(otp/request|otp/verify|register|pin/verify|pin/reset|staff/otp/verify|two-factor/challenge|gates/set-pin|gates/consent|gates/keep-account)$#' => 'app sign-in steps (spec/05 PUBLIC rows, each limited; the gates carry the second-step ticket, plan-WP-07 departure; keep-account is plan-WP-08 decision 51)',
     '#^GET api/v1/consent-texts/current$#' => 'the published sign-up texts the apps show before register (R14)',
     // plan-WP-09 route table, the six public routes (decisions 28, 44, 45): pictures outside the web group (throttle
     // media, per IP), the app configuration and the CMS reads (throttle public).
