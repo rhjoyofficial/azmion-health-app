@@ -203,6 +203,9 @@ final class DeletionNotices
                         $this->send($user, $key, $values);
                     } catch (SmsUnavailable) {
                         // No SMS gateway here: the in-app notice stands, and an accept asked for the gateway first (DeletionChecks).
+                    } catch (Throwable $e) {
+                        // What this tells of is committed: a fault with one text is reported and never keeps the others from hearing it.
+                        report($e);
                     }
                 });
             }

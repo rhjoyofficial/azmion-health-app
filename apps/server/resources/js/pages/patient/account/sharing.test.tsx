@@ -183,6 +183,82 @@ describe('sharing page', () => {
         }
     });
 
+    it('an adult who is switched off: the name with "Not in use now", only what they hold, and a save keeps it', async () => {
+        const user = userEvent.setup();
+        renderKit(
+            <Sharing
+                {...props}
+                grantees={[
+                    {
+                        userId: 'u2',
+                        name: 'Karim Uddin',
+                        notInUse: true,
+                        scopes: ['profile', 'bookings'],
+                    },
+                    {
+                        userId: 'u3',
+                        name: 'Salma Khatun',
+                        notInUse: false,
+                        scopes: ['payments'],
+                    },
+                ]}
+            />,
+        );
+
+        const karim = within(ticksOf('Karim Uddin'));
+
+        expect(karim.getByText('Not in use now')).toBeVisible();
+        expect(
+            karim.getAllByRole('checkbox').map((box) => box.ariaChecked),
+        ).toEqual(['true', 'true']);
+        expect(
+            within(ticksOf('Salma Khatun')).queryByText('Not in use now'),
+        ).toBeNull();
+        expect(
+            within(ticksOf('Salma Khatun')).getAllByRole('checkbox'),
+        ).toHaveLength(6);
+
+        await user.click(
+            within(ticksOf('Salma Khatun')).getByRole('checkbox', {
+                name: 'Pay',
+            }),
+        );
+        await user.click(screen.getByRole('button', { name: 'Save sharing' }));
+
+        expect(visitOptions(0).data).toEqual({
+            grants: { u2: ['profile', 'bookings'], u3: [] },
+            version: 'v7',
+        });
+    });
+
+    it('a caregiver who is switched off: the name with "Not in use now", and the way to remove the link instead of changing it', () => {
+        renderKit(
+            <Sharing
+                {...props}
+                caregivers={props.caregivers.map((row) => ({
+                    ...row,
+                    notInUse: true,
+                    url: '/app/caregivers',
+                }))}
+            />,
+        );
+
+        expect(
+            screen.getByRole('heading', { name: 'Farid Ahmed' }),
+        ).toBeVisible();
+        expect(screen.getByText('Not in use now')).toBeVisible();
+        expect(
+            screen.queryByRole('link', {
+                name: 'Change the link with Farid Ahmed',
+            }),
+        ).toBeNull();
+        expect(
+            screen.getByRole('link', {
+                name: 'Remove the link with Farid Ahmed on the Caregivers page',
+            }),
+        ).toHaveAttribute('href', '/app/caregivers');
+    });
+
     it('sharing less is sent at once: a PUT with every adult and the version', async () => {
         const user = userEvent.setup();
         renderKit(<Sharing {...props} />);
