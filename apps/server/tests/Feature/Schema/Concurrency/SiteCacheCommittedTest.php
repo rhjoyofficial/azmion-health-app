@@ -56,6 +56,13 @@ it('serves each language its own page from a filled file cache, and a changed br
             $body('/', ['locale' => 'en']);
             $values['after_other_visitors'] = [$body('/bn') === $bn, $body('/en') === $en];
 
+            // And the other way round: the visitor who fills an empty cache made other choices than the next one.
+            File::deleteDirectory($cacheDir);
+            $other = $body('/bn', ['locale' => 'en', 'dorodi_low_data' => '1', 'dorodi_large_text' => '1', 'appearance' => 'dark']);
+            $values['other_visitor_first'] = [str_contains($other, '<html lang="bn" class="dark large-text" data-low-data>'), str_contains($other, 'low_data&quot;:true') || str_contains($other, '"low_data":true'), $body('/bn') === $bn];
+            $values['other_visitor_second'] = $body('/bn', ['dorodi_low_data' => '1']) !== $bn;
+            $body('/en');
+
             DB::table('setting_definitions')->where('key', 'brand.name_en')->update(['default_value' => json_encode('Behind the cache')]);
             $values['hit'] = $body('/en') === $en;
 
@@ -73,6 +80,8 @@ it('serves each language its own page from a filled file cache, and a changed br
             'en_after_bn' => true,
             'bn_after_en' => true,
             'after_other_visitors' => [true, true],
+            'other_visitor_first' => [true, true, true],
+            'other_visitor_second' => true,
             'hit' => true,
             'after_change' => [true, true, false],
         ]);

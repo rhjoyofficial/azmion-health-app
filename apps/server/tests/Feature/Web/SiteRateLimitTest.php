@@ -122,6 +122,7 @@ it('answers plain words where there is no page to show', function (string $addre
 
     expect((string) $answer->headers->get('Content-Type'))->toStartWith('text/plain')
         ->and((string) $answer->getContent())->toContain($words)->not->toContain('<')->not->toContain('{')
+        ->and((string) $answer->headers->get('Cache-Control'))->toContain('no-store')
         ->and((int) $answer->headers->get('Retry-After'))->toBeGreaterThan(0)
         ->and($answer->headers->get('X-RateLimit-Limit'))->toBe('1')
         ->and($answer->headers->getCookies())->toBe([]);

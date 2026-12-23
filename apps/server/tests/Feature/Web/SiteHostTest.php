@@ -94,6 +94,14 @@ it('sends nobody where a Referer, a parameter or a crooked path says', function 
         ->and($location)->not->toContain('evil');
 })->with(['/', '/?next=https://evil.example', '/?redirect=//evil.example', '/bn?return=https://evil.example', '//evil.example/%2e%2e', '/bn//evil.example']);
 
+it('never answers an empty page with a redirect to the page the visitor says they came from', function (): void {
+    Route::middleware('site')->get('/{locale}/_site-test/empty', fn (): string => '');
+
+    $answer = $this->withHeaders([...SiteFixtures::visit(), 'Referer' => 'https://evil.example/x'])->get('/bn/_site-test/empty');
+
+    expect($answer->getStatusCode())->toBe(200)->and($answer->headers->has('Location'))->toBeFalse();
+});
+
 it('keeps a crooked path on the configured host when the build is old', function (): void {
     $answer = $this->withHeaders([...SiteFixtures::visit(), 'X-Inertia-Version' => 'an-older-build'])->get('http://localhost//evil.example/x');
 
