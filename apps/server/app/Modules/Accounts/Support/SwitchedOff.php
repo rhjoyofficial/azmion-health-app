@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Support;
 
 use App\Core\People\Contracts\SwitchedOffPeople;
+use App\Modules\Accounts\Models\DataRightsRequest;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
@@ -15,23 +16,42 @@ use Illuminate\Support\Str;
  */
 final class SwitchedOff implements SwitchedOffPeople
 {
-    /** %s: the person. The words stand in the text, so the planner can use the index of the open requests. */
-    private const string OFF = "EXISTS (SELECT 1 FROM data_rights_requests off_r WHERE off_r.person_id = %s AND off_r.type = 'deletion' AND off_r.status = 'switched_off')";
-
-    /** The question as an SQL condition for a list. $person is written in the code, never input: a column or a placeholder. */
+    /**
+     * The question as an SQL condition for a list. The words stand in the text, so the planner can use the index of the
+     * open requests. $person is written in the code, never input: a column or a placeholder.
+     *
+     * @param  literal-string  $person
+     * @return literal-string
+     */
     public static function sql(string $person): string
     {
-        return sprintf(self::OFF, $person);
+        return "EXISTS (SELECT 1 FROM data_rights_requests off_r WHERE off_r.person_id = {$person} AND off_r.type = 'deletion' AND off_r.status = 'switched_off')";
     }
 
     /**
      * "A person who can be shown" for a raw query: not removed, not erased, not switched off. Person::open() is this text.
      *
-     * @param  string  $persons  the table `persons` or its alias, written in the code
+     * @param  literal-string  $persons  the table `persons` or its alias, written in the code
+     * @return literal-string
      */
     public static function openSql(string $persons): string
     {
         return "({$persons}.deleted_at IS NULL AND {$persons}.erased_at IS NULL AND NOT ".self::sql("{$persons}.id").')';
+    }
+
+    /**
+     * The accepted deletion of each of these people who is switched off, by person id.
+     *
+     * @param  list<string>  $personIds
+     * @return array<string, DataRightsRequest>
+     */
+    public static function requestsOf(array $personIds): array
+    {
+        if ($personIds === []) {
+            return [];
+        }
+
+        return DataRightsRequest::query()->where('type', 'deletion')->where('status', 'switched_off')->whereIn('person_id', $personIds)->get()->keyBy('person_id')->all();
     }
 
     public function isOff(string $personId): bool

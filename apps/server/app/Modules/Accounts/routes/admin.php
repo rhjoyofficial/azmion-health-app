@@ -43,7 +43,8 @@ Route::prefix('admin/consent-log')->middleware(['auth', 'device-session', 'surfa
     });
 
 // WP-08 group D1 (rights): AD-23, the data rights queue (decision 35). {req} is read by the controller: 404 for a request
-// the reader does not reach (DataRightsRequestPolicy). The run of a deletion is group F's route.
+// the reader does not reach (DataRightsRequestPolicy). No route starts the end of a deletion:
+// only the job does (decision 51).
 Route::prefix('admin/data-requests')->middleware(['auth', 'device-session', 'surface:admin', 'idle'])->name('admin.data-requests.')
     ->whereUuid(['req'])->group(function (): void {
         $process = ['can:'.DataRequests::PROCESS, 'throttle:api'];
@@ -53,6 +54,10 @@ Route::prefix('admin/data-requests')->middleware(['auth', 'device-session', 'sur
         Route::get('{req}', [DataRequestController::class, 'show'])->middleware($process)->defaults('surface', 'admin')->name('show');
         Route::patch('{req}', [DataRequestController::class, 'update'])->middleware($process)->defaults('surface', 'admin')->name('update');
         Route::get('{req}/history', [DataRequestController::class, 'history'])->middleware($process)->defaults('surface', 'admin')->name('history');
+        // Group F (decision 33): admins only, a fresh step-up.
+        $accept = ['can:'.DataRequests::ACCEPT_DELETION, 'throttle:api', 'step_up'];
+        Route::post('{req}/accept-deletion', [DataRequestController::class, 'acceptDeletion'])->middleware($accept)->defaults('surface', 'admin')->name('accept-deletion');
+        Route::post('{req}/undo-accept', [DataRequestController::class, 'undoAccept'])->middleware($accept)->defaults('surface', 'admin')->name('undo-accept');
     });
 
 // WP-08 group D1 (rights): legal holds (decision 34), admins only (LegalHoldPolicy). Both writes ask a fresh step-up.

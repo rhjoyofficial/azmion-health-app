@@ -399,6 +399,11 @@ export type FamilyMemberRow = {
      */
     notInUse?: boolean;
     /**
+     * A switched-off dependant, for a viewer who manages them: POST `url` keeps the record (no step-up), "Can be kept
+     * until {until}". Null otherwise. Always sent; optional until the page shows it (F4).
+     */
+    keep?: { url: string; until: string } | null;
+    /**
      * A dependant whose consent is due (decision 50): the "Consent needed for {name}" badge. False for a viewer who
      * does not manage this dependant.
      */
@@ -891,6 +896,17 @@ export type DataRequestRow = {
     cancelUrl: string | null;
     /** GET: step-up and cool-off; null unless the export is ready with downloads left. */
     downloadUrl: string | null;
+    /**
+     * An accepted deletion (CR-28): set exactly while `status` is `switched_off`, a word `DataRequestStatus` gets when the
+     * old props go (the lead, at the merge of F4), so read this first. `eraseAfter` is the last day to come back and
+     * `datePassed` says it is over but nothing is deleted yet. `keepUrl`: POST, for a dependant the viewer manages; the
+     * own account is kept at the sign-in gate. Optional until F1 sends it.
+     */
+    switchedOff?: {
+        eraseAfter: string;
+        datePassed: boolean;
+        keepUrl: string | null;
+    } | null;
 };
 
 /** PA-97 My data rights (WB-27): GET /app/account/data-rights. */
@@ -904,7 +920,14 @@ export type DataRightsPageProps = {
         removed: boolean;
         /** POST { type, details }: step-up and cool-off for export and deletion. */
         requestUrl: string;
+        /**
+         * On the own person only: the names of the dependants nobody else could keep (the "two waits" sentence), empty
+         * when there is none. Optional until F1 sends it.
+         */
+        soleManagerOf?: string[];
     })[];
+    /** `data_rights.deletion_wait_days`, for the {days} sentences. Optional until F1 sends it. */
+    deletionWaitDays?: number;
     /** `?person={uuid}` when that person is in `people`, else null; the page starts on this person. `people[0]` is the own person. */
     selectedPersonId: string | null;
     /**
@@ -919,6 +942,25 @@ export type DataRightsPageProps = {
     exportMaxDownloads: number;
     stepUp: AccountStepUp;
     problem: AuthProblem | null;
+};
+
+/**
+ * "Keep your account?" (component `patient/auth/keep-account`, decision 51): GET /app/sign-in/gates/keep-account, a guest
+ * whose sign-in stands at the gate of a switched-off account. The page file is F4's; the lead adds the component to
+ * `AccountsPageComponents` with it.
+ */
+export type KeepAccountPageProps = {
+    /** The last day to come back. */
+    eraseAfter: string;
+    /** That day is over and nothing is deleted yet: the account can still be kept. */
+    datePassed: boolean;
+    /** The required text to tick before "Keep"; null when the consent stands. */
+    consent: AccountConsentText | null;
+    problem: AuthProblem | null;
+    actions: {
+        /** POST { choice: 'keep' | 'delete', ticks, versions, shownLocale } (the last three only with `consent`). */
+        submit: string;
+    };
 };
 
 // ---------------------------------------------------------------- Lost number and objection (group D)

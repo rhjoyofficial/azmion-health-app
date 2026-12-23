@@ -1095,6 +1095,17 @@ export type DataRequestPageProps = {
         dueAt: IsoTime;
         overdue: boolean;
         closedAt: IsoTime | null;
+        /**
+         * An accepted deletion (CR-28): set exactly while `status` is `switched_off` (that word joins
+         * `DataRequestStatusCode` when `runDeletion` goes: the lead, at the merge of F4). `stopped`: why the end is held
+         * up, as a sentence and never the raw word. Optional until F1 sends it.
+         */
+        switchedOff?: {
+            acceptedAt: IsoTime;
+            eraseAfter: IsoTime;
+            lastNoticeAt: IsoTime | null;
+            stopped: { at: IsoTime; reason: string } | null;
+        } | null;
         /** An export: the state of its file (decision 30); null for other types. */
         export: {
             status: 'queued' | 'running' | 'ready' | 'failed' | 'expired';
@@ -1126,6 +1137,14 @@ export type DataRequestPageProps = {
         assignToMe: string | null;
         /** POST { last3 } (the typed last 3 digits of the masked phone), fresh step-up: a deletion in_progress only; null otherwise (decision 33). */
         runDeletion: string | null;
+        /**
+         * In place of `runDeletion` (CR-28). POST { typed }: the last 3 digits of `phoneMasked`, or for origin `operations`
+         * the last 4 characters of the request id. Admins, fresh step-up, a deletion received or in progress; null
+         * otherwise. A refusal comes back under `acceptDeletion`: the message, then one sentence a reason. Optional until F1.
+         */
+        acceptDeletion?: string | null;
+        /** POST { reason } (10 to 300; "no name or number"): admins, fresh step-up, while switched off; null otherwise. Optional until F1. */
+        undoAccept?: string | null;
         /** PATCH { retry_export: true } (ASSUMPTION (accepted 22 Dec): the plan names no route of its own): an export that failed or ended without a file, while the one who asked still may; null otherwise. */
         retryExport: string | null;
         /** GET the record history page (type `data_request`). */

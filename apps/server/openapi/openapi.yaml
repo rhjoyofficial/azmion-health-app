@@ -215,6 +215,38 @@ paths:
             responses:
                 '200': { $ref: '#/components/responses/SignInStep' }
                 '422': { $ref: '#/components/responses/Problem' }
+    /auth/gates/keep-account:
+        post:
+            operationId: gateKeepAccount
+            summary: Patient app, the gate of a switched-off account on the second-step ticket (keep it, or leave it to be deleted).
+            description: >
+                `keep` opens the account again and answers the next step; `delete` changes no date, spends the ticket and
+                answers 204. `ticks`, `versions` and `shownLocale` are needed when the gate said `consent_needed`.
+                Problems: ticket_invalid (422), keep_needs_consent (422), account_locked (423), account_deleted (409).
+            tags: [Auth]
+            security: []
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [ticket, choice]
+                            properties:
+                                ticket: { type: string }
+                                choice: { type: string, enum: [keep, delete] }
+                                ticks: { $ref: '#/components/schemas/ConsentTicks' }
+                                versions:
+                                    {
+                                        $ref: '#/components/schemas/ConsentVersions',
+                                    }
+                                shownLocale: { type: string, enum: [bn, en] }
+            responses:
+                '200': { $ref: '#/components/responses/SignInStep' }
+                '204': { description: The ticket is spent and nothing else changed. }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '423': { $ref: '#/components/responses/Problem' }
     /auth/register:
         post:
             operationId: register
@@ -584,6 +616,58 @@ paths:
                 '401': { $ref: '#/components/responses/Problem' }
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
+    /data-requests/{id}/keep:
+        post:
+            operationId: keepDependant
+            summary: Keep the switched-off record of a dependant (any managing adult, alone; no step-up).
+            description: 'Problems: account_deleted (409), keep_needs_consent (422). A request the caller may not keep answers 404.'
+            tags: [Data rights]
+            security: [{ bearer: [] }]
+            parameters:
+                - {
+                      name: id,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            responses:
+                '200': { $ref: '#/components/responses/DataRequest' }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+    /profiles/{id}/move-to-own-account:
+        post:
+            operationId: moveToOwnAccount
+            summary: Step-up. A family manager invites a dependant at the own-account age to take over the own record.
+            description: 'Problems: step_up_required (403), cooloff_active (409), own_account_move_refused (409).'
+            tags: [Profiles]
+            security: [{ bearer: [] }]
+            parameters:
+                - {
+                      name: id,
+                      in: path,
+                      required: true,
+                      schema: { type: string, format: uuid },
+                  }
+            requestBody:
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            type: object
+                            required: [phone, confirmed]
+                            properties:
+                                phone: { type: string }
+                                confirmed: { type: boolean, enum: [true] }
+            responses:
+                '201': { description: The invitation is sent. }
+                '401': { $ref: '#/components/responses/Problem' }
+                '403': { $ref: '#/components/responses/Problem' }
+                '404': { $ref: '#/components/responses/Problem' }
+                '409': { $ref: '#/components/responses/Problem' }
+                '422': { $ref: '#/components/responses/Problem' }
+                '429': { $ref: '#/components/responses/Problem' }
     /admin/users/{id}/lock:
         post:
             operationId: lockUser
@@ -690,6 +774,15 @@ components:
                 application/json:
                     schema:
                         $ref: '#/components/schemas/SignInStep'
+        DataRequest:
+            description: One data rights request.
+            content:
+                application/json:
+                    schema:
+                        type: object
+                        required: [data]
+                        properties:
+                            data: { $ref: '#/components/schemas/DataRequest' }
         RecoveryCodes:
             description: Recovery codes, shown once.
             content:
@@ -706,6 +799,63 @@ components:
                                         type: array
                                         items: { type: string }
     schemas:
+        DataRequest:
+            type: object
+            additionalProperties: false
+            required:
+                [
+                    id,
+                    person_id,
+                    type,
+                    status,
+                    origin,
+                    created_at,
+                    due_at,
+                    closed_at,
+                    outcome,
+                    export,
+                ]
+            properties:
+                id: { type: string, format: uuid }
+                person_id: { type: string, format: uuid }
+                type: { type: string, enum: [export, correction, deletion] }
+                status:
+                    {
+                        type: string,
+                        enum:
+                            [
+                                received,
+                                in_progress,
+                                waiting_patient,
+                                switched_off,
+                                done,
+                                refused,
+                                cancelled,
+                            ],
+                    }
+                origin:
+                    {
+                        type: string,
+                        enum: [request, consent_withdrawal, operations],
+                    }
+                created_at: { type: string, format: date-time }
+                due_at: { type: string, format: date-time }
+                closed_at: { type: [string, 'null'], format: date-time }
+                erase_after:
+                    description: The last day to come back; only while the record is switched off.
+                    type: [string, 'null']
+                    format: date-time
+                outcome: { type: [string, 'null'] }
+                export:
+                    type: [object, 'null']
+                    properties:
+                        status:
+                            {
+                                type: string,
+                                enum: [queued, running, ready, failed, expired],
+                            }
+                        expires_at: { type: [string, 'null'], format: date-time }
+                        downloads_left: { type: integer }
         Problem:
             description: RFC 9457 problem details (spec/05 1.4), code from lang/json/auth_errors.
             type: object
@@ -759,6 +909,13 @@ components:
                                 pin_reset_required,
                             ],
                     }
+                erase_after:
+                    description: Gate `switched_off` only, the last day to come back.
+                    type: string
+                    format: date-time
+                consent_needed:
+                    description: Gate `switched_off` only, the required consent must be ticked again to keep the account.
+                    type: boolean
                 token: { type: string }
                 token_expires_at: { type: string, format: date-time }
                 trust_token: { type: string }

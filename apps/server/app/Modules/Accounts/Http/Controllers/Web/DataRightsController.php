@@ -21,6 +21,7 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as Answer;
+use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * PA-97 "My data rights" of the patient website (plan-WP-08 decisions 29, 30 and 49). Thin: BindDataSubject and the Actions
@@ -73,6 +74,12 @@ final class DataRightsController
         $cancel->handle(AccountPages::user($request), (string) $request->route('req'));
 
         return back(303);
+    }
+
+    /** "Keep the record of {name}" (decision 51). Part F1 calls KeepDependant here; until then 404. */
+    public function keep(): RedirectResponse
+    {
+        throw new NotFoundHttpException;
     }
 
     /**

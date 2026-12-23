@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Foundation\Http\Controllers\Api;
 
 use App\Core\Http\RateLimits;
+use App\Core\People\Contracts\WayBack;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Foundation\Http\Requests\NewPinRequest;
@@ -142,9 +143,23 @@ final class SignInController
                 },
                 'ticket' => $result->step === SignInStep::GatePinReset ? null : $result->ticket,
                 'recovery_codes_left' => $result->recoveryCodesLeft,
+                ...self::wayBack($result),
             ], fn (mixed $v): bool => $v !== null)),
             default => throw CodeProblem::ticketInvalid(),
         };
+    }
+
+    /**
+     * The gate of a switched-off account names the last day to come back and whether the required tick is due
+     * (plan-WP-08 decision 51). Nobody stands at this gate without the PIN.
+     *
+     * @return array{erase_after?: string, consent_needed?: bool}
+     */
+    private static function wayBack(SignInResult $result): array
+    {
+        $facts = $result->step === SignInStep::GateSwitchedOff && $result->user !== null ? app(WayBack::class)->of($result->user->id) : null;
+
+        return $facts === null ? [] : ['erase_after' => $facts->eraseAfter->utc()->toIso8601ZuluString(), 'consent_needed' => $facts->consentNeeded];
     }
 
     private function secondStep(SecondStepRequest $request, Surface $surface): JsonResponse

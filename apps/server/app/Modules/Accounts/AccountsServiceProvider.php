@@ -11,6 +11,7 @@ use App\Core\Auth\Contracts\ShareResolver;
 use App\Core\Auth\Contracts\SignInGates;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\People\Contracts\SwitchedOffPeople;
+use App\Core\People\Contracts\WayBack;
 use App\Core\Settings\SettingChanged;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Actions\Consent\DeletionNotJoined;
@@ -28,6 +29,7 @@ use App\Modules\Accounts\Policies\LegalHoldPolicy;
 use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
+use App\Modules\Accounts\Support\AccountWayBack;
 use App\Modules\Accounts\Support\PatientDisplayNames;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonFacts;
@@ -66,6 +68,7 @@ final class AccountsServiceProvider extends ServiceProvider
         // plan-WP-08 decision 51 (CR-28): who is switched off, for every module that acts for a person; and decision 3, the
         // plain facts of a person for the modules that may not use our models.
         $this->app->bind(SwitchedOffPeople::class, SwitchedOff::class);
+        $this->app->bind(WayBack::class, AccountWayBack::class);
         $this->app->scoped(PersonFacts::class);
         // Review RW8AF, F1: the lock of an account ends the invitations it has sent.
         $this->app->bind(SentInvitations::class, EndSentInvitations::class);
