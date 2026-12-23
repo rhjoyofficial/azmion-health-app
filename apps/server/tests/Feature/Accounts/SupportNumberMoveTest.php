@@ -172,15 +172,16 @@ it('answers every old number alike, and opens no request where no patient accoun
     $seen = [];
     foreach ($olds as $case => $old) {
         $seen[$case] = MoveFixtures::seen(supportMoveSubmit($side, ['old_phone' => $old] + $form));
-        expect(count(supportMoveRequests()))->toBe($case === 'match' ? 1 : 0, $case);
+        // A switched-off account may move a lost number too (plan decision 51).
+        expect(count(supportMoveRequests()))->toBe(['closed' => 1, 'match' => 2][$case] ?? 0, $case);
     }
 
     expect(array_unique(array_map(serialize(...), $seen)))->toHaveCount(1, (string) json_encode($seen))
-        ->and(DB::table('phone_change_evidence')->whereNull('request_id')->count())->toBe(4)
+        ->and(DB::table('phone_change_evidence')->whereNull('request_id')->count())->toBe(3)
         ->and(DB::table('files')->count())->toBe(5)
-        // Nobody but the matched owner hears anything.
-        ->and(MessageLog::query()->where('template_key', 'accounts.phone_move_requested')->count())->toBe(1)
-        ->and(DB::table('notifications')->where('template_key', 'accounts.phone_move_requested')->pluck('user_id')->all())->toBe([$match->id]);
+        // Nobody but the matched owners hears anything.
+        ->and(MessageLog::query()->where('template_key', 'accounts.phone_move_requested')->count())->toBe(2)
+        ->and(DB::table('notifications')->where('template_key', 'accounts.phone_move_requested')->pluck('user_id')->all())->toEqualCanonicalizing([$closed->id, $match->id]);
 })->with(['web', 'api']);
 
 it('says one sentence to the app, with nothing about a match', function (): void {

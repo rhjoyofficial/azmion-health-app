@@ -28,7 +28,7 @@ final class PatientDisplayNames implements DisplayNamesForKind
             return [];
         }
         $names = [];
-        foreach (Person::query()->open()->whereIn('user_id', $userIds)->get(['user_id', 'display_name']) as $person) {
+        foreach (Person::query()->present()->whereIn('user_id', $userIds)->get(['user_id', 'display_name']) as $person) {
             $names[(string) $person->user_id] = $person->display_name;
         }
 

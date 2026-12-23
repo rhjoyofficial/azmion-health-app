@@ -6,6 +6,7 @@ namespace App\Core\Audit;
 
 use App\Core\Audit\Models\AuditLog;
 use DateTimeInterface;
+use Illuminate\Database\Query\Builder;
 
 /**
  * What one actor did lately, read from the append-only audit trail (audit_logs: no UPDATE, DELETE or TRUNCATE), for a
@@ -20,6 +21,33 @@ use DateTimeInterface;
  */
 final class AuditActorReader
 {
+    /** For the list of what an erasure keeps (plan-WP-08 decision 33): no other code may write the name of the log. */
+    public const string TABLE = 'audit_logs';
+
+    /** How many rows of the log lead to this person: what their login did, and what others did for them. */
+    public function countOf(string $personId, ?string $userId): int
+    {
+        $ids = array_map(strtolower(...), array_filter([$userId], is_string(...)));
+
+        return AuditLog::query()->toBase()
+            ->where(fn (Builder $rows) => $rows->where('acting_for_person_id', strtolower($personId))->orWhereIn('actor_user_id', $ids))->count();
+    }
+
+    /**
+     * How many rows of this action about this record wrote $value into $field, from $since on. $value is what the log
+     * stores: an id as it is, a field that is not clear as AuditLogger::hmac() of its value.
+     */
+    public function countWritten(string $subjectType, string $subjectId, string $action, string $field, string $value, ?DateTimeInterface $since = null): int
+    {
+        $rows = AuditLog::query()->toBase()->where('subject_type', $subjectType)->where('subject_id', strtolower($subjectId))->where('action', $action)
+            ->whereRaw('after ->> ?::text = ?', [$field, $value]);
+        if ($since !== null) {
+            $rows->where('occurred_at', '>=', AuditRowHash::time($since));
+        }
+
+        return $rows->count();
+    }
+
     /**
      * @param  list<string>  $actions
      * @return list<AuditActorRow>

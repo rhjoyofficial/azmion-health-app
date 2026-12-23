@@ -264,6 +264,9 @@ describe('the login mirrors the request (decision 51)', function (): void {
         'the request ended alone' => [function (): void {
             waitSet(waitOff(), ['status' => 'cancelled']);
         }],
+        'an erased login whose deletion still waits' => [function (): void {
+            DB::table('users')->where('id', waitOff()->requested_by)->update(['status' => 'erased', 'erased_at' => WAIT_OFF_AT, 'email' => null]);
+        }],
         'the request deleted' => [function (): void {
             DB::table('data_rights_requests')->where('id', waitOff()->id)->delete();
         }],
@@ -314,6 +317,29 @@ describe('a switched-off adult is no active adult (decision 12)', function (): v
         schemaRefuses(fn () => DB::table('family_members')->where('id', $aunt->id)->update(['left_at' => now()]), 'last-adult rule');
         waitSet($off, ['status' => 'cancelled']);
         schemaAccepts(fn () => DB::table('family_members')->where('id', $aunt->id)->update(['left_at' => now()]));
+    });
+
+    it('refuses to switch off the last adult in use of a family with dependants, by an UPDATE and by an INSERT (review RW8F0, M3)', function (): void {
+        $group = FamilyGroup::factory()->create();
+        $holder = FamilyMember::factory()->holder()->create(['family_group_id' => $group->id]);
+        $child = FamilyMember::factory()->dependant()->create(['family_group_id' => $group->id]);
+        $asker = Person::query()->findOrFail($holder->person_id)->user_id;
+        $asked = DataRightsRequest::factory()->create(['person_id' => $holder->person_id, 'requested_by' => $asker, 'type' => 'deletion', 'status' => 'in_progress']);
+        $off = fn () => waitSet($asked, ['status' => 'switched_off'] + waitAccepted());
+
+        schemaRefuses($off, 'last-adult rule');
+        schemaRefuses(function () use ($asked): void {
+            waitSet($asked, ['status' => 'cancelled']);
+            DataRightsRequest::factory()->create(['person_id' => $asked->person_id, 'type' => 'deletion', 'status' => 'switched_off'] + waitAccepted());
+        }, 'last-adult rule');
+
+        // A dependant is no adult, and a family without dependants needs nobody.
+        schemaAccepts(fn () => DataRightsRequest::factory()->create(['person_id' => $child->person_id, 'type' => 'deletion', 'status' => 'switched_off'] + waitAccepted()));
+        $aunt = FamilyMember::factory()->adult()->create(['family_group_id' => $group->id]);
+        schemaAccepts($off);
+        schemaRefuses(fn () => DataRightsRequest::factory()->create(['person_id' => $aunt->person_id, 'type' => 'deletion', 'status' => 'switched_off'] + waitAccepted()), 'last-adult rule');
+        DB::table('family_members')->where('id', $child->id)->update(['left_at' => now()]);
+        schemaAccepts(fn () => DataRightsRequest::factory()->create(['person_id' => $aunt->person_id, 'type' => 'deletion', 'status' => 'switched_off'] + waitAccepted()));
     });
 
     it('still counts the members who are off against the limit, and their children as children', function (): void {
@@ -371,6 +397,28 @@ describe('down() and up() again, with rows inside', function (): void {
             ->and($status('ended'))->toBe('done');
         schemaAccepts(waitCommits(fn () => waitOff()));
         schemaRefuses(waitCommits(fn () => waitSet(waitOff(), ['status' => 'cancelled'])), 'users_closed_with_deletion_guard');
+    });
+
+    it('stops on a patient login that is closed or locked with a time and no deletion: its own check would block that login for ever (review RW8F0, L2)', function (): void {
+        DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+        $migration = require database_path('migrations/2026_12_22_003090_add_deletion_wait.php');
+        $migration->down();
+        $closed = User::factory()->create(['status' => 'closed', 'closed_at' => CarbonImmutable::parse(WAIT_OFF_AT)]);
+        $locked = User::factory()->create(['status' => 'locked', 'closed_at' => CarbonImmutable::parse(WAIT_OFF_AT)]);
+        $staff = User::factory()->kind('staff')->create(['status' => 'closed', 'closed_at' => CarbonImmutable::parse(WAIT_OFF_AT)]);
+        $message = '';
+
+        try {
+            DB::transaction(fn () => $migration->up());
+        } catch (QueryException $refused) {
+            $message = $refused->getMessage();
+        }
+        expect($message)->toContain('2 logins')->toContain($closed->id)->toContain($locked->id)->not->toContain($staff->id);
+
+        // Repaired as the message asks, the migration runs.
+        DB::table('users')->whereIn('id', [$closed->id, $locked->id])->update(['status' => 'active', 'closed_at' => null]);
+        $migration->up();
+        expect(Schema::hasColumn('data_rights_requests', 'erase_after'))->toBeTrue();
     });
 
     it('stops with the count and the ids when a login already breaks the rule, and changes no row', function (): void {

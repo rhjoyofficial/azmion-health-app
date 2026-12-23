@@ -14,7 +14,9 @@ use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Support\Erasure\FamilySuccessor;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use LogicException;
 
@@ -33,6 +35,7 @@ final class DeletionChecks
         private readonly DataRequests $requests,
         private readonly Families $families,
         private readonly LegalHolds $holds,
+        private readonly FamilySuccessor $successors,
         private readonly PersonDataRegistry $registry,
         private readonly PersonDataMap $map,
         private readonly ConsentStatus $consent,
@@ -50,7 +53,23 @@ final class DeletionChecks
 
         return $this->common($request)
             ?? $this->withoutTexts()
-            ?? ($request->getAttribute('origin') === 'operations' && $request->requested_by === $acceptedBy->id ? new DeletionStop('same_person', null) : null);
+            ?? $this->withoutSecondPerson($request, $acceptedBy);
+    }
+
+    /**
+     * Four eyes. What operations opened is accepted by another admin than the one who opened it. Anything else is never
+     * accepted by the admin whose own patient account it is about, or who asked for it as a patient: the same person has two
+     * logins then, so the numbers are compared, as MoveDecision::refuseOwnNumber() does, and as they are in the table now.
+     */
+    private function withoutSecondPerson(DataRightsRequest $request, User $acceptedBy): ?DeletionStop
+    {
+        if ($request->getAttribute('origin') === 'operations') {
+            return $request->requested_by === $acceptedBy->id ? new DeletionStop('same_person', null) : null;
+        }
+        $theirs = User::query()->select('phone_hash')->whereNotNull('phone_hash')->where(fn (Builder $whose) => $whose->whereKey($request->requested_by)
+            ->orWhereIn('id', Person::query()->select('user_id')->whereKey($request->person_id)->whereNotNull('user_id')));
+
+        return User::query()->whereKey($acceptedBy->id)->whereIn('phone_hash', $theirs)->exists() ? new DeletionStop('own_deletion_request', null) : null;
     }
 
     /** Before the last notice: no text names a date while something already stands in its way. */
@@ -84,7 +103,9 @@ final class DeletionChecks
 
         return match (true) {
             $this->holds->blocks($person->id) => new DeletionStop('legal_hold', 'legal_hold'),
-            $login !== null && $this->isLastKeeper($person->id) => new DeletionStop('last_adult_with_dependants', 'last_adult'),
+            $login !== null && LastKeepers::leftBy($person->id) !== [] => new DeletionStop('last_adult_with_dependants', 'last_adult'),
+            // At the accept already: once switched off, the holder can hand nothing over (review W8F2, M1).
+            $login !== null && $this->successors->isMissingFor($person->id) => new DeletionStop(FamilySuccessor::STOPPED_BY, FamilySuccessor::STOPPED_BY),
             ($blockers = $this->blockers($person)) !== [] => new DeletionStop('erasure_blocked', $blockers[0], $blockers),
             $this->isAcceptedAgain($request) => new DeletionStop('request_cancelled', 'consent_given', cancelsRequest: true),
             ($until = $this->restorableUntil($person)) !== null => new DeletionStop('dependant_restorable', 'dependant_restorable', until: $until),
@@ -92,7 +113,8 @@ final class DeletionChecks
             $login?->status === 'locked' => new DeletionStop('account_locked', 'account_locked'),
             $login !== null && self::numberMoveIsOpen($login->id) => new DeletionStop('number_move_open', 'number_move_open'),
             $login === null && $person->deleted_at === null && $this->keepers($person->id) === [] => new DeletionStop('no_manager', 'no_manager'),
-            $this->requests->askerRight($request) !== AskerRight::Holds => new DeletionStop('requester_not_entitled', 'requester_not_entitled'),
+            ($right = $this->requests->askerRight($request)) === AskerRight::Paused && $this->requests->askerIsSwitchedOff($request) => new DeletionStop('requester_switched_off', null),
+            $right !== AskerRight::Holds => new DeletionStop('requester_not_entitled', 'requester_not_entitled'),
             default => null,
         };
     }
@@ -111,30 +133,6 @@ final class DeletionChecks
     private function withoutTexts(): ?DeletionStop
     {
         return $this->sms->available() ? null : new DeletionStop('sms_unavailable', 'sms_unavailable');
-    }
-
-    /**
-     * The person is the last one who can keep the dependants of a family: no other adult of it has the manage right, an
-     * active login and a record in use. A dependant who is switched off counts as one, else nobody could keep the child.
-     */
-    private function isLastKeeper(string $personId): bool
-    {
-        $open = SwitchedOff::openSql('op');
-
-        return (bool) DB::scalar(<<<SQL
-            SELECT EXISTS (
-                SELECT 1 FROM family_members m
-                WHERE m.person_id = ? AND m.left_at IS NULL AND m.member_role IN ('holder', 'adult') AND m.can_manage_dependants
-                  AND EXISTS (SELECT 1 FROM family_members d WHERE d.family_group_id = m.family_group_id AND d.member_role = 'dependant' AND d.left_at IS NULL)
-                  AND NOT EXISTS (
-                      SELECT 1 FROM family_members o
-                      JOIN persons op ON op.id = o.person_id
-                      JOIN users ou ON ou.id = op.user_id
-                      WHERE o.family_group_id = m.family_group_id AND o.person_id <> m.person_id AND o.left_at IS NULL
-                        AND o.member_role IN ('holder', 'adult') AND o.can_manage_dependants AND ou.status = 'active' AND {$open}
-                  )
-            )
-            SQL, [$personId]);
     }
 
     /**

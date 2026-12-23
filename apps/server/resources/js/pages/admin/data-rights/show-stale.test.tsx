@@ -46,7 +46,6 @@ const first: DataRequestPageProps = {
     actions: {
         update: URL,
         assignToMe: URL,
-        runDeletion: null,
         retryExport: null,
         history: `${URL}/history`,
         back: '/admin/data-requests',

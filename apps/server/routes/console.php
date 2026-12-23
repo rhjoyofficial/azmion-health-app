@@ -8,6 +8,7 @@ use App\Modules\Accounts\Jobs\CloseOldNumberMovesJob;
 use App\Modules\Accounts\Jobs\ConsentVersionCheckJob;
 use App\Modules\Accounts\Jobs\ExpireCaregiverLinksJob;
 use App\Modules\Accounts\Jobs\ExpireInvitationsJob;
+use App\Modules\Accounts\Jobs\LookAgainAtStoppedDeletionsJob;
 use App\Modules\Accounts\Jobs\OwnAccountAgeJob;
 use App\Modules\Accounts\Jobs\PruneExportsJob;
 use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
@@ -60,6 +61,8 @@ Schedule::job(new CloseOldNumberMovesJob)->hourly()->withoutOverlapping();
 Schedule::job(new PurgePhoneMoveEvidenceJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Accounts, group F (plan-WP-08 decisions 51 and 38). A cron line, not `between`: the run of 17:00 starts a second after it.
+// The stopped ones are looked at once a day, on a line of its own, so that a late queue skips no day.
+Schedule::job(new LookAgainAtStoppedDeletionsJob)->dailyAt('10:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new RunDueDeletionsJob)->cron('0 10-17 * * *')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new OwnAccountAgeJob)->dailyAt('06:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 
@@ -69,3 +72,6 @@ Schedule::job(new PruneSlotsJob)->dailyAt('02:30')->timezone('Asia/Dhaka')->with
 
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
+
+// Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
+Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();

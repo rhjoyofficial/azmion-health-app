@@ -127,6 +127,50 @@ describe('a refusal of the whole request', () => {
         expect(screen.getByRole('alert')).toHaveTextContent(words);
     });
 
+    // `request_step_not_open` and `correction_with_refusal` come under `status`: somebody else closed
+    // the request meanwhile, so the page that comes back has no form to say it in.
+    it.each(['status', 'outcome', 'blood_group'])(
+        'about %s is said also when the form is gone',
+        async (field) => {
+            const words = w('en', 'accounts_errors.request_step_not_open');
+            const user = userEvent.setup();
+            const { rerender } = renderKit(
+                <DataRequest {...correctionRequest} />,
+            );
+
+            await next(user, 'in_progress');
+            await user.click(save());
+            rerender(
+                <DataRequest
+                    {...correctionRequest}
+                    request={{ ...correctionRequest.request, status: 'done' }}
+                    correction={null}
+                    nextStatuses={[]}
+                    actions={{
+                        ...correctionRequest.actions,
+                        update: null,
+                        assignToMe: null,
+                    }}
+                />,
+            );
+            refuse('visit', { [field]: words });
+
+            expect(screen.getByRole('alert')).toHaveTextContent(words);
+        },
+    );
+
+    it('about the next step stands at its field while the form is there, once', async () => {
+        const words = w('en', 'accounts_errors.correction_with_refusal');
+        const user = userEvent.setup();
+        renderKit(<DataRequest {...correctionRequest} />);
+
+        await next(user, 'in_progress');
+        await user.click(save());
+        refuse('visit', { status: words });
+
+        expect(screen.getAllByText(words)).toHaveLength(1);
+    });
+
     it('goes when the next act is sent', async () => {
         const user = userEvent.setup();
         renderKit(<DataRequest {...correctionRequest} />);
@@ -385,7 +429,7 @@ it('a status this page does not know yet breaks nothing (L13)', () => {
             {...correctionRequest}
             request={{
                 ...correctionRequest.request,
-                status: 'switched_off' as never,
+                status: 'a_word_of_tomorrow' as never,
             }}
         />,
     );

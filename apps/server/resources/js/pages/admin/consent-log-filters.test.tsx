@@ -171,3 +171,19 @@ it('an old miss goes when a new search is sent, before its answer is there', asy
 
     expect(screen.queryByText('Nobody was found.')).toBeNull();
 });
+
+it.each([
+    ['en', 'This day is not valid.'],
+    ['bn', 'এই তারিখটি ঠিক নয়।'],
+] as const)(
+    'a day the server refuses comes under `list` and is said once, %s',
+    (locale, words) => {
+        setAdminPage(HERE, {
+            permissions: ['accounts.consent_history.read'],
+            errors: { list: words },
+        });
+        renderKit(<ConsentLog {...consentLog} />, { locale });
+
+        expect(screen.getAllByText(words)).toHaveLength(1);
+    },
+);

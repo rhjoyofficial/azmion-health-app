@@ -13,6 +13,12 @@ use Illuminate\Support\Facades\DB;
  */
 final class PersonDataMap
 {
+    /**
+     * Rows of a column whose work package is not built that hold nothing back, as a condition on the table (review W8F2, H1).
+     * files: a deleted file is a row without content and stays for ever, and the exports are erased by accounts.requests.
+     */
+    private const array LET_GO = ['files.owner_person_id' => "deleted_at IS NOT NULL OR bucket = 'exports'"];
+
     /** @var array{rows: array<string, array{subject: string, export: string, erase: string, owner_wp: string, implemented: bool}>, actor_reference: list<string>, identifying_columns: list<string>}|null */
     private ?array $data = null;
 
@@ -146,7 +152,8 @@ final class PersonDataMap
             if (in_array($column, $this->identifyingColumns(), true) || ($types[$column] ?? null) !== 'uuid') {
                 $found[] = $table;
             } else {
-                $asked[] = "SELECT '{$table}' AS name WHERE EXISTS (SELECT 1 FROM {$table} WHERE {$name} IN ({$places}))";
+                $but = isset(self::LET_GO[$column]) ? ' AND NOT ('.self::LET_GO[$column].')' : '';
+                $asked[] = "SELECT '{$table}' AS name WHERE EXISTS (SELECT 1 FROM {$table} WHERE {$name} IN ({$places}){$but})";
                 array_push($values, ...$ids);
             }
         }

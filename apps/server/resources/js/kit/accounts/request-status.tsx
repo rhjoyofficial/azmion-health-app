@@ -2,8 +2,17 @@
 // for the patient's "My data rights" page and for the AD-23 queue alike. A badge names the status
 // (colour is never the only signal); an open request also says when the answer is due and whether
 // that day has passed; an export says where its file stands. The server decides `overdue`: the
-// browser never compares dates. Dates are Dhaka dates through the kit formatters.
-import { Ban, Check, CircleDashed, Clock, Inbox, X } from 'lucide-react';
+// browser never compares dates. `switched_off` (CR-28) is an accepted deletion that waits for its
+// day: the answer was given, so it has no due day and is never overdue. Dates are Dhaka dates through the kit formatters.
+import {
+    Ban,
+    Check,
+    CircleDashed,
+    Clock,
+    Inbox,
+    PowerOff,
+    X,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { Badge } from '@/kit/display/badge';
 import type { BadgeTone } from '@/kit/display/badge';
@@ -15,6 +24,7 @@ export type RequestStatusCode =
     | 'received'
     | 'in_progress'
     | 'waiting_patient'
+    | 'switched_off'
     | 'done'
     | 'refused'
     | 'cancelled';
@@ -44,6 +54,7 @@ const styles: Record<RequestStatusCode, { tone: BadgeTone; icon: LucideIcon }> =
         received: { tone: 'neutral', icon: Inbox },
         in_progress: { tone: 'info', icon: CircleDashed },
         waiting_patient: { tone: 'warning', icon: Clock },
+        switched_off: { tone: 'warning', icon: PowerOff },
         done: { tone: 'success', icon: Check },
         refused: { tone: 'danger', icon: X },
         cancelled: { tone: 'neutral', icon: Ban },

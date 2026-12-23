@@ -798,6 +798,12 @@ export type LookedUpAccount = {
     status: 'active' | 'locked' | 'closed' | 'erased';
     createdAt: IsoTime;
     lastSignInAt: IsoTime | null;
+    /**
+     * A switched-off account (CR-28): the last day on which the person may come back, the same moment as
+     * `switchedOff.eraseAfter` on the data request and as the day the patient reads. That day itself still counts, up to
+     * 23:59:59 in Dhaka; after it the record is erased. Null while no accepted deletion waits. Optional until F1 sends it.
+     */
+    switchedOffUntil?: IsoTime | null;
     deviceCount: number;
     openDataRequests: number;
     /** Empty for an account that is in no group. */
@@ -1015,8 +1021,10 @@ export type PhoneMovePageProps = {
         /** POST (no body): sends the warning to the old number; only while none was sent, null otherwise. 503 phone_move_text_not_sent. */
         warn: string | null;
         /**
-         * POST { note, reason, face_matched, old_number_answer }: pending only; null otherwise. `face_matched` must be true;
-         * `old_number_answer` is knows, does_not_know or no_answer, and does_not_know answers 409 phone_move_owner_does_not_know.
+         * POST { note, reason, face_matched, old_number_answer }: pending only; null otherwise. `old_number_answer` is
+         * knows, does_not_know or no_answer. `face_matched` must be true, except with does_not_know on a move that is no way
+         * back: that answer is kept without it, and answers 409 phone_move_owner_does_not_know. There `note` is left out
+         * too; it is required (10 to 500) with every other answer, and on a way back with each one.
          */
         check: string | null;
         /**
@@ -1037,6 +1045,7 @@ export type DataRequestStatusCode =
     | 'received'
     | 'in_progress'
     | 'waiting_patient'
+    | 'switched_off'
     | 'done'
     | 'refused'
     | 'cancelled';
@@ -1096,9 +1105,8 @@ export type DataRequestPageProps = {
         overdue: boolean;
         closedAt: IsoTime | null;
         /**
-         * An accepted deletion (CR-28): set exactly while `status` is `switched_off` (that word joins
-         * `DataRequestStatusCode` when `runDeletion` goes: the lead, at the merge of F4). `stopped`: why the end is held
-         * up, as a sentence and never the raw word. Optional until F1 sends it.
+         * An accepted deletion (CR-28): set exactly while `status` is `switched_off`. `stopped`: why the end is held
+         * up, as a sentence and never the raw word.
          */
         switchedOff?: {
             acceptedAt: IsoTime;
@@ -1127,18 +1135,16 @@ export type DataRequestPageProps = {
     } | null;
     /** The statuses this reader may move the request to from here (decision 35). */
     nextStatuses: ('in_progress' | 'waiting_patient' | 'done' | 'refused')[];
-    // ASSUMPTION: run-deletion is an Inertia write through useAdminRun, like every WP-09 write (binding note 10); a
-    // refusal (409 erasure_blocked) comes back to this page as a validation error under `runDeletion`: the message,
+    // ASSUMPTION: the accept is an Inertia write through useAdminRun, like every WP-09 write (binding note 10); a
+    // refusal (409 erasure_blocked) comes back to this page as a validation error under `acceptDeletion`: the message,
     // then one line per blocking data type (the RuleDataController pattern), so the list is not a page prop.
     actions: {
         /** PATCH { status, note, outcome, correction fields with version }; null once closed. */
         update: string | null;
         /** PATCH { assign: 'me' } on the same route (ASSUMPTION (accepted 22 Dec): the plan names no route of its own); null when assigned to this reader. */
         assignToMe: string | null;
-        /** POST { last3 } (the typed last 3 digits of the masked phone), fresh step-up: a deletion in_progress only; null otherwise (decision 33). */
-        runDeletion: string | null;
         /**
-         * In place of `runDeletion` (CR-28). POST { typed }: the last 3 digits of `phoneMasked`, or for origin `operations`
+         * Decision 33, CR-28. POST { typed }: the last 3 digits of `phoneMasked`, or for origin `operations`
          * the last 4 characters of the request id. Admins, fresh step-up, a deletion received or in progress; null
          * otherwise. A refusal comes back under `acceptDeletion`: the message, then one sentence a reason. Optional until F1.
          */

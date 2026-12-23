@@ -18,6 +18,7 @@ import {
     askStepUp,
     confirmWithReason,
     expectStepUpDialog,
+    fillCheck,
     pendingMove,
     refuse,
     verifiedMove,
@@ -64,7 +65,11 @@ describe('the check note', () => {
         const user = userEvent.setup();
         renderKit(<PhoneMove {...pendingMove} />);
 
-        await user.type(note(), 'Video call done, the face matches');
+        await fillCheck(
+            user,
+            'Nobody answered',
+            'Video call done, the face matches',
+        );
         await user.click(check());
         await confirmWithReason(user, 'Mark as checked');
         refuse('post', { note: 'Write the note again.' });

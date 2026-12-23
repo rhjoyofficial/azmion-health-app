@@ -18,23 +18,29 @@ import PhoneMoves from './phone-moves';
 const rows: PhoneMoveRow[] = [
     {
         requestId: 'm1',
+        returns: false,
         accountName: 'Amina Begum',
         oldPhoneMasked: '*******111',
         newPhoneMasked: '*******222',
         status: 'pending',
         nameMatched: true,
         birthDateMatched: false,
+        earlier: { objected: 0, refused: 0, lastObjectedAt: null },
+        otherClaims: 0,
         createdAt: '2026-12-20T10:00:00+06:00',
         url: '/admin/phone-moves/m1',
     },
     {
         requestId: 'm2',
+        returns: false,
         accountName: 'Karim Uddin',
         oldPhoneMasked: '*******333',
         newPhoneMasked: '*******444',
         status: 'verified',
         nameMatched: true,
         birthDateMatched: true,
+        earlier: { objected: 0, refused: 0, lastObjectedAt: null },
+        otherClaims: 0,
         createdAt: '2026-12-21T11:00:00+06:00',
         url: '/admin/phone-moves/m2',
     },
@@ -106,5 +112,42 @@ describe('number move queue', () => {
         renderKit(<PhoneMoves moves={pageOf([])} />);
 
         expect(screen.getByText('No open requests')).toBeInTheDocument();
+    });
+});
+
+describe('the marks of a request that needs more care', () => {
+    const marks = [
+        'Asks for its number back',
+        'Other numbers asking: 2',
+        'Stopped by the owner before: 1',
+        'Refused before: 3',
+    ];
+
+    it('stand in its row, and in no other', () => {
+        renderKit(
+            <PhoneMoves
+                moves={pageOf([
+                    {
+                        ...rows[0],
+                        returns: true,
+                        otherClaims: 2,
+                        earlier: {
+                            objected: 1,
+                            refused: 3,
+                            lastObjectedAt: '2026-12-15T09:00:00+06:00',
+                        },
+                    },
+                    rows[1],
+                ])}
+            />,
+        );
+        const table = within(screen.getByRole('table'));
+        const marked = within(table.getByRole('row', { name: /Amina Begum/ }));
+        const plain = within(table.getByRole('row', { name: /Karim Uddin/ }));
+
+        for (const words of marks) {
+            expect(marked.getByText(words)).toBeInTheDocument();
+            expect(plain.queryByText(words)).toBeNull();
+        }
     });
 });

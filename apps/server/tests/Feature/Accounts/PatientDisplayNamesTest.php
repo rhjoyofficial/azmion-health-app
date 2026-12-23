@@ -10,6 +10,7 @@ use App\Modules\Accounts\Support\PatientDisplayNames;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\PeopleFixtures;
 
 /*
@@ -36,6 +37,14 @@ it('names nobody whose profile was removed or erased', function (string $column)
     expect(app(PatientDisplayNames::class)->namesFor([$user->id]))->toBe([])
         ->and(app(AuditActorLabels::class)->labels([['user_id' => $user->id, 'role' => 'PAT']]))->not->toBe(['Karim Ali']);
 })->with(['deleted_at', 'erased_at']);
+
+it('still names somebody who is switched off: they may come back, and the row in other pages stays with the name (decision 51)', function (): void {
+    [$user, $person] = PeopleFixtures::patient('Karim Ali');
+    DeletionFixtures::off($person, $user);
+
+    expect(app(PatientDisplayNames::class)->namesFor([$user->id]))->toBe([$user->id => 'Karim Ali'])
+        ->and(app(AuditActorLabels::class)->labels([['user_id' => $user->id, 'role' => 'PAT']]))->toBe(['Karim Ali']);
+});
 
 it('tags exactly one resolver for patient accounts', function (): void {
     $kinds = array_map(fn (DisplayNamesForKind $names): string => $names->kind(), iterator_to_array(app()->tagged(DisplayNamesForKind::TAG), false));

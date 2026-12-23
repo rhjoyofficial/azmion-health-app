@@ -20,11 +20,13 @@ use App\Modules\Accounts\Http\Requests\AccountSearchRequest;
 use App\Modules\Accounts\Http\Requests\WrittenReasonRequest;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\DataRequests;
 use App\Modules\Accounts\Support\LookedUpPeople;
 use App\Modules\Accounts\Support\ReturnMark;
 use App\Modules\Accounts\Support\StaffLookup;
 use App\Modules\Accounts\Support\StaffLookupPage;
 use App\Modules\Accounts\Support\StaffLookups;
+use App\Modules\Accounts\Support\SwitchedOff;
 use App\Modules\Foundation\Actions\LockAccount;
 use App\Modules\Foundation\Actions\UnlockAccount;
 use App\Modules\Foundation\Support\PermissionKeys;
@@ -61,7 +63,8 @@ final class AccountLookupController
 
     private const string QUEUE = '/admin/phone-moves';
 
-    private const array OPEN_REQUESTS = ['received', 'in_progress', 'waiting_patient'];
+    /** A deletion that waits for its date is open too (CR-28). */
+    private const array OPEN_REQUESTS = DataRequests::LIVE;
 
     public function __construct(
         private readonly StaffLookups $lookups,
@@ -168,6 +171,7 @@ final class AccountLookupController
         $person = Person::query()->where('user_id', $account->id)->first();
         $phone = $account->phone_enc;
         $locked = $account->status === 'locked';
+        $until = $person === null ? null : (SwitchedOff::requestsOf([$person->id])[$person->id] ?? null)?->erase_after;
         $base = self::FORM.'/'.$account->id;
         $around = LookedUpPeople::only($this->people->around($person?->id), $lookup->shownPersonIds());
 
@@ -188,10 +192,12 @@ final class AccountLookupController
             'removedDependants' => $around['removedDependants'],
             ...$this->people->leftNumber($lookup->leftByMoveId),
             'lock' => ReturnMark::lockOf($account),
+            'switchedOffUntil' => $until === null ? null : DhakaTime::toDhaka($until)->toIso8601String(),
             'actions' => [
-                'lock' => ! $locked && $account->status === 'active' && $actor->can(PermissionKeys::USERS_LOCK) ? PublicUrl::to($base.'/lock') : null,
+                // A switched-off account can be locked too: that holds back its erasure (LockAccount keeps `closed_at`).
+                'lock' => in_array($account->status, ['active', 'closed'], true) && $actor->can(PermissionKeys::USERS_LOCK) ? PublicUrl::to($base.'/lock') : null,
                 'unlock' => $locked && $actor->can(PermissionKeys::USERS_UNLOCK) ? PublicUrl::to($base.'/unlock') : null,
-                'lockForReturn' => $lookup->leftByMoveId !== null && in_array($account->status, ['active', 'locked'], true) && $account->frozen_phone_hash === null
+                'lockForReturn' => $lookup->leftByMoveId !== null && in_array($account->status, ['active', 'locked', 'closed'], true) && $account->frozen_phone_hash === null
                     && $actor->can(PermissionKeys::USERS_UNLOCK) ? PublicUrl::to(self::FORM.'/lookups/'.$lookup->id.'/lock-for-return') : null,
                 'signOutAll' => PublicUrl::to($base.'/sign-out-all'),
                 'history' => PublicUrl::to(self::FORM.'/lookups/'.$lookup->id.'/history'),

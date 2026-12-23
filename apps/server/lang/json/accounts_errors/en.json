@@ -56,6 +56,7 @@
     "accounts_errors.phone_move_expired": "This request is older than 14 days and closes by itself. Refuse it, or ask the person to send a new one.",
     "accounts_errors.phone_move_family_without_holder": "This account also holds a second family, and no other adult in it can take it over: each of them holds a family of their own. Ask one of them to hand theirs over, then approve again. Nothing has changed.",
     "accounts_errors.phone_move_first_checker": "You checked the move that this request undoes. Two other people must decide.",
+    "accounts_errors.phone_move_heir_switched_off": "The only adult who could take over a family of this account is switched off now. Undo that deletion first, or wait until it has ended, then approve again. Nothing has changed.",
     "accounts_errors.phone_move_needs_admin": "Somebody disputes this account, so only an admin can approve this move.",
     "accounts_errors.phone_move_needs_unlock": "This approval also opens a locked account, so somebody who may unlock accounts must give it.",
     "accounts_errors.phone_move_not_warned": "The old number has not had the warning yet, so this move cannot be approved. Send the warning; the waiting time starts then.",
@@ -80,12 +81,13 @@
     "accounts_errors.legal_hold": "A legal hold is on this person. Nothing can be deleted until it is released.",
     "accounts_errors.export_open": "A copy of the data is still being made or can still be downloaded. Accept it after that.",
     "accounts_errors.keep_needs_consent": "Please agree to the terms to keep your account.",
-    "accounts_errors.account_deleted": "This account has already been deleted.",
     "accounts_errors.account_locked": "This account is locked. Unlock it first, or refuse the request.",
     "accounts_errors.number_move_open": "A number change is still open for this person. Finish or refuse it first.",
     "accounts_errors.deletion_waiting": "A deletion of a family member is waiting. Remove this adult after it has ended.",
     "accounts_errors.no_manager": "No parent or manager can sign in now to keep this record. Accept it when one can.",
     "accounts_errors.requester_not_entitled": "The person who asked no longer manages this record. Refuse the request.",
+    "accounts_errors.requester_switched_off": "The person who asked is switched off now. Wait, or undo that deletion first.",
     "accounts_errors.sms_unavailable": "Text messages cannot be sent now, so the person would not learn the date. Accept it when they can.",
-    "accounts_errors.same_person": "You opened this request. Another admin must accept it."
+    "accounts_errors.same_person": "You opened this request. Another admin must accept it.",
+    "accounts_errors.own_deletion_request": "This is your own account, or you asked for it yourself. Another admin must accept it."
 }

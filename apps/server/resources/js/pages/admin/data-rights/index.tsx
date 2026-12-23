@@ -7,6 +7,7 @@ import { FilePlus } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { RequestStatus } from '@/kit/accounts/request-status';
+import type { RequestStatusCode } from '@/kit/accounts/request-status';
 import { DataTable } from '@/kit/data/data-table';
 import type { Column, FilterDef } from '@/kit/data/data-table';
 import { Badge } from '@/kit/display/badge';
@@ -22,17 +23,17 @@ import { useI18n } from '@/kit/i18n/i18n';
 import { AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type {
     AdminDataRequestRow,
-    DataRequestStatusCode,
     DataRequestTypeCode,
     DataRequestsPageProps,
 } from '@/types/admin-pages';
 
 const REASON = { min: 10, max: 300 };
 
-const STATUSES: DataRequestStatusCode[] = [
+const STATUSES: RequestStatusCode[] = [
     'received',
     'in_progress',
     'waiting_patient',
+    'switched_off',
     'done',
     'refused',
     'cancelled',
@@ -56,7 +57,7 @@ export default function DataRequests({
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [busy, setBusy] = useState(false);
 
-    const statusLabel = (status: DataRequestStatusCode) =>
+    const statusLabel = (status: RequestStatusCode) =>
         status === 'waiting_patient'
             ? t('accounts.data_request.status.waiting_patient.staff')
             : t(`accounts.data_request.status.${status}`);

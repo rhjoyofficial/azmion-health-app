@@ -93,7 +93,7 @@ it('opens My data rights with the people the viewer may ask for, a removed depen
     expect($component)->toBe('patient/account/data-rights')
         ->and(AccountsPagesContract::mismatches($component, $props))->toBe([])
         ->and($props['people'])->toEqual([
-            ['personId' => $holder->id, 'name' => 'Karim Ali', 'removed' => false, 'requestUrl' => drqUrl($holder)],
+            ['personId' => $holder->id, 'name' => 'Karim Ali', 'removed' => false, 'requestUrl' => drqUrl($holder), 'soleManagerOf' => ['Tuni']],
             ['personId' => $child->id, 'name' => 'Tuni', 'removed' => false, 'requestUrl' => drqUrl($child)],
             ['personId' => $gone->id, 'name' => 'Mitu', 'removed' => true, 'requestUrl' => drqUrl($gone)],
         ])

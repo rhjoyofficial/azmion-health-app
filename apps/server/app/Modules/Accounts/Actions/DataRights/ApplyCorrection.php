@@ -13,6 +13,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\BirthDate;
 use App\Modules\Accounts\Support\ConsentRows;
+use App\Modules\Accounts\Support\SwitchedOff;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -35,6 +36,7 @@ final class ApplyCorrection
         private readonly ComputeCompleteness $completeness,
         private readonly ConsentRows $consent,
         private readonly AuditLogger $audit,
+        private readonly SwitchedOff $switchedOff,
     ) {}
 
     /**
@@ -51,6 +53,9 @@ final class ApplyCorrection
             throw new AccountsProblem('field_not_allowed');
         }
 
+        if ($this->switchedOff->isOff($request->person_id)) {
+            throw new AccountsProblem('request_switched_off', 409);
+        }
         ETag::check('persons', $request->person_id, $version);
         $person = Person::query()->findOrFail($request->person_id);
         if ($person->erased_at !== null) {

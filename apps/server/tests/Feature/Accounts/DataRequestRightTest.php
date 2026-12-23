@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AdminGrants;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
 
@@ -144,13 +145,13 @@ it('closes the requests of an adult who leaves or is taken out of the family, an
         ->and($other->body_enc)->toBe('A data request about Tuni was closed before it was finished. You can ask again in My data.');
     drgStep($request, ['status' => 'in_progress'])->assertStatus(409)->assertJsonPath('code', 'data_request_closed');
 })->with([
-    ['leaves', 'correction'], ['leaves', 'deletion'], ['leaves', 'export'], ['is taken out', 'correction'], ['is taken out', 'export'],
+    ['leaves', 'correction'], ['leaves', 'deletion'], ['leaves', 'export'], ['is taken out', 'correction'], ['is taken out', 'deletion'], ['is taken out', 'export'],
 ]);
 
-/* The one that is missing above (plan decision 16, CR-28): while a deletion of a dependant is open, nobody puts a manager out. */
-it('keeps the adult who asked for a deletion in the family, and the request with them', function (): void {
-    ['salma' => $salma, 'karim' => $karim, 'group' => $group, 'child' => $child, 'member' => $member] = drgFamily();
-    $request = drgAsk($karim, $child, 'deletion');
+/* A deletion protects the other manager and never the adult who asked for it (review RW8F0, L4); see SwitchedOffFamilyActionsTest. */
+it('keeps the other manager in the family while a deletion of a dependant is open, and the request too', function (): void {
+    ['salma' => $salma, 'group' => $group, 'child' => $child, 'member' => $member] = drgFamily();
+    $request = drgAsk($salma, $child, 'deletion');
     PeopleFixtures::web($salma);
 
     $answer = PeopleFixtures::form('delete', "/app/family/{$group->id}/members/{$member->id}", [], '/app/family')->assertStatus(303);
@@ -251,7 +252,8 @@ it('does not start a deletion asked before the dependant was removed', function 
     drgClosed($request);
 });
 
-it('waits for a login that is locked, and closes the request of one that is closed', function (): void {
+// Changed after review RW8F1 (M2, lead's decision): a login that is `closed` is one that may come back, so its request waits.
+it('waits for a login that is locked', function (): void {
     [$user, $person] = PeopleFixtures::patient('Rahima Begum');
     $request = drgAsk($user, $person, 'correction');
     $user->forceFill(['status' => 'locked'])->save();
@@ -260,23 +262,39 @@ it('waits for a login that is locked, and closes the request of one that is clos
     $whileLocked = $request->refresh()->status;
     $user->forceFill(['status' => 'active'])->save();
     drgStep($request, ['status' => 'in_progress'])->assertStatus(303);
-    $afterUnlock = $request->refresh()->status;
-    $user->forceFill(['status' => 'closed', 'closed_at' => CarbonImmutable::now()])->save();
-    drgStep($request, ['status' => 'done', 'outcome' => 'We corrected it'])->assertStatus(409)->assertJsonPath('code', 'requester_without_right');
 
-    expect($whileLocked)->toBe('received')->and($afterUnlock)->toBe('in_progress');
-    drgClosed($request);
-    // Nobody with an open login is left to tell.
-    expect(Notification::query()->whereIn('template_key', [DRG_LEFT, DRG_OTHERS])->count())->toBe(0);
+    expect($whileLocked)->toBe('received')->and($request->refresh()->status)->toBe('in_progress');
 });
 
-it('tells the family but not a closed login of an adult who had asked', function (): void {
-    ['salma' => $salma, 'karim' => $karim, 'child' => $child] = drgFamily();
+it('waits for a manager who asked and is switched off, and goes on when they are back', function (string $type): void {
+    ['salma' => $salma, 'karim' => $karim, 'child' => $child, 'own' => $own] = drgFamily();
+    $request = drgAsk($karim, $child, $type);
+    $wait = DeletionFixtures::off($own, $karim);
+    if ($type === 'export') {
+        expect(drgRun($request)->status)->toBe('expired');
+    }
+
+    $step = $type === 'export' ? ['retry_export' => true] : ['status' => 'in_progress'];
+    drgStep($request, $step)->assertStatus(409)->assertJsonPath('code', 'requester_switched_off');
+    expect($request->refresh()->status)->toBe('received')
+        ->and(AccessFixtures::audits('data_request.cancelled'))->toBe([])
+        ->and(drgTold($salma, DRG_OTHERS) + drgTold($karim, DRG_LEFT))->toBe(0);
+
+    $wait->forceFill(['status' => 'cancelled'])->save();
+    $karim->refresh()->forceFill(['status' => 'active', 'closed_at' => null])->save();
+    drgStep($request, $step)->assertStatus(303);
+    expect($type === 'export' ? drgRun($request)->status : $request->refresh()->status)->toBe($type === 'export' ? 'ready' : 'in_progress');
+})->with(['correction', 'deletion', 'export']);
+
+it('closes the request of a manager who is switched off once they are out of the family, and tells the family alone', function (): void {
+    ['salma' => $salma, 'karim' => $karim, 'child' => $child, 'member' => $member, 'own' => $own] = drgFamily();
     $request = drgAsk($karim, $child, 'correction');
-    $karim->forceFill(['status' => 'closed', 'closed_at' => CarbonImmutable::now()])->save();
+    DeletionFixtures::off($own, $karim);
+    drgGone($member);
 
     drgStep($request, ['status' => 'in_progress'])->assertStatus(409)->assertJsonPath('code', 'requester_without_right');
 
+    drgClosed($request);
     expect(drgTold($karim, DRG_LEFT) + drgTold($karim, DRG_OTHERS))->toBe(0)
         ->and(drgTold($salma, DRG_OTHERS))->toBe(1)
         ->and(drgTold($salma, DRG_LEFT))->toBe(0);

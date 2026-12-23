@@ -241,7 +241,11 @@ export default function ConsentTextEdit({
             {status === 'draft' && (incomplete || actions.publish === null) ? (
                 <Alert
                     tone="warning"
-                    title={t('accounts.admin.text.both_required')}
+                    title={
+                        incomplete
+                            ? t('accounts.admin.text.both_required')
+                            : t('accounts.admin.text.each_its_own')
+                    }
                 />
             ) : null}
             {actions.publish && unsaved ? (
