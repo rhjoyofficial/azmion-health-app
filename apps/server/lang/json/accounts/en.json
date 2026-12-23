@@ -981,6 +981,7 @@
     "accounts.form.saved": "Your changes are saved.",
     "accounts.consents.optional.agree": "Read the text and agree",
     "accounts.consent_person.optional_intro": "This is about {name}. You can agree or leave it. Care stays the same.",
+    "accounts.consent_person.optional_intro_own": "This is about you. You can agree or leave it. Your care stays the same.",
     "accounts.admin.toast.locked_for_return": "The account is locked. The holder of the number it left can now ask for it back on the lost-number page.",
     "accounts.admin.toast.signed_out_all": "Signed out of every device.",
     "accounts.admin.toast.unlocked_left_number": "The account is open again, with the number it has now. It was locked for the number it left, so the next sign-in needs a new PIN.",

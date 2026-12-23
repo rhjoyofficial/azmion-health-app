@@ -981,6 +981,7 @@
     "accounts.form.saved": "আপনার পরিবর্তন সংরক্ষণ করা হয়েছে।",
     "accounts.consents.optional.agree": "লেখাটি পড়ে সম্মতি দিন",
     "accounts.consent_person.optional_intro": "এটি {name}-এর বিষয়ে। সম্মতি দেওয়া বা না দেওয়া আপনার ইচ্ছা। সেবা আগের মতোই থাকবে।",
+    "accounts.consent_person.optional_intro_own": "এটি আপনার নিজের বিষয়ে। সম্মতি দেওয়া বা না দেওয়া আপনার ইচ্ছা। আপনার সেবা আগের মতোই থাকবে।",
     "accounts.admin.toast.locked_for_return": "অ্যাকাউন্ট লক করা হয়েছে। যে নম্বর এটি ছেড়েছে, সেই নম্বরের মালিক এখন হারানো নম্বরের পাতা থেকে অ্যাকাউন্ট ফেরত চাইতে পারবেন।",
     "accounts.admin.toast.signed_out_all": "সব ডিভাইস থেকে সাইন আউট করা হয়েছে।",
     "accounts.admin.toast.unlocked_left_number": "অ্যাকাউন্ট আবার খোলা হয়েছে, এখনকার নম্বরেই। এটি ছেড়ে আসা নম্বরের জন্য লক ছিল, তাই পরের সাইন ইনে নতুন পিন দিতে হবে।",

@@ -833,6 +833,12 @@ export type ConsentsPageProps = {
  */
 export type ConsentRenewPersonPageProps = {
     person: PersonRef;
+    /**
+     * True when the person is the viewer (only the optional text can be: the own renew page is WP-07's).
+     * False for a dependant, on their optional page and on their renew page alike: the page then
+     * shows the "Acting for" bar and each tick names them.
+     */
+    own: boolean;
     /** The sign-up texts asked of this person, with what changed (the shape of WP-07's renew page). */
     documents: (ConsentDocument & {
         changes: string[];

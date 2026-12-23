@@ -1,7 +1,9 @@
 // Consent for a dependant (plan-WP-08 decision 50, FR-ACC-08): the sign-up texts that are due for
 // one managed person, each with what changed and its own tick. The manager gives them: the server
-// writes the rows with the manager as giver and the context `reconsent`. The required tick is
-// needed to save here; "Do it later" is always there, and the page says what waits until then.
+// writes the rows with the manager as giver and the context `reconsent`. The optional text alone
+// comes here too, for a dependant or for the viewer (`own`): only the viewer's own page acts for
+// nobody. The required tick is needed to save here; "Do it later" is always there, and the page
+// says what waits until then.
 // An unticked required box is never sent as a refusal: this page gives consent, it does not
 // withdraw it (that is the consent history page, with its own confirm).
 import { Link } from '@inertiajs/react';
@@ -35,8 +37,7 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
     const [clientErrors, setClientErrors] = useState<FieldErrors>({});
     const [submits, setSubmits] = useState(0);
     const name = props.person.name;
-    // The optional text alone: nothing is needed and nothing waits for it. The person may be the
-    // viewer, and the page is not told, so it speaks about the person and not "for" them.
+    // The optional text alone: nothing is needed and nothing waits for it.
     const optionalOnly =
         props.documents.length > 0 &&
         !props.documents.some((document) => document.required);
@@ -63,10 +64,12 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
                     : t('accounts.picker.consent_needed', { name })
             }
             documentTitle={t('accounts.consent_person.card')}
-            personName={optionalOnly ? null : name}
+            personName={props.own ? null : name}
             intro={
                 optionalOnly
-                    ? t('accounts.consent_person.optional_intro', { name })
+                    ? props.own
+                        ? t('accounts.consent_person.optional_intro_own')
+                        : t('accounts.consent_person.optional_intro', { name })
                     : props.documents.length > 0
                       ? t('accounts.consent_person.intro', { name })
                       : undefined
@@ -158,7 +161,7 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
                                 key={document.key}
                                 text={document}
                                 label={
-                                    optionalOnly
+                                    props.own
                                         ? undefined
                                         : document.required
                                           ? t(
