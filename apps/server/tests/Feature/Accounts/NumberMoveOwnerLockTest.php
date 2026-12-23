@@ -201,11 +201,11 @@ it('leaves the holder of the new number no way to undo the lock: PIN reset, sign
     }
     $signIn->assertStatus(423)->assertJsonPath('code', 'account_locked');
 
-    // Another support move, even one that two staff let through, moves a locked account and leaves the lock on it.
+    // Another support move: the answer is the usual one, and nothing opens. A marked account takes only the way back (H-1).
     $this->clock->advance('2 minutes');
-    $again = MoveFixtures::request($user->refresh());
-    MoveFixtures::check($this->checker, $again->id, 'Video call at one', 'Checked');
-    ownerLockApprove($again);
+    MoveFixtures::submit('api', MoveFixtures::ticket(FlowsFixtures::phone()), MoveFixtures::form($user->refresh()))->assertStatus(202);
+    expect(PhoneChangeRequest::query()->where('user_id', $user->id)->whereIn('status', ['pending', 'verified'])->count())->toBe(0)
+        ->and($user->refresh()->phone_enc)->toBe($new);
 
     expect($user->refresh()->status)->toBe('locked')
         ->and(app(PinHasher::class)->check($user->id, FlowsFixtures::PIN, $user->pin_hash))->toBeTrue()
