@@ -275,7 +275,7 @@
     "doctors_admin.types.empty": "No document type yet",
     "doctors_admin.types.column.asked": "Asked of",
     "doctors_admin.types.column.formats": "Accepted files",
-    "doctors_admin.types.column.also": "It also has",
+    "doctors_admin.types.column.also": "Details",
     "doctors_admin.types.also.none": "No number, no end date",
     "doctors_admin.types.asked.always": "Every doctor",
     "doctors_admin.types.asked.non_gp_speciality": "Specialists only",

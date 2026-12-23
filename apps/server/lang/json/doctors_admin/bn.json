@@ -275,7 +275,7 @@
     "doctors_admin.types.empty": "এখনও কোনো নথির ধরন নেই",
     "doctors_admin.types.column.asked": "কার কাছে চাওয়া হয়",
     "doctors_admin.types.column.formats": "যে ফাইল নেওয়া হয়",
-    "doctors_admin.types.column.also": "আরও যা আছে",
+    "doctors_admin.types.column.also": "বিবরণ",
     "doctors_admin.types.also.none": "নম্বর বা মেয়াদ নেই",
     "doctors_admin.types.asked.always": "সব ডাক্তার",
     "doctors_admin.types.asked.non_gp_speciality": "শুধু বিশেষজ্ঞ",
