@@ -18,6 +18,8 @@ final class UploadRefusal
         'active_content' => 'pdf_not_plain',
         'pdf_unreadable' => 'pdf_not_plain',
         'pdf_encrypted' => 'pdf_locked',
+        'pdf_pages' => 'pdf_too_many_pages',
+        'pdf_picture_too_large' => 'pdf_picture_too_large',
         'image_too_small' => 'picture_too_small',
         'image_too_large' => 'picture_too_large',
         'image_unreadable' => 'picture_unreadable',

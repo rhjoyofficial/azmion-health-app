@@ -65,13 +65,13 @@ const SAMPLE_DATA_MENUS = [
     'PAT' => null, 'FAD' => null, 'CG' => null, 'DOC' => null, 'DUT' => null, 'SUP' => null,
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
-    'OPS' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'staff', 'areas', 'helplines', 'hospitals', 'security'],
+    'OPS' => ['home', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'staff', 'areas', 'helplines', 'hospitals', 'security'],
     'FIN' => ['home', 'settings-all', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'helplines', 'hospitals', 'security'],
-    'ML' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'ML' => ['home', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ADM' => [
-        'home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'roles', 'staff',
-        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
+        'home', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all',
+        'roles', 'staff', 'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
     ],
     'APR' => ['home', 'settings-all', 'security'],
 ];

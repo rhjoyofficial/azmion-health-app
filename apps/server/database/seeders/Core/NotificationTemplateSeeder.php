@@ -52,10 +52,40 @@ final class NotificationTemplateSeeder extends Seeder
         'security.admin_role_granted' => ['অ্যাডমিন ভূমিকা দেওয়া হয়েছে', 'একজন অ্যাডমিন আরেকটি অ্যাকাউন্টকে অ্যাডমিন ভূমিকা দিয়েছেন। কর্মী তালিকায় দেখুন।', 'Admin role given', 'An admin gave the admin role to another account. See the staff list.'],
     ];
 
-    /** plan-WP-11 decision 51, group A: in-app only, general words. @var array<string, array{0: string, 1: string, 2: string, 3: string}> */
+    /** plan-WP-11 decision 51: in-app only, general words. @var array<string, array{0: string, 1: string, 2: string, 3: string}> */
     public const array DOCTORS = [
         'doctor.application_received' => ['আপনার আবেদন জমা হয়েছে', 'একজন যাচাইকারী আপনার আবেদন দেখবেন। উত্তর এলে আপনি বার্তা পাবেন।', 'Your application was sent', 'A reviewer will check your application. You get a message when there is an answer.'],
         'staff.doctor_application_waiting' => ['ডাক্তারের আবেদন যাচাইয়ের অপেক্ষায়', 'একজন ডাক্তারের আবেদন, নথি বা প্রোফাইল পরিবর্তন যাচাইয়ের অপেক্ষায় আছে।', 'A doctor waits for review', 'An application, a document or a profile change of a doctor waits for review.'],
+        'doctor.schedule_changed_by_staff' => ['আপনার সময়সূচি বদলানো হয়েছে', 'দরদীর একজন কর্মী আপনার সময়সূচি বদলেছেন। নতুন সময়সূচি দেখে নিন।', 'Your schedule was changed', 'Dorodi staff changed your schedule. Please check the new one.'],
+    ];
+
+    /**
+     * The notices of the fee offers (plan-WP-11 decisions 26, 30, 51), key => [bn title, bn body, en title, en body]. The
+     * doctor reads the amount and the day; staff read only that there is news.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array FEES = [
+        'doctor.fee_offer_made' => ['ফির নতুন প্রস্তাব', 'অফিস আপনার জন্য {{fee}} ফির প্রস্তাব দিয়েছে, {{day}} থেকে। কনসোলে দেখে উত্তর দিন।', 'New fee offer', 'The office offers you a fee of {{fee}} from {{day}}. Open the console to answer.'],
+        'doctor.fee_offer_countered' => ['ফির প্রস্তাবের উত্তর এসেছে', 'আপনার প্রস্তাবের উত্তরে অফিস {{fee}} বলেছে, {{day}} থেকে। কনসোলে দেখে উত্তর দিন।', 'Another amount was offered', 'The office answered your offer with {{fee}} from {{day}}. Open the console to answer.'],
+        'doctor.fee_offer_accepted' => ['ফির প্রস্তাবে অফিস রাজি', 'আপনার প্রস্তাব করা {{fee}} ফি {{day}} থেকে চালু হবে।', 'Your fee offer was accepted', 'The fee of {{fee}} you offered starts on {{day}}.'],
+        'doctor.fee_offer_declined' => ['ফির প্রস্তাবে অফিস রাজি হয়নি', 'আপনার {{fee}} ফির প্রস্তাবে অফিস রাজি হয়নি। কারণ কনসোলে দেখুন।', 'Your fee offer was declined', 'The office declined your offer of {{fee}}. The reason is in the console.'],
+        'doctor.fee_offer_withdrawn' => ['ফির প্রস্তাব ফিরিয়ে নেওয়া হয়েছে', 'অফিস তার {{fee}} ফির প্রস্তাব ফিরিয়ে নিয়েছে।', 'A fee offer was withdrawn', 'The office withdrew its offer of {{fee}}.'],
+        'doctor.fee_future_withdrawn' => ['নতুন ফি চালু হচ্ছে না', '{{day}} থেকে {{fee}} ফি চালু হওয়ার কথা ছিল। অফিস তা ফিরিয়ে নিয়েছে, তাই আগের ফি থাকবে।', 'The new fee will not start', 'The fee of {{fee}} from {{day}} was withdrawn by the office. The fee you have now stays.'],
+        'staff.fee_offer_waiting' => ['ফির প্রস্তাবে নতুন খবর', 'একজন ডাক্তার ফির প্রস্তাব দিয়েছেন বা উত্তর দিয়েছেন। ডাক্তারের পাতায় ফি অংশে দেখুন।', 'News about a fee offer', 'A doctor made or answered a fee offer. See the fees on the page of the doctor.'],
+    ];
+
+    /**
+     * The duty roster (plan-WP-11 decision 52, group E1), to the doctor concerned. {{date}}, {{from}} and {{to}} are Dhaka
+     * time; a doctor taken off a shift gets the notice of a cancelled one.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}> as SECURITY
+     */
+    public const array ROSTER = [
+        'doctor.shift_published' => ['নতুন ডিউটি', '{{date}} তারিখে {{from}} থেকে {{to}} আপনার ডিউটি আছে। "আমার শিফট" পাতায় দেখুন।', 'New duty shift', 'You are on duty on {{date}} from {{from}} to {{to}}. See "My shifts".'],
+        'doctor.shift_changed' => ['ডিউটির সময় বদলেছে', 'আপনার ডিউটির নতুন সময়: {{date}}, {{from}} থেকে {{to}}।', 'Duty shift changed', 'The new time of your duty: {{date}}, {{from}} to {{to}}.'],
+        'doctor.shift_cancelled' => ['ডিউটি বাতিল', '{{date}} তারিখে {{from}} থেকে {{to}} আপনার ডিউটি বাতিল হয়েছে।', 'Duty shift cancelled', 'Your duty on {{date}} from {{from}} to {{to}} is cancelled.'],
+        'doctor.duty_roles_changed' => ['ডিউটির দায়িত্ব বদলেছে', '{{date}} তারিখে আপনার ডিউটির দায়িত্ব বদলানো হয়েছে। প্রশ্ন থাকলে অপারেশনস টিমকে জানান।', 'Duty roles changed', 'Your duty roles were changed on {{date}}. If you have a question, ask the operations team.'],
     ];
 
     /**
@@ -140,7 +170,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::FEES, ...self::ROSTER] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

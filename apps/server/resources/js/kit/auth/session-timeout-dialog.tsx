@@ -7,6 +7,9 @@
 import { router, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
+    Banknote,
+    CalendarDays,
+    CalendarClock,
     FileText,
     House,
     ShieldCheck,
@@ -155,12 +158,27 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: House,
             href: '/console',
         },
+        // WP-11: every doctor sees it until the console menu of WP-19 asks for a key; a doctor
+        // without a duty role gets the 404 of the page.
+        {
+            key: 'shifts',
+            labelKey: 'roster.my.title',
+            icon: CalendarClock,
+            href: '/console/shifts',
+        },
         {
             // No key: an applicant has no role, and the page answers 404 to a login without an application.
             key: 'application',
             labelKey: 'nav.console.application',
             icon: FileText,
             href: '/console/application',
+        },
+        {
+            key: 'schedule',
+            labelKey: 'nav.console.schedule',
+            icon: CalendarDays,
+            href: '/console/schedule',
+            permission: 'doctors.schedule.edit_own',
         },
         {
             key: 'credentials',
@@ -175,6 +193,13 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: UserRound,
             href: '/console/profile',
             permission: 'doctors.application.submit_own',
+        },
+        {
+            // No key, as the application: the offer flow begins before the approval.
+            key: 'fee-offers',
+            labelKey: 'fees.own.title',
+            icon: Banknote,
+            href: '/console/fee-offers',
         },
         {
             key: 'security',
@@ -204,7 +229,15 @@ export function AuthWorkArea({
 }: {
     surface: AuthSurface;
     title: string;
-    activeKey: 'home' | 'application' | 'credentials' | 'profile' | 'security';
+    activeKey:
+        | 'home'
+        | 'shifts'
+        | 'application'
+        | 'schedule'
+        | 'credentials'
+        | 'profile'
+        | 'fee-offers'
+        | 'security';
     children: ReactNode;
 }) {
     const { t } = useI18n();

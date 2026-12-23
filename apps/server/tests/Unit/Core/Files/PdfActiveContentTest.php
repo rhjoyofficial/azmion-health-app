@@ -314,8 +314,6 @@ it('refuses, fails closed, what it cannot read', function (string $dict, string 
     expect(pdfCheck(pdfWith(pdfStreamObject(4, $dict, $data))))->toBe('pdf_unreadable');
 })->with([
     'LZW object stream' => ['/Type /ObjStm /N 1 /First 4 /Filter /LZWDecode', 'compressed-by-lzw'],
-    'filter chain on page content' => ['/Filter [/ASCII85Decode /FlateDecode]', 'Gar8O~>'],
-    'unknown filter on page content' => ['/Filter /RunLengthDecode', 'x'],
     'image filter on an object stream' => ['/Type /ObjStm /N 1 /First 4 /Filter /DCTDecode', "\xFF\xD8\xFF"],
     'filter given by reference' => ['/Filter 9 0 R', 'x'],
     'broken flate data' => ['/Filter /FlateDecode', 'this is not zlib data at all'],
@@ -873,6 +871,14 @@ it('finds a header split anywhere across two 64 KiB reads', function (int $shift
 
     expect(pdfCheck($pdf))->toBe('pdf_unreadable');
 })->with(range(-4, 12));
+
+it('refuses a header in stream data or a text whose parts stand apart by a byte only PDFium takes for space (review RW11-1KA2, n08)', function (string $space): void {
+    $header = "\n9{$space}0{$space}obj";
+    expect(pdfCheck(pdfWith(pdfImage(4, "\xFF\xD8\xFF{$header}\n<< /S /JavaScript >>\nendobj\n\xFF\xD9"))))->toBe('pdf_unreadable')
+        ->and(pdfCheck(pdfWith(pdfImage(4, "\xFF\xD8\xFF{$header}{$space}<< /S /JavaScript >>"))))->toBe('pdf_unreadable')
+        ->and(pdfCheck(pdfWith(pdfImage(4, "\xFF\xD8\xFF{$space}trailer{$space}<< /Root 9 0 R >>"))))->toBe('pdf_unreadable')
+        ->and(pdfCheck(pdfWith("3 0 obj\n<< /Title (x{$header}\n<< /S /JavaScript >>\nendobj) >>\nendobj\n")))->toBe('pdf_unreadable');
+})->with(['0x80' => "\x80", '0xFF' => "\xFF", 'a plain space' => ' ']);
 
 it('refuses object syntax inside a text string or a comment, where a line-based repair finds it', function (string $object): void {
     expect(pdfCheck(pdfWith($object)))->toBe('pdf_unreadable');

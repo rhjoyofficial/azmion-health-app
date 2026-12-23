@@ -39,7 +39,25 @@ export const adminNav: NavNode[] = [
         key: 'operations',
         labelKey: 'admin_nav.operations',
         icon: Users,
-        children: [],
+        children: [
+            // WP-11 group C: departments, specialities and their fees (AD-13; either key, the route's can_any).
+            {
+                key: 'specialities',
+                labelKey: 'admin_nav.specialities_fees',
+                href: '/admin/specialities',
+                permissions: [
+                    'doctors.specialities.manage',
+                    'payments.settings.change',
+                ],
+            },
+            // WP-11 (group E1): the duty roster, planned by OPS, ML and ADM.
+            {
+                key: 'duty-roster',
+                labelKey: 'admin_nav.duty_roster',
+                href: '/admin/roster',
+                permissions: ['doctors.roster.manage'],
+            },
+        ],
     },
     {
         key: 'clinical',

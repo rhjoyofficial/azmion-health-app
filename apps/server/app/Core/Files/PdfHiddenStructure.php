@@ -12,7 +12,7 @@ namespace App\Core\Files;
  * this check never read. Any such pattern is refused (pdf_unreadable).
  *
  * The header search is at least as permissive as those readers: two numbers (signs and decimal points allowed, as
- * pdf.js's lexer takes "+7" and "7.0") separated by any whitespace (pdf.js's \s and NUL) or comments, then "obj"
+ * pdf.js's lexer takes "+7" and "7.0") separated by any whitespace (pdf.js's \s and NUL, PDFium's 0x80 and 0xFF) or comments, then "obj"
  * not followed by a letter. It runs twice, once reading "%" as a comment between the numbers (a lexer) and once as
  * a plain byte (a reader starting inside the comment). A state machine, so a header split across reads is found
  * however long its whitespace runs.
@@ -27,7 +27,7 @@ final class PdfHiddenStructure
     private const string DIGITS = '0123456789';
 
     /** Between two numbers: signs and points (part of a number to pdf.js) and whitespace. */
-    private const string BETWEEN = ".+-\0\t\n\x0B\f\r \xA0";
+    private const string BETWEEN = ".+-\0\t\n\x0B\f\r \xA0\x80\xFF";
 
     private const string NUMBERS_AND_BETWEEN = '0123456789'.self::BETWEEN;
 
@@ -49,8 +49,8 @@ final class PdfHiddenStructure
 
     private const int OBJ = 8;
 
-    /** Regex class body: whitespace (with pdf.js's \v and no-break space) and PDF delimiters. */
-    private const string DELIMITED = '\x00\t\n\x0B\f\r \xA0()<>\[\]{}\/%';
+    /** Regex class body: whitespace (with pdf.js's \v and no-break space, PDFium's 0x80 and 0xFF) and PDF delimiters. */
+    private const string DELIMITED = '\x00\t\n\x0B\f\r \xA0\x80\xFF()<>\[\]{}\/%';
 
     private const string STREAM_KEYWORD = '/(?<![^'.self::DELIMITED.'])(?:startxref|trailer|xref)(?=['.self::DELIMITED.'])/';
 

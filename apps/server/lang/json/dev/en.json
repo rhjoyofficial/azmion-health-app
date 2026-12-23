@@ -21,5 +21,6 @@
     "dev.sections.data": "Data and display",
     "dev.sections.doctors": "Doctors and their documents",
     "dev.sections.navigation": "Navigation",
+    "dev.sections.schedule": "Schedule",
     "dev.sections.pending": "This section is built by its group next."
 }

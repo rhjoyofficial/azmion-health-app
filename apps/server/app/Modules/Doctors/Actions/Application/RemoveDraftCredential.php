@@ -7,6 +7,7 @@ namespace App\Modules\Doctors\Actions\Application;
 use App\Core\Audit\AuditLogger;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
+use App\Core\Http\ETag;
 use App\Models\User;
 use App\Modules\Doctors\Enums\CredentialStatus;
 use App\Modules\Doctors\Models\DoctorCredential;
@@ -18,7 +19,8 @@ use Throwable;
 
 /**
  * Takes an own document that nobody has decided about out of an application that can still be changed: the rows in the
- * transaction, the files after the commit. A decided document stays, it is part of what the reviewer saw.
+ * transaction, the files after the commit. A decided document stays, it is part of what the reviewer saw; so does one that
+ * was accepted once and waits again (PapersToCheckAgain).
  */
 final class RemoveDraftCredential
 {
@@ -33,7 +35,7 @@ final class RemoveDraftCredential
     {
         DB::transaction(function () use ($user, $credentialId): void {
             $doctor = $this->own->lockApplication($user);
-            $credential = $doctor->credentials()->whereKey($credentialId)->where('status', CredentialStatus::Pending->value)->first()
+            $credential = $doctor->credentials()->whereKey($credentialId)->where('status', CredentialStatus::Pending->value)->whereNull('verified_at')->first()
                 ?? throw (new ModelNotFoundException)->setModel(DoctorCredential::class);
             $files = StoredFile::query()->whereKey($credential->file_id)
                 ->orWhereIn('id', $credential->pages()->reorder()->select('file_id'))->get();
@@ -42,7 +44,7 @@ final class RemoveDraftCredential
                 'type' => $credential->type, 'number_masked' => $credential->maskedNumber(), 'file_ids' => $files->modelKeys(),
             ]);
             $credential->delete();
-            $doctor->touch();
+            ETag::touch('doctors', $doctor->id);
             DB::afterCommit(function () use ($files): void {
                 foreach ($files as $file) {
                     try {
