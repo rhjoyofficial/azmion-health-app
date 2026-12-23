@@ -15,6 +15,8 @@ use App\Modules\Accounts\Jobs\PurgePhoneMoveEvidenceJob;
 use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Doctors\Jobs\GenerateSlotsJob;
+use App\Modules\Doctors\Jobs\PruneDoctorDraftsJob;
+use App\Modules\Doctors\Jobs\PruneRejectedApplicationsJob;
 use App\Modules\Doctors\Jobs\PruneSlotsJob;
 use App\Modules\Doctors\Jobs\ShiftTickJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
@@ -69,6 +71,10 @@ Schedule::job(new OwnAccountAgeJob)->dailyAt('06:00')->timezone('Asia/Dhaka')->w
 // Bookable times (plan-WP-11 decision 37): the new last day for every doctor, then the old free ones go.
 Schedule::job(new GenerateSlotsJob)->dailyAt('01:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 Schedule::job(new PruneSlotsJob)->dailyAt('02:30')->timezone('Asia/Dhaka')->withoutOverlapping();
+
+// Applications nobody finished, and rejected ones (plan-WP-11 decision 11): erased on the day their page names.
+Schedule::job(new PruneDoctorDraftsJob)->dailyAt('03:45')->timezone('Asia/Dhaka')->withoutOverlapping();
+Schedule::job(new PruneRejectedApplicationsJob)->dailyAt('03:50')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();

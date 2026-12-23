@@ -62,6 +62,7 @@ final class Doctor extends Model implements DeclaresAuditFields
             'credentials_valid_until' => AuditField::Clear,
             'reapply_allowed_from' => AuditField::Clear,
             'erase_after' => AuditField::Clear,
+            'retention_override_by' => AuditField::Clear,
             'duty_roles' => AuditField::Clear,
             'full_name' => AuditField::Personal,
             'sex' => AuditField::Personal,
