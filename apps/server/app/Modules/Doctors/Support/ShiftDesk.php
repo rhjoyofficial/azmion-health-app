@@ -12,6 +12,7 @@ use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
 use App\Modules\Doctors\Enums\ShiftStatus;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
+use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use App\Modules\Foundation\Support\AccessGuard;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Closure;
@@ -39,10 +40,13 @@ final class ShiftDesk
         return $this->guard->check($actor, PermissionKeys::DOCTOR_ROSTER_MANAGE, $reason, stepUp: false);
     }
 
-    /** The members of a shift: staff with a reason, or the supervisor of that shift, who is asked for none. */
-    public function memberEditor(User $actor, DutyShift $shift, ?string $reason, ?DutyShiftMember $member = null): ?string
+    /**
+     * The members of a shift: staff with a reason, or the supervisor of that shift, who is asked for none. $subject: the
+     * seat that goes, or the swap request that is decided.
+     */
+    public function memberEditor(User $actor, DutyShift $shift, ?string $reason, DutyShiftMember|DutyShiftSwapRequest|null $subject = null): ?string
     {
-        Gate::forUser($actor)->authorize('manageMembers', $member === null ? $shift : [$shift, $member]);
+        Gate::forUser($actor)->authorize('manageMembers', $subject === null ? $shift : [$shift, $subject]);
         if ($actor->account_kind === 'staff') {
             return $this->guard->check($actor, PermissionKeys::DOCTOR_ROSTER_MANAGE, (string) $reason, stepUp: false);
         }

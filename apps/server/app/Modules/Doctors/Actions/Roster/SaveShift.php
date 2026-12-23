@@ -18,6 +18,7 @@ use App\Modules\Doctors\Support\DoctorProblem;
 use App\Modules\Doctors\Support\SeatRules;
 use App\Modules\Doctors\Support\ShiftDesk;
 use App\Modules\Doctors\Support\ShiftLock;
+use App\Modules\Doctors\Support\SwapRequests;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 
@@ -30,6 +31,7 @@ final class SaveShift
     public function __construct(
         private readonly ShiftDesk $desk,
         private readonly SeatRules $rules,
+        private readonly SwapRequests $requests,
         private readonly SettingsService $settings,
         private readonly Clock $clock,
         private readonly AuditLogger $audit,
@@ -94,6 +96,7 @@ final class SaveShift
         if ($shift->isLive() && $changed !== []) {
             $this->desk->reconcile($doctorIds);
             $this->desk->tell($shift, $doctorIds, 'doctor.shift_changed');
+            $this->requests->askAgain($shift);
         }
         ShiftLock::touch($shift->id);
 

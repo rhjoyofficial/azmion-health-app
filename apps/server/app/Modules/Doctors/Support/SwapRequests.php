@@ -5,16 +5,19 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Support;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Http\ETag;
+use App\Core\Http\StaleWrite;
 use App\Core\Time\Clock;
-use App\Core\Time\DateFormat;
-use App\Core\Time\DhakaTime;
 use App\Models\User;
+use App\Modules\Doctors\Enums\ShiftStatus;
 use App\Modules\Doctors\Enums\SwapCloseReason;
+use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use Illuminate\Support\Facades\DB;
 
 /**
- * The ends of a swap request that nobody decided (plan-WP-11 decision 45). Whoever removes a seat, cancels a shift or
+ * What the Actions on a swap request share: the shift under its lock, the refusals, and a question that is asked again.
+ * And the ends of a swap request that nobody decided (plan-WP-11 decision 45). Whoever removes a seat, cancels a shift or
  * marks a doctor as left closes the open requests first, in the same transaction, and both doctors are told. The caller
  * holds the shift row already (lock order of decision 31), so an approval and a removal of one seat never both happen:
  * each takes the request only while it is `open`.
@@ -25,6 +28,57 @@ final class SwapRequests
         private readonly Clock $clock,
         private readonly AuditLogger $audit,
     ) {}
+
+    public static function refuse(string $problem, int $status = 409, string $field = 'form'): DoctorProblem
+    {
+        return new DoctorProblem($problem, $status, $field, 'roster_swaps');
+    }
+
+    /**
+     * The shift, with its row locked: published, not cancelled, and not started by the clock. A stopped tick opens nothing.
+     *
+     * @throws DoctorProblem 409 `shift_cancelled`, `shift_started`
+     */
+    public function coming(string $shiftId): DutyShift
+    {
+        if (DB::update('UPDATE duty_shifts SET updated_at = updated_at WHERE id = ?::uuid', [$shiftId]) === 0) {
+            throw new StaleWrite;
+        }
+        $shift = DutyShift::query()->findOrFail($shiftId);
+        if ($shift->status === ShiftStatus::Cancelled->value) {
+            throw ShiftDesk::refuse('shift_cancelled');
+        }
+        if ($shift->published_at === null || ! $shift->isLive() || $shift->starts_at <= $this->clock->now()) {
+            throw ShiftDesk::refuse('shift_started');
+        }
+
+        return $shift;
+    }
+
+    /**
+     * The hours of the shift or the role of the seat changed: a yes was given for something else, so the named colleague is
+     * asked again and an answer from the older page is stale. The caller holds the shift row and has saved the change.
+     * Nothing for a shift that has started: its requests are over.
+     */
+    public function askAgain(DutyShift $shift, ?string $memberId = null): void
+    {
+        if ($shift->starts_at <= $this->clock->now()) {
+            return;
+        }
+        $open = DutyShiftSwapRequest::query()->with('colleague')->where('duty_shift_id', $shift->id)->where('status', 'open')->whereNotNull('to_doctor_id')
+            ->when($memberId !== null, fn ($query) => $query->where('duty_shift_member_id', $memberId))->orderBy('id')->get();
+        foreach ($open as $request) {
+            // The one who asked may take it back at this moment: only what is open still is asked again.
+            if (DB::update("UPDATE duty_shift_swap_requests SET colleague_answer = 'waiting', colleague_answered_at = NULL WHERE id = ? AND status = 'open'", [$request->id]) === 0) {
+                continue;
+            }
+            ETag::touch('duty_shift_swap_requests', $request->id);
+            if ($request->colleague_answer !== 'waiting') {
+                $this->audit->audit('duty_swap.answered', $request, ['colleague_answer' => $request->colleague_answer], ['colleague_answer' => 'waiting'], 'shift changed');
+            }
+            SwapNotices::send(SwapNotices::ASKED, $shift, $request->colleague?->user_id);
+        }
+    }
 
     /** The open request of one seat, before the seat goes. @return int how many were closed */
     public function closeForMember(string $memberId, User $actor, SwapCloseReason $reason): int
@@ -74,7 +128,7 @@ final class SwapRequests
             );
             foreach ($this->requests($rows) as $request) {
                 $this->audit->audit('duty_swap.closed', $request, ['status' => 'open'], ['status' => 'closed'], $reason->value);
-                $this->tell($request);
+                SwapNotices::send(SwapNotices::CLOSED, $request->dutyShift, $request->requested_by, $request->colleague?->user_id);
             }
 
             return count($rows);
@@ -88,15 +142,5 @@ final class SwapRequests
     private function requests(array $rows): iterable
     {
         return DutyShiftSwapRequest::query()->with(['dutyShift', 'colleague'])->whereKey(array_column($rows, 'id'))->orderBy('id')->get();
-    }
-
-    /** The one who asked and the named colleague, if there is one. */
-    private function tell(DutyShiftSwapRequest $request): void
-    {
-        $start = DhakaTime::toDhaka($request->dutyShift->starts_at);
-        $values = ['date' => DateFormat::date($start), 'time' => DateFormat::time($start)];
-        foreach (array_unique(array_filter([$request->requested_by, $request->colleague?->user_id])) as $userId) {
-            DoctorNotices::sendAfterCommit($userId, 'doctor.shift_swap_closed', $values);
-        }
     }
 }

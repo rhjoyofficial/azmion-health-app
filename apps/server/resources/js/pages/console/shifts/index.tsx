@@ -68,7 +68,7 @@ export default function ConsoleShifts(props: ShiftsPageProps) {
                 <SwapAnswer
                     swapAsks={props.swapAsks}
                     swapDecisions={props.swapDecisions}
-                    colleagues={props.colleagues}
+                    seatChoices={props.seatChoices}
                 />
                 <WeekNav week={props.week} />
                 <section className="flex flex-col gap-3">

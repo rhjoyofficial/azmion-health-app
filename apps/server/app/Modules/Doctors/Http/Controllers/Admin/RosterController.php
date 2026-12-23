@@ -15,16 +15,19 @@ use App\Modules\Doctors\Actions\Roster\DeleteDraftShift;
 use App\Modules\Doctors\Actions\Roster\PublishShift;
 use App\Modules\Doctors\Actions\Roster\RemoveShiftMember;
 use App\Modules\Doctors\Actions\Roster\SaveShift;
+use App\Modules\Doctors\Actions\Roster\Swap\DecideShiftSwap;
 use App\Modules\Doctors\Enums\MemberRole;
 use App\Modules\Doctors\Http\Requests\Roster\CopyWeekRequest;
 use App\Modules\Doctors\Http\Requests\Roster\PublishShiftRequest;
 use App\Modules\Doctors\Http\Requests\Roster\RosterMemberRequest;
 use App\Modules\Doctors\Http\Requests\Roster\RosterReasonRequest;
 use App\Modules\Doctors\Http\Requests\Roster\SaveShiftRequest;
+use App\Modules\Doctors\Http\Requests\Roster\SwapDecisionRequest;
 use App\Modules\Doctors\Http\Support\RosterPage;
 use App\Modules\Doctors\Http\Support\RosterView;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
+use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use App\Modules\Doctors\Support\DoctorProblem;
 use Closure;
 use Illuminate\Http\RedirectResponse;
@@ -47,40 +50,47 @@ final class RosterController
 
     public function store(SaveShiftRequest $request, SaveShift $save): RedirectResponse
     {
-        return $this->answer('created', fn () => $save->handle(self::actor($request), null, $request->kind(), $request->specialityId(),
+        return $this->answer('roster.toast.created', fn () => $save->handle(self::actor($request), null, $request->kind(), $request->specialityId(),
             $request->startsAt(), $request->endsAt(), null, $request->reason()));
     }
 
     public function update(SaveShiftRequest $request, DutyShift $shift, SaveShift $save): RedirectResponse
     {
-        return $this->answer('saved', fn () => $save->handle(self::actor($request), $shift, $request->kind(), $request->specialityId(),
+        return $this->answer('roster.toast.saved', fn () => $save->handle(self::actor($request), $shift, $request->kind(), $request->specialityId(),
             $request->startsAt(), $request->endsAt(), ETag::sent($request), $request->reason()));
     }
 
     public function destroy(RosterReasonRequest $request, DutyShift $shift, DeleteDraftShift $delete): RedirectResponse
     {
-        return $this->answer('deleted', fn () => $delete->handle(self::actor($request), $shift, ETag::sent($request), $request->reason()));
+        return $this->answer('roster.toast.deleted', fn () => $delete->handle(self::actor($request), $shift, ETag::sent($request), $request->reason()));
     }
 
     public function addMember(RosterMemberRequest $request, DutyShift $shift, AddShiftMember $add): RedirectResponse
     {
-        return $this->answer('member_added', fn () => $add->handle(self::actor($request), $shift, (string) $request->validated('doctor_id'),
+        return $this->answer('roster.toast.member_added', fn () => $add->handle(self::actor($request), $shift, (string) $request->validated('doctor_id'),
             MemberRole::from((string) $request->validated('role')), ETag::sent($request), $request->reason()));
     }
 
     public function removeMember(RosterReasonRequest $request, DutyShift $shift, DutyShiftMember $member, RemoveShiftMember $remove): RedirectResponse
     {
-        return $this->answer('member_removed', fn () => $remove->handle(self::actor($request), $shift, $member, ETag::sent($request), $request->reason()));
+        return $this->answer('roster.toast.member_removed', fn () => $remove->handle(self::actor($request), $shift, $member, ETag::sent($request), $request->reason()));
     }
 
     public function publish(PublishShiftRequest $request, DutyShift $shift, PublishShift $publish): RedirectResponse
     {
-        return $this->answer('published', fn () => $publish->handle(self::actor($request), $shift, $request->boolean('confirm'), ETag::sent($request), $request->reason()));
+        return $this->answer('roster.toast.published', fn () => $publish->handle(self::actor($request), $shift, $request->boolean('confirm'), ETag::sent($request), $request->reason()));
     }
 
     public function cancel(RosterReasonRequest $request, DutyShift $shift, CancelShift $cancel): RedirectResponse
     {
-        return $this->answer('cancelled', fn () => $cancel->handle(self::actor($request), $shift, ETag::sent($request), $request->reason()));
+        return $this->answer('roster.toast.cancelled', fn () => $cancel->handle(self::actor($request), $shift, ETag::sent($request), $request->reason()));
+    }
+
+    /** The tab "Swap requests" (group E2, decision 45). */
+    public function decideSwap(SwapDecisionRequest $form, DutyShiftSwapRequest $request, DecideShiftSwap $decide): RedirectResponse
+    {
+        return $this->answer('roster_swaps.toast.'.($form->approves() ? 'approved' : 'declined'),
+            fn () => $decide->handle(self::actor($form), $request, $form->approves(), $form->doctorId(), $form->reason()));
     }
 
     /** Opens the new week. Who was left out is in the session for one page, never in the address (review L6). */
@@ -111,7 +121,7 @@ final class RosterController
             }
             throw $e;
         }
-        Inertia::flash('toast', ['type' => 'success', 'message' => Words::get('roster.toast.'.$toast)]);
+        Inertia::flash('toast', ['type' => 'success', 'message' => Words::get($toast)]);
 
         return redirect()->back(303, [], PublicUrl::to('/admin/roster'));
     }
