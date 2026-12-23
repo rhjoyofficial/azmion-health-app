@@ -20,6 +20,7 @@ final class AcceptInvitationRequest extends FormRequest
             'code' => ['required', 'string', 'digits:6'],
             'ticks' => ['sometimes', 'nullable', 'array'],
             'versions' => ['sometimes', 'nullable', 'array'],
+            ShownLocale::FIELD => ShownLocale::withVersions(),
         ];
     }
 

@@ -11,6 +11,7 @@ use App\Modules\Accounts\Actions\Family\RemoveDependant;
 use App\Modules\Accounts\Actions\Family\RestoreDependant;
 use App\Modules\Accounts\Http\Requests\DependantRequest;
 use App\Modules\Accounts\Http\Requests\RemoveDependantRequest;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\ConsentPages;
@@ -46,7 +47,7 @@ final class DependantController
     public function store(DependantRequest $request, AddDependant $add): RedirectResponse
     {
         $add->handle(AccountPages::user($request), self::groupId($request), $request->fields(), $request->relationship(),
-            $request->ticks(), $request->versions(), $request->declared());
+            $request->ticks(), $request->versions(), $request->declared(), ShownLocale::of($request));
 
         return redirect()->to(self::FAMILY, 303);
     }

@@ -13,6 +13,7 @@ use App\Modules\Accounts\Actions\Profile\UpdateProfile;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Requests\IdentityRequest;
 use App\Modules\Accounts\Http\Requests\ProfileRequest;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Http\Resources\PersonResource;
 use App\Modules\Accounts\Models\PersonIdentity;
 use App\Modules\Accounts\Support\AccountPages;
@@ -98,7 +99,7 @@ final class ProfileController
 
     public function update(ProfileRequest $request, UpdateProfile $update): RedirectResponse
     {
-        $update->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared());
+        $update->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->fields(), ETag::sent($request), $request->versions(), $request->declared(), ShownLocale::of($request));
 
         return back(303);
     }

@@ -31,6 +31,7 @@ class ProfileRequest extends FormRequest
             'version' => ['sometimes', 'nullable', 'string', 'max:64'],
             'declaration' => ['sometimes', 'nullable', 'boolean'],
             'versions' => ['sometimes', 'nullable', 'array'],
+            ShownLocale::FIELD => ShownLocale::withVersions(),
         ];
     }
 

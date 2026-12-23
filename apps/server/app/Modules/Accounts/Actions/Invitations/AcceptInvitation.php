@@ -10,6 +10,7 @@ use App\Core\Notify\NotificationLink;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Consent\RecordConsent;
 use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\CaregiverLink;
@@ -44,6 +45,7 @@ final class AcceptInvitation
         private readonly ReceivedInvitations $received,
         private readonly Families $families,
         private readonly ConsentRows $consent,
+        private readonly RecordConsent $record,
         private readonly PersonAccess $access,
         private readonly PersonGuard $guard,
         private readonly CaregiverLinks $links,
@@ -58,8 +60,9 @@ final class AcceptInvitation
      * @param  string  $code  six Latin digits
      * @param  array<array-key, mixed>  $ticks
      * @param  array<array-key, mixed>  $versions
+     * @param  string|null  $shownLocale  the language of the text that was ticked; null: the one of the request
      */
-    public function handle(User $invitee, string $invitationId, #[SensitiveParameter] string $code, array $ticks, array $versions, ?string $kind = null): AccountInvitation
+    public function handle(User $invitee, string $invitationId, #[SensitiveParameter] string $code, array $ticks, array $versions, ?string $kind = null, ?string $shownLocale = null): AccountInvitation
     {
         $invitation = $this->received->own($invitee, $invitationId);
         if ($kind !== null && $invitation->kind !== $kind) {
@@ -71,9 +74,9 @@ final class AcceptInvitation
         }
         $this->checkCode($invitation->id, $code);
 
-        return DB::transaction(function () use ($invitee, $invitation): AccountInvitation {
+        return DB::transaction(function () use ($invitee, $invitation, $versions, $shownLocale): AccountInvitation {
             match ($invitation->kind) {
-                'family_adult' => $this->joinFamily($invitee, $invitation),
+                'family_adult' => $this->joinFamily($invitee, $invitation, $versions, $shownLocale),
                 default => $this->openLink($invitee, $invitation),
             };
 
@@ -81,7 +84,8 @@ final class AcceptInvitation
         }, 2);
     }
 
-    private function joinFamily(User $invitee, AccountInvitation $invitation): void
+    /** @param  array<array-key, mixed>  $versions */
+    private function joinFamily(User $invitee, AccountInvitation $invitation, array $versions, ?string $shownLocale): void
     {
         $groupId = (string) $invitation->family_group_id;
         $this->families->lock($groupId);
@@ -99,6 +103,9 @@ final class AcceptInvitation
         if ($live->where('person_id', $person->id)->exists()) {
             throw new AccountsProblem('already_member', 409);
         }
+        // Again and held: a text published since the ticks were checked is not the one that was read.
+        $membership = $this->consent->held($shownLocale, self::MEMBERSHIP)->firstOrFail();
+        ConsentRows::assertVersion($membership, $versions);
         $this->take($invitee, $invitation);
 
         $now = $this->clock->now();
@@ -107,7 +114,7 @@ final class AcceptInvitation
             'can_manage_dependants' => true, 'joined_at' => $now, 'created_at' => $now, 'updated_at' => $now,
         ]));
         $this->audit->audit('family_member.added', $member, after: ['member_role' => 'adult', 'relationship' => $invitation->relationship]);
-        $this->consent->write($invitee, $person->id, $this->consent->current(self::MEMBERSHIP)->firstOrFail(), 'given', 'family');
+        $this->record->handle($person->id, $membership, 'given', 'in_app_tick', 'family', $invitee);
         AccountNotices::sendAfterCommit($inviter, 'accounts.invitation_accepted', ['name' => $person->display_name], new NotificationLink('family_member', $member->id), $person->id);
         $this->families->syncRoles($groupId);
     }
@@ -144,7 +151,7 @@ final class AcceptInvitation
         // Only what is still on offer: a scope switched off since the invitation (recordings) opens nothing (review L4).
         $scopes = CaregiverLinks::ordered(array_intersect($invitation->scopes ?? [], $this->links->offered()));
         $this->audit->audit('caregiver_link.accepted', $link, after: ['person_id' => $person->id, 'caregiver_user_id' => $caregiver->id, 'scopes' => $scopes]);
-        $this->consent->carryToLink($invitation->id, (string) $link->id);
+        $this->record->carryToLink($invitation->id, $link);
         $this->links->open($inviter, $link, $scopes);
         foreach ($this->families->managersOf($person) as $manager) {
             AccountNotices::sendAfterCommit($manager, 'accounts.caregiver_link_active', ['caregiver' => $own->display_name, 'name' => $person->display_name],

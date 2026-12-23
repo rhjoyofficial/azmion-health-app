@@ -9,6 +9,7 @@ use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
 use App\Modules\Accounts\Actions\Invitations\DeclineInvitation;
 use App\Modules\Accounts\Http\Requests\AcceptInvitationRequest;
 use App\Modules\Accounts\Http\Requests\InviteAdultRequest;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\PeopleLists;
 use Illuminate\Http\JsonResponse;
@@ -31,7 +32,7 @@ final class InvitationsController
 
     public function accept(AcceptInvitationRequest $request, AcceptInvitation $accept): JsonResponse
     {
-        $row = $accept->handle(AccountPages::user($request), strtolower((string) $request->route('invitation')), $request->code(), $request->ticks(), $request->versions(), 'family_adult');
+        $row = $accept->handle(AccountPages::user($request), strtolower((string) $request->route('invitation')), $request->code(), $request->ticks(), $request->versions(), 'family_adult', ShownLocale::of($request));
 
         return response()->json(['id' => $row->id, 'status' => $row->status, 'family_id' => $row->family_group_id]);
     }

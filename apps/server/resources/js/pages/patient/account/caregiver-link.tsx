@@ -141,6 +141,7 @@ export default function CaregiverLink(props: CaregiverLinkPageProps) {
                               versions: {
                                   caregiver_link: props.document.version,
                               },
+                              shownLocale: props.document.locale,
                           }),
                 },
             },

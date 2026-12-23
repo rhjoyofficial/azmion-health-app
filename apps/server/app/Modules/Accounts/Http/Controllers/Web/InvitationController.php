@@ -10,6 +10,7 @@ use App\Modules\Accounts\Actions\Invitations\CancelInvitation;
 use App\Modules\Accounts\Actions\Invitations\DeclineInvitation;
 use App\Modules\Accounts\Http\Requests\AcceptInvitationRequest;
 use App\Modules\Accounts\Http\Requests\InviteAdultRequest;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\FamilyLists;
 use App\Modules\Accounts\Support\IssuedCode;
@@ -64,7 +65,7 @@ final class InvitationController
 
     public function accept(AcceptInvitationRequest $request, AcceptInvitation $accept): RedirectResponse
     {
-        $invitation = $accept->handle(AccountPages::user($request), strtolower((string) $request->route('invitation')), $request->code(), $request->ticks(), $request->versions());
+        $invitation = $accept->handle(AccountPages::user($request), strtolower((string) $request->route('invitation')), $request->code(), $request->ticks(), $request->versions(), shownLocale: ShownLocale::of($request));
 
         return redirect()->to($invitation->kind === 'caregiver' ? '/app/caregivers' : '/app/family', 303);
     }

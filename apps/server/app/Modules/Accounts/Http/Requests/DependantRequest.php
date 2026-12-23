@@ -20,6 +20,7 @@ final class DependantRequest extends ProfileRequest
             'relationship' => ['required', 'string', Rule::enum(Relationship::class)],
             'ticks' => ['required', 'array'],
             'versions' => ['required', 'array'],
+            ShownLocale::FIELD => ShownLocale::withVersions(),
             'declaration' => ['sometimes', 'nullable', 'boolean'],
             'family_id' => ['sometimes', 'nullable', 'uuid'],
         ];
