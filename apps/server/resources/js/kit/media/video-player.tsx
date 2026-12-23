@@ -229,7 +229,7 @@ export function VideoPlayer({
 
     return (
         <div className={cn('flex min-w-0 flex-col gap-3', className)}>
-            <div className="relative isolate aspect-video overflow-hidden rounded-xl bg-black max-md:rounded-lg">
+            <div className="relative isolate aspect-video overflow-hidden rounded-xl bg-surface-inverse-deep max-md:rounded-lg">
                 {/* A film with speech brings its captions; without speech there is nothing to write. */}
                 {/* oxlint-disable-next-line jsx-a11y/media-has-caption */}
                 <video
@@ -276,7 +276,7 @@ export function VideoPlayer({
                             onClick={() => start(quality)}
                             className="group/play absolute inset-0 flex items-center justify-center"
                         >
-                            <span className="flex size-18 items-center justify-center rounded-full bg-black text-white transition-transform group-hover/play:scale-105 motion-reduce:transition-none max-md:size-14">
+                            <span className="flex size-18 items-center justify-center rounded-full bg-surface-inverse-deep text-text-on-inverse transition-transform group-hover/play:scale-105 motion-reduce:transition-none max-md:size-14">
                                 {phase === 'asking' ? (
                                     <Spinner />
                                 ) : (
@@ -355,7 +355,7 @@ function Notice({ alert, children }: { alert: boolean; children: ReactNode }) {
     return (
         <div
             role={alert ? 'alert' : 'status'}
-            className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-black p-4 text-center text-body text-white max-md:gap-2"
+            className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-surface-inverse-deep p-4 text-center text-body text-text-on-inverse max-md:gap-2"
         >
             {children}
         </div>
@@ -368,7 +368,7 @@ export function LengthBadge({ seconds }: { seconds: number }) {
     const time = clockText(seconds, digits);
 
     return (
-        <span className="pointer-events-none absolute right-2 bottom-2 rounded-sm bg-black px-1.5 py-0.5 text-caption text-white">
+        <span className="pointer-events-none absolute right-2 bottom-2 rounded-sm bg-surface-inverse-deep px-1.5 py-0.5 text-caption text-text-on-inverse">
             <span aria-hidden>{time}</span>
             <span className="sr-only">{t('site_videos.length', { time })}</span>
         </span>

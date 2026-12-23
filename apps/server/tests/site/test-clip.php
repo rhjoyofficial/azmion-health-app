@@ -28,6 +28,12 @@ if (config('app.env') !== 'local') {
     exit(1);
 }
 
+// The handler of the app prints an error and ends with 0: the journey must see that no clip was made.
+set_exception_handler(function (Throwable $error): never {
+    fwrite(STDERR, $error->getMessage()."\n");
+    exit(1);
+});
+
 const TEST_CLIP_TITLE = 'নমুনা: পরীক্ষার ভিডিও, ঘড়ি চলে';
 const TEST_CLIP_SECONDS = 180;
 
@@ -50,7 +56,7 @@ if (! is_string($id)) {
             'topic_id' => DB::table('health_video_topics')->where('is_active', true)->orderBy('key')->value('id'),
             'title' => TEST_CLIP_TITLE, 'description' => 'পরীক্ষার ছবি: রঙিন নকশা আর একটি চলন্ত ঘড়ি। শুধু একটি সুর শোনা যায়, কোনো কথা নেই।',
             'source_file_id' => $store(ObjectPath::healthVideoSource($id), 'low_data')[0],
-            'duration_seconds' => TEST_CLIP_SECONDS, 'is_sample' => true,
+            'duration_seconds' => TEST_CLIP_SECONDS, 'status' => 'draft', 'is_sample' => true,
         ]);
         foreach (['standard' => 720, 'low_data' => 360] as $kind => $height) {
             [$fileId, $kbps] = $store(ObjectPath::healthVideoRendition($id, $kind), $kind);
