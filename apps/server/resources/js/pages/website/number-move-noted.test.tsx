@@ -10,7 +10,11 @@ import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
 import NumberMoveObject from './number-move-object';
 
 const noted = (
-    <NumberMoveObject state="noted" actions={{ confirm: null, home: '/' }} />
+    <NumberMoveObject
+        state="noted"
+        returns
+        actions={{ confirm: null, home: '/' }}
+    />
 );
 
 useLooks();
