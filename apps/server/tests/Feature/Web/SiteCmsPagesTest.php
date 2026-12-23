@@ -178,7 +178,7 @@ it('sends in low data the smallest copy, or the original of a picture too narrow
     foreach ([SiteFixturesCms::lowData(), ['dorodi_low_data' => '0']] as $cookies) {
         $reads = SiteFixtures::queries(fn () => $this->withUnencryptedCookies($cookies)->get('/bn/about')->assertOk());
         // The menu asks about the files of the health videos; that is no picture.
-        expect(array_filter($reads, fn (string $sql): bool => ! str_contains($sql, 'health_videos') && (str_contains($sql, '"files"') || str_contains($sql, 'FROM files'))))->toHaveCount(1);
+        expect(array_filter($reads, fn (string $sql): bool => ! str_contains($sql, 'health_videos') && (str_contains($sql, '"files"') || str_contains($sql, 'FROM files') || str_contains($sql, 'JOIN files'))))->toHaveCount(1);
     }
 });
 
