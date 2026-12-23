@@ -798,6 +798,12 @@ export type LookedUpAccount = {
     status: 'active' | 'locked' | 'closed' | 'erased';
     createdAt: IsoTime;
     lastSignInAt: IsoTime | null;
+    /**
+     * A switched-off account (CR-28): the last day on which the person may come back, the same moment as
+     * `switchedOff.eraseAfter` on the data request and as the day the patient reads. That day itself still counts, up to
+     * 23:59:59 in Dhaka; after it the record is erased. Null while no accepted deletion waits. Optional until F1 sends it.
+     */
+    switchedOffUntil?: IsoTime | null;
     deviceCount: number;
     openDataRequests: number;
     /** Empty for an account that is in no group. */
