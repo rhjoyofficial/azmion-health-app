@@ -124,6 +124,7 @@ it('has one history route per record type, each behind the read right of its rec
         'admin/areas/{area}/history' => ['admin.areas.manage'],
         'admin/brand/history' => ['admin.brand.set'],
         'admin/cms/entries/{entry}/history' => ['admin.web_pages.edit'],
+        'admin/data-requests/{req}/history' => ['accounts.data_rights.process'],
         'admin/roles/{adminRole}/history' => ['foundation.roles.manage'],
         'admin/rule-data/critical-values/{set}/history' => ['admin.clinical_rules.read'],
         'admin/rule-data/danger-signs/{set}/history' => ['admin.clinical_rules.read'],
