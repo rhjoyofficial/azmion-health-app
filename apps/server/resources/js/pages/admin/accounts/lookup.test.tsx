@@ -56,9 +56,13 @@ const account: LookedUpAccount = {
         },
     ],
     removedDependants: [],
+    leftNumberAt: null,
+    leftNumberBy: null,
+    lock: null,
     actions: {
         lock: '/admin/accounts/lookups/l1/lock',
         unlock: null,
+        lockForReturn: null,
         signOutAll: '/admin/accounts/lookups/l1/sign-out',
         history: '/admin/accounts/lookups/l1/history',
     },
