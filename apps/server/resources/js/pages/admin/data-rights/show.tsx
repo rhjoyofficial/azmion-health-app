@@ -90,8 +90,8 @@ function linesOf(raw: unknown): string[] {
         .filter((line) => line !== '');
 }
 
-/** The errors that stand somewhere of their own; every other one is said by OtherErrors. */
-const SHOWN_AT_FIELDS = [
+/** The fields of the form, which show their own error while the form is there. */
+const FORM_FIELDS = [
     'status',
     'note',
     'outcome',
@@ -100,8 +100,6 @@ const SHOWN_AT_FIELDS = [
     'sex',
     'preferred_language',
     'blood_group',
-    'last3',
-    'runDeletion',
 ];
 
 export default function DataRequest({
@@ -129,6 +127,13 @@ export default function DataRequest({
     const [startedAt, setStartedAt] = useState<'form' | 'page'>('page');
     // The refusal itself can close the request, and then the form is gone.
     const atForm = startedAt === 'form' && actions.update !== null;
+    // The errors that stand somewhere of their own on the page as it is now; OtherErrors says the rest, so
+    // a refusal at a field is not lost when its field is gone.
+    const shownAtFields = [
+        ...(actions.update === null ? [] : FORM_FIELDS),
+        ...(actions.runDeletion === null ? [] : ['last3']),
+        'runDeletion',
+    ];
     const [busy, setBusy] = useState<
         'update' | 'assign' | 'retry' | 'delete' | null
     >(null);
@@ -312,7 +317,7 @@ export default function DataRequest({
         >
             {stale ? <Alert tone="danger" title={stale} announce /> : null}
             {atForm ? null : (
-                <OtherErrors errors={errors} fields={SHOWN_AT_FIELDS} />
+                <OtherErrors errors={errors} fields={shownAtFields} />
             )}
             {refusal.length > 0 ? (
                 <Alert tone="danger" title={refusal[0]} announce>
@@ -652,7 +657,7 @@ export default function DataRequest({
                         {atForm ? (
                             <OtherErrors
                                 errors={errors}
-                                fields={SHOWN_AT_FIELDS}
+                                fields={shownAtFields}
                             />
                         ) : null}
                         <Button
