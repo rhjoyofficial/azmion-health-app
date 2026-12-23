@@ -230,6 +230,18 @@ describe('an application that cannot be erased', function (): void {
         Exceptions::assertReported(fn (QueryException $e): bool => str_contains($e->getMessage(), 'broken row'));
     });
 
+    it('has no day because its rejection stands in no history: it stays, and somebody hears of it once', function (): void {
+        Exceptions::fake();
+        $lost = ApplyFixtures::applicant('rejected');
+        $fine = Erasing::application('rejected');
+
+        wp11erase_night('2027-01-16');
+        wp11erase_night('2027-01-17');
+
+        expect([Erasing::isErased($lost), Erasing::isErased($fine), ($this->told)()])->toBe([false, true, 1]);
+        Exceptions::assertReported(fn (LogicException $e): bool => str_contains($e->getMessage(), $lost->id));
+    });
+
     it('is told to nobody on a quiet night', function (): void {
         Erasing::application('rejected', rejectedAt: '2027-01-10 06:00:00+00');
 
