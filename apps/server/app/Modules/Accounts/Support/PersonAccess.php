@@ -27,7 +27,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - own: the person row is the viewer's own, not erased or removed; every scope but removed_record.
  * - family_manager: an ACTIVE dependant of a group where the viewer's own person is an active holder or adult with
  *   can_manage_dependants (RL-04); every scope but removed_record. Inside the restore window of a removed dependant
- *   (decision 49) the same managers hold removed_record and nothing else.
+ *   (decision 49) those of them who also managed it at the removal hold removed_record and nothing else (FormerFamily).
  * - caregiver: an active link (person, viewer) whose valid_until is NULL or future, AND a live grant of that link for
  *   exactly the scope asked (RL-05). No scope implies another; manage is never a caregiver's.
  * - shared: a live family_share grant for the scope while the two still share a family (the viewer an active holder or
@@ -259,7 +259,10 @@ final class PersonAccess implements ActingForResolver, ShareResolver
         }
         $now = $this->clock->now()->format('Y-m-d H:i:s.uP');
 
-        $row = DB::selectOne(<<<'SQL'
+        // Who managed the family at the removal and manages it today; basis() adds the restore window (decision 49).
+        $removed = FormerFamily::sql('p.id', ':viewer2');
+
+        $row = DB::selectOne(<<<SQL
             SELECT p.user_id, p.deleted_at, p.erased_at,
                 EXISTS (SELECT 1 FROM users vu WHERE vu.id = :viewer8 AND vu.status = 'active') AS viewer_active,
                 EXISTS (
@@ -270,14 +273,7 @@ final class PersonAccess implements ActingForResolver, ShareResolver
                       AND m.member_role IN ('holder', 'adult') AND m.left_at IS NULL AND m.can_manage_dependants
                       AND mp.user_id = :viewer1 AND mp.erased_at IS NULL
                 ) AS manages,
-                EXISTS (
-                    SELECT 1 FROM family_members d
-                    JOIN family_members m ON m.family_group_id = d.family_group_id
-                    JOIN persons mp ON mp.id = m.person_id
-                    WHERE d.person_id = p.id AND d.member_role = 'dependant' AND d.left_at IS NOT NULL
-                      AND m.member_role IN ('holder', 'adult') AND m.left_at IS NULL AND m.can_manage_dependants
-                      AND mp.user_id = :viewer2 AND mp.erased_at IS NULL
-                ) AS manages_removed,
+                (p.deleted_at IS NOT NULL AND {$removed}) AS manages_removed,
                 ARRAY(
                     SELECT g.scope || ':' || coalesce(g.item_id::text, '')
                     FROM access_grants g

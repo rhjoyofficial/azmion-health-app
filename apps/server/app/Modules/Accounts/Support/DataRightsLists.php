@@ -25,13 +25,13 @@ final class DataRightsLists
 {
     private const int PEOPLE = 50;
 
-    /** The viewer (one placeholder) is a live managing adult of the group this person is, or was, a dependant of. */
+    /** The viewer (one placeholder) is a live managing adult of the group this person is a dependant of. */
     private const string MANAGES = <<<'SQL'
         EXISTS (
             SELECT 1 FROM family_members d
             JOIN family_members m ON m.family_group_id = d.family_group_id
             JOIN persons mp ON mp.id = m.person_id
-            WHERE d.person_id = persons.id AND d.member_role = 'dependant' AND d.left_at IS %s
+            WHERE d.person_id = persons.id AND d.member_role = 'dependant' AND d.left_at IS NULL
               AND m.member_role IN ('holder', 'adult') AND m.left_at IS NULL AND m.can_manage_dependants
               AND mp.user_id = ? AND mp.erased_at IS NULL
         )
@@ -91,7 +91,7 @@ final class DataRightsLists
     private function live(Builder $people, User $viewer): Builder
     {
         return $people->whereNull('persons.deleted_at')->whereNull('persons.erased_at')
-            ->where(fn (Builder $query) => $query->where('persons.user_id', $viewer->id)->orWhereRaw(sprintf(self::MANAGES, 'NULL'), [$viewer->id]));
+            ->where(fn (Builder $query) => $query->where('persons.user_id', $viewer->id)->orWhereRaw(self::MANAGES, [$viewer->id]));
     }
 
     /**
@@ -100,8 +100,7 @@ final class DataRightsLists
      */
     private function removed(Builder $people, User $viewer): Builder
     {
-        return $people->whereNotNull('persons.deleted_at')->whereNull('persons.erased_at')->where('persons.deleted_at', '>', $this->windowStart()->format('Y-m-d H:i:s.uP'))
-            ->whereRaw(sprintf(self::MANAGES, 'NOT NULL'), [$viewer->id]);
+        return $this->former->managedBy($people->where('persons.deleted_at', '>', $this->windowStart()->format('Y-m-d H:i:s.uP')), $viewer);
     }
 
     /** Whoever was removed after this moment is inside the restore window. */

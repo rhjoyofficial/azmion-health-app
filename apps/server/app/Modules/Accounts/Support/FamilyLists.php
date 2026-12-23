@@ -52,7 +52,7 @@ final class FamilyLists
         $members = $this->members($ids);
         $openable = array_flip($this->people->openable($viewer, array_values($members->flatten(1)->pluck('person_id')->unique()->all())));
         $pending = $this->pending($ids);
-        $removed = $this->removed($ids);
+        $removed = $this->removed($viewer, $ids);
 
         return array_values($groups->map(fn (FamilyGroup $group): array => $this->view(
             $group, $members->get($group->id, collect()), $openable, $pending->get($group->id, collect()), $removed->get($group->id, collect()),
@@ -135,12 +135,14 @@ final class FamilyLists
 
     /**
      * @param  list<string>  $groupIds
-     * @return Collection<array-key, Collection<int, \stdClass>> the dependants removed inside the restore window (decision 49)
+     * @return Collection<array-key, Collection<int, \stdClass>> the dependants the viewer can bring back, under the group each was removed from (decision 49)
      */
-    private function removed(array $groupIds): Collection
+    private function removed(User $viewer, array $groupIds): Collection
     {
         return DB::table('family_members as m')->join('persons as p', 'p.id', '=', 'm.person_id')
-            ->whereIn('m.family_group_id', $groupIds)->where('m.member_role', 'dependant')->whereNotNull('m.left_at')
+            ->whereIn('m.family_group_id', $groupIds)->where('m.member_role', 'dependant')
+            ->whereRaw("m.left_at = (SELECT max(l.left_at) FROM family_members l WHERE l.person_id = m.person_id AND l.member_role = 'dependant')")
+            ->whereRaw(FormerFamily::sql('p.id', '?'), [$viewer->id])
             ->whereNotNull('p.deleted_at')->whereNull('p.erased_at')
             ->where('p.deleted_at', '>', $this->clock->now()->subDays($this->restoreDays())->format('Y-m-d H:i:s.uP'))
             ->orderByDesc('p.deleted_at')->orderBy('p.id')

@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Builder;
  * moment (decision 49). Somebody who left and came back has a new row, and the older one still speaks for them; somebody
  * who came in afterwards gets nothing. They have no access to the record any more (PersonAccess says null past the restore
  * window). This one reader says who takes an export that operations opened, and who hears of a deletion of the record;
- * nothing else may ask it for access.
+ * nothing else may ask it for access. PersonAccess and the lists add the window to the same rule (sql()): one rule, one place.
  */
 final class FormerFamily
 {
@@ -39,10 +39,16 @@ final class FormerFamily
         )
         SQL;
 
+    /** The rule as an SQL condition; both arguments are written in this code, never input: a column (no table alias used in the rule: d, m, mp, l) or a placeholder. */
+    public static function sql(string $person, string $login): string
+    {
+        return sprintf(self::MANAGED, $person, $login);
+    }
+
     /** @return list<User> the managers with an active login, in id order */
     public function managersOf(string $personId): array
     {
-        return array_values(User::query()->where('status', 'active')->whereRaw(sprintf(self::MANAGED, '?', 'users.id'), [$personId])->orderBy('id')->get()->all());
+        return array_values(User::query()->where('status', 'active')->whereRaw(self::sql('?', 'users.id'), [$personId])->orderBy('id')->get()->all());
     }
 
     public function manages(User $user, string $personId): bool
@@ -58,6 +64,6 @@ final class FormerFamily
      */
     public function managedBy(Builder $people, User $user): Builder
     {
-        return $people->whereRaw(sprintf(self::MANAGED, 'persons.id', '?'), [$user->id]);
+        return $people->whereRaw(self::sql('persons.id', '?'), [$user->id]);
     }
 }
