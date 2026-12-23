@@ -39,6 +39,7 @@ const props: ConsentRenewPersonPageProps = {
             changes: [],
         },
     ],
+    own: false,
     aiListeningOff: false,
     problem: null,
     actions: {

@@ -60,6 +60,7 @@ const pages = [
             <ConsentRenewPerson
                 person={nusrat}
                 documents={texts}
+                own={false}
                 aiListeningOff={false}
                 problem={null}
                 actions={{

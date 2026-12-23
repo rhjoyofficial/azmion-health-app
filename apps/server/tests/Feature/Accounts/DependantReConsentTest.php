@@ -124,6 +124,18 @@ it('shows the manager the page of one dependant with the texts that are due, in 
         ->and($props['actions'])->toBe(['submit' => "/app/people/{$child->id}/consents/renew", 'back' => '/app/family']);
 });
 
+it('says on the page of a dependant that it is not the viewer\'s own, also when only the optional text is due', function (string $key): void {
+    [$holder, , $child] = drcFamily();
+    drcPublish($key);
+    PeopleFixtures::web($holder);
+
+    [$component, $props] = PeopleFixtures::page("/app/people/{$child->id}/consents/renew");
+
+    expect(AccountsPagesContract::mismatches($component, $props))->toBe([])
+        ->and(array_column($props['documents'], 'key'))->toBe([$key])
+        ->and($props['own'])->toBeFalse();
+})->with(['signup_optional', 'signup_required']);
+
 it('gives a dependant\'s consent again: rows with context reconsent and the manager as giver, and the dependant is current', function (): void {
     [$holder, $own, $child] = drcFamily();
     $version = drcPublish('signup_required');
