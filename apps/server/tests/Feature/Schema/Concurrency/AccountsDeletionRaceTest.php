@@ -2,8 +2,10 @@
 
 declare(strict_types=1);
 
+use App\Core\Auth\Contracts\PermissionLookup;
 use App\Core\Auth\Contracts\StepUpGate;
 use App\Core\Crypto\BlindIndex;
+use App\Core\Crypto\InviteCodeMac;
 use App\Core\Notify\Sms\SmsBinding;
 use App\Core\Time\TestClock;
 use App\Models\User;
@@ -15,11 +17,17 @@ use App\Modules\Accounts\Actions\DataRights\PlaceLegalHold;
 use App\Modules\Accounts\Actions\DataRights\UndoDeletionAccept;
 use App\Modules\Accounts\Actions\Family\LeaveFamily;
 use App\Modules\Accounts\Actions\Family\RemoveDependant;
+use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
+use App\Modules\Accounts\Actions\Moves\ApproveSupportNumberMove;
 use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
+use App\Modules\Accounts\Jobs\OpenSupportNumberMoveJob;
+use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PhoneChangeEvidence;
+use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\DeletionRefused;
 use App\Modules\Foundation\Actions\IssueTicket;
@@ -45,6 +53,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\MoveFixtures;
 use Tests\Support\RaceTurn;
 
 /*
@@ -128,7 +137,8 @@ function waitRaceChild(mixed $socket, Closure $work): never
         DB::connection(WAIT_RACE_CHILD)->statement("SET lock_timeout = '10s'");
         // Loading the classes takes longer than the first child waits: before the turn, not inside it.
         array_map(app(...), [AcceptDeletion::class, UndoDeletionAccept::class, KeepAccount::class, KeepDependant::class, CancelDataRequest::class, PlaceLegalHold::class,
-            LeaveFamily::class, RemoveDependant::class, LockAccount::class, UnlockAccount::class, SignInFlow::class]);
+            LeaveFamily::class, RemoveDependant::class, LockAccount::class, UnlockAccount::class, SignInFlow::class,
+            ApproveSupportNumberMove::class, AcceptInvitation::class]);
         app()->forgetScopedInstances();
         app()->instance(StepUpGate::class, new class implements StepUpGate
         {
@@ -486,3 +496,157 @@ it('an undo by an admin against "Keep": the first one stands and the other chang
         ->and(waitRaceState($this->a, $request))->toBe([$goesFirst === 'keep' ? 'cancelled' : 'in_progress', $whose === 'an adult' ? 'active' : null])
         ->and(waitRaceCount($this->a, 'audit_logs', "subject_id = ? AND action IN ('deletion.kept', 'deletion.accept_undone')", [$request->id]))->toBe(1);
 })->with(['an adult', 'a child'])->with(['undo', 'keep'])->with(WAIT_RACE_LEVELS);
+
+/* Against the way back of a wrong number move, a support number move that opens, and an invitation (review RW8F1, test gaps). */
+
+/** A committed photo and the queued half of one submit for this account. */
+function waitRaceMoveJob(string $userId, string $old, string $new, bool $returns = false): Closure
+{
+    $evidence = waitRaceCommitted(fn (): string => PhoneChangeEvidence::factory()->create()->id);
+
+    return fn () => app()->call([new OpenSupportNumberMoveJob($evidence, $userId, $old, $new, true, true, $returns), 'handle']);
+}
+
+/**
+ * The number of $user was moved away by mistake, a stranger was let into the family since, the link of the old number locked
+ * the account, and its holder's request back is checked and old enough: the approval, ready to run.
+ *
+ * @return array{0: Closure, 1: User, 2: Person} the approval, the stranger and their person
+ */
+function waitRaceWayBack(User $user, FamilyGroup $group): array
+{
+    config(['app.url' => 'https://dorodi.test']);
+    $old = (string) $user->phone_enc;
+    waitRaceCommitted(fn () => MoveFixtures::wrongMove($user));
+    [$stranger, $person] = waitRacePatient();
+    waitRaceCommitted(function () use ($group, $user, $stranger, $person): void {
+        $at = CarbonImmutable::now()->subMinutes(30);
+        AccountInvitation::factory()->create(['family_group_id' => $group->id, 'invited_by' => $user->id, 'phone_hash' => $stranger->phone_hash, 'status' => 'accepted',
+            'accepted_user_id' => $stranger->id, 'responded_at' => $at, 'created_at' => $at, 'expires_at' => $at->addDays(7)]);
+        FamilyMember::factory()->adult()->create(['family_group_id' => $group->id, 'person_id' => $person->id, 'joined_at' => $at]);
+        app(SyncPatientSideRoles::class)->handle($stranger);
+    });
+    waitRaceCommitted(waitRaceMoveJob($user->id, $old, $old, returns: true));
+    $id = (string) waitRaceValue(test()->a, 'SELECT id FROM phone_change_requests WHERE user_id = ? AND returns', [$user->id]);
+    $checker = waitRaceCommitted(fn (): User => AccessFixtures::staff(['OPS'], 'Ops Checker'));
+    waitRaceCommitted(fn () => MoveFixtures::check($checker, $id));
+    waitRaceCommitted(fn () => MoveFixtures::age($id, 72));
+    $approver = waitRaceAdmin('Admin Approver');
+
+    return [fn () => MoveFixtures::approve($approver, $id), $stranger, $person];
+}
+
+it('an accept, an undo or a keep for a child against the return of the number: what the stranger asked is always taken back', function (string $what, string $goesFirst, string $isolation): void {
+    ['salma' => $salma, 'karim' => $karim, 'group' => $group, 'child' => $child] = waitRaceFamily();
+    [$approve, $stranger] = waitRaceWayBack($salma, $group);
+    $request = $what === 'accept' ? waitRaceAsked($stranger, $child) : waitRaceOff($stranger, $child);
+    $admin = waitRaceAdmin();
+    $step = match ($what) {
+        'accept' => waitRaceAccept($admin, $request, $stranger),
+        'undo' => fn () => app(UndoDeletionAccept::class)->handle($admin, $request->id, 'Accepted for the wrong person'),
+        'keep' => fn () => app(KeepDependant::class)->handle($karim, $request->id),
+    };
+
+    $results = $goesFirst === 'the return' ? waitRaceInTurn($isolation, $approve, $step) : waitRaceInTurn($isolation, $step, $approve);
+
+    expect($results)->toBe($goesFirst === 'the return' ? ['ok', $what === 'keep' ? 'data_request_closed' : 'request_cancelled'] : ['ok', 'ok'])
+        ->and(waitRaceState($this->a, $request)[0])->toBe('cancelled')
+        ->and(waitRaceValue($this->a, 'SELECT status FROM users WHERE id = ?', [$salma->id]))->toBe('active')
+        ->and(waitRaceCount($this->a, 'family_members', 'family_group_id = ? AND left_at IS NULL', [$group->id]))->toBe(3);
+})->with(['accept', 'undo', 'keep'])->with(['the step', 'the return'])->with(WAIT_RACE_LEVELS);
+
+it('an undo of the owner\'s own accept against the return of the number that takes it back too: once, and the account is open', function (string $goesFirst, string $isolation): void {
+    [$salma, $holder] = waitRacePatient();
+    $group = waitRaceCommitted(function () use ($holder): FamilyGroup {
+        $group = FamilyGroup::factory()->create(['max_members_snapshot' => 6]);
+        FamilyMember::factory()->holder()->create(['family_group_id' => $group->id, 'person_id' => $holder->id]);
+        FamilyMember::factory()->dependant()->create(['family_group_id' => $group->id, 'person_id' => Person::factory()->dependant()->create()->id]);
+
+        return $group->refresh();
+    });
+    [$approve] = waitRaceWayBack($salma, $group);
+    // Asked before the move, accepted when the stranger was the other adult. The account is locked, so the login only keeps the time.
+    $request = waitRaceOff($salma, $holder);
+    waitRaceCommitted(fn () => DB::table('data_rights_requests')->where('id', $request->id)->update(['created_at' => CarbonImmutable::now()->subDays(10)]));
+    $admin = waitRaceAdmin();
+    $undo = fn () => app(UndoDeletionAccept::class)->handle($admin, $request->id, 'Accepted for the wrong person');
+
+    $results = $goesFirst === 'the return' ? waitRaceInTurn($isolation, $approve, $undo) : waitRaceInTurn($isolation, $undo, $approve);
+
+    expect($results)->toBe($goesFirst === 'the return' ? ['ok', 'request_step_not_open'] : ['ok', 'ok'])
+        ->and(waitRaceState($this->a, $request))->toBe(['in_progress', 'active'])
+        ->and(waitRaceCount($this->a, 'audit_logs', "subject_id = ? AND action = 'deletion.accept_undone'", [$request->id]))->toBe(1);
+})->with(['the undo', 'the return'])->with(WAIT_RACE_LEVELS);
+
+it('an accept, an undo or a keep against a support number move that opens: nobody is accepted while one is open', function (string $what, string $goesFirst, string $isolation): void {
+    config(['app.url' => 'https://dorodi.test']);
+    [$user, $person] = waitRacePatient();
+    $request = $what === 'accept' ? waitRaceAsked($user, $person) : waitRaceOff($user, $person);
+    $ticket = $what === 'keep' ? waitRaceTicket($user) : '';
+    $job = waitRaceMoveJob($user->id, (string) $user->phone_enc, '+88018'.random_int(10000000, 99999999));
+    $admin = waitRaceAdmin();
+    $step = match ($what) {
+        'accept' => waitRaceAccept($admin, $request, $user),
+        'undo' => fn () => app(UndoDeletionAccept::class)->handle($admin, $request->id, 'Accepted for the wrong person'),
+        'keep' => fn () => app(KeepAccount::class)->handle(Surface::PatientApp, $ticket, [], [], 'bn'),
+    };
+
+    $results = $goesFirst === 'the move' ? waitRaceInTurn($isolation, $job, $step) : waitRaceInTurn($isolation, $step, $job);
+
+    $refused = $what === 'accept' && $goesFirst === 'the move';
+    expect($results)->toBe(['ok', $refused ? 'number_move_open' : 'ok'])
+        ->and(waitRaceState($this->a, $request))->toBe(match ($what) {
+            'accept' => $refused ? ['in_progress', 'active'] : ['switched_off', 'closed'],
+            'undo' => ['in_progress', 'active'],
+            'keep' => ['cancelled', 'active'],
+        })
+        ->and(waitRaceCount($this->a, 'phone_change_requests', "user_id = ? AND status = 'pending'", [$user->id]))->toBe(1);
+})->with(['accept', 'undo', 'keep'])->with(['the step', 'the move'])->with(WAIT_RACE_LEVELS);
+
+it('an accept, an undo or a keep of the inviter against the guest who joins: nobody comes in on the word of somebody who is off', function (string $what, string $goesFirst, string $isolation): void {
+    ['salma' => $salma, 'holder' => $holder, 'group' => $group] = waitRaceFamily();
+    [$guest, $guestPerson] = waitRacePatient();
+    $invitation = waitRaceCommitted(function () use ($guest, $salma, $group): AccountInvitation {
+        $id = (string) Str::uuid7();
+
+        return AccountInvitation::factory()->create(['id' => $id, 'family_group_id' => $group->id, 'invited_by' => $salma->id, 'phone_hash' => $guest->phone_hash,
+            'phone_last3' => substr((string) $guest->phone_enc, -3), 'invite_code_hash' => InviteCodeMac::of($id, '123456')]);
+    });
+    $request = $what === 'accept' ? waitRaceAsked($salma, $holder) : waitRaceOff($salma, $holder);
+    $ticket = $what === 'keep' ? waitRaceTicket($salma) : '';
+    $admin = waitRaceAdmin();
+    $step = match ($what) {
+        'accept' => waitRaceAccept($admin, $request, $salma),
+        'undo' => fn () => app(UndoDeletionAccept::class)->handle($admin, $request->id, 'Accepted for the wrong person'),
+        'keep' => fn () => app(KeepAccount::class)->handle(Surface::PatientApp, $ticket, [], [], 'bn'),
+    };
+    // Answers its refusal in place of throwing it, so its turn ends when it goes first.
+    $join = function () use ($guest, $invitation): string {
+        app()->instance(PermissionLookup::class, new class implements PermissionLookup
+        {
+            public function permissionsFor(User $user): array
+            {
+                return [AccountPermissions::ACTING_FOR, AccountPermissions::FAMILY];
+            }
+        });
+        try {
+            app(AcceptInvitation::class)->handle($guest, $invitation->id, '123456', ['family_membership' => true], ['family_membership' => 1]);
+        } catch (AccountsProblem $problem) {
+            return $problem->problem;
+        }
+
+        return 'ok';
+    };
+
+    $results = $goesFirst === 'the guest' ? waitRaceInTurn($isolation, $join, $step) : waitRaceInTurn($isolation, $step, $join);
+
+    // Off at the moment the guest stands under the locks: no family. On: in.
+    $in = ($what === 'accept') === ($goesFirst === 'the guest');
+    expect($results)->toBe($goesFirst === 'the guest' ? [$in ? 'ok' : 'invitation_ended', 'ok'] : ['ok', $in ? 'ok' : 'invitation_ended'])
+        ->and(waitRaceState($this->a, $request))->toBe(match ($what) {
+            'accept' => ['switched_off', 'closed'],
+            'undo' => ['in_progress', 'active'],
+            'keep' => ['cancelled', 'active'],
+        })
+        ->and(waitRaceCount($this->a, 'family_members', 'person_id = ? AND left_at IS NULL', [$guestPerson->id]))->toBe($in ? 1 : 0);
+})->with(['accept', 'undo', 'keep'])->with(['the step', 'the guest'])->with(WAIT_RACE_LEVELS);

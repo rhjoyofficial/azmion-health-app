@@ -258,7 +258,7 @@ it('asks for the last three digits, and writes nothing without them', function (
 /** Makes the case, and gives its request. */
 function dacCase(string $case): DataRightsRequest
 {
-    [$user, $person, $group, $child] = in_array($case, ['last_adult', 'last adult, who may not manage', 'no_manager', 'requester_not_entitled', 'dependant_restorable', 'same_person'], true)
+    [$user, $person, $group, $child] = in_array($case, ['last_adult', 'last adult, who may not manage', 'no_manager', 'requester_not_entitled', 'requester_switched_off', 'dependant_restorable', 'same_person'], true)
         ? RightsFixtures::family() : [...PeopleFixtures::patient(), null, null];
     switch ($case) {
         case 'last_adult':
@@ -277,6 +277,15 @@ function dacCase(string $case): DataRightsRequest
             return $request;
         case 'requester_not_entitled':
             return DeletionFixtures::asked($child, PeopleFixtures::patient('A Stranger')[0]);
+        case 'requester_switched_off':
+            [$aunt, $own] = PeopleFixtures::patient('Salma Khatun');
+            PeopleFixtures::adult($group, $own);
+            DeletionFixtures::off($own, $aunt);
+
+            return DeletionFixtures::asked($child, $aunt);
+        case 'own_deletion_request':
+            test()->admin->forceFill(['phone_enc' => $user->phone_enc, 'phone_hash' => $user->phone_hash])->save();
+            break;
         case 'dependant_restorable':
             dacRemoved($child, 5);
 
@@ -362,6 +371,8 @@ it('refuses with a sentence under the button and writes nothing', function (stri
     ['number_move_open', 'A number change is still open for this person. Finish or refuse it first.', 'number_move_open'],
     ['no_manager', 'No parent or manager can sign in now to keep this record. Accept it when one can.', 'no_manager'],
     ['requester_not_entitled', 'The person who asked no longer manages this record. Refuse the request.', 'requester_not_entitled'],
+    ['requester_switched_off', 'The person who asked is switched off now. Wait, or undo that deletion first.', 'requester_switched_off'],
+    ['own_deletion_request', 'This is your own account, or you asked for it yourself. Another admin must accept it.', 'own_deletion_request'],
     ['sms_unavailable', 'Text messages cannot be sent now, so the person would not learn the date. Accept it when they can.', 'sms_unavailable'],
     ['same_person', 'You opened this request. Another admin must accept it.', 'same_person'],
     ['waiting', 'This step is not open for this request now. Open the page again to see its status.', 'request_step_not_open'],
@@ -540,6 +551,17 @@ it('takes the accept for a dependant back, and tells every manager', function ()
     expect($request->refresh()->status)->toBe('in_progress')
         ->and(app(SwitchedOff::class)->isOff($child->id))->toBeFalse()
         ->and(AccessFixtures::notices($holder, 'accounts.deletion_accept_undone'))->toBe(1);
+});
+
+it('lets an admin undo the accept of their own account: an undo erases nothing', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $this->admin->forceFill(['phone_enc' => $user->phone_enc, 'phone_hash' => $user->phone_hash])->save();
+    $request = DeletionFixtures::off($person, $user);
+
+    dacUndo($request)->assertSessionHasNoErrors();
+    dacChecked();
+
+    expect($request->refresh()->status)->toBe('in_progress')->and($user->refresh()->status)->toBe('active');
 });
 
 it('undoes nothing but an accept', function (string $status, string $code): void {

@@ -131,6 +131,21 @@ it('stops for the last adult who can keep a family with dependants, a switched-o
     expect(dckAsk($moment, $request))->toBe(['last_adult_with_dependants', 'last_adult', []]);
 })->with(DCK_ALL);
 
+// Review RW8F1, L3: the page named the child then, and the accept went through; nobody could have pressed Keep.
+it('stops for the last adult while the other one has an open number move', function (string $moment): void {
+    [$user, $person, $group] = RightsFixtures::family();
+    [$salma, $own] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult($group, $own);
+    $request = dckRequest($moment, $person, $user);
+    expect(dckAsk($moment, $request))->toBeNull();
+
+    PhoneChangeRequest::factory()->support()->create(['user_id' => $salma->id]);
+    expect(dckAsk($moment, $request))->toBe(['last_adult_with_dependants', 'last_adult', []]);
+
+    DB::table('phone_change_requests')->where('user_id', $salma->id)->delete();
+    expect(dckAsk($moment, $request))->toBeNull();
+})->with(DCK_ALL);
+
 it('lets the last adult go when nobody depends on the family any more', function (string $moment): void {
     [$user, $person, $group, $child] = RightsFixtures::family();
     RightsFixtures::remove($user, $group, $child);
@@ -278,6 +293,49 @@ it('stops when the one who asked is not the person or a manager any more', funct
         ->and($holder->exists)->toBeTrue();
 })->with(DCK_ALL);
 
+// Review RW8F1, M2 (ii): switched off is not out of the family.
+it('waits at the accept while the one who asked is switched off, and says so', function (): void {
+    [, , $group, $child] = RightsFixtures::family();
+    [$salma, $own] = PeopleFixtures::patient('Salma Khatun');
+    $member = PeopleFixtures::adult($group, $own);
+    $request = DeletionFixtures::asked($child, $salma);
+    $wait = DeletionFixtures::off($own, $salma);
+    expect(dckAsk('accept', $request))->toBe(['requester_switched_off', null, []]);
+
+    $member->forceFill(['can_manage_dependants' => false])->save();
+    expect(dckAsk('accept', $request))->toBe(['requester_not_entitled', 'requester_not_entitled', []]);
+
+    $member->forceFill(['can_manage_dependants' => true])->save();
+    $wait->forceFill(['status' => 'cancelled'])->save();
+    DB::table('users')->where('id', $salma->id)->update(['status' => 'active', 'closed_at' => null]);
+    expect(dckAsk('accept', $request))->toBeNull();
+});
+
+// Review RW8F1, M2 (i): the child of somebody who goes too is not left switched off for good.
+it('goes on with a child who is switched off while the one who asked is switched off too, as long as somebody can keep it', function (string $moment, string $end): void {
+    [$holder, , $group, $child] = RightsFixtures::family();
+    [$salma, $own] = PeopleFixtures::patient('Salma Khatun');
+    $member = PeopleFixtures::adult($group, $own);
+    $request = DeletionFixtures::off($child, $salma);
+    $wait = DeletionFixtures::off($own, $salma);
+    expect(dckAsk($moment, $request))->toBeNull();
+
+    if ($end === 'nobody can keep it now') {
+        PhoneChangeRequest::factory()->support()->create(['user_id' => $holder->id]);
+        expect(dckAsk($moment, $request))->toBe(['no_manager', 'no_manager', []]);
+
+        return;
+    }
+    if ($end === 'out of the family') {
+        $member->forceFill(['left_at' => CarbonImmutable::now()])->save();
+    } else {
+        $wait->forceFill(['status' => 'cancelled'])->save();
+        DB::table('users')->where('id', $salma->id)->update(['status' => 'erased', 'phone_enc' => null, 'phone_hash' => null, 'email' => null,
+            'pin_hash' => null, 'erased_at' => CarbonImmutable::now(), 'closed_at' => null]);
+    }
+    expect(dckAsk($moment, $request))->toBe(['requester_not_entitled', 'requester_not_entitled', []]);
+})->with(['notice', 'end'])->with(['nobody can keep it now', 'out of the family', 'erased']);
+
 it('stops without a text service at the accept and at the last notice, never at the end', function (string $moment, bool $stops): void {
     [$user, $person] = PeopleFixtures::patient();
     $request = dckRequest($moment, $person, $user);
@@ -295,6 +353,19 @@ it('refuses the admin who opened the request for operations, and nobody else', f
     expect(dckAsk('accept', $request))->toBe(['same_person', null, []])
         ->and(dckAsk('accept', $request, AccessFixtures::staff(['ADM'], 'Admin Two')))->toBeNull();
 });
+
+// Lead's decision after review RW8F1: four eyes, as for a number move (MoveDecision::refuseOwnNumber).
+it('refuses the admin whose own patient account it is, or who asked for it as a patient, and nobody else', function (string $case): void {
+    [$holder, , $group, $child] = RightsFixtures::family();
+    [$salma, $own] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult($group, $own);
+    [$request, $whose] = $case === 'the own account' ? [DeletionFixtures::asked($own, $salma), $salma] : [DeletionFixtures::asked($child, $holder), $holder];
+    expect(dckAsk('accept', $request))->toBeNull();
+
+    $this->admin->forceFill(['phone_enc' => $whose->phone_enc, 'phone_hash' => $whose->phone_hash])->save();
+    expect(dckAsk('accept', $request))->toBe(['own_deletion_request', null, []])
+        ->and(dckAsk('accept', $request, AccessFixtures::staff(['ADM'], 'Admin Two')))->toBeNull();
+})->with(['the own account', 'asked for a child']);
 
 it('writes nothing: a question asked at every moment leaves the request, the person and the login as they were', function (string $moment): void {
     [$user, $person] = PeopleFixtures::patient();

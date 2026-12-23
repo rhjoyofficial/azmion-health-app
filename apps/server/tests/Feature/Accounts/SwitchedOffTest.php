@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use App\Models\User;
+use App\Modules\Accounts\Actions\Family\LeaveFamily;
 use App\Modules\Accounts\Actions\Family\TransferHolder;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Models\PhoneChangeRequest;
@@ -181,6 +183,59 @@ function soApprove(PhoneChangeRequest $request): void
     MoveFixtures::approve($admin, $request->id);
 }
 
+/** The same on the staff page, which says what happened. */
+function soApproveOnPage(PhoneChangeRequest $request): string
+{
+    RightsFixtures::panel(AccessFixtures::staff(['ADM'], 'Admin One'), stepUp: true);
+    test()->post('/admin/phone-moves/'.$request->id.'/approve', MoveFixtures::approval($request->refresh()))->assertStatus(303);
+
+    return (string) session('inertia.flash_data.toast.message');
+}
+
+/** An adult who came in $ago ago by an invitation of $by. @return array{0: User, 1: Person, 2: FamilyMember} */
+function soLetIn(FamilyGroup $group, User $by, string $name, string $ago): array
+{
+    [$user, $person] = PeopleFixtures::patient($name);
+    $at = CarbonImmutable::now()->sub($ago);
+    AccountInvitation::factory()->create([
+        'family_group_id' => $group->id, 'invited_by' => $by->id, 'phone_hash' => $user->phone_hash, 'status' => 'accepted', 'accepted_user_id' => $user->id,
+        'responded_at' => $at, 'created_at' => $at, 'expires_at' => $at->addDays(7),
+    ]);
+    $row = PeopleFixtures::adult($group, $person);
+    DB::table('family_members')->where('id', $row->id)->update(['joined_at' => $at]);
+
+    return [$user->refresh(), $person, $row->refresh()];
+}
+
+/**
+ * Salma holds a family since long ago, her number was moved away three days ago, and since then a stranger was let in.
+ *
+ * @return array{group: FamilyGroup, old: string, stranger: User, strangerPerson: Person, strangerRow: FamilyMember}
+ */
+function soTakenOver(): array
+{
+    $group = PeopleFixtures::group(test()->person);
+    DB::table('family_members')->where('family_group_id', $group->id)->update(['joined_at' => CarbonImmutable::now()->subDays(20)]);
+    $old = (string) test()->user->phone_enc;
+    MoveFixtures::moved(test()->user, FlowsFixtures::phone(), ago: '3 days');
+    [$stranger, $strangerPerson, $strangerRow] = soLetIn($group, test()->user, 'A Stranger', '2 days');
+
+    return ['group' => $group, 'old' => $old, 'stranger' => $stranger, 'strangerPerson' => $strangerPerson, 'strangerRow' => $strangerRow];
+}
+
+/** Whoever has the account gives the family to this adult. */
+function soGiveTo(FamilyGroup $group, FamilyMember $row): void
+{
+    AccessFixtures::signIn(test()->user);
+    app(TransferHolder::class)->handle(test()->user, $group->id, $row->id);
+}
+
+/** The deletion the owner had asked for ten days ago, accepted yesterday. */
+function soOlder(): DataRightsRequest
+{
+    return soOff(row: ['created_at' => CarbonImmutable::now()->subDays(10), 'switched_off_at' => CarbonImmutable::now()->subDay()]);
+}
+
 it('takes back every deletion asked since the wrong move, and an account switched off by one is on again', function (string $status): void {
     $group = PeopleFixtures::group($this->person);
     $child = PeopleFixtures::dependant($group);
@@ -236,6 +291,155 @@ it('leaves a deletion the owner asked for before the wrong move: the account wai
     FlowsFixtures::apiSignIn($this->user, pin: null)->assertJsonPath('gate', 'pin_reset_required');
 });
 
+// Review RW8F1, M1: this approval ended in the refusal of the database, every time.
+it('takes the accept of the owner\'s own older deletion back when nobody else is left for the dependants', function (bool $given): void {
+    ['group' => $group, 'old' => $old, 'strangerRow' => $row] = soTakenOver();
+    $child = PeopleFixtures::dependant($group);
+    if ($given) {
+        soGiveTo($group, $row);
+    }
+    $own = soOlder();
+    $request = soWayBack($this->user->refresh(), $old);
+
+    $said = soApproveOnPage($request);
+    soChecked();
+
+    $this->user->refresh();
+    $own->refresh();
+    expect($this->user->status)->toBe('active')
+        ->and($this->user->closed_at)->toBeNull()
+        ->and($this->user->phone_enc)->toBe($old)
+        ->and($own->status)->toBe('in_progress')
+        ->and([$own->accepted_by, $own->switched_off_at, $own->erase_after])->toBe([null, null, null])
+        ->and($row->refresh()->left_at)->not->toBeNull()
+        ->and($group->refresh()->holder_user_id)->toBe($this->user->id)
+        ->and($child->refresh()->deleted_at)->toBeNull()
+        ->and($said)->toBe(__('accounts.phone_move.toast.returned_undone', [], 'en'))
+        ->and($said)->toContain('in progress');
+    $audits = AccessFixtures::audits('deletion.accept_undone');
+    expect($audits)->toHaveCount(1)
+        ->and($audits[0]->subject_id)->toBe($own->id)
+        ->and($audits[0]->reason)->toBe('number_returned')
+        ->and(AccessFixtures::texts($old, 'accounts.deletion_accept_undone'))->toHaveCount(1)
+        ->and(AccessFixtures::notices($this->user, 'accounts.deletion_accept_undone'))->toBe(1);
+})->with(['the owner still holds the family' => [false], 'the family was given to the stranger' => [true]]);
+
+it('leaves the owner switched off when another adult in use stays, and makes them no holder', function (bool $given): void {
+    ['group' => $group, 'old' => $old, 'strangerRow' => $row] = soTakenOver();
+    [$nasrin] = soLetIn($group, $this->user, 'Nasrin', '9 days');
+    $child = PeopleFixtures::dependant($group);
+    if ($given) {
+        soGiveTo($group, $row);
+    }
+    $own = soOlder();
+    $before = $own->getRawOriginal();
+    $request = soWayBack($this->user->refresh(), $old);
+
+    $said = soApproveOnPage($request);
+    soChecked();
+
+    expect($this->user->refresh()->status)->toBe('closed')
+        ->and($own->refresh()->getRawOriginal())->toBe($before)
+        ->and($row->refresh()->left_at)->not->toBeNull()
+        // Nobody who is switched off is GIVEN a family; one they held before stays theirs.
+        ->and($group->refresh()->holder_user_id)->toBe($given ? $nasrin->id : $this->user->id)
+        ->and(FamilyMember::query()->where('person_id', $this->person->id)->whereNull('left_at')->sole()->member_role)->toBe($given ? 'adult' : 'holder')
+        ->and($child->refresh()->deleted_at)->toBeNull()
+        ->and(AccessFixtures::audits('deletion.accept_undone'))->toBe([])
+        ->and($said)->toBe(__('accounts.phone_move.toast.returned_off', [], 'en'))
+        ->and($said)->toContain('switched off');
+})->with(['the owner still holds the family' => [false], 'the family was given to the stranger' => [true]]);
+
+it('counts no adult who could not keep the dependants: one without the right, locked, or with an open number move', function (string $case): void {
+    ['group' => $group, 'old' => $old] = soTakenOver();
+    [$nasrin, , $theirs] = soLetIn($group, $this->user, 'Nasrin', '9 days');
+    PeopleFixtures::dependant($group);
+    $own = soOlder();
+    $request = soWayBack($this->user->refresh(), $old);
+    match ($case) {
+        'without the right' => $theirs->forceFill(['can_manage_dependants' => false])->save(),
+        'locked' => DB::table('users')->where('id', $nasrin->id)->update(['status' => 'locked']),
+        default => PhoneChangeRequest::factory()->support()->create(['user_id' => $nasrin->id]),
+    };
+
+    soApprove($request);
+    soChecked();
+
+    expect($this->user->refresh()->status)->toBe('active')->and($own->refresh()->status)->toBe('in_progress');
+})->with(['without the right', 'locked', 'an open number move']);
+
+it('closes a family without dependants when its owner stays switched off and nobody else is left', function (): void {
+    ['group' => $group, 'old' => $old, 'stranger' => $stranger, 'strangerRow' => $row] = soTakenOver();
+    soGiveTo($group, $row);
+    $own = soOlder();
+
+    soApprove(soWayBack($this->user->refresh(), $old));
+    soChecked();
+
+    expect($this->user->refresh()->status)->toBe('closed')
+        ->and($own->refresh()->status)->toBe('switched_off')
+        ->and(FamilyMember::query()->where('family_group_id', $group->id)->whereNull('left_at')->count())->toBe(0)
+        ->and($stranger->refresh()->status)->toBe('active');
+});
+
+it('takes back a deletion asked by an adult the thief let in, and tells it to who is left', function (string $status): void {
+    ['group' => $group, 'old' => $old, 'stranger' => $stranger] = soTakenOver();
+    [$nasrin] = soLetIn($group, $this->user, 'Nasrin', '9 days');
+    $child = PeopleFixtures::dependant($group);
+    $second = PeopleFixtures::dependant($group, 'Rafi');
+    $at = ['created_at' => CarbonImmutable::now()->subDay()];
+    $asked = $status === 'switched_off' ? DeletionFixtures::off($child, $stranger, $at) : DeletionFixtures::asked($child, $stranger, $at + ['status' => $status]);
+    // Asked by somebody who was there before the move: theirs to decide.
+    $theirs = DeletionFixtures::asked($second, $nasrin, $at);
+
+    soApprove(soWayBack($this->user->refresh(), $old));
+    soChecked();
+
+    expect($asked->refresh()->status)->toBe('cancelled')
+        ->and($theirs->refresh()->status)->toBe('in_progress')
+        ->and(app(SwitchedOff::class)->isOff($child->id))->toBeFalse()
+        ->and(array_column(AccessFixtures::audits('data_request.cancelled'), 'reason'))->toBe(['number_returned']);
+    $kept = $status === 'switched_off' ? 1 : 0;
+    expect(AccessFixtures::notices($this->user, 'accounts.dependant_deletion_kept'))->toBe($kept)
+        ->and(AccessFixtures::notices($nasrin, 'accounts.dependant_deletion_kept'))->toBe($kept)
+        // Out of the family: no name of the child, and no "see your requests" for one they can see no more.
+        ->and(AccessFixtures::notices($stranger, 'accounts.dependant_deletion_kept'))->toBe(0)
+        ->and(AccessFixtures::notices($stranger, 'accounts.data_request_updated'))->toBe(0)
+        ->and(AccessFixtures::notices($stranger, 'accounts.data_request_closed'))->toBe(1);
+})->with(['switched_off', 'received', 'in_progress']);
+
+it('tells the return of a child to nobody who goes with the wrong move', function (): void {
+    ['group' => $group, 'old' => $old, 'stranger' => $stranger] = soTakenOver();
+    $child = PeopleFixtures::dependant($group);
+    // Asked with the account itself, by whoever had it.
+    $asked = soOff($child, $this->user, ['created_at' => CarbonImmutable::now()->subDay()]);
+
+    soApprove(soWayBack($this->user->refresh(), $old));
+
+    expect($asked->refresh()->status)->toBe('cancelled')
+        ->and(AccessFixtures::notices($this->user, 'accounts.dependant_deletion_kept'))->toBe(1)
+        ->and(AccessFixtures::notices($stranger, 'accounts.dependant_deletion_kept'))->toBe(0);
+});
+
+it('asks staff to settle it first when the only adult left in a family the owner is out of is switched off', function (): void {
+    ['group' => $group, 'old' => $old, 'strangerRow' => $row] = soTakenOver();
+    [$nasrin, $nasrinPerson, $theirs] = soLetIn($group, $this->user, 'Nasrin', '9 days');
+    PeopleFixtures::dependant($group);
+    soGiveTo($group, $theirs);
+    app(LeaveFamily::class)->handle($this->user, $group->id);
+    // The stranger is the other adult in use, so the database allows it.
+    DeletionFixtures::off($nasrinPerson, $nasrin);
+    $request = soWayBack($this->user->refresh(), $old);
+
+    expect(AccessFixtures::problem(fn () => soApprove($request)))->toBe('phone_move_heir_switched_off')
+        ->and($this->user->refresh()->status)->toBe('locked')
+        ->and($row->refresh()->left_at)->toBeNull()
+        ->and($request->refresh()->status)->toBe('verified');
+    foreach (['en' => 'switched off', 'bn' => 'বন্ধ'] as $locale => $word) {
+        expect(__('accounts_errors.phone_move_heir_switched_off', [], $locale))->toContain($word);
+    }
+});
+
 it('gives a family to no adult who is switched off, when the number comes back', function (bool $another): void {
     [$holder, $person] = PeopleFixtures::patient('Rahima Begum');
     $old = (string) $holder->phone_enc;
@@ -269,7 +473,7 @@ it('gives a family to no adult who is switched off, when the number comes back',
         expect($second->refresh()->holder_user_id)->toBe($karima->id)->and($holder->refresh()->status)->toBe('active');
     } else {
         // Nobody who can sign in: staff must settle it first, and nothing has moved.
-        expect(AccessFixtures::problem(fn () => soApprove($request)))->toBe('phone_move_family_without_holder')
+        expect(AccessFixtures::problem(fn () => soApprove($request)))->toBe('phone_move_heir_switched_off')
             ->and($second->refresh()->holder_user_id)->toBe($holder->id)
             ->and($holder->refresh()->status)->toBe('locked');
     }

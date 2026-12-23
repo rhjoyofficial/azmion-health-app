@@ -2,14 +2,17 @@
 
 declare(strict_types=1);
 
+use App\Core\DataRights\ErasureRun;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Support\SwitchedOff;
 use App\Modules\Foundation\Actions\IssueTicket;
+use App\Modules\Foundation\Actions\TombstoneLogin;
 use App\Modules\Foundation\SignIn\Surface;
 use App\Modules\Foundation\Support\TicketKind;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsPagesContract;
@@ -309,20 +312,20 @@ it('does not open an account that was locked in the meantime, nor one that is go
     kaChoose('web', null, 'keep')->assertRedirect('/app/sign-in')->assertSessionHas('auth_problem', fn (array $problem): bool => $problem['code'] === 'account_locked');
 });
 
-it('says to somebody whose record was erased in between that the account is gone', function (): void {
+// Changed after review RW8F1 (L4): the row was written by hand and left the ticket, which the real erasure deletes.
+it('opens nothing for somebody whose record was erased in between: the step has ended', function (string $choice): void {
     $request = kaOff();
     $this->clock->advance('75 days');
     $ticket = kaGate('app');
     $now = CarbonImmutable::now();
     $request->forceFill(['last_notice_at' => $now->subDays(10), 'last_notice_to' => [$this->user->id]])->save();
     $request->forceFill(['status' => 'done', 'closed_at' => $now])->save();
-    DB::table('users')->where('id', $this->user->id)->update(
-        ['status' => 'erased', 'phone_enc' => null, 'phone_hash' => null, 'email' => null, 'pin_hash' => null, 'erased_at' => $now, 'closed_at' => null]);
+    app(TombstoneLogin::class)->handle($this->user, new ErasureRun('data_rights', 'data_rights.deletion_request', $request->id, (string) Str::uuid7(), $this->person->id));
 
-    kaChoose('app', $ticket, 'keep')->assertStatus(409)->assertJsonPath('code', 'account_deleted');
+    kaChoose('app', $ticket, $choice)->assertStatus(422)->assertJsonPath('code', 'ticket_invalid');
 
     expect($request->refresh()->status)->toBe('done')->and($this->user->refresh()->status)->toBe('erased');
-});
+})->with(['keep', 'delete']);
 
 it('works once: the second press of the same page changes nothing', function (): void {
     kaOff();

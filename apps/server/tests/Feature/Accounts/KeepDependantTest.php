@@ -6,6 +6,7 @@ use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\KeepDependant;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Support\DataRequestRows;
 use App\Modules\Accounts\Support\SwitchedOff;
 use Carbon\CarbonImmutable;
@@ -248,10 +249,25 @@ it('names on the own person the dependants nobody else could keep, and the days 
     expect($sole(PeopleFixtures::patient('A Stranger')[0]))->toBe([])->and($aunt->refresh()->status)->toBe('switched_off');
 });
 
-it('names nobody to an adult who may not manage', function (): void {
+// One question for the page and for the accept (review RW8F1, L3).
+it('names the dependants to an adult who may not manage only when no other adult is in use', function (): void {
     [$karim, $person] = PeopleFixtures::patient('Karim');
     PeopleFixtures::adult($this->group, $person, manages: false);
-    PeopleFixtures::web($karim);
+    $sole = function () use ($karim): array {
+        PeopleFixtures::web($karim);
 
-    expect(PeopleFixtures::page('/app/account/data-rights')[1]['people'][0]['soleManagerOf'])->toBe([]);
+        return PeopleFixtures::page('/app/account/data-rights')[1]['people'][0]['soleManagerOf'];
+    };
+    expect($sole())->toBe([]);
+
+    DeletionFixtures::off($this->auntPerson, $this->aunt);
+    DeletionFixtures::off($this->holderPerson, $this->holder);
+    expect($sole())->toBe(['Tuni']);
+});
+
+it('names the dependants while the only other manager has an open number move', function (): void {
+    PhoneChangeRequest::factory()->support()->create(['user_id' => $this->aunt->id]);
+    PeopleFixtures::web($this->holder);
+
+    expect(PeopleFixtures::page('/app/account/data-rights')[1]['people'][0]['soleManagerOf'])->toBe(['Tuni']);
 });
