@@ -8,6 +8,7 @@ use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Accounts\Models\Person;
@@ -52,6 +53,14 @@ function oamError(TestResponse $answer): string
 // The website speaks the language of the visit, so the words are asked by their key.
 const OAM_REFUSED = 'accounts_errors.own_account_move_refused';
 const OAM_ENDED = 'accounts_errors.invitation_ended';
+
+/** The app call with which the holder removes an adult, or an adult leaves. */
+function oamRemove(User $by, FamilyGroup $group, Person $adult): TestResponse
+{
+    $row = FamilyMember::query()->where('family_group_id', $group->id)->where('person_id', $adult->id)->whereNull('left_at')->sole();
+
+    return PeopleFixtures::api('DELETE', "/api/v1/families/{$group->id}/members/{$row->id}", [], RightsFixtures::making($by));
+}
 
 describe('the card of the invitation', function (): void {
     it('shows the two sign-up texts and no code box, says from when it can be accepted, and names nobody', function (): void {
@@ -409,6 +418,62 @@ describe('the waiting time', function (): void {
         $this->clock->advance('1 day');
         OwnMoveFixtures::accept($young, $move)->assertSessionHasNoErrors();
         expect($child->refresh()->user_id)->toBe($young->id);
+    });
+
+    it('keeps the holder from removing a manager who can still object, until their days are over', function (): void {
+        [$holder, , $group, $child] = OwnMoveFixtures::family();
+        [, $person] = OwnMoveFixtures::manager($group);
+        [$young] = OwnMoveFixtures::young();
+        $move = OwnMoveFixtures::started($holder, $child, $young);
+        $this->clock->advance('259199 seconds');
+
+        // Until when, and what the holder can do instead: the page says both.
+        $answer = oamRemove($holder, $group, $person)->assertStatus(409)->assertJsonPath('code', 'own_account_move_waiting');
+        expect((string) $answer->json('detail'))->toContain('18/01/2027')->toContain('Cancel')
+            ->and(FamilyMember::query()->where('person_id', $person->id)->whereNull('left_at')->exists())->toBeTrue();
+        OwnMoveFixtures::accept($young, $move);
+        expect($child->refresh()->user_id)->toBeNull();
+
+        $this->clock->advance('1 second');
+        oamRemove($holder, $group, $person)->assertNoContent();
+        OwnMoveFixtures::accept($young, $move)->assertSessionHasNoErrors();
+        expect($child->refresh()->user_id)->toBe($young->id);
+    });
+
+    it('lets go of an adult who leaves by themself, who started the move, who manages nobody, or whose move is over', function (string $why): void {
+        [$holder, , $group, $child] = OwnMoveFixtures::family();
+        [$salma, $person] = OwnMoveFixtures::manager($group);
+        [$young] = OwnMoveFixtures::young();
+        $move = OwnMoveFixtures::started($why === 'started it' ? $salma : $holder, $child, $young);
+        match ($why) {
+            'manages nobody' => DB::table('family_members')->where('person_id', $person->id)->update(['can_manage_dependants' => false]),
+            'cancelled' => $move->forceFill(['status' => 'cancelled'])->save(),
+            'expired' => $move->forceFill(['expires_at' => CarbonImmutable::now()])->save(),
+            default => null,
+        };
+
+        oamRemove($why === 'leaves' ? $salma : $holder, $group, $person)->assertNoContent();
+
+        expect(FamilyMember::query()->where('person_id', $person->id)->whereNull('left_at')->exists())->toBeFalse();
+        if ($why === 'started it') {
+            expect(oamError(OwnMoveFixtures::accept($young, $move)))->toBe(__(OAM_ENDED))->and($child->refresh()->user_id)->toBeNull();
+        }
+    })->with(['leaves', 'started it', 'manages nobody', 'cancelled', 'expired']);
+
+    it('keeps a manager who was not told yet, and also after the family was handed over', function (): void {
+        [$holder, $own, $group, $child] = OwnMoveFixtures::family();
+        [$young] = OwnMoveFixtures::young();
+        OwnMoveFixtures::started($holder, $child, $young);
+        // Came in without a word: nobody has told them, so their days have not begun.
+        [$salma, $person] = OwnMoveFixtures::manager($group);
+
+        oamRemove($holder, $group, $person)->assertStatus(409)->assertJsonPath('code', 'own_account_move_waiting');
+
+        // Whoever holds the family now is held to the same; who started the move may be removed.
+        PeopleFixtures::api('POST', "/api/v1/families/{$group->id}/holder", ['member_id' => FamilyMember::query()->where('person_id', $person->id)->value('id')], RightsFixtures::making($holder, stepUp: true))->assertOk();
+        [, $karim] = OwnMoveFixtures::manager($group, 'Karim Bhai');
+        oamRemove($salma, $group, $karim)->assertStatus(409)->assertJsonPath('code', 'own_account_move_waiting');
+        oamRemove($salma, $group, $own)->assertNoContent();
     });
 
     it('tells a new adult the moment they accept to join, so the wait runs from that day', function (): void {

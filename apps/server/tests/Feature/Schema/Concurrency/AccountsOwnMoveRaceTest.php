@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Modules\Accounts\Actions\DataRights\MakeDataRequest;
 use App\Modules\Accounts\Actions\DataRights\PlaceLegalHold;
 use App\Modules\Accounts\Actions\Family\RemoveDependant;
+use App\Modules\Accounts\Actions\Family\RemoveFamilyAdult;
 use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
 use App\Modules\Accounts\Actions\Moves\AcceptOwnAccountMove;
 use App\Modules\Accounts\Actions\Moves\CancelOwnAccountMove;
@@ -24,6 +25,7 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\DeletionRefused;
+use App\Modules\Accounts\Support\Moves\OwnAccountWait;
 use App\Modules\Foundation\Actions\GrantRole;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\CodeProblem;
@@ -124,7 +126,7 @@ function moveRaceChild(mixed $socket, Closure $work): never
         DB::connection(MOVE_RACE_CHILD)->statement("SET lock_timeout = '10s'");
         // Loading the classes takes longer than the first child waits: before the turn, not inside it.
         array_map(app(...), [AcceptOwnAccountMove::class, StartOwnAccountMove::class, CancelOwnAccountMove::class, StayInFamily::class, MakeDataRequest::class,
-            PlaceLegalHold::class, RemoveDependant::class, AcceptInvitation::class, AddAllergy::class]);
+            PlaceLegalHold::class, RemoveDependant::class, RemoveFamilyAdult::class, AcceptInvitation::class, AddAllergy::class]);
         app()->forgetScopedInstances();
         app()->instance(StepUpGate::class, new class implements StepUpGate
         {
@@ -473,3 +475,60 @@ it('two presses on "stay": one place in the family', function (string $isolation
     expect($results)->toBe(['ok', 'not_found'])
         ->and(moveRaceCount($this->a, 'family_members', "person_id = ? AND member_role = 'adult' AND left_at IS NULL", [$child->id]))->toBe(1);
 })->with(MOVE_RACE_LEVELS);
+
+/** The holder takes the other manager out. */
+function moveRaceRemove(User $holder, FamilyGroup $group, Person $adult): Closure
+{
+    return function () use ($holder, $group, $adult): string {
+        auth()->setUser($holder);
+        try {
+            app(RemoveFamilyAdult::class)->handle($holder, $group->id, (string) FamilyMember::query()->where('family_group_id', $group->id)->where('person_id', $adult->id)->value('id'));
+        } catch (AccountsProblem $problem) {
+            return $problem->problem;
+        }
+
+        return 'ok';
+    };
+}
+
+it('a start against the removal of the other manager: they are told and stay, or are gone before it', function (string $goesFirst, string $isolation): void {
+    ['salma' => $salma, 'karim' => $karim, 'own' => $own, 'group' => $group, 'child' => $child] = moveRaceFamily();
+    $moves = ['remove' => moveRaceRemove($salma, $group, $own), 'start' => function () use ($salma, $child): void {
+        auth()->setUser($salma);
+        app(StartOwnAccountMove::class)->handle($salma, $child->id, '+8801812345671');
+    }];
+
+    $results = moveRaceInTurn($isolation, $moves[$goesFirst], $moves[$goesFirst === 'start' ? 'remove' : 'start']);
+
+    expect($results)->toBe($goesFirst === 'start' ? ['ok', 'own_account_move_waiting'] : ['ok', 'ok'])
+        ->and(moveRaceCount($this->a, 'family_members', 'person_id = ? AND left_at IS NULL', [$own->id]))->toBe($goesFirst === 'start' ? 1 : 0)
+        ->and(moveRaceCount($this->a, 'notifications', "user_id = ? AND template_key = 'accounts.own_account_move_started'", [$karim->id]))->toBe($goesFirst === 'start' ? 1 : 0);
+})->with(['start', 'remove'])->with(MOVE_RACE_LEVELS);
+
+it('the accept against the removal of the other manager: neither goes before their days are over, then both do', function (bool $over, string $goesFirst, string $isolation): void {
+    ['salma' => $salma, 'own' => $own, 'group' => $group, 'child' => $child] = moveRaceFamily();
+    [$young, $signUp] = moveRacePatient(MOVE_RACE_BIRTH);
+    $move = moveRaceMove($salma, $group, $child, $young);
+    if ($over) {
+        moveRaceCommitted(fn () => app(OwnAccountWait::class)->settle($move));
+        $this->clock->advance('3 days');
+    }
+    $accept = moveRaceAccept($young, $move);
+    // A refusal is an answer here, not an end of the transaction: what it told the other manager is kept, as in real life.
+    $moves = ['remove' => moveRaceRemove($salma, $group, $own), 'accept' => function () use ($accept): string {
+        try {
+            $accept();
+        } catch (AccountsProblem $problem) {
+            return $problem->problem;
+        }
+
+        return 'ok';
+    }];
+
+    $results = moveRaceInTurn($isolation, $moves[$goesFirst], $moves[$goesFirst === 'accept' ? 'remove' : 'accept']);
+
+    $refused = ['accept' => 'own_account_wait', 'remove' => 'own_account_move_waiting'];
+    expect($results)->toBe($over ? ['ok', 'ok'] : [$refused[$goesFirst], $refused[$goesFirst === 'accept' ? 'remove' : 'accept']])
+        ->and(moveRaceState($this->a, $child, $signUp)[0])->toBe($over ? $young->id : null)
+        ->and(moveRaceCount($this->a, 'family_members', 'person_id = ? AND left_at IS NULL', [$own->id]))->toBe($over ? 0 : 1);
+})->with(['the days run' => false, 'the days are over' => true])->with(['accept', 'remove'])->with(MOVE_RACE_LEVELS);
