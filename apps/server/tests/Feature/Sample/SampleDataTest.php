@@ -25,12 +25,14 @@ use Database\Sample\MedicineSample;
 use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\RuleDataSample;
+use Database\Sample\WebsiteSample;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\AdminNavTree;
+use Tests\Support\ContentFixtures;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\SettingsFixtures;
@@ -38,7 +40,8 @@ use Tests\Support\SettingsFixtures;
 /*
  * The sample data set of WP-05 (plan-WP-05 decisions 21 to 27, R7, R8, R15, R16, R23): reference data from db:seed,
  * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Medicine > RuleData > Admin
- * (plan-WP-09 decision 51: the staff profiles and the website entries).
+ * (plan-WP-09 decision 51: the staff profiles and the website entries) > Website (plan-WP-10 decision 25; what it adds is
+ * proven in WebsiteSampleTest).
  * The login secrets come from phpunit.xml (throwaway test values), never from git.
  */
 
@@ -53,7 +56,7 @@ const SAMPLE_DATA_TABLES = [
     'partners', 'partner_services', 'partner_users', 'bionic_customers', 'medicine_import_batches', 'medicines',
     'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
     'critical_value_rules', 'areas', 'setting_definitions', 'ai_vendors', 'ledger_accounts',
-    'staff_profiles', 'cms_entries', 'cms_entry_versions',
+    'staff_profiles', 'cms_entries', 'cms_entry_versions', 'cms_topics', 'cms_entry_topics',
 ];
 
 /**
@@ -82,6 +85,11 @@ beforeEach(function (): void {
     $this->seed(DatabaseSeeder::class);
     // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
     FactorsFixtures::allowSettings();
+});
+
+afterEach(function (): void {
+    // The sample photo of WP-10 is really stored (plan-WP-10 decision 25).
+    ContentFixtures::removeObjects();
 });
 
 /** @return array<string, int> row count of every sample-set table */
@@ -308,7 +316,7 @@ describe('sample:seed', function (): void {
             ->toBe([sampleDataUserOf('ML')->id => 'SAMPLE-ML-0001']);
 
         // Both languages of each slug (the editor makes both on "new", decision 42); every title says Sample.
-        $entries = DB::table('cms_entries')->orderBy('kind')->orderBy('slug')->orderBy('locale')->get();
+        $entries = DB::table('cms_entries')->whereIn('slug', array_column(AdminSample::ENTRIES, 1))->orderBy('kind')->orderBy('slug')->orderBy('locale')->get();
         $week = CarbonImmutable::parse('2027-01-15 06:00:00')->addWeek();
         expect($entries->map(fn (object $e): string => "{$e->kind}/{$e->slug}/{$e->locale}/{$e->status}")->all())->toBe([
             'faq/sample-questions/bn/published', 'faq/sample-questions/en/published',
@@ -322,17 +330,17 @@ describe('sample:seed', function (): void {
             ->and($entries->where('slug', 'sample-winter-care')->every(fn (object $e): bool => $e->scheduled_version_id !== null
                 && CarbonImmutable::parse($e->scheduled_for)->equalTo($week)))->toBeTrue()
             ->and($entries->where('slug', '<>', 'sample-winter-care')->every(fn (object $e): bool => $e->scheduled_for === null))->toBeTrue()
-            ->and(DB::table('cms_entry_versions')->count())->toBe(10)
+            ->and(DB::table('cms_entry_versions')->whereIn('entry_id', $entries->pluck('id'))->count())->toBe(10)
             ->and(DB::table('cms_entry_versions')->where('title', 'not like', '%Sample%')->count())->toBe(0)
             // No custom role and no setting override (a clean catalogue for testing).
             ->and(DB::table('roles')->where('is_system', false)->count())->toBe(0)
             ->and(DB::table('settings')->count())->toBe($settings);
     });
 
-    it('writes the WP-09 seed version on the run', function (): void {
+    it('writes the WP-10 seed version on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp09-1');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp10-1');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {
@@ -475,7 +483,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -491,8 +499,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the seven parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class];
+    it('registers the eight parts in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

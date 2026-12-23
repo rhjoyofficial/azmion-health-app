@@ -9,12 +9,18 @@ use App\Core\Http\SiteRequest;
 use App\Core\Ui\UiPreferences;
 use App\Modules\Web\Support\SiteProps;
 use Illuminate\Contracts\Debug\ExceptionHandler;
+use Illuminate\Http\Exceptions\MalformedUrlException;
+use Illuminate\Http\Exceptions\PostTooLargeException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Routing\Router;
+use Illuminate\Support\Facades\Facade;
 use Illuminate\Validation\ValidationException;
 use Inertia\ExceptionResponse;
 use Inertia\Inertia;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
+use Symfony\Component\HttpKernel\Exception\MethodNotAllowedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -27,9 +33,10 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * - A partial reload (a list asking only for its rows) keeps the plain status: the list shows the
  *   "no permission" block or its own error in place (kit/data/use-list.ts).
  * - A page of the public website (plan-WP-10 decisions 15 and 41) shows its own error page, website/error, with the
- *   website's menu, shared props and language; there 429 has a page too and a 403 is the common 404. Any other request
- *   with the site mark (`/`, the feeds, a public picture) keeps the plain answer: it shows no page, and the page of the
- *   signed-in surfaces would ask who is reading.
+ *   website's menu, shared props and language; there 429 has a page too and every other 4xx is the common 404, also for
+ *   a form sent to an address of the website, which no route takes. Any other request with the site mark (`/`, the
+ *   feeds, a public picture) keeps the plain answer: it shows no page, and the page of the signed-in surfaces would ask
+ *   who is reading.
  */
 final class ErrorPages
 {
@@ -37,10 +44,13 @@ final class ErrorPages
     public const STATUSES = [403, 404, 500, 503];
 
     /**
-     * The same on a website page: a visitor over the rate limit reads a page too (plan-WP-10 decision 41), and there is
-     * no 403 (lead decision T8, see handle()).
+     * The same on a website page: a visitor over the rate limit reads a page too (plan-WP-10 decision 41), and every other
+     * 4xx is a 404 (lead decision T8, see siteNotFound()).
      */
     public const SITE_STATUSES = [404, 429, 500, 503];
+
+    /** The website's own 404 route (SiteNotFoundController). */
+    private const string SITE_FALLBACK = 'site.fallback';
 
     /** What an error answer tells the browser about waiting; Inertia builds a new response and drops them. */
     private const array WAIT_HEADERS = ['Retry-After', 'X-RateLimit-Limit', 'X-RateLimit-Remaining', 'X-RateLimit-Reset'];
@@ -50,12 +60,9 @@ final class ErrorPages
         $request = $error->request;
         $sitePage = SiteRequest::isPage($request);
 
-        // Lead decision T8 of plan-WP-10: "you may not see this" tells a stranger that it exists. On the website it is the
-        // common 404, made by the same path as any other, so nothing in the answer differs (page, in-page visit, JSON).
-        // The same for a refusal the framework would answer with a redirect to the Referer (decision 9).
-        $backToReferer = $error->statusCode() === 419 || ($error->exception instanceof ValidationException && $error->response->isRedirection());
-        if ($sitePage && ($error->statusCode() === 403 || $backToReferer)) {
-            return app(ExceptionHandler::class)->render($request, new NotFoundHttpException);
+        $notFound = self::siteNotFound($error, $sitePage);
+        if ($notFound !== null) {
+            return $notFound;
         }
 
         if ($request->is('api/*') || $request->expectsJson()) {
@@ -89,6 +96,63 @@ final class ErrorPages
         return $sitePage
             ? self::sitePage($error, $status)
             : $error->render('error', ['status' => $status])->withSharedData();
+    }
+
+    /**
+     * The common 404 for every other "no" of the website, or null when this answer is not one (lead decision T8 of
+     * plan-WP-10): "you may not", "gone" or "not this way" tells a stranger that something is there. It is made by the same
+     * path as any other 404, so nothing in the answer differs (page, in-page visit, JSON).
+     */
+    private static function siteNotFound(ExceptionResponse $error, bool $sitePage): ?Response
+    {
+        $request = $error->request;
+        $status = $error->statusCode();
+        $refused = $status >= 400 && $status < 500 && ! in_array($status, [404, 429], true);
+
+        if ($sitePage) {
+            // Also a refusal the framework would answer with a redirect to the Referer (decision 9).
+            $backToReferer = $error->exception instanceof ValidationException && $error->response->isRedirection();
+
+            return $refused || $backToReferer ? app(ExceptionHandler::class)->render($request, new NotFoundHttpException) : null;
+        }
+        if (! $refused || $request->route() !== null) {
+            return null;
+        }
+
+        // Refused before a route was found, so nothing of the website ran yet: no language, no robots header, no limiter.
+        // The fallback route of the website makes the answer, with its whole middleware.
+        if ($error->exception instanceof MethodNotAllowedHttpException && self::isPageAddress($request)) {
+            return app(Router::class)->respondWithRoute(self::SITE_FALLBACK);
+        }
+        // Before the router even started: a crooked escape in the address, or a body over the size limit. The router gets
+        // an unknown address of that language in its place.
+        if (($error->exception instanceof MalformedUrlException || $error->exception instanceof PostTooLargeException)
+            && preg_match('~\A/(bn|en)(?:/|\z)~', $request->getPathInfo(), $language) === 1) {
+            $instead = $request->duplicate([], [], [], null, [], [
+                ...$request->server->all(), 'REQUEST_METHOD' => 'GET', 'REQUEST_URI' => "/{$language[1]}/-", 'QUERY_STRING' => '',
+            ]);
+            // As the HTTP kernel does for the first one: the root view and the links ask for the current request.
+            app()->instance('request', $instead);
+            Facade::clearResolvedInstance('request');
+
+            return app(Router::class)->dispatch($instead);
+        }
+
+        return null;
+    }
+
+    /** Would a GET of this address be answered by a page of the website, its 404 included? */
+    private static function isPageAddress(Request $request): bool
+    {
+        $asked = $request->duplicate();
+        $asked->setMethod('GET');
+        try {
+            $route = app(Router::class)->getRoutes()->match($asked);
+        } catch (HttpExceptionInterface) {
+            return false;
+        }
+
+        return in_array(SiteRequest::PAGES, $route->gatherMiddleware(), true);
     }
 
     private static function sitePage(ExceptionResponse $error, int $status): Response

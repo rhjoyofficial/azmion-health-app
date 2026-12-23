@@ -10,6 +10,12 @@ App versions for the "please update" screen (spec/02 section 16, FR-WEB-05, FR-W
 - No address comes from the request. `Support/SiteUrl` makes every one: `path()` for a link, `full()` for the head and a redirect, `other()` for a page of another package (null until its route exists). A page address that does not start with `/bn` or `/en` throws. No `back()`, no `Referer` (architecture test).
 - Every page sends `...$siteProps->page($request, new Seo(...))`: the frame (`SiteLinks`, menu and footer) and the head (`Seo`, printed by `resources/views/site/head.blade.php`). The error page takes `SiteProps::error()`, which reads nothing on a 500 or 503.
 - A refused list (bad filter, stale cursor) answers with `SiteRedirect::toList()`.
+- Every 4xx of a page is the common 404, a form sent to a website address too (`App\Http\Errors\ErrorPages`); only a 429 has a page of its own.
+- CMS texts come from `Admin\Actions\ReadLiveCms` only and pass `Support/SiteBlocks` before they leave: built key by key, links checked again (none into `/admin`, `/api`, `/dev`, `/horizon`), pictures as addresses with their copies. Look the copies of a whole page up once (`SiteBlocks::copies()`). A picture that was taken back leaves with its alt text and caption.
+- Pages live in the CMS under a fixed slug: `home` (hero), `services` (introduction), `how-it-works` (its first list is the three steps), `perks`, `for-doctors` (doctor sign-up button). `home` and `services` have no address of their own slug.
+- The home page is one class, `Actions/BuildHomePage`: a section without data is null or an empty list; a count of 0 in the settings asks nothing.
+- The blog list takes `topic` and `cursor` (the slug of the last post) and nothing else. With any other parameter it is not for search engines. A topic without a live post in the language is a 404, a stale cursor goes to the first page.
+- A visitor gets days (`DhakaTime::date`), never moments, and never when a text was last changed.
 - This module reads another one through its Actions and Events only (architecture test).
 - The store addresses of the apps (`apps.*_store_url`) pass `Settings/StoreAddress` when saved, and `StoreAddress::link()` again before one is printed.
 - Limits, all per IP: `rate_limits.site` (pages), `rate_limits.site_search` (doctor list with search text), `rate_limits.media` (pictures).

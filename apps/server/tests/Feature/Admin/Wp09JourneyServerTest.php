@@ -86,7 +86,7 @@ describe('settings, brand and content (journeys 3, 8, 14)', function (): void {
 
         $this->clock->set('2027-01-22 02:00:00');
         expect($slugs())->toContain('dengue-signs');
-        $this->getJson('/api/v1/cms/posts/dengue-signs?locale=en')->assertOk()->assertJsonPath('live_at', '2027-01-22T02:00:00Z');
+        $this->getJson('/api/v1/cms/posts/dengue-signs?locale=en')->assertOk()->assertJsonPath('live_at', '2027-01-22');
     });
 });
 
