@@ -122,3 +122,18 @@ it('sends no security notice to the erased account, not even one queued before t
     expect(DB::table('notifications')->where('user_id', $user->id)->count())->toBe(0)
         ->and(DB::table('message_logs')->count())->toBe(0);
 });
+
+it('empties a login that waited switched off as well, and keeps the moment it was closed (plan-WP-08 decision 51)', function (): void {
+    $user = FlowsFixtures::patient();
+    $person = Person::query()->where('user_id', $user->id)->firstOrFail();
+    $closedAt = now()->subDays(61);
+    $user->forceFill(['status' => 'closed', 'closed_at' => $closedAt])->save();
+
+    DB::transaction(fn () => app(TombstoneLogin::class)->handle($user->refresh(), tlRun($person->id)));
+
+    $row = User::query()->findOrFail($user->id);
+    expect($row->status)->toBe('erased')
+        ->and($row->phone_hash)->toBeNull()
+        ->and($row->pin_hash)->toBeNull()
+        ->and($row->closed_at?->getTimestamp())->toBe($closedAt->getTimestamp());
+});
