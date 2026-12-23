@@ -40,6 +40,7 @@ export function sampleFile(over: Partial<ReviewFile> = {}): ReviewFile {
         pageCount: 3,
         link: '/admin/doctors/credential-files/f-1?signature=one',
         askLink: null,
+        isOpened: true,
         ...over,
     };
 }
@@ -60,6 +61,8 @@ export function sampleCredential(
         uploadedAt: '2026-12-20T06:00:00Z',
         checkNote: null,
         isRenewal: false,
+        wasAccepted: false,
+        numberMatch: 'same',
         files: [sampleFile()],
         ...over,
     };

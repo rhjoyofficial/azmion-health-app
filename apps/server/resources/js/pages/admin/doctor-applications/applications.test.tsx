@@ -489,6 +489,7 @@ describe('AD-11, the decision', () => {
                     secondApproval: {
                         firstApprovedBy: null,
                         isFirstApprover: false,
+                        firstChoices: [],
                     },
                 })}
             />,
@@ -507,11 +508,107 @@ describe('AD-11, the decision', () => {
                     secondApproval: {
                         firstApprovedBy: 'Sample Reviewer',
                         isFirstApprover: true,
+                        firstChoices: [],
                     },
                 })}
             />,
         );
         expect(screen.getByText(word('second.mine'))).toBeInTheDocument();
+    });
+
+    it('shows the dates the first person typed: they count where this one leaves a document out', () => {
+        renderKit(
+            <DoctorApplicationShow
+                {...page({
+                    secondApproval: {
+                        firstApprovedBy: 'Sample Reviewer',
+                        isFirstApprover: false,
+                        firstChoices: [
+                            {
+                                credentialId: 'c-1',
+                                decision: 'verified',
+                                issuedOn: '2026-01-10',
+                                expiresOn: '2029-06-30',
+                            },
+                        ],
+                    },
+                })}
+            />,
+        );
+        const line = screen.getByText(
+            new RegExp(`^${word('second.first_choice.verified')}`),
+        );
+
+        expect(line).toHaveTextContent('BMDC registration');
+        expect(line).toHaveTextContent('2029');
+        expect(line).not.toHaveTextContent('2031');
+    });
+
+    it('says that the registration shows another number, and sends no approval with it', async () => {
+        renderKit(
+            <DoctorApplicationShow
+                {...page({
+                    credentials: [
+                        sampleCredential({
+                            number: 'SAMPLE-7777',
+                            numberMatch: 'other',
+                        }),
+                    ],
+                })}
+            />,
+        );
+        // Beside both numbers: the claimed one above and the one on the document.
+        expect(screen.getAllByText(word('match.other'))).toHaveLength(2);
+
+        await tick();
+        await choose(word('judge.verified'));
+        await choose(new RegExp(`^${word('decide.approve')}`));
+        await press(word('decide.save'));
+        expect(screen.getByText(word('decide.open.number'))).toBeVisible();
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+
+        // Everything else can still be decided.
+        await choose(new RegExp(`^${word('decide.request_changes')}`));
+        expect(screen.queryByText(word('decide.open.number'))).toBeNull();
+    });
+
+    it('lets the right registration take the place of one with another number', async () => {
+        renderKit(
+            <DoctorApplicationShow
+                {...page({
+                    credentials: [
+                        sampleCredential(),
+                        sampleCredential({
+                            id: 'c-2',
+                            status: 'verified',
+                            numberMatch: 'other',
+                        }),
+                    ],
+                })}
+            />,
+        );
+        await tick();
+        await choose(new RegExp(`^${word('decide.approve')}`));
+        expect(screen.getByText(word('decide.open.number'))).toBeVisible();
+        await choose(word('judge.verified'));
+        expect(screen.queryByText(word('decide.open.number'))).toBeNull();
+
+        await press(word('decide.save'));
+        expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+    });
+
+    it('says when a typed day is not the day the doctor gave', async () => {
+        renderKit(<DoctorApplicationShow {...page()} />);
+        await choose(word('judge.verified'));
+        expect(screen.queryByText(/^The doctor gave /)).toBeNull();
+
+        const box = screen.getByRole('textbox', {
+            name: new RegExp(`^${word('credential.expires')}`),
+        });
+        await userEvent.clear(box);
+        await userEvent.type(box, '09/01/2032');
+
+        expect(screen.getByText(/^The doctor gave .*2031/)).toBeVisible();
     });
 
     it('shows a refusal of the server and keeps the work', async () => {

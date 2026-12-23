@@ -278,6 +278,87 @@ describe('the documents of a doctor', () => {
         expect(screen.queryByTestId('pdf')).toBeNull();
     });
 
+    it('says beside the choice what the reader has not opened, until it is opened', async () => {
+        const files = [
+            sampleFile({ isOpened: false }),
+            sampleFile({
+                kind: 'picture',
+                link: '/f-2?signature=two',
+                isOpened: false,
+            }),
+        ];
+        renderKit(
+            <CredentialRow
+                credential={sampleCredential({ files })}
+                onRenew={renew}
+            >
+                <button type="button">Accept</button>
+            </CredentialRow>,
+        );
+        expect(screen.getByText(word('file.not_opened'))).toBeVisible();
+        // A word and no wall.
+        expect(screen.getByRole('button', { name: 'Accept' })).toBeEnabled();
+
+        await userEvent.click(
+            screen.getByRole('button', { name: /^Open .*PDF, 3 pages/ }),
+        );
+        expect(screen.queryByText(word('file.not_opened'))).toBeNull();
+        expect(screen.getByText(word('file.not_all_opened'))).toBeVisible();
+
+        await userEvent.click(
+            screen.getByRole('button', { name: /^Open .*Picture 2/ }),
+        );
+        expect(screen.queryByText(word('file.not_all_opened'))).toBeNull();
+    });
+
+    it.each([
+        ['there is nothing to choose', undefined, false],
+        ['it was opened before', <button key="b" type="button" />, true],
+        ['the reader is who it is about', <button key="b" type="button" />, null],
+    ])('says nothing of it when %s', (_why, children, isOpened) => {
+        renderKit(
+            <CredentialRow
+                credential={sampleCredential({
+                    files: [sampleFile({ isOpened })],
+                })}
+                onRenew={renew}
+            >
+                {children}
+            </CredentialRow>,
+        );
+
+        expect(screen.queryByText(word('file.not_opened'))).toBeNull();
+    });
+
+    it.each(['same', 'other', 'none'] as const)(
+        'says in words how the number on the registration stands to the claimed one: %s',
+        (numberMatch) => {
+            renderKit(
+                <CredentialRow
+                    credential={sampleCredential({ numberMatch })}
+                    onRenew={renew}
+                />,
+            );
+
+            expect(screen.getByText(word(`match.${numberMatch}`))).toBeVisible();
+        },
+    );
+
+    it('says that a document was accepted before and waits again', () => {
+        const { rerender } = renderKit(
+            <CredentialRow
+                credential={sampleCredential({ wasAccepted: true })}
+                onRenew={renew}
+            />,
+        );
+        expect(screen.getByText(word('credential.again'))).toBeVisible();
+
+        rerender(
+            <CredentialRow credential={sampleCredential()} onRenew={renew} />,
+        );
+        expect(screen.queryByText(word('credential.again'))).toBeNull();
+    });
+
     it('says which of the two a check note is', () => {
         const { rerender } = renderKit(
             <CredentialRow

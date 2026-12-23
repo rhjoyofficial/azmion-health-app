@@ -69,9 +69,16 @@ const doctor: DoctorShowPageProps = {
     profile: null,
     credentials: {
         credentials: [
-            { ...sampleCredential(), version: 'W/"c1"', decide: null },
+            {
+                ...sampleCredential(),
+                version: 'W/"c1"',
+                decide: null,
+                correctDates: null,
+            },
         ],
         missingDocuments: [],
+        afterEnd: null,
+        older: null,
     },
     schedule: null,
     fees: null,

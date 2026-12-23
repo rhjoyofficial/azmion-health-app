@@ -70,6 +70,7 @@ const credentials: DoctorCredentialsTab = {
                 url: '/admin/doctors/d-1/credentials/c-1/decision',
                 stepUp: true,
             },
+            correctDates: null,
         },
         {
             ...sampleCredential({
@@ -79,8 +80,14 @@ const credentials: DoctorCredentialsTab = {
             }),
             version: 'W/"c2"',
             decide: null,
+            correctDates: {
+                url: '/admin/doctors/d-1/credentials/c-2/dates',
+                stepUp: true,
+            },
         },
     ],
+    afterEnd: null,
+    older: null,
     missingDocuments: [
         { typeCode: 'nid', typeName: { bn: 'এনআইডি', en: 'NID' } },
     ],
@@ -393,6 +400,7 @@ describe('the tab "profile"', () => {
         expect(post.mock.calls[0]?.[1]).toEqual({
             bmdc_number: 'SAMPLE-1043',
             reason: 'Typing mistake',
+            version: 'W/"1"',
         });
     });
 
@@ -426,7 +434,11 @@ describe('the tab "profile"', () => {
                     profile: {
                         ...profile,
                         pendingChange: { ...pendingChange, decideUrl: null },
-                        actions: { ...profile.actions, correctBmdc: null },
+                        actions: {
+                            saveIdentity: null,
+                            saveSpecialities: null,
+                            correctBmdc: null,
+                        },
                     },
                 })}
             />,
@@ -468,6 +480,148 @@ describe('the tab "credentials"', () => {
             reason: 'Not readable',
             version: 'W/"c1"',
         });
+    });
+
+    it('corrects the dates of an accepted document with a reason, on the version the dialog opened with', async () => {
+        const { rerender } = renderKit(
+            <DoctorShow {...page({ tab: 'credentials', credentials })} />,
+        );
+        await press(new RegExp(`^${word('dates.correct')}`));
+        rerender(
+            <DoctorShow
+                {...page({
+                    tab: 'credentials',
+                    credentials: {
+                        ...credentials,
+                        credentials: credentials.credentials.map((row) => ({
+                            ...row,
+                            version: 'W/"c9"',
+                        })),
+                    },
+                })}
+            />,
+        );
+        const dialog = within(screen.getByRole('alertdialog'));
+        const day = dialog.getByRole('textbox', {
+            name: new RegExp(`^${word('credential.expires')}`),
+        });
+        await userEvent.clear(day);
+        await userEvent.type(day, '31/12/2028');
+        await confirmWith(word('dates.save'), 'The year was typed wrong');
+
+        expect(visit.mock.calls[0]?.[0]).toBe(
+            '/admin/doctors/d-1/credentials/c-2/dates',
+        );
+        expect(visited()).toMatchObject({
+            method: 'patch',
+            data: {
+                issued_on: '2026-01-10',
+                expires_on: '2028-12-31',
+                reason: 'The year was typed wrong',
+                version: 'W/"c2"',
+            },
+        });
+    });
+
+    it('sends no correction with an empty or a wrong day', async () => {
+        renderKit(
+            <DoctorShow {...page({ tab: 'credentials', credentials })} />,
+        );
+        await press(new RegExp(`^${word('dates.correct')}`));
+        const dialog = within(screen.getByRole('alertdialog'));
+        await userEvent.clear(
+            dialog.getByRole('textbox', {
+                name: new RegExp(`^${word('credential.expires')}`),
+            }),
+        );
+        await confirmWith(word('dates.save'), 'x');
+
+        expect(dialog.getByText(word('judge.end_missing'))).toBeVisible();
+        expect(visit).not.toHaveBeenCalled();
+    });
+
+    it('lists what stands after the last day', () => {
+        renderKit(
+            <DoctorShow
+                {...page({
+                    tab: 'credentials',
+                    credentials: {
+                        ...credentials,
+                        afterEnd: {
+                            until: '2027-01-16',
+                            slots: [
+                                {
+                                    id: 'sl-1',
+                                    startsAt: '2027-01-18T14:00:00Z',
+                                    endsAt: '2027-01-18T14:30:00Z',
+                                },
+                            ],
+                            slotCount: 3,
+                            shifts: [
+                                {
+                                    id: 'sh-1',
+                                    startsAt: '2027-01-20T05:00:00Z',
+                                    endsAt: '2027-01-20T11:00:00Z',
+                                    rosterUrl: '/admin/roster?week=2027-01-18',
+                                },
+                            ],
+                        },
+                    },
+                })}
+            />,
+        );
+
+        expect(screen.getByText(word('after_end.title'))).toBeVisible();
+        expect(
+            screen.getByText(word('after_end.more', { count: 2 })),
+        ).toBeVisible();
+        expect(
+            screen.getByRole('link', {
+                name: new RegExp(word('status.shift.open')),
+            }),
+        ).toHaveAttribute('href', '/admin/roster?week=2027-01-18');
+    });
+
+    it('says that a corrected number is not the one on the registration', () => {
+        renderKit(
+            <DoctorShow
+                {...page({
+                    tab: 'credentials',
+                    credentials: {
+                        ...credentials,
+                        credentials: credentials.credentials.map((row) => ({
+                            ...row,
+                            numberMatch: 'other' as const,
+                        })),
+                    },
+                })}
+            />,
+        );
+
+        expect(screen.getByText(word('match.title'))).toBeVisible();
+    });
+
+    it('folds the old documents away behind one address', () => {
+        renderKit(
+            <DoctorShow
+                {...page({
+                    tab: 'credentials',
+                    credentials: {
+                        ...credentials,
+                        older: {
+                            count: 40,
+                            url: '/admin/doctors/d-1?tab=credentials&older=1',
+                        },
+                    },
+                })}
+            />,
+        );
+
+        expect(
+            screen.getByRole('link', {
+                name: word('credentials.older', { count: 40 }),
+            }),
+        ).toHaveAttribute('href', '/admin/doctors/d-1?tab=credentials&older=1');
     });
 
     it('starts the choice again when the document changed', async () => {
