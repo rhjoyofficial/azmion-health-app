@@ -26,7 +26,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-10 group T: SetCmsEntryTopics reads site.post_topics_max: 190 to 189.
 // plan-WP-10 group A: the pages read the two store addresses, the health note, the page size of the blog and the four counts
 // of the home page: 189 to 181.
-const SETTINGS_NOT_READ_YET_MAX = 181;
+const SETTINGS_NOT_READ_YET_MAX = 179;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -36,7 +36,7 @@ const SETTINGS_NOT_READ_YET = [
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
-    'booking.hold_minutes', 'booking.max_days_ahead', 'booking.max_reschedules', 'booking.reschedule_min_hours',
+    'booking.hold_minutes', 'booking.max_reschedules', 'booking.reschedule_min_hours',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'caregiver.may_share_recordings', 'complaints.resolve_days',
     'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'data_rights.response_days', 'doctor.brief',
@@ -86,7 +86,7 @@ const SETTINGS_NOT_READ_YET = [
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
     // plan-WP-10 decision 36, round 1.
-    'site.doctors_per_page', 'site.feeds_max_age_seconds',
+    'site.feeds_max_age_seconds',
 ];
 
 /**

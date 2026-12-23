@@ -38,6 +38,8 @@ describe('services', () => {
                             {
                                 type: 'image',
                                 url: null,
+                                width: null,
+                                height: null,
                                 copies: [],
                                 alt: '',
                                 caption: null,
