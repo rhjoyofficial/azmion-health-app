@@ -22,7 +22,9 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // WP-09: brand.support_phone (BrandController, group D) and lang.staff_default (UiPreferences) are read now: 181 to 179.
 // plan-WP-10 decision 10: rate_limits.site and rate_limits.site_search (read by name like the others) join: 178 to 180.
 // plan-WP-10 decision 36: twelve website settings join; the groups of round 2 read them: 180 to 192.
-const SETTINGS_NOT_READ_YET_MAX = 192;
+// plan-WP-10 group D: CmsImageCopies reads site.image_widths and low_data.image_max_kb: 192 to 190.
+// plan-WP-10 group T: SetCmsEntryTopics reads site.post_topics_max: 190 to 189.
+const SETTINGS_NOT_READ_YET_MAX = 189;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -44,7 +46,7 @@ const SETTINGS_NOT_READ_YET = [
     'helper.own_condition_to_duty_doctor', 'helper.report_reader', 'helper.triage', 'hw.assist_session_hours',
     'intake.voice_note.max_seconds', 'invite.reward_tokens', 'invite.reward_tokens_new_user',
     'lang.number_grouping',
-    'low_data.image_max_kb', 'low_data.video_off_by_default', 'loyalty.enabled',
+    'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
     'noshow.doctor_flag_after_count', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp',
     'noshow.patient_grace_minutes', 'notifications.lock_screen_detail', 'notifications.quiet_hours',
@@ -84,7 +86,7 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-10 decision 36, round 1.
     'apps.android_store_url', 'apps.ios_store_url', 'site.doctors_per_page', 'site.feeds_max_age_seconds',
     'site.health_note_text', 'site.home_doctors', 'site.home_posts', 'site.home_questions', 'site.home_services',
-    'site.image_widths', 'site.post_topics_max', 'site.posts_per_page',
+    'site.posts_per_page',
 ];
 
 /**

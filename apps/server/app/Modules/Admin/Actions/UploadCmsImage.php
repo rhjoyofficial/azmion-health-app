@@ -22,6 +22,8 @@ use Illuminate\Validation\ValidationException;
  * 4096 (a PNG with one see-through colour loses it when made smaller, and is accepted). Only that picture is stored, in
  * public-media under cms/images/{fileId}; it is public at /media/{fileId} at once (LiveCmsImage). The size cap
  * `uploads.max_original_mb` is the Form Request's (it never reaches here). One audit row.
+ * With it go the small copies of the picture (CmsImageCopies, plan-WP-10 decision 31): drawn before the transaction,
+ * stored in it, so a picture and its copies are there together or not at all.
  */
 final class UploadCmsImage
 {
@@ -35,6 +37,7 @@ final class UploadCmsImage
         private readonly ImageReencoder $reencoder,
         private readonly FileStore $files,
         private readonly AuditLogger $audit,
+        private readonly CmsImageCopies $copies,
     ) {}
 
     /** @throws ValidationException on `file`, with the words of the refusal */
@@ -46,11 +49,14 @@ final class UploadCmsImage
             throw ValidationException::withMessages(['file' => [Words::get(self::WORDS[$refused->reason] ?? 'admin_cms.image.refused')]]);
         }
 
-        return DB::transaction(function () use ($picture, $userId): StoredFile {
+        $copies = $this->copies->draw($picture);
+
+        return DB::transaction(function () use ($picture, $copies, $userId): StoredFile {
             $file = $this->files->storeGenerated(ObjectPath::cmsImage(), $picture->bytes, $picture->mime, createdBy: $userId);
             $this->audit->audit('cms.image_uploaded', $file, [], [
                 'mime' => $file->mime, 'width' => $picture->width, 'height' => $picture->height, 'size_bytes' => (int) $file->size_bytes,
             ]);
+            $this->copies->store($file->id, $copies, $userId);
 
             return $file;
         });

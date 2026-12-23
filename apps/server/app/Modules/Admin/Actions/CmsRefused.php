@@ -12,10 +12,12 @@ use RuntimeException;
 use Symfony\Component\HttpFoundation\Response;
 
 /**
- * A CMS write refused by the state of a picture (plan-WP-09 decision 44): a publish whose version names a picture that
+ * A CMS write refused by the state of what it names. A picture (plan-WP-09 decision 44): a publish whose version names a picture that
  * is no longer a live original (422 image_deleted, on `versionId`), or the delete of a picture a published or scheduled
- * version shows (409 image_in_use, on `file`). JSON callers get the problem with its code and the field's words; an
- * Inertia form goes back to its page with the words on the field.
+ * version shows (409 image_in_use, on `file`). Or by the state of a blog topic (plan-WP-10 decision 22a): a post that
+ * takes a topic deleted meanwhile (422 topic_gone, on `topics`), or the delete of a topic a post uses (409 topic_in_use,
+ * on `topic`). JSON callers get the problem with its code and the field's words; an Inertia form goes back to its page
+ * with the words on the field.
  */
 final class CmsRefused extends RuntimeException implements ShouldntReport
 {
@@ -36,6 +38,16 @@ final class CmsRefused extends RuntimeException implements ShouldntReport
     public static function imageInUse(): self
     {
         return new self(409, 'image_in_use', 'file', 'admin_cms.error.image_in_use');
+    }
+
+    public static function topicGone(): self
+    {
+        return new self(422, 'topic_gone', 'topics', 'admin_cms.error.topic_gone');
+    }
+
+    public static function topicInUse(): self
+    {
+        return new self(409, 'topic_in_use', 'topic', 'admin_cms.error.topic_in_use');
     }
 
     public function render(Request $request): Response

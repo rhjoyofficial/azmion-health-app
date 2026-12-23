@@ -45,6 +45,7 @@ function propsFor(kind: CmsEditPageProps['entry']['kind']): CmsEditPageProps {
         canPublishAsFinal: false,
         canClearLegalDraft: false,
         imageDeleteUrls: {},
+        topics: null,
         actions: {
             saveVersion: '/admin/cms/entries/e7/versions',
             publish: '/admin/cms/entries/e7/publish',

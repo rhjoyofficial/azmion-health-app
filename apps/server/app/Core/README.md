@@ -198,6 +198,7 @@ Five pieces both work packages build on (plan-WP-10 "Shared base"). Neither rebu
 - `Files\ImageVariants::make(ReencodedImage $image, array $widths, ?int $maxBytes = null): list<ImageVariant>`: one copy per asked width not wider than the picture, smallest first, quality 80, then 60 and 40 to meet `$maxBytes`; a width that cannot meet it, or that does not fit the memory, is left out, never an error. `ImageVariant` holds `bytes`, `width`, `height`, `quality`.
 - It stores nothing and knows no widths: the caller passes them (a setting) and stores with `FileStore::storeGenerated($path, $copy->bytes, ImageVariants::MIME)`. It takes only what `ImageReencoder` wrote.
 - Needs `gd` with WebP. There is no JPEG fallback: `ImageVariantsTest` fails by name on a PHP without WebP.
+- Website pictures: `Admin\Actions\CmsImageCopies` is the caller. `UploadCmsImage` makes the copies of `site.image_widths` with the picture; `php artisan cms:image-variants` makes the ones older pictures miss (run it once after the release and after a change of the setting), `--prune` removes copies whose original is gone. The key (`ObjectPath::cmsImageVariant`) holds the original's id and the width, not the copy's own id: `FileStore` clears the object of a key when its row is refused, so whoever stores one takes the row of the original first and checks that the key is free.
 
 ### 3. `PublicDoctorDirectory`: the public read of doctors (plan-WP-10 decision 27)
 

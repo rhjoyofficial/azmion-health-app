@@ -1803,6 +1803,38 @@ export function cmsEdit(
         canPublishAsFinal: false,
         canClearLegalDraft: false,
         imageDeleteUrls: { f1: '/admin/cms/images/f1' },
+        topics: {
+            chosen: ['t3', 't1'],
+            options: [
+                {
+                    id: 't1',
+                    nameBn: 'শিশুর স্বাস্থ্য',
+                    nameEn: 'Child health',
+                    isActive: true,
+                },
+                {
+                    id: 't2',
+                    nameBn: 'ডায়াবেটিস',
+                    nameEn: 'Diabetes',
+                    isActive: true,
+                },
+                {
+                    id: 't3',
+                    nameBn: 'জ্বর ও সংক্রমণ',
+                    nameEn: 'Fever and infection',
+                    isActive: true,
+                },
+                {
+                    id: 't4',
+                    nameBn: 'মৌসুমি রোগ',
+                    nameEn: 'Seasonal illness',
+                    isActive: false,
+                },
+            ],
+            max: 3,
+            saveUrl: `${at}/topics`,
+            listUrl: '/admin/cms/topics',
+        },
         actions: {
             saveVersion: `${at}/versions`,
             publish: `${at}/publish`,
@@ -1880,6 +1912,7 @@ export function cmsLegalEdit(): CmsEditPageProps {
         canPublishAsFinal: false,
         canClearLegalDraft: false,
         imageDeleteUrls: {},
+        topics: null,
         actions: {
             saveVersion: `${at}/versions`,
             publish: `${at}/publish`,
