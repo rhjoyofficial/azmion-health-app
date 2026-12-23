@@ -147,20 +147,30 @@ it('sends a picture with all its copies, small to large, and never its file id a
     ])->and(SiteFixturesCms::props('/bn/about')['seo']['ogImage'])->toBe(SiteFixtures::PUBLIC_URL."/media/{$picture}/960");
 });
 
-it('sends in low data the smallest copy when it is small enough, else the alt text only', function (): void {
+it('sends in low data the smallest copy, or the original of a picture too narrow for copies, when it is small enough, else the alt text only', function (): void {
     SiteFixtures::setting('low_data.image_max_kb', 40);
-    [$small, $large, $none] = [CmsFixtures::liveImage()->id, CmsFixtures::liveImage()->id, CmsFixtures::liveImage()->id];
+    [$small, $large, $light, $heavy] = array_map(fn (): string => CmsFixtures::liveImage()->id, range(1, 4));
     SiteFixtures::imageCopy($small, 960, 90 * 1024);
     SiteFixtures::imageCopy($small, 480, 40 * 1024);
     SiteFixtures::imageCopy($large, 480, 40 * 1024 + 1);
+    DB::table('files')->where('id', $light)->update(['size_bytes' => 40 * 1024]);
+    DB::table('files')->where('id', $heavy)->update(['size_bytes' => 40 * 1024 + 1]);
 
-    $sent = siteCmsBlocks([CmsFixtures::imageBlock($small, 'Small', 'Caption'), CmsFixtures::imageBlock($large, 'Large', 'Caption'), CmsFixtures::imageBlock($none, 'None')], SiteFixturesCms::lowData());
+    $sent = siteCmsBlocks([
+        CmsFixtures::imageBlock($small, 'Small', 'Caption'), CmsFixtures::imageBlock($large, 'Large', 'Caption'),
+        CmsFixtures::imageBlock($light, 'Light'), CmsFixtures::imageBlock($heavy, 'Heavy'),
+    ], SiteFixturesCms::lowData());
 
     expect($sent)->toBe([
         ['type' => 'image', 'url' => "/media/{$small}/480", 'width' => null, 'height' => null, 'copies' => [], 'alt' => 'Small', 'caption' => 'Caption', 'missing' => null],
         ['type' => 'image', 'url' => null, 'width' => null, 'height' => null, 'copies' => [], 'alt' => 'Large', 'caption' => 'Caption', 'missing' => 'low_data'],
-        ['type' => 'image', 'url' => null, 'width' => null, 'height' => null, 'copies' => [], 'alt' => 'None', 'caption' => null, 'missing' => 'low_data'],
+        ['type' => 'image', 'url' => "/media/{$light}", 'width' => null, 'height' => null, 'copies' => [], 'alt' => 'Light', 'caption' => null, 'missing' => null],
+        ['type' => 'image', 'url' => null, 'width' => null, 'height' => null, 'copies' => [], 'alt' => 'Heavy', 'caption' => null, 'missing' => 'low_data'],
     ]);
+
+    // The sizes of all originals without a copy are one read more, in low data only.
+    $reads = SiteFixtures::queries(fn () => $this->withUnencryptedCookies(SiteFixturesCms::lowData())->get('/bn/about')->assertOk());
+    expect(array_filter($reads, fn (string $sql): bool => str_contains($sql, '"files"') || str_contains($sql, 'FROM files')))->toHaveCount(2);
 });
 
 it('takes back with a picture what it showed: no alt text, no caption, no address', function (array $cookies): void {
