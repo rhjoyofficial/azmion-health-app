@@ -2,7 +2,9 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\FileRefused;
 use App\Core\Files\PdfActiveContent;
+use App\Core\Files\PdfPicture;
 use Tests\Support\HostilePdf;
 
 /*
@@ -65,6 +67,37 @@ function wp11ka4_jpx(int $width, int $height, int $parts = 3, string $before = '
     $size = "\xFF\x4F\xFF\x51".pack('nnNNNNNNNNn', 38 + 3 * $parts, 0, $width, $height, 0, 0, $width, $height, 0, 0, $parts);
 
     return ($boxes ? "\0\0\0\x0CjP  \r\n\x87\n\0\0\0\x14ftypjp2 \0\0\0\0jp2 {$before}\0\0\0\0jp2c" : '').$size.str_repeat("\7\1\1", $parts);
+}
+
+/** Seconds of processor time this process has used, which other programs on the machine do not change. */
+function wp11ka4_cpu(): float
+{
+    $used = getrusage();
+    assert($used !== false);
+
+    return $used['ru_utime.tv_sec'] + $used['ru_stime.tv_sec'] + ($used['ru_utime.tv_usec'] + $used['ru_stime.tv_usec']) / 1e6;
+}
+
+/**
+ * How many pieces a picture of 40 x 30 takes before it is refused, or null when it takes them all.
+ *
+ * @param  iterable<string>  $pieces
+ */
+function wp11ka4_refusedAt(string $codec, iterable $pieces): ?int
+{
+    $picture = new PdfPicture(['Width' => ['40'], 'Height' => ['30']], $codec, false);
+    $read = 0;
+    try {
+        foreach ($pieces as $piece) {
+            $read++;
+            $picture->read($piece);
+        }
+        $picture->finish([]);
+    } catch (FileRefused) {
+        return $read;
+    }
+
+    return null;
 }
 
 describe('a picture that holds what its size needs', function (): void {
@@ -193,6 +226,8 @@ describe('a picture that holds more, or does not say its size', function (): voi
         'a photo over the limit' => fn (): string => wp11ka4_picture('/Width 12000 /Height 9000 /Filter /DCTDecode', HostilePdf::jpeg(12_000, 9000)),
         'JPEG 2000 with too many parts' => fn (): string => wp11ka4_picture('/Width 1000 /Height 1000 /Filter /JPXDecode', wp11ka4_jpx(1000, 1000, 1000)),
         'JPEG 2000 with a palette of 200 colours' => fn (): string => wp11ka4_picture('/Width 1000 /Height 1000 /Filter /JPXDecode', wp11ka4_jpx(1000, 1000, 1, "\0\0\0\x13jp2h\0\0\0\x0Bpclr\1\0\xC8")),
+        'JPEG 2000 with a small palette in a comment and the real one behind it' => fn (): string => wp11ka4_picture('/Width 5000 /Height 5000 /Filter /JPXDecode',
+            wp11ka4_jpx(5000, 5000, 1, "\0\0\0\x0Fxml pclr\0\1\1\0\0\0\x13jp2h\0\0\0\x0Bpclr\1\0\xC8")),
         'more pixels than can be drawn' => fn (): string => wp11ka4_picture('/Width 60000 /Height 60000 /ImageMask true /Filter /JBIG2Decode', 'x'),
     ]);
 
@@ -222,6 +257,57 @@ it('finds a later height of a photo split anywhere across two 64 KiB reads', fun
     // last 8 bytes of a read wait for the next one, so the picture is cut 8 bytes before it.
     expect(HostilePdf::check($photo(65536 - $at - $before)))->toBe('pdf_unreadable');
 })->with(range(0, 15));
+
+it('finds a later height wherever the pieces of a photo end', function (string $later, ?string $behind): void {
+    $photo = HostilePdf::jpeg(40, 30)."data{$later}";
+    $places = range(strlen($photo) - strlen($later) - 1, strlen($photo) - 1);
+
+    foreach ($places as $at) {
+        expect(wp11ka4_refusedAt('DCTDecode', [substr($photo, 0, $at), substr($photo, $at).$behind]))->toBe(2, "cut at byte {$at}");
+    }
+    expect(wp11ka4_refusedAt('DCTDecode', str_split($photo.$behind)))->not->toBeNull('one byte at a time');
+})->with([
+    'a sound length' => ["\xFF\xDC\0\4\xFF\xF0", 'data'],
+    // The viewer passes over the length unread, so its bytes may look like the end of the picture.
+    'a length that looks like the end' => ["\xFF\xDC\xFF\xD9\xFF\xF0", 'data'],
+    'a length that looks like the end, a sound height' => ["\xFF\xDC\xFF\xD9\0\x1E", "\xFF\xDC\0\4\xFF\xF0"],
+    'behind a restart and stuffed bytes' => ["\xFF\0\xFF\xD0\xFF\xFF\xDC\0\4\xFF\xF0", 'data'],
+]);
+
+it('takes a sound later height wherever the pieces of a photo end', function (): void {
+    $photo = HostilePdf::jpeg(40, 0)."data\xFF\0\xFF\xD3data\xFF\xDC\0\4\0\x1E\xFF\xD9 behind \xFF\xDC\xFF\xFF\xFF\xFF";
+
+    foreach (range(1, strlen($photo) - 1) as $at) {
+        expect(wp11ka4_refusedAt('DCTDecode', [substr($photo, 0, $at), '', substr($photo, $at)]))->toBeNull("cut at byte {$at}");
+    }
+});
+
+it('takes a JPEG 2000 picture in pieces of one byte', function (): void {
+    $box = pack('N', 20).'free'.str_repeat('a', 12);
+
+    expect(wp11ka4_refusedAt('JPXDecode', str_split(wp11ka4_jpx(40, 30, before: str_repeat($box, 40)))))->toBeNull()
+        ->and(wp11ka4_refusedAt('JPXDecode', str_split(wp11ka4_jpx(400, 300, before: str_repeat($box, 40)))))->not->toBeNull();
+});
+
+it('gives up on a JPEG 2000 picture with more boxes than any program writes', function (): void {
+    $start = substr(wp11ka4_jpx(40, 30), 0, 32);
+
+    expect(wp11ka4_refusedAt('JPXDecode', [$start, ...array_fill(0, 3000, "\0\0\0\x08free")]))->toBeLessThan(1200);
+});
+
+it('reads each box of a JPEG 2000 picture once, however small the pieces are', function (): void {
+    // The boxes, then one long box in 5,000 pieces: neither what stands in front of it nor its length may cost for each.
+    $time = function (int $boxes, int $length): float {
+        $start = substr(wp11ka4_jpx(40, 30), 0, 32).str_repeat("\0\0\0\x08free", $boxes).pack('N', $length).'free';
+        $began = wp11ka4_cpu();
+        wp11ka4_refusedAt('JPXDecode', [$start, ...array_fill(0, 5000, 'a')]);
+
+        return wp11ka4_cpu() - $began;
+    };
+    $time(1, 6000);
+
+    expect($time(900, 900_000) / max($time(1, 6000), 0.02))->toBeLessThan(8.0);
+});
 
 it('counts the row a predictor writes for each stream', function (): void {
     $stream = HostilePdf::stream((string) gzcompress("\0BT ET"), '/Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 30000000 >>');
