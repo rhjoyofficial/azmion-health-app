@@ -34,6 +34,8 @@ const LOOKUP = '/admin/accounts/lookups/l1';
 
 const account: LookedUpAccount = {
     ...foundAccount,
+    leftNumberAt: '2026-12-17T10:00:00+06:00',
+    leftNumberBy: 'support',
     actions: {
         ...foundAccount.actions,
         lock: '/admin/accounts/u1/lock',
@@ -81,7 +83,14 @@ describe.each(LOCALES)('a reason that is kept as typed, %s', (locale) => {
     it('the search of the consent log', () => {
         renderKit(<ConsentLog {...consentLog} />, { locale });
 
-        expect(last()).toHaveAccessibleDescription(NO_NAME[locale]);
+        // The dates stand after the reason here.
+        expect(
+            screen.getByRole('textbox', {
+                name: new RegExp(
+                    w(locale, 'accounts.admin.reason_for_opening'),
+                ),
+            }),
+        ).toHaveAccessibleDescription(NO_NAME[locale]);
     });
 
     it('a request opened for a removed dependant', async () => {

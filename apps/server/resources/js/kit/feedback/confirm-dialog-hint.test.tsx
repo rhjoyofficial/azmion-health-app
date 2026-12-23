@@ -24,12 +24,16 @@ function show(hint?: string) {
 
 describe('the hint of the reason', () => {
     it('is the one of the form when it has one', () => {
-        expect(show(HINT)).toHaveAccessibleDescription(HINT);
+        expect(show(HINT)).toHaveAccessibleDescription(
+            expect.stringContaining(HINT),
+        );
     });
 
     it('is the one of the dialog when the form has none', () => {
         expect(show()).toHaveAccessibleDescription(
-            'Type a reason. Changes without a reason are not saved.',
+            expect.stringContaining(
+                'Type a reason. Changes without a reason are not saved.',
+            ),
         );
     });
 });

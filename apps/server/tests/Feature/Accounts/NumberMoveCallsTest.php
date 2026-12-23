@@ -111,7 +111,7 @@ it('writes down each look of staff at one request, as the look-up page does, and
 
     callsPage();
     expect($looks())->toBe([$row]);
-    $this->move->forceFill(['status' => 'refused'])->saveQuietly();
+    $this->move->forceFill(['status' => 'rejected'])->saveQuietly();
     callsPage();
     expect($looks())->toBe([$row, $row]);
 });

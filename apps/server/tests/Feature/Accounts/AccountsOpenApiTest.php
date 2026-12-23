@@ -12,6 +12,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
+use League\OpenAPIValidation\PSR7\Exception\ValidationFailed;
 use League\OpenAPIValidation\PSR7\OperationAddress;
 use League\OpenAPIValidation\PSR7\ResponseValidator;
 use League\OpenAPIValidation\PSR7\ValidatorBuilder;
@@ -39,6 +40,9 @@ beforeEach(function (): void {
 afterEach(function (): void {
     RightsFixtures::cleanFiles();
 });
+
+/** Routes of other work packages the file does not describe yet: WP-06 (app config) and WP-09 (public texts). A new one joins the file, not this list. */
+const OAP_NOT_YET = ['GET /meta/app-config', 'GET /cms/pages/{}', 'GET /cms/posts', 'GET /cms/posts/{}'];
 
 /** @return array<string, mixed> the parsed file */
 function oapFile(): array
@@ -68,8 +72,15 @@ function oapMatches(string $path, string $method, TestResponse $response): TestR
     $validator ??= (new ValidatorBuilder)->fromYamlFile(base_path('openapi/openapi.yaml'))->getResponseValidator();
     assert($validator instanceof ResponseValidator);
     $factory = new Psr17Factory;
-    $validator->validate(new OperationAddress($path, $method), (new PsrHttpFactory($factory, $factory, $factory, $factory))->createResponse($response->baseResponse));
-    expect(true)->toBeTrue();
+    $wrong = [];
+    try {
+        $validator->validate(new OperationAddress($path, $method), (new PsrHttpFactory($factory, $factory, $factory, $factory))->createResponse($response->baseResponse));
+    } catch (ValidationFailed $problem) {
+        for (; $problem instanceof Throwable; $problem = $problem->getPrevious()) {
+            $wrong[] = $problem->getMessage();
+        }
+    }
+    expect($wrong)->toBe([], "{$method} {$path}");
 
     return $response;
 }
@@ -103,7 +114,7 @@ it('names every route of /api/v1 and no other', function (): void {
         }
     }
 
-    expect(array_values(array_diff($routes, array_keys(oapOperations()))))->toBe([])
+    expect(array_values(array_diff($routes, array_keys(oapOperations()))))->toBe(OAP_NOT_YET)
         ->and(array_values(array_diff(array_keys(oapOperations()), $routes)))->toBe([]);
 });
 

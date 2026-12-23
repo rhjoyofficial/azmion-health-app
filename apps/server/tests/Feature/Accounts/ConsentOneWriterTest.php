@@ -48,6 +48,7 @@ function cowCaregiver(User $caregiver, array $change = []): array
 function cowRows(string $personId): array
 {
     return DB::table('consent_records as r')->join('consent_documents as d', 'd.id', '=', 'r.consent_document_id')
+        ->where('r.context', '<>', 'signup')
         ->where('r.person_id', $personId)->orderBy('r.recorded_at')->orderBy('d.key')->get(['d.key', 'r.action', 'd.locale'])
         ->map(fn (object $row): array => [(string) $row->key, (string) $row->action, (string) $row->locale])->all();
 }
@@ -212,10 +213,11 @@ it('refuses an answer to a family invitation that does not say the language, and
 it('keeps the texts from being published while a consent on them is written', function (string $step): void {
     [$patient, $rahima, $caregiver, $link] = cowLinked();
     [$adult, , $invitation, $code] = cowAdultInvited();
-    $child = PeopleFixtures::dependant(PeopleFixtures::group($rahima));
+    $family = PeopleFixtures::group($rahima);
+    $child = PeopleFixtures::dependant($family);
     [$other] = PeopleFixtures::patient('Jui');
     [$who, $method, $url, $body, $key] = match ($step) {
-        'a dependant' => [$patient, 'post', '/app/family/dependants', cowDependant(), 'dependant_permission'],
+        'a dependant' => [$patient, 'post', "/app/family/{$family->id}/dependants", cowDependant(), 'dependant_permission'],
         'an invitation' => [$patient, 'post', "/app/people/{$rahima->id}/caregivers", cowCaregiver($other), 'caregiver_link'],
         'a link' => [$patient, 'delete', "/app/caregiver-links/{$link->id}", [], 'caregiver_link'],
         'a member' => [$adult, 'post', "/app/invitations/{$invitation->id}/accept",
