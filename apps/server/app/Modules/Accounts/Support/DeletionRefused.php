@@ -32,8 +32,8 @@ final class DeletionRefused extends RuntimeException implements ShouldntReport
     public function words(): string
     {
         // The message of this code speaks to the adult themself ("You are the last adult"); here staff read it.
-        $message = $this->problem === 'last_adult_with_dependants'
-            ? StopReasons::sentence('last_adult')
+        $message = in_array($this->problem, ['last_adult_with_dependants', 'family_without_holder'], true)
+            ? StopReasons::sentence((string) $this->stop->stoppedBy)
             : Words::get("accounts_errors.{$this->problem}", $this->stop->until === null ? [] : ['date' => DateFormat::date($this->stop->until)]);
 
         return implode(' ', [$message, ...StopReasons::sentences($this->stop->blockers)]);

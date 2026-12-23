@@ -222,7 +222,7 @@ paths:
             description: >
                 `keep` opens the account again and answers the next step; `delete` changes no date, spends the ticket and
                 answers 204. `ticks`, `versions` and `shownLocale` are needed when the gate said `consent_needed`.
-                Problems: ticket_invalid (422), keep_needs_consent (422), account_locked (423), account_deleted (409).
+                Problems: ticket_invalid (422), keep_needs_consent (422), account_locked (423). After the erasure the ticket is gone: ticket_invalid.
             tags: [Auth]
             security: []
             requestBody:
@@ -620,7 +620,7 @@ paths:
         post:
             operationId: keepDependant
             summary: Keep the switched-off record of a dependant (any managing adult, alone; no step-up).
-            description: 'Problems: account_deleted (409), keep_needs_consent (422). A request the caller may not keep answers 404.'
+            description: 'Problems: request_step_not_open (409), data_request_closed (409). A request the caller may not keep answers 404.'
             tags: [Data rights]
             security: [{ bearer: [] }]
             parameters:

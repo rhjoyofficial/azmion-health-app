@@ -81,7 +81,7 @@ final class KeepAccount
 
     /**
      * Runs $work for whoever stands at the gate, asked before the locks for the quick answer and again under them: the
-     * ticket may be spent, the number moved, the account locked, kept or erased in between.
+     * ticket may be spent, the number moved, the account locked, kept or erased in between (an erasure deletes the ticket).
      *
      * @template T
      *
@@ -90,10 +90,10 @@ final class KeepAccount
      */
     private function atGate(Surface $surface, string $ticket, Closure $work): mixed
     {
-        $personId = Person::query()->where('user_id', $this->userOf($surface, $ticket)->id)->value('id');
+        $personId = Person::query()->where('user_id', $this->flow->atGate($surface, $ticket, SignInStep::GateSwitchedOff)->id)->value('id');
 
         return $this->locks->run(is_string($personId) ? $personId : throw CodeProblem::ticketInvalid(), function (Person $person) use ($surface, $ticket, $work): mixed {
-            $user = $this->userOf($surface, $ticket);
+            $user = $this->flow->atGate($surface, $ticket, SignInStep::GateSwitchedOff);
             $found = SwitchedOff::requestsOf([$person->id])[$person->id] ?? null;
             $request = $found === null || $person->user_id !== $user->id ? null
                 : DataRightsRequest::query()->whereKey($found->id)->where('status', 'switched_off')->lockForUpdate()->first();
@@ -105,16 +105,6 @@ final class KeepAccount
 
             return $work($user, $person, $request);
         });
-    }
-
-    private function userOf(Surface $surface, string $ticket): User
-    {
-        $row = $this->tickets->find($ticket, TicketKind::SecondStep, $surface);
-        if (User::query()->whereKey((string) $row->getAttribute('user_id'))->where('status', 'erased')->exists()) {
-            throw new AccountsProblem('account_deleted', 409);
-        }
-
-        return $this->flow->atGate($surface, $ticket, SignInStep::GateSwitchedOff);
     }
 
     /**

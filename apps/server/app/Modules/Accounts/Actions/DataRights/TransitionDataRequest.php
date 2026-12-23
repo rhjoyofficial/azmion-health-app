@@ -27,8 +27,8 @@ use Illuminate\Support\Facades\Gate;
  * it; the note is for the record of the request and lands in its audit row.
  *
  * Each also asks whether the one who asked still may (DataRequests::askerRight): while their login is locked the request
- * waits (409 `requester_locked`); when the right has ended the request is closed and the step answers 409
- * `requester_without_right`, with nothing else changed.
+ * waits (409 `requester_locked`), and while they are switched off too (409 `requester_switched_off`); when the right has
+ * ended the request is closed and the step answers 409 `requester_without_right`, with nothing else changed.
  *
  * While the person is switched off (CR-28) nothing here changes, not even a request that waits: 409 `request_switched_off`.
  * It is asked before the right of the asker, who cannot sign in now and has lost nothing.
@@ -166,7 +166,7 @@ final class TransitionDataRequest
             }
             $right = $this->requests->askerRight($request);
             if ($right === AskerRight::Paused) {
-                throw new AccountsProblem('requester_locked', 409);
+                throw new AccountsProblem($this->requests->askerIsSwitchedOff($request) ? 'requester_switched_off' : 'requester_locked', 409);
             }
             if ($right === AskerRight::Lost) {
                 $this->lost->close($request);

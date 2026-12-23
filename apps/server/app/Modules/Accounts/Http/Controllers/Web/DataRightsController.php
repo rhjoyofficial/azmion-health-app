@@ -16,6 +16,7 @@ use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\DataRequestRows;
 use App\Modules\Accounts\Support\DataRightsLists;
+use App\Modules\Accounts\Support\LastKeepers;
 use App\Modules\Foundation\Support\AuthProblem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -37,7 +38,8 @@ final class DataRightsController
 
         $people = $lists->people($viewer);
         $own = BindDataSubject::person($request)->id;
-        $sole = $lists->soleManagerOf($viewer);
+        // Whom the accept of the own deletion would be refused for: these must be settled first (the "two waits").
+        $sole = LastKeepers::leftBy($own);
 
         return AccountPages::render('data-rights', [
             'tabs' => AccountPages::tabs(BindDataSubject::person($request)),

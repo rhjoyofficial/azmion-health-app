@@ -77,11 +77,21 @@ export function createMessageLoader(
 }
 
 export const loadMessages = createMessageLoader(
-    import.meta.glob<{ default: Messages }>('../../../../lang/json/*/*.json'),
+    // Not `accounts_deletion`: words the server sends to staff as text (CR-28); no page looks them up.
+    import.meta.glob<{ default: Messages }>([
+        '../../../../lang/json/*/*.json',
+        '!../../../../lang/json/accounts_deletion/*.json',
+    ]),
     // The built file URLs, for the retry only (a few short strings, no file is fetched up front).
-    import.meta.glob<string>('../../../../lang/json/*/*.json', {
-        query: '?url',
-        import: 'default',
-        eager: true,
-    }),
+    import.meta.glob<string>(
+        [
+            '../../../../lang/json/*/*.json',
+            '!../../../../lang/json/accounts_deletion/*.json',
+        ],
+        {
+            query: '?url',
+            import: 'default',
+            eager: true,
+        },
+    ),
 );

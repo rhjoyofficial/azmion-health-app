@@ -10,7 +10,7 @@ enum AskerRight
     /** The one who asked may still ask for this today. */
     case Holds;
 
-    /** They may, but their login is locked: the request waits for the unlock. */
+    /** They may, but their login is locked, or they are switched off and may still come back: the request waits. */
     case Paused;
 
     /** They may ask no more: the request is closed. */
