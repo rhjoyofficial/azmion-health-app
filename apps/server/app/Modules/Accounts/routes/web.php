@@ -107,6 +107,9 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::get('invitations', [InvitationController::class, 'index'])->name('invitations');
             Route::post('invitations/{invitation}/accept', [InvitationController::class, 'accept'])->name('invitations.accept');
             Route::post('invitations/{invitation}/decline', [InvitationController::class, 'decline'])->name('invitations.decline');
+            // Decision 38, the end of an own-account move: 404 without an open offer (StayOffer).
+            Route::get('family/stay', [OwnAccountController::class, 'stay'])->name('family.stay');
+            Route::post('family/stay', [OwnAccountController::class, 'join'])->name('family.stay.join');
         });
         Route::middleware(['can:'.AccountPermissions::CAREGIVERS])->whereUuid(['link', 'invitation'])->group(function (): void {
             Route::get('caregivers', [CaregiverController::class, 'index'])->middleware('throttle:api')->name('caregivers');
@@ -132,6 +135,8 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
         Route::middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api', 'person:manage'])->group(function (): void {
             Route::get('people/{person}/own-account', [OwnAccountController::class, 'show'])->name('people.own-account');
             Route::post('people/{person}/own-account', [OwnAccountController::class, 'start'])->middleware('step_up')->name('people.own-account.start');
+            // Any manager stops it, without a step-up (decision 38).
+            Route::delete('people/{person}/own-account/{invitation}', [OwnAccountController::class, 'cancel'])->whereUuid('invitation')->name('people.own-account.cancel');
         });
     });
 

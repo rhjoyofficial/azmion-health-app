@@ -109,11 +109,13 @@ describe('a tick belongs to the version it was put on', () => {
     it('an invitation: the newer text starts unticked, and the refusal can be read', async () => {
         const user = userEvent.setup();
         const props = (version: number): InvitationsPageProps => ({
+            stay: null,
             invitations: [
                 {
                     invitationId: 'i1',
                     kind: 'own_account',
                     expiresAt: '2026-12-27T04:00:00Z',
+                    acceptFrom: null,
                     codeLength: null,
                     documents: [text('signup_required', version)],
                     turnsOnTwoStep: false,

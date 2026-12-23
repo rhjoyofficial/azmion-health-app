@@ -61,6 +61,7 @@ const family: ReceivedInvitationRow = {
     invitationId: 'i1',
     kind: 'family_adult',
     expiresAt: '2026-12-27T04:00:00Z',
+    acceptFrom: null,
     codeLength: 6,
     documents: [familyText],
     turnsOnTwoStep: false,
@@ -72,6 +73,7 @@ const caregiver: ReceivedInvitationRow = {
     invitationId: 'i2',
     kind: 'caregiver',
     expiresAt: '2026-12-28T04:00:00Z',
+    acceptFrom: null,
     codeLength: 6,
     documents: [],
     turnsOnTwoStep: true,
@@ -83,6 +85,7 @@ const ownAccount: ReceivedInvitationRow = {
     invitationId: 'i3',
     kind: 'own_account',
     expiresAt: '2026-12-29T04:00:00Z',
+    acceptFrom: null,
     codeLength: null,
     documents: [requiredText, optionalText],
     turnsOnTwoStep: false,
@@ -91,6 +94,7 @@ const ownAccount: ReceivedInvitationRow = {
 };
 
 const props: InvitationsPageProps = {
+    stay: null,
     invitations: [family, caregiver, ownAccount],
     actions: { back: '/app/family' },
 };

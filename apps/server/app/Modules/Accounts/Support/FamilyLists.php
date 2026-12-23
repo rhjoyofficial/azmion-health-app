@@ -124,7 +124,7 @@ final class FamilyLists
         return DB::table('family_members as m')->join('persons as p', 'p.id', '=', 'm.person_id')
             ->whereIn('m.family_group_id', $groupIds)->whereNull('m.left_at')
             ->orderByRaw("array_position(ARRAY['holder','adult','dependant'], m.member_role)")->orderBy('p.display_name')->orderBy('m.id')
-            ->get(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.relationship', 'm.joined_at', 'p.display_name', DB::raw(SwitchedOff::sql('p.id').' AS is_off')])
+            ->get(['m.id', 'm.family_group_id', 'm.person_id', 'm.member_role', 'm.relationship', 'm.joined_at', 'p.display_name', 'p.own_account_offer_at', DB::raw(SwitchedOff::sql('p.id').' AS is_off')])
             ->groupBy('family_group_id');
     }
 
@@ -213,7 +213,7 @@ final class FamilyLists
         // The row stays, with the name and "Not in use now": no link, and no reason (decision 51).
         $off = (bool) data_get($row, 'is_off');
         $wait = $manages ? ($waits[$personId] ?? null) : null;
-        $waiting = DependantOffers::of($personId, $role === 'dependant' && $manages && ! $off);
+        $waiting = DependantOffers::of($personId, $role === 'dependant' && $manages && ! $off, data_get($row, 'own_account_offer_at') !== null);
 
         return [
             'memberId' => $id,

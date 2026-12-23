@@ -7,8 +7,10 @@ namespace App\Modules\Accounts\Support;
 use App\Core\Database\Casts\Bytea;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Moves\AcceptOwnAccountMove;
 use App\Modules\Accounts\Models\AccountInvitation;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\Moves\PendingMove;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Str;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
@@ -19,15 +21,19 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class ReceivedInvitations
 {
-    /**
-     * The kinds with a code. `own_account` (decision 38) is group F's: it joins this list with AcceptOwnAccountMove.
-     */
-    public const array KINDS = ['family_adult', 'caregiver'];
+    /** `own_account` (decision 38) has no code: AcceptOwnAccountMove takes it, and AcceptInvitation knows nothing of it. */
+    public const array KINDS = ['family_adult', 'caregiver', 'own_account'];
 
     /** More open invitations to one number than this are not shown; the first ones are answered first. */
     private const int ON_PAGE = 50;
 
-    public function __construct(private readonly Clock $clock, private readonly ConsentRows $consent) {}
+    public function __construct(private readonly Clock $clock, private readonly ConsentRows $consent, private readonly PendingMove $moves) {}
+
+    /** What kind of invitation to this account's number it is; null when there is none. */
+    public function kindOf(User $user, string $id): ?string
+    {
+        return Str::isUuid($id) ? $this->to($user)->whereKey($id)->value('kind') : null;
+    }
 
     /** The invitation when it is to this account's number, in any state; else 404. */
     public function own(User $user, string $id): AccountInvitation
@@ -50,14 +56,19 @@ final class ReceivedInvitations
             ->where(fn (Builder $q) => $q->whereNull('person_id')->orWhereIn('person_id', Person::query()->open()->select('id')))
             ->where(fn (Builder $q) => $q->whereNull('link_valid_until')->orWhere('link_valid_until', '>', $now))
             ->orderBy('created_at')->orderBy('id')->limit(self::ON_PAGE)->get();
-        $membership = $rows->contains('kind', 'family_adult') ? ConsentPages::documents($this->consent->current('family_membership')) : [];
+        $documents = [
+            'family_adult' => $rows->contains('kind', 'family_adult') ? ConsentPages::documents($this->consent->current('family_membership')) : [],
+            'own_account' => $rows->contains('kind', 'own_account') ? ConsentPages::documents($this->consent->current(...AcceptOwnAccountMove::TEXTS)) : [],
+        ];
 
         return array_values($rows->map(fn (AccountInvitation $row): array => [
             'invitationId' => $row->id,
             'kind' => $row->kind,
             'expiresAt' => PeopleLists::iso($row->expires_at),
-            'codeLength' => 6,
-            'documents' => $row->kind === 'family_adult' ? $membership : [],
+            // Only of an own-account move that waits for the other managers (lead, 23 Dec 2026); null: at once.
+            'acceptFrom' => $row->kind === 'own_account' ? $this->moves->from($row) : null,
+            'codeLength' => $row->kind === 'own_account' ? null : 6,
+            'documents' => $documents[$row->kind] ?? [],
             'turnsOnTwoStep' => $row->kind === 'caregiver',
             'acceptUrl' => "/app/invitations/{$row->id}/accept",
             'declineUrl' => "/app/invitations/{$row->id}/decline",

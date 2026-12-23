@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\People\Contracts\WayBack;
-use App\Modules\Accounts\Actions\Consent\DeletionNotJoined;
+use App\Modules\Accounts\Actions\Consent\DeletionOfWithdrawal;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Jobs\EraseDuePersonJob;
 use App\Modules\Accounts\Jobs\OwnAccountAgeJob;
@@ -38,6 +38,9 @@ const DELR_ROUTES = [
     'POST app/data-requests/{req}/keep' => ['auth', 'device-session', 'surface:app', 'idle', 'auth-page', 'can:accounts.data_rights.request_own', 'throttle:api'],
     'GET app/people/{person}/own-account' => ['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:accounts.dependants.manage', 'throttle:api', 'person:manage'],
     'POST app/people/{person}/own-account' => ['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:accounts.dependants.manage', 'throttle:api', 'person:manage', 'step_up'],
+    'DELETE app/people/{person}/own-account/{invitation}' => ['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:accounts.dependants.manage', 'throttle:api', 'person:manage'],
+    'GET app/family/stay' => ['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:accounts.profile.edit_own', 'throttle:api'],
+    'POST app/family/stay' => ['auth', 'device-session', 'surface:app', 'idle', 'consent-current', 'auth-page', 'can:accounts.profile.edit_own', 'throttle:api'],
     'POST admin/data-requests/{req}/accept-deletion' => ['auth', 'device-session', 'surface:admin', 'idle', 'can:accounts.deletion.accept', 'throttle:api', 'step_up'],
     'POST admin/data-requests/{req}/undo-accept' => ['auth', 'device-session', 'surface:admin', 'idle', 'can:accounts.deletion.accept', 'throttle:api', 'step_up'],
     'POST api/v1/auth/gates/keep-account' => ['throttle:second_step'],
@@ -112,8 +115,8 @@ it('gives one job a request, three tries, on the maintenance queue', function (s
         ->and($made->queue)->toBe('maintenance');
 })->with([SendDeletionNoticeJob::class, EraseDuePersonJob::class]);
 
-it('keeps a withdrawal of the required consent refusing until the lead joins the deletion to it', function (): void {
-    expect(app(DeletionOnWithdrawal::class))->toBeInstanceOf(DeletionNotJoined::class);
+it('opens the deletion request of a withdrawn required consent itself', function (): void {
+    expect(app(DeletionOnWithdrawal::class))->toBeInstanceOf(DeletionOfWithdrawal::class);
 });
 
 it('tells the app at the gate the last day to come back and whether the required tick is due', function (bool $given): void {

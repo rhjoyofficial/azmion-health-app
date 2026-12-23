@@ -34,6 +34,10 @@ final class AddAllergy
             // Two adds at the limit cannot both pass: the second waits for this no-op UPDATE, and at REPEATABLE READ it
             // runs again with a fresh count, which a lock without a write would not make it do (review RW8AF, F7).
             DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
+            // Asked again once the row is held: the record may have been merged into another meanwhile (decision 38), and what
+            // is written on a tombstone nobody ever reads.
+            $this->access->forget();
+            $this->access->authorize($actor, $personId, Scope::Manage);
             if (PersonAllergy::query()->where('person_id', $personId)->count() >= self::MAX_ROWS) {
                 throw new AccountsProblem('health_list_full', 409);
             }

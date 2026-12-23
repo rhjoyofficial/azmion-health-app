@@ -2,7 +2,8 @@
 // own-account age can get their own login. A managing adult types the young person's own number,
 // confirms it once and starts the move; the server asks for the second step (decision 46: it hands
 // a health record to another login). One move waits at a time, shown with its masked number, and
-// any managing adult may cancel it. "Keep as is for now" only goes back.
+// any managing adult may cancel it. While another adult could object, the page says from which day
+// it can be accepted. "Keep as is for now" only goes back.
 import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
@@ -81,6 +82,14 @@ export default function OwnAccount(props: OwnAccountPageProps) {
                         })}
                     </p>
                     <p>{t('accounts.own_account.what_happens', { name })}</p>
+                    {start && props.waitDays > 0 ? (
+                        <p>
+                            {t('accounts.own_account.wait_days', {
+                                name,
+                                n: props.waitDays,
+                            })}
+                        </p>
+                    ) : null}
                 </div>
             </Alert>
             {pending ? (
@@ -109,6 +118,16 @@ export default function OwnAccount(props: OwnAccountPageProps) {
                         <dd className="text-text-primary">
                             <DateText value={pending.startedAt} />
                         </dd>
+                        {pending.acceptFrom ? (
+                            <>
+                                <dt className="text-text-secondary">
+                                    {t('accounts.own_account.accept_from')}
+                                </dt>
+                                <dd className="text-text-primary">
+                                    <DateText value={pending.acceptFrom} />
+                                </dd>
+                            </>
+                        ) : null}
                         <dt className="text-text-secondary">
                             {t('accounts.own_account.expires_at')}
                         </dt>

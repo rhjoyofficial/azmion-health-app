@@ -641,6 +641,14 @@ return [
         'description' => 'Days an invitation to join a family group, to help as a caregiver or to move to an own login stays open (plan-WP-08).',
     ],
     [
+        'key' => 'accounts.own_account_wait_days', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 0, 'max' => 14, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+        'description' => 'Days an own-account move waits before the young person can accept it, when another manager could object (plan-WP-08).',
+    ],
+    [
         'key' => 'accounts.patient_lookup_daily_alert', 'spec_row' => null, 'type' => 'int',
         'default' => 100,
         'min' => 10, 'max' => 1000, 'allowed' => null,

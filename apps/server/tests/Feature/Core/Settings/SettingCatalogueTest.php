@@ -49,6 +49,7 @@ const CATALOGUE_DEPARTURES = [
     'auth.admin_grant_cooldown_hours' => 'owner decision B, item 8 (21 Dec): hours a sole admin who locked an admin or removed ADM waits before granting admin power alone',
     // plan-WP-08 decision 47 (by CR): the six account settings that are not limiters.
     'accounts.invite_valid_days' => 'plan-WP-08 decisions 14 and 47: days an invitation stays open',
+    'accounts.own_account_wait_days' => 'plan-WP-08 decision 38 (lead, 23 Dec 2026): days another manager may object before an own-account move can be accepted',
     'caregiver.link_end_presets_days' => 'plan-WP-08 decisions 21 and 47: the end dates a patient may pick for a caregiver link',
     'data_rights.export_link_hours' => 'plan-WP-08 decisions 30 and 47: hours an export download link works',
     'data_rights.export_max_downloads' => 'plan-WP-08 decisions 30 and 47: downloads one export allows',
@@ -184,6 +185,8 @@ const CATALOGUE_STEP_UP_ROLE = [
     'accounts.phone_move_wait_hours',
     // CR-28: how long a person can come back after an accepted deletion.
     'data_rights.deletion_wait_days',
+    // Decision 38: the days another manager has to stop the hand-over of a child's record; a hijacked session could end them.
+    'accounts.own_account_wait_days',
 ];
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
