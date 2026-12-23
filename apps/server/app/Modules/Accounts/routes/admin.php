@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 use App\Modules\Accounts\Http\Controllers\Admin\ConsentLogController;
 use App\Modules\Accounts\Http\Controllers\Admin\ConsentTextController;
-use App\Modules\Accounts\Support\ConsentPermissions;
 use App\Modules\Accounts\Http\Controllers\Admin\DataRequestController;
 use App\Modules\Accounts\Http\Controllers\Admin\LegalHoldController;
 use App\Modules\Accounts\Policies\LegalHoldPolicy;
+use App\Modules\Accounts\Support\ConsentPermissions;
 use App\Modules\Accounts\Support\DataRequests;
 use Illuminate\Support\Facades\Route;
 
