@@ -8,6 +8,7 @@ use App\Modules\Doctors\Http\Controllers\Own\DoctorConsentController;
 use App\Modules\Doctors\Http\Controllers\Own\OwnCredentialsController;
 use App\Modules\Doctors\Http\Controllers\Own\OwnFileController;
 use App\Modules\Doctors\Http\Controllers\Own\OwnProfileController;
+use App\Modules\Doctors\Http\Middleware\OneUploadAtATime;
 use App\Modules\Doctors\Http\Support\CredentialFileAnswer;
 use App\Modules\Doctors\Policies\CredentialFilePolicy;
 use App\Modules\Foundation\Support\PermissionKeys;
@@ -24,8 +25,8 @@ Route::prefix('console')->name('console.')->middleware(['auth', 'device-session'
         Route::put('profile', [ApplicationController::class, 'saveProfile'])->name('profile');
         Route::put('qualifications', [ApplicationController::class, 'saveQualifications'])->name('qualifications');
         Route::put('specialities', [ApplicationController::class, 'saveSpecialities'])->name('specialities');
-        Route::post('photo', [ApplicationController::class, 'uploadPhoto'])->middleware('throttle:upload')->name('photo');
-        Route::post('credentials', [ApplicationController::class, 'uploadCredential'])->middleware('throttle:upload')->name('credentials');
+        Route::post('photo', [ApplicationController::class, 'uploadPhoto'])->middleware(['throttle:upload', OneUploadAtATime::class.':photo'])->name('photo');
+        Route::post('credentials', [ApplicationController::class, 'uploadCredential'])->middleware(['throttle:upload', OneUploadAtATime::class.':files'])->name('credentials');
         Route::delete('credentials/{credential}', [ApplicationController::class, 'removeCredential'])->whereUuid('credential')->name('credentials.remove');
     });
     // The key first: after the first answer the application is closed, and a retry of that press must get the answer again, not a 404.
@@ -39,13 +40,13 @@ Route::prefix('console')->name('console.')->middleware(['auth', 'device-session'
 
     Route::middleware('can:'.PermissionKeys::DOCTOR_CREDENTIALS_UPLOAD_OWN)->group(function (): void {
         Route::get('credentials', [OwnCredentialsController::class, 'index'])->middleware('auth-page')->name('credentials');
-        Route::post('credentials', [OwnCredentialsController::class, 'store'])->middleware('throttle:upload')->name('credentials.upload');
+        Route::post('credentials', [OwnCredentialsController::class, 'store'])->middleware(['throttle:upload', OneUploadAtATime::class.':files'])->name('credentials.upload');
     });
 
     Route::middleware('can:'.PermissionKeys::DOCTOR_APPLICATION_SUBMIT_OWN)->group(function (): void {
         Route::get('profile', [OwnProfileController::class, 'edit'])->middleware('auth-page')->name('profile');
         Route::put('profile', [OwnProfileController::class, 'update'])->name('profile.save');
-        Route::post('profile/change', [OwnProfileController::class, 'change'])->middleware('throttle:upload')->name('profile.change');
+        Route::post('profile/change', [OwnProfileController::class, 'change'])->middleware(['throttle:upload', OneUploadAtATime::class.':photo'])->name('profile.change');
     });
 });
 

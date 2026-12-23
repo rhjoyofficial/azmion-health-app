@@ -18,7 +18,8 @@ use Throwable;
 
 /**
  * Takes an own document that nobody has decided about out of an application that can still be changed: the rows in the
- * transaction, the files after the commit. A decided document stays, it is part of what the reviewer saw.
+ * transaction, the files after the commit. A decided document stays, it is part of what the reviewer saw; so does one that
+ * was accepted once and waits again (PapersToCheckAgain).
  */
 final class RemoveDraftCredential
 {
@@ -33,7 +34,7 @@ final class RemoveDraftCredential
     {
         DB::transaction(function () use ($user, $credentialId): void {
             $doctor = $this->own->lockApplication($user);
-            $credential = $doctor->credentials()->whereKey($credentialId)->where('status', CredentialStatus::Pending->value)->first()
+            $credential = $doctor->credentials()->whereKey($credentialId)->where('status', CredentialStatus::Pending->value)->whereNull('verified_at')->first()
                 ?? throw (new ModelNotFoundException)->setModel(DoctorCredential::class);
             $files = StoredFile::query()->whereKey($credential->file_id)
                 ->orWhereIn('id', $credential->pages()->reorder()->select('file_id'))->get();

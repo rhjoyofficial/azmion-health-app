@@ -12,7 +12,7 @@ use App\Core\Files\ImageLimits;
 use App\Core\Files\ImageReencoder;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
-use App\Core\Files\PdfPageCount;
+use App\Core\Http\ETag;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Doctors\Enums\CredentialStatus;
@@ -28,7 +28,6 @@ use App\Modules\Doctors\Support\UploadRefusal;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
-use RuntimeException;
 use Throwable;
 
 /**
@@ -108,6 +107,10 @@ final class UploadCredential
                     DoctorCredentialFile::query()->create([
                         'credential_id' => $credential->id, 'file_id' => $page['file']->id, 'sort' => ++$sort, 'page_count' => $page['pages'],
                     ]);
+                }
+                if ($upload->addTo !== null) {
+                    // A reviewer who opened the document before this page came must not decide on it unseen.
+                    ETag::touch('doctor_credentials', $credential->id);
                 }
                 $doctor->touch();
                 $this->audit->audit('doctor_credential.uploaded', $credential, [], [
@@ -196,25 +199,13 @@ final class UploadCredential
         if ((int) $file->getSize() > $this->settings->int('doctors.document_max_mb') * self::MB) {
             throw UploadRefusal::problem('pdf_too_big');
         }
-        $stream = fopen($file->getRealPath(), 'rb');
-        if ($stream === false) {
-            throw new RuntimeException('an uploaded file could not be opened');
-        }
         try {
-            $pages = PdfPageCount::of($stream);
-            if ($pages > $this->settings->int('doctors.document_max_pages')) {
-                throw UploadRefusal::problem('pdf_too_many_pages');
-            }
-
-            return [
-                'file' => $this->files->store(ObjectPath::doctorCredential($doctorId), $file, uploadedBy: $user->id),
-                'pages' => $pages,
-            ];
+            $pdf = $this->files->storePdf(ObjectPath::doctorCredential($doctorId), $file, $this->settings->int('doctors.document_max_pages'), $user->id);
         } catch (FileRefused $refused) {
             throw UploadRefusal::of($refused, '');
-        } finally {
-            fclose($stream);
         }
+
+        return ['file' => $pdf->file, 'pages' => $pdf->pages];
     }
 
     private function newCredential(Doctor $doctor, CredentialUpload $upload, StoredFile $first): DoctorCredential

@@ -33,6 +33,7 @@ use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Doctors\Support\ApplicationWindow;
 use App\Modules\Doctors\Support\OnboardingText;
 use App\Modules\Doctors\Support\OwnDoctor;
+use App\Modules\Doctors\Support\PapersToCheckAgain;
 use App\Modules\Doctors\Support\SpokenLanguages;
 use Carbon\CarbonImmutable;
 use Illuminate\Http\RedirectResponse;
@@ -52,6 +53,7 @@ final class ApplicationController
         private readonly OwnDoctor $own,
         private readonly ApplicationWindow $window,
         private readonly OwnDocuments $documents,
+        private readonly PapersToCheckAgain $papers,
     ) {}
 
     public function show(Request $request, OnboardingText $text, SettingsService $settings, CredentialFileAnswer $files): Response
@@ -148,6 +150,7 @@ final class ApplicationController
             'credentials' => $this->documents->credentials($user, $doctor, isEditable: true),
             'documentTypes' => $this->documents->types($doctor),
             'missingDocuments' => $this->documents->missing($doctor),
+            'checkedAgain' => $this->papers->forPage($doctor),
             'consent' => $text->forPage(app()->getLocale()),
             'choices' => [
                 'sexes' => OwnLimits::SEXES,
