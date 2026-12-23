@@ -81,7 +81,7 @@ it('shows a page over the limit: its language, its status, how long to wait', fu
         ->and($page['component'])->toBe('website/error')
         ->and($page['props']['status'])->toBe(429)
         ->and($page['props']['prefs']['locale'])->toBe($language)
-        ->and(array_keys($page['props']))->toEqualCanonicalizing(['status', 'errors', 'brand', 'prefs', 'auth', 'sampleMode'])
+        ->and(array_keys($page['props']))->toEqualCanonicalizing(['status', 'site', 'seo', 'errors', 'brand', 'prefs', 'auth', 'sampleMode'])
         ->and((int) $answer->headers->get('Retry-After'))->toBeGreaterThan(0)->toBeLessThanOrEqual(60)
         ->and($answer->headers->get('X-RateLimit-Limit'))->toBe('1')
         ->and($answer->headers->get('X-RateLimit-Remaining'))->toBe('0')
