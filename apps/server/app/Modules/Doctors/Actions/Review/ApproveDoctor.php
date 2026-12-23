@@ -13,7 +13,6 @@ use App\Modules\Doctors\Support\CredentialChoice;
 use App\Modules\Doctors\Support\DoctorNotices;
 use App\Modules\Doctors\Support\RegistrationNumber;
 use App\Modules\Foundation\Actions\GrantRole;
-use App\Modules\Foundation\Models\UserRole;
 use App\Modules\Foundation\Support\SecurityNotices;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -53,8 +52,8 @@ final class ApproveDoctor
         $doctor->fill(['approved_at' => $this->clock->now(), 'approved_by' => $reviewer->id]);
         $doctor->transitionTo(DoctorStatus::Approved, null, $reviewer);
 
-        $holdsRole = UserRole::query()->where('user_id', $doctor->user_id)->whereNull('revoked_at')
-            ->whereHas('role', fn ($role) => $role->where('code', self::ROLE))->exists();
+        $holdsRole = DB::table('user_roles as ur')->join('roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $doctor->user_id)->where('r.code', self::ROLE)->whereNull('ur.revoked_at')->exists();
         if (! $holdsRole) {
             $this->grant->handle($doctor->user()->sole(), self::ROLE, $reviewer);
         }
