@@ -33,8 +33,11 @@ final class PdfTokens
         'Launch', 'AA', 'XFA', 'RichMedia', 'OnInstantiate', '3D', 'Rendition', 'Movie', 'Sound', 'SubmitForm',
         'ImportData', 'GoToE', 'GoToR'];
 
-    /** Refused as well where the pages are counted (PdfPageCount): what the file does when it is opened. */
+    /** What the file does when it is opened. Where the pages are counted (PdfPageCount) it may only go to a place: opens(). */
     private const string OPEN_ACTION = 'OpenAction';
+
+    /** Different objects the open actions of one file may name; each saved version may bring its own. */
+    public const int MAX_OPEN_ACTIONS = 100;
 
     /**
      * The only link schemes allowed (security review 12 Dec): anything else (javascript:, data:, file:, a share, a
@@ -182,6 +185,22 @@ final class PdfTokens
      */
     public array $facts = [];
 
+    /**
+     * With $pageFacts on: the objects an /OpenAction names, to be resolved once the xref is checked.
+     *
+     * @var array<string, array{int, int}> "number generation" => both
+     */
+    public array $openActions = [];
+
+    /** With $pageFacts on, in the file itself: header offsets of the objects opens() allows, packed (J), ascending. */
+    public string $openings = '';
+
+    /** The same while an object is read: '' nothing yet, 'D' one value opens() allows, anything else is not. */
+    private string $kind = '';
+
+    /** The file calls itself linearized: some readers then start at its first xref section, not at the last startxref. */
+    public bool $linearized = false;
+
     /** @var list<int> offsets of the startxref keywords recorded in */
     public array $startxrefAt = [];
 
@@ -193,8 +212,8 @@ final class PdfTokens
 
     /**
      * Object stream content only: every top-level token in order, packed as offset (N) and kind (a: "d" a whole
-     * number, "R" the reference keyword, "o" anything else), five bytes each, so the stream's header can be matched
-     * to where its objects really start.
+     * number, "R" the reference keyword, "D" a value opens() allows, "o" anything else), five bytes each, so the stream's
+     * header can be matched to where its objects really start.
      */
     public string $topLevel = '';
 
@@ -240,7 +259,7 @@ final class PdfTokens
      * @param  bool  $recordStructure  the file itself: note object headers, xref tables, trailers, startxref
      * @param  bool  $pageContent  page content: inline image data ("ID" to "EI") is data, not syntax
      * @param  bool  $encryptionOnly  look for /Encrypt only; active names are left to the full pass
-     * @param  bool  $pageFacts  the pages are counted: note $facts, and refuse an open action
+     * @param  bool  $pageFacts  the pages are counted: note $facts, and judge what an open action does
      */
     public function __construct(
         private readonly bool $recordStructure = false,
@@ -453,7 +472,9 @@ final class PdfTokens
                 // Encrypted strings and streams can not be read by this check.
                 throw FileRefused::pdfEncrypted();
             }
-            if (! $this->encryptionOnly && (in_array($read, self::ACTIVE_NAMES, true) || ($this->pageFacts && $read === self::OPEN_ACTION))) {
+            // An open action is judged when its dictionary closes; outside one, or spelled for one reader only, it is not.
+            $opens = $this->pageFacts && $read === self::OPEN_ACTION && ($this->depth === 0 || $read !== $name);
+            if ($opens || (! $this->encryptionOnly && in_array($read, self::ACTIVE_NAMES, true))) {
                 throw FileRefused::activeContent();
             }
         }
@@ -576,6 +597,9 @@ final class PdfTokens
                 if ($this->lastHeader !== null && count($this->recent) === 2 && $this->recent[0][0] === 'obj'
                     && ctype_digit($this->recent[1][0])) {
                     $this->objectIntegers[$this->lastHeader[2]] = (int) $this->recent[1][0];
+                }
+                if ($this->lastHeader !== null && $this->kind === 'D') {
+                    $this->openings .= pack('J', $this->lastHeader[2]);
                 }
                 $this->lastHeader = null;
             }
@@ -787,6 +811,7 @@ final class PdfTokens
                 $this->recent = [];
             } else {
                 $this->dictionaryOf = null;
+                $this->lastKind('o');
             }
         } else {
             $this->containerToken('<<');
@@ -819,6 +844,15 @@ final class PdfTokens
         }
         if ($this->depth === 0) {
             $this->closed = $this->tokens;
+            if ($this->pageFacts && $this->arrayDepth === 0 && in_array('/GoTo', $this->tokens, true) && self::opens(['<<', ...$this->tokens, '>>'])) {
+                $this->lastKind('D');
+            }
+            if ($this->pageFacts && in_array('/'.self::OPEN_ACTION, $this->tokens, true)) {
+                $this->openAction();
+            }
+            if ($this->recordStructure && in_array('/Linearized', $this->tokens, true)) {
+                $this->linearized = true;
+            }
             if ($this->dictionaryOf !== null && $this->arrayDepth === 0 && in_array('/Catalog', $this->tokens, true)) {
                 $entries = self::entries($this->tokens);
                 if (($entries['Type'] ?? null) === ['/Catalog']) {
@@ -849,14 +883,73 @@ final class PdfTokens
 
     private function topLevel(string $token, int $offset): void
     {
-        if ($this->objectStream) {
-            $kind = match (true) {
-                ctype_digit($token) => 'd',
-                $token === 'R' => 'R',
-                default => 'o',
-            };
-            $this->topLevel .= pack('Na', $offset, $kind);
+        if (! $this->objectStream && ! ($this->recordStructure && $this->pageFacts)) {
+            return;
         }
+        $kind = match (true) {
+            ctype_digit($token) => 'd',
+            $token === 'R' => 'R',
+            $token !== '<<' && self::opens([$token]) => 'D',
+            default => 'o',
+        };
+        if ($this->objectStream) {
+            $this->topLevel .= pack('Na', $offset, $kind);
+        } elseif ($token === 'obj') {
+            $this->kind = '';
+        } else {
+            // A second value in one object, which no reader reads alike, is none.
+            $this->kind = $this->kind === '' ? $kind : 'x';
+        }
+    }
+
+    /** The top-level value being read turns out to be this kind: an array that holds a dictionary, a "go to" action. */
+    private function lastKind(string $kind): void
+    {
+        if ($this->objectStream) {
+            $this->topLevel[strlen($this->topLevel) - 1] = $kind;
+        } elseif ($this->kind !== 'x') {
+            $this->kind = $kind;
+        }
+    }
+
+    /**
+     * What a file may do when it is opened: go to a place in itself. The place is an array, a name or a text; or the value
+     * is an action /S /GoTo with such a place as its /D, and no /Next that starts another action.
+     *
+     * @param  list<string>  $value
+     */
+    private static function opens(array $value): bool
+    {
+        if ($value[0] !== '<<') {
+            return $value[0] === '[' ? ! in_array('<<', $value, true)
+                : count($value) === 1 && ($value[0][0] === '/' || $value[0] === '(string)' || $value[0] === '<hex>');
+        }
+        try {
+            $action = self::entries(array_slice($value, 1, -1));
+        } catch (FileRefused) {
+            return false;
+        }
+
+        return ($action['S'] ?? null) === ['/GoTo'] && ! isset($action['Next'])
+            && isset($action['D']) && $action['D'][0] !== '<<' && self::opens($action['D']);
+    }
+
+    /** The dictionary that just closed names an open action: allowed, kept until the object it names is known, or refused. */
+    private function openAction(): void
+    {
+        $names = count(array_keys($this->tokens, '/'.self::OPEN_ACTION, true));
+        try {
+            $value = $names === 1 && $this->dictionaryOf !== null ? self::entries($this->tokens)[self::OPEN_ACTION] ?? null : null;
+        } catch (FileRefused) {
+            $value = null;
+        }
+        if ($value !== null && self::opens($value)) {
+            return;
+        }
+        if ($value === null || count($value) !== 3 || $value[2] !== 'R') {
+            throw FileRefused::activeContent();
+        }
+        $this->openActions["{$value[0]} {$value[1]}"] = [(int) $value[0], (int) $value[1]];
     }
 
     /** @return string|null the link key (URI, Base) when this token is a link text to check */
