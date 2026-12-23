@@ -1,6 +1,6 @@
 // AD-14, the tab "Swap requests" (plan-WP-11 decision 45, group E2): operations decide, always with a reason.
 import { router } from '@inertiajs/react';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { rosterPage } from '@/kit/doctors/roster-samples';
@@ -101,6 +101,37 @@ describe('AD-14, swap requests', () => {
             reason: 'Fine',
             version: 'W/"5"',
         });
+    });
+
+    it.each([
+        ['a named colleague: told on the page', accepted, 0],
+        ['an open request: told at the field of the form', givenUp, 1],
+    ])('a refusal about the doctor, %s', async (_name, row, dialogs) => {
+        const words = 'This doctor has a patient at that time.';
+        const { rerender } = renderKit(tab([row]));
+        await userEvent.click(screen.getByRole('button', { name: /^Approve/ }));
+        const sheet = screen.getByRole('dialog');
+        if (row.needsColleague) {
+            await userEvent.selectOptions(
+                within(sheet).getByRole('combobox'),
+                'd-4',
+            );
+        }
+        await userEvent.type(within(sheet).getByRole('textbox'), 'Fine');
+        await userEvent.click(
+            within(sheet).getByRole('button', { name: 'Approve' }),
+        );
+
+        const errors = { doctor_id: words };
+        setPageProps({ auth: { user: { name: 'Planner' } }, errors });
+        act(() => post.mock.calls[0][2]?.onError?.(errors));
+        rerender(tab([row]));
+
+        expect(screen.queryAllByRole('dialog')).toHaveLength(dialogs);
+        const place = dialogs === 1 ? screen.getByRole('dialog') : null;
+        expect(
+            within(place ?? screen.getByRole('alert')).getByText(words),
+        ).toBeInTheDocument();
     });
 
     it('leaves the own request of the reader to somebody else', () => {

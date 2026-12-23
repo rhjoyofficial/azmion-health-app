@@ -1,7 +1,7 @@
 // DC-18, the swap parts (plan-WP-11 decision 45, group E2): ask about the own seat, answer a colleague,
 // and for the supervisor the decision. Who reads what is in the words of the forms.
 import { router } from '@inertiajs/react';
-import { screen, within } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
 import { shiftsPage } from '@/kit/doctors/roster-samples';
@@ -31,16 +31,17 @@ beforeEach(() => {
     setPageProps({ auth: { user: { name: 'Dr. Karim Uddin' } } });
 });
 
-const page = (props: Partial<ShiftsPageProps>) =>
-    renderKit(
-        <ConsoleShifts
-            {...shiftsPage}
-            supervised={[]}
-            colleagues={colleagues}
-            shifts={[mine]}
-            {...props}
-        />,
-    );
+const pageNode = (props: Partial<ShiftsPageProps>) => (
+    <ConsoleShifts
+        {...shiftsPage}
+        supervised={[]}
+        colleagues={colleagues}
+        shifts={[mine]}
+        {...props}
+    />
+);
+
+const page = (props: Partial<ShiftsPageProps>) => renderKit(pageNode(props));
 
 const press = (name: string, inside: HTMLElement = document.body) =>
     userEvent.click(within(inside).getByRole('button', { name }));
@@ -275,6 +276,29 @@ describe('the supervisor decides', () => {
             },
         ]);
     });
+
+    it.each([
+        ['doctor_id', 'This doctor cannot take the shift.'],
+        ['reason', 'Write why you refuse.'],
+    ])(
+        'tells a refusal the form has no field for on the page: %s',
+        async (field, words) => {
+            const props = { swapDecisions: [accepted] };
+            const { rerender } = page(props);
+            await press('Approve the request of Dr. Karim Uddin');
+            await press('Approve', screen.getByRole('dialog'));
+
+            const errors = { [field]: words };
+            setPageProps({ auth: { user: { name: 'Dr. Boss' } }, errors });
+            act(() => post.mock.calls[0][2]?.onError?.(errors));
+            rerender(pageNode(props));
+
+            expect(screen.queryByRole('dialog')).toBeNull();
+            expect(
+                within(screen.getByRole('alert')).getByText(words),
+            ).toBeInTheDocument();
+        },
+    );
 
     it('waits for the answer of the colleague', () => {
         page({ swapDecisions: [waiting] });
