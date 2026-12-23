@@ -16,6 +16,7 @@ use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\DataRequestRows;
 use App\Modules\Accounts\Support\DataRightsLists;
+use App\Modules\Accounts\Support\Erasure\FamilySuccessor;
 use App\Modules\Accounts\Support\LastKeepers;
 use App\Modules\Foundation\Support\AuthProblem;
 use Illuminate\Http\RedirectResponse;
@@ -31,7 +32,7 @@ use Symfony\Component\HttpFoundation\Response as Answer;
  */
 final class DataRightsController
 {
-    public function index(Request $request, DataRightsLists $lists, DataRequestRows $rows, SettingsService $settings): Response
+    public function index(Request $request, DataRightsLists $lists, DataRequestRows $rows, SettingsService $settings, FamilySuccessor $successor): Response
     {
         $viewer = AccountPages::user($request);
         $page = $lists->requests($viewer, ListQuery::from($request));
@@ -40,11 +41,13 @@ final class DataRightsController
         $own = BindDataSubject::person($request)->id;
         // Whom the accept of the own deletion would be refused for: these must be settled first (the "two waits").
         $sole = LastKeepers::leftBy($own);
+        // And a holder whose family no other adult could take over is stopped there (FamilySuccessor): said before the asking.
+        $handOver = $successor->isMissingFor($own);
 
         return AccountPages::render('data-rights', [
             'tabs' => AccountPages::tabs(BindDataSubject::person($request)),
             'people' => array_map(fn (array $person): array => [
-                ...$person, 'requestUrl' => "/app/people/{$person['personId']}/data-requests", ...($person['personId'] === $own ? ['soleManagerOf' => $sole] : []),
+                ...$person, 'requestUrl' => "/app/people/{$person['personId']}/data-requests", ...($person['personId'] === $own ? ['soleManagerOf' => $sole, 'handOverFirst' => $handOver] : []),
             ], $people),
             'deletionWaitDays' => $settings->int('data_rights.deletion_wait_days'),
             'selectedPersonId' => self::selected($request->query('person'), $people),

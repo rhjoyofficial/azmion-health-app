@@ -667,6 +667,12 @@ export default function DataRights(props: DataRightsPageProps) {
                             {waitSentence}
                         </p>
                     ) : null}
+                    {own && me?.handOverFirst ? (
+                        <Alert
+                            tone="warning"
+                            title={t('accounts.data_rights.hand_over_first')}
+                        />
+                    ) : null}
                     {alone.length > 0 && days !== undefined ? (
                         <Alert
                             tone="warning"

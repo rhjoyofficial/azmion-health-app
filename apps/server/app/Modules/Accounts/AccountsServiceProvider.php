@@ -14,7 +14,7 @@ use App\Core\People\Contracts\SwitchedOffPeople;
 use App\Core\People\Contracts\WayBack;
 use App\Core\Settings\SettingChanged;
 use App\Core\Settings\SettingsService;
-use App\Modules\Accounts\Actions\Consent\DeletionNotJoined;
+use App\Modules\Accounts\Actions\Consent\DeletionOfWithdrawal;
 use App\Modules\Accounts\Actions\Consent\DeletionOnWithdrawal;
 use App\Modules\Accounts\Actions\Invitations\EndSentInvitations;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
@@ -74,9 +74,9 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->bind(SentInvitations::class, EndSentInvitations::class);
         // plan-WP-08 decision 47: an export link never outlives its file.
         $this->app->tag([ExportLinkWithinRetention::class], SettingsService::CROSS_CHECKS);
-        // WP-08 group C (consent), plan-WP-08 decision 24: withdrawing the required tick opens a deletion request. Until
-        // the data-rights Action is joined here (step 4) the stand-in refuses, so such a withdrawal writes nothing.
-        $this->app->bind(DeletionOnWithdrawal::class, DeletionNotJoined::class);
+        // WP-08 group C (consent), plan-WP-08 decision 24: withdrawing the required tick opens a deletion request, or
+        // leaves the open one as it is, in the same transaction; giving it back takes back only what a withdrawal opened.
+        $this->app->bind(DeletionOnWithdrawal::class, DeletionOfWithdrawal::class);
         // WP-08 group D1 (rights), plan-WP-08 decisions 30 and 31: what the platform holds about a person, part by part.
         $this->app->tag([
             CaregiverSection::class, ConsentSection::class, FamilySection::class, ProfileSection::class, RequestsSection::class, SecuritySection::class,

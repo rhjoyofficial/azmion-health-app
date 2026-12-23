@@ -38,8 +38,8 @@ final class SecuritySection implements PersonDataSection
     /** Notices about a cared-for person that name the caregiver. */
     private const array CAREGIVER_NOTICES = ['accounts.caregiver_link_active', 'accounts.caregiver_link_ended'];
 
-    /** Notices that name a family, and so perhaps the first name of who made it. */
-    private const array FAMILY_NOTICES = ['accounts.holder_transferred', 'accounts.family_member_removed'];
+    /** Notices that name a family, and so perhaps the first name of who made it, or the manager who started a move. */
+    private const array FAMILY_NOTICES = ['accounts.holder_transferred', 'accounts.family_member_removed', 'accounts.own_account_move_started'];
 
     public function __construct(
         private readonly OpenMoves $moves,

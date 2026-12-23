@@ -49,7 +49,7 @@ final class SaveIdentity
             $this->countTry($actor);
         }
 
-        $this->save($personId, $data);
+        $this->save($actor, $personId, $data);
     }
 
     /**
@@ -58,10 +58,14 @@ final class SaveIdentity
      *
      * @param  array{nid?: string|null, address?: string|null}  $data
      */
-    private function save(string $personId, array $data, bool $again = false): void
+    private function save(User $actor, string $personId, array $data, bool $again = false): void
     {
         try {
-            DB::transaction(function () use ($personId, $data): void {
+            DB::transaction(function () use ($actor, $personId, $data): void {
+                // The person row first, then the right again: the profile may have become a tombstone while this waited (decision 38).
+                DB::update('UPDATE persons SET updated_at = updated_at WHERE id = ?', [$personId]);
+                $this->access->forget();
+                $this->access->authorize($actor, $personId, Scope::Manage);
                 $now = $this->clock->now();
                 $row = PersonIdentity::query()->where('person_id', $personId)->lockForUpdate()->first();
                 $changes = [];
@@ -88,7 +92,7 @@ final class SaveIdentity
             if ($again) {
                 throw $e;
             }
-            $this->save($personId, $data, again: true);
+            $this->save($actor, $personId, $data, again: true);
         }
     }
 

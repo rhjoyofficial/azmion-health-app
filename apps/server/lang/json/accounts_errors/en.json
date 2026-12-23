@@ -48,6 +48,7 @@
     "accounts_errors.nid_unavailable": "This NID cannot be saved here. Contact support if it is yours.",
     "accounts_errors.not_a_removed_dependant": "This is not a dependant removed longer ago than the restore time. The family can ask for the others.",
     "accounts_errors.outcome_required": "Write what you did or why. The person will read it.",
+    "accounts_errors.own_account_wait": "You can accept this from {date}. Until then the adults of your family can still stop it.",
     "accounts_errors.own_account_move_refused": "This account cannot take the record. Sign in with the young person's own new number and try again.",
     "accounts_errors.phone_move_account_changed": "The account changed after this request was made. Refuse this request.",
     "accounts_errors.phone_move_changed": "This request changed after you opened it. Open it again.",

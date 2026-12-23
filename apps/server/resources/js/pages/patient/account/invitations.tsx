@@ -4,6 +4,7 @@
 // 6-digit code the inviter said by voice; the texts to agree to are ticked here and sent with the
 // versions shown. Declining asks first and says what happens. No second step: accepting gives the
 // viewer duties, it hands nothing of theirs out.
+import { Link } from '@inertiajs/react';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import {
@@ -90,6 +91,10 @@ function InvitationCard({
                 data: {
                     code: codeLength === null ? null : code,
                     ...consentTextPayload(documents, ticks),
+                    // The sign-up texts are recorded in the language they were read in.
+                    ...(invitation.kind === 'own_account'
+                        ? { shownLocale: documents[0]?.locale }
+                        : {}),
                 },
             },
             {
@@ -129,6 +134,17 @@ function InvitationCard({
                     <p>{t('accounts.invitations.who_later')}</p>
                 ) : null}
             </div>
+            {invitation.acceptFrom ? (
+                <Alert
+                    tone="info"
+                    title={t('accounts.invitations.accept_from_why')}
+                >
+                    <p>
+                        {t('accounts.invitations.accept_from')}{' '}
+                        <DateText value={invitation.acceptFrom} />
+                    </p>
+                </Alert>
+            ) : null}
             {invitation.turnsOnTwoStep ? (
                 <Alert tone="info" title={t('accounts.invitations.two_step')} />
             ) : null}
@@ -189,7 +205,10 @@ function InvitationCard({
                         type="submit"
                         className={wrapButton}
                         loading={sent === 'accept'}
-                        disabled={busy && sent !== 'accept'}
+                        disabled={
+                            invitation.acceptFrom !== null ||
+                            (busy && sent !== 'accept')
+                        }
                     >
                         {t('accounts.invitations.accept')}
                     </Button>
@@ -238,7 +257,33 @@ export default function Invitations(props: InvitationsPageProps) {
                 label: t('accounts.invite.back'),
             }}
         >
-            {props.invitations.length === 0 ? (
+            {props.stay ? (
+                <AccountCard
+                    title={t('accounts.invitations.stay_title', {
+                        family: props.stay.familyName,
+                    })}
+                    description={
+                        <>
+                            {t('accounts.own_account_stay.until')}{' '}
+                            <DateText value={props.stay.until} />
+                        </>
+                    }
+                >
+                    <p className="text-body text-text-secondary">
+                        {t('accounts.invitations.stay_body')}
+                    </p>
+                    <Button
+                        asChild
+                        variant="secondary"
+                        className={`${wrapButton} self-start`}
+                    >
+                        <Link href={props.stay.url}>
+                            {t('accounts.invitations.stay_open')}
+                        </Link>
+                    </Button>
+                </AccountCard>
+            ) : null}
+            {props.invitations.length === 0 && !props.stay ? (
                 <AccountCard>
                     <StateBlock
                         kind="empty"

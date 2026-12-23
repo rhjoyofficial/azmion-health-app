@@ -20,6 +20,7 @@ use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\ConsentRows;
 use App\Modules\Accounts\Support\Families;
+use App\Modules\Accounts\Support\Moves\OwnAccountWait;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\ReceivedInvitations;
@@ -48,6 +49,7 @@ final class AcceptInvitation
         private readonly PersonGuard $guard,
         private readonly CaregiverLinks $links,
         private readonly SyncPatientSideRoles $roles,
+        private readonly OwnAccountWait $moves,
         private readonly SettingsService $settings,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
@@ -62,7 +64,8 @@ final class AcceptInvitation
     public function handle(User $invitee, string $invitationId, #[SensitiveParameter] string $code, array $ticks, array $versions, ?string $kind = null): AccountInvitation
     {
         $invitation = $this->received->own($invitee, $invitationId);
-        if ($kind !== null && $invitation->kind !== $kind) {
+        // An own-account move has no code and is no matter of this route (decision 38, AcceptOwnAccountMove).
+        if ($invitation->kind === 'own_account' || ($kind !== null && $invitation->kind !== $kind)) {
             throw new NotFoundHttpException;
         }
         $this->assertOpen($invitation);
@@ -110,6 +113,8 @@ final class AcceptInvitation
         $this->consent->write($invitee, $person->id, $this->consent->current(self::MEMBERSHIP)->firstOrFail(), 'given', 'family');
         AccountNotices::sendAfterCommit($inviter, 'accounts.invitation_accepted', ['name' => $person->display_name], new NotificationLink('family_member', $member->id), $person->id);
         $this->families->syncRoles($groupId);
+        // One more who may object to an own-account move that waits: they are told of it now, and their days begin.
+        $this->moves->settleIn($groupId);
     }
 
     /**

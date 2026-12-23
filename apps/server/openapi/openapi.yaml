@@ -646,7 +646,7 @@ paths:
         post:
             operationId: moveToOwnAccount
             summary: Step-up. A family manager invites a dependant at the own-account age to take over the own record.
-            description: 'Problems: step_up_required (403), cooloff_active (409), own_account_move_refused (409).'
+            description: 'Problems: step_up_required (403), cooloff_active (409), own_account_move_refused (409), already_invited (409), invite_self (422).'
             tags: [Profiles]
             security: [{ bearer: [] }]
             parameters:
@@ -667,7 +667,18 @@ paths:
                                 phone: { type: string }
                                 confirmed: { type: boolean, enum: [true] }
             responses:
-                '201': { description: The invitation is sent. }
+                '201':
+                    description: The invitation is sent. accept_from is null when it can be accepted at once.
+                    content:
+                        application/json:
+                            schema:
+                                type: object
+                                required: [id, phone_masked, accept_from, expires_at]
+                                properties:
+                                    id: { type: string, format: uuid }
+                                    phone_masked: { type: string }
+                                    accept_from: { type: [string, 'null'], format: date-time }
+                                    expires_at: { type: string, format: date-time }
                 '401': { $ref: '#/components/responses/Problem' }
                 '403': { $ref: '#/components/responses/Problem' }
                 '404': { $ref: '#/components/responses/Problem' }
