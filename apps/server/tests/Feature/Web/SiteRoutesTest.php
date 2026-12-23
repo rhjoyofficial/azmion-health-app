@@ -44,6 +44,8 @@ const SITE_ROUTES = [
     'site.legal.page' => ['{locale}/legal/{slug}', ['site']],
     'site.doctors' => ['{locale}/doctors', ['site', 'throttle:site_search']],
     'site.doctors.show' => ['{locale}/doctors/{doctor}', ['site']],
+    'site.videos' => ['{locale}/videos', ['site']],
+    'site.videos.show' => ['{locale}/videos/{video}', ['site']],
     'site.page' => ['{locale}/{slug}', ['site']],
     'site.fallback' => ['{sitePath}', ['site']],
     'site.sitemap' => ['sitemap.xml', ['site-feed']],
@@ -51,6 +53,8 @@ const SITE_ROUTES = [
     'public.media.variant' => ['media/{file}/{width}', [SiteRobotsHeader::class, 'throttle:media']],
     'public.media' => ['media/{file}', [SiteRobotsHeader::class, 'throttle:media']],
     'public.brand.logo' => ['brand/logo/{file}', [SiteRobotsHeader::class, 'throttle:media']],
+    'public.video.play' => ['media/videos/{file}', [SiteRobotsHeader::class, 'throttle:site_video']],
+    'public.video.cover' => ['media/video-covers/{video}/{width}', [SiteRobotsHeader::class, 'throttle:media']],
 ];
 
 /** The name (or address) of the route that answers GET $path: 'none' for no route, '405' for one that takes another method. */
@@ -152,6 +156,21 @@ it('takes no path of another area', function (string $path): void {
 it('takes a picture copy by a width of two to four digits only', function (string $width, string $answer): void {
     expect(siteRouteOf('/media/0193b6f2-7c1a-7000-8000-000000000001/'.$width))->toBe($answer);
 })->with([['48', 'public.media.variant'], ['1920', 'public.media.variant'], ['4', 'none'], ['19200', 'none'], ['wide', 'none']]);
+
+it('keeps the pieces of a video and the copies of a picture apart: an id is an id, a width is a number (group V)', function (string $path, string $answer): void {
+    expect(siteRouteOf($path))->toBe($answer);
+})->with([
+    ['/media/videos/0193b6f2-7c1a-7000-8000-000000000001', 'public.video.play'],
+    ['/media/videos/480', 'none'],
+    ['/media/0193b6f2-7c1a-7000-8000-000000000001/480', 'public.media.variant'],
+    ['/media/0193b6f2-7c1a-7000-8000-000000000001/0193b6f2-7c1a-7000-8000-000000000001', 'none'],
+    ['/media/video-covers/0193b6f2-7c1a-7000-8000-000000000001/480', 'public.video.cover'],
+    ['/media/video-covers/480', 'none'],
+    ['/media/video-covers/0193b6f2-7c1a-7000-8000-000000000001/4', 'none'],
+    ['/media/video-covers/0193b6f2-7c1a-7000-8000-000000000001/19200', 'none'],
+    ['/bn/videos/0193b6f2-7c1a-7000-8000-000000000001', 'site.videos.show'],
+    ['/bn/videos/first-video', 'site.fallback'],
+]);
 
 it('takes a doctor address of at most 80 characters', function (): void {
     expect(siteRouteOf('/bn/doctors/'.str_repeat('a', 80)))->toBe('site.doctors.show')

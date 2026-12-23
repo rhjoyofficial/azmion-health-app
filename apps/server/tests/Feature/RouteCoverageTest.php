@@ -36,9 +36,12 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET brand/logo/\{file\}$#' => 'a logo a brand save named (public-media, no session, no cookie; decision 28)',
     '#^GET media/\{file\}$#' => 'a live CMS original (public-media, no session, no cookie; decisions 28 and 44)',
     '#^GET media/\{file\}/\{width\}$#' => 'a smaller copy of a live CMS original (no session, no cookie; plan-WP-10 decision 32)',
+    '#^GET media/videos/\{file\}$#' => 'a piece of a public health video (signed address, no session, no cookie; plan-WP-10 decision 24a)',
+    '#^GET media/video-covers/\{video\}/\{width\}$#' => 'the cover of a public health video (no session, no cookie; plan-WP-10 decision 24b)',
     // plan-WP-10 route table: the public website, no session, nobody asked who is reading (decision 5).
     '#^GET \{locale\}$#' => 'the website home',
-    '#^GET \{locale\}/(services|faq|blog|legal|legal/consent|doctors)$#' => 'website pages from live CMS entries and the public doctor list',
+    '#^GET \{locale\}/(services|faq|blog|legal|legal/consent|doctors|videos)$#' => 'website pages from live CMS entries, the public doctor list and the public health videos',
+    '#^GET \{locale\}/videos/\{video\}$#' => 'one public health video',
     '#^GET \{locale\}/(blog|legal)/\{slug\}$#' => 'one live post or legal text, else the common 404',
     '#^GET \{locale\}/doctors/\{doctor\}$#' => 'one public doctor, else the common 404',
     '#^GET \{locale\}/\{slug\}$#' => 'one live CMS page, else the common 404 (fallback route)',
