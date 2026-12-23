@@ -146,7 +146,12 @@ abstract class SamplePart implements SampleData
     protected function removeDoctors(SampleTally $tally, array $users): void
     {
         $doctors = DB::table('doctors')->whereIn('user_id', $users)->where('is_sample', true)->pluck('id')->all();
-        $shifts = DB::table('duty_shift_members')->whereIn('doctor_id', $doctors)->distinct()->pluck('duty_shift_id')->all();
+        // A shift these logins made and nobody sits in is found by its maker only: it goes too. One with a seat of another
+        // doctor stays, and LoginsSample keeps its maker.
+        $shifts = DB::table('duty_shift_members')->whereIn('doctor_id', $doctors)->distinct()->pluck('duty_shift_id')
+            ->merge(DB::table('duty_shifts')->whereIn('created_by', $users)
+                ->whereNotExists(fn (Builder $m) => $m->from('duty_shift_members')->whereColumn('duty_shift_members.duty_shift_id', 'duty_shifts.id'))
+                ->pluck('id'))->unique()->values()->all();
         $credentials = DB::table('doctor_credentials')->whereIn('doctor_id', $doctors)->pluck('file_id', 'id')->all();
         $files = DB::table('doctor_credential_files')->whereIn('credential_id', array_keys($credentials))->pluck('file_id')
             ->merge($credentials)->unique()->values()->all();
