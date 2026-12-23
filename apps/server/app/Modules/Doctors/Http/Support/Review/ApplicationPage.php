@@ -7,6 +7,8 @@ namespace App\Modules\Doctors\Http\Support\Review;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Http\PublicUrl;
 use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
 use App\Models\User;
 use App\Modules\Doctors\Actions\Review\DecideApplication;
 use App\Modules\Doctors\Enums\DoctorStatus;
@@ -17,6 +19,7 @@ use App\Modules\Doctors\Support\ApprovalChecklist;
 use App\Modules\Doctors\Support\ApprovalRound;
 use App\Modules\Doctors\Support\CredentialChoice;
 use App\Modules\Doctors\Support\DoctorConsentStatus;
+use App\Modules\Doctors\Support\ErasureHold;
 use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\NumberClash;
 use App\Modules\Doctors\Support\RejectionDays;
@@ -36,6 +39,8 @@ final class ApplicationPage
         private readonly CredentialRows $credentials,
         private readonly ApprovalChecklist $checklist,
         private readonly DoctorConsentStatus $consent,
+        private readonly ErasureHold $hold,
+        private readonly Clock $clock,
     ) {}
 
     /**
@@ -130,8 +135,21 @@ final class ApplicationPage
             'reapplyFrom' => ReviewWords::time($days->reapplyFrom),
             'eraseAfter' => ReviewWords::time($days->eraseAfter),
             'latestEraseAfter' => ReviewWords::time($days->latestEraseAfter),
+            'notErasedYet' => $this->isOverdue($doctor, $days),
             'changed' => $by === null ? null : ['by' => ReviewWords::people([$by])[$by] ?? '', 'reason' => (string) $doctor->retention_override_reason],
             'save' => ReviewWords::write("{$base}/retention"),
         ];
+    }
+
+    /**
+     * Its day is there and it cannot go, or its day is over and it is still there. The page says that and never why: a hold may
+     * stand on somebody who has nothing to do with this application (lead, 23 Dec 2026).
+     */
+    private function isOverdue(Doctor $doctor, RejectionDays $days): bool
+    {
+        $day = DhakaTime::date($days->eraseAfter);
+        $today = DhakaTime::date($this->clock->now());
+
+        return $day < $today || ($day === $today && $this->hold->blocks($doctor->user_id));
     }
 }

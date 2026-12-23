@@ -24,8 +24,8 @@ use Illuminate\Support\Facades\DB;
 /**
  * One rejected application decided otherwise than the settings say (plan-WP-11 decision 11): it may be sent again earlier,
  * be erased earlier, or be kept longer, never beyond the ceiling of years. The days are Dhaka days: "from 3 March" is its
- * first moment, today is now, and "keep until 3 March" ends with that day. Nothing is erased here: the night job stays the
- * one that erases, and it asks everything again.
+ * first moment, today is now, and "erase on 3 March" is the night job of that morning (ErasureDay). Nothing is erased here:
+ * the night job stays the one that erases, and it asks everything again.
  */
 final class SetApplicationRetention
 {
@@ -66,7 +66,8 @@ final class SetApplicationRetention
                 $values['erase_after'] = $this->eraseAfter($eraseAfter, $days);
             }
             // A day to come back after the application is gone would be a promise nobody can keep.
-            if (($values['reapply_allowed_from'] ?? $days->reapplyFrom) > ($values['erase_after'] ?? $days->eraseAfter)) {
+            // Days, not moments: it goes in the night before its day begins for anybody (ErasureDay).
+            if (DhakaTime::date($values['reapply_allowed_from'] ?? $days->reapplyFrom) >= DhakaTime::date($values['erase_after'] ?? $days->eraseAfter)) {
                 throw new DoctorProblem('retention_erased_first', 422, 'erase_after', 'doctors_admin');
             }
 
@@ -94,16 +95,17 @@ final class SetApplicationRetention
         return $from;
     }
 
+    /** The day itself, as the page shows it and as the night job keeps it. From tomorrow on: the job of today is over. */
     private function eraseAfter(string $day, RejectionDays $days): CarbonImmutable
     {
-        if ($day < DhakaTime::date($this->clock->now())) {
+        if ($day <= DhakaTime::date($this->clock->now())) {
             throw new DoctorProblem('retention_day_past', 422, 'erase_after', 'doctors_admin');
         }
-        $end = DhakaTime::dayEnd($day);
-        if ($end > $days->latestEraseAfter) {
+        $start = DhakaTime::dayStart($day);
+        if ($start > $days->latestEraseAfter) {
             throw new DoctorProblem('retention_too_long', 422, 'erase_after', 'doctors_admin');
         }
 
-        return $end;
+        return $start;
     }
 }

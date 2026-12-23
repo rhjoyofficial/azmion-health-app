@@ -17,6 +17,7 @@ use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Support\DoctorNotices;
 use App\Modules\Doctors\Support\DoctorProblem;
+use App\Modules\Doctors\Support\LeftDoctorData;
 use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\ReviewGuard;
 use App\Modules\Doctors\Support\ShiftLock;
@@ -37,8 +38,8 @@ use Illuminate\Support\Facades\DB;
  * then the shifts are read again and judged. A publish takes the calendar of every member first, so it is either seen here
  * or finds the seat gone.
  *
- * It does not remove the personal data of a doctor who left: that step (`LeftDoctorData`) comes with group 3b, and until
- * then the action is not in OFFERED, so no page shows it and no request is taken.
+ * Its last step removes what the doctor needed to work here (`LeftDoctorData`). While a hold keeps that data the doctor has
+ * left all the same, and the night job asks again.
  */
 final class SetDoctorStatus
 {
@@ -53,11 +54,11 @@ final class SetDoctorStatus
     public const string MARK_LEFT = 'mark_left';
 
     /**
-     * What the page and the request take today. Group 3b adds MARK_LEFT together with the step that removes the data.
+     * What the page and the request take.
      *
      * @var list<string>
      */
-    public const array OFFERED = [self::SUSPEND, self::REINSTATE, self::HIDE, self::UNHIDE];
+    public const array OFFERED = [self::SUSPEND, self::REINSTATE, self::HIDE, self::UNHIDE, self::MARK_LEFT];
 
     private const array ROLES = ['DOC', 'DUT', 'SUP'];
 
@@ -71,6 +72,7 @@ final class SetDoctorStatus
         private readonly SupervisedShifts $supervised,
         private readonly SwapRequests $swaps,
         private readonly RevokeRole $revoke,
+        private readonly LeftDoctorData $leftData,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -173,6 +175,7 @@ final class SetDoctorStatus
         foreach (self::ROLES as $role) {
             $this->revoke->handle($user, $role);
         }
+        $this->leftData->handle($doctor->id);
     }
 
     /**

@@ -582,6 +582,11 @@ function Retention({
                     {format.date(retention.eraseAfter)}
                 </Fact>
             </dl>
+            {retention.notErasedYet ? (
+                <p className="text-body text-text-primary">
+                    {t('doctors_admin.retention.not_erased_yet')}
+                </p>
+            ) : null}
             {retention.changed === null ? null : (
                 <p className="text-body break-words text-text-secondary">
                     {t('doctors_admin.retention.changed', {

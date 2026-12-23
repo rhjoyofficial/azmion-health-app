@@ -840,6 +840,8 @@ export type DoctorApplicationPageProps = {
         eraseAfter: IsoTime;
         /** The latest day that can be chosen (`retention.doctor_applications.max_keep_years`). */
         latestEraseAfter: IsoTime;
+        /** The day has come and the application is still there. The page says so, and never why. */
+        notErasedYet: boolean;
         /** Who set other days than the settings give, and why; null when nobody did. */
         changed: { by: string; reason: string } | null;
         /** PUT { reapply_allowed_from?, erase_after?, reason } with the version. */
