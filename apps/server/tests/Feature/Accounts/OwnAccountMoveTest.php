@@ -187,7 +187,7 @@ describe('a clean move', function (): void {
 
     it('keeps what a doctor was given for the child: only the family and its caregivers lose the record', function (): void {
         [$holder, , , $child] = OwnMoveFixtures::family();
-        $doctor = AccessGrant::factory()->create(['person_id' => $child->id, 'source' => 'doctor_share', 'grantee_type' => 'doctor', 'grantee_id' => (string) Str::uuid7(), 'scope' => 'consults', 'granted_by' => $holder->id]);
+        $doctor = AccessGrant::factory()->create(['person_id' => $child->id, 'source' => 'doctor_share', 'grantee_type' => 'doctor', 'grantee_id' => (string) Str::uuid7(), 'scope' => 'consults', 'valid_until' => CarbonImmutable::now()->addDays(30), 'granted_by' => $holder->id]);
         [$young] = OwnMoveFixtures::young();
 
         OwnMoveFixtures::accept($young, OwnMoveFixtures::started($holder, $child, $young))->assertSessionHasNoErrors();

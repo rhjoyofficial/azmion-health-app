@@ -24,6 +24,7 @@ use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\DeletionRefused;
+use App\Modules\Foundation\Actions\GrantRole;
 use App\Modules\Foundation\Support\AuthProblem;
 use App\Modules\Foundation\Support\CodeProblem;
 use Carbon\CarbonImmutable;
@@ -219,6 +220,8 @@ function moveRacePatient(string $birth = '1990-04-12'): array
         $user = User::factory()->create(['phone_enc' => $phone, 'phone_hash' => BlindIndex::of(BlindIndex::PHONE, $phone)]);
         $person = Person::factory()->create(['user_id' => $user->id, 'birth_date' => $birth]);
         FlowsFixtures::consent($user, $person->id);
+        // Every patient keeps it, also a holder whose last dependant has moved out: it carries the right to invite an adult.
+        app(GrantRole::class)->handle($user, 'PAT');
 
         return [$user->refresh(), $person];
     });
@@ -395,7 +398,8 @@ it('the accept against a cancel of another manager, and against the removal of t
 
     $results = moveRaceInTurn($isolation, $moves[$goesFirst], $moves[$goesFirst === 'accept' ? 'other' : 'accept']);
 
-    expect($results)->toBe($goesFirst === 'accept' ? ['ok', 'not_found'] : ['ok', 'invitation_ended'])
+    // The cancel that waited was let in while the child was still theirs; it finds the invitation taken.
+    expect($results)->toBe($goesFirst === 'accept' && $what === 'remove' ? ['ok', 'not_found'] : ['ok', 'invitation_ended'])
         ->and(moveRaceState($this->a, $child, $signUp)[0])->toBe($goesFirst === 'accept' ? $young->id : null)
         ->and(moveRaceCount($this->a, 'persons', 'id = ? AND deleted_at IS NOT NULL', [$child->id]))->toBe($what === 'remove' && $goesFirst === 'other' ? 1 : 0);
 })->with(['cancel', 'remove'])->with(['accept', 'other'])->with(MOVE_RACE_LEVELS);

@@ -72,8 +72,8 @@ describe('the daily offer', function (): void {
     })->with([
         'one minute before the birthday in Dhaka' => ['2011-01-20', 16, '2027-01-19 17:59:00', false],
         'the birthday has begun in Dhaka, not in UTC' => ['2011-01-20', 16, '2027-01-19 18:00:00', true],
-        'born on 29 February, on 28 February of a year without one' => ['2008-02-29', 19, '2027-02-27 18:00:00', false],
-        'born on 29 February, on 1 March of that year' => ['2008-02-29', 19, '2027-02-28 18:00:00', true],
+        'born on 29 February, on 28 February of a year without one' => ['2012-02-29', 15, '2027-02-27 18:00:00', false],
+        'born on 29 February, on 1 March of that year' => ['2012-02-29', 15, '2027-02-28 18:00:00', true],
     ]);
 
     it('skips a child whose deletion is open or accepted, somebody removed, and a child nobody can answer for now', function (string $why): void {
