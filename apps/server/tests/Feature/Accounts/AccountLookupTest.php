@@ -3,18 +3,22 @@
 declare(strict_types=1);
 
 use App\Core\Notify\Models\Notification;
+use App\Core\People\Contracts\WayBack;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\StaffLookups;
+use App\Modules\Foundation\Actions\LockAccount;
 use App\Modules\Foundation\Models\DeviceSession;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 use Tests\Support\AccessFixtures;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\SettingsFixtures;
@@ -179,7 +183,8 @@ it('finds a patient by the exact phone and shows the account, with the reason on
     $account = $props['account'];
     expect($props['searched'])->toBeTrue()
         ->and(array_keys($account))->toEqualCanonicalizing(['userId', 'personId', 'name', 'phoneMasked', 'kind', 'status', 'createdAt', 'lastSignInAt', 'deviceCount', 'openDataRequests', 'families',
-            'removedDependants', 'leftNumberAt', 'leftNumberBy', 'lock', 'actions'])
+            'removedDependants', 'leftNumberAt', 'leftNumberBy', 'lock', 'switchedOffUntil', 'actions'])
+        ->and($account['switchedOffUntil'])->toBeNull()
         ->and($account['userId'])->toBe($patient->id)
         ->and($account['name'])->toBe('Rahima Begum')
         ->and($account['phoneMasked'])->toEndWith(substr($phone, -3))
@@ -566,6 +571,57 @@ it('starts no admin grant cooling when the only admin locks a patient here (Inte
     expect($grant->status())->toBe(303)
         ->and(DB::table('user_roles')->join('roles', 'roles.id', '=', 'user_roles.role_id')->where('user_roles.user_id', $target->id)
             ->where('roles.code', 'ADM')->whereNull('user_roles.revoked_at')->exists())->toBeTrue();
+});
+
+/* plan-WP-08 decisions 36 and 51 (CR-28): a switched-off account shows the last day on which the person may come back. */
+it('shows until when a switched-off person may come back: the day of AD-23 and of the patient, on the last day and after it', function (): void {
+    $staff = accountLookupStaff();
+    [$patient, $person] = PeopleFixtures::patient('Rahima Begum');
+    $request = DeletionFixtures::off($person, $patient);
+    $seen = function () use ($staff, $patient, $request): array {
+        AccessFixtures::signIn($staff, stepUp: false);
+        $account = accountLookupPage($this, accountLookupPath(accountLookupSearch($this, (string) $patient->phone_enc)))['account'];
+        $admin = $this->withHeaders(SettingsFixtures::inertia())->get("/admin/data-requests/{$request->id}")->assertOk()->json('props.request.switchedOff.eraseAfter');
+        $this->flushHeaders();
+        // The page of the patient at the sign-in gate reads it through this contract.
+        $own = app(WayBack::class)->of($patient->id)?->eraseAfter;
+
+        return [$account, array_map(fn (mixed $day): int => CarbonImmutable::parse($day)->getTimestamp(), [$account['switchedOffUntil'], $admin, $own])];
+    };
+    $last = CarbonImmutable::parse('2027-03-16T23:59:59+06:00')->getTimestamp();
+
+    [$account, $days] = $seen();
+    expect($account['status'])->toBe('closed')
+        // The day in Dhaka, and all of that day still counts.
+        ->and($account['switchedOffUntil'])->toBe('2027-03-16T23:59:59+06:00')
+        ->and($account['openDataRequests'])->toBe(1)
+        ->and($days)->toBe([$last, $last, $last]);
+
+    $this->clock->advance('60 days'); // the last day, noon
+    expect($seen()[1])->toBe([$last, $last, $last])->and($this->clock->now()->getTimestamp())->toBeLessThan($last);
+    $this->clock->advance('12 hours'); // the day after: not erased yet, so the same day stands, now in the past
+    expect($seen()[1])->toBe([$last, $last, $last])->and($this->clock->now()->getTimestamp())->toBeGreaterThan($last);
+
+    $request->forceFill(['status' => 'cancelled'])->save();
+    $patient->refresh()->forceFill(['status' => 'active', 'closed_at' => null])->save();
+    AccessFixtures::signIn($staff, stepUp: false);
+    expect(accountLookupPage($this, accountLookupPath(accountLookupSearch($this, (string) $patient->phone_enc)))['account']['switchedOffUntil'])->toBeNull();
+});
+
+it('names the day also while the account that waits is locked, and offers the lock for a stolen phone', function (): void {
+    $staff = accountLookupStaff('ADM', 'Admin One');
+    [$patient, $person] = PeopleFixtures::patient('Rahima Begum');
+    DeletionFixtures::off($person, $patient);
+    $account = fn (): array => accountLookupPage($this, accountLookupPath(accountLookupSearch($this, (string) $patient->phone_enc)))['account'];
+
+    expect($account()['actions']['lock'])->toEndWith("/admin/accounts/{$patient->id}/lock")->and($account()['actions']['unlock'])->toBeNull();
+    app(LockAccount::class)->handle($staff, $patient->id, 'Reported a stolen phone');
+
+    $locked = $account();
+    expect($locked['status'])->toBe('locked')
+        ->and($locked['switchedOffUntil'])->toBe('2027-03-16T23:59:59+06:00')
+        ->and($locked['actions']['lock'])->toBeNull()
+        ->and($locked['actions']['unlock'])->not->toBeNull();
 });
 
 it('gives a look-up page nothing about a person the search did not ask for', function (): void {
