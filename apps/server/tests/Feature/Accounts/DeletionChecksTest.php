@@ -283,15 +283,15 @@ it('refuses the admin who opened the request for operations, and nobody else', f
 it('writes nothing: a question asked at every moment leaves the request, the person and the login as they were', function (string $moment): void {
     [$user, $person] = PeopleFixtures::patient();
     $request = dckRequest($moment, $person, $user);
-    $rows = fn (): string => (string) json_encode([
-        DB::table('data_rights_requests')->where('id', $request->id)->first(), DB::table('persons')->where('id', $person->id)->first(),
-        DB::table('users')->where('id', $user->id)->first(), DB::table('audit_logs')->count(), DB::table('deletion_logs')->count(),
-    ], JSON_INVALID_UTF8_SUBSTITUTE);
+    // The whole row as text from the database: a bytea column comes to PHP as a stream, which json_encode refuses.
+    $rows = fn (): string => implode('|', array_map(fn (array $row): string => (string) DB::table($row[0])->where('id', $row[1])->selectRaw("to_jsonb({$row[0]}.*)::text AS whole")->value('whole'), [
+        ['data_rights_requests', $request->id], ['persons', $person->id], ['users', $user->id],
+    ])).'|'.DB::table('audit_logs')->count().'|'.DB::table('deletion_logs')->count();
     $before = $rows();
     dckAsk($moment, $request);
     DB::table('users')->where('id', $user->id)->update(['status' => 'locked']);
     $locked = $rows();
     dckAsk($moment, $request);
 
-    expect($rows())->toBe($locked)->and($before)->not->toBe('');
+    expect($rows())->toBe($locked)->and($before)->toContain($request->id)->toContain($person->id)->toContain($user->id);
 })->with(DCK_ALL);

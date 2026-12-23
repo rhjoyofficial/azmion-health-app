@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Audit\AuditContext;
 use App\Core\Notify\Models\Notification;
 use App\Core\Notify\Models\NotificationTemplate;
 use App\Core\Notify\Sms\SmsSender;
@@ -262,6 +263,8 @@ it('gives the waiting deletion back when operations ask for the same person agai
     // Whoever asked has lost the right since: a deletion that waits for its date is still never closed by a new ask.
     DB::table('user_roles')->where('user_id', $this->ops->id)->update(['revoked_at' => now()]);
     $second = AccessFixtures::staff(['OPS'], 'Ops Two');
+    $this->actingAs($second);
+    app(AuditContext::class)->setActorRole('OPS');
 
     [$again, $made] = app(MakeDataRequest::class)->forRemoved($second, $child->id, 'deletion', 'The father wrote to us on paper');
 

@@ -116,12 +116,12 @@ describe('the columns of the wait', function (): void {
     it('keeps each of the seven columns empty while nothing is switched off, and on every other type', function (string $column, string $type, string $status): void {
         $value = match ($column) {
             'accepted_by' => User::factory()->create()->id,
-            'last_notice_to' => '{}',
+            'last_notice_to' => [],
             'stopped_by' => 'legal_hold',
             default => WAIT_OFF_AT,
         };
         $pair = match ($column) {
-            'last_notice_at' => ['last_notice_to' => '{}'], 'last_notice_to' => ['last_notice_at' => WAIT_OFF_AT],
+            'last_notice_at' => ['last_notice_to' => []], 'last_notice_to' => ['last_notice_at' => WAIT_OFF_AT],
             'stopped_at' => ['stopped_by' => 'legal_hold'], 'stopped_by' => ['stopped_at' => WAIT_OFF_AT], default => [],
         };
 

@@ -141,12 +141,13 @@ it('answers 404 on the signed-in routes that lead to a part not built', function
 it('answers 404 to an admin who accepts or takes back, and 403 to operations', function (string $step): void {
     [$holder, , , $child] = RightsFixtures::family();
     $request = DeletionFixtures::asked($child, $holder);
+    [$admin, $operations] = [AccessFixtures::staff(['ADM'], 'Admin'), AccessFixtures::staff(['OPS'], 'Operations')];
     $before = dnbState();
 
-    RightsFixtures::panel(AccessFixtures::staff(['ADM'], 'Admin'), stepUp: true);
+    RightsFixtures::panel($admin, stepUp: true);
     $this->post("/admin/data-requests/{$request->id}/{$step}", ['typed' => '678', 'reason' => 'A wrong accept'])->assertNotFound();
     app('auth')->forgetGuards();
-    RightsFixtures::panel(AccessFixtures::staff(['OPS'], 'Operations'), stepUp: true);
+    RightsFixtures::panel($operations, stepUp: true);
     $this->post("/admin/data-requests/{$request->id}/{$step}", ['typed' => '678', 'reason' => 'A wrong accept'])->assertForbidden();
 
     expect(dnbState())->toBe($before);
