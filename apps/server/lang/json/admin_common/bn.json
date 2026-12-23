@@ -72,5 +72,9 @@
     "admin_common.action.cms.legal_draft_set": "আইনি খসড়া চিহ্নিত হয়েছে",
     "admin_common.action.cms.legal_draft_cleared": "চূড়ান্ত লেখা চিহ্নিত হয়েছে",
     "admin_common.action.cms.order_set": "ক্রম বদলানো হয়েছে",
-    "admin_common.action.cms.schedule_folded": "নির্ধারিত সংস্করণ চালু হয়েছে"
+    "admin_common.action.cms.schedule_folded": "নির্ধারিত সংস্করণ চালু হয়েছে",
+    "admin_common.action.cms.topics_set": "বিষয় বদলানো হয়েছে",
+    "admin_common.action.cms.topic_created": "বিষয় তৈরি হয়েছে",
+    "admin_common.action.cms.topic_changed": "বিষয়ের তথ্য বদলানো হয়েছে",
+    "admin_common.action.cms.topic_deleted": "বিষয় মুছে ফেলা হয়েছে"
 }

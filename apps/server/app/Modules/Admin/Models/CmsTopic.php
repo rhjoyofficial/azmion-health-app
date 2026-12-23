@@ -8,6 +8,7 @@ use App\Core\Audit\AuditField;
 use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\ModuleRecord;
 use App\Models\User;
+use Carbon\CarbonImmutable;
 use Database\Factories\Admin\CmsTopicFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +22,15 @@ use Illuminate\Support\Facades\Gate;
  * model: they are written as one list.
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules. The row version is held
  * by the database (RowVersion::guard).
+ *
+ * @property string $id
+ * @property string $slug
+ * @property string $name_bn
+ * @property string $name_en
+ * @property int $sort
+ * @property bool $is_active
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[UseFactory(CmsTopicFactory::class)]
 final class CmsTopic extends Model implements DeclaresAuditFields
