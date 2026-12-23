@@ -199,11 +199,14 @@ final class ReviewRaces
         } catch (ModelNotFoundException) {
             return ['value' => null, 'error' => 'not_found'];
         } catch (Throwable $e) {
-            // A serialization failure inside a transaction arrives as another class with the driver's error behind it.
-            for ($cause = $e; $cause !== null && ! $cause instanceof PDOException; $cause = $cause->getPrevious()) {
+            // A serialization failure inside a transaction arrives as a DeadlockException, a PDOException with the code 0: the
+            // SQLSTATE stands in the driver's own error, the last one of the chain.
+            $state = null;
+            for ($cause = $e; $cause !== null; $cause = $cause->getPrevious()) {
+                $state = $cause instanceof PDOException ? (string) $cause->getCode() : $state;
             }
 
-            return ['value' => null, 'error' => $cause instanceof PDOException ? (string) $cause->getCode() : $e::class.': '.$e->getMessage()];
+            return ['value' => null, 'error' => $state ?? $e::class.': '.$e->getMessage()];
         }
     }
 

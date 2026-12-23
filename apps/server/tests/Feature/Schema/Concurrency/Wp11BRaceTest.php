@@ -22,6 +22,7 @@ use App\Modules\Doctors\Enums\DutyAvailability;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Doctors\Support\CredentialChoice;
+use App\Modules\Doctors\Support\DoctorConsentStatus;
 use App\Modules\Doctors\Support\DoctorProblem;
 use App\Modules\Doctors\Support\RejectionDays;
 use App\Modules\Doctors\Support\ShiftLock;
@@ -52,6 +53,10 @@ beforeEach(function (): void {
     $this->races = ReviewRaces::open($marker);
     FactorsFixtures::allowSettings();
     [$this->one, $this->two] = ReviewRaces::committed(function (): array {
+        // The text every doctor agrees to, published: without one nobody is approved and nobody goes on duty.
+        DB::table('consent_documents')->insert(['id' => (string) Str::uuid7(), 'key' => DoctorConsentStatus::DOCUMENT_KEY, 'locale' => 'bn',
+            'version' => (int) DB::table('consent_documents')->where('key', DoctorConsentStatus::DOCUMENT_KEY)->max('version') + 1, 'audience' => 'doctor',
+            'purposes' => '{terms}', 'is_required' => true, 'title' => 'Race', 'body' => 'Race', 'status' => 'published', 'published_at' => '2027-01-01 00:00:00+00']);
         ReviewFixtures::templates('doctor.application_approved', 'doctor.application_rejected', 'doctor.application_changes_requested', 'security.doctor_approved',
             'doctor.status_suspended', 'doctor.shift_swap_closed', 'doctor.credential_renewal_verified', 'doctor.profile_change_decided', 'staff.doctor_application_waiting');
 
@@ -210,19 +215,20 @@ it('race 16: a renewal is accepted while the expiry job runs: the doctor works o
         ->and($slots['open'] ?? 0)->toBeGreaterThan(0);
 })->with(ReviewRaces::LEVELS)->with(['the reviewer first' => true, 'the job first' => false]);
 
-it('races 17, 21 and 22: the work is taken away while the doctor goes on duty: not on duty at the end', function (string $level, string $how, bool $dutyFirst): void {
-    [$doctor, $shift] = ReviewRaces::committed(function () use ($how): array {
+it('races 17, 21 and 22: the work is taken away while the doctor goes on duty: not on duty at the end, or the leaving is refused', function (string $level, string $how, bool $dutyFirst): void {
+    // Nobody leaves in the middle of a shift, and nobody goes on duty outside one: the leaving first needs a shift to come.
+    $isLater = $how === 'mark_left' && ! $dutyFirst;
+    $doctor = ReviewRaces::committed(function () use ($how, $isLater): string {
         $doctor = wp11b_raceDoctor(validUntil: $how === 'expire' ? '2027-01-14' : '2030-12-31');
         app(GrantRole::class)->handle(Doctor::query()->findOrFail($doctor)->user()->sole(), 'DUT', AccessFixtures::staff(['ADM']));
 
-        // One that leaves may not stand in a shift that runs, so that one begins later.
-        $shift = CalendarFixtures::shift([$doctor], $how === 'mark_left' ? '2027-01-15 13:00' : '2027-01-15 11:00', '2027-01-15 16:00');
+        $shift = CalendarFixtures::shift([$doctor], $isLater ? '2027-01-15 13:00' : '2027-01-15 11:00', '2027-01-15 16:00');
         if ($how === 'expire') {
             // On duty since yesterday, when the registration still held; the switch itself asks for the day and refuses today.
             DB::table('duty_shift_members')->where('duty_shift_id', $shift)->where('doctor_id', $doctor)->update(['availability' => 'available']);
         }
 
-        return [$doctor, $shift];
+        return $doctor;
     });
     $duty = fn (): bool => wp11b_goOnDuty($doctor);
     $take = function () use ($how, $doctor): string {
@@ -233,6 +239,12 @@ it('races 17, 21 and 22: the work is taken away while the doctor goes on duty: n
 
     $answer = ReviewRaces::run($level, $dutyFirst ? $duty : $take, $dutyFirst ? $take : $duty, fn (): array => [wp11b_onDuty($doctor), DB::table('doctors')->where('id', $doctor)->value('status')]);
 
+    if ($how === 'mark_left' && $dutyFirst) {
+        expect([$answer['waited'], $answer['error']])->toBe([true, 'on_shift_now'])
+            ->and(ReviewRaces::onFirst(fn (): array => [wp11b_onDuty($doctor), ...array_slice(wp11b_raceState($doctor), 0, 2)]))->toBe([['available'], 'approved', true]);
+
+        return;
+    }
     expect($answer['waited'])->toBeTrue()
         ->and($answer['error'])->toBeNull()
         ->and($answer['value'])->toBe($dutyFirst ? 'done' : false)
