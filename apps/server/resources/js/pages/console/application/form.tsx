@@ -57,6 +57,43 @@ function Actions({ children }: { children: ReactNode }) {
     return <div className="flex flex-wrap gap-3">{children}</div>;
 }
 
+/** Texts as the server compares them (PapersToCheckAgain): single spaces; of a number only letters and digits. */
+const textKey = (text: string) => text.trim().replace(/\s+/g, ' ');
+const numberKey = (number: string) =>
+    applyDigits(number, 'latin')
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, '');
+const degreeKey = (degree: string, institute: string, year: string) =>
+    [
+        textKey(degree),
+        textKey(institute),
+        applyDigits(year.trim(), 'latin'),
+    ].join('\n');
+
+/** Before the save: the accepted documents that wait for a reviewer again after it. */
+function CheckedAgain({
+    page,
+    ids,
+}: {
+    page: ApplicationFormPageProps;
+    ids: string[];
+}) {
+    const { t } = useI18n();
+    const nameOf = useName();
+    const papers = page.credentials.filter((one) => ids.includes(one.id));
+
+    return papers.length > 0 ? (
+        <Alert tone="warning" title={t('doctors.recheck.title')} announce>
+            <p>{t('doctors.recheck.text')}</p>
+            <ul className="list-disc pl-5">
+                {papers.map((one) => (
+                    <li key={one.id}>{nameOf(one.typeName)}</li>
+                ))}
+            </ul>
+        </Alert>
+    ) : null;
+}
+
 function AboutStep({ page, onSaved, focusKey }: StepProps) {
     const { t } = useI18n();
     const { profile, choices, limits, actions } = page;
@@ -74,6 +111,14 @@ function AboutStep({ page, onSaved, focusKey }: StepProps) {
         value: profile.contactPhone,
         text: profile.contactPhone ?? '',
     });
+    const checkedAgain = [
+        ...(textKey(name) === textKey(profile.fullName)
+            ? []
+            : page.checkedAgain.name),
+        ...(numberKey(bmdc) === numberKey(profile.bmdcNumber)
+            ? []
+            : page.checkedAgain.bmdcNumber),
+    ];
 
     return (
         <OwnCard
@@ -216,6 +261,7 @@ function AboutStep({ page, onSaved, focusKey }: StepProps) {
                     maxChars={limits.bioMaxChars}
                     errors={errors}
                 />
+                <CheckedAgain page={page} ids={checkedAgain} />
                 <Actions>
                     <Button type="submit" loading={busy}>
                         {t('doctors.step.save_next')}
@@ -253,6 +299,16 @@ function DegreesStep({ page, onSaved, back, focusKey }: StepProps) {
         );
     const isEmpty = (row: DegreeRow) =>
         row.degree.trim() + row.institute.trim() + row.year.trim() === '';
+    const savedDegrees = page.qualifications.map((row) =>
+        degreeKey(row.degree, row.institute ?? '', String(row.year ?? '')),
+    );
+    const isNewDegree = rows.some(
+        (row) =>
+            !isEmpty(row) &&
+            !savedDegrees.includes(
+                degreeKey(row.degree, row.institute, row.year),
+            ),
+    );
 
     return (
         <OwnCard
@@ -411,6 +467,10 @@ function DegreesStep({ page, onSaved, back, focusKey }: StepProps) {
                         {t('doctors.degree.max', { count: max })}
                     </p>
                 )}
+                <CheckedAgain
+                    page={page}
+                    ids={isNewDegree ? page.checkedAgain.degrees : []}
+                />
                 <Actions>
                     <Button type="submit" loading={busy}>
                         {t('doctors.step.save_next')}
@@ -437,6 +497,14 @@ function SpecialitiesStep({ page, onSaved, back, focusKey }: StepProps) {
         saved.find((one) => one.isPrimary)?.id,
     );
     const chosen = offered.filter((one) => ids.includes(one.id));
+    const isMain = (id: string) =>
+        page.specialities.some((one) => one.id === id && one.isPrimary);
+    const isNewClaim = ids.some(
+        (id) =>
+            !page.checkedAgain.generalPractice.includes(id) &&
+            (!page.specialities.some((one) => one.id === id) ||
+                (id === primary && !isMain(id))),
+    );
 
     return (
         <OwnCard
@@ -513,6 +581,10 @@ function SpecialitiesStep({ page, onSaved, back, focusKey }: StepProps) {
                         />
                     </div>
                 ) : null}
+                <CheckedAgain
+                    page={page}
+                    ids={isNewClaim ? page.checkedAgain.specialities : []}
+                />
                 <Actions>
                     <Button type="submit" loading={busy}>
                         {t('doctors.step.save_next')}

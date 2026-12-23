@@ -210,6 +210,7 @@ Five pieces both work packages build on (plan-WP-10 "Shared base"). Neither rebu
 ## Core pieces of WP-11 (branch `wp/11-doctors`, plan-WP-11 round 1)
 
 - **PdfPageCount** (`Files/PdfPageCount`): `PdfPageCount::of($stream): int`, the pages of a PDF nobody trusts, counted in PdfActiveContent's own pass. It throws the FileRefused of that pass first, then `pdf_unreadable` for anything it cannot decide. Stricter than `check()` in one point: any `/OpenAction` is active content. The caller compares the number with `doctors.document_max_pages` and rewinds the stream.
+- **FileStore::storePdf()** (`storePdf($path, $upload, maxPages: 30, uploadedBy: $id): StoredPdf`): an upload that must be a PDF. The rules of `store()`, and the pages, counted in the same reading; too many are refused as `pdf_pages`. Use it instead of `PdfPageCount` followed by `store()`, which reads a file twice.
 - **FileStore::link()** takes an optional last argument `$notAfter`: a fixed end of the right to open. It can only shorten the link; once it has come, `FileUnavailable` is thrown.
 - **ObjectPath::doctorCredential($doctorId)** (vault bucket, no owner person) and **ObjectPath::doctorPhoto($doctorId)** (public media).
 - **SurfaceLanding** (`Auth/Contracts/SurfaceLanding`, tag `SurfaceLanding::TAG`): another first page than the surface home for an account a module knows. The answer is a path below `/app/`, `/console/` or `/admin/`.

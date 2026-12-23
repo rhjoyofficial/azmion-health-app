@@ -246,6 +246,17 @@ export type ApplicationFormPageProps = {
     /** Types not switched off; `isRequired` follows the specialities saved so far. */
     documentTypes: DocumentTypeChoice[];
     missingDocuments: MissingDocument[];
+    /**
+     * The ids of the accepted `credentials` that wait for a reviewer again when the doctor changes this (PapersToCheckAgain),
+     * so that the page can say it before the save. `generalPractice`: the speciality ids that ask for no certificate.
+     */
+    checkedAgain: {
+        name: string[];
+        bmdcNumber: string[];
+        degrees: string[];
+        specialities: string[];
+        generalPractice: string[];
+    };
     consent: DoctorConsentText;
     choices: {
         sexes: DoctorSex[];
