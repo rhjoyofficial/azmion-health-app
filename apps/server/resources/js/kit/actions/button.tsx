@@ -1,10 +1,11 @@
 // Button 43:149 (md, 44 px touch target) and Button small 43:210 (sm, dense places only).
 // Types: primary, secondary, ghost, danger, ai. Loading keeps the width, shows a spinner,
-// sets aria-busy and blocks clicks.
+// sets aria-busy, blocks clicks and keeps its own name for a screen reader.
 import { Slot } from '@radix-ui/react-slot';
 import { cva } from 'class-variance-authority';
 import type { VariantProps } from 'class-variance-authority';
 import type { LucideIcon } from 'lucide-react';
+import { useId } from 'react';
 import type { ComponentProps } from 'react';
 import { Icon } from '@/kit/icons/icon';
 import { Spinner } from '@/kit/feedback/spinner';
@@ -56,7 +57,10 @@ export function Button({
     type = 'button',
     ...props
 }: ButtonProps) {
+    const labelId = useId();
     const classes = cn(buttonVariants({ variant, size, block }), className);
+    // Without this the ring's "Loading" becomes part of the name. An aria-label stays the name.
+    const namedByLabel = loading && props['aria-label'] === undefined;
 
     if (asChild) {
         return (
@@ -72,6 +76,7 @@ export function Button({
             className={classes}
             disabled={disabled === true || loading}
             aria-busy={loading || undefined}
+            aria-labelledby={namedByLabel ? labelId : undefined}
             {...props}
         >
             {loading ? (
@@ -80,9 +85,11 @@ export function Button({
                 </span>
             ) : null}
             <span
+                id={labelId}
                 className={cn(
                     'inline-flex items-center gap-2',
-                    loading && 'invisible',
+                    // Not `invisible`: that takes the words away from a screen reader too.
+                    loading && 'opacity-0',
                 )}
             >
                 {icon ? (
