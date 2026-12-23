@@ -23,7 +23,7 @@ final class DoctorDirectoryAdapter implements PublicDoctorDirectory
 {
     private const int FEED_CHUNK = 1_000;
 
-    public function __construct(private readonly DoctorDirectoryQuery $doctors) {}
+    public function __construct(private readonly DoctorDirectoryQuery $doctors, private readonly ListedDoctors $listed) {}
 
     public function list(DoctorFilters $filters, string $locale, ?string $cursor, int $limit): DoctorPage
     {
@@ -55,27 +55,29 @@ final class DoctorDirectoryAdapter implements PublicDoctorDirectory
 
     public function options(string $locale): DirectoryOptions
     {
+        [$listed, $values] = $this->listed->rule();
         $name = $locale === 'bn' ? 's.name_bn' : 's.name_en';
         $specialities = DB::table('specialities as s')->where('s.is_active', true)
             ->whereExists(fn ($query) => $query->from('doctor_specialities as l')->join('doctors as d', 'd.id', '=', 'l.doctor_id')
-                ->whereColumn('l.speciality_id', 's.id')->where('d.is_bookable', true))
+                ->whereColumn('l.speciality_id', 's.id')->whereRaw($listed, $values))
             ->orderBy('s.sort')->orderBy($name)->orderBy('s.id')->get(['s.slug', "{$name} as name"])
             ->map(fn (stdClass $row): array => ['slug' => (string) $row->slug, 'name' => (string) $row->name])->all();
-        $column = fn (string $sql): array => array_map(fn (stdClass $row): string => (string) $row->value, DB::select($sql));
+        $column = fn (string $sql): array => array_map(fn (stdClass $row): string => (string) $row->value, DB::select($sql, $values));
 
         return new DirectoryOptions(
             array_values($specialities),
-            array_values($column('SELECT DISTINCT l.code AS value FROM doctors d CROSS JOIN LATERAL unnest(d.languages) AS l(code) WHERE d.is_bookable ORDER BY 1')),
-            array_values($column("SELECT DISTINCT d.sex AS value FROM doctors d WHERE d.is_bookable AND d.sex IN ('female', 'male') ORDER BY 1")),
+            array_values($column("SELECT DISTINCT l.code AS value FROM doctors d CROSS JOIN LATERAL unnest(d.languages) AS l(code) WHERE {$listed} ORDER BY 1")),
+            array_values($column("SELECT DISTINCT d.sex AS value FROM doctors d WHERE {$listed} AND d.sex IN ('female', 'male') ORDER BY 1")),
         );
     }
 
     /** @return iterable<string> */
     public function publicIds(): iterable
     {
+        [$listed, $values] = $this->listed->rule();
         $after = '00000000-0000-0000-0000-000000000000';
         do {
-            $ids = DB::table('doctors')->where('is_bookable', true)->where('id', '>', $after)->orderBy('id')->limit(self::FEED_CHUNK)->pluck('id')->all();
+            $ids = DB::table('doctors as d')->whereRaw($listed, $values)->where('d.id', '>', $after)->orderBy('d.id')->limit(self::FEED_CHUNK)->pluck('d.id')->all();
             foreach ($ids as $id) {
                 yield $after = (string) $id;
             }

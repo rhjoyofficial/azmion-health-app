@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Actions\Catalogue;
 
 use App\Modules\Doctors\Support\CatalogueCache;
+use App\Modules\Doctors\Support\ListedDoctors;
 use Illuminate\Support\Facades\DB;
 use stdClass;
 
@@ -14,12 +15,12 @@ use stdClass;
  */
 final class ListPublicSpecialities
 {
-    public function __construct(private readonly CatalogueCache $catalogue) {}
+    public function __construct(private readonly CatalogueCache $catalogue, private readonly ListedDoctors $listed) {}
 
     /** @return list<array<string, mixed>> */
     public function handle(): array
     {
-        $doctors = DB::table('doctor_specialities as l')->join('doctors as d', 'd.id', '=', 'l.doctor_id')->where('d.is_bookable', true)
+        $doctors = DB::table('doctor_specialities as l')->join('doctors as d', 'd.id', '=', 'l.doctor_id')->whereRaw(...$this->listed->rule())
             ->groupBy('l.speciality_id')->selectRaw('l.speciality_id, count(*) AS doctors')->pluck('doctors', 'speciality_id');
 
         return array_map(function (array $speciality) use ($doctors): array {
