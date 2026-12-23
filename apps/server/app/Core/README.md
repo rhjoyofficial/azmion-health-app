@@ -207,6 +207,16 @@ Five pieces both work packages build on (plan-WP-10 "Shared base"). Neither rebu
 - An adapter proves itself with `DoctorDirectoryContract::run('the adapter', fn () => new MyWorld)` (`tests/Support`); `ArrayDoctorDirectory` there is the in-memory fake for page tests.
 - Its card on the screen is `resources/js/kit/display/doctor-card.tsx`, for every work package.
 
+## Core pieces of WP-11 (branch `wp/11-doctors`, plan-WP-11 round 1)
+
+- **PdfPageCount** (`Files/PdfPageCount`): `PdfPageCount::of($stream): int`, the pages of a PDF nobody trusts, counted in PdfActiveContent's own pass. It throws the FileRefused of that pass first, then `pdf_unreadable` for anything it cannot decide. Stricter than `check()` in one point: any `/OpenAction` is active content. The caller compares the number with `doctors.document_max_pages` and rewinds the stream.
+- **FileStore::link()** takes an optional last argument `$notAfter`: a fixed end of the right to open. It can only shorten the link; once it has come, `FileUnavailable` is thrown.
+- **ObjectPath::doctorCredential($doctorId)** (vault bucket, no owner person) and **ObjectPath::doctorPhoto($doctorId)** (public media).
+- **SurfaceLanding** (`Auth/Contracts/SurfaceLanding`, tag `SurfaceLanding::TAG`): another first page than the surface home for an account a module knows. The answer is a path below `/app/`, `/console/` or `/admin/`.
+- **AuditTrailReader**: `forSubject()`, `forSubjects()` and `forModel()` take an optional last argument `?array $actions`: only these actions, asked in the SQL. For a reader whose keys cover a part of a record's history.
+- The limiter `doctor_registration` (per IP and day) is in `RateLimits::LIMITERS` (16 in all).
+- **The doors into the evidence of doctors** (migrations 011000, 011020, 011040): `doctor_status_history`, `doctor_approval_reviews`, `doctor_consent_records` and `duty_status_events` are append-only through the trigger function `doctors_refuse_change()`: no UPDATE ever, and a DELETE only of a sample doctor's rows while `dorodi.sample_reset` is on. `doctor_fee_offers` has three doors for a DELETE: `dorodi.doctor_erase` (the doctor's id, and `erased_at` is set), `dorodi.doctor_left` (the doctor's id, and the status is `left`) and `dorodi.sample_reset` (a sample doctor). Each door is a flag of one transaction that ONE class sets, and it never opens by the flag alone: the doctor's row must say the same. `SampleRunner` is the only writer of `dorodi.sample_reset`.
+
 ## FKs added later (the WP that creates the target table adds them)
 
 Done in WP-03 (migration 2026_12_12_000500): `files.owner_person_id` and `access_logs.person_id` -> persons RESTRICT; `access_logs.emergency_access_id` -> emergency_accesses; `notification_templates.edited_by` -> users (the system user, `App\Core\Ids\SystemActor`).

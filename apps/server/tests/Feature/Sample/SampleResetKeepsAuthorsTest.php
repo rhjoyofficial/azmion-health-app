@@ -47,7 +47,7 @@ dataset('rows a WP-09 screen writes as a sample login', [
     }],
     'ML changes a setting (setting_changes.changed_by, settings.updated_by)' => ['ML', function (User $author): void {
         Auth::guard('web')->setUser($author);
-        app(SettingsService::class)->set('booking.max_days_ahead', 31, SettingScope::global(), 'reset keeps the author');
+        app(SettingsService::class)->set('booking.max_days_ahead', 29, SettingScope::global(), 'reset keeps the author');
     }],
     'ML adds to a draft ADM started (rule_set_contributors.user_id)' => ['ML', function (User $author): void {
         $draft = (string) DB::table('rule_sets')->insertGetId([
