@@ -43,6 +43,7 @@ const PERMS_ROUTE_PUBLIC = [
     '#^(GET|POST) phone-move/object/\{[a-z_]+\}$#' => 'the "this was not me" link of the SMS to the old number: single use, confirm page then POST',
     // plan-WP-11 decision 48: what a guest reads of doctors (throttle public), and their photos outside the web group.
     '#^GET api/v1/(specialities|doctors|doctors/\{id\})$#' => 'the public list of specialities and bookable doctors (spec/05 1.5)',
+    '#^(GET|POST) console/sign-up(/.*)?$#' => 'the public doctor sign-up: a number, a code, then the account with the single-use ticket (guest-surface; plan-WP-11 decision 5)',
     '#^GET doctor-media/\{file\}(/small)?$#' => 'the photo of a bookable doctor (public-media, no session, no cookie; decision 18)',
 ];
 

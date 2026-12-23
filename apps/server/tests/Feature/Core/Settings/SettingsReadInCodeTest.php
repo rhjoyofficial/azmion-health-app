@@ -35,7 +35,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // Group D reads consult.default_minutes and slots.keep_past_days: 182 to 180.
 // Group E1 reads shifts.max_hours and the three shift rates: 180 to 176.
 // WP-08 and WP-11 joined, counted from the list: 175.
-const SETTINGS_NOT_READ_YET_MAX = 175;
+const SETTINGS_NOT_READ_YET_MAX = 172;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -94,10 +94,9 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
-    'rate_limits.doctor_registration', 'doctors.registration_open',
+    'rate_limits.doctor_registration',
     'doctors.approval.second_approver',
-    'doctors.account_recovery.second_admin_hours', 'retention.doctor_applications.rejected_days',
-    'retention.doctor_applications.max_keep_years', 'payments.fee.min_taka', 'payments.fee.max_taka',
+    'doctors.account_recovery.second_admin_hours', 'payments.fee.min_taka', 'payments.fee.max_taka',
 ];
 
 /**
