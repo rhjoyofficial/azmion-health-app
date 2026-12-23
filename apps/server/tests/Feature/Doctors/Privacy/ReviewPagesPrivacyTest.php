@@ -79,7 +79,14 @@ it('never holds a phone number, a file name or a colleague without a name as eig
     DoctorApprovalReview::factory()->create(['doctor_id' => $doctor->id, 'reviewer_id' => $this->nameless->id, 'checklist' => [], 'decided_at' => '2027-01-11 06:00:00+00']);
     wp11b_with(...PermissionKeys::all());
 
-    expect(wp11b_text($url($doctor)))->not->toContain(...wp11b_phones($doctor))
+    // The account card (decision 50) is the one place for the contact phone and the masked number: it is looked at in
+    // ChangeDoctorPhoneTest and taken out here. The sign-in number stands nowhere, that card included.
+    $text = wp11b_text($url($doctor));
+    $signIn = (string) $doctor->user->phone_enc;
+    expect($text)->not->toContain($signIn)->not->toContain(substr($signIn, 3));
+    $answer = json_decode($text, true, flags: JSON_THROW_ON_ERROR);
+    unset($answer['props']['account']);
+    expect(json_encode($answer, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE))->not->toContain(...wp11b_phones($doctor))
         ->not->toContain('MARKER-FILE-NAME')
         ->toContain('MARKER-COLLEAGUE');
 })->with([
