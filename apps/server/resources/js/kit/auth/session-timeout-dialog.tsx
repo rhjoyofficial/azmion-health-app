@@ -8,6 +8,7 @@ import { router, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
     Banknote,
+    CalendarDays,
     FileText,
     House,
     ShieldCheck,
@@ -164,6 +165,13 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/application',
         },
         {
+            key: 'schedule',
+            labelKey: 'nav.console.schedule',
+            icon: CalendarDays,
+            href: '/console/schedule',
+            permission: 'doctors.schedule.edit_own',
+        },
+        {
             key: 'credentials',
             labelKey: 'nav.console.credentials',
             icon: BadgeCheck,
@@ -215,6 +223,7 @@ export function AuthWorkArea({
     activeKey:
         | 'home'
         | 'application'
+        | 'schedule'
         | 'credentials'
         | 'profile'
         | 'fee-offers'

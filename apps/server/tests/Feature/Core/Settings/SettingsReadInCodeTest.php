@@ -24,7 +24,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-11 decision 36: slots.generate_ahead_days is read by ReconcileSlots now: 193 to 192.
 // 1K-b: OwnDocumentWindow reads doctors.own_document_open_hours: 192 to 191.
 // The join of the application (A) and the fees with the public list (C): nine keys are read now: 191 to 182.
-const SETTINGS_NOT_READ_YET_MAX = 182;
+// Group D reads consult.default_minutes and slots.keep_past_days: 182 to 180.
+const SETTINGS_NOT_READ_YET_MAX = 180;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -37,7 +38,7 @@ const SETTINGS_NOT_READ_YET = [
     'booking.hold_minutes', 'booking.max_reschedules', 'booking.reschedule_min_hours',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'caregiver.may_share_recordings', 'complaints.resolve_days',
-    'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'data_rights.response_days', 'doctor.brief',
+    'consult.types', 'coverage.outside_text', 'data_rights.response_days', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
     'doctor_chat.fee_taka', 'doctors.approval_checklist',
     'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
@@ -77,7 +78,7 @@ const SETTINGS_NOT_READ_YET = [
     'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
     'shifts.rate.chat_review_hour_taka',
     'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka',
-    'slots.keep_past_days', 'support.first_reply_hours', 'tokens.default_earn_per_taka',
+    'support.first_reply_hours', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
