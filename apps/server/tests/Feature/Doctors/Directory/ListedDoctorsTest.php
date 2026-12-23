@@ -24,11 +24,15 @@ use Tests\Support\DatabaseDoctorWorld;
 /** Everything that names `is_bookable` for a reason of its own. A public read asks ListedDoctors and is never on this list. */
 const FEEC_BOOKABLE_FILES = [
     'app/Core/Settings/Checks/SampleModeNeedsPublishedRules.php',
+    'app/Modules/Doctors/Actions/Review/CorrectCredentialDates.php',
     'app/Modules/Doctors/Actions/Review/DecideCredential.php',
     'app/Modules/Doctors/Actions/Review/ExpireCredentials.php',
     'app/Modules/Doctors/Actions/Review/RecomputeBookability.php',
     'app/Modules/Doctors/Actions/Review/SetDoctorStatus.php',
     'app/Modules/Doctors/Actions/Schedule/ReconcileSlots.php',
+    // The admin pages of the doctors: staff see the mark itself, also on a doctor no guest may see.
+    'app/Modules/Doctors/Http/Support/Review/DoctorPage.php',
+    'app/Modules/Doctors/Http/Support/Review/DoctorsList.php',
     'app/Modules/Doctors/Models/Doctor.php',
     'app/Modules/Doctors/Support/ListedDoctors.php',
 ];
