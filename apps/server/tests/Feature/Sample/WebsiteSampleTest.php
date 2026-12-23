@@ -131,14 +131,12 @@ it('resets when a sample topic stands on a real post: the post stays with its ow
 it('takes its photo and the copies of it away, and no other picture', function (): void {
     $other = CmsFixtures::liveImage();
     websiteSampleSeed();
-    $photo = StoredFile::query()->where('object_key', 'like', 'cms/images/%')->whereKeyNot($other->id)->sole();
-    $copy = SiteFixtures::imageCopy($photo->id, 480);
-    $kept = SiteFixtures::imageCopy($other->id, 480);
+    SiteFixtures::imageCopy($other->id, 480);
 
     websiteSampleReset();
 
-    expect(StoredFile::query()->pluck('id')->sort()->values()->all())->toBe(collect([$other->id, $kept->id])->sort()->values()->all())
-        ->and(StoredFile::query()->whereKey([$photo->id, $copy->id])->count())->toBe(0);
+    expect(StoredFile::query()->orderBy('object_key')->pluck('object_key')->all())
+        ->toBe(["cms-variants/{$other->id}/w480", $other->object_key]);
 });
 
 it('stores the small copies of its photo once, the smallest light enough for low data, and removes them', function (): void {

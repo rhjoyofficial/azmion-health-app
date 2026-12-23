@@ -12,6 +12,7 @@ use App\Core\Ids\SystemActor;
 use App\Core\Sample\SampleMode;
 use App\Core\Sample\SampleTally;
 use App\Core\Time\Clock;
+use App\Modules\Admin\Actions\CmsImageCopies;
 use App\Modules\Admin\Actions\LiveCmsImage;
 use Illuminate\Database\Query\Builder;
 use Illuminate\Support\Facades\DB;
@@ -24,8 +25,8 @@ use RuntimeException;
  * entries stay as they are). The words are in data/website/content.php, Bangla and English.
  *
  * Repeatable like AdminSample: by natural key (the entry's kind + slug + language, the topic's slug, the content of the
- * photo), and shown once, so a later seed leaves what an editor changed. The photo is stored as the original only; its
- * small copies are made by the command of group D.
+ * photo), and shown once, so a later seed leaves what an editor changed. The photo is stored with its small copies, like an
+ * upload.
  *
  * A reset removes in this order: every link to the two sample topics, whoever made it (a topic in use cannot go), the
  * topics, the entries, the photo with its copies. A post that is not sample data stays and only loses the link.
@@ -34,7 +35,7 @@ final class WebsiteSample extends SamplePart
 {
     private const string PHOTO = 'hero.jpg';
 
-    public function __construct(SampleMode $mode, Clock $clock, private readonly FileStore $files)
+    public function __construct(SampleMode $mode, Clock $clock, private readonly FileStore $files, private readonly CmsImageCopies $copies)
     {
         parent::__construct($mode, $clock);
     }
@@ -120,17 +121,20 @@ final class WebsiteSample extends SamplePart
         }
     }
 
-    /** The file id of the live sample photo, stored when it is not there. */
+    /** The file id of the live sample photo, stored when it is not there, with the small copies it still misses. */
     private function photo(SampleTally $tally): string
     {
-        $live = $this->photos()->whereNull('deleted_at')->first();
-        if ($live instanceof StoredFile) {
-            return $live->id;
+        $photo = $this->photos()->whereNull('deleted_at')->first();
+        if (! $photo instanceof StoredFile) {
+            $photo = $this->files->storeGenerated(ObjectPath::cmsImage(), self::photoBytes(), 'image/jpeg', createdBy: SystemActor::ID);
+            $tally->add('files', 1);
         }
-        $file = $this->files->storeGenerated(ObjectPath::cmsImage(), self::photoBytes(), 'image/jpeg', createdBy: SystemActor::ID);
-        $tally->add('files', 1);
+        $copies = $this->copies->make($photo->id);
+        if ($copies > 0) {
+            $tally->add('files', $copies);
+        }
 
-        return $file->id;
+        return $photo->id;
     }
 
     /**
