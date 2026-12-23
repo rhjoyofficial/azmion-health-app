@@ -275,7 +275,6 @@ const invitations = {
 const lost: LostNumberPageProps = {
     step: 'number',
     newPhoneMasked: null,
-    acceptFrom: null,
     codeLength: 6,
     resendAfterSeconds: 0,
     maxUploadMb: 10,
