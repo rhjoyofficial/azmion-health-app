@@ -4,6 +4,8 @@ import { screen } from '@testing-library/react';
 import type { ComponentType } from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { messagesFor, renderKit } from '@/kit/test/render';
+import { siteContentFixtures } from '@/kit/test/site-fixtures-content';
+import { siteDoctorFixtures } from '@/kit/test/site-fixtures-doctors';
 import { siteProps } from '@/kit/test/site-props';
 import SiteError from './error';
 
@@ -28,15 +30,20 @@ vi.mock('@inertiajs/react', async (importOriginal) => {
     };
 });
 
-const modules = import.meta.glob<{ default: ComponentType }>(
-    ['./*.tsx', '!./*.test.tsx', '!./freeze.tsx', '!./holding.tsx'],
-    { eager: true },
-);
+/** A built page needs its props; a stub has none. */
+const fixtures = { ...siteContentFixtures, ...siteDoctorFixtures };
+
+const modules = import.meta.glob<{
+    default: ComponentType<Record<string, unknown>>;
+}>(['./*.tsx', '!./*.test.tsx', '!./freeze.tsx', '!./holding.tsx'], {
+    eager: true,
+});
 
 it.each(Object.keys(modules))('%s names the tab by its heading', (file) => {
     titles.length = 0;
     const { default: Page } = modules[file]!;
-    renderKit(<Page />, { locale: 'bn' });
+    const name = file.replace(/^\.\/|\.tsx$/g, '');
+    renderKit(<Page {...fixtures[name]} />, { locale: 'bn' });
 
     const heading = screen.getByRole('heading', { level: 1 }).textContent;
     expect(heading).not.toBe('');

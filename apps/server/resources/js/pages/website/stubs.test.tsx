@@ -23,7 +23,8 @@ const PAGES = [
     'doctor',
     'error',
 ];
-const STUBS = PAGES;
+const BUILT = ['doctors', 'doctor'];
+const STUBS = PAGES.filter((name) => !BUILT.includes(name));
 
 // Eager: loading the kit for the first page must not count as the time of a test.
 const modules = import.meta.glob<{ default: ComponentType }>(
