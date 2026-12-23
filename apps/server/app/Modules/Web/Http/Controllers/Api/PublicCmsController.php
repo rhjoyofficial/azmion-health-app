@@ -6,6 +6,7 @@ namespace App\Modules\Web\Http\Controllers\Api;
 
 use App\Core\Http\InvalidListQuery;
 use App\Core\Http\PublicUrl;
+use App\Core\Time\DhakaTime;
 use App\Modules\Admin\Actions\ReadLiveCms;
 use App\Modules\Web\Http\Requests\PublicCmsRequest;
 use Carbon\CarbonImmutable;
@@ -17,7 +18,8 @@ use InvalidArgumentException;
 /**
  * The public CMS reads (plan-WP-09 decision 45, spec/05 M15): a page (page, FAQ, legal text, service card), the post
  * list (cursor, newest live first) and a post. Live versions only, through Admin's ReadLiveCms. The answer is
- * snake_case with UTC times ending in Z (spec/05 section 1), `draft` for a legal draft, no internal id, editor or sort;
+ * snake_case, `live_at` is the Dhaka day of publishing (YYYY-MM-DD) and never a moment, which would tell when somebody
+ * pressed the button (plan-WP-10 lead decisions T3 and T8); `draft` for a legal draft, no internal id, editor or sort;
  * an image block carries its public link (/media/{id}) and no file id (departure E-3). A strong ETag (SHA-256 of the
  * body) answers 304 to an app that holds the same body. No session: the api group sets no cookie.
  */
@@ -55,8 +57,7 @@ final class PublicCmsController
                 'locale' => $row['locale'],
                 'title' => $row['title'],
                 'summary' => $row['summary'],
-                'live_at' => self::utc($row['live_at']),
-                'changed_at' => self::utc($row['changed_at']),
+                'live_at' => DhakaTime::date($row['live_at']),
             ], $list['data']),
             'next_cursor' => $list['next_cursor'],
             'has_more' => $list['has_more'],
@@ -83,8 +84,7 @@ final class PublicCmsController
             ] : $block, $live['blocks']),
             'seo' => $live['seo'],
             'draft' => $live['draft'],
-            'live_at' => self::utc($live['live_at']),
-            'changed_at' => self::utc($live['changed_at']),
+            'live_at' => DhakaTime::date($live['live_at']),
         ];
     }
 
@@ -100,10 +100,5 @@ final class PublicCmsController
         }
 
         return $response->withHeaders($headers);
-    }
-
-    private static function utc(CarbonImmutable $moment): string
-    {
-        return $moment->utc()->toIso8601ZuluString();
     }
 }
