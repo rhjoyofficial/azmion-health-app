@@ -96,8 +96,11 @@ describe.each(Object.keys(PAGES))('%s', (name) => {
     );
 
     it.each([
+        [320, false],
+        [320, true],
         [360, true],
         [390, false],
+        [390, true],
         [768, true],
         [1024, true],
         [1440, false],
@@ -107,13 +110,57 @@ describe.each(Object.keys(PAGES))('%s', (name) => {
             locale: 'bn',
             props: propsFor('bn', 'light', largeText),
         });
-        // The kit's footer has its own test (site-shell.browser.test.tsx); this one is about the page.
-        document.querySelector('footer')!.style.display = 'none';
 
         expectFits(width);
         expect(smallControls()).toEqual([]);
     });
 });
+
+it.each([
+    [390, 'Dorodi'],
+    [
+        768,
+        'A long name of a brand that needs its own line, longer than the column of a post',
+    ],
+])(
+    'a post at %i px: "Copy link" starts where the text above it starts',
+    async (width, name) => {
+        await page.viewport(width, 900);
+        await renderKitPage(view('post', 'en'), {
+            props: {
+                ...propsFor('en'),
+                brand: { ...siteProps('en').brand, name },
+            },
+        });
+        const icon = [...document.querySelectorAll('main button svg')][0]!;
+        const day = document.querySelector('main header time')!;
+
+        expect(icon.getBoundingClientRect().top).toBeGreaterThan(
+            day.getBoundingClientRect().bottom,
+        );
+        expect(
+            Math.abs(
+                icon.getBoundingClientRect().left -
+                    day.getBoundingClientRect().left,
+            ),
+        ).toBeLessThan(3);
+    },
+);
+
+it.each(['post', 'cms-page'])(
+    '%s: a picture has its room before it has come, so the text does not jump',
+    async (name) => {
+        await page.viewport(390, 900);
+        // No server answers for the pictures here: none of them ever comes.
+        await renderKitPage(view(name, 'en'), { props: propsFor('en') });
+        const box = document
+            .querySelector('main figure img')!
+            .getBoundingClientRect();
+
+        expect(box.width).toBeGreaterThan(300);
+        expect(box.width / box.height).toBeCloseTo(1.5, 1);
+    },
+);
 
 describe('on paper', () => {
     const display = (selector: string) =>
