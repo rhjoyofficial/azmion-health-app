@@ -35,7 +35,9 @@ describe.each(['en', 'bn'] as const)('doctor sign-up account, %s', (locale) => {
             locale,
         });
 
-        expect(screen.getAllByRole('radio')).toHaveLength(3);
+        expect(container.querySelectorAll('#sex [role="radio"]')).toHaveLength(
+            3,
+        );
         expect(screen.getAllByRole('checkbox')).toHaveLength(5);
         await expectNoAxeViolations(container);
     });

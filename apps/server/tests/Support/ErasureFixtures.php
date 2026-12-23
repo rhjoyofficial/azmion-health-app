@@ -189,7 +189,7 @@ final class ErasureFixtures
         {
             public function push($job, $data = '', $queue = null)
             {
-                if (is_object($job) && in_array($job::class, $this->jobsToFake, true)) {
+                if (is_object($job) && $this->jobsToFake->contains($job::class)) {
                     throw new RuntimeException('the queue is away');
                 }
 

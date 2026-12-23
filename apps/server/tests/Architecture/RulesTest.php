@@ -352,6 +352,9 @@ test('every module Policy extends BasePolicy, so an ability it does not define i
  * plan-WP-08 decision 3 (F0): "a person who can be shown" is written in ONE place, Person::open() and the SQL of
  * Support\SwitchedOff, so that a new state is added once. A file that filters `erased_at` by hand is named here with its
  * reason, or it fails.
+ *
+ * The rule is about persons. `doctors` has a column of the same name (plan-WP-11 decision 58) with a life of its own, and the
+ * Doctors module reads no person by its state, so its files are left out.
  */
 const ARCH_ERASED_FILTERS = [
     'app/Modules/Accounts/Support/SwitchedOff.php' => 'the one text, which Person::open() takes too',
@@ -395,7 +398,8 @@ test('the rule on hand-written person filters finds every planted one, and only 
 });
 
 test('no file filters persons by erased_at itself except the named ones: the rest ask Person::open() or SwitchedOff (plan-WP-08 decision 3)', function (): void {
-    expect(array_values(array_diff(archHitFiles(archErasedFilters(SourceScan::appFiles())), array_keys(ARCH_ERASED_FILTERS))))->toBe([]);
+    $files = array_filter(archHitFiles(archErasedFilters(SourceScan::appFiles())), fn (string $file): bool => ! str_starts_with($file, 'app/Modules/Doctors/'));
+    expect(array_values(array_diff($files, array_keys(ARCH_ERASED_FILTERS))))->toBe([]);
     foreach (array_keys(ARCH_ERASED_FILTERS) as $file) {
         expect(archErasedFilters([dirname(__DIR__, 2).'/'.$file]))->not->toBe([], "{$file} filters erased_at no more: delete its line");
     }

@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
+use Illuminate\Http\Request;
 use Illuminate\Testing\TestResponse;
 use Symfony\Component\HttpFoundation\Response;
 
@@ -59,6 +60,8 @@ final class SignUpFixtures
 
     public static function setting(string $key, mixed $value): void
     {
+        // The console may write a setting, and only while no page of this test is being answered.
+        app()->instance('request', Request::create('/'));
         app(SettingsService::class)->asSystem()->set($key, $value, SettingScope::global(), 'The sign-up test');
     }
 

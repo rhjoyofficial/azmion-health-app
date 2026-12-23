@@ -86,9 +86,11 @@ describe('doctor sign-up start', () => {
     it('says the same for every number after the send, with the way to the sign-in', () => {
         renderKit(<SignUpStart {...codeStep} />);
 
-        expect(screen.getByRole('status')).toHaveTextContent(
+        const sent = screen.getByText(/If this number can apply here/);
+        expect(sent).toHaveTextContent(
             'If this number can apply here, we sent a code: *******678',
         );
+        expect(sent).toHaveAttribute('role', 'status');
         expect(
             screen.getByRole('link', { name: 'Already applied? Sign in' }),
         ).toHaveAttribute('href', '/console/sign-in');

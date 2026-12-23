@@ -2,7 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Crypto\BlindIndex;
 use App\Core\Http\RateLimits;
 use App\Core\Notify\Models\MessageLog;
 use App\Core\Notify\Sms\SmsBinding;
@@ -54,7 +53,7 @@ it('sends the code to a patient and to staff too: only a doctor account counts',
 })->with(['patient', 'staff']);
 
 it('writes nothing and sends nothing for a number of a doctor account, whatever its status, and answers the same', function (string $status): void {
-    User::factory()->kind('doctor')->withPhone($this->phone)->create(['status' => $status]);
+    User::factory()->kind('doctor')->withPhone($this->phone)->create(['status' => $status, 'closed_at' => $status === 'closed' ? $this->clock->now() : null]);
 
     $known = ($this->ask)();
     $other = FlowsFixtures::phone();
@@ -107,6 +106,5 @@ it('names no account in the row of a replaced code', function (): void {
     ($this->ask)();
 
     expect(OtpCode::query()->whereNull('consumed_at')->count())->toBe(1)
-        ->and(DB::table('auth_events')->where('event', 'code_voided')->pluck('user_id')->all())->toBe([null])
-        ->and(BlindIndex::of(BlindIndex::PHONE, $this->phone))->toHaveLength(32);
+        ->and(DB::table('auth_events')->where('event', 'code_voided')->pluck('user_id')->all())->toBe([null]);
 });

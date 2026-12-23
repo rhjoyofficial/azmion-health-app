@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
+use App\Core\Database\Casts\Bytea;
 use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Foundation\Models\UserTwoFactor;
@@ -84,16 +85,16 @@ it('gives a patient with the same number an account of a doctor beside the own o
     SignUpFixtures::proven((string) $patient->phone_enc);
     SignUpFixtures::register()->assertRedirect('/console/application');
 
-    expect($row())->toBe($before)->and(User::query()->where('phone_hash', $patient->phone_hash)->count())->toBe(2);
+    expect($row())->toBe($before)->and(User::query()->where('phone_hash', Bytea::literal((string) $patient->phone_hash))->count())->toBe(2);
 });
 
-it('refuses a form that is not right, says which field, and keeps the ticket and nothing that was typed', function (array $change, string $field): void {
+it('refuses a form that is not right, says which field, and keeps the ticket and nothing that was typed', function (array $change, string ...$fields): void {
     SignUpFixtures::proven();
     $before = wp11RegisterWritten();
 
     SignUpFixtures::register($change)->assertStatus(303)->assertRedirect('/console/sign-up/account');
 
-    expect(array_keys(ApplyFixtures::errors()))->toBe([$field])
+    expect(array_keys(ApplyFixtures::errors()))->toBe($fields)
         ->and(wp11RegisterWritten())->toBe($before)
         ->and(session('_old_input'))->toBeNull()
         ->and(json_encode(session()->all()))->not->toContain('Sample Nasrin')->not->toContain(FlowsFixtures::PIN);
@@ -104,7 +105,7 @@ it('refuses a form that is not right, says which field, and keeps the ticket and
     'no sex' => [['sex' => null], 'sex'],
     'another word for sex' => [['sex' => 'f'], 'sex'],
     'no language' => [['languages' => []], 'languages'],
-    'a language twice' => [['languages' => ['bn', 'bn']], 'languages.0'],
+    'a language twice' => [['languages' => ['bn', 'bn']], 'languages.0', 'languages.1'],
     'an unknown language' => [['languages' => ['xx']], 'languages.0'],
     'no number' => [['bmdc_number' => ''], 'bmdc_number'],
     'signs in the number' => [['bmdc_number' => 'A/12 345'], 'bmdc_number'],

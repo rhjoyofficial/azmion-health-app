@@ -5,11 +5,11 @@ declare(strict_types=1);
 use App\Core\DataRights\PersonDataMap;
 use App\Core\DataRights\PersonDataRegistry;
 use App\Core\DataRights\UserDataSection;
+use App\Core\Ids\SystemActor;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Doctors\Models\DutyShiftMember;
 use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use App\Modules\Doctors\Models\ScheduleTemplate;
-use App\Modules\Foundation\Support\SystemActor;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\ApplicationErasureFixtures as Erasing;
 use Tests\Support\ApplyFixtures;
@@ -62,7 +62,7 @@ it('gives a doctor everything of the own record, and nobody else in it', functio
     foreach (['degrees', 'specialities', 'consents', 'weekly_plan', 'shifts', 'fee_offers'] as $part) {
         expect($data[$part])->toHaveCount(1, $part);
     }
-    expect(json_encode($data, JSON_THROW_ON_ERROR))->not->toContain($reviewer->id, (string) DB::table('staff_profiles')->where('user_id', $reviewer->id)->value('full_name') ?: 'nobody');
+    expect(json_encode($data, JSON_THROW_ON_ERROR))->not->toContain($reviewer->id, (string) DB::table('staff_profiles')->where('user_id', $reviewer->id)->value('display_name') ?: 'nobody');
 });
 
 it('keeps a first yes of two to itself until the decision stands', function (): void {

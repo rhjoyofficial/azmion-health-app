@@ -155,7 +155,9 @@ it('keeps user sections apart from person sections', function (): void {
     app()->tag([PdrUserSection::class], PersonDataRegistry::USER_SECTIONS);
     $registry = app(PersonDataRegistry::class);
 
-    expect(array_map(fn (UserDataSection $s): string => $s->key(), $registry->userSections()))->toBe(['pdr.user'])
+    // WP-11 tags the first real user section (doctors.profile), so this looks only at its own, as pdrKeys() does.
+    $users = array_map(fn (UserDataSection $s): string => $s->key(), $registry->userSections());
+    expect(array_values(array_filter($users, fn (string $key): bool => str_starts_with($key, 'pdr.'))))->toBe(['pdr.user'])
         ->and(pdrKeys($registry))->toBe(['pdr.person']);
 });
 

@@ -9,6 +9,7 @@ use App\Modules\Doctors\Actions\Review\EraseDoctorApplication;
 use App\Modules\Doctors\Enums\ErasureOutcome;
 use App\Modules\Doctors\Jobs\DeleteApplicationFilesJob;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\ApplicationFiles;
 use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
@@ -163,7 +164,7 @@ it('touches nothing of the patient login with the same number', function (): voi
     ['doctor' => $doctor] = Erasing::everywhere();
     $patient = Erasing::patientWithTheNumberOf($doctor->user);
     FactorsFixtures::device($patient, current: false);
-    $web = FlowsFixtures::webSession($patient, Surface::Patient);
+    $web = FlowsFixtures::webSession($patient, Surface::PatientWeb);
     $of = fn (): array => [
         'login' => Erasing::rowText('users', $patient->id),
         'person' => DB::table('persons')->where('user_id', $patient->id)->get()->all(),

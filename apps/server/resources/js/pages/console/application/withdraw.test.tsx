@@ -122,20 +122,23 @@ describe('deleting a draft', () => {
         expect(dialog).toHaveTextContent('It cannot be erased yet.');
     });
 
-    it.each(['en', 'bn'] as const)('has no axe violation, %s', async (locale) => {
-        const user = userEvent.setup();
-        show(URL, locale);
-        await user.click(
-            screen.getByRole('button', {
-                name:
-                    locale === 'en'
-                        ? 'Delete this application'
-                        : 'এই আবেদন মুছে ফেলুন',
-            }),
-        );
-        const dialog = screen.getByRole('alertdialog');
+    it.each(['en', 'bn'] as const)(
+        'has no axe violation, %s',
+        async (locale) => {
+            const user = userEvent.setup();
+            show(URL, locale);
+            await user.click(
+                screen.getByRole('button', {
+                    name:
+                        locale === 'en'
+                            ? 'Delete this application'
+                            : 'এই আবেদন মুছে ফেলুন',
+                }),
+            );
+            const dialog = screen.getByRole('alertdialog');
 
-        await expectNoAxeViolations(dialog);
-        expect(dialog.textContent).not.toMatch(/doctors\.[a-z]/);
-    });
+            await expectNoAxeViolations(dialog);
+            expect(dialog.textContent).not.toMatch(/doctors\.[a-z]/);
+        },
+    );
 });

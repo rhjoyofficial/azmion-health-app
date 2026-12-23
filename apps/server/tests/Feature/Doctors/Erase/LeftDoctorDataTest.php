@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Ids\SystemActor;
 use App\Core\Time\DhakaTime;
 use App\Modules\Accounts\Models\LegalHold;
 use App\Modules\Doctors\Enums\ErasureOutcome;
@@ -12,7 +13,6 @@ use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use App\Modules\Doctors\Models\ScheduleException;
 use App\Modules\Doctors\Models\ScheduleTemplate;
 use App\Modules\Doctors\Support\LeftDoctorData;
-use App\Modules\Foundation\Support\SystemActor;
 use Database\Factories\Payments\FeeScheduleFactory;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -123,8 +123,8 @@ it('logs each row and each file once, with the day, and audits it without a name
     $log = DB::table('deletion_logs')->where('job_run_id', $own->job_run_id)->get()->groupBy('data_type')->map->count();
     expect($log->all())->toMatchArray(['files' => count($files), 'doctor_credentials' => 1, 'doctor_credential_files' => 2, 'doctor_fee_offers' => 1, 'duty_shift_swap_requests' => 3]);
     expect(DB::table('deletion_logs')->where('record_id', $requests['other'])->exists())->toBeFalse();
-    $audit = AccessFixtures::audits('doctor.working_data_removed');
-    expect($audit)->toHaveCount(1)->and(json_encode($audit, JSON_THROW_ON_ERROR))->not->toContain(Erasing::NAME);
+    $lines = DB::table('audit_logs')->where('action', 'doctor.working_data_removed')->selectRaw('audit_logs::text as line')->pluck('line');
+    expect($lines)->toHaveCount(1)->and((string) $lines[0])->not->toContain(Erasing::NAME);
 });
 
 it('does it once', function (): void {

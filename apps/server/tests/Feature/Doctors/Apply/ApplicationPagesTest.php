@@ -45,7 +45,7 @@ it('shows the form with everything that was saved', function (): void {
         ->and($page['limits'])->toBe(['maxSpecialities' => 3, 'maxQualifications' => 12, 'maxCredentials' => 20, 'bioMaxChars' => 2000,
             'upload' => ['maxPictures' => 4, 'pictureMaxMb' => 50, 'pdfMaxMb' => 10, 'pdfMaxPages' => 30]])
         ->and($page['actions']['submit'])->toEndWith('/console/application/submit')
-        ->and($page['actions']['withdraw'])->toBeNull();
+        ->and($page['actions']['withdraw'])->toEndWith('/console/application/withdraw');
 });
 
 it('offers each document type as the admin set it, and never asks for the number of an NID', function (): void {

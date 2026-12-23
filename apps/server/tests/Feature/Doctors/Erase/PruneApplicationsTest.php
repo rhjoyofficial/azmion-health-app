@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Database\Partitions;
 use App\Core\Files\FileStore;
 use App\Core\Files\ObjectPath;
 use App\Core\Settings\SettingsService;
@@ -16,6 +17,7 @@ use App\Modules\Doctors\Support\RejectionDays;
 use Database\Seeders\Core\NotificationTemplateSeeder;
 use Illuminate\Console\Scheduling\Event as ScheduledEvent;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
 use Illuminate\Support\Facades\Log;
@@ -47,6 +49,8 @@ afterEach(function (): void {
 function wp11erase_night(string $day): void
 {
     test()->clock->set(DhakaTime::fromDhaka("{$day} 03:50:00"));
+    // On the server a scheduled job makes the months of the log tables ahead of time.
+    app(Partitions::class)->ensureAll();
     app()->call([new PruneDoctorDraftsJob, 'handle']);
     app()->call([new PruneRejectedApplicationsJob, 'handle']);
 }
@@ -223,7 +227,7 @@ describe('an application that cannot be erased', function (): void {
         wp11erase_night('2027-01-17');
 
         expect([Erasing::isErased($broken), Erasing::isErased($fine), ($this->told)()])->toBe([false, true, 1]);
-        Exceptions::assertReported(fn (Throwable $e): bool => str_contains($e->getMessage(), 'broken row'));
+        Exceptions::assertReported(fn (QueryException $e): bool => str_contains($e->getMessage(), 'broken row'));
     });
 
     it('is told to nobody on a quiet night', function (): void {
