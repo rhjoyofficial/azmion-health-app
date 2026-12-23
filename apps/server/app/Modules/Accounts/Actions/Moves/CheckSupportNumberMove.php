@@ -22,7 +22,8 @@ use Illuminate\Validation\ValidationException;
  *
  * Whoever answers the old number and does not know of the move is the strongest sign of a theft: that answer is kept for
  * the next one who opens the request, and the check is refused. It can come before anybody was seen on video, so it is the
- * one answer taken without a face, and no note is asked for with it: the reason says it (lead decisions, 23 Dec 2026).
+ * one answer taken without a face or a note: the reason says it. On a way back it stops nothing, so there both are needed as
+ * with every answer, and the second person reads the note (lead decisions, 23 Dec 2026).
  */
 final class CheckSupportNumberMove
 {
@@ -41,7 +42,7 @@ final class CheckSupportNumberMove
     ) {}
 
     /**
-     * @param  string|null  $note  the note of the video call; null only with does_not_know
+     * @param  string|null  $note  the note of the video call; not needed, and not kept, when does_not_know stops the check
      * @param  string  $oldNumberAnswer  what the old number said: knows, does_not_know or no_answer
      * @param  bool  $faceMatched  the face matched on the video call to the new number; no request is checked without it
      *
@@ -60,7 +61,7 @@ final class CheckSupportNumberMove
 
                 return false;
             }
-            $missing = $this->missing($note, $oldNumberAnswer, $faceMatched);
+            $missing = $this->missing($note, $faceMatched);
             if ($missing !== []) {
                 throw ValidationException::withMessages($missing);
             }
@@ -81,13 +82,13 @@ final class CheckSupportNumberMove
      *
      * @return array<string, string> a sentence per field
      */
-    private function missing(?string $note, string $oldNumberAnswer, bool $faceMatched): array
+    private function missing(?string $note, bool $faceMatched): array
     {
         $missing = [];
         if (! $faceMatched) {
             $missing['face_matched'] = Words::get('accounts.admin.move.error.face');
         }
-        if ($oldNumberAnswer !== self::DOES_NOT_KNOW && mb_strlen(trim((string) $note)) < self::NOTE_MIN) {
+        if (mb_strlen(trim((string) $note)) < self::NOTE_MIN) {
             $missing['note'] = Words::get('accounts.admin.move.error.note_short', ['min' => self::NOTE_MIN]);
         }
 
