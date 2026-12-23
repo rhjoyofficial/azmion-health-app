@@ -95,14 +95,18 @@ final class ReviewFixtures
         return $speciality;
     }
 
-    /** @param  array<string, mixed>  $values */
+    /**
+     * A registration shows the number the doctor claims, as an honest one does.
+     *
+     * @param  array<string, mixed>  $values
+     */
     public static function paper(Doctor $doctor, string $type, string $status = 'pending', array $values = []): DoctorCredential
     {
         $isRegistration = $type === 'bmdc_registration';
 
         return DoctorCredential::factory()->create([
             'doctor_id' => $doctor->id, 'type' => $type, 'status' => $status,
-            'number' => $isRegistration ? 'A-12345' : null,
+            'number' => $isRegistration ? $doctor->bmdc_number : null,
             'issued_on' => $isRegistration ? '2020-01-01' : null,
             'expires_on' => $isRegistration ? '2030-12-31' : null,
             ...$values,

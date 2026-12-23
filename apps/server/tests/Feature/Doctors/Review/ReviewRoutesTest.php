@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Ui\Words;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorCredential;
 use App\Modules\Doctors\Models\DoctorDocumentType;
@@ -47,6 +48,7 @@ function wp11b_routes(): array
         'the BMDC number' => ['POST', '/admin/doctors/{d}/bmdc', $decide, true],
         'the profile change' => ['POST', '/admin/doctors/{d}/profile-change/decision', $decide, false],
         'one document' => ['POST', '/admin/doctors/{d}/credentials/{c}/decision', PermissionKeys::DOCTOR_CREDENTIALS_APPROVE, true],
+        'the dates of a document' => ['PATCH', '/admin/doctors/{d}/credentials/{c}/dates', PermissionKeys::DOCTOR_CREDENTIALS_APPROVE, true],
         'the document types' => ['GET', '/admin/doctor-document-types', PermissionKeys::SPECIALITIES_MANAGE, false],
         'a new type' => ['POST', '/admin/doctor-document-types', PermissionKeys::SPECIALITIES_MANAGE, true],
         'a changed type' => ['PATCH', '/admin/doctor-document-types/{t}', PermissionKeys::SPECIALITIES_MANAGE, true],
@@ -71,12 +73,13 @@ it('is closed to a staff member without its key, to a doctor and to a guest', fu
     $this->json($method, $url)->assertForbidden();
     expect(FactorsFixtures::user(['FIN'], kind: 'staff')->can($key))->toBeFalse();
 
-    $this->actingAs($doctor->user);
-    expect($this->json($method, $url)->status())->toBeIn([302, 303, 401, 403, 404, 419]);
+    // The doctor, properly signed in on a device of their own: what stops them is the surface, before any key is asked.
+    AccessFixtures::signIn($doctor->user);
+    $this->json($method, $url)->assertForbidden()->assertJsonPath('code', 'wrong_surface');
 
     auth()->logout();
     $this->flushSession();
-    expect($this->json($method, $url)->status())->toBeIn([302, 303, 401, 419]);
+    $this->json($method, $url)->assertUnauthorized();
 })->with(wp11b_routes());
 
 it('asks for the PIN again where the plan says so, before it looks at anything', function (string $method, string $pattern, string $key, bool $stepUp): void {
@@ -204,15 +207,25 @@ describe('an application', function (): void {
         ReviewFixtures::setting('doctors.approval.second_approver', true);
         $doctor = ReviewFixtures::application(values: ['submitted_at' => '2027-01-14 06:00:00+00']);
         $url = "/admin/doctor-applications/{$doctor->id}";
-        expect(ReviewPages::open($this, $url, 'admin/doctor-applications/show')['secondApproval'])->toBe(['firstApprovedBy' => null, 'isFirstApprover' => false]);
+        expect(ReviewPages::open($this, $url, 'admin/doctor-applications/show')['secondApproval'])->toBe(['firstApprovedBy' => null, 'isFirstApprover' => false, 'firstChoices' => []]);
 
         $this->postJson("{$url}/decision", ['decision' => 'approve', 'checklist' => ReviewFixtures::ticks(), 'version' => ReviewFixtures::version('doctors', $doctor->id),
             'credentials' => array_map(fn (string $id, array $choice): array => ['id' => $id, ...$choice], array_keys(ReviewFixtures::choices($doctor)), ReviewFixtures::choices($doctor))])->assertStatus(303);
-        expect(ReviewPages::open($this, $url, 'admin/doctor-applications/show')['secondApproval'])->toBe(['firstApprovedBy' => 'Reviewer One', 'isFirstApprover' => true])
+        $first = ReviewPages::open($this, $url, 'admin/doctor-applications/show')['secondApproval'];
+        expect([$first['firstApprovedBy'], $first['isFirstApprover']])->toBe(['Reviewer One', true])
             ->and($doctor->refresh()->status)->not->toBe('approved');
 
         AccessFixtures::actor(['ML']);
-        expect(ReviewPages::open($this, $url, 'admin/doctor-applications/show')['secondApproval'])->toBe(['firstApprovedBy' => 'Reviewer One', 'isFirstApprover' => false]);
+        $first = ReviewPages::open($this, $url, 'admin/doctor-applications/show')['secondApproval'];
+        $registration = DoctorCredential::query()->where('doctor_id', $doctor->id)->where('type', 'bmdc_registration')->sole();
+        expect([$first['firstApprovedBy'], $first['isFirstApprover']])->toBe(['Reviewer One', false])
+            // The dates that count when this reader leaves them out.
+            ->and($first['firstChoices'])->toHaveCount(4)
+            ->toContain(['credentialId' => $registration->id, 'decision' => 'verified', 'issuedOn' => '2020-01-01', 'expiresOn' => '2030-12-31']);
+
+        // The first one is no reviewer any more, so nobody has approved yet.
+        DB::table('users')->where('id', DB::table('doctor_approval_reviews')->where('doctor_id', $doctor->id)->value('reviewer_id'))->update(['status' => 'closed']);
+        expect(ReviewPages::open($this, $url, 'admin/doctor-applications/show')['secondApproval'])->toBe(['firstApprovedBy' => null, 'isFirstApprover' => false, 'firstChoices' => []]);
     });
 });
 
@@ -257,13 +270,19 @@ describe('a doctor', function (): void {
         AccessFixtures::sampleModeOff();
         $doctor = ReviewFixtures::doctor(values: ['bmdc_number' => 'A-11111']);
         $primary = Speciality::factory()->create(['is_gp' => false]);
+        ReviewFixtures::paper($doctor, 'specialist_certificate', 'verified');
         $page = ReviewPages::open($this, "/admin/doctors/{$doctor->id}?tab=profile", 'admin/doctors/show');
         $save = $page['profile']['actions'];
 
         ReviewPages::send($this, 'PATCH', $save['saveIdentity'], ['version' => $page['version'], 'name' => ' Dr. Salma ', 'title' => 'Prof.', 'sex' => 'female', 'reason' => 'deed poll',
             'qualifications' => [['degree' => 'MBBS', 'institute' => 'DMC', 'year' => 2010]]])->assertStatus(303)->assertSessionHasNoErrors();
         ReviewPages::send($this, 'PUT', $save['saveSpecialities'], ['version' => ReviewFixtures::version('doctors', $doctor->id), 'specialities' => [$primary->id], 'primary' => $primary->id, 'reason' => 'x'])->assertSessionHasNoErrors();
-        ReviewPages::send($this, 'POST', $save['correctBmdc']['url'], ['bmdc_number' => 'A-22222', 'reason' => 'a typing error'])->assertSessionHasNoErrors();
+        ReviewPages::send($this, 'POST', $save['correctBmdc']['url'], ['bmdc_number' => 'A-22222', 'reason' => 'a typing error', 'version' => ReviewFixtures::version('doctors', $doctor->id)])->assertStatus(303);
+        // The accepted registration still shows the number of before, and the line on the next page says so.
+        expect(ReviewPages::visit($this, "/admin/doctors/{$doctor->id}?tab=profile")->json('flash.toast.message'))->toBe(Words::get('doctors_admin.toast.bmdc_saved_differs'))
+            ->not->toBe(Words::get('doctors_admin.toast.bmdc_saved'));
+        ReviewPages::send($this, 'POST', $save['correctBmdc']['url'], ['bmdc_number' => 'A-33333', 'reason' => 'x', 'version' => $page['version']]);
+        expect($doctor->refresh()->bmdc_number)->toBe('A-22222');
 
         $page = ReviewPages::open($this, "/admin/doctors/{$doctor->id}?tab=profile", 'admin/doctors/show');
         expect($page['doctor']['name'])->toBe('Dr. Salma')

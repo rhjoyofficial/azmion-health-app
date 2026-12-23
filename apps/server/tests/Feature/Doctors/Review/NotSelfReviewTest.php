@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Models\User;
 use App\Modules\Doctors\Actions\Review\CorrectBmdcNumber;
+use App\Modules\Doctors\Actions\Review\CorrectCredentialDates;
 use App\Modules\Doctors\Actions\Review\DecideApplication;
 use App\Modules\Doctors\Actions\Review\DecideCredential;
 use App\Modules\Doctors\Actions\Review\DecideProfileChange;
@@ -12,6 +13,7 @@ use App\Modules\Doctors\Actions\Review\SetDoctorStatus;
 use App\Modules\Doctors\Actions\Review\StartReview;
 use App\Modules\Doctors\Actions\Review\UpdateDoctorIdentity;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DoctorCredential;
 use App\Modules\Doctors\Support\CredentialChoice;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
@@ -44,6 +46,10 @@ function wp11b_ownActs(): array
             $paper = ReviewFixtures::paper($d, 'degree_certificate');
             app(DecideCredential::class)->handle($u, $d->id, $paper->id, CredentialChoice::from(['decision' => 'verified']), ReviewFixtures::version('doctor_credentials', $paper->id));
         }],
+        'correct the dates of a document' => ['approved', function (User $u, Doctor $d): void {
+            $paper = DoctorCredential::query()->where('doctor_id', $d->id)->where('type', 'bmdc_registration')->sole();
+            app(CorrectCredentialDates::class)->handle($u, $d->id, $paper->id, null, '2029-01-01', 'x', ReviewFixtures::version('doctor_credentials', $paper->id));
+        }],
         'suspend' => ['approved', fn (User $u, Doctor $d) => app(SetDoctorStatus::class)->handle($u, $d->id, 'suspend', 'x', $version($d))],
         'bring back' => ['suspended', fn (User $u, Doctor $d) => app(SetDoctorStatus::class)->handle($u, $d->id, 'reinstate', 'x', $version($d))],
         'hide' => ['approved', fn (User $u, Doctor $d) => app(SetDoctorStatus::class)->handle($u, $d->id, 'hide', 'x', $version($d))],
@@ -52,7 +58,7 @@ function wp11b_ownActs(): array
             ['name' => 'Dr. X', 'title' => null, 'sex' => 'female', 'qualifications' => []], 'x', $version($d))],
         'change specialities' => ['approved', fn (User $u, Doctor $d) => app(UpdateDoctorIdentity::class)->specialities($u, $d->id,
             [CalendarFixtures::primary($d->id)], CalendarFixtures::primary($d->id), 'x', $version($d))],
-        'correct the BMDC number' => ['approved', fn (User $u, Doctor $d) => app(CorrectBmdcNumber::class)->handle($u, $d->id, 'A-55555', 'x')],
+        'correct the BMDC number' => ['approved', fn (User $u, Doctor $d) => app(CorrectBmdcNumber::class)->handle($u, $d->id, 'A-55555', 'x', $version($d))],
         'accept a new bio' => ['approved', fn (User $u, Doctor $d) => app(DecideProfileChange::class)->handle($u, $d->id, true, null, $version($d))],
     ];
 }

@@ -10,6 +10,7 @@ use App\Modules\Doctors\Actions\Review\DecideProfileChange;
 use App\Modules\Doctors\Actions\Review\UpdateDoctorIdentity;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DoctorDocumentType;
 use App\Modules\Doctors\Models\DoctorQualification;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Doctors\Support\BmdcNumber;
@@ -45,9 +46,9 @@ function wp11b_specialities(Doctor $doctor, array $ids, string $primary): void
     app(UpdateDoctorIdentity::class)->specialities(test()->reviewer, $doctor->id, $ids, $primary, 'new degree', ReviewFixtures::version('doctors', $doctor->id));
 }
 
-function wp11b_bmdc(Doctor $doctor, string $number, ?User $by = null): void
+function wp11b_bmdc(Doctor $doctor, string $number, ?User $by = null, ?string $version = null): void
 {
-    app(CorrectBmdcNumber::class)->handle($by ?? test()->reviewer, $doctor->id, $number, 'typed wrong');
+    app(CorrectBmdcNumber::class)->handle($by ?? test()->reviewer, $doctor->id, $number, 'typed wrong', $version ?? ReviewFixtures::version('doctors', $doctor->id));
 }
 
 function wp11b_photo(): StoredFile
@@ -88,7 +89,7 @@ describe('specialities', function (): void {
     it('get a new primary one, and the free times follow it', function (): void {
         $doctor = ReviewFixtures::doctor();
         $old = CalendarFixtures::primary($doctor->id);
-        $new = Speciality::factory()->create()->id;
+        $new = Speciality::factory()->gp()->create()->id;
         CalendarFixtures::fee($old, 'video');
         CalendarFixtures::fee($new, 'video');
         CalendarFixtures::everyDay($doctor->id, '20:00', '21:00');
@@ -123,6 +124,59 @@ describe('specialities', function (): void {
             return [[$new], $new];
         }, 'speciality_in_plan', 409],
     ]);
+
+    it('need the certificate that is asked for them, accepted and not over', function (?string $status, ?string $endsOn, bool $isSaved): void {
+        $doctor = ReviewFixtures::doctor();
+        $held = CalendarFixtures::primary($doctor->id);
+        $cardiology = Speciality::factory()->create(['is_gp' => false])->id;
+        if ($status !== null) {
+            ReviewFixtures::paper($doctor, 'specialist_certificate', $status, ['expires_on' => $endsOn]);
+        }
+
+        if ($isSaved) {
+            wp11b_specialities($doctor, [$held, $cardiology], $cardiology);
+            expect(CalendarFixtures::primary($doctor->id))->toBe($cardiology);
+
+            return;
+        }
+        // As the primary one and as one beside it: both would put the doctor on sale with it.
+        foreach ([$cardiology, $held] as $primary) {
+            expect(ReviewFixtures::refusal(fn () => wp11b_specialities($doctor, [$held, $cardiology], $primary)))->toBe(['specialist_certificate_missing', 422]);
+        }
+        expect(DB::table('doctor_specialities')->where('doctor_id', $doctor->id)->pluck('speciality_id')->all())->toBe([$held])
+            ->and(CalendarFixtures::primary($doctor->id))->toBe($held)
+            ->and(AccessFixtures::audits('doctor.profile_updated'))->toBe([]);
+    })->with([
+        'none' => [null, null, false],
+        'one that waits' => ['pending', null, false],
+        'one that was refused' => ['rejected', null, false],
+        'one that ended yesterday' => ['verified', '2027-01-14', false],
+        'accepted' => ['verified', null, true],
+        'accepted, and not over' => ['verified', '2027-01-16', true],
+    ]);
+
+    it('need another document too when the admins ask one of specialists, and keep what the doctor has', function (): void {
+        DoctorDocumentType::factory()->required()->create(['code' => 'fellowship', 'required_when' => 'non_gp_speciality', 'is_active' => true]);
+        $doctor = ReviewFixtures::doctor();
+        $held = CalendarFixtures::primary($doctor->id);
+        $skin = Speciality::factory()->create(['is_gp' => false])->id;
+        ReviewFixtures::paper($doctor, 'specialist_certificate', 'verified');
+
+        expect(ReviewFixtures::refusal(fn () => wp11b_specialities($doctor, [$held, $skin], $held)))->toBe(['speciality_document_missing', 422]);
+
+        // One the doctor has already is not asked again: the list "documents missing" follows that.
+        DB::table('doctor_specialities')->insert(['doctor_id' => $doctor->id, 'speciality_id' => $skin, 'is_primary' => false]);
+        wp11b_specialities($doctor, [$held, $skin], $skin);
+        expect(CalendarFixtures::primary($doctor->id))->toBe($skin);
+    });
+
+    it('of general practice need no certificate', function (): void {
+        $doctor = ReviewFixtures::doctor();
+        $family = Speciality::factory()->gp()->create()->id;
+
+        wp11b_specialities($doctor, [CalendarFixtures::primary($doctor->id), $family], $family);
+        expect(CalendarFixtures::primary($doctor->id))->toBe($family);
+    });
 });
 
 describe('the BMDC number', function (): void {
@@ -133,6 +187,18 @@ describe('the BMDC number', function (): void {
         wp11b_bmdc($doctor, ' a-22222 ');
 
         expect($doctor->refresh()->bmdc_number)->toBe(BmdcNumber::tryFrom(' a-22222 ')?->value)
+            ->and(AccessFixtures::audits('doctor.bmdc_corrected'))->toHaveCount(1);
+    });
+
+    it('is corrected once from one page: the second person sees the new one first', function (): void {
+        AccessFixtures::sampleModeOff();
+        $doctor = ReviewFixtures::doctor(values: ['bmdc_number' => 'A-11111']);
+        $page = ReviewFixtures::version('doctors', $doctor->id);
+        wp11b_bmdc($doctor, 'A-22222', version: $page);
+
+        expect(fn () => wp11b_bmdc($doctor, 'A-33333', AccessFixtures::actor(['ML']), $page))->toThrow(StaleWrite::class)
+            ->and(fn () => app(CorrectBmdcNumber::class)->handle(AccessFixtures::actor(['ML']), $doctor->id, 'A-33333', 'typed wrong', null))->toThrow(StaleWrite::class)
+            ->and($doctor->refresh()->bmdc_number)->toBe('A-22222')
             ->and(AccessFixtures::audits('doctor.bmdc_corrected'))->toHaveCount(1);
     });
 

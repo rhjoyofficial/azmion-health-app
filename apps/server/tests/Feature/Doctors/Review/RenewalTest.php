@@ -5,8 +5,10 @@ declare(strict_types=1);
 use App\Core\Http\StaleWrite;
 use App\Modules\Doctors\Actions\Review\DecideCredential;
 use App\Modules\Doctors\Actions\Review\ExpireCredentials;
+use App\Modules\Doctors\Actions\Review\SetDoctorStatus;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
 use App\Modules\Doctors\Events\DoctorBookabilityChanged;
+use App\Modules\Doctors\Events\DoctorScheduleClashFound;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorCredential;
 use App\Modules\Doctors\Support\CredentialChoice;
@@ -126,6 +128,42 @@ it('refuses dates that cannot stand, and writes nothing', function (array $choic
     'no day at all' => [['typed' => ['expires_on' => '2030-02-31']], 'credential_date_wrong'],
     'words for a day' => [['typed' => ['issued_on' => "2020-01-01' OR 1=1"]], 'credential_date_wrong'],
 ]);
+
+/** A doctor with free times from 20:00 to 21:00, and patients who hold one on the 16th and one on the 18th. */
+function wp11b_heldTimes(string $validUntil): array
+{
+    $doctor = ReviewFixtures::doctor($validUntil);
+    CalendarFixtures::fee(CalendarFixtures::primary($doctor->id), 'video');
+    CalendarFixtures::everyDay($doctor->id, '20:00', '21:00');
+    app(ReconcileSlots::class)->handle($doctor->id);
+    CalendarFixtures::hold($soon = CalendarFixtures::slotAt($doctor->id, '2027-01-16 20:00'));
+    CalendarFixtures::hold($later = CalendarFixtures::slotAt($doctor->id, '2027-01-18 20:00'));
+
+    return [$doctor, $soon, $later];
+}
+
+it('says nothing of held times again when the end did not move', function (string $change): void {
+    [$doctor] = wp11b_heldTimes('2030-12-31');
+    app(SetDoctorStatus::class)->handle($this->reviewer, $doctor->id, $change, 'x', ReviewFixtures::version('doctors', $doctor->id));
+    Event::fake([DoctorScheduleClashFound::class]);
+
+    wp11b_judge(ReviewFixtures::paper($doctor, 'degree_certificate'), ['decision' => 'verified']);
+    wp11b_judge(ReviewFixtures::paper($doctor, 'nid'), ['decision' => 'rejected', 'reason' => 'x']);
+    // A later end takes nothing from anybody.
+    wp11b_judge(ReviewFixtures::paper($doctor, 'bmdc_registration'), ['decision' => 'verified', 'expires_on' => '2031-12-31']);
+
+    Event::assertNotDispatched(DoctorScheduleClashFound::class);
+})->with(['suspend', 'hide']);
+
+it('says which held times a renewal with an earlier end leaves without a doctor, and no other', function (): void {
+    [$doctor, , $later] = wp11b_heldTimes('2030-12-31');
+    Event::fake([DoctorScheduleClashFound::class]);
+
+    wp11b_judge(ReviewFixtures::paper($doctor, 'bmdc_registration'), ['decision' => 'verified', 'expires_on' => '2027-01-17']);
+
+    Event::assertDispatchedTimes(DoctorScheduleClashFound::class, 1);
+    Event::assertDispatched(DoctorScheduleClashFound::class, fn (DoctorScheduleClashFound $e): bool => [$e->doctorId, $e->cause, $e->slotIds] === [$doctor->id, 'expired', [$later]]);
+});
 
 it('refuses the text of the other box: the reviewer thought somebody else would read it', function (array $choice): void {
     $doctor = ReviewFixtures::doctor();

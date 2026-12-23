@@ -133,6 +133,7 @@ describe('an approval', function (): void {
 
             return ['choices' => ReviewFixtures::choices($d)];
         }, 'credential_end_missing'],
+        'a registration that ends in 45 years' => [fn (Doctor $d): array => ['choices' => ReviewFixtures::choices($d, ['bmdc_registration' => ['expires_on' => '2072-12-31']])], 'credential_too_long'],
         'a date that is no day' => [fn (Doctor $d): array => ['choices' => ReviewFixtures::choices($d, ['bmdc_registration' => ['expires_on' => '2029-02-30']])], 'credential_date_wrong'],
         'issued tomorrow' => [fn (Doctor $d): array => ['choices' => ReviewFixtures::choices($d, ['bmdc_registration' => ['issued_on' => '2027-01-16']])], 'credential_issued_later'],
         'no primary speciality' => [function (Doctor $d): void {
@@ -159,6 +160,40 @@ describe('an approval', function (): void {
             ->update(['status' => 'verified', 'verified_by' => $this->admin->id, 'verified_at' => '2027-01-10 00:00:00+00']);
 
         expect(wp11b_decide($doctor))->toBe('approved');
+    });
+
+    it('does not count one that was accepted and has ended since, whatever its kind', function (string $endsOn, bool $isApproved): void {
+        $doctor = ReviewFixtures::application();
+        DoctorCredential::query()->where('doctor_id', $doctor->id)->where('type', 'background')->sole()
+            ->update(['status' => 'verified', 'verified_by' => $this->admin->id, 'verified_at' => '2027-01-10 00:00:00+00', 'expires_on' => $endsOn]);
+
+        if ($isApproved) {
+            expect(wp11b_decide($doctor))->toBe('approved');
+
+            return;
+        }
+        expect(ReviewFixtures::refusal(fn () => wp11b_decide($doctor)))->toBe(['documents_missing', 422])
+            ->and($doctor->refresh()->status)->toBe('applied');
+    })->with([
+        'ended yesterday, and the job has not run' => ['2027-01-14', false],
+        'ends today' => ['2027-01-15', false],
+        'ends tomorrow' => ['2027-01-16', true],
+    ]);
+
+    it('takes one accepted document of a kind of which only one may stand', function (string $type): void {
+        $doctor = ReviewFixtures::application();
+        ReviewFixtures::paper($doctor, $type, values: $type === 'bmdc_registration' ? ['expires_on' => '2028-12-31'] : []);
+
+        expect(ReviewFixtures::refusal(fn () => wp11b_decide($doctor)))->toBe(['one_document_only', 422]);
+        wp11b_untouched($doctor);
+    })->with(['bmdc_registration', 'nid']);
+
+    it('takes two of a kind of which more may stand', function (): void {
+        $doctor = ReviewFixtures::application();
+        ReviewFixtures::paper($doctor, 'degree_certificate');
+
+        expect(wp11b_decide($doctor))->toBe('approved')
+            ->and(DoctorCredential::query()->where('doctor_id', $doctor->id)->where('type', 'degree_certificate')->where('status', 'verified')->count())->toBe(2);
     });
 
     it('leaves an optional document that waits for later', function (): void {
@@ -294,11 +329,11 @@ describe('start review', function (): void {
 });
 
 it('writes no number and no note in clear into the log', function (): void {
-    $doctor = ReviewFixtures::application();
+    $doctor = ReviewFixtures::application(values: ['bmdc_number' => 'SAMPLE-12345']);
     wp11b_decide($doctor, input: ['choices' => ReviewFixtures::choices($doctor, ['bmdc_registration' => ['note' => 'MARKER-NOTE']])]);
 
     $log = json_encode(array_map(fn (object $row): array => array_filter((array) $row, is_string(...)), AccessFixtures::audits('doctor_credential.decided')), JSON_THROW_ON_ERROR);
-    expect($log)->not->toContain('A-12345')->not->toContain('MARKER-NOTE')->toContain('...345');
+    expect($log)->not->toContain('12345')->not->toContain('MARKER-NOTE')->toContain('...345');
 });
 
 it('throws the refusal as an answer a page can show', function (): void {

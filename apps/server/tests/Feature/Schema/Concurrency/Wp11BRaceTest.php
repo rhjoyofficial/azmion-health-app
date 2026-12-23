@@ -20,6 +20,7 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\CredentialChoice;
 use App\Modules\Doctors\Support\RejectionDays;
 use App\Modules\Doctors\Support\ShiftLock;
+use Illuminate\Auth\Access\AuthorizationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Tests\Support\AccessFixtures;
@@ -34,7 +35,8 @@ use Tests\Support\ReviewRaces;
  *
  * What stands in for later work, and is the contract for it: wp11b_goOnDuty() for the duty switch of group E2 (it takes the
  * `doctors` row by a write and reads the status and the registration on it), wp11b_publishShift() for the publish of group
- * E1, wp11b_wipe() for the wipe of group 3b. The doctor's own save of a profile is the real Action of group A.
+ * E1, wp11b_wipe() for the wipe of group 3b, wp11b_switchOff() for the switch of a speciality of group C. The doctor's own save
+ * of a profile is the real Action of group A. Once the real Actions are merged these races are to be run with them.
  */
 
 beforeEach(function (): void {
@@ -122,6 +124,16 @@ function wp11b_wipe(string $doctorId): bool
         WHERE id = ?::uuid", ['2027-01-15 06:00:00+00', $doctorId]) === 1;
 }
 
+/** Group C's switch: the speciality's own row by a write, then whether a doctor at work has it as the primary one. False: refused. */
+function wp11b_switchOff(string $specialityId): bool
+{
+    DB::update('UPDATE specialities SET updated_at = updated_at WHERE id = ?::uuid', [$specialityId]);
+    $isUsed = DB::table('doctor_specialities as l')->join('doctors as d', 'd.id', '=', 'l.doctor_id')
+        ->where('l.speciality_id', $specialityId)->where('l.is_primary', true)->whereIn('d.status', ['approved', 'suspended'])->exists();
+
+    return ! $isUsed && DB::table('specialities')->where('id', $specialityId)->update(['is_active' => false]) === 1;
+}
+
 function wp11b_raceStatus(User $by, string $doctorId, string $action, ?string $version = null): void
 {
     app(SetDoctorStatus::class)->handle($by, $doctorId, $action, 'complaint in review', $version ?? ReviewFixtures::version('doctors', $doctorId));
@@ -193,20 +205,20 @@ it('races 17, 21 and 22: the work is taken away while the doctor goes on duty: n
         $doctor = wp11b_raceDoctor(validUntil: $how === 'expire' ? '2027-01-14' : '2030-12-31');
 
         // One that leaves may not stand in a shift that runs, so that one begins later.
-        return [$doctor, CalendarFixtures::shift([$doctor], $how === 'mark_left' ? '2027-01-15 13:00' : '2027-01-15 11:00', '2027-01-15 16:00')];
+        $shift = CalendarFixtures::shift([$doctor], $how === 'mark_left' ? '2027-01-15 13:00' : '2027-01-15 11:00', '2027-01-15 16:00');
+        if ($how === 'expire') {
+            // On duty since yesterday, when the registration still held; the switch itself asks for the day and refuses today.
+            DB::table('duty_shift_members')->where('duty_shift_id', $shift)->where('doctor_id', $doctor)->update(['availability' => 'available']);
+        }
+
+        return [$doctor, $shift];
     });
-    // The day of the clock ends the registration in the job; the switch still sees the row it left.
     $duty = fn (): bool => wp11b_goOnDuty($doctor, $shift);
     $take = function () use ($how, $doctor): string {
         $how === 'expire' ? app(ExpireCredentials::class)->handle($doctor) : wp11b_raceStatus($this->one, $doctor, $how);
 
         return 'done';
     };
-    if ($how === 'expire') {
-        // A switch that only looks at the status would let this doctor work: here the day decides, so the seat is set by hand.
-        $duty = fn (): bool => DB::selectOne('UPDATE doctors SET updated_at = updated_at WHERE id = ?::uuid RETURNING credentials_valid_until AS day', [$doctor])->day !== null
-            && DB::table('duty_shift_members')->where('duty_shift_id', $shift)->where('doctor_id', $doctor)->update(['availability' => 'available']) === 1;
-    }
 
     $answer = ReviewRaces::run($level, $dutyFirst ? $duty : $take, $dutyFirst ? $take : $duty, fn (): array => [wp11b_onDuty($doctor), DB::table('doctors')->where('id', $doctor)->value('status')]);
 
@@ -318,3 +330,63 @@ it('race 40: a doctor is marked as left while a shift they supervise is publishe
         ->and($answer['error'])->toBe($publishFirst ? 'supervises_shifts' : StaleWrite::CODE)
         ->and(ReviewRaces::onFirst($seen))->toBe($publishFirst ? ['approved', [$doctor], true, 1] : ['left', [], false, 0]);
 })->with(ReviewRaces::LEVELS)->with(['the publish first' => true, 'left first' => false]);
+
+it('a speciality is switched off while a doctor with it is approved: nobody works in one that is off', function (bool $approveFirst): void {
+    [$doctor, $speciality] = ReviewRaces::committed(function (): array {
+        $doctor = wp11b_raceApplication();
+
+        return [$doctor, CalendarFixtures::primary($doctor)];
+    });
+    $approve = fn (): string => wp11b_raceDecide($this->one, $doctor);
+    $off = fn (): bool => wp11b_switchOff($speciality);
+
+    $answer = ReviewRaces::run('READ COMMITTED', $approveFirst ? $approve : $off, $approveFirst ? $off : $approve, fn (): array => wp11b_raceState($doctor));
+
+    expect($answer['waited'])->toBeTrue()
+        ->and([$answer['value'], $answer['error']])->toBe($approveFirst ? [false, null] : [null, 'primary_speciality_missing'])
+        ->and(ReviewRaces::onFirst(fn (): array => wp11b_raceState($doctor)))->toBe($approveFirst ? ['approved', true, 1, 1] : ['under_review', false, 0, 0])
+        ->and(ReviewRaces::onFirst(fn (): bool => (bool) DB::table('specialities')->where('id', $speciality)->value('is_active')))->toBe($approveFirst);
+    // The isolation level of the app. A shared lock writes nothing, so REPEATABLE READ would not see the approval; no part of the app uses it.
+})->with(['the approval first' => true, 'the switch first' => false]);
+
+it('a speciality is switched off while a doctor comes back to work with it: not on sale at the end', function (): void {
+    [$doctor, $speciality] = ReviewRaces::committed(function (): array {
+        $doctor = wp11b_raceDoctor(['status' => 'suspended']);
+
+        return [$doctor, CalendarFixtures::primary($doctor)];
+    });
+    // The switch as it would be without its own question: the recompute alone must hold.
+    $off = fn (): int => DB::table('specialities')->where('id', $speciality)->update(['is_active' => false]);
+
+    $answer = ReviewRaces::run('READ COMMITTED', $off, function () use ($doctor): string {
+        wp11b_raceStatus($this->one, $doctor, 'reinstate');
+
+        return 'done';
+    }, fn (): array => wp11b_raceState($doctor));
+
+    expect([$answer['waited'], $answer['value'], $answer['error']])->toBe([true, 'done', null])
+        ->and(ReviewRaces::onFirst(fn (): array => array_slice(wp11b_raceState($doctor), 0, 2)))->toBe(['approved', false]);
+});
+
+it('a reviewer loses the right while the decision waits for the row: nothing is decided', function (string $level, string $act, string $how): void {
+    $doctor = ReviewRaces::committed(fn (): string => $act === 'approve' ? wp11b_raceApplication() : wp11b_raceDoctor());
+    $take = function () use ($doctor, $how): void {
+        // Somebody holds the row (any save of the page), and the right goes in the same moment.
+        DB::update('UPDATE doctors SET updated_at = updated_at WHERE id = ?::uuid', [$doctor]);
+        $how === 'role'
+            ? DB::table('user_roles')->where('user_id', $this->two->id)->update(['revoked_at' => '2027-01-15 06:00:00+00'])
+            : DB::table('users')->where('id', $this->two->id)->update(['status' => 'locked']);
+    };
+    $decide = function () use ($doctor, $act): string {
+        $act === 'approve' ? wp11b_raceDecide($this->two, $doctor) : wp11b_raceStatus($this->two, $doctor, 'suspend');
+
+        return 'done';
+    };
+
+    $answer = ReviewRaces::run($level, $take, $decide, fn (): array => wp11b_raceState($doctor));
+
+    expect($answer['waited'])->toBeTrue()
+        ->and($answer['value'])->toBeNull()
+        ->and((string) $answer['error'])->toStartWith(AuthorizationException::class)
+        ->and(ReviewRaces::onFirst(fn (): array => wp11b_raceState($doctor)))->toBe($act === 'approve' ? ['under_review', false, 0, 0] : ['approved', true, 0, 1]);
+})->with(ReviewRaces::LEVELS)->with(['approve', 'suspend'])->with(['the role' => 'role', 'the account' => 'account']);

@@ -8,6 +8,7 @@ use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorApprovalReview;
 use App\Modules\Doctors\Models\DoctorCredential;
 use App\Modules\Doctors\Support\CredentialChoice;
+use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\AccessFixtures;
 use Tests\Support\ReviewFixtures;
@@ -75,6 +76,41 @@ it('asks every question again for the second yes', function (): void {
     expect(ReviewFixtures::refusal(fn () => ($this->decide)($this->second, choices: [])))->toBe(['credential_ended', 422])
         ->and($this->doctor->refresh()->status)->toBe('under_review');
 });
+
+it('writes no first yes with a date that cannot stand: the second one would get the refusal', function (string $endsOn, string $code): void {
+    $choices = ReviewFixtures::choices($this->doctor, ['bmdc_registration' => ['expires_on' => $endsOn]]);
+
+    expect(ReviewFixtures::refusal(fn () => ($this->decide)($this->first, choices: $choices)))->toBe([$code, 422])
+        ->and($this->doctor->refresh()->status)->toBe('applied')
+        ->and(DoctorApprovalReview::query()->where('doctor_id', $this->doctor->id)->exists())->toBeFalse();
+})->with([['2027-01-10', 'credential_ended'], ['2072-12-31', 'credential_too_long'], ['2029-02-30', 'credential_date_wrong']]);
+
+it('does not add a second registration to the one the first person accepted', function (): void {
+    $this->clock->advance('1 second');
+    $other = ReviewFixtures::paper($this->doctor, 'bmdc_registration', values: ['expires_on' => '2028-12-31']);
+    $one = DoctorCredential::query()->where('doctor_id', $this->doctor->id)->where('type', 'bmdc_registration')->whereKeyNot($other->id)->sole();
+    $refused = ['decision' => 'rejected', 'issued_on' => null, 'expires_on' => null, 'reason' => 'of another year'];
+    ($this->decide)($this->first, choices: [...ReviewFixtures::choices($this->doctor), $other->id => $refused]);
+
+    expect(ReviewFixtures::refusal(fn () => ($this->decide)($this->second, choices: [$other->id => ['decision' => 'verified', 'expires_on' => '2028-12-31']])))->toBe(['one_document_only', 422])
+        ->and(($this->decide)($this->second, choices: []))->toBe('approved')
+        ->and($one->refresh()->status)->toBe('verified');
+});
+
+it('does not count the yes of a person who may not give one any more', function (Closure $end): void {
+    ($this->decide)($this->first);
+    $end($this->first);
+    app(PermissionSet::class)->flush();
+
+    // The yes of today is the first one.
+    expect(($this->decide)($this->second))->toBe('under_review')
+        ->and($this->doctor->refresh()->only(['status', 'approved_at']))->toBe(['status' => 'under_review', 'approved_at' => null])
+        ->and(($this->decide)(AccessFixtures::staff(['ML'])))->toBe('approved');
+})->with([
+    'the role is gone' => [fn (User $user) => DB::table('user_roles')->where('user_id', $user->id)->update(['revoked_at' => '2027-01-15 07:00:00+00'])],
+    'the account is closed' => [fn (User $user) => DB::table('users')->where('id', $user->id)->update(['status' => 'closed'])],
+    'the account is locked' => [fn (User $user) => DB::table('users')->where('id', $user->id)->update(['status' => 'locked'])],
+]);
 
 it('does not carry a yes into the next round', function (): void {
     ($this->decide)($this->first);

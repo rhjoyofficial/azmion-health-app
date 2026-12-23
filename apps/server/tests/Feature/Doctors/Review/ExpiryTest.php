@@ -29,6 +29,15 @@ beforeEach(function (): void {
     ReviewFixtures::templates('doctor.credential_due', 'doctor.credential_expired', 'doctor.document_missing');
 });
 
+/** A free time on the 16th: from before the end was known, so the plan itself makes none there. */
+function wp11b_comingSlot(string $doctorId): string
+{
+    return (string) DB::table('slots')->insertGetId([
+        'doctor_id' => $doctorId, 'speciality_id' => CalendarFixtures::primary($doctorId), 'starts_at' => CalendarFixtures::at('2027-01-16 20:00'), 'ends_at' => CalendarFixtures::at('2027-01-16 20:30'),
+        'modes' => '{video}', 'status' => 'open', 'release_to' => 'open',
+    ]);
+}
+
 function wp11b_run(object $job): void
 {
     app()->call([$job, 'handle']);
@@ -43,6 +52,9 @@ describe('the night job', function (): void {
         app(ReconcileSlots::class)->handle($doctor->id);
         $held = CalendarFixtures::slotAt($doctor->id, '2027-01-15 20:00');
         CalendarFixtures::hold($held);
+        // One that is over at midnight and one that is still to come: a patient loses neither.
+        CalendarFixtures::hold($coming = wp11b_comingSlot($doctor->id));
+        $promised = [CalendarFixtures::promise($held), CalendarFixtures::promise($coming)];
         $shift = CalendarFixtures::shift([$doctor->id], '2027-01-15 22:00', '2027-01-16 04:00');
         DB::table('duty_shift_members')->where('duty_shift_id', $shift)->where('doctor_id', $doctor->id)->update(['availability' => 'available']);
 
@@ -56,6 +68,7 @@ describe('the night job', function (): void {
 
         expect($doctor->refresh()->is_bookable)->toBeFalse()
             ->and($doctor->status)->toBe('approved')
+            ->and([CalendarFixtures::promise($held), CalendarFixtures::promise($coming)])->toBe($promised)
             ->and($doctor->credentials_valid_until)->toBeNull()
             ->and(DoctorCredential::query()->where('doctor_id', $doctor->id)->where('type', 'bmdc_registration')->value('status'))->toBe('expired')
             // The free time of last evening is over; every coming one is gone.
