@@ -43,7 +43,7 @@ const CHANGE_REASON = { minLength: 1, maxLength: 300 };
 const statusTone: Record<LookedUpAccount['status'], BadgeTone> = {
     active: 'success',
     locked: 'danger',
-    closed: 'neutral',
+    closed: 'warning',
     erased: 'neutral',
 };
 
@@ -306,6 +306,7 @@ export default function AccountLookup({
         },
     }[pending ?? 'lock'];
 
+    const until = account?.switchedOffUntil;
     const facts: [string, string][] =
         account === null
             ? []
@@ -397,9 +398,14 @@ export default function AccountLookup({
                                 title={account.name}
                                 actions={
                                     <Badge tone={statusTone[account.status]}>
-                                        {t(
-                                            `accounts.admin.lookup.status.${account.status}`,
-                                        )}
+                                        {account.status === 'closed' && until
+                                            ? t(
+                                                  'accounts.admin.lookup.off_until',
+                                                  { date: format.date(until) },
+                                              )
+                                            : t(
+                                                  `accounts.admin.lookup.status.${account.status}`,
+                                              )}
                                     </Badge>
                                 }
                             >

@@ -277,6 +277,7 @@ export type DataRequestStatus =
     | 'received'
     | 'in_progress'
     | 'waiting_patient'
+    | 'switched_off'
     | 'done'
     | 'refused'
     | 'cancelled';
@@ -1048,5 +1049,6 @@ export type AccountsPageComponents = {
     'patient/account/own-account': OwnAccountPageProps;
     'patient/account/preferences': PreferencesPageProps;
     'patient/auth/lost-number': LostNumberPageProps;
+    'patient/auth/keep-account': KeepAccountPageProps;
     'website/number-move-object': NumberMoveObjectPageProps;
 };

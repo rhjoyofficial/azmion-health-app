@@ -202,7 +202,6 @@ export const correctionRequest: DataRequestPageProps = {
     actions: {
         update: REQUEST_URL,
         assignToMe: REQUEST_URL,
-        runDeletion: null,
         retryExport: null,
         history: `${REQUEST_URL}/history`,
         back: '/admin/data-requests',

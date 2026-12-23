@@ -157,8 +157,6 @@ final class DataRequestController
                 'assignToMe' => $open && $row->assigned_to !== $reader->id ? $url : null,
                 'retryExport' => $open && ExportJobs::restartable($job) && $this->requests->askerRight($row) === AskerRight::Holds ? $url : null,
                 // Decision 33: the accept and its undo. There is no address that starts the end of a deletion.
-                // `runDeletion` is what the page of before CR-28 asks for; it goes with that page.
-                'runDeletion' => null,
                 'acceptDeletion' => $open && AcceptDeletion::startsFrom($row) && Gate::allows('accept', $row) ? $url.'/accept-deletion' : null,
                 'undoAccept' => $row->status === 'switched_off' && Gate::allows('undoAccept', $row) ? $url.'/undo-accept' : null,
                 'history' => $url.'/history',

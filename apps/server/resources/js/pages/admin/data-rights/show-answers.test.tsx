@@ -429,7 +429,7 @@ it('a status this page does not know yet breaks nothing (L13)', () => {
             {...correctionRequest}
             request={{
                 ...correctionRequest.request,
-                status: 'switched_off' as never,
+                status: 'a_word_of_tomorrow' as never,
             }}
         />,
     );

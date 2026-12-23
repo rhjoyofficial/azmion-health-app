@@ -1045,6 +1045,7 @@ export type DataRequestStatusCode =
     | 'received'
     | 'in_progress'
     | 'waiting_patient'
+    | 'switched_off'
     | 'done'
     | 'refused'
     | 'cancelled';
@@ -1104,9 +1105,8 @@ export type DataRequestPageProps = {
         overdue: boolean;
         closedAt: IsoTime | null;
         /**
-         * An accepted deletion (CR-28): set exactly while `status` is `switched_off` (that word joins
-         * `DataRequestStatusCode` when `runDeletion` goes: the lead, at the merge of F4). `stopped`: why the end is held
-         * up, as a sentence and never the raw word. Optional until F1 sends it.
+         * An accepted deletion (CR-28): set exactly while `status` is `switched_off`. `stopped`: why the end is held
+         * up, as a sentence and never the raw word.
          */
         switchedOff?: {
             acceptedAt: IsoTime;
@@ -1135,18 +1135,16 @@ export type DataRequestPageProps = {
     } | null;
     /** The statuses this reader may move the request to from here (decision 35). */
     nextStatuses: ('in_progress' | 'waiting_patient' | 'done' | 'refused')[];
-    // ASSUMPTION: run-deletion is an Inertia write through useAdminRun, like every WP-09 write (binding note 10); a
-    // refusal (409 erasure_blocked) comes back to this page as a validation error under `runDeletion`: the message,
+    // ASSUMPTION: the accept is an Inertia write through useAdminRun, like every WP-09 write (binding note 10); a
+    // refusal (409 erasure_blocked) comes back to this page as a validation error under `acceptDeletion`: the message,
     // then one line per blocking data type (the RuleDataController pattern), so the list is not a page prop.
     actions: {
         /** PATCH { status, note, outcome, correction fields with version }; null once closed. */
         update: string | null;
         /** PATCH { assign: 'me' } on the same route (ASSUMPTION (accepted 22 Dec): the plan names no route of its own); null when assigned to this reader. */
         assignToMe: string | null;
-        /** POST { last3 } (the typed last 3 digits of the masked phone), fresh step-up: a deletion in_progress only; null otherwise (decision 33). */
-        runDeletion: string | null;
         /**
-         * In place of `runDeletion` (CR-28). POST { typed }: the last 3 digits of `phoneMasked`, or for origin `operations`
+         * Decision 33, CR-28. POST { typed }: the last 3 digits of `phoneMasked`, or for origin `operations`
          * the last 4 characters of the request id. Admins, fresh step-up, a deletion received or in progress; null
          * otherwise. A refusal comes back under `acceptDeletion`: the message, then one sentence a reason. Optional until F1.
          */

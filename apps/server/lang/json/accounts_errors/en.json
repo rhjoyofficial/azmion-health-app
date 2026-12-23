@@ -81,7 +81,6 @@
     "accounts_errors.legal_hold": "A legal hold is on this person. Nothing can be deleted until it is released.",
     "accounts_errors.export_open": "A copy of the data is still being made or can still be downloaded. Accept it after that.",
     "accounts_errors.keep_needs_consent": "Please agree to the terms to keep your account.",
-    "accounts_errors.account_deleted": "This account has already been deleted.",
     "accounts_errors.account_locked": "This account is locked. Unlock it first, or refuse the request.",
     "accounts_errors.number_move_open": "A number change is still open for this person. Finish or refuse it first.",
     "accounts_errors.deletion_waiting": "A deletion of a family member is waiting. Remove this adult after it has ended.",

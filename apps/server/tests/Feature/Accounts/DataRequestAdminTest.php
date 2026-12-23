@@ -225,7 +225,7 @@ it('opens a request with the words of the patient, a masked phone and an access 
         ->and($props['actions']['assignToMe'])->not->toBeNull()
         ->and($props['actions']['retryExport'])->toBeNull()
         // Decision 33 (CR-28): a deletion is accepted here; no address starts its end.
-        ->and($props['actions']['runDeletion'])->toBeNull()
+        ->and($props['actions'])->not->toHaveKey('runDeletion')
         ->and($props['actions']['acceptDeletion'])->toBeNull()
         ->and($props['actions']['undoAccept'])->toBeNull()
         ->and($props['request']['switchedOff'])->toBeNull()

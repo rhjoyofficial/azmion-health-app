@@ -1,8 +1,7 @@
 // AD-23 one data rights request (plan-WP-08 decisions 32, 33, 35): the request with the masked
 // phone of who asked, assign to me, the next status with a note and an outcome, the profile fields
-// of a correction sent with the row version, a failed export made again, and the deletion run: it
-// says what happens and to whom, needs the last 3 digits of the masked phone, and shows a refusal
-// as the message with one line per blocking data type. Both languages, Light and Night, axe clean.
+// of a correction sent with the row version, and a failed export made again. The accept of a deletion
+// and its undo: deletion.test.tsx. Both languages, Light and Night, axe clean.
 import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -13,8 +12,6 @@ import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { DataRequestPageProps } from '@/types/admin-pages';
 import DataRequest from './show';
 
-// oxlint-disable-next-line typescript/unbound-method
-const post = vi.mocked(router.post);
 // oxlint-disable-next-line typescript/unbound-method
 const visit = vi.mocked(router.visit);
 
@@ -42,7 +39,8 @@ const deletion: DataRequestPageProps = {
     actions: {
         update: URL,
         assignToMe: URL,
-        runDeletion: `${URL}/run-deletion`,
+        acceptDeletion: `${URL}/accept-deletion`,
+        undoAccept: null,
         retryExport: null,
         history: `${URL}/history`,
         back: '/admin/data-requests',
@@ -64,7 +62,7 @@ const correction: DataRequestPageProps = {
         preferredLanguage: 'bn',
         bloodGroup: 'A+',
     },
-    actions: { ...deletion.actions, runDeletion: null },
+    actions: { ...deletion.actions, acceptDeletion: null },
 };
 
 function onPage(errors: Record<string, unknown> = {}) {
@@ -103,7 +101,7 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
             ).toBeInTheDocument();
             expect(
                 screen.getByRole('button', {
-                    name: en ? 'Run the deletion' : 'মুছে ফেলা চালান',
+                    name: en ? 'Accept and switch off' : 'গ্রহণ করে বন্ধ করুন',
                 }),
             ).toBeInTheDocument();
             await expectNoAxeViolations(container);
@@ -341,7 +339,7 @@ describe('data rights request', () => {
                 }}
                 actions={{
                     ...deletion.actions,
-                    runDeletion: null,
+                    acceptDeletion: null,
                     retryExport: URL,
                 }}
             />,
@@ -362,113 +360,6 @@ describe('data rights request', () => {
         );
     });
 
-    it('the deletion says what happens and to whom before its button works', async () => {
-        const user = userEvent.setup();
-        renderKit(<DataRequest {...deletion} />);
-
-        expect(
-            screen.getByRole('heading', {
-                name: 'Delete the account and data of Rafi Ahmed',
-            }),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText(
-                'This removes or anonymises the profile and the health data of Rafi Ahmed and closes the account. It cannot be undone.',
-            ),
-        ).toBeInTheDocument();
-        expect(
-            screen.getByText(
-                'Payment and consent records the law needs are kept under an anonymous id, never with a name or a phone.',
-            ),
-        ).toBeInTheDocument();
-
-        const run = screen.getByRole('button', { name: 'Run the deletion' });
-        expect(run).toBeDisabled();
-
-        await user.type(
-            screen.getByRole('textbox', {
-                name: /^Last 3 digits of the phone \*{7}678/,
-            }),
-            '67',
-        );
-        expect(run).toBeDisabled();
-        expect(post).not.toHaveBeenCalled();
-    });
-
-    it('wrong last digits are not sent', async () => {
-        const user = userEvent.setup();
-        renderKit(<DataRequest {...deletion} />);
-
-        await user.type(
-            screen.getByRole('textbox', { name: /^Last 3 digits/ }),
-            '123',
-        );
-        await user.click(
-            screen.getByRole('button', { name: 'Run the deletion' }),
-        );
-
-        expect(post).not.toHaveBeenCalled();
-        expect(
-            screen.getByText('These are not the last 3 digits of *******678.'),
-        ).toBeInTheDocument();
-    });
-
-    it('runs the deletion with the typed last 3 digits, in a POST body', async () => {
-        const user = userEvent.setup();
-        renderKit(<DataRequest {...deletion} />);
-
-        await user.type(
-            screen.getByRole('textbox', { name: /^Last 3 digits/ }),
-            '678',
-        );
-        await user.click(
-            screen.getByRole('button', { name: 'Run the deletion' }),
-        );
-
-        expect(post).toHaveBeenCalledWith(
-            `${URL}/run-deletion`,
-            { last3: '678' },
-            expect.any(Object),
-        );
-    });
-
-    it('a refused deletion shows the message, then one line per blocking data type', () => {
-        onPage({
-            runDeletion:
-                'This account cannot be deleted yet. Some of its data still has to be kept.\nWallet balance\nA booking that is still open',
-        });
-        renderKit(<DataRequest {...deletion} />);
-        const alert = screen.getByRole('alert');
-
-        expect(
-            within(alert).getByText(
-                'This account cannot be deleted yet. Some of its data still has to be kept.',
-            ),
-        ).toBeInTheDocument();
-        expect(
-            within(alert)
-                .getAllByRole('listitem')
-                .map((item) => item.textContent),
-        ).toEqual(['Wallet balance', 'A booking that is still open']);
-    });
-
-    it('a refusal that comes as a list of lines reads the same', () => {
-        onPage({
-            runDeletion: ['A legal hold is on this person.', 'Legal hold'],
-        });
-        renderKit(<DataRequest {...deletion} />);
-        const alert = screen.getByRole('alert');
-
-        expect(
-            within(alert).getByText('A legal hold is on this person.'),
-        ).toBeInTheDocument();
-        expect(
-            within(alert)
-                .getAllByRole('listitem')
-                .map((item) => item.textContent),
-        ).toEqual(['Legal hold']);
-    });
-
     it('a closed request offers no work and no deletion', () => {
         renderKit(
             <DataRequest
@@ -483,7 +374,6 @@ describe('data rights request', () => {
                 actions={{
                     update: null,
                     assignToMe: null,
-                    runDeletion: null,
                     retryExport: null,
                     history: `${URL}/history`,
                     back: '/admin/data-requests',
@@ -496,7 +386,7 @@ describe('data rights request', () => {
             screen.queryByRole('button', { name: 'Save change' }),
         ).toBeNull();
         expect(
-            screen.queryByRole('button', { name: 'Run the deletion' }),
+            screen.queryByRole('button', { name: 'Accept and switch off' }),
         ).toBeNull();
         expect(
             screen.queryByRole('button', { name: 'Assign to me' }),

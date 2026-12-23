@@ -380,7 +380,7 @@ describe('my data rights: asking', () => {
             'We delete or anonymise your profile and health data; payment and consent records the law needs are kept under an anonymous id, never with your name or phone.',
         );
         expect(dialog).toHaveTextContent(
-            'You can cancel the request on this page until we have done it. After that it cannot be undone.',
+            'You can cancel the request on this page until we accept it.',
         );
         expect(post).not.toHaveBeenCalled();
 
