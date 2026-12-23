@@ -1,46 +1,46 @@
 {
-  "clip-1": {
-    "seconds": 20,
-    "standard": {
-      "height": 720,
-      "kbps": 43
+    "clip-1": {
+        "seconds": 20,
+        "standard": {
+            "height": 720,
+            "kbps": 43
+        },
+        "low_data": {
+            "height": 360,
+            "kbps": 19
+        }
     },
-    "low_data": {
-      "height": 360,
-      "kbps": 19
-    }
-  },
-  "clip-2": {
-    "seconds": 45,
-    "standard": {
-      "height": 720,
-      "kbps": 42
+    "clip-2": {
+        "seconds": 45,
+        "standard": {
+            "height": 720,
+            "kbps": 42
+        },
+        "low_data": {
+            "height": 360,
+            "kbps": 18
+        }
     },
-    "low_data": {
-      "height": 360,
-      "kbps": 18
-    }
-  },
-  "clip-3": {
-    "seconds": 90,
-    "standard": {
-      "height": 720,
-      "kbps": 44
+    "clip-3": {
+        "seconds": 90,
+        "standard": {
+            "height": 720,
+            "kbps": 44
+        },
+        "low_data": {
+            "height": 360,
+            "kbps": 19
+        }
     },
-    "low_data": {
-      "height": 360,
-      "kbps": 19
+    "clip-4": {
+        "seconds": 185,
+        "standard": {
+            "height": 720,
+            "kbps": 42
+        },
+        "low_data": {
+            "height": 360,
+            "kbps": 18
+        }
     }
-  },
-  "clip-4": {
-    "seconds": 185,
-    "standard": {
-      "height": 720,
-      "kbps": 42
-    },
-    "low_data": {
-      "height": 360,
-      "kbps": 18
-    }
-  }
 }

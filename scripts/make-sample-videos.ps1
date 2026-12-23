@@ -3,6 +3,7 @@
 # Needs ffmpeg and ffprobe on the PATH (with libx264) and `pnpm install` in apps/server (Chromium draws the pictures).
 # It writes, and the files are committed:
 #   apps/server/database/sample/data/videos/   four clips in two qualities, 19 covers, clips.json (what was measured)
+#     afterwards, in apps/server: node_modules/.bin/vp fmt database/sample/data/videos
 #   apps/server/tests/Fixtures/videos/         the test clip in two qualities: many pieces, a running clock, a tone
 #
 # Every file is what a health video of this product must be, checked at the end with ffprobe: one MP4, H.264 High or

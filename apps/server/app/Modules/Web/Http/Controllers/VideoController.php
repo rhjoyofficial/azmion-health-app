@@ -14,6 +14,7 @@ use App\Modules\Web\Support\SeoJson;
 use App\Modules\Web\Support\SiteProps;
 use App\Modules\Web\Support\SiteUrl;
 use App\Modules\Web\Support\VideoCards;
+use Carbon\CarbonImmutable;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
@@ -86,11 +87,12 @@ final class VideoController
             [$standardId, $lowDataId],
         );
         parse_str((string) parse_url($standard, PHP_URL_QUERY), $query);
+        $expires = is_string($query['expires'] ?? null) ? (int) $query['expires'] : 0;
 
         return [
             'standard' => $standard,
             'lowData' => $lowData,
-            'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', is_string($query['expires'] ?? null) ? (int) $query['expires'] : 0),
+            'expiresAt' => CarbonImmutable::createFromTimestampUTC($expires)->toIso8601ZuluString(),
         ];
     }
 }

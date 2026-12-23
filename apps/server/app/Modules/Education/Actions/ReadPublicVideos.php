@@ -117,13 +117,24 @@ final class ReadPublicVideos
      */
     public function find(string $id, string $locale): ?array
     {
-        $row = $this->enabled() && Str::isUuid($id) ? $this->public($locale)->where('v.id', $id)->first() : null;
+        // The copies of its cover come in the same read: the page and every press begin here (plan-WP-10 decision 35).
+        $row = $this->enabled() && Str::isUuid($id) ? $this->public($locale)->where('v.id', $id)->selectRaw(
+            <<<'SQL'
+                (SELECT json_agg(json_build_object('width', substr(split_part(k.object_key, '/', 3), 2)::int, 'bytes', k.size_bytes)
+                                 ORDER BY substr(split_part(k.object_key, '/', 3), 2)::int)
+                   FROM files k
+                  WHERE k.bucket = ? AND k.deleted_at IS NULL AND k.object_key LIKE 'video-cover-variants/' || c.id || '/w%') AS copies
+                SQL,
+            [Bucket::PublicMedia->value],
+        )->first() : null;
         if ($row === null) {
             return null;
         }
+        /** @var list<array{width: int, bytes: int}> $copies */
+        $copies = json_decode($row->copies ?? '[]', true, flags: JSON_THROW_ON_ERROR);
 
         return [
-            ...$this->cards([$row], $locale)[0],
+            ...$this->card($row, $locale, $copies),
             'description' => $row->description,
             'files' => [
                 'standard' => ['id' => $row->standard_id, 'bytes' => (int) $row->standard_bytes],
@@ -238,7 +249,16 @@ final class ReadPublicVideos
     {
         $copies = $this->copies(array_values(array_filter(array_column($rows, 'cover_id'))));
 
-        return array_map(fn (stdClass $row): array => [
+        return array_map(fn (stdClass $row): array => $this->card($row, $locale, $copies[$row->cover_id ?? ''] ?? []), $rows);
+    }
+
+    /**
+     * @param  list<array{width: int, bytes: int}>  $copies  of its cover, small to large
+     * @return Card
+     */
+    private function card(stdClass $row, string $locale, array $copies): array
+    {
+        return [
             'id' => $row->id,
             'title' => $row->title,
             'seconds' => (int) $row->duration_seconds,
@@ -247,8 +267,8 @@ final class ReadPublicVideos
             'topic' => $row->topic_key === null ? null : [
                 'key' => $row->topic_key, 'name' => $locale === 'bn' ? $row->topic_name_bn : $row->topic_name_en,
             ],
-            'cover' => $copies[$row->cover_id ?? ''] ?? [],
-        ], $rows);
+            'cover' => $copies,
+        ];
     }
 
     /**
