@@ -97,6 +97,25 @@ it('gives staff both full numbers on a press, never on a page, and writes each p
     }
 });
 
+it('writes down each look of staff at one request, as the look-up page does, and none for the list or for who may not look', function (): void {
+    $looks = fn (): array => DB::table('access_logs')->orderBy('occurred_at')->orderBy('id')->get(['person_id', 'user_id', 'basis', 'subject_type', 'subject_id'])->map(fn (object $row): array => (array) $row)->all();
+    $row = ['person_id' => $this->person->id, 'user_id' => $this->checker->id, 'basis' => 'staff_permission', 'subject_type' => 'persons', 'subject_id' => $this->person->id];
+
+    AccessFixtures::signIn(AccessFixtures::staff(['CE'], 'Editor One'));
+    test()->withHeaders(SettingsFixtures::inertia())->get("/admin/phone-moves/{$this->move->id}")->assertForbidden();
+    test()->flushHeaders();
+    AccessFixtures::signIn($this->checker);
+    test()->withHeaders(SettingsFixtures::inertia())->get('/admin/phone-moves')->assertOk();
+    test()->flushHeaders();
+    expect($looks())->toBe([]);
+
+    callsPage();
+    expect($looks())->toBe([$row]);
+    $this->move->forceFill(['status' => 'refused'])->saveQuietly();
+    callsPage();
+    expect($looks())->toBe([$row, $row]);
+});
+
 it('gives no number of a closed request, of an account that moved since, to staff without the key, or to the holder of the new number', function (): void {
     AccessFixtures::signIn(AccessFixtures::staff(['CE'], 'Editor One'));
     callsPost('numbers')->assertForbidden();
