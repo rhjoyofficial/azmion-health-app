@@ -45,7 +45,7 @@
     "roster.action.edit": "Change times",
     "roster.action.add": "Add a doctor",
     "roster.action.remove": "Take off",
-    "roster.action.remove_of": "Take {name} off this shift",
+    "roster.action.remove_of": "Take off {name} from this shift",
     "roster.action.publish": "Publish",
     "roster.action.cancel": "Cancel shift",
     "roster.action.delete": "Delete draft",
