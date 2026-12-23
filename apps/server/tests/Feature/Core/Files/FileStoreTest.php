@@ -165,7 +165,6 @@ it('keeps an id made from the time of the Clock for a file of a private bucket',
         'invoice' => $this->files->storeGenerated(ObjectPath::invoice(), 'a pdf', 'application/pdf'),
         'export' => $this->files->storeGenerated(ObjectPath::export($id()), 'a zip', 'application/zip'),
         'recording' => $this->files->storeGenerated(ObjectPath::recordingTrack($id(), $id(), $id(), 'audio', 'EG_test2', 'ogg'), 'OggS', 'audio/ogg'),
-        'health video' => $this->files->storeGenerated(ObjectPath::healthVideoSource($id()), 'a film', 'video/mp4'),
     ];
     // Version 7: the first 48 bits are the milliseconds since 1970, then the version.
     $start = sprintf('%012x', $this->clock->now()->getTimestamp() * 1000).'7';

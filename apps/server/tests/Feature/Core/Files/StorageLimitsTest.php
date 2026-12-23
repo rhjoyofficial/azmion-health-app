@@ -125,7 +125,8 @@ it('says the same when the storage itself is out of order, and does not ask agai
     storageLimitsUse(['http_handler' => function () use (&$asked) {
         $asked++;
 
-        return Create::promiseFor(new StorageAnswer(503));
+        // In the form of the real handler of the S3 client, which refuses every answer that is an error.
+        return Create::rejectionFor(['exception' => new RuntimeException('503'), 'response' => new StorageAnswer(503), 'connection_error' => false]);
     }] + $this->storage);
 
     storageLimitsExpectNotNow(storageLimitsAsk($address));
