@@ -23,8 +23,8 @@ namespace App\Core\Files;
  * no page; and a file that shows another page tree to a reader that rebuilds it from its objects, as the engine of Chrome
  * and Edge does when the last startxref is not near the end (PdfActiveContent::sameWhenRebuilt).
  *
- * Stricter than check() in one point: any /OpenAction is refused as active content (Joy's answer D5: scripts, attached
- * files and open actions). check() lets an open action through, and its answer stays as it is.
+ * Stricter than check() in one point: an /OpenAction is active content (Joy's answer D5) unless it only goes to a place
+ * in the file (PdfTokens::opens(); FPDF and LaTeX write that). check() lets every open action through, as before.
  *
  * @phpstan-type PageFact int|array{bool, string|null, int|null}
  */
