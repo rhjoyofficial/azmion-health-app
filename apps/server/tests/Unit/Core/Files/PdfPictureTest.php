@@ -169,6 +169,7 @@ describe('a picture that holds more, or does not say its size', function (): voi
         'a photo that is only wider' => fn (): string => wp11ka4_picture('/Width 100 /Height 100 /Filter /DCTDecode', HostilePdf::jpeg(200, 100)),
         'a photo with a second, larger height' => fn (): string => wp11ka4_picture('/Width 40 /Height 30 /Filter /DCTDecode', HostilePdf::jpeg(40, 30)."data\xFF\xDC\0\4\xFF\xFF"),
         'the same, across two pieces of the file' => fn (): string => wp11ka4_picture('/Width 40 /Height 30 /Filter /DCTDecode', HostilePdf::jpeg(40, 30).str_repeat('a', 200_000)."\xFF\xDC\0\4\xFF\xFF".str_repeat('a', 9)),
+        'a photo whose later height is longer than one' => fn (): string => wp11ka4_picture('/Width 40 /Height 30 /Filter /DCTDecode', HostilePdf::jpeg(40, 30)."data\xFF\xDC\0\5\0\x1Edata"),
         'a photo with no size inside' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter /DCTDecode', "\xFF\xD8"."\xFF\xDB\0\x43\0".str_repeat('a', 64).substr(HostilePdf::jpeg(), 21)),
         'a photo with two sizes' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter /DCTDecode', substr(HostilePdf::jpeg(), 0, 21).substr(HostilePdf::jpeg(), 2)),
         // The viewer looks for the next marker inside a part when none follows it, and reads a table to its own end.
