@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\PdfActiveContent;
 use Tests\Support\HostilePdf;
 
 /*
@@ -95,6 +96,10 @@ describe('a picture that holds what its size needs', function (): void {
         'a photo smaller inside' => fn (): string => wp11ka4_picture('/Width 200 /Height 200 /Filter /DCTDecode', HostilePdf::jpeg(100, 100)),
         'a photo behind much camera data, tables and bytes in front' => fn (): string => wp11ka4_picture('/Width 40 /Height 30 /Filter /DCTDecode',
             "\r\n\xFF\xD8".str_repeat("\xFF\xE1\xFF\xFF".str_repeat('a', 65_533), 4)."\xFF\xDB\0\x43\0".str_repeat('a', 64).substr(HostilePdf::jpeg(40, 30), 2)),
+        'a photo with filling bytes before its parts, the first behind camera data with a small picture in it' => fn (): string => wp11ka4_picture('/Width 40 /Height 30 /Filter /DCTDecode',
+            "\xFF\xD8\xFF\xFF\xFF\xE1\0\x40".str_pad('Exif'.HostilePdf::jpeg(16, 12), 62, 'a')."\xFF\xFF\xFF\xDB\0\x43\0".str_repeat('a', 64)."\xFF".substr(HostilePdf::jpeg(40, 30), 2).'data'),
+        'a photo with a long run of filling, across two pieces of the file' => fn (): string => wp11ka4_picture('/Width 40 /Height 30 /Filter /DCTDecode',
+            "\xFF\xD8\xFF\xFE\xF0\0".str_repeat('a', 61_438).str_repeat("\xFF", 9000).substr(HostilePdf::jpeg(40, 30), 2)),
         'a photo whose height comes at the end' => fn (): string => wp11ka4_picture('/Width 40 /Height 30 /Filter /DCTDecode', HostilePdf::jpeg(40, 0)."data\xFF\xDC\0\4\0\x1E\xFF\xD9"),
         'JPEG 2000' => fn (): string => wp11ka4_picture('/Width 400 /Height 300 /Filter /JPXDecode', wp11ka4_jpx(400, 300)),
         'JPEG 2000 without boxes' => fn (): string => wp11ka4_picture('/Width 400 /Height 300 /Filter /JPXDecode', wp11ka4_jpx(400, 300, boxes: false)),
@@ -117,7 +122,6 @@ describe('a picture that holds more, or does not say its size', function (): voi
         'a palette that holds full colours' => fn (): string => wp11ka4_flate('/Width 100 /Height 500 /ColorSpace [ /Indexed /DeviceRGB 255 <00> ] /BitsPerComponent 8', 150_000),
         'a mask that holds bytes' => fn (): string => wp11ka4_flate('/Width 100 /Height 500 /ImageMask true', 50_000),
         'three inks said, six held' => fn (): string => wp11ka4_flate('/Width 1000 /Height 50 /ColorSpace [ /DeviceN [ /C /M /Y ] /DeviceCMYK 9 0 R ] /BitsPerComponent 8', 300_000),
-        'more than any picture may' => fn (): string => wp11ka4_flate('/Width 10000 /Height 10000 /ColorSpace /DeviceRGB /BitsPerComponent 8', 160_000_001),
         'as text' => fn (): string => wp11ka4_picture('/Width 10 /Height 10 '.WP11KA4_GRAY.' /Filter [ /ASCIIHexDecode /FlateDecode ]', bin2hex((string) gzcompress(str_repeat("\0", 5000))).'>'),
         'run lengths' => fn (): string => wp11ka4_picture('/Width 100 /Height 128 '.WP11KA4_GRAY.' /Filter /RunLengthDecode', str_repeat("\x81a", 120)),
         'run lengths as text' => fn (): string => wp11ka4_picture('/Width 100 /Height 128 '.WP11KA4_GRAY.' /Filter [ /AHx /RL ]', str_repeat('8161', 120).'>'),
@@ -128,12 +132,16 @@ describe('a picture that holds more, or does not say its size', function (): voi
         'a photo that is only wider' => fn (): string => wp11ka4_picture('/Width 100 /Height 100 /Filter /DCTDecode', HostilePdf::jpeg(200, 100)),
         'a photo with a second, larger height' => fn (): string => wp11ka4_picture('/Width 40 /Height 30 /Filter /DCTDecode', HostilePdf::jpeg(40, 30)."data\xFF\xDC\0\4\xFF\xFF"),
         'the same, across two pieces of the file' => fn (): string => wp11ka4_picture('/Width 40 /Height 30 /Filter /DCTDecode', HostilePdf::jpeg(40, 30).str_repeat('a', 200_000)."\xFF\xDC\0\4\xFF\xFF".str_repeat('a', 9)),
-        'a photo over the limit' => fn (): string => wp11ka4_picture('/Width 12000 /Height 9000 /Filter /DCTDecode', HostilePdf::jpeg(12_000, 9000)),
         'a photo with no size inside' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter /DCTDecode', "\xFF\xD8"."\xFF\xDB\0\x43\0".str_repeat('a', 64).substr(HostilePdf::jpeg(), 21)),
         'a photo with two sizes' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter /DCTDecode', substr(HostilePdf::jpeg(), 0, 21).substr(HostilePdf::jpeg(), 2)),
         // The viewer looks for the next marker inside a part when none follows it, and reads a table to its own end.
         'a photo that hides another size in camera data' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter /DCTDecode',
             "\xFF\xD8\xFF\xE1\0\x15".substr(HostilePdf::jpeg(16_000, 16_000), 2, 19)."\xFF".substr(HostilePdf::jpeg(), 2)),
+        'a photo that hides another height behind filling' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter /DCTDecode',
+            "\xFF\xD8\xFF\xFE\0\x08\xFF\xDC\0\4\xFF\xF0\xFF".substr(HostilePdf::jpeg(), 2)),
+        'a photo that hides another size behind filling, far from it' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter /DCTDecode',
+            "\xFF\xD8\xFF\xFE\0\x05abc\xFF".substr(HostilePdf::jpeg(), 2)."\xFF\xD9".str_repeat('a', 200_000).substr(HostilePdf::jpeg(16_000, 16_000), 2)),
+        'a photo with more filling than anybody writes' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter /DCTDecode', "\xFF\xD8".str_repeat("\xFF", 70_000).substr(HostilePdf::jpeg(), 2)),
         'a photo that hides another size behind a short table' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter /DCTDecode',
             "\xFF\xD8\xFF\xDB\0\3\0\xFF\xE1\0\x53".str_repeat('a', 60).substr(HostilePdf::jpeg(16_000, 16_000), 2, 19).'aa'.substr(HostilePdf::jpeg(), 2)),
         'a photo that hides another size behind a short code table' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter /DCTDecode',
@@ -145,8 +153,6 @@ describe('a picture that holds more, or does not say its size', function (): voi
         'a photo in Flate' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter [ /FlateDecode /DCTDecode ]', (string) gzcompress(HostilePdf::jpeg(16_000, 16_000))),
         'a photo as text' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter [ /ASCIIHexDecode /DCTDecode ]', bin2hex(HostilePdf::jpeg(16_000, 16_000)).'>'),
         'JPEG 2000' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter /JPXDecode', wp11ka4_jpx(16_000, 16_000)),
-        'JPEG 2000 with too many parts' => fn (): string => wp11ka4_picture('/Width 1000 /Height 1000 /Filter /JPXDecode', wp11ka4_jpx(1000, 1000, 1000)),
-        'JPEG 2000 with a palette of 200 colours' => fn (): string => wp11ka4_picture('/Width 1000 /Height 1000 /Filter /JPXDecode', wp11ka4_jpx(1000, 1000, 1, "\0\0\0\x13jp2h\0\0\0\x0Bpclr\1\0\xC8")),
         'JPEG 2000 with another size in front, larger' => fn (): string => wp11ka4_picture('/Width 400 /Height 300 /Filter /JPXDecode', wp11ka4_jpx(400, 300, before: "\0\0\0\x3Axml \xFF\x51".pack('nnNNNN', 47, 0, 60_000, 60_000, 0, 0).str_repeat("\1", 28))),
         'JPEG 2000 with another size in front, the real one larger' => fn (): string => wp11ka4_picture('/Width 400 /Height 300 /Filter /JPXDecode', wp11ka4_jpx(60_000, 60_000, before: "\0\0\0\x3Axml \xFF\x51".pack('nnNNNN', 47, 0, 400, 300, 0, 0).str_repeat("\0", 16)."\0\3".str_repeat("\1", 10))),
         'JPEG 2000 with no size near its start' => fn (): string => wp11ka4_picture('/Width 400 /Height 300 /Filter /JPXDecode', wp11ka4_jpx(400, 300, before: pack('N', 2_000_008).'free'.str_repeat('a', 2_000_000))),
@@ -160,7 +166,6 @@ describe('a picture that holds more, or does not say its size', function (): voi
         'a width that is no whole number' => fn (): string => wp11ka4_flate('/Width 50.0 /Height 50 '.WP11KA4_GRAY, 10),
         'a negative height' => fn (): string => wp11ka4_flate('/Width 50 /Height -50 '.WP11KA4_GRAY, 10),
         'a height of 0' => fn (): string => wp11ka4_flate('/Width 50 /Height 0 '.WP11KA4_GRAY, 0),
-        'more pixels than can be drawn' => fn (): string => wp11ka4_picture('/Width 60000 /Height 60000 /ImageMask true /Filter /JBIG2Decode', 'x'),
         'no number of bits' => fn (): string => wp11ka4_flate('/Width 50 /Height 50 /ColorSpace /DeviceGray', 10),
         'a number of bits nobody has' => fn (): string => wp11ka4_flate('/Width 50 /Height 50 /ColorSpace /DeviceGray /BitsPerComponent 800', 10),
         'a short key beside the long one' => fn (): string => wp11ka4_flate('/Width 50 /W 60000 /Height 50 '.WP11KA4_GRAY, 10),
@@ -169,7 +174,23 @@ describe('a picture that holds more, or does not say its size', function (): voi
         'a filter behind the photo' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter [ /DCTDecode /FlateDecode ]', HostilePdf::jpeg()),
         'a photo behind run lengths' => fn (): string => wp11ka4_picture('/Width 8 /Height 8 /Filter [ /RunLengthDecode /DCTDecode ]', "\x14".HostilePdf::jpeg()),
         'a soft mask that does not say it is a picture' => fn (): string => HostilePdf::onePage()->object(5, HostilePdf::stream(HostilePdf::jpeg(16_000, 16_000), '/Width 8 /Height 8 /Filter /DCTDecode'))->end(),
+        'JBIG2 whose shared data grows past the limit of a stream' => fn (): string => HostilePdf::onePage()->object(6, HostilePdf::stream(str_repeat("\0", 33 * 1048576), deflate: true))
+            ->object(5, HostilePdf::stream('x', '/Subtype /Image /Width 100 /Height 100 /BitsPerComponent 1 /Filter /JBIG2Decode /DecodeParms << /JBIG2Globals 6 0 R >>'))->end(),
+        'JBIG2 whose shared data stands behind two filters that grow' => fn (): string => HostilePdf::onePage()->object(6, HostilePdf::stream((string) gzcompress((string) gzcompress('x')), '/Filter [ /FlateDecode /FlateDecode ]'))
+            ->object(5, HostilePdf::stream('x', '/Subtype /Image /Width 100 /Height 100 /BitsPerComponent 1 /Filter /JBIG2Decode /DecodeParms << /JBIG2Globals 6 0 R >>'))->end(),
         'filter parameters given two times' => fn (): string => wp11ka4_flate('/Width 50 /Height 50 '.WP11KA4_GRAY.' /DP << /Predictor 1 >> /DecodeParms << /Predictor 1 >>', 10),
+    ]);
+
+    it('is refused with words that help when it is honest, but larger than the viewer can draw', function (string $pdf): void {
+        expect(HostilePdf::check($pdf))->toBe('pdf_picture_too_large')
+            ->and(HostilePdf::count($pdf))->toBe('pdf_picture_too_large')
+            ->and(PdfActiveContent::check(HostilePdf::open($pdf))?->getMessage())->toContain('300 dpi');
+    })->with([
+        'more than any picture may' => fn (): string => wp11ka4_flate('/Width 10000 /Height 10000 /ColorSpace /DeviceRGB /BitsPerComponent 8', 160_000_001),
+        'a photo over the limit' => fn (): string => wp11ka4_picture('/Width 12000 /Height 9000 /Filter /DCTDecode', HostilePdf::jpeg(12_000, 9000)),
+        'JPEG 2000 with too many parts' => fn (): string => wp11ka4_picture('/Width 1000 /Height 1000 /Filter /JPXDecode', wp11ka4_jpx(1000, 1000, 1000)),
+        'JPEG 2000 with a palette of 200 colours' => fn (): string => wp11ka4_picture('/Width 1000 /Height 1000 /Filter /JPXDecode', wp11ka4_jpx(1000, 1000, 1, "\0\0\0\x13jp2h\0\0\0\x0Bpclr\1\0\xC8")),
+        'more pixels than can be drawn' => fn (): string => wp11ka4_picture('/Width 60000 /Height 60000 /ImageMask true /Filter /JBIG2Decode', 'x'),
     ]);
 
     it('is refused when all pictures of the file together hold too much', function (): void {
@@ -185,7 +206,7 @@ describe('a picture that holds more, or does not say its size', function (): voi
         }
 
         expect(HostilePdf::check($file->end()))->toBeNull()
-            ->and(HostilePdf::check($file->object(99, $stream)->end()))->toBe('pdf_unreadable');
+            ->and(HostilePdf::check($file->object(99, $stream)->end()))->toBe('pdf_picture_too_large');
     });
 });
 
