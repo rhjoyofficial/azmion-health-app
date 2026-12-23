@@ -351,6 +351,72 @@ describe('the check', () => {
         });
     });
 
+    it('"does not know" is saved before anybody was seen on video, with no tick', async () => {
+        const user = userEvent.setup();
+        renderKit(<PhoneMove {...pendingMove} />);
+        const face = () =>
+            screen.getByRole('checkbox', { name: /the face matches/ });
+
+        expect(face()).toBeRequired();
+        await user.click(button('Mark as checked'));
+        expect(face()).toBeInvalid();
+        await user.click(
+            screen.getByRole('radio', { name: 'They do not know about it' }),
+        );
+
+        expect(face()).not.toBeRequired();
+        expect(face()).not.toBeInvalid();
+        expect(
+            screen.getByText(
+                'You do not need the video call for this answer. The check stops here, and the request can be refused.',
+            ),
+        ).toBeInTheDocument();
+
+        // The note is still asked for.
+        await user.click(button('Save this answer'));
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(
+            screen.getByRole('textbox', { name: /^Check note/ }),
+        ).toBeInvalid();
+
+        await user.type(
+            screen.getByRole('textbox', { name: /^Check note/ }),
+            'She knows nothing about a new number',
+        );
+        await user.click(button('Save this answer'));
+        await confirmWithReason(user, 'Save this answer');
+
+        expect(lastWrite('post').data).toMatchObject({
+            note: 'She knows nothing about a new number',
+            face_matched: false,
+            old_number_answer: 'does_not_know',
+        });
+    });
+
+    it('asks for the face again when the answer changes', async () => {
+        const user = userEvent.setup();
+        renderKit(<PhoneMove {...pendingMove} />);
+
+        await user.type(
+            screen.getByRole('textbox', { name: /^Check note/ }),
+            'She called back and knows',
+        );
+        for (const said of [
+            'They do not know about it',
+            'They know about this request',
+        ]) {
+            await user.click(screen.getByRole('radio', { name: said }));
+        }
+        await user.click(button('Mark as checked'));
+
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(
+            screen.getByRole('checkbox', { name: /the face matches/ }),
+        ).toHaveAccessibleDescription(/Tick this after the video call\./);
+        expect(screen.queryByText(/You do not need the video call/)).toBeNull();
+        expect(post).not.toHaveBeenCalled();
+    });
+
     it('a refusal about the face or the answer stands at its field, and nothing typed is lost', async () => {
         const user = userEvent.setup();
         renderKit(<PhoneMove {...pendingMove} />);
@@ -636,6 +702,18 @@ describe.each(LOOKS.map((look) => [lookName(look), look] as const))(
                 />,
                 { locale: look.locale },
             );
+
+            await expectNoAxeViolations(container);
+        });
+
+        it('the chosen "does not know" has no axe violation', async () => {
+            applyTheme(look.theme);
+            const { container } = renderKit(<PhoneMove {...pendingMove} />, {
+                locale: look.locale,
+            });
+
+            await userEvent.setup().click(screen.getAllByRole('radio')[1]);
+            expect(screen.getAllByRole('radio')[1]).toBeChecked();
 
             await expectNoAxeViolations(container);
         });

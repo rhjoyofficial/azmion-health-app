@@ -129,7 +129,7 @@ final class MoveFixtures
     /** $checker checks the request by the real Action: the face matched, and the old number said $answer. */
     public static function check(User $checker, string $requestId, string $note = 'Video call at noon', string $reason = 'Checked', string $answer = 'knows'): void
     {
-        app(CheckSupportNumberMove::class)->handle($checker, $requestId, $note, $reason, $answer);
+        app(CheckSupportNumberMove::class)->handle($checker, $requestId, $note, $reason, $answer, true);
     }
 
     /** $approver approves the request by the real Action, having seen its check of now. */

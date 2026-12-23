@@ -2,6 +2,7 @@
 // for it back. That can be the owner, or somebody with the owner's old phone, so the page says what
 // is known, puts the first move beside the new request, names what changed since, and says that nobody
 // approves while it is unclear.
+import { router } from '@inertiajs/react';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
@@ -27,6 +28,8 @@ import { expectNoAxeViolations } from '@/kit/test/setup';
 import type { FirstMove, PhoneMovePageProps } from '@/types/admin-pages';
 import PhoneMove from './phone-move';
 
+// oxlint-disable-next-line typescript/unbound-method
+const post = vi.mocked(router.post);
 const first = returnMove.move.firstMove!;
 
 const withFirst = (from: PhoneMovePageProps, changes: Partial<FirstMove>) => ({
@@ -264,6 +267,30 @@ describe('the check and the approval of a way back', () => {
         expect(lastWrite('post').data).toMatchObject({
             old_number_answer: 'does_not_know',
         });
+    });
+
+    it('"does not know" still asks for the face: here it stops nothing', async () => {
+        const user = userEvent.setup();
+        renderKit(<PhoneMove {...returnMove} />);
+
+        await user.type(
+            screen.getByRole('textbox', { name: /^Check note/ }),
+            'They say the account is theirs',
+        );
+        await user.click(
+            screen.getByRole('radio', { name: 'They do not know about it' }),
+        );
+        expect(screen.queryByText(/You do not need the video call/)).toBeNull();
+        await user.click(button('Mark as checked'));
+
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(
+            screen.getByRole('checkbox', { name: /the face matches/ }),
+        ).toBeRequired();
+        expect(
+            screen.getByRole('checkbox', { name: /the face matches/ }),
+        ).toHaveAccessibleDescription(/Tick this after the video call\./);
+        expect(post).not.toHaveBeenCalled();
     });
 
     it('the checker of the first move is told why they can neither check nor approve', () => {

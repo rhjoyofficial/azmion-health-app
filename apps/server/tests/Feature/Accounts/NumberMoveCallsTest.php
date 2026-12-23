@@ -3,8 +3,12 @@
 declare(strict_types=1);
 
 use App\Core\Crypto\BlindIndex;
+use App\Modules\Accounts\Actions\Moves\CheckSupportNumberMove;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
+use App\Modules\Accounts\Support\AccountsProblem;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
+use Illuminate\Validation\ValidationException;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AdminPagesContract;
 use Tests\Support\ContentFixtures;
@@ -48,6 +52,27 @@ function callsPage(): array
     expect(AdminPagesContract::mismatches('admin/accounts/phone-move', $props))->toBe([]);
 
     return $props;
+}
+
+/** The open way back of another patient, whose number was moved away from them; it becomes the request of the test. */
+function callsWayBack(): PhoneChangeRequest
+{
+    [$user] = PeopleFixtures::patient('Rahima Begum');
+    $old = (string) $user->phone_enc;
+    MoveFixtures::wrongMove($user);
+    MoveFixtures::wayBack($user, $old);
+    test()->move = PhoneChangeRequest::query()->where('user_id', $user->id)->where('returns', true)->sole();
+
+    return test()->move;
+}
+
+/** Nothing of a check stands on the request of the test, and no check stands in the trail. */
+function callsNothingWritten(): void
+{
+    expect(test()->move->refresh())->status->toBe('pending')->checked_by->toBeNull()->checked_at->toBeNull()->check_note->toBeNull()
+        ->face_matched->toBeNull()->old_number_answer->toBeNull()
+        ->and(AccessFixtures::audits('phone_move.checked'))->toBe([])
+        ->and(AccessFixtures::audits('phone_move.owner_does_not_know'))->toBe([]);
 }
 
 it('gives staff both full numbers on a press, never on a page, and writes each press down', function (): void {
@@ -161,3 +186,69 @@ it('takes a note of 10 to 500 characters, as the page does, and refuses any othe
     '9' => [str_repeat('n', 9), false], '10' => [str_repeat('n', 10), true],
     '500, in Bangla' => [str_repeat('ন', 500), true], '501' => [str_repeat('n', 501), false],
 ]);
+
+/*
+ * Lead decision of 23 Dec 2026: the owner on the old number can say that they do not know of the move before anybody was called
+ * on video. That answer is written without the tick for the face: it only stops a check. Nothing else is taken without the face.
+ */
+
+it('writes down that the old number does not know, also before anybody was seen on video', function (array $face): void {
+    AccessFixtures::signIn($this->checker);
+    $form = array_diff_key(MoveFixtures::checked(['old_number_answer' => 'does_not_know', 'reason' => 'She answered the call']), ['face_matched' => 1]);
+
+    callsPost('check', $form + $face)->assertStatus(409)->assertJsonPath('code', 'phone_move_owner_does_not_know');
+
+    $audit = AccessFixtures::audits('phone_move.owner_does_not_know');
+    expect($this->move->refresh())->status->toBe('pending')->checked_by->toBeNull()->checked_at->toBeNull()
+        ->face_matched->toBeNull()->old_number_answer->toBe('does_not_know')
+        ->and($audit)->toHaveCount(1)
+        ->and($audit[0]->actor_user_id)->toBe($this->checker->id)
+        ->and($audit[0]->reason)->toBe('She answered the call')
+        ->and(AccessFixtures::audits('phone_move.checked'))->toBe([])
+        ->and(callsPage()['move'])->toMatchArray(['faceMatched' => null, 'oldNumberAnswer' => 'does_not_know']);
+})->with(['the face left out' => [[]], 'the face not ticked' => [['face_matched' => false]]]);
+
+it('takes no other answer without the face', function (string $answer, array $face): void {
+    AccessFixtures::signIn($this->checker);
+    $form = array_diff_key(MoveFixtures::checked(['old_number_answer' => $answer]), ['face_matched' => 1]);
+
+    $refused = callsPost('check', $form + $face)->assertStatus(422);
+
+    expect(array_keys($refused->json('errors')))->toBe(['face_matched']);
+    callsNothingWritten();
+})->with(['knows', 'no_answer'])->with(['the face left out' => [[]], 'the face not ticked' => [['face_matched' => false]]]);
+
+it('wants the face on a way back, where "does not know" stops nothing', function (array $face): void {
+    callsWayBack();
+    AccessFixtures::signIn($this->checker);
+    $form = array_diff_key(MoveFixtures::checked(['old_number_answer' => 'does_not_know']), ['face_matched' => 1]);
+
+    $refused = callsPost('check', $form + $face)->assertStatus(422);
+
+    expect(array_keys($refused->json('errors')))->toBe(['face_matched']);
+    callsNothingWritten();
+
+    callsPost('check', MoveFixtures::checked(['old_number_answer' => 'does_not_know']))->assertStatus(303);
+    expect($this->move->refresh())->status->toBe('verified')->face_matched->toBeTrue()->old_number_answer->toBe('does_not_know');
+})->with(['the face left out' => [[]], 'the face not ticked' => [['face_matched' => false]]]);
+
+it('is refused by the Action itself without a face that matched, whatever a form let through', function (bool $wayBack, string $answer): void {
+    $wayBack && callsWayBack();
+
+    expect(fn () => app(CheckSupportNumberMove::class)->handle($this->checker, $this->move->id, 'Video call at noon', 'Checked', $answer, false))
+        ->toThrow(function (ValidationException $refused): void {
+            expect(array_keys($refused->errors()))->toBe(['face_matched']);
+        });
+
+    callsNothingWritten();
+})->with([
+    'the owner knows' => [false, 'knows'], 'nobody answered' => [false, 'no_answer'],
+    'a way back, knows' => [true, 'knows'], 'a way back, does not know' => [true, 'does_not_know'],
+]);
+
+it('keeps that answer in the Action without a face, and still checks nothing', function (): void {
+    expect(fn () => app(CheckSupportNumberMove::class)->handle($this->checker, $this->move->id, 'She answered the call', 'Called', 'does_not_know', false))
+        ->toThrow(AccountsProblem::class);
+
+    expect($this->move->refresh())->status->toBe('pending')->face_matched->toBeNull()->old_number_answer->toBe('does_not_know');
+});
