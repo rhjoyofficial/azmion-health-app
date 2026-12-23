@@ -79,11 +79,14 @@ describe('doctors', function (): void {
 
     it('gives every sample doctor a SAMPLE- BMDC number, and real doctors any number', function (): void {
         schemaRefuses(fn () => Doctor::factory()->create(['bmdc_number' => 'A-12345']), 'doctors_sample_bmdc_check');
-        schemaAccepts(fn () => Doctor::factory()->create(['bmdc_number' => 'A-12345', 'is_sample' => false]));
+        // A real doctor starts as a draft (plan-WP-11 decision 7).
+        schemaAccepts(fn () => Doctor::factory()->create(['bmdc_number' => 'A-12345', 'is_sample' => false, 'status' => 'draft']));
     });
 
     it('refuses sex and status values outside the spec lists', function (string $column, string $value, string $constraint): void {
-        schemaRefuses(fn () => Doctor::factory()->create([$column => $value]), $constraint);
+        // Written straight to the row: the model itself refuses a status outside its moves (plan-WP-11 decision 7).
+        $doctor = Doctor::factory()->create(['is_bookable' => false]);
+        schemaRefuses(fn () => DB::table('doctors')->where('id', $doctor->id)->update([$column => $value]), $constraint);
     })->with([
         ['sex', 'unknown', 'doctors_sex_check'],
         ['status', 'active', 'doctors_status_check'],
@@ -334,7 +337,9 @@ describe('duty_shifts and duty_shift_members', function (): void {
 
     it('refuses member roles and availability outside the spec lists', function (): void {
         schemaRefuses(fn () => DutyShiftMember::factory()->create(['role' => 'lead']), 'duty_shift_members_role_check');
-        schemaRefuses(fn () => DutyShiftMember::factory()->create(['availability' => 'sleeping']), 'duty_shift_members_availability_check');
+        // Written straight to the row: the model itself refuses a move outside its list (plan-WP-11 decision 43).
+        $member = DutyShiftMember::factory()->create();
+        schemaRefuses(fn () => DB::table('duty_shift_members')->where('id', $member->id)->update(['availability' => 'sleeping']), 'duty_shift_members_availability_check');
     });
 
     it('allows a doctor once per shift and one supervisor per shift', function (): void {
@@ -396,6 +401,7 @@ describe('duty_shifts and duty_shift_members', function (): void {
         // Spec/02: the slot side is kept clean by GenerateSlotsJob and roster publish, not by this trigger.
         doctorsMakeSlot($doctor, '10:00', 30, 'booked');
 
-        schemaAccepts(fn () => $member->update(['availability' => 'available', 'checked_in_at' => doctorsAt('09:00')]));
+        // The move writes both in one UPDATE (plan-WP-11 decision 43).
+        schemaAccepts(fn () => $member->fill(['checked_in_at' => doctorsAt('09:00')])->transitionTo('available'));
     });
 });
