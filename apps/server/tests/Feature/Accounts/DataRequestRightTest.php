@@ -448,7 +448,7 @@ it('offers to make a failed export again only while it can be made', function ()
     $request = drgAsk($user, $person, 'export');
     (new ExportDataJob((string) $request->export_job_id))->failed(new RuntimeException('no store'));
     $button = function (string $status) use ($user, $request): ?string {
-        $user->forceFill(['status' => $status])->save();
+        $user->forceFill(['status' => $status, 'closed_at' => $status === 'closed' ? now() : null])->save();
         RightsFixtures::panel($this->ops);
 
         return PeopleFixtures::page("/admin/data-requests/{$request->id}")[1]['actions']['retryExport'];

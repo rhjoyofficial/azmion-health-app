@@ -105,6 +105,8 @@ it('deletes what an earlier try of the same export left in the store when it tri
     [, $otherJob] = RightsFixtures::export($other, $stranger);
     $orphan = xfcOrphan($user, $person, $job);
     $untouched = xfcOrphan($other, $stranger, $otherJob);
+    // Until a try has run out of time it may still be at work, and nobody builds the export beside it (plan decision 30).
+    $this->clock->advance('6 minutes');
 
     $problem = xfcRun($job);
 
@@ -194,7 +196,7 @@ it('never calls an export ready whose file another try has deleted meanwhile', f
     $problem = xfcRun($job);
 
     expect($problem)->toBeInstanceOf(RuntimeException::class)
-        ->and($job->refresh()->status)->toBe('running')
+        ->and($job->refresh()->status)->toBe('queued')
         ->and($job->file_id)->toBeNull()
         ->and($request->refresh()->status)->toBe('received');
 });
@@ -231,7 +233,7 @@ it('leaves no live file when the last save fails', function (): void {
     expect($problem?->getMessage())->toContain('xfc: no')
         ->and(StoredFile::query()->count())->toBe(1)
         ->and(xfcLiveFiles())->toBe(0)
-        ->and($job->refresh()->status)->toBe('running')
+        ->and($job->refresh()->status)->toBe('queued')
         ->and($request->refresh()->status)->toBe('received');
 });
 
