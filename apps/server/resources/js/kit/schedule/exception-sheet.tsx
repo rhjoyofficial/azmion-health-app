@@ -1,6 +1,6 @@
 // ExceptionSheet: the form of one entry outside the weekly plan: days off, a break, extra hours, and for staff a blocked
 // time. Days and times are of Dhaka and go to the server as typed ("2027-01-17 09:00"); the server turns them into moments.
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Alert } from '@/kit/feedback/alert';
 import { Sheet } from '@/kit/feedback/sheet';
@@ -49,6 +49,7 @@ export function ExceptionSheet({
     onClose: () => void;
 }) {
     const { t } = useI18n();
+    const formId = useId();
     const [kind, setKind] = useState<Kind>(isStaff ? 'blocked' : 'leave');
     const [isWholeDays, setIsWholeDays] = useState(true);
     const [fromDay, setFromDay] = useState<IsoDay | null>(null);
@@ -133,8 +134,20 @@ export function ExceptionSheet({
             }}
             title={t('schedule.exceptions.add_title')}
             description={t('schedule.exceptions.add_description')}
+            footer={
+                // Outside the part that scrolls, so a phone shows it at once.
+                <div className="flex flex-col gap-2">
+                    <Button type="submit" form={formId} block loading={busy}>
+                        {t('schedule.exceptions.add_confirm')}
+                    </Button>
+                    <Button variant="ghost" block onClick={onClose}>
+                        {t('common.actions.cancel')}
+                    </Button>
+                </div>
+            }
         >
             <form
+                id={formId}
                 noValidate
                 className="flex flex-col gap-4 px-4 py-2"
                 onSubmit={(event) => {
@@ -341,9 +354,6 @@ export function ExceptionSheet({
                         )}
                     </FormField>
                 ) : null}
-                <Button type="submit" block loading={busy}>
-                    {t('schedule.exceptions.add_confirm')}
-                </Button>
             </form>
         </Sheet>
     );
