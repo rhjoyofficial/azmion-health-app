@@ -29,7 +29,7 @@ use Tests\Support\FlowsFixtures;
 
 // `stepUp` and `problem` are shared since plan-WP-09 step 4 (lead change L-1); a page type that names `problem` itself
 // keeps it as its own prop (Inertia lets the page prop win).
-const WIRING_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem'];
+const WIRING_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson'];
 
 beforeEach(function (): void {
     $this->clock = FlowsFixtures::boot();
