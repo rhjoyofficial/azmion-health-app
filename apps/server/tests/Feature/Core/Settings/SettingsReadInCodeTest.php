@@ -26,7 +26,8 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-10 group T: SetCmsEntryTopics reads site.post_topics_max: 190 to 189.
 // plan-WP-10 group A: the pages read the two store addresses, the health note, the page size of the blog and the four counts
 // of the home page: 189 to 181.
-const SETTINGS_NOT_READ_YET_MAX = 178;
+// plan-WP-10 group V: the video pages read videos.enabled and videos.disclaimer_text; rate_limits.site_video joins: 178 to 177.
+const SETTINGS_NOT_READ_YET_MAX = 177;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -60,7 +61,7 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.site',
-    'rate_limits.site_search', 'rate_limits.two_factor',
+    'rate_limits.site_search', 'rate_limits.site_video', 'rate_limits.two_factor',
     'rate_limits.upload', 'rate_limits.webhooks', 'recordings.default_mode', 'recordings.patient_replay_days',
     'refunds.destination', 'refunds.doctor_no_show_bp', 'refunds.instant_queue_timeout_bp',
     'refunds.not_enough_service_bp', 'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp',
@@ -83,7 +84,7 @@ const SETTINGS_NOT_READ_YET = [
     'slots.keep_past_days', 'support.first_reply_hours', 'text.max_chars', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
-    'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
+    'videos.doctor_needs_approval', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
 ];
 

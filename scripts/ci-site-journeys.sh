@@ -20,7 +20,7 @@ refuse() { echo "REFUSED: $1" >&2; exit 1; }
 if (exec 3<>"/dev/tcp/127.0.0.1/${port}") 2>/dev/null; then refuse "port ${port} is in use by another program, which is left alone."; fi
 
 # The same settings as scripts/site-journeys.ps1. The three keys and the PIN are CI-only values, not secrets.
-export APP_ENV=local APP_DEBUG=false APP_URL="$origin" DB_DATABASE=dorodi_site
+export APP_ENV=local APP_DEBUG=false APP_URL="$origin" DB_DATABASE=dorodi_site PHP_CLI_SERVER_WORKERS=4
 export CACHE_STORE=file SESSION_DRIVER=file LOG_CHANNEL=stderr QUEUE_CONNECTION=sync BROADCAST_CONNECTION=null MAIL_MAILER=array
 export AUDIT_HMAC_KEY=ci-only-audit-hmac-key-not-a-secret BLIND_INDEX_KEY=ci-only-blind-index-key-not-a-secret SAMPLE_LOGIN_PIN=274913
 for bucket in vault clinical-docs recordings replay-cache staging exports public-media backups health-videos; do
@@ -68,6 +68,7 @@ done
 
 run php artisan migrate:fresh --seed --no-interaction
 run php artisan sample:seed --no-interaction
+run php tests/site/test-clip.php
 SITE_ORIGIN="$origin" run pnpm test:site || {
   echo 'The last lines of the server:' >&2
   tail -n 40 "$log" >&2

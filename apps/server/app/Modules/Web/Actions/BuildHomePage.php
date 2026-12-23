@@ -20,7 +20,7 @@ use Carbon\CarbonImmutable;
 /**
  * Everything on the home page but its frame (SiteHomePageProps in types/site-pages.d.ts; WB-01, plan-WP-10 decision 18).
  * The order of the sections is the page's; each is fed from data and is null or empty when there is none. Four counts are
- * settings; 0 hides the section and asks nothing. At most seven queries here (the menu's two make nine), plus the
+ * settings; 0 hides the section and asks nothing. At most seven queries here (the menu's three make ten), plus the
  * doctor contract's own.
  */
 final class BuildHomePage
@@ -63,7 +63,7 @@ final class BuildHomePage
                 'doctors' => $this->doctors($locale),
                 'perks' => $this->perks($locale),
                 'questions' => $this->questions($locale),
-                // The video pages of plan-WP-10 decision 24 (group V) fill this.
+                // HomeController puts the link of the menu here: one question to the videos for all their links (decision 24).
                 'videosHref' => null,
                 'apps' => [
                     'android' => StoreAddress::link('apps.android_store_url', $this->settings->string('apps.android_store_url')),

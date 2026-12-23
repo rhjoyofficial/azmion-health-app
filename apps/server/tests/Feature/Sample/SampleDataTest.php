@@ -25,6 +25,7 @@ use Database\Sample\MedicineSample;
 use Database\Sample\PartnerSample;
 use Database\Sample\PeopleSample;
 use Database\Sample\RuleDataSample;
+use Database\Sample\VideoSample;
 use Database\Sample\WebsiteSample;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\Cache;
@@ -57,6 +58,7 @@ const SAMPLE_DATA_TABLES = [
     'medicine_interactions', 'rule_sets', 'medicine_rules', 'danger_signs', 'helplines', 'hospitals',
     'critical_value_rules', 'areas', 'setting_definitions', 'ai_vendors', 'ledger_accounts',
     'staff_profiles', 'cms_entries', 'cms_entry_versions', 'cms_topics', 'cms_entry_topics',
+    'health_videos', 'health_video_renditions',
 ];
 
 /**
@@ -483,7 +485,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -499,8 +501,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the eight parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class];
+    it('registers the nine parts in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class, WebsiteSample::class, VideoSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

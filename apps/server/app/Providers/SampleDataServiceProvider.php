@@ -20,7 +20,7 @@ final class SampleDataServiceProvider extends ServiceProvider
     /**
      * Tag order (R16: the logins need the specialities, the sample lab and the fee rows; rule data needs the ADM; the
      * WP-09 admin part needs the staff and partner logins, plan-WP-09 decision 51; the website of WP-10 puts topics on
-     * its posts, plan-WP-10 decision 25).
+     * its posts, plan-WP-10 decision 25; the health videos need the topics of the catalogue, decision 24b).
      */
     private const array PARTS = [
         'Database\Sample\CatalogueSample',
@@ -31,6 +31,7 @@ final class SampleDataServiceProvider extends ServiceProvider
         'Database\Sample\RuleDataSample',
         'Database\Sample\AdminSample',
         'Database\Sample\WebsiteSample',
+        'Database\Sample\VideoSample',
     ];
 
     private const array ENVIRONMENTS = ['local', 'testing'];

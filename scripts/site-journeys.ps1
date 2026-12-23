@@ -107,6 +107,8 @@ try {
         $said = & docker exec $name php artisan @artisan --no-interaction 2>&1
         if ($LASTEXITCODE -ne 0) { $said | Out-Host; throw "php artisan $artisan failed (exit $LASTEXITCODE)." }
     }
+    $said = & docker exec $name php tests/site/test-clip.php 2>&1
+    if ($LASTEXITCODE -ne 0) { $said | Out-Host; throw "the test clip was not stored (exit $LASTEXITCODE)." }
     Write-Host ('Database filled after {0:n0} s' -f $clock.Elapsed.TotalSeconds)
 
     $env:SITE_ORIGIN = $origin

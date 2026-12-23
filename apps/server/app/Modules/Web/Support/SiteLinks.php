@@ -5,14 +5,16 @@ declare(strict_types=1);
 namespace App\Modules\Web\Support;
 
 use App\Modules\Admin\Actions\ReadLiveCms;
+use App\Modules\Education\Actions\ReadPublicVideos;
 
 /**
  * The top menu and the footer of the website, and its buttons that lead into other work packages (plan-WP-10 decisions
  * 18, 19 and 29). Defined in code: a link to a CMS page stands only while that page is live in this language, a link to
- * another work package's page only when its named route exists. A missing link leaves no trace.
+ * another work package's page only when its named route exists, "Health videos" only while one is public in this language
+ * (decision 24). A missing link leaves no trace.
  *
  * The order of the menu is its rank (lead decision K1): the kit shows the first links that fit on one line. "Health videos"
- * joins last, in the menu and in the footer, with the videos (decision 24).
+ * stands last in the menu, and last of the help column in the footer.
  */
 final class SiteLinks
 {
@@ -35,7 +37,10 @@ final class SiteLinks
 
     public const string VERIFY_ROUTE = 'site.verify';
 
-    /** Word => ['route', name] always or once it exists, ['page' or 'legal', slug] while live. */
+    /** The word of the link to the public videos, in the menu, in the footer and on the card of the home page. */
+    public const string VIDEOS_WORD = 'nav.patient.videos';
+
+    /** Word => ['route', name] always or once it exists, ['page' or 'legal', slug] while live, ['videos', name] while one is public. */
     private const array MENU = [
         'nav.website.find_doctor' => ['route', 'site.doctors'],
         'nav.website.services' => ['route', 'site.services'],
@@ -44,6 +49,7 @@ final class SiteLinks
         'nav.website.for_doctors' => ['page', 'for-doctors'],
         'nav.website.perks' => ['page', 'perks'],
         'nav.website.blog' => ['route', 'site.blog'],
+        self::VIDEOS_WORD => ['videos', 'site.videos'],
     ];
 
     private const array FOOTER = [
@@ -65,6 +71,7 @@ final class SiteLinks
             'nav.website.blog' => ['route', 'site.blog'],
             'nav.footer.contact' => ['route', self::CONTACT_ROUTE],
             'nav.footer.verify_rx' => ['route', self::VERIFY_ROUTE],
+            self::VIDEOS_WORD => ['videos', 'site.videos'],
         ],
         'nav.footer.col.legal' => [
             'nav.footer.legal' => ['route', 'site.legal'],
@@ -75,10 +82,10 @@ final class SiteLinks
         ],
     ];
 
-    public function __construct(private readonly ReadLiveCms $cms) {}
+    public function __construct(private readonly ReadLiveCms $cms, private readonly ReadPublicVideos $videos) {}
 
     /**
-     * Menu and footer of one language: two light reads, on every page view.
+     * Menu and footer of one language: three light reads, on every page view; two while the videos are switched off.
      *
      * @return array{menu: list<array{href: string, labelKey: string}>, footer: list<array{titleKey: string, links: list<array{href: string, labelKey: string}>}>}
      */
@@ -87,17 +94,18 @@ final class SiteLinks
         return self::build($locale, [
             'page' => array_column($this->cms->liveSlugs('page', $locale), 'slug'),
             'legal' => array_column($this->cms->liveSlugs('legal', $locale), 'slug'),
+            'videos' => $this->videos->any($locale) ? ['site.videos'] : [],
         ]);
     }
 
     /**
-     * The same without any read, for a page that must show while the database is gone: the links that need no CMS page.
+     * The same without any read, for a page that must show while the database is gone: the links that need no question.
      *
      * @return array{menu: list<array{href: string, labelKey: string}>, footer: list<array{titleKey: string, links: list<array{href: string, labelKey: string}>}>}
      */
     public static function fixed(string $locale): array
     {
-        return self::build($locale, ['page' => [], 'legal' => []]);
+        return self::build($locale, ['page' => [], 'legal' => [], 'videos' => []]);
     }
 
     /** "See a doctor now", or null until the instant queue exists: no promise the product cannot keep (lead decision K6). */
@@ -119,7 +127,7 @@ final class SiteLinks
     }
 
     /**
-     * @param  array{page: list<string>, legal: list<string>}  $live  the slugs that are live in this language
+     * @param  array{page: list<string>, legal: list<string>, videos: list<string>}  $live  the slugs that are live in this language, and the route of the videos
      * @return array{menu: list<array{href: string, labelKey: string}>, footer: list<array{titleKey: string, links: list<array{href: string, labelKey: string}>}>}
      */
     private static function build(string $locale, array $live): array
@@ -137,7 +145,7 @@ final class SiteLinks
 
     /**
      * @param  array<string, array{string, string}>  $words
-     * @param  array{page: list<string>, legal: list<string>}  $live
+     * @param  array{page: list<string>, legal: list<string>, videos: list<string>}  $live
      * @return list<array{href: string, labelKey: string}>
      */
     private static function links(array $words, string $locale, array $live): array
@@ -147,6 +155,7 @@ final class SiteLinks
             $href = match (true) {
                 $kind === 'route' => SiteUrl::has($name) ? SiteUrl::path($name, $locale) : null,
                 ! in_array($name, $live[$kind] ?? [], true) => null,
+                $kind === 'videos' => SiteUrl::path($name, $locale),
                 default => SiteUrl::path($kind === 'legal' ? 'site.legal.page' : 'site.page', $locale, ['slug' => $name]),
             };
             if ($href !== null) {

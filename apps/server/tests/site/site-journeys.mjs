@@ -9,6 +9,7 @@ import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { videoJourney } from './video-journey.mjs';
 
 if (!process.env.SITE_ORIGIN) {
     console.error(
@@ -39,6 +40,11 @@ const journeys = [
             // The heading is drawn by the page's own script: a missing or broken build never shows it.
             await page.getByRole('heading', { level: 1 }).waitFor();
         },
+    ],
+    // In a browser of its own: the installed Google Chrome, for the codecs of the film.
+    [
+        'a health video plays piece by piece, and a phone gets the small file',
+        () => videoJourney(site),
     ],
 ];
 

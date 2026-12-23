@@ -4,7 +4,13 @@
 // address for two bytes itself and reads the status.
 import { Link } from '@inertiajs/react';
 import { Play } from 'lucide-react';
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import {
+    useEffect,
+    useEffectEvent,
+    useRef,
+    useState,
+    useSyncExternalStore,
+} from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Spinner } from '@/kit/feedback/spinner';
@@ -80,10 +86,23 @@ export function VideoPlayer({
     const { t, digits } = useI18n();
     const lowData = useLowData();
     const phone = useSyncExternalStore(never, isPhone, () => true);
-    const [chosen, setChosen] = useState<VideoQuality | null>(null);
+    const [taken, setTaken] = useState<VideoQuality | null>(null);
+    // Low data switched on while the large file is taken up: the small one from now on. Switched off changes nothing:
+    // more data is only ever the visitor's own choice.
+    const [saving, setSaving] = useState(lowData);
+    if (saving !== lowData) {
+        setSaving(lowData);
+        if (lowData && taken === 'standard') {
+            setTaken('lowData');
+        }
+    }
     const [state, setState] = useState<State>({ phase: 'idle' });
-    const quality = chosen ?? (lowData || phone ? 'lowData' : 'standard');
+    /** The file that plays or will play: until one is taken up, the one that fits the setting and the screen. */
+    const quality = taken ?? (lowData || phone ? 'lowData' : 'standard');
+    /** The same for what runs later than this render: a wait or an answer goes on with the file of that moment. */
+    const file = useRef(quality);
 
+    const root = useRef<HTMLDivElement>(null);
     const video = useRef<HTMLVideoElement>(null);
     const addresses = useRef<PlayAddresses | null>(null);
     /** Where the visitor is, kept here because the element forgets it with every new address. */
@@ -110,7 +129,27 @@ export function VideoPlayer({
         };
     }, []);
 
-    const open = async (wanted: VideoQuality) => {
+    /** Sets which file it is, for the buttons and for every later step. */
+    const take = (next: VideoQuality) => {
+        file.current = next;
+        setTaken(next);
+    };
+
+    /** Gives the element its file. A film that stands still goes on standing. */
+    const load = (play: boolean) => {
+        const element = video.current;
+        if (element === null || addresses.current === null) {
+            return;
+        }
+        moving.current = true;
+        element.src = addresses.current[file.current];
+        if (play) {
+            // A browser that will not start by itself shows its controls, and one more tap plays.
+            element.play().catch(() => undefined);
+        }
+    };
+
+    const open = async () => {
         const mine = ++turn.current;
         clearTimeout(timer.current);
 
@@ -125,7 +164,6 @@ export function VideoPlayer({
             } catch (error) {
                 if (mine === turn.current) {
                     refuse(
-                        wanted,
                         error instanceof PlayRefused
                             ? error
                             : new PlayRefused(0),
@@ -136,57 +174,65 @@ export function VideoPlayer({
             }
         }
 
-        const element = video.current;
-        if (element === null) {
-            return;
-        }
-        moving.current = true;
-        element.src = addresses.current[wanted];
+        load(true);
         setState({ phase: 'open' });
-        // A browser that will not start by itself shows its controls, and one more tap plays.
-        element.play().catch(() => undefined);
     };
 
-    const refuse = (
-        wanted: VideoQuality,
-        { status, retryAfter }: PlayRefused,
-    ) => {
+    const refuse = ({ status, retryAfter }: PlayRefused) => {
         if (status === 404) {
             setState({ phase: 'gone' });
         } else if (status === 429 && refused.current.busy < WAITS) {
             const wait = waitOf(retryAfter);
             refused.current.busy += 1;
             setState({ phase: 'busy', seconds: wait });
-            timer.current = setTimeout(() => void open(wanted), wait * 1000);
+            timer.current = setTimeout(() => void open(), wait * 1000);
         } else if (status === 403 && refused.current.expired < 1) {
             refused.current.expired += 1;
             addresses.current = null;
-            void open(wanted);
+            void open();
         } else {
             setState({ phase: 'failed' });
         }
     };
 
     const start = (wanted: VideoQuality) => {
+        take(wanted);
         refused.current = { expired: 0, busy: 0 };
         addresses.current = null;
         moving.current = true;
-        // Inside the click, before anything is asked: Safari then counts the later start as the visitor's own.
+        // The old address goes first, or load() would fetch it once more. load() stands inside the click, before
+        // anything is asked: Safari then counts the later start as the visitor's own.
+        video.current?.removeAttribute('src');
         video.current?.load();
-        void open(wanted);
+        void open();
     };
 
     const choose = (next: VideoQuality) => {
-        setChosen(next);
         if (next === quality || state.phase === 'idle') {
-            return;
-        }
-        if (state.phase === 'open') {
-            void open(next);
+            take(next);
+        } else if (state.phase === 'open') {
+            take(next);
+            void open();
         } else {
             start(next);
         }
     };
+
+    // The setting of the page changed the file, not a button here: a film on the screen moves over at once, and a wait or
+    // an answer still to come finds the new file.
+    const follow = useEffectEvent((next: VideoQuality) => {
+        if (file.current === next) {
+            return;
+        }
+        file.current = next;
+        if (state.phase === 'open') {
+            turn.current += 1;
+            load(video.current?.paused === false);
+        }
+    });
+    useEffect(() => {
+        follow(quality);
+    }, [quality]);
 
     /** The element gave up on its address: why, only the server can say. */
     const findOut = async () => {
@@ -207,7 +253,7 @@ export function VideoPlayer({
             () => new PlayRefused(0),
         );
         if (mine === turn.current) {
-            refuse(quality, answer);
+            refuse(answer);
         }
     };
 
@@ -220,15 +266,31 @@ export function VideoPlayer({
     const phase = state.phase;
     const covered = phase !== 'open';
 
-    // The button that was pressed is gone: the keyboard goes on with the film.
+    // The button that was pressed is gone: the keyboard goes on with the film, or with the way out when there is no
+    // film. A visitor who went on to something else on the page is left there.
     useEffect(() => {
+        const held = document.activeElement;
+        if (
+            held !== null &&
+            held !== document.body &&
+            !root.current?.contains(held)
+        ) {
+            return;
+        }
         if (phase === 'open') {
             video.current?.focus({ preventScroll: true });
+        } else if (phase === 'failed' || phase === 'gone') {
+            root.current
+                ?.querySelector<HTMLElement>('[role=alert] :is(a, button)')
+                ?.focus({ preventScroll: true });
         }
     }, [phase]);
 
     return (
-        <div className={cn('flex min-w-0 flex-col gap-3', className)}>
+        <div
+            ref={root}
+            className={cn('flex min-w-0 flex-col gap-3', className)}
+        >
             <div className="relative isolate aspect-video overflow-hidden rounded-xl bg-surface-inverse-deep max-md:rounded-lg">
                 {/* A film with speech brings its captions; without speech there is nothing to write. */}
                 {/* oxlint-disable-next-line jsx-a11y/media-has-caption */}
@@ -252,6 +314,10 @@ export function VideoPlayer({
                     onSeeking={keepSecond}
                     onPlaying={() => {
                         refused.current = { expired: 0, busy: 0 };
+                    }}
+                    onEnded={() => {
+                        // Whatever file comes next begins at the start.
+                        second.current = 0;
                     }}
                     onError={() => void findOut()}
                 >
