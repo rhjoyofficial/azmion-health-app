@@ -4,9 +4,11 @@ declare(strict_types=1);
 
 use App\Core\Time\TestClock;
 use App\Modules\Doctors\Actions\Review\RecomputeBookability;
+use App\Modules\Doctors\Events\DoctorBookabilityChanged;
 use Database\Seeders\Core\SettingDefinitionSeeder;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Tests\Support\CalendarFixtures;
 
 /*
@@ -113,6 +115,20 @@ it('leaves the version of the doctor alone when the answer is the same', functio
     app(RecomputeBookability::class)->handle($this->doctor);
 
     expect(DB::table('doctors')->where('id', $this->doctor)->value('updated_at'))->toBe($before);
+});
+
+it('tells the other modules after the commit, and only when the answer changed', function (): void {
+    Event::fake([DoctorBookabilityChanged::class]);
+    DB::transaction(fn () => app(RecomputeBookability::class)->handle($this->doctor));
+    Event::assertNotDispatched(DoctorBookabilityChanged::class);
+
+    DB::transaction(function (): void {
+        DB::table('doctors')->where('id', $this->doctor)->update(['status' => 'suspended', 'is_bookable' => false]);
+        app(RecomputeBookability::class)->handle($this->doctor, was: true);
+        Event::assertNotDispatched(DoctorBookabilityChanged::class);
+    });
+    Event::assertDispatchedTimes(DoctorBookabilityChanged::class, 1);
+    Event::assertDispatched(DoctorBookabilityChanged::class, fn (DoctorBookabilityChanged $event): bool => $event->doctorId === $this->doctor && ! $event->isBookable);
 });
 
 it('refuses an unknown doctor and a call outside a transaction', function (): void {
