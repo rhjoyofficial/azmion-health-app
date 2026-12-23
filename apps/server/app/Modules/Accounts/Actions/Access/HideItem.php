@@ -69,10 +69,11 @@ final class HideItem
         }, 2);
     }
 
+    /** Also somebody who is switched off: they may come back, and what is hidden today must be hidden then (decision 51). */
     private function couldSee(string $personId, string $userId): bool
     {
         return in_array($userId, array_column($this->lists->adults($personId), 'userId'), true)
             || $this->links->live()->where('person_id', $personId)->where('caregiver_user_id', $userId)
-                ->whereIn('caregiver_user_id', Person::query()->open()->select('user_id')->whereNotNull('user_id'))->exists();
+                ->whereIn('caregiver_user_id', Person::query()->present()->select('user_id')->whereNotNull('user_id'))->exists();
     }
 }
