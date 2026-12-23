@@ -6,6 +6,7 @@ use App\Core\Auth\Contracts\PickedPerson;
 use App\Models\User;
 use App\Modules\Accounts\Actions\Access\GrantAccess;
 use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
+use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
@@ -145,6 +146,19 @@ it('gives the home page the people to pick from: me first, then by name, with th
     pick($child);
     expect($home()['currentId'])->toBe($child->id)
         ->and($home()['people'][2])->toBe($row($child, 'dependant', 'daughter', false));
+});
+
+// `profile` comes with every link, but a returned number takes back what the wrong holder granted (GrantsSinceMove): a scope
+// another manager added afterwards may then stand alone.
+it('offers nobody whose pick would be refused: a person cared for without the profile scope', function (): void {
+    [$user, $karim, $child, $rahima] = pickWorld();
+    AccessGrant::query()->where('person_id', $rahima->id)->where('scope', 'profile')->update(['revoked_at' => CarbonImmutable::now()]);
+    PeopleFixtures::web($user);
+
+    $picker = json_decode((string) json_encode(PeopleFixtures::visit('/app')->assertOk()->viewData('page')), true)['props']['picker'];
+
+    expect(array_column($picker['people'], 'personId'))->toBe([$karim->id, $child->id]);
+    PeopleFixtures::form('post', "/app/people/{$rahima->id}/pick", [], '/app')->assertNotFound();
 });
 
 it('answers nothing where there is no patient website: a guest, the API, a staff page', function (): void {
