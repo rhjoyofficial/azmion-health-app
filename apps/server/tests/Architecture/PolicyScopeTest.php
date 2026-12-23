@@ -44,7 +44,7 @@ const POLICY_SCOPE_NO_RECORDS = [
     CredentialFilePolicy::class => 'a file of a doctor: the own one, or staff with a reviewer key (plan-WP-11 decision 14)',
     DoctorAdminPolicy::class => 'the doctor pages of the admin panel: staff with the key of the page or the tab (plan-WP-11 decision 52)',
     DoctorApplicationPolicy::class => 'the own application of a login; no role and no key is asked (plan-WP-11 decision 4)',
-    DoctorFeeOfferPolicy::class => 'a fee offer: the doctor it is for, or staff with the key (plan-WP-11 decision 49)',
+    DoctorFeeOfferPolicy::class => 'the own side of a fee offer only: no staff member passes it, staff go through the key on their route (plan-WP-11 decision 30)',
     DutyShiftPolicy::class => 'the roster: staff with the key, or an own seat (plan-WP-11 decisions 42 and 45)',
     SchedulePolicy::class => 'the times of a doctor: the own ones, or staff with the key (plan-WP-11 decisions 35 and 39)',
 ];
