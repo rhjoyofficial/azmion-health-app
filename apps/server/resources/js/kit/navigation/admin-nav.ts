@@ -40,6 +40,27 @@ export const adminNav: NavNode[] = [
         labelKey: 'admin_nav.operations',
         icon: Users,
         children: [
+            // WP-11 group B: the applications (AD-10) and the doctors (AD-12; any key that opens one of its tabs).
+            {
+                key: 'doctor-applications',
+                labelKey: 'admin_nav.doctor_applications',
+                href: '/admin/doctor-applications',
+                permissions: ['doctors.applications.decide'],
+            },
+            {
+                key: 'doctors',
+                labelKey: 'admin_nav.doctors',
+                href: '/admin/doctors',
+                permissions: [
+                    'doctors.applications.decide',
+                    'doctors.doctors.suspend',
+                    'doctors.credentials.approve',
+                    'doctors.schedules.edit_any',
+                    'doctors.roster.manage',
+                    'payments.settings.change',
+                    'foundation.roles.manage',
+                ],
+            },
             // WP-11 group C: departments, specialities and their fees (AD-13; either key, the route's can_any).
             {
                 key: 'specialities',
