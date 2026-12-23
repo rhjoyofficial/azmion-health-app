@@ -10,9 +10,9 @@ it('ships no word of the staff notices on an accepted deletion with the pages (C
     const keys = Object.keys(await loadMessages('bn'));
 
     expect(keys).toContain('common.actions.close');
-    expect(
-        keys.filter((key) => key.startsWith('accounts_deletion.')),
-    ).toEqual([]);
+    expect(keys.filter((key) => key.startsWith('accounts_deletion.'))).toEqual(
+        [],
+    );
 });
 
 function files(en: Loader, bn: Loader = en): Record<string, Loader> {
