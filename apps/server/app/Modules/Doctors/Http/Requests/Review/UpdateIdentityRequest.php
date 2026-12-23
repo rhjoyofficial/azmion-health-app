@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Http\Requests\Review;
 
 use App\Modules\Doctors\Actions\Review\UpdateDoctorIdentity;
-
 use Illuminate\Validation\Rule;
 
 /** PATCH /admin/doctors/{doctor}/identity (plan-WP-11 decisions 12 and 47). */
