@@ -57,6 +57,8 @@ final class NotificationTemplateSeeder extends Seeder
         'doctor.application_received' => ['আপনার আবেদন জমা হয়েছে', 'একজন যাচাইকারী আপনার আবেদন দেখবেন। উত্তর এলে আপনি বার্তা পাবেন।', 'Your application was sent', 'A reviewer will check your application. You get a message when there is an answer.'],
         'staff.doctor_application_waiting' => ['ডাক্তারের আবেদন যাচাইয়ের অপেক্ষায়', 'একজন ডাক্তারের আবেদন, নথি বা প্রোফাইল পরিবর্তন যাচাইয়ের অপেক্ষায় আছে।', 'A doctor waits for review', 'An application, a document or a profile change of a doctor waits for review.'],
         'doctor.schedule_changed_by_staff' => ['আপনার সময়সূচি বদলানো হয়েছে', 'দরদীর একজন কর্মী আপনার সময়সূচি বদলেছেন। নতুন সময়সূচি দেখে নিন।', 'Your schedule was changed', 'Dorodi staff changed your schedule. Please check the new one.'],
+        // To operations and the admins, with the application or the doctor as its link: never why it waits.
+        'staff.doctor_application_not_erased' => ['একজন ডাক্তারের তথ্য মোছা যায়নি', 'একজন ডাক্তার বা আবেদনকারীর তথ্য নির্দিষ্ট দিনে মোছা যায়নি। কিছুই মোছা হয়নি। প্রতি রাতে আবার চেষ্টা করা হবে। পেজটি খুলে দেখুন।', 'The data of a doctor was not erased', 'The data of a doctor or an applicant could not be erased on its day. Nothing was deleted. We try again every night. Please open the page and check it.'],
     ];
 
     /**

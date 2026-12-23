@@ -6,6 +6,7 @@ namespace App\Modules\Doctors;
 
 use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\SurfaceLanding;
+use App\Core\DataRights\PersonDataRegistry;
 use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Core\Settings\SettingsService;
@@ -23,6 +24,7 @@ use App\Modules\Doctors\Settings\FeeRangeInOrder;
 use App\Modules\Doctors\Settings\ReapplyWithinRetention;
 use App\Modules\Doctors\Settings\SlotsCoverBookingDays;
 use App\Modules\Doctors\Support\ApplicantLanding;
+use App\Modules\Doctors\Support\DoctorDataSection;
 use App\Modules\Doctors\Support\DoctorDirectoryAdapter;
 use App\Modules\Doctors\Support\DoctorDisplayName;
 use App\Modules\Doctors\Support\DoctorScopeTargets;
@@ -33,8 +35,8 @@ use Illuminate\Support\ServiceProvider;
 
 /**
  * The Doctors module: its route files (one per group of WP-11), Policies and what it lends to Core (plan-WP-11 piece 1K-b).
- * Every route file is loaded here already, so a group writes its routes and does not touch this file. Two lines are still
- * to come: group C binds Accounts\Contracts\PublicDoctorDirectory, group 3b tags the data section of WP-08.
+ * Every route file is loaded here already, so a group writes its routes and does not touch this file. One line is still
+ * to come: group C binds Accounts\Contracts\PublicDoctorDirectory.
  */
 final class DoctorsServiceProvider extends ServiceProvider
 {
@@ -64,6 +66,7 @@ final class DoctorsServiceProvider extends ServiceProvider
         $this->app->tag([FeeRangeInOrder::class, SlotsCoverBookingDays::class, ReapplyWithinRetention::class], SettingsService::CROSS_CHECKS);
         $this->app->tag([DoctorDisplayName::class], DisplayNamesForKind::TAG);
         $this->app->tag([ApplicantLanding::class], SurfaceLanding::TAG);
+        $this->app->tag([DoctorDataSection::class], PersonDataRegistry::USER_SECTIONS);
     }
 
     public function boot(): void

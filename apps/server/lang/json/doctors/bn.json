@@ -200,5 +200,10 @@
     "doctors.status.step_rejected": "বাতিল",
     "doctors.status.documents": "আপনি যা পাঠিয়েছেন",
     "doctors.toast.change_withdrawn": "এখন কিছু যাচাইয়ের অপেক্ষায় নেই। আপনার পেজ আগের মতোই থাকছে।",
-    "doctors.profile.remove_photo": "অপেক্ষায় থাকা ছবিটি বাদ দিন"
+    "doctors.profile.remove_photo": "অপেক্ষায় থাকা ছবিটি বাদ দিন",
+    "doctors.problem.not_erased_yet": "আপনার আবেদন এখনই মোছা যাচ্ছে না। কিছুই মোছা হয়নি। আমাদের সাথে যোগাযোগ করুন।",
+    "doctors.withdraw.button": "এই আবেদন মুছে ফেলুন",
+    "doctors.withdraw.title": "আবেদনটি মুছে ফেলবেন?",
+    "doctors.withdraw.body": "আপনি যা লিখেছেন, আপনার কাগজপত্র আর আপনার অ্যাকাউন্ট মুছে যাবে, আর আপনি সাইন আউট হয়ে যাবেন। এটি আর ফেরানো যাবে না। পরে নতুন করে আবেদন করতে পারবেন।",
+    "doctors.withdraw.confirm": "চিরতরে মুছুন"
 }

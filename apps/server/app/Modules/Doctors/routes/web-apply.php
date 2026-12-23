@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Route;
 // Group A, apply (plan-WP-11 decisions 4 to 18, 46, 47): the application, own documents, the onboarding consent and the own
 // profile. The Policy abilities of an application have no model: the row is the one of who is signed in, so no address holds
 // a doctor id. No route here carries `step_up`: an applicant is held by `can:` alone (decision 4). Every answer of a page is
-// `no-store` (`auth-page`, R9 (6)). The sign-up pages and the withdrawal of a draft wait for WP-08 (group 3b).
+// `no-store` (`auth-page`, R9 (6)). The sign-up pages wait for WP-08 (group 3b).
 Route::prefix('console')->name('console.')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'throttle:api'])->group(function (): void {
     Route::get('application', [ApplicationController::class, 'show'])->middleware(['auth-page', 'can:doctor_application_view'])->name('application');
 
@@ -32,6 +32,10 @@ Route::prefix('console')->name('console.')->middleware(['auth', 'device-session'
     // The key first: after the first answer the application is closed, and a retry of that press must get the answer again, not a 404.
     Route::post('application/submit', [ApplicationController::class, 'submit'])
         ->middleware([Idempotency::class, 'can:doctor_application_submit'])->name('application.submit');
+
+    // The PIN is in the form, not in a step before it: an applicant is asked once, for the thing that cannot be undone.
+    Route::post('application/withdraw', [ApplicationController::class, 'withdraw'])
+        ->middleware(['throttle:second_step', 'can:doctor_application_withdraw'])->name('application.withdraw');
 
     Route::middleware('can:doctor_consent_give')->group(function (): void {
         Route::get('consent/doctor', [DoctorConsentController::class, 'show'])->middleware('auth-page')->name('consent.doctor');

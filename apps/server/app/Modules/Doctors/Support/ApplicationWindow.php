@@ -58,13 +58,16 @@ final class ApplicationWindow
         return is_string($at) ? CarbonImmutable::parse($at)->utc() : null;
     }
 
-    /** The Dhaka day an application nobody touches is erased; null when no such day runs. Every save moves it. */
+    /**
+     * The Dhaka day an application nobody touches is erased; null when no such day runs. Every save moves it. The page and the
+     * night job (ErasureDay) both ask here, so the setting is read fresh: a day that was just moved erases nobody.
+     */
     public function eraseOn(Doctor $doctor): ?string
     {
         if (! in_array($doctor->status, [DoctorStatus::Draft->value, DoctorStatus::ChangesRequested->value], true)) {
             return null;
         }
 
-        return DhakaTime::date($doctor->updated_at->addDays($this->settings->int('doctors.draft_keep_days')));
+        return DhakaTime::date($doctor->updated_at->addDays((int) $this->settings->fresh('doctors.draft_keep_days')));
     }
 }
