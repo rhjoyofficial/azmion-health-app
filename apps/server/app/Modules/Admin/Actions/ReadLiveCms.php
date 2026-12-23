@@ -8,6 +8,7 @@ use App\Core\Time\Clock;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
+use LogicException;
 use stdClass;
 
 /**
@@ -20,6 +21,12 @@ use stdClass;
  */
 final class ReadLiveCms
 {
+    /** The columns of a whole entry. */
+    private const string FULL = 'l.id, l.kind, l.slug, l.locale, l.is_legal_draft, l.live_at, v.title, v.summary, v.blocks, v.seo, v.created_at AS changed_at';
+
+    /** The most entries a list without pages gives. */
+    private const int LIST_LIMIT = 200;
+
     public function __construct(private readonly Clock $clock) {}
 
     /**
@@ -33,10 +40,15 @@ final class ReadLiveCms
     }
 
     /**
-     * @return array{kind: string, slug: string, locale: string, title: string, summary: string|null, blocks: list<array<string, mixed>>, seo: array{title: string|null, description: string|null}, draft: bool, live_at: CarbonImmutable, changed_at: CarbonImmutable}|null
+     * @param  bool  $withTopics  the active topics of the post too, in the order of the editor (group A of WP-10)
+     * @return array{kind: string, slug: string, locale: string, title: string, summary: string|null, blocks: list<array<string, mixed>>, seo: array{title: string|null, description: string|null}, draft: bool, live_at: CarbonImmutable, changed_at: CarbonImmutable, topics?: list<array{slug: string, name: string}>}|null
      */
-    public function post(string $slug, string $locale): ?array
+    public function post(string $slug, string $locale, bool $withTopics = false): ?array
     {
+        if ($withTopics) {
+            throw self::notBuilt('post() with topics');
+        }
+
         return $this->one(['post'], $slug, $locale);
     }
 
@@ -44,12 +56,18 @@ final class ReadLiveCms
      * Live posts of one language, newest live first. $after is the cursor of the last post of the page before
      * (from nextCursor), or null for the first page.
      *
-     * @return array{data: list<array{slug: string, locale: string, title: string, summary: string|null, live_at: CarbonImmutable, changed_at: CarbonImmutable}>, next_cursor: string|null, has_more: bool}
+     * @param  string|null  $topicSlug  only the posts of this active topic (group A of WP-10)
+     * @param  bool  $withImage  each row also carries image_file_id, its first picture (group A of WP-10)
+     * @return array{data: list<array{slug: string, locale: string, title: string, summary: string|null, live_at: CarbonImmutable, changed_at: CarbonImmutable, image_file_id?: string|null}>, next_cursor: string|null, has_more: bool}
      *
      * @throws InvalidArgumentException when the cursor is not one this list gave
      */
-    public function posts(string $locale, ?string $after, int $limit): array
+    public function posts(string $locale, ?string $after, int $limit, ?string $topicSlug = null, bool $withImage = false): array
     {
+        if ($topicSlug !== null || $withImage) {
+            throw self::notBuilt('posts() of a topic or with pictures');
+        }
+
         [$sql, $bindings] = $this->liveSql(['post'], $locale);
         if ($after !== null) {
             [$at, $id] = self::readCursor($after);
@@ -76,6 +94,70 @@ final class ReadLiveCms
             'next_cursor' => $hasMore && $last !== null ? self::cursor((string) $last->live_at, (string) $last->id) : null,
             'has_more' => $hasMore,
         ];
+    }
+
+    /**
+     * The live entries of one kind and language with their titles, for the menu and the footer (plan-WP-10 decision 19): in
+     * the editor's order, then by slug. It runs on every page view, so it never reads a text (`blocks`).
+     *
+     * @return list<array{slug: string, title: string}>
+     */
+    public function liveSlugs(string $kind, string $locale): array
+    {
+        [$sql, $bindings] = $this->liveSql([$kind], $locale, 'l.slug, v.title');
+        $rows = DB::select($sql.' ORDER BY l.sort, l.slug LIMIT ?', [...$bindings, self::LIST_LIMIT]);
+
+        return array_values(array_map(fn (stdClass $row): array => ['slug' => (string) $row->slug, 'title' => (string) $row->title], $rows));
+    }
+
+    // The next four are signatures of round 1 of plan-WP-10 (decision 16): group A builds them, tests first. No route calls
+    // one before that.
+
+    /**
+     * The live entries of one kind and language with their texts: the services page, the FAQ, the legal list. In the
+     * editor's order, then by slug; at most 200.
+     *
+     * @return list<array{kind: string, slug: string, locale: string, title: string, summary: string|null, blocks: list<array<string, mixed>>, seo: array{title: string|null, description: string|null}, draft: bool, live_at: CarbonImmutable, changed_at: CarbonImmutable}>
+     */
+    public function listLive(string $kind, string $locale): array
+    {
+        throw self::notBuilt('listLive()');
+    }
+
+    /**
+     * The languages in which this address is live, for the language link and hreflang.
+     *
+     * @return list<string>
+     */
+    public function alternates(string $kind, string $slug): array
+    {
+        throw self::notBuilt('alternates()');
+    }
+
+    /**
+     * Every live address of one language for the sitemap, read in pieces: the Dhaka day of publishing, never a last change
+     * (lead decision T3), never a text.
+     *
+     * @return iterable<array{kind: string, slug: string, published_on: string}>
+     */
+    public function sitemapEntries(string $locale): iterable
+    {
+        throw self::notBuilt('sitemapEntries()');
+    }
+
+    /**
+     * The active topics that have a live post in this language, in the order of the admin, in one query.
+     *
+     * @return list<array{slug: string, name: string}>
+     */
+    public function liveTopics(string $locale): array
+    {
+        throw self::notBuilt('liveTopics()');
+    }
+
+    private static function notBuilt(string $what): LogicException
+    {
+        return new LogicException("ReadLiveCms: {$what} is built by group A of WP-10.");
     }
 
     /**
@@ -116,17 +198,17 @@ final class ReadLiveCms
      * " AND ..." and its order.
      *
      * @param  list<string>  $kinds
+     * @param  literal-string  $columns  of l (the entry) and v (its live version)
      * @return array{string, list<mixed>}
      */
-    private function liveSql(array $kinds, string $locale): array
+    private function liveSql(array $kinds, string $locale, string $columns = self::FULL): array
     {
         $now = $this->clock->now()->format('Y-m-d H:i:s.uP');
         $marks = implode(', ', array_fill(0, count($kinds), '?'));
         $sql = <<<SQL
-            SELECT l.id, l.kind, l.slug, l.locale, l.is_legal_draft, l.live_at,
-                   v.title, v.summary, v.blocks, v.seo, v.created_at AS changed_at
+            SELECT {$columns}
               FROM (
-                SELECT e.id, e.kind, e.slug, e.locale, e.is_legal_draft,
+                SELECT e.id, e.kind, e.slug, e.locale, e.is_legal_draft, e.sort,
                        CASE WHEN e.scheduled_for <= ?::timestamptz THEN e.scheduled_version_id
                             WHEN e.status = 'published' THEN e.published_version_id END AS live_version_id,
                        CASE WHEN e.scheduled_for <= ?::timestamptz THEN e.scheduled_for

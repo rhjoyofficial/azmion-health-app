@@ -17,20 +17,20 @@ use Tests\Support\FlowsFixtures;
  * plan-WP-09 decision 7: who sees and edits which setting. Every definition of the catalogue is walked for each of the
  * 14 sample logins and compared with the HAND-WRITTEN table below, never with one derived by the policy's own rules
  * (a derived table only proves the code equals itself). The lists are typed out from spec/08 and the permission
- * matrix: ML edits exactly its 27 clinical keys (18 settings.edit_clinical + 9 settings.edit_medical_lead), two of
- * them sensitive, so ML opens the history of 25; CE edits exactly coverage.outside_text; FIN reads the 42 money keys,
+ * matrix: ML edits exactly its 28 clinical keys (19 settings.edit_clinical + 9 settings.edit_medical_lead), two of
+ * them sensitive, so ML opens the history of 26; CE edits exactly coverage.outside_text; FIN reads the 42 money keys,
  * no history; APR opens every history and sees no value; ADM (who also holds ML in the sample set) sees and edits all;
  * OPS, HW and PU get 403 on AD-32; the patient-side and doctor logins never reach /admin. The catalogue count comes
  * from database/data/settings-catalogue.php, never a typed number.
  */
 
 const VISIBILITY_ML_KEYS = [
-    // settings.edit_clinical (18)
+    // settings.edit_clinical (19; plan-WP-10 decision 36 adds site.health_note_text)
     'alerts.critical_ack_minutes', 'recordings.default_mode', 'rx.sign_session_max_hours', 'access.emergency_review_days',
     'doctors.approval_checklist', 'helper.general_info', 'helper.doctor_finder', 'helper.own_condition_to_duty_doctor',
     'doctor.brief', 'doctor.live_transcript', 'doctor.drafts', 'doctor.voice_note_summary', 'rx.amend_reason_min_chars',
     'quality.sample_bp', 'retention.health_records.years_after_last_activity', 'retention.ai_chat_danger.years',
-    'videos.doctor_needs_approval', 'videos.disclaimer_text',
+    'videos.doctor_needs_approval', 'videos.disclaimer_text', 'site.health_note_text',
     // settings.edit_medical_lead (9)
     'helper.report_reader', 'helper.medicine_explainer', 'helper.triage', 'doctor.live_prompts', 'ai.prompt_min_gap_seconds',
     'ai.confidence_bands', 'ai.helper.rule_text', 'rx.list_a_min_video_seconds', 'quality.review_criteria',
@@ -109,8 +109,8 @@ function visibilityExpected(string $login, string $key): array
 it('holds the hand-written lists to the counts of decision 7 and to the catalogue file', function (): void {
     $catalogue = array_column(require database_path('data/settings-catalogue.php'), 'key');
 
-    expect(VISIBILITY_ML_KEYS)->toHaveCount(27)
-        ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(27)
+    expect(VISIBILITY_ML_KEYS)->toHaveCount(28)
+        ->and(array_unique(VISIBILITY_ML_KEYS))->toHaveCount(28)
         ->and(VISIBILITY_MONEY_KEYS)->toHaveCount(42)
         ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(42)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
@@ -147,7 +147,7 @@ it('answers every definition for every sample login exactly as the hand-written 
     $all = SettingDefinition::query()->count();
     $expectedCounts = match ($login) {
         'ADM' => ['value' => $all, 'edit' => $all, 'history' => $all, 'listed' => $all],
-        'ML' => ['value' => 27, 'edit' => 27, 'history' => 25, 'listed' => 27],
+        'ML' => ['value' => 28, 'edit' => 28, 'history' => 26, 'listed' => 28],
         'CE' => ['value' => 1, 'edit' => 1, 'history' => 1, 'listed' => 1],
         'FIN' => ['value' => 42, 'edit' => 0, 'history' => 0, 'listed' => 42],
         'APR' => ['value' => 0, 'edit' => 0, 'history' => $all, 'listed' => $all],
