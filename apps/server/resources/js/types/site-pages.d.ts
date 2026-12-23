@@ -166,6 +166,9 @@ export type SiteImageBlock = {
     type: 'image';
     /** Null when there is no picture to show; `missing` says which words stand in its place. */
     url: string | null;
+    /** Whole pixels of the original, for the shape of the place it takes; null without a picture or when not stored. */
+    width: number | null;
+    height: number | null;
     copies: SitePictureCopy[];
     alt: string;
     caption: string | null;
