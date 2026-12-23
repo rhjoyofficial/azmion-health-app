@@ -37,6 +37,9 @@ const PERMS_ROUTE_PUBLIC = [
     '#^GET media/\{file\}$#' => 'a live CMS original (public-media, no session, no cookie; decisions 28 and 44)',
     '#^GET api/v1/meta/app-config$#' => 'what every app reads before sign-in: brand, minimum versions, app lock (decision 28)',
     '#^GET api/v1/cms/(pages/\{slug\}|posts|posts/\{slug\})$#' => 'published website pages and posts (spec/05 M15, decision 45)',
+    // plan-WP-11 decision 48: what a guest reads of doctors (throttle public), and their photos outside the web group.
+    '#^GET api/v1/(specialities|doctors|doctors/\{id\})$#' => 'the public list of specialities and bookable doctors (spec/05 1.5)',
+    '#^GET doctor-media/\{file\}(/small)?$#' => 'the photo of a bookable doctor (public-media, no session, no cookie; decision 18)',
 ];
 
 /** Routes a signed-in user may always call on the own session, whatever roles they hold (a user without roles must still sign out). */

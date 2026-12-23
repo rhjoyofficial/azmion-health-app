@@ -138,7 +138,8 @@ describe('the rules a group still writes', function (): void {
         $doctor = Doctor::factory()->create(['user_id' => FactorsFixtures::user(['DOC'], kind: 'doctor')->id]);
         $admin = FactorsFixtures::user(['ADM'], kind: 'staff');
         foreach ([$doctor->user, $admin] as $user) {
-            expect(wp11kb_answer($user, 'viewOwn', DoctorFeeOffer::class))->toBe(403)
+            // Group C wrote this one (decision 30): the own page of a doctor, and not there for anybody else.
+            expect(wp11kb_answer($user, 'viewOwn', DoctorFeeOffer::class))->toBe($user->is($admin) ? 404 : 200)
                 ->and(wp11kb_answer($user, 'delete', ScheduleException::factory()->create(['doctor_id' => $doctor->id])))->toBe(403);
         }
     });

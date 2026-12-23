@@ -6,6 +6,7 @@ namespace App\Modules\Doctors;
 
 use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\SurfaceLanding;
+use App\Core\Directory\PublicDoctorDirectory;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Core\Settings\SettingsService;
 use App\Modules\Doctors\Contracts\BookableCheck;
@@ -21,6 +22,7 @@ use App\Modules\Doctors\Settings\FeeRangeInOrder;
 use App\Modules\Doctors\Settings\ReapplyWithinRetention;
 use App\Modules\Doctors\Settings\SlotsCoverBookingDays;
 use App\Modules\Doctors\Support\ApplicantLanding;
+use App\Modules\Doctors\Support\DoctorDirectoryAdapter;
 use App\Modules\Doctors\Support\DoctorDisplayName;
 use App\Modules\Doctors\Support\DoctorScopeTargets;
 use App\Modules\Doctors\Support\PractisingDoctors;
@@ -57,6 +59,7 @@ final class DoctorsServiceProvider extends ServiceProvider
         $this->app->tag([DoctorScopeTargets::class], ScopeTargets::TAG);
 
         $this->app->bind(BookableCheck::class, PractisingDoctors::class);
+        $this->app->bind(PublicDoctorDirectory::class, DoctorDirectoryAdapter::class);
         $this->app->tag([FeeRangeInOrder::class, SlotsCoverBookingDays::class, ReapplyWithinRetention::class], SettingsService::CROSS_CHECKS);
         $this->app->tag([DoctorDisplayName::class], DisplayNamesForKind::TAG);
         $this->app->tag([ApplicantLanding::class], SurfaceLanding::TAG);
