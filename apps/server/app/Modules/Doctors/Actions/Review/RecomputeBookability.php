@@ -7,6 +7,7 @@ namespace App\Modules\Doctors\Actions\Review;
 use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
+use App\Modules\Doctors\Events\DoctorBookabilityChanged;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -53,6 +54,12 @@ final class RecomputeBookability
             RETURNING d.is_bookable
             SQL, [DhakaTime::date($this->clock->now()), $doctorId]);
 
-        return ['was' => $was ?? (bool) $row->is_bookable, 'is' => $is, 'slots' => $this->reconcile->handle($doctorId)];
+        $was ??= (bool) $row->is_bookable;
+        $slots = $this->reconcile->handle($doctorId);
+        if ($was !== $is) {
+            DB::afterCommit(fn () => DoctorBookabilityChanged::dispatch($doctorId, $is));
+        }
+
+        return ['was' => $was, 'is' => $is, 'slots' => $slots];
     }
 }
