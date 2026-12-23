@@ -10,6 +10,7 @@ use App\Core\Settings\SettingsService;
 use App\Core\Ui\UiPreferences;
 use App\Modules\Education\Actions\ReadPublicVideos;
 use App\Modules\Web\Support\Seo;
+use App\Modules\Web\Support\SeoJson;
 use App\Modules\Web\Support\SiteProps;
 use App\Modules\Web\Support\SiteUrl;
 use App\Modules\Web\Support\VideoCards;
@@ -53,7 +54,7 @@ final class VideoController
                 canonical: SiteUrl::path('site.videos.show', $locale, ['video' => $shown['id']]),
                 ogType: 'video.other',
                 image: $preview,
-                structuredData: $preview === null ? null : self::structuredData($shown['title'], Seo::first($description, $shown['title']), $preview, $shown['publishedOn'], $shown['seconds']),
+                structuredData: $preview === null ? null : SeoJson::video($shown['title'], Seo::first($description, $shown['title']), $preview, $shown['publishedOn'], $shown['seconds']),
                 // A video stands in one language: the switch opens the other list, never a twin.
             ), $this->videos->any($other) ? [$other => SiteUrl::path('site.videos', $other)] : []),
             'title' => $shown['title'],
@@ -91,26 +92,5 @@ final class VideoController
             'lowData' => $lowData,
             'expiresAt' => gmdate('Y-m-d\TH:i:s\Z', is_string($query['expires'] ?? null) ? (int) $query['expires'] : 0),
         ];
-    }
-
-    /** VideoObject of schema.org: what the page shows, never the address of the file, which dies after minutes. */
-    private static function structuredData(string $title, string $description, string $picture, string $publishedOn, int $seconds): string
-    {
-        $length = 'PT'.implode('', array_map(
-            fn (int $number, string $unit): string => $number > 0 ? $number.$unit : '',
-            [intdiv($seconds, 3600), intdiv($seconds, 60) % 60, $seconds % 60],
-            ['H', 'M', 'S'],
-        ));
-
-        // The head prints this text as it is, so no letter in it may close the script block.
-        return json_encode([
-            '@context' => 'https://schema.org',
-            '@type' => 'VideoObject',
-            'name' => $title,
-            'description' => $description,
-            'thumbnailUrl' => SiteUrl::file($picture),
-            'uploadDate' => $publishedOn,
-            'duration' => $length,
-        ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT);
     }
 }

@@ -23,6 +23,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Routing\Exceptions\InvalidSignatureException;
 use Illuminate\Routing\UrlGenerator;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
 use League\Flysystem\FilesystemException;
@@ -33,6 +34,7 @@ use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
+use Symfony\Component\HttpKernel\Exception\ServiceUnavailableHttpException;
 use Symfony\Component\Mime\MimeTypes;
 use Throwable;
 
@@ -70,7 +72,7 @@ final class FileStore
         'audio/mp4' => 'm4a',
     ];
 
-    /** @var array<string, Filesystem> */
+    /** @var array<string, Filesystem> bucket => its disk; "public " before it: the disk with the limits of public reads */
     private array $disks = [];
 
     public function __construct(
@@ -272,9 +274,14 @@ final class FileStore
      * cookie, so it works on a route outside the `web` group. `immutable` only when the caller asks (the logo, whose
      * file id changes with every save); a picture taken back then leaves every cache within $maxAgeSeconds.
      *
+     * Read within the limits of core.files.public_read, and opened before the first header is sent: a storage that does
+     * not answer is a 503 that no cache keeps, never half a picture with a day to live.
+     *
      * @param  Closure(StoredFile): mixed  $isPublicNow  the caller's own rule
      *
      * @throws NotFoundHttpException 404
+     * @throws ServiceUnavailableHttpException 503: the storage did not answer in time
+     * @throws FileUnavailable the object is gone
      */
     public function servePublic(Request $request, StoredFile $file, Closure $isPublicNow, int $maxAgeSeconds, bool $immutable = false): StreamedResponse
     {
@@ -285,7 +292,11 @@ final class FileStore
             throw new NotFoundHttpException;
         }
 
-        $chunks = $this->chunks($file);
+        $chunks = $this->readChunks($file, public: true);
+        if (! $request->isMethod('HEAD')) {
+            // Opens the object; the chunk that is read now is still the first one of the loop.
+            $chunks->valid();
+        }
 
         return new StreamedResponse(function () use ($chunks): void {
             foreach ($chunks as $chunk) {
@@ -325,6 +336,22 @@ final class FileStore
     }
 
     /**
+     * Is the address of this request one of playLink(), whole and still alive? Asks no database and no storage, so the
+     * middleware SignedPlayAddress asks it before the limiter counts; play() asks it again itself.
+     *
+     * @throws InvalidSignatureException 403: changed or expired
+     */
+    public function assertPlayLink(Request $request): void
+    {
+        $expires = $request->query('expires');
+        if (! is_string($request->query('signature')) || ! is_string($expires) || ! ctype_digit($expires)
+            || ! $this->url->hasCorrectSignature($request, absolute: false)
+            || $this->clock->now()->getTimestamp() > (int) $expires) {
+            throw new InvalidSignatureException;
+        }
+    }
+
+    /**
      * Answers one request of a <video> element for an address of playLink(): one piece of at most PIECE_BYTES, never the
      * whole file. The address is checked before the database is asked, and $mayPlay is asked for every piece, so a
      * recording that was stopped stops here whatever its address still allows. Only the asked bytes leave the storage.
@@ -336,16 +363,12 @@ final class FileStore
      * @throws InvalidSignatureException 403: changed, expired or for another file
      * @throws AccessDeniedHttpException 403: another website plays our file
      * @throws NotFoundHttpException 404: unknown, deleted, of a bucket that is not played, or $mayPlay said no
+     * @throws ServiceUnavailableHttpException 503: the storage did not answer in time (core.files.public_read)
      * @throws FileUnavailable the object is gone or shorter than its row says
      */
     public function play(Request $request, string $fileId, Closure $mayPlay): Response
     {
-        $expires = $request->query('expires');
-        if (! is_string($request->query('signature')) || ! is_string($expires) || ! ctype_digit($expires)
-            || ! $this->url->hasCorrectSignature($request, absolute: false)
-            || $this->clock->now()->getTimestamp() > (int) $expires) {
-            throw new InvalidSignatureException;
-        }
+        $this->assertPlayLink($request);
         if ($request->headers->get('Sec-Fetch-Site') === 'cross-site') {
             throw new AccessDeniedHttpException;
         }
@@ -548,12 +571,18 @@ final class FileStore
         }
     }
 
-    /** @return Generator<int, string> */
-    private function readChunks(StoredFile $file): Generator
+    /**
+     * @param  bool  $public  read for anybody: within the limits of core.files.public_read
+     * @return Generator<int, string>
+     */
+    private function readChunks(StoredFile $file, bool $public = false): Generator
     {
         try {
-            $stream = $this->disk($file->bucket)->readStream($file->object_key);
-        } catch (FilesystemException) {
+            $stream = $this->disk($file->bucket, $public)->readStream($file->object_key);
+        } catch (FilesystemException $e) {
+            if ($public && $e->getPrevious() instanceof S3Exception && self::isNoAnswer($e->getPrevious())) {
+                throw self::notNow($file, $e);
+            }
             $stream = null;
         }
         if (! is_resource($stream)) {
@@ -593,7 +622,7 @@ final class FileStore
     /** These bytes and no others from the storage: Flysystem reads whole objects only, so the S3 client is asked itself. */
     private function readPiece(StoredFile $file, ByteRange $range): string
     {
-        $disk = $this->disk($file->bucket);
+        $disk = $this->disk($file->bucket, public: true);
         if (! $disk instanceof AwsS3V3Adapter) {
             throw new LogicException('play() reads pieces from an S3 disk only');
         }
@@ -605,9 +634,11 @@ final class FileStore
                 'Range' => "bytes={$range->first}-{$range->last}",
             ]);
         } catch (S3Exception $e) {
-            throw in_array($e->getStatusCode(), [404, 416], true)
-                ? FileUnavailable::damaged($file->id, 'object missing from storage or shorter than its row')
-                : $e;
+            throw match (true) {
+                self::isNoAnswer($e) => self::notNow($file, $e),
+                in_array($e->getStatusCode(), [404, 416], true) => FileUnavailable::damaged($file->id, 'object missing from storage or shorter than its row'),
+                default => $e,
+            };
         }
 
         $piece = (string) $answer['Body'];
@@ -617,6 +648,20 @@ final class FileStore
         }
 
         return $piece;
+    }
+
+    /** Not reached, too slow, broken off half way (a connection error too, whatever status came first), or out of order. */
+    private static function isNoAnswer(S3Exception $e): bool
+    {
+        return $e->isConnectionError() || $e->getStatusCode() >= 500;
+    }
+
+    /** What the visitor gets then: "try again". The log names the file, never the address, which may be signed. */
+    private static function notNow(StoredFile $file, Throwable $why): ServiceUnavailableHttpException
+    {
+        Log::warning('files: the storage did not answer a public read in time', ['file' => $file->id, 'bucket' => $file->bucket->value]);
+
+        return new ServiceUnavailableHttpException(previous: $why);
     }
 
     private function unwrap(StoredFile $file): string
@@ -658,19 +703,26 @@ final class FileStore
         return self::EXTENSIONS[$mime] ?? MimeTypes::getDefault()->getExtensions($mime)[0] ?? 'bin';
     }
 
-    private function disk(Bucket $bucket): Filesystem
+    /** @param  bool  $public  with the limits of core.files.public_read and no silent second try */
+    private function disk(Bucket $bucket, bool $public = false): Filesystem
     {
-        if (! isset($this->disks[$bucket->value])) {
+        $name = ($public ? 'public ' : '').$bucket->value;
+        if (! isset($this->disks[$name])) {
             $base = config('filesystems.disks.'.config('core.files.disk'));
             if (! is_array($base)) {
                 throw new LogicException('core.files.disk does not name a configured disk');
             }
-            $this->disks[$bucket->value] = $this->storage->build(
-                ['bucket' => $bucket->s3Name(), 'throw' => true, 'report' => false] + $base,
+            // The S3 client waits for ever and tries three times more unless it is told otherwise.
+            $limits = $public ? ['retries' => 0, 'http' => [
+                'connect_timeout' => config()->integer('core.files.public_read.connect_seconds'),
+                'timeout' => config()->integer('core.files.public_read.total_seconds'),
+            ]] : [];
+            $this->disks[$name] = $this->storage->build(
+                ['bucket' => $bucket->s3Name(), 'throw' => true, 'report' => false] + $limits + $base,
             );
         }
 
-        return $this->disks[$bucket->value];
+        return $this->disks[$name];
     }
 
     /** @return resource */

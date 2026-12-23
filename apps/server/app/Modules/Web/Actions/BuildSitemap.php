@@ -6,6 +6,7 @@ namespace App\Modules\Web\Actions;
 
 use App\Core\Directory\PublicDoctorDirectory;
 use App\Modules\Admin\Actions\ReadLiveCms;
+use App\Modules\Education\Actions\ReadPublicVideos;
 use App\Modules\Web\Support\SiteUrl;
 use Generator;
 
@@ -14,8 +15,8 @@ use Generator;
  * the same page in the other languages, and for a CMS text the Dhaka day it went live (T3), never when it was last changed.
  *
  * The CMS and the doctors are read in pieces and only addresses are kept, so the reads do not grow with the texts. One file
- * may hold 50,000 addresses; the website has under 7,000 at a hundred times its size. The videos of group V join in
- * addresses() with one more `yield`, one language each: a video has no twin.
+ * may hold 50,000 addresses; the website has under 7,000 at a hundred times its size. A video stands in one language and has
+ * no twin; the list of the videos has one, and stands here only in a language that has a video.
  */
 final class BuildSitemap
 {
@@ -36,6 +37,7 @@ final class BuildSitemap
     public function __construct(
         private readonly ReadLiveCms $reader,
         private readonly PublicDoctorDirectory $doctors,
+        private readonly ReadPublicVideos $videos,
     ) {}
 
     /** @param  list<string>  $locales  the enabled languages */
@@ -73,6 +75,18 @@ final class BuildSitemap
         }
         foreach ($this->doctors->publicIds() as $id) {
             yield self::twins('site.doctors.show', ['doctor' => $id], array_fill_keys($locales, null));
+        }
+
+        $videos = [];
+        foreach ($locales as $locale) {
+            $videos[$locale] = $this->videos->sitemapEntries($locale);
+        }
+        $videos = array_filter($videos);
+        yield self::twins('site.videos', [], array_fill_keys(array_keys($videos), null));
+        foreach ($videos as $locale => $entries) {
+            foreach ($entries as $entry) {
+                yield self::twins('site.videos.show', ['video' => $entry['id']], [$locale => $entry['publishedOn']]);
+            }
         }
     }
 

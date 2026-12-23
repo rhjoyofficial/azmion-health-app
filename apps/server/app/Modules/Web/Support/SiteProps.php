@@ -31,7 +31,7 @@ final class SiteProps
      * @param  array<string, string>  $languageHrefs  language => path, only where the switch leads elsewhere than to this
      *                                                page's live twin: a topic list names the bare blog of a language
      *                                                without that topic. A language with neither goes to its home.
-     * @return array{site: array<string, mixed>, seo: array<string, mixed>}
+     * @return array{site: array{menu: list<array{href: string, labelKey: string}>, ...<string, mixed>}, seo: array<string, mixed>}
      */
     public function page(Request $request, Seo $seo, array $languageHrefs = []): array
     {
@@ -79,7 +79,7 @@ final class SiteProps
     /**
      * @param  array{menu: list<array{href: string, labelKey: string}>, footer: list<array{titleKey: string, links: list<array{href: string, labelKey: string}>}>}  $links
      * @param  array<string, string>  $languageHrefs
-     * @return array<string, mixed>
+     * @return array{menu: list<array{href: string, labelKey: string}>, ...<string, mixed>}
      */
     private static function frame(string $locale, array $links, array $languageHrefs): array
     {
