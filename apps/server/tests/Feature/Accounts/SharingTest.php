@@ -9,6 +9,7 @@ use App\Modules\Accounts\Actions\Access\RevokeAccess;
 use App\Modules\Accounts\Actions\Family\RemoveFamilyAdult;
 use App\Modules\Accounts\Models\AccessGrant;
 use App\Modules\Accounts\Models\CaregiverLink;
+use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
@@ -26,6 +27,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsPagesContract;
 use Tests\Support\ActingFor;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\PeopleFixtures;
@@ -193,11 +195,11 @@ it('opens the page with exactly the props of the contract: the other adults, wha
         ->and(AccountsPagesContract::mismatches($component, $props))->toBe([])
         ->and($props['person'])->toBe(['personId' => $f['karimP']->id, 'name' => 'Karim Ali'])
         ->and($props['grantees'])->toBe([
-            ['userId' => $f['rafiq']->id, 'name' => 'Rafiq Ali', 'scopes' => []],
-            ['userId' => $f['salma']->id, 'name' => 'Salma Ali', 'scopes' => ['profile', 'bookings']],
+            ['userId' => $f['rafiq']->id, 'name' => 'Rafiq Ali', 'notInUse' => false, 'scopes' => []],
+            ['userId' => $f['salma']->id, 'name' => 'Salma Ali', 'notInUse' => false, 'scopes' => ['profile', 'bookings']],
         ])
         ->and($props['caregivers'])->toBe([
-            ['linkId' => $link->id, 'name' => 'Nasrin', 'scopes' => ['bookings', 'payments'], 'validUntil' => null, 'url' => "/app/caregiver-links/{$link->id}"],
+            ['linkId' => $link->id, 'name' => 'Nasrin', 'notInUse' => false, 'scopes' => ['bookings', 'payments'], 'validUntil' => null, 'url' => "/app/caregiver-links/{$link->id}"],
         ])
         ->and($props['hidden'])->toBe([])
         ->and($props['version'])->toBe(shaVersion($f['karimP']))
@@ -225,7 +227,7 @@ it('gives the app the same answer with its ETag', function (): void {
     expect($answer->headers->get('Cache-Control'))->toContain('no-store');
     expect($answer->json())->toBe([
         'person_id' => $f['tuni']->id,
-        'grantees' => [['user_id' => $f['salma']->id, 'name' => 'Salma Ali', 'scopes' => ['consults']]],
+        'grantees' => [['user_id' => $f['salma']->id, 'name' => 'Salma Ali', 'in_use' => true, 'scopes' => ['consults']]],
         'caregivers' => [],
         'hidden' => [],
     ]);
@@ -383,9 +385,22 @@ it('refuses a wrong form on its field', function (mixed $grants): void {
     'a scope that is no word' => [fn () => fn (string $id): array => [$id => [['profile']]]],
 ]);
 
-/** The account of $user is off for now: locked by staff or by the freeze link, or switched off and not yet deleted (decision 33). */
+/**
+ * The account of $user is off for now: locked by staff or by the freeze link, or switched off by an accepted deletion
+ * (decision 33); `active` ends either. A patient login is closed only together with its request (the commit check of
+ * 003090), so the state comes from DeletionFixtures (review RW8F0, M1; the lead confirmed that this helper was wrong).
+ */
 function shaOff(User $user, string $status): void
 {
+    $person = Person::query()->where('user_id', $user->id)->first();
+    if ($status === 'closed' && $person !== null) {
+        DeletionFixtures::off($person, $user);
+
+        return;
+    }
+    if ($person !== null) {
+        DataRightsRequest::query()->where('person_id', $person->id)->where('status', 'switched_off')->update(['status' => 'cancelled']);
+    }
     DB::table('users')->where('id', $user->id)->update(['status' => $status, 'closed_at' => $status === 'closed' ? CarbonImmutable::now() : null]);
 }
 
@@ -405,13 +420,13 @@ it('lists an adult whose account is off for now while they hold a share: a save 
         [$component, $props] = PeopleFixtures::page("/app/people/{$f['karimP']->id}/sharing");
         expect(AccountsPagesContract::mismatches($component, $props))->toBe([])
             ->and($props['grantees'])->toBe([
-                ['userId' => $f['rafiq']->id, 'name' => 'Rafiq Ali', 'scopes' => ['profile', 'payments']],
-                ['userId' => $f['salma']->id, 'name' => 'Salma Ali', 'scopes' => ['prescriptions']],
+                ['userId' => $f['rafiq']->id, 'name' => 'Rafiq Ali', 'notInUse' => false, 'scopes' => ['profile', 'payments']],
+                ['userId' => $f['salma']->id, 'name' => 'Salma Ali', 'notInUse' => $status === 'closed', 'scopes' => ['prescriptions']],
             ]);
     } else {
         expect(PeopleFixtures::api('GET', $url, headers: $app)->assertOk()->json('grantees'))->toBe([
-            ['user_id' => $f['rafiq']->id, 'name' => 'Rafiq Ali', 'scopes' => ['profile', 'payments']],
-            ['user_id' => $f['salma']->id, 'name' => 'Salma Ali', 'scopes' => ['prescriptions']],
+            ['user_id' => $f['rafiq']->id, 'name' => 'Rafiq Ali', 'in_use' => true, 'scopes' => ['profile', 'payments']],
+            ['user_id' => $f['salma']->id, 'name' => 'Salma Ali', 'in_use' => $status !== 'closed', 'scopes' => ['prescriptions']],
         ]);
     }
 
@@ -587,7 +602,7 @@ it('gives nothing at once to an adult who left, was removed, is locked, closed o
         ->and(PeopleFixtures::api('GET', "/api/v1/profiles/{$f['karimP']->id}", headers: $app)->getStatusCode())->toBeIn([401, 403, 404, 423]);
 })->with(['left', 'removed by the holder', 'locked', 'locked by the row alone', 'closed', 'the profile was removed', 'erased']);
 
-it('answers no basis for a viewer whose account is locked or closed, also to a job that has no request; only the own record stays', function (string $basis, string $status): void {
+it('answers no basis for a viewer whose account is locked or closed, also to a job that has no request; only the own record of a locked one stays', function (string $basis, string $status): void {
     $f = shaFamily();
     [$viewer, $personId, $scope] = match ($basis) {
         'share' => [$f['salma'], $f['karimP']->id, Scope::Prescriptions],
@@ -617,7 +632,8 @@ it('answers no basis for a viewer whose account is locked or closed, also to a j
 
     shaOff($viewer, $status);
 
-    expect($answer())->toBe($basis === 'own' ? $before : null);
+    // Switched off, the record is open to nobody, its owner included (decision 51).
+    expect($answer())->toBe($basis === 'own' && $status === 'locked' ? $before : null);
 })->with(['share', 'manager', 'manager of a removed dependant', 'caregiver', 'share with a doctor', 'own'])->with(['locked', 'closed']);
 
 it('does not bring an old share back when an adult joins again', function (): void {

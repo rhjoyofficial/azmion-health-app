@@ -15,6 +15,7 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\DeletionNotices;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Exceptions;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\PeopleFixtures;
@@ -183,6 +184,36 @@ it('never passes a last notice off as given: no text, or nobody to tell, is an e
 
     expect(fn () => $notices->lastNotice($request, $notices->receivers($request), $request->erase_after))->toThrow(SmsUnavailable::class)
         ->and(Notification::query()->where('template_key', 'accounts.dependant_deletion_last_notice')->count())->toBe(0);
+});
+
+it('tells everybody else when one text goes wrong after the commit, and reports the fault (review RW8F0, L5)', function (): void {
+    [$father, $aunt, $child] = dnotFamily();
+    $request = DeletionFixtures::off($child, $father);
+    Exceptions::fake();
+    $sender = new class implements SmsSender
+    {
+        /** @var list<string> */
+        public array $tried = [];
+
+        public function available(): bool
+        {
+            return true;
+        }
+
+        public function send(string $phone, string $text, string $templateKey): void
+        {
+            $this->tried[] = $phone;
+            count($this->tried) > 1 || throw new RuntimeException('the gateway answered nonsense');
+        }
+    };
+    $this->app->instance(SmsSender::class, $sender);
+
+    $this->app->make(DeletionNotices::class)->accepted($request);
+
+    expect($sender->tried)->toEqualCanonicalizing([(string) $father->phone_enc, (string) $aunt->phone_enc])
+        ->and(AccessFixtures::notices($father, 'accounts.dependant_deletion_accepted'))->toBe(1)
+        ->and(AccessFixtures::notices($aunt, 'accounts.dependant_deletion_accepted'))->toBe(1);
+    Exceptions::assertReportedCount(1);
 });
 
 it('says that a record was kept: to the person, or to every manager with the name', function (): void {

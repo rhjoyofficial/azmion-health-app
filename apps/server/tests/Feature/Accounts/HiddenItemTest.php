@@ -23,6 +23,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsPagesContract;
 use Tests\Support\ActingFor;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\PeopleFixtures;
@@ -229,7 +230,7 @@ it('names only somebody who could see the item: an adult of the family or a care
     $f = hidFamily();
     $id = match ($who) {
         'an adult', 'a locked adult', 'a closed adult' => $f['salma']->id,
-        'a caregiver', 'a removed caregiver', 'a caregiver whose link ended' => $f['nasrin']->id,
+        'a caregiver', 'a switched-off caregiver', 'a removed caregiver', 'a caregiver whose link ended' => $f['nasrin']->id,
         'oneself' => $f['karim']->id,
         'a stranger' => PeopleFixtures::patient('Stranger')[0]->id,
         'nobody' => hidUuid(),
@@ -240,9 +241,13 @@ it('names only somebody who could see the item: an adult of the family or a care
     if ($who === 'a caregiver whose link ended') {
         DB::table('caregiver_links')->where('caregiver_user_id', $id)->update(['status' => 'revoked', 'revoked_at' => CarbonImmutable::now(), 'ended_by' => $f['karim']->id]);
     }
-    if ($who === 'a locked adult' || $who === 'a closed adult') {
-        // Off for now: the account may come back, and what is hidden today must be hidden then.
-        DB::table('users')->where('id', $id)->update($who === 'a closed adult' ? ['status' => 'closed', 'closed_at' => CarbonImmutable::now()] : ['status' => 'locked']);
+    // Off for now: the account may come back, and what is hidden today must be hidden then. A login is closed only together
+    // with its request (003090), so the state comes from DeletionFixtures (review RW8F0, M2; confirmed by the lead).
+    if ($who === 'a locked adult') {
+        DB::table('users')->where('id', $id)->update(['status' => 'locked']);
+    }
+    if (in_array($who, ['a closed adult', 'a switched-off caregiver'], true)) {
+        DeletionFixtures::off(Person::query()->where('user_id', $id)->sole());
     }
 
     $answer = PeopleFixtures::api('POST', "/api/v1/profiles/{$f['karimP']->id}/hidden-items",
@@ -256,7 +261,8 @@ it('names only somebody who could see the item: an adult of the family or a care
         expect(array_keys($answer->json('errors')))->toBe(['hidden_from_user_id'])->and(PrivacyRule::query()->count())->toBe(0);
     }
 })->with([
-    'an adult' => ['an adult', true], 'a locked adult' => ['a locked adult', true], 'a closed adult' => ['a closed adult', true], 'a caregiver' => ['a caregiver', true], 'oneself' => ['oneself', false],
+    'an adult' => ['an adult', true], 'a locked adult' => ['a locked adult', true], 'a closed adult' => ['a closed adult', true], 'a caregiver' => ['a caregiver', true],
+    'a switched-off caregiver' => ['a switched-off caregiver', true], 'oneself' => ['oneself', false],
     'a stranger' => ['a stranger', false], 'nobody' => ['nobody', false], 'a caregiver whose profile was removed' => ['a removed caregiver', false],
     'a caregiver whose link ended' => ['a caregiver whose link ended', false],
 ]);

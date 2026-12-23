@@ -16,7 +16,11 @@ use Illuminate\Support\Facades\DB;
  *   move the clock. They stand in the trigger and not in a CHECK: a deletion that ended before this migration has none
  *   of the columns and stays legal.
  * - stopped_by is one word of a shape, never of a list: a later module brings its own blocker's word.
- * - A switched-off adult is no active adult for the last-adult rule, but still takes a place in the family.
+ * - A switched-off adult is no active adult for the last-adult rule, but still takes a place in the family. So the write
+ *   that switches an adult off asks that rule itself, and holds the families of the person like a change of a member row.
+ * - A guard that only reads another row holds nothing under two transactions (CLAUDE.md): the write that starts or ends a
+ *   wait makes a real no-op UPDATE of the family rows at once and of the person row at commit. Whoever switches a person off
+ *   or on has taken them before, in the order of decision 33 (families, persons, logins, the request).
  */
 return new class extends Migration
 {
@@ -29,9 +33,12 @@ return new class extends Migration
                 ids text;
             BEGIN
                 SELECT count(*), string_agg(id::text, ', ' ORDER BY id) INTO wrong, ids FROM users
-                WHERE (status = 'closed' AND closed_at IS NULL) OR (status = 'active' AND closed_at IS NOT NULL);
+                WHERE (status = 'closed' AND closed_at IS NULL) OR (status = 'active' AND closed_at IS NOT NULL)
+                   -- Nobody is switched off yet, so no patient login has a time: the check at commit would refuse every later
+                   -- change of such a login, its unlock included.
+                   OR (account_kind = 'patient' AND status <> 'erased' AND closed_at IS NOT NULL);
                 IF wrong > 0 THEN
-                    RAISE EXCEPTION '% logins are closed with no closed_at, or active with one (repair each, then migrate again): %', wrong, ids;
+                    RAISE EXCEPTION '% logins are closed with no closed_at, or active with one, or of a patient with one and no accepted deletion (repair each, then migrate again): %', wrong, ids;
                 END IF;
             END;
             $$;
@@ -128,8 +135,8 @@ return new class extends Migration
             DECLARE
                 shut boolean;
             BEGIN
-                SELECT closed_at IS NOT NULL INTO shut FROM users
-                WHERE id = login AND account_kind = 'patient' AND status <> 'erased';
+                -- An erased login has no deletion that still waits, whatever its closed_at says.
+                SELECT closed_at IS NOT NULL AND status <> 'erased' INTO shut FROM users WHERE id = login AND account_kind = 'patient';
                 IF NOT FOUND THEN
                     RETURN;
                 END IF;
@@ -148,6 +155,13 @@ return new class extends Migration
                 ELSIF TG_TABLE_NAME = 'persons' THEN
                     PERFORM users_closed_with_deletion_check(login) FROM (SELECT DISTINCT unnest(ARRAY[OLD.user_id, NEW.user_id]) AS login) l WHERE login IS NOT NULL;
                 ELSE
+                    -- The start or the end of a wait: a real no-op UPDATE of the person, so that a login given to this person in
+                    -- another transaction waits, or is seen, or starts again (REPEATABLE READ).
+                    IF (TG_OP <> 'DELETE' AND NEW.type = 'deletion' AND NEW.status = 'switched_off')
+                       OR (TG_OP <> 'INSERT' AND OLD.type = 'deletion' AND OLD.status = 'switched_off') THEN
+                        UPDATE persons SET updated_at = updated_at
+                        WHERE (TG_OP <> 'INSERT' AND id = OLD.person_id) OR (TG_OP <> 'DELETE' AND id = NEW.person_id);
+                    END IF;
                     PERFORM users_closed_with_deletion_check(p.user_id) FROM persons p
                     WHERE p.user_id IS NOT NULL AND ((TG_OP <> 'INSERT' AND p.id = OLD.person_id) OR (TG_OP <> 'DELETE' AND p.id = NEW.person_id));
                 END IF;
@@ -162,10 +176,67 @@ return new class extends Migration
                 DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION users_closed_with_deletion_guard();
 
             SQL);
-        DB::unprepared($this->lastAdultGuard(<<<'SQL'
+        $counts = <<<'SQL'
             AND NOT EXISTS (SELECT 1 FROM data_rights_requests r
                                            WHERE r.person_id = m.person_id AND r.type = 'deletion' AND r.status = 'switched_off')
-            SQL));
+            SQL;
+        DB::unprepared($this->lastAdultGuard($counts));
+        DB::unprepared($this->switchOffGuard($counts));
+    }
+
+    /**
+     * The other half of the last-adult rule: the write that switches somebody off asks it for each family they are an adult
+     * of, in id order. It comes after the write, so the person counts as off.
+     *
+     * @param  literal-string  $counts
+     * @return literal-string
+     */
+    private function switchOffGuard(string $counts): string
+    {
+        return <<<SQL
+            CREATE OR REPLACE FUNCTION data_rights_requests_last_adult_guard() RETURNS trigger
+            LANGUAGE plpgsql AS \$\$
+            DECLARE
+                group_id uuid;
+            BEGIN
+                IF TG_OP = 'UPDATE' AND OLD.status = 'switched_off' THEN
+                    RETURN NULL;
+                END IF;
+                FOR group_id IN SELECT family_group_id FROM family_members
+                    WHERE person_id = NEW.person_id AND left_at IS NULL AND member_role IN ('holder','adult') ORDER BY family_group_id LOOP
+                    {$this->lastAdultCheck($counts)}
+                END LOOP;
+
+                RETURN NULL;
+            END;
+            \$\$;
+            CREATE TRIGGER data_rights_requests_last_adult_guard AFTER INSERT OR UPDATE OF status ON data_rights_requests
+                FOR EACH ROW WHEN (NEW.type = 'deletion' AND NEW.status = 'switched_off')
+                EXECUTE FUNCTION data_rights_requests_last_adult_guard();
+            SQL;
+    }
+
+    /**
+     * The rule for one family (group_id), written once for both guards.
+     *
+     * @param  literal-string  $counts
+     * @return literal-string
+     */
+    private function lastAdultCheck(string $counts): string
+    {
+        return <<<SQL
+            -- Serialise member changes of one group. A real (no-op) UPDATE, not only a lock: at REPEATABLE
+                    -- READ a concurrent change of the same group then raises a serialization error.
+                    UPDATE family_groups SET updated_at = updated_at WHERE id = group_id;
+                    IF EXISTS (SELECT 1 FROM family_members
+                               WHERE family_group_id = group_id AND left_at IS NULL AND member_role = 'dependant')
+                       AND NOT EXISTS (SELECT 1 FROM family_members m
+                               WHERE m.family_group_id = group_id AND m.left_at IS NULL AND m.member_role IN ('holder','adult')
+                               {$counts}) THEN
+                        RAISE EXCEPTION 'family group % would keep active dependants with no active adult (last-adult rule)', group_id
+                            USING ERRCODE = 'check_violation';
+                    END IF;
+            SQL;
     }
 
     /**
@@ -195,17 +266,7 @@ return new class extends Migration
                 END IF;
 
                 FOREACH group_id IN ARRAY group_ids LOOP
-                    -- Serialise member changes of one group. A real (no-op) UPDATE, not only a lock: at REPEATABLE
-                    -- READ a concurrent change of the same group then raises a serialization error.
-                    UPDATE family_groups SET updated_at = updated_at WHERE id = group_id;
-                    IF EXISTS (SELECT 1 FROM family_members
-                               WHERE family_group_id = group_id AND left_at IS NULL AND member_role = 'dependant')
-                       AND NOT EXISTS (SELECT 1 FROM family_members m
-                               WHERE m.family_group_id = group_id AND m.left_at IS NULL AND m.member_role IN ('holder','adult')
-                               {$counts}) THEN
-                        RAISE EXCEPTION 'family group % would keep active dependants with no active adult (last-adult rule)', group_id
-                            USING ERRCODE = 'check_violation';
-                    END IF;
+                    {$this->lastAdultCheck($counts)}
                 END LOOP;
 
                 -- plan-WP-08 decision 12: the limit counts only when a member row becomes active, so a leave is never
@@ -234,6 +295,8 @@ return new class extends Migration
         // The triggers go first: PostgreSQL refuses an ALTER TABLE while the UPDATEs below have checks waiting (55006).
         // Every account that waited is open again: that is the harmless direction. A finished deletion stays finished.
         DB::unprepared(<<<'SQL'
+            DROP TRIGGER IF EXISTS data_rights_requests_last_adult_guard ON data_rights_requests;
+            DROP FUNCTION IF EXISTS data_rights_requests_last_adult_guard();
             DROP TRIGGER IF EXISTS data_rights_requests_closed_with_deletion_guard ON data_rights_requests;
             DROP TRIGGER IF EXISTS persons_closed_with_deletion_guard ON persons;
             DROP TRIGGER IF EXISTS users_closed_with_deletion_guard ON users;

@@ -19,6 +19,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use Throwable;
 
 /**
  * Everything that is said about a deletion, one method per notice (plan-WP-08 decisions 29, 33, 42 and 51; CR-28). Who is
@@ -196,6 +197,9 @@ final class DeletionNotices
                         $this->send($user, $key, $values);
                     } catch (SmsUnavailable) {
                         // No SMS gateway here: the in-app notice stands, and an accept asked for the gateway first (DeletionChecks).
+                    } catch (Throwable $e) {
+                        // What this tells of is committed: a fault with one text is reported and never keeps the others from hearing it.
+                        report($e);
                     }
                 });
             }

@@ -29,6 +29,18 @@ final class SwitchedOff implements SwitchedOffPeople
     }
 
     /**
+     * "A person who is still there" for a raw query: not removed and not erased. Somebody who is switched off is still
+     * there: they may come back, so what others gave them, and their name in it, stays (decision 51). Person::present().
+     *
+     * @param  literal-string  $persons  the table `persons` or its alias, written in the code
+     * @return literal-string
+     */
+    public static function presentSql(string $persons): string
+    {
+        return "({$persons}.deleted_at IS NULL AND {$persons}.erased_at IS NULL)";
+    }
+
+    /**
      * "A person who can be shown" for a raw query: not removed, not erased, not switched off. Person::open() is this text.
      *
      * @param  literal-string  $persons  the table `persons` or its alias, written in the code
@@ -36,7 +48,7 @@ final class SwitchedOff implements SwitchedOffPeople
      */
     public static function openSql(string $persons): string
     {
-        return "({$persons}.deleted_at IS NULL AND {$persons}.erased_at IS NULL AND NOT ".self::sql("{$persons}.id").')';
+        return '('.self::presentSql($persons).' AND NOT '.self::sql("{$persons}.id").')';
     }
 
     /**
