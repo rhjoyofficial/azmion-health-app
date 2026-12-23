@@ -119,7 +119,8 @@ final class OwnDocuments
             // A note on any other status was written for colleagues (R9 (4)).
             'refusedReason' => $credential->status === CredentialStatus::Rejected->value ? $credential->check_note : null,
             'files' => array_values($credential->pages->map(fn (DoctorCredentialFile $page): array => $this->file($user, $page))->all()),
-            'removeUrl' => $isEditable && $isPending ? PublicUrl::to("/console/application/credentials/{$credential->id}") : null,
+            // One that was accepted once stays (RemoveDraftCredential).
+            'removeUrl' => $isEditable && $isPending && $credential->verified_at === null ? PublicUrl::to("/console/application/credentials/{$credential->id}") : null,
         ];
     }
 

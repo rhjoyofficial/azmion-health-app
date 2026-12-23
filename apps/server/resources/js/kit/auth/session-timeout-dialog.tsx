@@ -7,6 +7,8 @@
 import { router, usePage } from '@inertiajs/react';
 import {
     BadgeCheck,
+    Banknote,
+    CalendarDays,
     CalendarClock,
     FileText,
     House,
@@ -172,6 +174,13 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console/application',
         },
         {
+            key: 'schedule',
+            labelKey: 'nav.console.schedule',
+            icon: CalendarDays,
+            href: '/console/schedule',
+            permission: 'doctors.schedule.edit_own',
+        },
+        {
             key: 'credentials',
             labelKey: 'nav.console.credentials',
             icon: BadgeCheck,
@@ -184,6 +193,13 @@ const menus: Record<AuthSurface, NavNode[]> = {
             icon: UserRound,
             href: '/console/profile',
             permission: 'doctors.application.submit_own',
+        },
+        {
+            // No key, as the application: the offer flow begins before the approval.
+            key: 'fee-offers',
+            labelKey: 'fees.own.title',
+            icon: Banknote,
+            href: '/console/fee-offers',
         },
         {
             key: 'security',
@@ -217,8 +233,10 @@ export function AuthWorkArea({
         | 'home'
         | 'shifts'
         | 'application'
+        | 'schedule'
         | 'credentials'
         | 'profile'
+        | 'fee-offers'
         | 'security';
     children: ReactNode;
 }) {

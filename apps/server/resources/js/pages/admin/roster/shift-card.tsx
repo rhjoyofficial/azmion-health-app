@@ -3,8 +3,8 @@
 // no button).
 import { Ban, Pencil, Plus, Send, Trash2 } from 'lucide-react';
 import { Button } from '@/kit/actions/button';
-import { Badge } from '@/kit/display/badge';
 import {
+    MissingSeats,
     SeatList,
     ShiftStatusBadge,
     useShiftWords,
@@ -30,7 +30,6 @@ export function ShiftCard({
     const { actions, seats, shift, isPublished } = row;
     const holds = (role: ShiftSeat['role']) =>
         seats.some((seat) => seat.role === role);
-    const isOver = shift.status === 'closed' || shift.status === 'cancelled';
 
     return (
         <AdminCard
@@ -46,20 +45,7 @@ export function ShiftCard({
             ) : (
                 <SeatList seats={seats} onRemove={onRemove} />
             )}
-            {isOver || (holds('supervisor') && holds('duty_doctor')) ? null : (
-                <div className="flex flex-wrap gap-2">
-                    {holds('supervisor') ? null : (
-                        <Badge tone="warning">
-                            {t('roster.seats.no_supervisor')}
-                        </Badge>
-                    )}
-                    {holds('duty_doctor') ? null : (
-                        <Badge tone="warning">
-                            {t('roster.seats.no_duty_doctor')}
-                        </Badge>
-                    )}
-                </div>
-            )}
+            <MissingSeats shift={shift} seats={seats} isDraft={!isPublished} />
             <FreeTimes rows={row.freeTimesRemoved} />
             <div className="mt-auto flex flex-wrap gap-2">
                 {actions.addMember === null ? null : (

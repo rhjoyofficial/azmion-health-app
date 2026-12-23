@@ -127,6 +127,13 @@ export const formProps: ApplicationFormPageProps = {
             typeName: { bn: 'বিএমডিসি সনদ', en: 'BMDC registration' },
         },
     ],
+    checkedAgain: {
+        name: [],
+        bmdcNumber: [],
+        degrees: [],
+        specialities: [],
+        generalPractice: [],
+    },
     consent: consentText,
     choices: {
         sexes: ['female', 'male', 'other'],

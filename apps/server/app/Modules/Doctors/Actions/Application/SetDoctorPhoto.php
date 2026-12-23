@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Actions\Application;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Http\ETag;
 use App\Models\User;
 use App\Modules\Doctors\Support\DoctorPhotoFiles;
 use App\Modules\Doctors\Support\DoctorProblem;
@@ -38,7 +39,8 @@ final class SetDoctorPhoto
                 });
                 $doctor = $this->own->lockApplication($user);
                 $old = $doctor->photo_file_id;
-                $doctor->fill(['photo_file_id' => $photo->id])->touch();
+                $doctor->fill(['photo_file_id' => $photo->id])->save();
+                ETag::touch('doctors', $doctor->id);
                 $this->audit->audit('doctor.profile_updated', $doctor, ['photo_file_id' => $old], ['photo_file_id' => $photo->id]);
                 $this->photos->removeAfterCommit($old);
             }, 3);

@@ -14,19 +14,19 @@ use Illuminate\Auth\Access\Response;
 
 /**
  * The own application of a doctor login (plan-WP-11 decisions 4, 7, 9 and 11). The routes have no doctor in the address, so
- * each ability finds the row of the login itself: `can:doctor_application.view`, `can:doctor_application.edit` and so on. An
+ * each ability finds the row of the login itself: `can:doctor_application_view`, `can:doctor_application_edit` and so on. An
  * applicant holds no role, so no key is asked. Every refusal is a 404: a staff member, a patient and a doctor in another
  * status learn nothing.
  */
 final class DoctorApplicationPolicy extends BasePolicy
 {
-    /** Ability of the Gate => method, defined by the provider. @var array<string, string> */
+    /** Ability of the Gate => method, defined by the provider. No dot in a name: a name with a dot is a permission key. @var array<string, string> */
     public const array ABILITIES = [
-        'doctor_application.view' => 'view',
-        'doctor_application.edit' => 'edit',
-        'doctor_application.submit' => 'submit',
-        'doctor_application.withdraw' => 'withdraw',
-        'doctor_consent.give' => 'giveConsent',
+        'doctor_application_view' => 'view',
+        'doctor_application_edit' => 'edit',
+        'doctor_application_submit' => 'submit',
+        'doctor_application_withdraw' => 'withdraw',
+        'doctor_consent_give' => 'giveConsent',
     ];
 
     public function __construct(

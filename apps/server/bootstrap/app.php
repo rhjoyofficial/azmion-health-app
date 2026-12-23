@@ -62,6 +62,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
+        // Free text about a person is never old input in the session: a note or a reason of a refused form (WP-11, group C).
+        $exceptions->dontFlash(['note', 'reason']);
+
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );

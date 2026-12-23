@@ -82,7 +82,7 @@ final class RosterView
 
     public static function version(DutyShift $shift): string
     {
-        return (string) ETag::of($shift->getTable(), $shift->id);
+        return (string) ETag::of('duty_shifts', $shift->id);
     }
 
     /** Whether seats may still come and go: not cancelled and not over, by the clock. */

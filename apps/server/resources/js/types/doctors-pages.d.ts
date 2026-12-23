@@ -246,6 +246,17 @@ export type ApplicationFormPageProps = {
     /** Types not switched off; `isRequired` follows the specialities saved so far. */
     documentTypes: DocumentTypeChoice[];
     missingDocuments: MissingDocument[];
+    /**
+     * The ids of the accepted `credentials` that wait for a reviewer again when the doctor changes this (PapersToCheckAgain),
+     * so that the page can say it before the save. `generalPractice`: the speciality ids that ask for no certificate.
+     */
+    checkedAgain: {
+        name: string[];
+        bmdcNumber: string[];
+        degrees: string[];
+        specialities: string[];
+        generalPractice: string[];
+    };
     consent: DoctorConsentText;
     choices: {
         sexes: DoctorSex[];
@@ -488,7 +499,7 @@ export type SchedulePageProps = {
         preview: string;
         /** PUT { effective_from, blocks } with the version. */
         save: string;
-        /** POST { kind, starts_at, ends_at, note?, slot_minutes?, modes? }. */
+        /** POST { kind, starts_at, ends_at, note?, slot_minutes?, modes?, speciality_id? }. */
         addException: string;
     };
 };
@@ -1205,6 +1216,7 @@ export type RosterPageProps = {
               startsAt: IsoTime;
               reason:
                   | 'role_missing'
+                  | 'speciality_missing'
                   | 'not_approved'
                   | 'credentials_end'
                   | 'shift_overlap'
