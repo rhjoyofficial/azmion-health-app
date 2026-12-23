@@ -19,6 +19,7 @@ use Carbon\CarbonInterface;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use LogicException;
+use Throwable;
 
 /**
  * Everything that is said about a deletion, one method per notice (plan-WP-08 decisions 29, 33, 42 and 51; CR-28). Who is
@@ -44,6 +45,9 @@ final class DeletionNotices
     public const string UNTOLD = 'accounts.removed_deletion_untold';
 
     public const string STOPPED = 'accounts.deletion_stopped';
+
+    /** To operations: the text of an accept was not handed over, so somebody may not know that the account waits. */
+    public const string UNTEXTED = 'accounts.deletion_accept_untexted';
 
     public function __construct(
         private readonly Families $families,
@@ -81,7 +85,10 @@ final class DeletionNotices
         $told = $this->receivers($request);
         $date = self::day($request->erase_after ?? throw new LogicException('an accepted deletion has a date'));
         $key = self::keyFor($person, 'accepted');
-        $this->tell($told, $person, $key, ['date' => $date], inApp: $person->user_id === null);
+        if ($person->user_id === null) {
+            $this->tell($told, $person, $key, ['date' => $date], text: false);
+        }
+        $this->textAccept($told, $key, ['date' => $date]);
         if ($person->deleted_at !== null && $told === []) {
             $this->tellOperations($key, ['date' => $date]);
         }
@@ -200,6 +207,32 @@ final class DeletionNotices
                 });
             }
         }
+    }
+
+    /**
+     * The texts of an accept. The person is signed out and finds no notice in the app, so a text that could not be handed over
+     * is told to operations, once: they see on the list whom to call (review RW8F1, L5). One that goes wrong stops no other.
+     *
+     * @param  list<User>  $users
+     * @param  array<string, string>  $values
+     */
+    private function textAccept(array $users, string $key, array $values): void
+    {
+        DB::afterCommit(function () use ($users, $key, $values): void {
+            $given = 0;
+            foreach ($users as $user) {
+                try {
+                    $given += $this->send($user, $key, $values) ? 1 : 0;
+                } catch (SmsUnavailable) {
+                    continue;
+                } catch (Throwable $fault) {
+                    report($fault);
+                }
+            }
+            if ($given < count($users)) {
+                $this->tellOperations(self::UNTEXTED);
+            }
+        });
     }
 
     /** @param  array<string, string>  $values */

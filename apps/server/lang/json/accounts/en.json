@@ -1002,5 +1002,7 @@
     "accounts.phone_move.toast.refused": "The request was refused. No number was changed.",
     "accounts.phone_move.toast.returned": "The number is back and the account is open. Every device was signed out, and the owner must choose a new PIN.",
     "accounts.phone_move.toast.returned_changed": "The number is back and the account is open. Some things changed since the move and were not undone: read them here and ask the owner.",
+    "accounts.phone_move.toast.returned_off": "The number is back. The account stays switched off, because its owner asked for the deletion before the number was moved. Read here what else changed since the move, and ask the owner.",
+    "accounts.phone_move.toast.returned_undone": "The number is back and the account is open. The accept of the owner's own deletion was undone, because nobody else could look after the dependants of the family: that request is in progress again. Read here what else changed since the move, and ask the owner.",
     "accounts.phone_move.toast.warned": "The warning was sent to the old number."
 }

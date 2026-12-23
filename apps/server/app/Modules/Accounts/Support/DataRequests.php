@@ -80,9 +80,16 @@ final class DataRequests
             : $this->authorize($actor, $request->person_id, 'export');
     }
 
-    /** Who may list the requests of one person: as authorize() for an export, and the former managers once there is an export for them. */
+    /**
+     * Who may list the requests of one person: as authorize() for an export, and the former managers once there is an export
+     * for them. While a dependant is switched off (CR-28, decision 3) whoever may keep the record: the list then holds the
+     * accepted deletion alone (DataRightsLists::requestsOf).
+     */
     public function authorizeList(User $actor, string $personId): PersonBasis
     {
+        if ($this->access->basis($actor, $personId, Scope::SwitchedOffRecord) !== null) {
+            return $this->guard->authorize($actor, $personId, Scope::SwitchedOffRecord);
+        }
         $forFamily = $this->access->basis($actor, $personId, Scope::RemovedRecord) === null && $this->former->manages($actor, $personId)
             && DataRightsRequest::query()->where('person_id', $personId)->where('type', 'export')->where('origin', 'operations')->exists();
 
@@ -138,8 +145,13 @@ final class DataRequests
      * May the one who asked still ask for this today: the right this type is asked with, by plain reads that write nothing
      * into the audit context (decisions after review RW8D1). Ask it after lockPerson(), so the answer is true until the
      * transaction ends. What operations opened stands on the state of the record, not on the staff account that opened it.
-     * While the person is switched off (CR-28) nobody holds Manage: whoever asked for the deletion keeps it when it is their
-     * own closed login, or when they are a manager who could keep the record now.
+     *
+     * An asker who is switched off (CR-28) may come back and find everything as it was, so an open request of theirs waits
+     * (review RW8F1, M2) as long as an open login would give them the right.
+     *
+     * While the PERSON is switched off nobody holds Manage. Whoever asked for that deletion keeps the right when it is their
+     * own closed login, when they are a manager who could keep the record now, and when they are such a manager but switched
+     * off themself: the ones who are left can press Keep (that there is somebody is DeletionChecks' `no_manager`).
      */
     public function askerRight(DataRightsRequest $request): AskerRight
     {
@@ -150,8 +162,11 @@ final class DataRequests
         if ($request->type === 'deletion' && $request->status === 'switched_off') {
             return $this->rightWhileOff($request, $asker);
         }
-        if ($asker === null || ! in_array($asker->status, ['active', 'locked'], true)) {
+        if ($asker === null || ! in_array($asker->status, ['active', 'locked', 'closed'], true)) {
             return AskerRight::Lost;
+        }
+        if ($asker->status === 'closed') {
+            return $this->wouldHold($request, $asker) ? AskerRight::Paused : AskerRight::Lost;
         }
         $may = ($request->type === 'export' && $this->access->basis($asker, $request->person_id, Scope::RemovedRecord) !== null)
             || $this->guard->basisOf($asker, $request->person_id, Scope::Manage) !== null;
@@ -176,7 +191,30 @@ final class DataRequests
             };
         }
 
-        return $this->guard->basisOf($asker, $request->person_id, Scope::SwitchedOffRecord) === null ? AskerRight::Lost : AskerRight::Holds;
+        $still = $asker->status === 'closed' ? $this->families->managesInRows($asker, $request->person_id)
+            : $this->guard->basisOf($asker, $request->person_id, Scope::SwitchedOffRecord) !== null;
+
+        return $still ? AskerRight::Holds : AskerRight::Lost;
+    }
+
+    /** The right to ask of a switched-off login, by the rows alone: PersonAccess gives nobody a basis who cannot sign in. */
+    private function wouldHold(DataRightsRequest $request, User $asker): bool
+    {
+        $person = Person::query()->findOrFail($request->person_id);
+        if ($person->erased_at !== null) {
+            return false;
+        }
+        if ($person->deleted_at !== null) {
+            return $request->type === 'export' && ! $this->isRemovedPastWindow($person) && $this->former->manages($asker, $person->id);
+        }
+
+        return $person->user_id === $asker->id || $this->families->managesInRows($asker, $person->id);
+    }
+
+    /** Why a request is paused (AskerRight::Paused): the asker is switched off, else their login is locked. */
+    public function askerIsSwitchedOff(DataRightsRequest $request): bool
+    {
+        return User::query()->whereKey($request->requested_by)->where('status', 'closed')->exists();
     }
 
     /** A dependant removed longer ago than the restore window, neither brought back nor erased: only operations open a request for them (decision 49). */

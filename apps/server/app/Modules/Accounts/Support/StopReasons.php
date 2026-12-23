@@ -15,7 +15,7 @@ final class StopReasons
 {
     private const array KNOWN = [
         'legal_hold', 'last_adult', 'consent_given', 'dependant_restorable', 'export_open', 'account_locked', 'number_move_open',
-        'no_manager', 'requester_not_entitled', 'sms_unavailable', 'failed', 'open_critical_alert',
+        'no_manager', 'requester_not_entitled', 'sms_unavailable', 'failed', 'open_critical_alert', 'family_without_holder', 'notice_failed',
     ];
 
     public static function sentence(string $word): string

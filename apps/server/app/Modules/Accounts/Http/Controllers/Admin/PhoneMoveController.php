@@ -201,15 +201,18 @@ final class PhoneMoveController
     /** @throws AccountsProblem */
     public function approve(ApproveNumberMoveRequest $request, string $move, ApproveSupportNumberMove $approve): RedirectResponse
     {
-        $approve->handle(self::viewer($request), self::find($move)->id, (string) $request->validated('reason'), $request->checkedAt());
-
-        $found = self::find($move);
-        $since = ReturnMark::undoes($found)?->completed_at;
-        if ($since === null) {
+        $done = $approve->handle(self::viewer($request), self::find($move)->id, (string) $request->validated('reason'), $request->checkedAt());
+        if ($done === 'moved') {
             return self::done($move, 'accounts.phone_move.toast.approved');
         }
+        if ($done !== 'returned') {
+            // What became of the owner's own deletion is said first; both texts send staff to what else has changed.
+            return self::done($move, "accounts.phone_move.toast.{$done}");
+        }
+        $found = self::find($move);
+        $since = ReturnMark::undoes($found)?->completed_at;
 
-        return self::done($move, $this->families->changes($found, $since) === [] ? 'accounts.phone_move.toast.returned' : 'accounts.phone_move.toast.returned_changed');
+        return self::done($move, $since === null || $this->families->changes($found, $since) === [] ? 'accounts.phone_move.toast.returned' : 'accounts.phone_move.toast.returned_changed');
     }
 
     /** @throws AccountsProblem */

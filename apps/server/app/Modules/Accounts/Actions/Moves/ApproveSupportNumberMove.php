@@ -34,6 +34,7 @@ use App\Modules\Foundation\Support\DeviceSessionRevoker;
 use App\Modules\Foundation\Support\TicketKind;
 use Carbon\CarbonImmutable;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\QueryException;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\DB;
 use LogicException;
@@ -90,10 +91,12 @@ final class ApproveSupportNumberMove
 
     /**
      * @param  CarbonImmutable  $checkedAt  the time of the check the approver has read (phone_change_requests.checked_at)
+     * @return 'moved'|'returned'|'returned_off'|'returned_undone' the last three for a way back: the account is open; it stays
+     *                                                             switched off (CR-28); the accept of its deletion was taken back
      *
      * @throws AccountsProblem|AuthProblem|AuthorizationException
      */
-    public function handle(User $approver, string $requestId, string $reason, CarbonImmutable $checkedAt): void
+    public function handle(User $approver, string $requestId, string $reason, CarbonImmutable $checkedAt): string
     {
         if (! $this->stepUp->isFresh()) {
             throw AuthProblem::stepUpRequired();
@@ -104,21 +107,28 @@ final class ApproveSupportNumberMove
         }
 
         try {
-            $sentBack = DB::transaction(fn (): bool => $this->decide($approver, $requestId, $reason, $checkedAt), 2);
+            $done = DB::transaction(fn (): ?string => $this->decide($approver, $requestId, $reason, $checkedAt), 2);
         } catch (UniqueConstraintViolationException $taken) {
             // A sign-up took the new number between the check and the switch: everything rolled back.
             if (! str_contains($taken->getMessage(), 'users_phone_hash_kind_unique')) {
                 throw $taken;
             }
             throw new AccountsProblem('phone_move_unavailable', 409);
+        } catch (QueryException $refused) {
+            // Whoever came in since the move cannot be taken out: the only adult who would stay is switched off, and the owner is
+            // no longer in that family. Everything rolled back.
+            throw str_contains($refused->getMessage(), '(last-adult rule)') ? new AccountsProblem(FamiliesSinceMove::HEIR_OFF, 409) : $refused;
         }
-        if ($sentBack) {
-            throw new AccountsProblem('phone_move_check_again', 409);
-        }
+
+        return $done ?? throw new AccountsProblem('phone_move_check_again', 409);
     }
 
-    /** True when the request went back to be checked again; false when the account moved. */
-    private function decide(User $approver, string $requestId, string $reason, CarbonImmutable $checkedAt): bool
+    /**
+     * Null when the request went back to be checked again; else what handle() answers.
+     *
+     * @return 'moved'|'returned'|'returned_off'|'returned_undone'|null
+     */
+    private function decide(User $approver, string $requestId, string $reason, CarbonImmutable $checkedAt): ?string
     {
         // The families before the account, the order of every family Action (FamiliesSinceMove): a way back changes them too.
         $undone = ReturnMark::undoes(PhoneChangeRequest::query()->findOrFail($requestId));
@@ -146,7 +156,7 @@ final class ApproveSupportNumberMove
             $request->forceFill(['status' => 'pending', ...MoveDecision::UNCHECKED])->save();
             $this->audit->audit('phone_move.sent_back', $request, ['status' => 'verified'], ['status' => 'pending'], $active ? self::CHECKER_WITHOUT_KEY : self::CHECKER_GONE);
 
-            return true;
+            return null;
         }
 
         $from = MoveWait::until($request) ?? throw new AccountsProblem('phone_move_not_warned', 409);
@@ -171,7 +181,7 @@ final class ApproveSupportNumberMove
         // A new PIN before anything else (review RW8D2, M-5): somebody who has seen the old one could go straight in, and the
         // cool-off of decision 46 runs only after a reset.
         // A way back lifts the lock and its mark in the same UPDATE: the table lets no mark stand on an open account. The account is
-        // open again, or closed as it was when its owner asked for the deletion before the wrong move (CR-28).
+        // open again, or closed as it was when its owner asked for the deletion before the wrong move (CR-28, DeletionsSinceMove).
         $user->forceFill(['pin_reset_required' => true] + ($since === null ? [] : ['frozen_phone_hash' => null] + $this->deletions->loginAfter($user, $since)));
         $this->phones->to($user, $new);
         // Nothing won before the move acts after it: the tickets first, then the devices, as a staff lock does it.
@@ -183,19 +193,24 @@ final class ApproveSupportNumberMove
         if ($since !== null) {
             $this->events->handle($user, 'number_returned');
             $this->audit->audit('account.unlocked', $user, ['status' => 'locked'], ['status' => $user->status, 'pin_reset_required' => true], $reason);
-            $this->deletions->cancel($user, $since);
+            $deletions = $this->deletions->cancel($user, $since);
             $this->since->end($approver, $user, $since);
             $this->families->end($approver, $user, $since, $request->refresh()->completed_at ?? throw new LogicException("The way back {$request->id} is not completed."));
+            ($deletions['tell'])();
             // No link for the number given up: whoever holds it could lock the owner out with it once more.
             $this->notices->returnedAfterCommit($request, $user, $old, $new);
 
-            return false;
+            return match (true) {
+                $deletions['acceptUndone'] => 'returned_undone',
+                $user->status === 'closed' => 'returned_off',
+                default => 'returned',
+            };
         }
         // Made after the tickets are spent, and bound to the number that was replaced, as in ConfirmPhoneChange.
         $freeze = $this->issue->handle(TicketKind::Freeze, Surface::PatientWeb, $oldHash, $user->account_kind, $user->id)->ticket;
         $this->notices->completedAfterCommit($request, $user, $old, $new, PublicUrl::to('/freeze/'.$freeze));
 
-        return false;
+        return 'moved';
     }
 
     /** One conditional UPDATE: a request that is no longer `verified` completes nothing, whatever was read before. */
