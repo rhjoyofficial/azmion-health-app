@@ -222,3 +222,68 @@ describe('the release of a hold', () => {
         expectStepUpDialog();
     });
 });
+
+describe('another live hold on the same person', () => {
+    const [row, other] = holdsPage.holds.data;
+    const page = {
+        ...holdsPage,
+        holds: {
+            ...holdsPage.holds,
+            data: [{ ...row, otherHoldRemains: true }, other],
+        },
+    };
+    const words =
+        'Another hold on this person is still active. Releasing this one does not free them.';
+    const rowOf = (reason: string) =>
+        within(
+            screen
+                .getAllByRole('row')
+                .find((line) => within(line).queryByText(reason) !== null)!,
+        );
+
+    it('stands in the row, so that nobody takes the release for the end of it', () => {
+        renderKit(<LegalHolds {...page} />);
+
+        expect(rowOf(row.reason).getByText(words)).toBeInTheDocument();
+        expect(rowOf(other.reason).queryByText(words)).toBeNull();
+    });
+
+    it('is said again before the button of the release works', async () => {
+        const user = userEvent.setup();
+        renderKit(<LegalHolds {...page} />);
+
+        await user.click(rowOf(row.reason).getByRole('button'));
+
+        expect(
+            within(screen.getByRole('alertdialog')).getByText(words),
+        ).toBeInTheDocument();
+    });
+
+    it('is said beside a hold that is released already', () => {
+        renderKit(
+            <LegalHolds
+                {...page}
+                holds={{
+                    ...page.holds,
+                    data: [
+                        {
+                            ...row,
+                            otherHoldRemains: true,
+                            releasedAt: '2026-12-12T10:00:00+06:00',
+                            releasedByName: 'Rafiq Hasan',
+                            releaseReason: 'The court is done',
+                            releaseUrl: null,
+                        },
+                        other,
+                    ],
+                }}
+            />,
+        );
+
+        expect(
+            rowOf(row.reason).getByText(
+                'Another hold on this person is still active.',
+            ),
+        ).toBeInTheDocument();
+    });
+});

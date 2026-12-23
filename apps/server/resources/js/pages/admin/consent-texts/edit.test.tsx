@@ -268,6 +268,30 @@ describe('one consent text', () => {
         ).toBeInTheDocument();
     });
 
+    it('a draft with the same words in both languages says that a translation is missing', () => {
+        renderKit(
+            <ConsentTextEdit
+                {...draft}
+                texts={{
+                    ...draft.texts,
+                    bn: { ...draft.texts.bn, title: draft.texts.en.title },
+                }}
+                actions={{ ...draft.actions, publish: null }}
+            />,
+        );
+
+        expect(
+            screen.getByText(
+                'Each language needs its own title and its own text. Now one of them is the same in both languages. Write the translation and save it, then you can publish.',
+            ),
+        ).toBeInTheDocument();
+        expect(
+            screen.queryByText(
+                'Both languages are required before publishing.',
+            ),
+        ).toBeNull();
+    });
+
     it('a draft with one language empty cannot be published and says why', () => {
         renderKit(
             <ConsentTextEdit
