@@ -100,7 +100,8 @@ function Picture({
         return <NoPicture>{goneText}</NoPicture>;
     }
 
-    const srcSet = 'copies' in block ? srcSetOf(block.copies) : undefined;
+    const onSite = 'copies' in block;
+    const srcSet = onSite ? srcSetOf(block.copies) : undefined;
 
     return (
         <figure className="flex flex-col gap-2">
@@ -115,8 +116,12 @@ function Picture({
                     loading="lazy"
                     decoding="async"
                     className={cn(
-                        'h-auto max-w-full',
-                        look === 'reading' ? 'w-full rounded-xl' : 'rounded-md',
+                        // The website does not know the size yet: a box of 3 to 2 keeps the room, so that the
+                        // text does not jump; a picture of another shape stands whole inside it.
+                        onSite
+                            ? 'aspect-3/2 w-full bg-surface-sunken object-contain'
+                            : 'h-auto max-w-full',
+                        look === 'reading' ? 'rounded-xl' : 'rounded-md',
                     )}
                 />
             )}

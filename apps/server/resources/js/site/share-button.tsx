@@ -31,7 +31,7 @@ export function ShareButton({ url, title }: { url: string; title: string }) {
     return (
         <div
             data-print="hide"
-            className="flex max-w-full flex-wrap items-center gap-2 max-md:-ms-5"
+            className="-ms-5 flex max-w-full flex-wrap items-center gap-2"
         >
             {canShare ? (
                 <Button variant="ghost" icon={Share2} onClick={share}>
