@@ -6,9 +6,12 @@ use App\Core\Auth\BasePolicy;
 use App\Models\User;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\LegalHold;
+use App\Modules\Accounts\Models\PhoneChangeRequest;
 use App\Modules\Accounts\Policies\DataRightsRequestPolicy;
 use App\Modules\Accounts\Policies\LegalHoldPolicy;
+use App\Modules\Accounts\Policies\PhoneChangeRequestPolicy;
 use App\Modules\Accounts\Support\DataRequests;
+use App\Modules\Accounts\Support\MoveDeciders;
 use App\Modules\Admin\Policies\SettingDefinitionPolicy;
 use App\Modules\Foundation\Support\PermissionSet;
 use Illuminate\Auth\Access\Response;
@@ -42,11 +45,14 @@ function policyScopeRows(): array
 {
     $request = static fn (User $user): array => [$user, DataRightsRequest::factory()->create(['assigned_to' => $user->id])];
     $hold = static fn (User $user): array => [$user, LegalHold::factory()->create()];
+    $move = static fn (User $user): array => [$user, PhoneChangeRequest::factory()->support()->create()];
     $user = static fn (User $user): array => [$user];
 
     return [
         DataRightsRequestPolicy::class => [DataRequests::PROCESS, ['OPS', 'ADM', 'DOC', 'ML'], ['viewAny' => $user, 'view' => $request, 'update' => $request, 'create' => $user, 'accept' => $request, 'undoAccept' => $request]],
         LegalHoldPolicy::class => [LegalHoldPolicy::KEY, ['ADM'], ['viewAny' => $user, 'create' => $user, 'release' => $hold]],
+        // `object` asks for no key: it is the owner's own, and none of these roles owns the account that would be moved.
+        PhoneChangeRequestPolicy::class => [MoveDeciders::KEY, ['OPS', 'ADM'], ['object' => $move, 'decide' => $move]],
     ];
 }
 
@@ -105,6 +111,23 @@ it('lets an admin with the key accept a deletion or undo it, and no other role, 
     $request = DataRightsRequest::factory()->create(['type' => 'deletion']);
     expect(app(DataRightsRequestPolicy::class)->accept($admin, $request)->allowed())->toBeFalse()
         ->and(app(DataRightsRequestPolicy::class)->undoAccept($admin, $request)->allowed())->toBeFalse();
+});
+
+it('names only operations and admin as deciders of a number move, whatever role was given the key (decision 37)', function (): void {
+    AccessFixtures::boot();
+    DB::statement('ALTER TABLE role_permissions DISABLE TRIGGER USER');
+    DB::insert('INSERT INTO role_permissions (role_id, permission_id) SELECT r.id, p.id FROM roles r, permissions p WHERE r.has_login AND p.key = ? ON CONFLICT DO NOTHING', [MoveDeciders::KEY]);
+    DB::statement('ALTER TABLE role_permissions ENABLE TRIGGER USER');
+    app(PermissionSet::class)->flush();
+    $may = [];
+
+    foreach (DB::table('roles')->where('has_login', true)->orderBy('code')->pluck('code') as $role) {
+        if (MoveDeciders::mayDecide(FactorsFixtures::user([(string) $role])->id)) {
+            $may[] = $role;
+        }
+    }
+
+    expect($may)->toBe(['ADM', 'OPS']);
 });
 
 it('holds every method of every record Policy of the modules', function (): void {
