@@ -131,7 +131,9 @@ export default function DoctorApplicationShow(
                         <span className="text-mono">
                             {applicant.bmdcNumber}
                         </span>
-                        {showsOtherNumber ? <NumberMatch match="other" /> : null}
+                        {showsOtherNumber ? (
+                            <NumberMatch match="other" />
+                        ) : null}
                     </Fact>
                     {props.submittedAt === null ? null : (
                         <Fact label={t('doctors_admin.facts.sent')}>
@@ -244,9 +246,7 @@ function Review({
                   judged.length < waiting.length
                       ? t('doctors_admin.decide.open.documents')
                       : null,
-                  hasOtherNumber
-                      ? t('doctors_admin.decide.open.number')
-                      : null,
+                  hasOtherNumber ? t('doctors_admin.decide.open.number') : null,
                   hasAllTicks ? null : t('doctors_admin.decide.open.ticks'),
               ].filter((text): text is string => text !== null)
             : [];
