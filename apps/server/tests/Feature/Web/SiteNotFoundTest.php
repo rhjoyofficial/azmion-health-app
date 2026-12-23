@@ -3,7 +3,9 @@
 declare(strict_types=1);
 
 use App\Core\Time\Clock;
+use App\Modules\Admin\Models\CmsEntry;
 use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Testing\TestResponse;
@@ -72,6 +74,98 @@ it('gives the same 404 for a page that exists and is not live here', function (C
         DB::table('cms_entries')->where('slug', 'about')->update(['status' => 'archived']);
     }, '/bn/about'],
 ]);
+
+it('gives a topic of the blog that is not one of the live ones the common 404, byte for byte (decision 22)', function (string $query): void {
+    $heart = SiteFixtures::topic('heart');
+    $off = SiteFixtures::topic('off', ['is_active' => false]);
+    [$english, $coming] = [SiteFixtures::topic('english'), SiteFixtures::topic('coming')];
+    SiteFixtures::topic('unused');
+    $post = CmsEntry::query()->where('kind', 'post')->where('slug', 'first-post');
+    SiteFixtures::putTopics((clone $post)->where('locale', 'bn')->sole(), $heart, $off);
+    SiteFixtures::putTopics((clone $post)->where('locale', 'en')->sole(), $english);
+    $tomorrow = CmsFixtures::entry('post', 'tomorrow', 'bn');
+    CmsFixtures::schedule($tomorrow, CmsFixtures::newest($tomorrow), app(Clock::class)->now()->addDay()->format('Y-m-d H:i:s.uP'));
+    SiteFixtures::putTopics($tomorrow, $coming);
+    $this->get('/bn/blog?topic=heart')->assertOk();
+
+    $unknown = $this->get('/bn/unknown-slug')->assertNotFound();
+    $answer = $this->get("/bn/blog?{$query}")->assertNotFound();
+
+    expect(SiteFixtures::withoutUrl($answer))->toBe(SiteFixtures::withoutUrl($unknown))
+        ->and(siteStableHeaders($answer))->toBe(siteStableHeaders($unknown));
+})->with([
+    'unknown' => 'topic=nothing', 'switched off' => 'topic=off', 'of the other language only' => 'topic=english', 'of a coming post only' => 'topic=coming',
+    'no post' => 'topic=unused', 'capital letters' => 'topic=Heart', 'a list' => 'topic[]=heart', 'empty' => 'topic=', 'too long' => 'topic='.str_repeat('a', 81),
+    'crooked bytes' => 'topic=heart%FF', 'with a cursor' => 'topic=off&cursor=first-post',
+]);
+
+it('has the 404 for every other refusal of a website page too', function (Closure $refuse): void {
+    config(['app.debug' => false]);
+    Route::middleware('site')->get('{locale}/_site-test/refused', $refuse);
+    $path = '/bn/_site-test/refused';
+
+    $unknown = $this->get('/bn/unknown-slug')->assertNotFound();
+    $page = $this->get($path)->assertNotFound();
+    expect(SiteFixtures::withoutUrl($page))->toBe(SiteFixtures::withoutUrl($unknown))
+        ->and(siteStableHeaders($page))->toBe(siteStableHeaders($unknown));
+
+    expect($this->getJson($path)->assertNotFound()->getContent())->toBe($this->getJson('/bn/unknown-slug')->getContent());
+    $this->withHeaders(SiteFixtures::visit())->get($path)->assertNotFound()->assertJsonPath('props.status', 404);
+})->with([
+    '400' => [fn () => abort(400, 'Not yours')],
+    '401' => [fn () => abort(401, 'Not yours')],
+    '402' => [fn () => abort(402, 'Not yours')],
+    '405' => [fn () => abort(405, 'Not yours')],
+    '409' => [fn () => abort(409, 'Not yours')],
+    '410' => [fn () => abort(410, 'Not yours')],
+    '413' => [fn () => abort(413, 'Not yours')],
+    '422' => [fn () => abort(422, 'Not yours')],
+    'a value the framework refuses' => [fn (Request $request) => $request->validate(['page' => 'required'])],
+]);
+
+it('answers a form sent to the website with the common 404, whether the address is a page or not', function (string $method, string $path): void {
+    config(['app.debug' => false]);
+    $unknown = $this->get('/bn/unknown-slug')->assertNotFound();
+    $left = (int) $unknown->headers->get('X-RateLimit-Remaining');
+
+    $answer = $this->call($method, $path, ['name' => 'typed-words'])->assertNotFound();
+
+    expect(SiteFixtures::withoutUrl($answer))->toBe(SiteFixtures::withoutUrl($unknown))
+        ->and(siteStableHeaders($answer))->toBe(siteStableHeaders($unknown))
+        ->and($answer->headers->has('Allow'))->toBeFalse()
+        // It counts once, like any other view.
+        ->and((int) $answer->headers->get('X-RateLimit-Remaining'))->toBe($left - 1);
+})->with(['POST', 'PUT', 'PATCH', 'DELETE'])->with(['/bn/unknown-slug', '/bn/faq', '/bn', '/bn/blog/first-post', '/bn/a/b/c']);
+
+it('gives such a form the language of its address, and JSON to a call that asks for JSON', function (): void {
+    config(['app.debug' => false]);
+
+    expect(SiteFixtures::page($this->post('/en/faq')->assertNotFound())['props']['prefs']['locale'])->toBe('en')
+        ->and($this->postJson('/bn/faq')->assertNotFound()->getContent())->toBe($this->getJson('/bn/unknown-slug')->getContent());
+});
+
+it('leaves the 405 of every other surface as it was', function (string $method, string $path): void {
+    config(['app.debug' => false]);
+    $answer = $this->call($method, $path)->assertStatus(405);
+
+    expect((string) $answer->getContent())->not->toContain('website/error')->and($answer->headers->has('Allow'))->toBeTrue();
+})->with([['GET', '/locale'], ['DELETE', '/app/sign-in'], ['PUT', '/locale'], ['POST', '/robots.txt'], ['POST', '/'], ['POST', '/up']]);
+
+it('gives an address with crooked escapes the 404 of its language', function (string $path, string $locale): void {
+    config(['app.debug' => false]);
+    $answer = $this->get($path)->assertNotFound();
+
+    expect(SiteFixtures::withoutUrl($answer))->toBe(SiteFixtures::withoutUrl($this->get("/{$locale}/unknown-slug")))
+        ->and($answer->headers->get('X-Robots-Tag'))->toBe('noindex, nofollow')
+        ->and((string) $answer->getContent())->not->toContain('%FF');
+})->with([['/bn/%FF', 'bn'], ['/en/blog/%C3%28', 'en']]);
+
+it('gives a form that is too large for the server the same 404', function (): void {
+    config(['app.debug' => false]);
+    $answer = $this->call('POST', '/bn/faq', server: ['CONTENT_LENGTH' => (string) PHP_INT_MAX])->assertNotFound();
+
+    expect(SiteFixtures::withoutUrl($answer))->toBe(SiteFixtures::withoutUrl($this->get('/bn/unknown-slug')));
+});
 
 it('knows no 403: what a visitor may not see is the common 404, byte for byte (lead decision T8)', function (Closure $refuse): void {
     config(['app.debug' => false]);
