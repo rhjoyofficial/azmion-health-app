@@ -45,7 +45,10 @@ const RECORD_HISTORY_ACTIONS = [
     'cms_entries' => [
         'cms.entry_created', 'cms.version_saved', 'cms.version_restored', 'cms.published', 'cms.scheduled',
         'cms.unpublished', 'cms.legal_draft_set', 'cms.legal_draft_cleared', 'cms.order_set', 'cms.schedule_folded',
+        'cms.topics_set',
     ],
+    // Blog topics have no history page; their actions are named for the day one shows them (plan-WP-10 decision 22a).
+    'cms_topics' => ['cms.topic_created', 'cms.topic_changed', 'cms.topic_deleted'],
 ];
 
 beforeEach(function (): void {

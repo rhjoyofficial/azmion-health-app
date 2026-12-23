@@ -4,6 +4,8 @@ import { screen } from '@testing-library/react';
 import type { ComponentType } from 'react';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { messagesFor, renderKit } from '@/kit/test/render';
+import { siteContentProps } from '@/kit/test/site-fixtures-content';
+import { siteDoctorFixtures } from '@/kit/test/site-fixtures-doctors';
 import { siteProps } from '@/kit/test/site-props';
 import SiteError from './error';
 
@@ -33,21 +35,40 @@ const modules = import.meta.glob<{ default: ComponentType }>(
     { eager: true },
 );
 
-it.each(Object.keys(modules))('%s names the tab by its heading', (file) => {
+/** The props of a page: the server names the tab with `seo.title` (plan-WP-10 decision 11). */
+function propsOf(file: string): Record<string, unknown> {
+    const name = file.replace(/^\.\/(.*)\.tsx$/, '$1');
+    const content: Record<string, Record<string, unknown>> = siteContentProps(
+        'bn',
+    );
+
+    return content[name] ?? siteDoctorFixtures[name] ?? {};
+}
+
+it.each(Object.keys(modules))('%s names the tab', (file) => {
     titles.length = 0;
     const { default: Page } = modules[file]!;
-    renderKit(<Page />, { locale: 'bn' });
+    const props = propsOf(file);
+    renderKit(<Page {...props} />, { locale: 'bn' });
 
     const heading = screen.getByRole('heading', { level: 1 }).textContent;
+    const { title } = (props.seo ?? { title: heading }) as { title: string };
     expect(heading).not.toBe('');
-    expect(titles).toContain(heading);
+    expect(title).not.toBe('');
+    expect(titles).toContain(title);
 });
 
 describe.each(['bn', 'en'] as const)('the error page, %s', (locale) => {
     it.each([404, 429, 500, 503] as const)(
         'status %i shows the words of its own status',
         (status) => {
-            renderKit(<SiteError status={status} />, { locale });
+            renderKit(
+                <SiteError
+                    {...siteContentProps(locale).error}
+                    status={status}
+                />,
+                { locale },
+            );
 
             expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
                 messagesFor(locale)[`feedback.error_page.${status}.title`]!,

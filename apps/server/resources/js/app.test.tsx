@@ -8,6 +8,7 @@ import userEvent from '@testing-library/user-event';
 import { expect, it, vi } from 'vite-plus/test';
 import { loadMessages } from '@/kit/i18n/messages';
 import { messagesFor } from '@/kit/test/render';
+import { siteContentProps } from '@/kit/test/site-fixtures-content';
 import { siteProps } from '@/kit/test/site-props';
 
 // The setup file replaces Inertia; this test is about the real one.
@@ -25,6 +26,13 @@ const COMPONENTS: Record<string, string> = {
     '/bn/faq': 'website/faq',
     '/account/freeze': 'website/freeze',
 };
+const content = siteContentProps('bn');
+const CONTENT: Record<string, object> = {
+    '/bn': content.home,
+    '/bn/faq': content.faq,
+};
+const HOME = content.home.hero!.headline;
+const FAQ = content.faq.seo.title;
 const asked: string[] = [];
 
 function serve(path: string) {
@@ -46,6 +54,7 @@ function serve(path: string) {
             },
             state: 'invalid',
             actions: { home: '/bn' },
+            ...CONTENT[path],
         },
     };
 }
@@ -82,11 +91,11 @@ it('two visits, a switch and Back; then a page of another surface', async () => 
     document.body.append(page, place);
 
     await import('./app');
-    await heading('হোম পেজ');
+    await heading(HOME);
     expect.soft(vi.mocked(loadMessages).mock.calls).toEqual([['bn', 'site']]);
 
     router.visit('/bn/faq');
-    await heading('সাধারণ প্রশ্ন ও উত্তর');
+    await heading(FAQ);
     const user = userEvent.setup();
     await user.click(footer().getByRole('button', { name: 'বড় লেখা' }));
     await waitFor(() => expect(root).toHaveClass('large-text'));
@@ -96,7 +105,7 @@ it('two visits, a switch and Back; then a page of another surface', async () => 
 
     // Back: the entry was kept before the switches were pressed.
     window.history.back();
-    await heading('হোম পেজ');
+    await heading(HOME);
     await waitFor(() => expect(asked).toHaveLength(5));
     expect(asked.at(-1)).toBe('/bn');
     await waitFor(() => {
@@ -109,7 +118,7 @@ it('two visits, a switch and Back; then a page of another surface', async () => 
 
     // Forward: this entry has the values of the cookies, so nothing is asked again.
     window.history.forward();
-    await heading('সাধারণ প্রশ্ন ও উত্তর');
+    await heading(FAQ);
     expect(root).toHaveClass('large-text');
     expect(asked).toHaveLength(5);
     // The website never asked for more than its own words.

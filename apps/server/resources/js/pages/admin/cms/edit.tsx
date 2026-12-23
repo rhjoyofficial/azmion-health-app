@@ -7,6 +7,8 @@
 // apps: text nodes only. Delete image (decision 44, WP-09 step 4 F-C2): only for a picture the
 // server sent a link for (`imageDeleteUrls`, or the `deleteUrl` of an upload on this page), with a
 // reason; a refusal (image_in_use) stays in the dialog, a picture taken back shows words.
+// The topics of a blog post (plan-WP-10 decision 22a) belong to the post, not to a version: they are
+// saved on their own and are on the website at once.
 import { Link, router, usePage } from '@inertiajs/react';
 import { History, ImageOff, Save } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -18,18 +20,182 @@ import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
 import { fieldBox } from '@/kit/forms/field-styles';
-import { FormField } from '@/kit/forms/form-field';
+import { FilterChip } from '@/kit/forms/filter-chip';
+import { FieldError, FormField } from '@/kit/forms/form-field';
 import { TextInput } from '@/kit/forms/text-input';
 import { Textarea } from '@/kit/forms/textarea';
 import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import { cn } from '@/lib/utils';
-import type { CmsBlock, CmsEditPageProps, CmsKind } from '@/types/admin-pages';
+import type {
+    CmsBlock,
+    CmsEditPageProps,
+    CmsEntryTopics,
+    CmsKind,
+} from '@/types/admin-pages';
 
 const ORDERED_KINDS: CmsKind[] = ['service', 'faq', 'legal'];
 
 const REASON = { minLength: 1, maxLength: 500 };
+
+const sameList = (a: readonly string[], b: readonly string[]) =>
+    a.length === b.length && a.every((id, index) => id === b[index]);
+
+/**
+ * The topics of a post. The ticks, the list they started from and the row version of that list are one
+ * snapshot, so a save never sends old ticks with a newer version: when the page brings a newer
+ * version, unchanged ticks follow the server; changed ticks keep their old version and the save is
+ * refused as stale, and only then the server's list takes their place.
+ */
+function TopicPicker({
+    topics,
+    version,
+    error,
+    stale,
+}: {
+    topics: CmsEntryTopics;
+    version: string;
+    error?: string;
+    stale: boolean;
+}) {
+    const { t, locale } = useI18n();
+    const errorId = useId();
+    const [busy, setBusy] = useState(false);
+    const [snapshot, setSnapshot] = useState({
+        version,
+        saved: topics.chosen,
+        picked: topics.chosen,
+    });
+
+    if (snapshot.version !== version) {
+        const untouched = sameList(snapshot.picked, snapshot.saved);
+        const arrived = sameList(snapshot.picked, topics.chosen);
+
+        if (untouched || arrived || stale) {
+            setSnapshot({
+                version,
+                saved: topics.chosen,
+                picked: topics.chosen,
+            });
+        } else if (sameList(snapshot.saved, topics.chosen)) {
+            // Something else of the post changed (it was published): the ticks still stand on this list.
+            setSnapshot({ ...snapshot, version });
+        }
+    }
+
+    // A topic deleted meanwhile is no longer offered, so it is not sent again either.
+    const picked = snapshot.picked.filter((id) =>
+        topics.options.some((option) => option.id === id),
+    );
+    const nameOf = (option: CmsEntryTopics['options'][number]) => {
+        const name = locale === 'bn' ? option.nameBn : option.nameEn;
+
+        return option.isActive
+            ? name
+            : t('admin_cms.topics.off_mark', { name });
+    };
+    const inOrder = picked.flatMap((id) => {
+        const option = topics.options.find((item) => item.id === id);
+
+        return option ? [nameOf(option)] : [];
+    });
+    const tooMany = picked.length > topics.max;
+
+    const pick = (id: string, selected: boolean) =>
+        setSnapshot({
+            ...snapshot,
+            picked: selected
+                ? [...picked, id]
+                : picked.filter((item) => item !== id),
+        });
+
+    const save = () =>
+        router.visit(topics.saveUrl, {
+            method: 'put',
+            data: { topics: picked, version: snapshot.version },
+            // The article being written stays as it is: only the topics and the row come back, so the
+            // text on the page keeps the version it was based on.
+            only: ['topics', 'entry'],
+            preserveScroll: true,
+            preserveState: true,
+            onStart: () => setBusy(true),
+            onFinish: () => setBusy(false),
+        });
+
+    return (
+        <AdminCard title={t('admin_cms.topics.card')}>
+            {topics.options.length === 0 ? (
+                <p className="text-body text-text-secondary">
+                    {t('admin_cms.topics.none_yet')}
+                </p>
+            ) : (
+                <>
+                    <p className="text-small text-text-secondary">
+                        {t('admin_cms.topics.pick_help', { max: topics.max })}
+                    </p>
+                    <div
+                        role="group"
+                        aria-label={t('admin_cms.topics.card')}
+                        aria-describedby={error ? errorId : undefined}
+                        className="flex flex-wrap gap-2"
+                    >
+                        {topics.options.map((option) => {
+                            const selected = picked.includes(option.id);
+
+                            return (
+                                <FilterChip
+                                    key={option.id}
+                                    selected={selected}
+                                    disabled={
+                                        !selected && picked.length >= topics.max
+                                    }
+                                    onSelectedChange={(next) =>
+                                        pick(option.id, next)
+                                    }
+                                >
+                                    {nameOf(option)}
+                                </FilterChip>
+                            );
+                        })}
+                    </div>
+                    <FieldError id={errorId}>
+                        {tooMany
+                            ? t('admin_cms.topics.too_many', {
+                                  max: topics.max,
+                              })
+                            : error}
+                    </FieldError>
+                    <p aria-live="polite" className="text-body">
+                        {inOrder.length === 0
+                            ? t('admin_cms.topics.none_picked')
+                            : t('admin_cms.topics.in_order', {
+                                  names: inOrder.join(', '),
+                              })}
+                    </p>
+                    <Button
+                        variant="secondary"
+                        className="self-start"
+                        loading={busy}
+                        disabled={tooMany || sameList(picked, snapshot.saved)}
+                        onClick={save}
+                    >
+                        {t('admin_cms.topics.save_post')}
+                    </Button>
+                    <p className="text-small text-text-secondary">
+                        {t('admin_cms.topics.at_once')}
+                    </p>
+                </>
+            )}
+            <Link
+                href={topics.listUrl}
+                className="self-start text-label text-text-link underline-offset-4 hover:underline"
+            >
+                {t('admin_cms.topics.manage')}
+            </Link>
+        </AdminCard>
+    );
+}
 
 export default function CmsEdit({
     entry,
@@ -39,6 +205,7 @@ export default function CmsEdit({
     canPublishAsFinal,
     canClearLegalDraft,
     imageDeleteUrls,
+    topics,
     actions,
 }: CmsEditPageProps) {
     const { t } = useI18n();
@@ -528,6 +695,15 @@ export default function CmsEdit({
                                 {t('admin_cms.order.save')}
                             </Button>
                         </AdminCard>
+                    ) : null}
+
+                    {topics ? (
+                        <TopicPicker
+                            topics={topics}
+                            version={entry.version}
+                            error={pageErrors.topics}
+                            stale={pageErrors.stale_write !== undefined}
+                        />
                     ) : null}
 
                     <AdminCard title={t('admin_cms.versions.title')}>

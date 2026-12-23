@@ -42,5 +42,5 @@ it('takes ids only, never a free text, in the address', function (): void {
     SettingsFixtures::adminLogin(['ADM']);
 
     $this->patchJson('/admin/cms/topics/first')->assertNotFound();
-    $this->getJson('/admin/cms/topics')->assertNotFound();
+    $this->withHeaders(SettingsFixtures::inertia())->get('/admin/cms/topics')->assertOk();
 });

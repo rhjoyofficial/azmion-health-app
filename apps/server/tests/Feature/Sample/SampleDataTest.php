@@ -70,10 +70,10 @@ const SAMPLE_DATA_MENUS = [
     'PU' => ['home', 'security'],
     'OPS' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'staff', 'areas', 'helplines', 'hospitals', 'security'],
     'FIN' => ['home', 'settings-all', 'security'],
-    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ML' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
     'ADM' => [
-        'home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'roles', 'staff',
+        'home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'blog-topics', 'settings-all', 'roles', 'staff',
         'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'security',
     ],
     'APR' => ['home', 'settings-all', 'security'],

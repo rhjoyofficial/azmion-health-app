@@ -97,6 +97,13 @@ export const adminNav: NavNode[] = [
                 href: '/admin/cms/posts',
                 permissions: ['admin.web_pages.edit'],
             },
+            // WP-10 (decision 22a): the topics a blog post can have.
+            {
+                key: 'blog-topics',
+                labelKey: 'admin_nav.blog_topics',
+                href: '/admin/cms/topics',
+                permissions: ['admin.web_pages.edit'],
+            },
         ],
     },
     {

@@ -10,6 +10,7 @@
     "admin_settings.system_actor": "System",
     "admin_settings.error.time_format": "Type the time as YYYY-MM-DD HH:MM, in Dhaka time.",
     "admin_settings.error.time_past": "This time has passed. Choose now or a later time.",
+    "admin_settings.error.store_address": "is not the address of an app in {store}. Use only the short form, nothing after the app id: {example}",
     "admin_settings.error.no_target": "Not found. Choose one from the list.",
     "admin_settings.description": "Grouped by area. Every change asks for a reason and is logged.",
     "admin_settings.groups": "Groups",
