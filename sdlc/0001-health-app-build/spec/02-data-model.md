@@ -221,6 +221,8 @@ One row per stored object; DB keeps bucket + key, never a URL (FR-FND-10).
 | object_key | text | NOT NULL | path patterns in 01 section 9 |
 | mime | text | NOT NULL | checked against allowed types setting |
 | size_bytes | bigint | NOT NULL | CHECK (size_bytes >= 0) |
+| width_px | integer | NULL | whole pixels of a website picture as stored (originals under `cms/images/` only), so that a page keeps its place while it loads; CHECK both NULL or both > 0, with height_px |
+| height_px | integer | NULL | see width_px |
 | sha256 | bytea | NOT NULL | |
 | encryption | text | NOT NULL | CHECK IN ('envelope','bucket','none'); 'none' only for public-media |
 | wrapped_data_key | text | NULL | envelope key, encrypted with the app key |

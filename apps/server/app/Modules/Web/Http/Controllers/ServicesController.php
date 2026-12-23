@@ -36,7 +36,7 @@ final class ServicesController
         $services = $this->reader->listLive('service', $locale);
 
         $lowData = UiPreferences::for($request)->lowData();
-        $copies = $this->blocks->copies($lowData, $intro['blocks'] ?? [], ...array_column($services, 'blocks'));
+        $copies = $this->blocks->copies($intro['blocks'] ?? [], ...array_column($services, 'blocks'));
 
         return Inertia::render('website/services', [
             ...$this->props->page($request, new Seo(

@@ -26,7 +26,7 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-10 group T: SetCmsEntryTopics reads site.post_topics_max: 190 to 189.
 // plan-WP-10 group A: the pages read the two store addresses, the health note, the page size of the blog and the four counts
 // of the home page: 189 to 181.
-const SETTINGS_NOT_READ_YET_MAX = 179;
+const SETTINGS_NOT_READ_YET_MAX = 178;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -85,8 +85,6 @@ const SETTINGS_NOT_READ_YET = [
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
-    // plan-WP-10 decision 36, round 1.
-    'site.feeds_max_age_seconds',
 ];
 
 /**

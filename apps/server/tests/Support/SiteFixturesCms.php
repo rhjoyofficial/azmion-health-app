@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use App\Core\Time\Clock;
 use App\Modules\Admin\Models\CmsEntry;
+use Illuminate\Support\Facades\DB;
 
 /** Helpers of the website tests of group A (plan-WP-10 round 2): live CMS texts and the props of a page. */
 final class SiteFixturesCms
@@ -70,6 +71,12 @@ final class SiteFixturesCms
         $queries = SiteFixtures::queries(fn () => test()->get($address)->assertOk());
 
         return array_values(array_filter($queries, fn (string $sql): bool => preg_match('/\b(cms_\w+|files|consent_\w+|doctors)\b/', $sql) === 1));
+    }
+
+    /** Writes the size kept with a stored picture; null and null: not filled yet. */
+    public static function pictureSize(string $fileId, ?int $width, ?int $height): void
+    {
+        DB::table('files')->where('id', $fileId)->update(['width_px' => $width, 'height_px' => $height]);
     }
 
     /** @return array{type: string, spans: list<array<string, mixed>>} */

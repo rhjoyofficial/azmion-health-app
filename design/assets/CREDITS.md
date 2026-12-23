@@ -96,3 +96,7 @@ Kept on disk in `assets/photos/` for the record; no longer used in the Figma fil
 Notes (both sets)
 - Unsplash License and Pexels License: free for commercial use, no attribution required (credit kept here anyway). Not allowed: selling the photos unaltered, or implying the people endorse the service.
 - v1 note kept: older-woman-phone.jpg was posted by an organisation account (World Sikh Organization of Canada) under the normal Pexels License; it was replaced on the owner's ask to avoid religious imagery.
+
+## Picture of a link preview (23 Dec 2026)
+
+`apps/server/public/brand/og-default.png` (1200 x 630) is our own: `design/brand/svg/dorodi-mark-white.svg`, 340 px wide, in the middle of the brand colour #0E7C74. Made with ImageMagick; no outside picture. The white mark, because two leaves of the full-colour mark have the brand colour and vanish on it.

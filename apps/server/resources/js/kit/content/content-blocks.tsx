@@ -102,6 +102,10 @@ function Picture({
 
     const onSite = 'copies' in block;
     const srcSet = onSite ? srcSetOf(block.copies) : undefined;
+    const size =
+        onSite && block.width && block.height
+            ? { width: block.width, height: block.height }
+            : undefined;
 
     return (
         <figure className="flex flex-col gap-2">
@@ -109,6 +113,7 @@ function Picture({
                 <NoPicture>{block.alt}</NoPicture>
             ) : (
                 <img
+                    {...size}
                     src={block.url}
                     srcSet={srcSet}
                     sizes={srcSet ? sizes : undefined}
@@ -116,9 +121,10 @@ function Picture({
                     loading="lazy"
                     decoding="async"
                     className={cn(
-                        // The website does not know the size yet: a box of 3 to 2 keeps the room, so that the
-                        // text does not jump; a picture of another shape stands whole inside it.
-                        onSite
+                        // Width and height give the browser the shape, so it keeps the place and the text does not
+                        // jump; the classes keep the picture within the screen. A picture of the website whose size
+                        // is not known yet gets a box of 3 to 2 and stands whole inside it.
+                        onSite && !size
                             ? 'aspect-3/2 w-full bg-surface-sunken object-contain'
                             : 'h-auto max-w-full',
                         look === 'reading' ? 'rounded-xl' : 'rounded-md',

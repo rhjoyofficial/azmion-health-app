@@ -126,7 +126,8 @@ final class FileStore
 
     /**
      * A file the server made itself (prescription PDF, export, recording track): the type is declared by our code,
-     * so no upload type or size rule applies.
+     * so no upload type or size rule applies. A picture whose place a page keeps comes with its size in whole pixels, both
+     * sides or none.
      *
      * @param  string|resource  $content
      */
@@ -137,6 +138,8 @@ final class FileStore
         ?string $name = null,
         ?string $ownerPersonId = null,
         ?string $createdBy = null,
+        ?int $widthPx = null,
+        ?int $heightPx = null,
     ): StoredFile {
         if (preg_match('~^[a-z]+/[a-z0-9.+-]+$~', $mime) !== 1) {
             throw new InvalidArgumentException("not a media type: {$mime}");
@@ -144,7 +147,7 @@ final class FileStore
 
         $intake = $this->intake($content, null);
         try {
-            return $this->keep($path, $intake, $mime, $name, $ownerPersonId, $createdBy);
+            return $this->keep($path, $intake, $mime, $name, $ownerPersonId, $createdBy, $widthPx, $heightPx);
         } finally {
             fclose($intake['stream']);
         }
@@ -467,6 +470,8 @@ final class FileStore
         ?string $originalName,
         ?string $ownerPersonId,
         ?string $uploadedBy,
+        ?int $widthPx = null,
+        ?int $heightPx = null,
     ): StoredFile {
         $now = $this->clock->now();
         // The id of a public file stands in its address for ever: it must not tell when somebody uploaded it.
@@ -505,13 +510,15 @@ final class FileStore
         }
 
         try {
-            return DB::transaction(function () use ($id, $path, $key, $mime, $intake, $encryption, $wrapped, $originalName, $owner, $uploadedBy): StoredFile {
+            return DB::transaction(function () use ($id, $path, $key, $mime, $intake, $encryption, $wrapped, $originalName, $owner, $uploadedBy, $widthPx, $heightPx): StoredFile {
                 $file = new StoredFile;
                 $file->id = $id;
                 $file->bucket = $path->bucket;
                 $file->object_key = $key;
                 $file->mime = $mime;
                 $file->size_bytes = $intake['size'];
+                $file->width_px = $widthPx;
+                $file->height_px = $heightPx;
                 $file->sha256 = $intake['sha256'];
                 $file->encryption = $encryption;
                 $file->wrapped_data_key = $wrapped;

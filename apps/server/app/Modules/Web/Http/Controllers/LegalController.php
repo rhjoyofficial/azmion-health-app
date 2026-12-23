@@ -38,6 +38,7 @@ final class LegalController
         return Inertia::render('website/legal-index', [
             ...$this->props->page($request, new Seo(
                 title: Words::get('site.legal.heading'),
+                description: Words::get('site.seo.legal_description'),
                 canonical: SiteUrl::path('site.legal', $locale),
                 alternates: SiteAlternates::of('site.legal'),
             )),
@@ -57,6 +58,7 @@ final class LegalController
         return Inertia::render('website/legal-consent', [
             ...$this->props->page($request, new Seo(
                 title: Words::get('site.legal.consent_heading'),
+                description: Words::get('site.legal.consent_intro'),
                 canonical: SiteUrl::path('site.legal.consent', $locale),
                 alternates: SiteAlternates::of('site.legal.consent'),
             )),
