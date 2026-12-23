@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Modules\Doctors\Models;
 
+use App\Core\Audit\AuditField;
+use App\Core\Audit\DeclaresAuditFields;
 use App\Core\Database\ModuleRecord;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -12,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * The one row of a doctor's calendar: the version of the weekly plan and how far slots are made (plan-WP-11 decision 31).
  * Read only through this model: Support\CalendarLock is what writes it. The key is the doctor.
  */
-final class DoctorCalendar extends Model
+final class DoctorCalendar extends Model implements DeclaresAuditFields
 {
     use ModuleRecord;
 
@@ -21,6 +23,16 @@ final class DoctorCalendar extends Model
     protected $guarded = [];
 
     protected $primaryKey = 'doctor_id';
+
+    /**
+     * The hours a doctor works are on the public page: the log keeps the plan as it was and as it is.
+     *
+     * @return array<string, AuditField>
+     */
+    public function auditFields(): array
+    {
+        return ['blocks' => AuditField::Clear, 'effective_from' => AuditField::Clear];
+    }
 
     /** @return array<string, string> */
     protected function casts(): array

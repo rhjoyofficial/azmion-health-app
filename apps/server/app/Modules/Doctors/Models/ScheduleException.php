@@ -11,6 +11,7 @@ use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use App\Modules\Doctors\Support\DoctorRows;
 use App\Modules\Foundation\Support\PermissionKeys;
+use Carbon\CarbonImmutable;
 use Database\Factories\Doctors\ScheduleExceptionFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -21,6 +22,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 /**
  * Leave, a break, extra hours or a blocked window of a doctor (spec/02 schedule_exceptions, FR-DOC-04, FR-BKG-04).
  * Plain model (plan-WP-03 decision 8): no business rule here; the module's Actions own the rules.
+ *
+ * @property CarbonImmutable $starts_at
+ * @property CarbonImmutable $ends_at
  */
 #[UseFactory(ScheduleExceptionFactory::class)]
 final class ScheduleException extends Model implements DeclaresAuditFields

@@ -8,6 +8,7 @@ use App\Core\Auth\Contracts\DisplayNamesForKind;
 use App\Core\Auth\Contracts\SurfaceLanding;
 use App\Core\Settings\Contracts\ScopeTargets;
 use App\Core\Settings\SettingsService;
+use App\Modules\Doctors\Console\SlotsRebuildCommand;
 use App\Modules\Doctors\Contracts\BookableCheck;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DutyShift;
@@ -71,6 +72,10 @@ final class DoctorsServiceProvider extends ServiceProvider
         Gate::define(CredentialFilePolicy::VIEW, [CredentialFilePolicy::class, 'view']);
         foreach (DoctorApplicationPolicy::ABILITIES as $ability => $method) {
             Gate::define($ability, [DoctorApplicationPolicy::class, $method]);
+        }
+
+        if ($this->app->runningInConsole()) {
+            $this->commands([SlotsRebuildCommand::class]);
         }
 
         if ($this->app->routesAreCached()) {

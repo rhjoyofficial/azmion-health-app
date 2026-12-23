@@ -5,7 +5,7 @@
 // up it says so and offers to sign in again; the server has already ended the session. The frame
 // also shows the one-time "set up your authenticator again" banner after a recovery-code sign-in.
 import { router, usePage } from '@inertiajs/react';
-import { House, ShieldCheck, TimerReset } from 'lucide-react';
+import { CalendarDays, House, ShieldCheck, TimerReset } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -149,6 +149,13 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console',
         },
         {
+            key: 'schedule',
+            labelKey: 'nav.console.schedule',
+            icon: CalendarDays,
+            href: '/console/schedule',
+            permission: 'doctors.schedule.edit_own',
+        },
+        {
             key: 'security',
             labelKey: 'auth.security.title',
             icon: ShieldCheck,
@@ -176,7 +183,7 @@ export function AuthWorkArea({
 }: {
     surface: AuthSurface;
     title: string;
-    activeKey: 'home' | 'security';
+    activeKey: 'home' | 'security' | 'schedule';
     children: ReactNode;
 }) {
     const { t } = useI18n();
