@@ -6,12 +6,17 @@ namespace App\Modules\Doctors\Policies;
 
 use App\Core\Auth\BasePolicy;
 use App\Models\User;
+use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Support\ApplicationWindow;
+use App\Modules\Doctors\Support\OwnDoctor;
 use Illuminate\Auth\Access\Response;
 
 /**
- * The own application of an applicant (plan-WP-11 decisions 4, 7, 11; group A writes the rules here). Until then every
- * answer is a 404. The routes have no doctor in the address, so each ability asks for the row of the login itself:
- * `can:doctor_application.view`, `can:doctor_application.edit` and so on.
+ * The own application of a doctor login (plan-WP-11 decisions 4, 7, 9 and 11). The routes have no doctor in the address, so
+ * each ability finds the row of the login itself: `can:doctor_application.view`, `can:doctor_application.edit` and so on. An
+ * applicant holds no role, so no key is asked. Every refusal is a 404: a staff member, a patient and a doctor in another
+ * status learn nothing.
  */
 final class DoctorApplicationPolicy extends BasePolicy
 {
@@ -21,11 +26,17 @@ final class DoctorApplicationPolicy extends BasePolicy
         'doctor_application.edit' => 'edit',
         'doctor_application.submit' => 'submit',
         'doctor_application.withdraw' => 'withdraw',
+        'doctor_consent.give' => 'giveConsent',
     ];
+
+    public function __construct(
+        private readonly OwnDoctor $own,
+        private readonly ApplicationWindow $window,
+    ) {}
 
     public function view(User $user): Response
     {
-        return $this->notFound();
+        return $this->when($user, fn (Doctor $doctor): bool => true);
     }
 
     /**
@@ -34,16 +45,34 @@ final class DoctorApplicationPolicy extends BasePolicy
      */
     public function edit(User $user): Response
     {
-        return $this->notFound();
+        return $this->when($user, $this->window->isEditable(...));
     }
 
     public function submit(User $user): Response
     {
-        return $this->notFound();
+        return $this->edit($user);
     }
 
+    /** Only what was never sent. */
     public function withdraw(User $user): Response
     {
-        return $this->notFound();
+        return $this->when($user, fn (Doctor $doctor): bool => $doctor->status === DoctorStatus::Draft->value);
+    }
+
+    /**
+     * The consent page: after the approval only, and only for the own record (word of the lead, 23 Dec). An applicant agrees
+     * with the last step of the form (decision 9). The Action names the row it is about to write for.
+     */
+    public function giveConsent(User $user, ?Doctor $record = null): Response
+    {
+        return $this->when($user, fn (Doctor $own): bool => OwnDoctor::isPractising($own) && ($record === null || $record->is($own)));
+    }
+
+    /** @param  callable(Doctor): bool  $rule */
+    private function when(User $user, callable $rule): Response
+    {
+        $doctor = $this->own->of($user);
+
+        return $doctor !== null && $rule($doctor) ? Response::allow() : $this->notFound();
     }
 }

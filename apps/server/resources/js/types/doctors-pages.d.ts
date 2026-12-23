@@ -362,7 +362,10 @@ export type DoctorProfilePageProps = {
     actions: {
         /** PUT { languages, contact_phone }. */
         saveOwn: string;
-        /** POST multipart { bio_bn?, bio_en?, photo? }: takes the place of a change that waits. */
+        /**
+         * POST multipart { bio_bn?, bio_en?, photo?, remove_photo? }: takes the place of a change that waits. What it
+         * does not name stays, the photo that waits too; remove_photo takes that photo away.
+         */
         submitChange: string;
     };
 };

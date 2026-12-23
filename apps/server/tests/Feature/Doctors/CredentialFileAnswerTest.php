@@ -35,6 +35,10 @@ const WP11KB_PDF = "%PDF-1.7\n%wp11kb\n%%EOF\n";
 
 beforeEach(function (): void {
     $this->clock = AccessFixtures::boot();
+    // The real routes carry these names now; here the stand-ins answer to them.
+    foreach ([CredentialFileAnswer::OWNER_ROUTE, CredentialFileAnswer::STAFF_ROUTE] as $name) {
+        Route::getRoutes()->getByName($name)?->name('.real');
+    }
     $show = fn (Request $request, StoredFile $file) => app(CredentialFileAnswer::class)->answer($request, $file);
     Route::middleware(['web', 'auth', 'can:'.CredentialFilePolicy::VIEW.',file'])->get('/_kit/wp11kb/own/{file}', $show)->name(CredentialFileAnswer::OWNER_ROUTE);
     Route::middleware(['web', 'auth'])->get('/_kit/wp11kb/staff/{file}', $show)->name(CredentialFileAnswer::STAFF_ROUTE);
