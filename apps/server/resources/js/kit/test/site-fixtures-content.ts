@@ -60,6 +60,8 @@ const image = (
 ): SiteImageBlock => ({
     type: 'image',
     ...samplePicture(n),
+    width: 1440,
+    height: 960,
     alt,
     caption,
     missing: null,

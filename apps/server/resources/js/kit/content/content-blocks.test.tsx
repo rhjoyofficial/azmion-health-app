@@ -15,6 +15,8 @@ const GONE = 'This picture is no longer available';
 const picture: SiteImageBlock = {
     type: 'image',
     url: '/media/p1/960',
+    width: 1440,
+    height: 960,
     copies: [
         { url: '/media/p1/480', width: 480 },
         { url: '/media/p1/960', width: 960 },
