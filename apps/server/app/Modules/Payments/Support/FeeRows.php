@@ -33,9 +33,7 @@ final class FeeRows
     public function __construct(private readonly Clock $clock, private readonly AuditLogger $audit) {}
 
     /**
-     * Locks the doctor's row and gives its status and login as they are now.
-     *
-     * @return stdClass{id: string, user_id: string, status: string}
+     * Locks the doctor's row and gives its id, user_id and status as they are now.
      *
      * @throws ModelNotFoundException<Model> no such doctor, or an erased application
      */
@@ -115,7 +113,7 @@ final class FeeRows
                 ? new DoctorProblem('fee_just_changed', 409, namespace: 'fees') : $e;
         }
 
-        return FeeSchedule::query()->findOrFail($row->id);
+        return FeeSchedule::query()->whereKey($row->id)->firstOrFail();
     }
 
     /** Microseconds are bound as text: the query builder drops them from a Carbon value (CLAUDE.md trap). */
