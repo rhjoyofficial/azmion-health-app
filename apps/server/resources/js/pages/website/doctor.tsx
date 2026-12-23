@@ -136,6 +136,7 @@ function Fees({ fees }: { fees: readonly SiteDoctorFee[] }) {
 
 export default function Doctor({
     site,
+    seo,
     doctor,
     bookHref,
 }: SiteDoctorPageProps) {
@@ -161,7 +162,7 @@ export default function Doctor({
 
     return (
         <SiteShell frame={site} banner={<SampleDataRibbon />}>
-            <Head title={name} />
+            <Head title={seo.title} />
             <div className="mx-auto w-full max-w-[90rem] px-30 pt-8 pb-12 max-xl:px-6 max-md:px-4 max-md:pt-4 max-md:pb-8">
                 <Link
                     href={site.bookHref}

@@ -33,7 +33,7 @@ export function DoctorStrip({
     return (
         <section
             aria-labelledby="doctor-strip-heading"
-            className="@container grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-6"
+            className="@container grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-10 max-md:gap-y-5"
         >
             <h2
                 id="doctor-strip-heading"

@@ -24,6 +24,7 @@ const grid =
 
 export default function Doctors({
     site,
+    seo,
     doctors,
     listHref,
     filters,
@@ -178,7 +179,7 @@ export default function Doctors({
 
     return (
         <SiteShell frame={site} banner={<SampleDataRibbon />}>
-            <Head title={t('site.doctors.heading')} />
+            <Head title={seo.title} />
             <div className="mx-auto flex w-full max-w-[90rem] flex-col gap-8 px-30 pt-12 pb-18 max-xl:px-6 max-md:gap-6 max-md:px-4 max-md:pt-6 max-md:pb-10">
                 <div className="flex flex-col gap-2">
                     <h1 className="text-h1 break-words text-text-primary">
