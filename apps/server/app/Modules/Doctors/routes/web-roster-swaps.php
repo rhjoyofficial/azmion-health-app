@@ -2,7 +2,23 @@
 
 declare(strict_types=1);
 
-// Group E2, swap and give-up requests (decision 45), on both surfaces. The abilities are ready in DutyShiftPolicy:
-// requestSwap, answerSwap, withdrawSwap, manageMembers.
-// Every console route here: ['auth', 'device-session', 'surface:console', 'idle', 'throttle:api'], then its key or Policy
-// as middleware, below 'console'.
+use App\Modules\Doctors\Http\Controllers\Admin\RosterController;
+use App\Modules\Doctors\Http\Controllers\Console\ShiftSwapController;
+use App\Modules\Foundation\Support\PermissionKeys;
+use Illuminate\Support\Facades\Route;
+
+// Group E2, swap and give-up requests (decision 45), on both surfaces. {request} binds only what the reader has a part in:
+// the one who asked, the named colleague, the supervisor of the shift, the staff who plan (404 otherwise).
+Route::prefix('console/shifts/{shift}/swap-requests')->middleware(['auth', 'device-session', 'surface:console', 'idle'])->name('console.shifts.swaps.')->whereUuid(['shift', 'request'])
+    ->group(function (): void {
+        $own = 'can:'.PermissionKeys::SHIFT_SWAPS_REQUEST_OWN;
+        Route::post('', [ShiftSwapController::class, 'store'])->middleware([$own, 'throttle:api'])->defaults('surface', 'console')->name('store');
+        Route::post('{request}/answer', [ShiftSwapController::class, 'answer'])->middleware([$own, 'throttle:api'])->defaults('surface', 'console')->name('answer');
+        Route::delete('{request}', [ShiftSwapController::class, 'destroy'])->middleware([$own, 'throttle:api'])->defaults('surface', 'console')->name('destroy');
+        Route::post('{request}/decision', [ShiftSwapController::class, 'decide'])
+            ->middleware(['can:'.PermissionKeys::DOCTOR_ROSTER_MANAGE, 'throttle:api'])->defaults('surface', 'console')->name('decide');
+    });
+
+Route::post('admin/roster/swap-requests/{request}/decision', [RosterController::class, 'decideSwap'])
+    ->middleware(['auth', 'device-session', 'surface:admin', 'idle', 'can:'.PermissionKeys::DOCTOR_ROSTER_MANAGE, 'throttle:api'])
+    ->whereUuid('request')->defaults('surface', 'admin')->name('admin.roster.swaps.decide');

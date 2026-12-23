@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Database\RowVersion;
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
@@ -73,6 +74,9 @@ return new class extends Migration
             CREATE UNIQUE INDEX duty_shift_swap_requests_one_open_unique ON duty_shift_swap_requests (duty_shift_member_id)
                 WHERE status = 'open';
             SQL);
+
+        // An answer and a decision are given on what the page showed.
+        RowVersion::guard('duty_shift_swap_requests');
     }
 
     public function down(): void

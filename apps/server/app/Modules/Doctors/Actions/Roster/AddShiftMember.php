@@ -16,6 +16,7 @@ use App\Modules\Doctors\Support\SeatRules;
 use App\Modules\Doctors\Support\ShiftDesk;
 use App\Modules\Doctors\Support\ShiftLock;
 use App\Modules\Doctors\Support\ShiftSeats;
+use App\Modules\Doctors\Support\SwapRequests;
 use Illuminate\Support\Facades\Gate;
 
 /**
@@ -31,6 +32,7 @@ final class AddShiftMember
         private readonly ShiftDesk $desk,
         private readonly SeatRules $rules,
         private readonly ShiftSeats $seats,
+        private readonly SwapRequests $requests,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -61,6 +63,9 @@ final class AddShiftMember
 
             $gone = [];
             if ($role === MemberRole::Supervisor) {
+                if ($seat !== null && $shift->isLive()) {
+                    $this->requests->askAgain($shift, $seat->id); // the yes was for a duty doctor's seat
+                }
                 $old = DutyShiftMember::query()->where('duty_shift_id', $shift->id)->where('role', MemberRole::Supervisor->value)->first();
                 if ($old !== null) {
                     $this->seats->vacate($old, $actor, $reason);
