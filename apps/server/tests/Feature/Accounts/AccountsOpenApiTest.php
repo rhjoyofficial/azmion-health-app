@@ -21,7 +21,9 @@ use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Symfony\Component\Yaml\Yaml;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsFlowsFixtures;
+use Tests\Support\CmsFixtures;
 use Tests\Support\ConsentFixtures;
+use Tests\Support\ContentFixtures;
 use Tests\Support\DeletionFixtures;
 use Tests\Support\FlowsFixtures;
 use Tests\Support\MoveFixtures;
@@ -39,10 +41,8 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     RightsFixtures::cleanFiles();
+    ContentFixtures::removeObjects();
 });
-
-/** Routes of other work packages the file does not describe yet: WP-06 (app config) and WP-09 (public texts). A new one joins the file, not this list. */
-const OAP_NOT_YET = ['GET /meta/app-config', 'GET /cms/pages/{}', 'GET /cms/posts', 'GET /cms/posts/{}'];
 
 /** @return array<string, mixed> the parsed file */
 function oapFile(): array
@@ -114,7 +114,7 @@ it('names every route of /api/v1 and no other', function (): void {
         }
     }
 
-    expect(array_values(array_diff($routes, array_keys(oapOperations()))))->toBe(OAP_NOT_YET)
+    expect(array_values(array_diff($routes, array_keys(oapOperations()))))->toBe([])
         ->and(array_values(array_diff(array_keys(oapOperations()), $routes)))->toBe([]);
 });
 
@@ -146,6 +146,42 @@ it('says for each versioned write that it needs If-Match and what happens withou
     expect($headers)->toContain('IfMatch')
         ->and(array_map(strval(...), array_keys($described['responses'])))->toContain('412', '428');
 })->with(['PATCH /me/profile', 'PATCH /profiles/{}', 'PUT /profiles/{}/sharing']);
+
+it('describes what an app reads before anybody signs in: its settings, with and without a stored version', function (): void {
+    // An object also while it is empty: a generated client reads a map, never a list.
+    expect((string) oapMatches('/meta/app-config', 'get', $this->getJson('/api/v1/meta/app-config')->assertOk())->getContent())->toContain('"latest":{}');
+
+    DB::table('app_versions')->insert(['app' => 'patient_app', 'platform' => 'android', 'latest_version' => '1.2.0', 'min_supported_version' => '1.0.0', 'store_url' => null]);
+    $answer = oapMatches('/meta/app-config', 'get', $this->getJson('/api/v1/meta/app-config')->assertOk());
+    expect($answer->json('app.latest.patient_app.android.latest_version'))->toBe('1.2.0');
+    $this->getJson('/api/v1/meta/app-config', ['If-None-Match' => (string) $answer->headers->get('ETag')])->assertStatus(304);
+});
+
+it('describes the public texts of the website with every kind of block, and their refusals', function (): void {
+    $image = CmsFixtures::liveImage();
+    $spans = [['text' => 'Call '], ['text' => 'us', 'marks' => ['bold', 'italic'], 'href' => 'https://example.org/help']];
+    foreach (['page' => 'about', 'post' => 'a-post'] as $kind => $slug) {
+        $entry = CmsFixtures::entry($kind, $slug);
+        CmsFixtures::publish($entry, CmsFixtures::version($entry, ['blocks' => [
+            ['type' => 'heading', 'level' => 2, 'text' => 'Who we are'],
+            ['type' => 'paragraph', 'spans' => $spans],
+            ['type' => 'list', 'ordered' => false, 'items' => [$spans]],
+            ['type' => 'faq', 'question' => 'When?', 'answer' => $spans],
+            ['type' => 'callout', 'tone' => 'info', 'spans' => $spans],
+            CmsFixtures::imageBlock($image->id),
+            ['type' => 'button', 'label' => 'Call', 'href' => 'https://example.org/help'],
+            ['type' => 'divider'],
+        ]]));
+    }
+
+    foreach (['pages' => 'about', 'posts' => 'a-post'] as $list => $slug) {
+        expect(oapMatches("/cms/{$list}/{slug}", 'get', $this->getJson("/api/v1/cms/{$list}/{$slug}?locale=en")->assertOk())->json('blocks'))->toHaveCount(8);
+        oapMatches("/cms/{$list}/{slug}", 'get', $this->getJson("/api/v1/cms/{$list}/not-there?locale=en")->assertNotFound());
+        oapMatches("/cms/{$list}/{slug}", 'get', $this->getJson("/api/v1/cms/{$list}/{$slug}?locale=fr")->assertUnprocessable());
+    }
+    expect(oapMatches('/cms/posts', 'get', $this->getJson('/api/v1/cms/posts?locale=en&limit=1')->assertOk())->json('data'))->toHaveCount(1);
+    oapMatches('/cms/posts', 'get', $this->getJson('/api/v1/cms/posts?locale=fr')->assertUnprocessable());
+});
 
 it('describes the own account and the profiles', function (): void {
     [$user, $karim, $group, $child] = oapFamily();
