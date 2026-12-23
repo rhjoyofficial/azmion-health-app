@@ -258,11 +258,18 @@ it('asks for the last three digits, and writes nothing without them', function (
 /** Makes the case, and gives its request. */
 function dacCase(string $case): DataRightsRequest
 {
-    [$user, $person, , $child] = in_array($case, ['last_adult', 'no_manager', 'requester_not_entitled', 'dependant_restorable', 'same_person'], true)
+    [$user, $person, $group, $child] = in_array($case, ['last_adult', 'last adult, who may not manage', 'no_manager', 'requester_not_entitled', 'dependant_restorable', 'same_person'], true)
         ? RightsFixtures::family() : [...PeopleFixtures::patient(), null, null];
     switch ($case) {
         case 'last_adult':
             return DeletionFixtures::asked($person, $user);
+        case 'last adult, who may not manage':
+            // The holder is switched off already. The database counts this adult too, and must not be the one to say no.
+            [$aunt, $own] = PeopleFixtures::patient('Salma Khatun');
+            PeopleFixtures::adult($group, $own, manages: false);
+            DeletionFixtures::off($person, $user);
+
+            return DeletionFixtures::asked($own, $aunt);
         case 'no_manager':
             $request = DeletionFixtures::asked($child, $user);
             PhoneChangeRequest::factory()->support()->create(['user_id' => $user->id]);
@@ -345,6 +352,7 @@ it('refuses with a sentence under the button and writes nothing', function (stri
 })->with([
     ['legal_hold', 'A legal hold is on this person. Nothing can be deleted until it is released.', 'legal_hold'],
     ['last_adult', 'This person is the only adult who can look after the dependants of a family. Another adult must be added first, or the dependants removed.', 'last_adult_with_dependants'],
+    ['last adult, who may not manage', 'This person is the only adult who can look after the dependants of a family. Another adult must be added first, or the dependants removed.', 'last_adult_with_dependants'],
     ['open_critical_alert', DAC_BLOCKED.' '.DAC_CRITICAL, 'erasure_blocked'],
     ['two words nobody knows', DAC_BLOCKED.' '.DAC_OTHER.' '.DAC_CRITICAL, 'erasure_blocked'],
     ['the map of today', DAC_BLOCKED.' '.DAC_OTHER, 'erasure_blocked'],

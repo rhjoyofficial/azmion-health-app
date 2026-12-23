@@ -184,6 +184,8 @@ function soApprove(PhoneChangeRequest $request): void
 it('takes back every deletion asked since the wrong move, and an account switched off by one is on again', function (string $status): void {
     $group = PeopleFixtures::group($this->person);
     $child = PeopleFixtures::dependant($group);
+    // Without another adult the database refuses to switch the holder off (003090, the last-adult rule).
+    PeopleFixtures::adult($group, PeopleFixtures::patient('Nasrin')[1]);
     $old = (string) $this->user->phone_enc;
     MoveFixtures::moved($this->user, FlowsFixtures::phone(), ago: '3 days');
     $at = CarbonImmutable::now()->subDays(2);
