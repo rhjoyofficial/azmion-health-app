@@ -155,6 +155,18 @@ final class Families
     }
 
     /**
+     * This account is a live managing adult of the family the person is a live dependant of, whatever its login is now:
+     * somebody who is switched off is still in the family. It opens nothing; PersonAccess decides who may read or act.
+     */
+    public function managesInRows(User $user, string $personId): bool
+    {
+        return FamilyMember::query()->whereNull('left_at')->whereIn('member_role', ['holder', 'adult'])->where('can_manage_dependants', true)
+            ->whereIn('person_id', Person::query()->select('id')->where('user_id', $user->id)->whereNull('deleted_at'))
+            ->whereIn('family_group_id', FamilyMember::query()->select('family_group_id')->where('person_id', $personId)->where('member_role', 'dependant')->whereNull('left_at'))
+            ->exists();
+    }
+
+    /**
      * managersOf() for a module that holds only the id (decision 3, Interfaces 20): empty for an unknown id and for an erased
      * person. The own login is there whatever its status, so whoever sends something outward asks SwitchedOffPeople first.
      *

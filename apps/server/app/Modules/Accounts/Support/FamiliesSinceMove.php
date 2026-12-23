@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\DB;
  * The families of an account whose number comes back (plan-WP-08 decision 37, the way back point 9). An adult who came in by
  * an invitation this account sent since the wrong move leaves, as if the holder had taken them out, and so does whoever such
  * an adult let in when they held the family. A holder's place that went to one of them comes back to the account first.
+ * Nobody who is switched off (CR-28) is given a family: they cannot sign in to keep it. That holds for the account too: when
+ * a deletion its owner asked for before the move stands, the family goes to an adult who stays.
  * What a real person may have needed stands and is named to staff by changes(): a place given to somebody who was there
  * before, a dependant removed, a family left.
  *
@@ -36,6 +38,9 @@ final class FamiliesSinceMove
     private const string TIME = 'Y-m-d H:i:s.uP';
 
     private const array ADULTS = ['holder', 'adult'];
+
+    /** The refusal when nobody but a switched-off adult is left in a family (review RW8F1, L2). */
+    public const string HEIR_OFF = 'phone_move_heir_switched_off';
 
     public function __construct(
         private readonly Families $families,
@@ -63,6 +68,44 @@ final class FamiliesSinceMove
         $senders = $adults->push($accountId)->unique()->all();
         $caregivers = CaregiverLink::query()->whereIn('invited_by', $senders)->where('status', 'active')->where('created_at', '>=', $since->format(self::TIME))->pluck('caregiver_user_id');
         User::query()->whereKey([...$senders, ...$caregivers->all()])->orderBy('id')->lock('for no key update')->get(['id']);
+    }
+
+    /**
+     * Would a family of the account have dependants and nobody who can keep them, once those who came in since the move are
+     * out and if the account itself stayed switched off? Then its owner has to come back too (DeletionsSinceMove): the
+     * last-adult rule lets nobody else be taken out. Asked after lock(), before anything is written.
+     */
+    public function needOwner(string $accountId, CarbonImmutable $since): bool
+    {
+        $own = $this->personOf($accountId);
+        foreach ($own === null ? [] : $this->groupIds($own, $since) as $groupId) {
+            $leaving = $this->leaving($groupId, $accountId, $since);
+            $inIt = $this->rowsOf($groupId, $own->id)->whereNull('left_at')->exists() || $leaving->contains('member_role', 'holder');
+            if ($inIt && LastKeepers::noneWithout($groupId, [$own->id, ...array_values($leaving->pluck('person_id')->map(strval(...))->all())])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * The accounts that go with the move, by family: who came in since on its word.
+     *
+     * @return array<string, list<string>> family id => user ids
+     */
+    public function goingWith(string $accountId, CarbonImmutable $since): array
+    {
+        $own = $this->personOf($accountId);
+        $going = [];
+        foreach ($own === null ? [] : $this->groupIds($own, $since) as $groupId) {
+            $users = $this->leaving($groupId, $accountId, $since)->map(fn (FamilyMember $row): ?string => $row->person?->user_id)->filter(fn (?string $id): bool => $id !== null)->values()->all();
+            if ($users !== []) {
+                $going[$groupId] = array_values($users);
+            }
+        }
+
+        return $going;
     }
 
     /** In the transaction of the approval, after lock(). $at is the time the number came back. */
@@ -93,6 +136,11 @@ final class FamiliesSinceMove
         $held = FamilyGroup::query()->whereIn('id', FamilyMember::query()->select('family_group_id')->where('person_id', $own->id)->where('member_role', 'holder')->whereNull('left_at'))->first();
         foreach (array_filter([...$without, $held]) as $group) {
             $this->settle($staff, $account, $own, $group, $since, $at);
+        }
+        if ($account->status !== 'active') {
+            $this->settle($staff, $account, $own, $first, $since, $at);
+
+            return;
         }
         $this->takeBack($staff, $account, $own, $first, $this->leaving($first->id, $account->id, $since), $at);
     }
@@ -224,9 +272,11 @@ final class FamiliesSinceMove
 
     /**
      * A family that cannot stay with the account or with whom it gave it to: the adult who stays and was there longest holds
-     * it, and one with no other adult closes, its dependants removed as RemoveDependant removes them (the records are kept).
+     * it, one who looks after the dependants already before any other. One with no other adult closes, its dependants removed
+     * as RemoveDependant removes them (the records are kept).
      *
-     * @throws AccountsProblem 409 phone_move_family_without_holder: every adult who stays holds a family of their own; one must hand theirs over first
+     * @throws AccountsProblem 409, nothing changed, staff settle it first: phone_move_family_without_holder when every adult who
+     *                         stays holds a family of their own, phone_move_heir_switched_off when one who does not is switched off
      */
     private function settle(User $staff, User $account, Person $own, FamilyGroup $group, CarbonImmutable $since, CarbonImmutable $at): void
     {
@@ -234,8 +284,10 @@ final class FamiliesSinceMove
         $live = FamilyMember::query()->where('family_group_id', $group->id)->whereNull('left_at');
         $staying = (clone $live)->whereIn('member_role', self::ADULTS)->whereNotIn('id', $leaving->pluck('id')->all())->where('person_id', '<>', $own->id);
         if ($staying->exists()) {
-            $heir = $staying->whereNotIn('person_id', FamilyMember::query()->select('person_id')->where('member_role', 'holder')->whereNull('left_at'))
-                ->orderBy('joined_at')->orderBy('id')->first() ?? throw new AccountsProblem('phone_move_family_without_holder', 409);
+            $free = $staying->whereNotIn('person_id', FamilyMember::query()->select('person_id')->where('member_role', 'holder')->whereNull('left_at'));
+            $heir = (clone $free)->whereIn('person_id', Person::query()->open()->select('persons.id'))
+                ->orderByDesc('can_manage_dependants')->orderBy('joined_at')->orderBy('id')->first()
+                ?? throw new AccountsProblem($free->exists() ? self::HEIR_OFF : 'phone_move_family_without_holder', 409);
             (clone $live)->where('member_role', 'holder')->update(['member_role' => 'adult', 'updated_at' => $at->format(self::TIME)]);
             $heir->forceFill(['member_role' => 'holder', 'can_manage_dependants' => true, 'updated_at' => $at])->save();
             $this->pointAt($group, $heir, $at);

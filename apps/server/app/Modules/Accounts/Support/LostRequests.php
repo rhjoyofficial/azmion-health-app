@@ -25,6 +25,9 @@ final class LostRequests
 {
     private const string REASON = 'requester_without_right';
 
+    /** To the one who asked, who may ask no more. */
+    public const string CLOSED = 'accounts.data_request_closed';
+
     public function __construct(
         private readonly DataRequests $requests,
         private readonly PersonAccess $access,
@@ -63,7 +66,7 @@ final class LostRequests
 
         $asker = User::query()->find($request->requested_by);
         if ($asker !== null && $asker->status === 'active' && $asker->account_kind === 'patient') {
-            AccountNotices::sendAfterCommit($asker, 'accounts.data_request_closed');
+            AccountNotices::sendAfterCommit($asker, self::CLOSED);
         }
         $person = Person::query()->findOrFail($request->person_id);
         foreach ($this->requests->mayAsk($person, $request->type) as $user) {

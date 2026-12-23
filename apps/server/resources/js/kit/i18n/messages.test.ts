@@ -1,10 +1,19 @@
 // Verifier round 2, LOW 5: a language load that fails (a dropped connection, a deploy that
 // replaced the chunk) is retried once and never cached, so the next call can still succeed.
 import { describe, expect, it } from 'vite-plus/test';
-import { createMessageLoader } from './messages';
+import { createMessageLoader, loadMessages } from './messages';
 import type { Messages } from './i18n';
 
 type Loader = () => Promise<{ default: Messages }>;
+
+it('ships no word of the staff notices on an accepted deletion with the pages (CR-28)', async () => {
+    const keys = Object.keys(await loadMessages('bn'));
+
+    expect(keys).toContain('common.actions.close');
+    expect(
+        keys.filter((key) => key.startsWith('accounts_deletion.')),
+    ).toEqual([]);
+});
 
 function files(en: Loader, bn: Loader = en): Record<string, Loader> {
     return {

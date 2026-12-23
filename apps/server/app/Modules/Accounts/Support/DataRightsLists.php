@@ -18,8 +18,9 @@ use Illuminate\Database\Eloquent\Builder;
  * The lists of "My data rights" (plan-WP-08 decisions 29 and 49, PA-97): the people the viewer may ask for (the own
  * person, each dependant managed, and a dependant removed inside the restore window), and the requests about them. For
  * a removed dependant only its export requests show, past the window only one that operations opened (review RW8D1, H1);
- * nobody else's request ever does. The same rules as PersonAccess (Scope::Manage and Scope::RemovedRecord) and
- * FormerFamily, written as SQL so a list is one query.
+ * nobody else's request ever does. A dependant who is switched off (CR-28) is nobody one may ask for; of their requests
+ * only the accepted deletion shows. The same rules as PersonAccess (Scope::Manage, Scope::RemovedRecord and
+ * Scope::SwitchedOffRecord) and FormerFamily, written as SQL so a list is one query.
  */
 final class DataRightsLists
 {
@@ -60,6 +61,9 @@ final class DataRightsLists
     {
         $query = DataRightsRequest::query()->where(function (Builder $requests) use ($viewer): void {
             $requests->whereIn('person_id', $this->live(Person::query(), $viewer)->select('id'))
+                ->orWhere(fn (Builder $deletions) => $deletions->where('type', 'deletion')->where('status', 'switched_off')
+                    ->whereIn('person_id', Person::query()->whereNull('persons.user_id')->whereNull('persons.deleted_at')->whereNull('persons.erased_at')
+                        ->whereRaw(self::MANAGES, [$viewer->id])->select('id')))
                 ->orWhere(fn (Builder $exports) => $exports->where('type', 'export')->whereIn('person_id', $this->removed(Person::query(), $viewer)->select('id')))
                 ->orWhere(fn (Builder $exports) => $exports->where('type', 'export')->where('origin', 'operations')
                     ->whereIn('person_id', $this->former->managedBy(Person::query(), $viewer)->select('id')));
@@ -70,13 +74,14 @@ final class DataRightsLists
 
     /**
      * The requests about one person the viewer was let through to (BindDataSubject): a removed dependant's exports only, and
-     * past the restore window only what operations opened.
+     * past the restore window only what operations opened. Of a dependant who is switched off only the accepted deletion.
      *
      * @return Paginated<DataRightsRequest>
      */
     public function requestsOf(Person $person, ListQuery $list): Paginated
     {
         $query = DataRightsRequest::query()->where('person_id', $person->id)
+            ->when(SwitchedOff::requestsOf([$person->id]) !== [], fn (Builder $requests) => $requests->where('type', 'deletion')->where('status', 'switched_off'))
             ->when($person->deleted_at !== null, fn (Builder $requests) => $requests->where('type', 'export'))
             ->when($person->deleted_at !== null && ! CarbonImmutable::parse($person->deleted_at)->greaterThan($this->windowStart()),
                 fn (Builder $requests) => $requests->where('origin', 'operations'));
@@ -90,7 +95,7 @@ final class DataRightsLists
      */
     private function live(Builder $people, User $viewer): Builder
     {
-        return $people->whereNull('persons.deleted_at')->whereNull('persons.erased_at')
+        return $people->whereRaw(SwitchedOff::openSql('persons'))
             ->where(fn (Builder $query) => $query->where('persons.user_id', $viewer->id)->orWhereRaw(self::MANAGES, [$viewer->id]));
     }
 

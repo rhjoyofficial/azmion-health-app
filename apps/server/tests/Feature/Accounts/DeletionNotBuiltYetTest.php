@@ -3,21 +3,14 @@
 declare(strict_types=1);
 
 use App\Modules\Accounts\Actions\Consent\DeletionOfWithdrawal;
-use App\Modules\Accounts\Actions\DataRights\AcceptDeletion;
-use App\Modules\Accounts\Actions\DataRights\KeepAccount;
-use App\Modules\Accounts\Actions\DataRights\KeepDependant;
-use App\Modules\Accounts\Actions\DataRights\UndoDeletionAccept;
 use App\Modules\Accounts\Actions\Moves\AcceptOwnAccountMove;
 use App\Modules\Accounts\Actions\Moves\StartOwnAccountMove;
 use App\Modules\Accounts\Jobs\OwnAccountAgeJob;
 use App\Modules\Accounts\Models\DataRightsRequest;
-use App\Modules\Accounts\Models\Person;
-use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
 use Tests\Support\AccessFixtures;
 use Tests\Support\DeletionFixtures;
-use Tests\Support\FlowsFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
 
@@ -50,7 +43,6 @@ it('refuses in every Action of the part that is not built', function (string $cl
         'user' => $holder,
         'id' => $request->id,
         'person' => $child->id,
-        'surface' => Surface::PatientWeb,
         'list' => [],
         default => $name,
     }, $arguments);
@@ -58,10 +50,6 @@ it('refuses in every Action of the part that is not built', function (string $cl
     expect(fn () => app($class)->handle(...$values))->toThrow(LogicException::class, 'is not built yet')
         ->and(dnbState())->toBe($before);
 })->with([
-    'F1 accept' => [AcceptDeletion::class, ['user', 'id', '678']],
-    'F1 undo' => [UndoDeletionAccept::class, ['user', 'id', 'A wrong accept']],
-    'F1 keep the account' => [KeepAccount::class, ['surface', 'ticket', 'list', 'list', 'bn']],
-    'F1 keep a dependant' => [KeepDependant::class, ['user', 'id']],
     'F3 start the move' => [StartOwnAccountMove::class, ['user', 'person', '01712345678']],
     'F3 accept the move' => [AcceptOwnAccountMove::class, ['user', 'id', 'list', 'list', 'bn']],
 ]);
@@ -87,50 +75,12 @@ it('does nothing in the scheduled job, also when a date has passed', function ()
     Queue::assertNothingPushed();
 });
 
-it('sends every visit of the keep page back to sign-in, with a ticket that stands at the gate too', function (): void {
-    $user = FlowsFixtures::patient();
-    DeletionFixtures::off(Person::query()->where('user_id', $user->id)->firstOrFail());
-    FlowsFixtures::webSignIn($user->refresh(), 'app')->assertRedirect('/app/sign-in/gates/keep-account');
-    $before = dnbState();
-
-    $this->get('/app/sign-in/gates/keep-account')->assertRedirect('/app/sign-in');
-    $this->post('/app/sign-in/gates/keep-account', ['choice' => 'keep'])->assertRedirect('/app/sign-in');
-
-    $this->assertGuest();
-    expect(dnbState())->toBe($before);
-});
-
-it('takes no ticket at the gate of the app', function (): void {
-    $user = FlowsFixtures::patient();
-    DeletionFixtures::off(Person::query()->where('user_id', $user->id)->firstOrFail());
-    $ticket = FlowsFixtures::apiSignIn($user->refresh())->json('ticket');
-
-    $this->postJson('/api/v1/auth/gates/keep-account', ['ticket' => $ticket, 'choice' => 'keep'])->assertStatus(422)->assertJsonPath('code', 'ticket_invalid');
-});
-
 it('answers 404 on the signed-in routes that lead to a part not built', function (): void {
-    [$holder, , , $child] = RightsFixtures::family();
-    $request = DeletionFixtures::off($child, $holder);
+    $holder = RightsFixtures::family()[0];
     $other = PeopleFixtures::dependant(PeopleFixtures::group(PeopleFixtures::patient('Other')[1]));
     $before = dnbState();
     PeopleFixtures::web($holder, stepUp: true);
 
-    $this->post("/app/data-requests/{$request->id}/keep")->assertNotFound();
     $this->get("/app/people/{$other->id}/own-account")->assertNotFound();
     expect(dnbState())->toBe($before);
 });
-
-it('answers 404 to an admin who accepts or takes back, and 403 to operations', function (string $step): void {
-    [$holder, , , $child] = RightsFixtures::family();
-    $request = DeletionFixtures::asked($child, $holder);
-    [$admin, $operations] = [AccessFixtures::staff(['ADM'], 'Admin'), AccessFixtures::staff(['OPS'], 'Operations')];
-    $before = dnbState();
-
-    RightsFixtures::panel($admin, stepUp: true);
-    $this->post("/admin/data-requests/{$request->id}/{$step}", ['typed' => '678', 'reason' => 'A wrong accept'])->assertNotFound();
-    app('auth')->forgetGuards();
-    RightsFixtures::panel($operations, stepUp: true);
-    $this->post("/admin/data-requests/{$request->id}/{$step}", ['typed' => '678', 'reason' => 'A wrong accept'])->assertForbidden();
-
-    expect(dnbState())->toBe($before);
-})->with(['accept-deletion', 'undo-accept']);

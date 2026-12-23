@@ -102,7 +102,7 @@ it('has no in-app row for the two notices a signed-out person cannot read, and o
         ->where('locale', 'bn')->pluck('key')->sort()->values()->all();
 
     expect($inApp)->toBe([
-        'accounts.deletion_accept_undone', 'accounts.deletion_in_progress', 'accounts.deletion_kept', 'accounts.deletion_stopped',
+        'accounts.deletion_accept_undone', 'accounts.deletion_accept_untexted', 'accounts.deletion_in_progress', 'accounts.deletion_kept', 'accounts.deletion_stopped',
         'accounts.dependant_deletion_accepted', 'accounts.dependant_deletion_kept', 'accounts.dependant_deletion_last_notice', 'accounts.dependant_deletion_requested',
         'accounts.removed_deletion_accepted', 'accounts.removed_deletion_in_progress', 'accounts.removed_deletion_last_notice', 'accounts.removed_deletion_untold',
     ]);
@@ -140,6 +140,61 @@ it('tells every manager of a dependant of the accept and before the end, in the 
         }
     }
     expect($given)->toEqualCanonicalizing([$father->id, $aunt->id]);
+});
+
+/** An SMS service that gives this answer to every text. */
+function dnotSender(Closure $send): void
+{
+    app()->instance(SmsSender::class, new class($send) implements SmsSender
+    {
+        public function __construct(private readonly Closure $answer) {}
+
+        public function available(): bool
+        {
+            return true;
+        }
+
+        public function send(string $phone, string $text, string $templateKey): void
+        {
+            ($this->answer)($phone);
+        }
+    });
+}
+
+// Review RW8F1, L5: the person is signed out and has no notice in the app, so nobody knew.
+it('tells operations when the text of an accept was not handed over, without a name', function (string $case, int $told): void {
+    [$user, $person] = PeopleFixtures::patient('Rahima Begum');
+    $request = DeletionFixtures::off($person, $user);
+    if ($case === 'no number') {
+        DB::table('users')->where('id', $user->id)->update(['phone_enc' => null, 'phone_hash' => null, 'email' => 'rahima@example.test']);
+    }
+    dnotSender(fn (string $phone) => match ($case) {
+        'no service' => throw new SmsUnavailable('off'),
+        default => null,
+    });
+
+    app(DeletionNotices::class)->accepted($request);
+
+    expect(AccessFixtures::notices($this->ops, 'accounts.deletion_accept_untexted'))->toBe($told);
+    if ($told === 1) {
+        $notice = Notification::query()->where('user_id', $this->ops->id)->where('template_key', 'accounts.deletion_accept_untexted')->sole();
+        expect($notice->body_enc)->not->toContain('Rahima')->and($notice->person_id)->toBeNull();
+    }
+})->with(['no service' => ['no service', 1], 'no number' => ['no number', 1], 'handed over' => ['handed over', 0]]);
+
+it('tells operations once when one of two managers got no text, and the other still gets theirs', function (): void {
+    [$father, $aunt, $child] = dnotFamily();
+    $tried = new ArrayObject;
+    dnotSender(function (string $phone) use ($father, $tried): void {
+        $tried->append($phone);
+        $phone !== (string) $father->phone_enc || throw new SmsUnavailable('off');
+    });
+
+    app(DeletionNotices::class)->accepted(DeletionFixtures::off($child, $father));
+
+    expect($tried->getArrayCopy())->toEqualCanonicalizing([(string) $father->phone_enc, (string) $aunt->phone_enc])
+        ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_accept_untexted'))->toBe(1)
+        ->and(AccessFixtures::notices($father, 'accounts.dependant_deletion_accepted'))->toBe(1);
 });
 
 it('tells the managers a removed child was taken from, and operations when nobody of them is left', function (): void {

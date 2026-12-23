@@ -8,6 +8,7 @@ use App\Core\Http\ListQuery;
 use App\Core\Settings\SettingsService;
 use App\Modules\Accounts\Actions\DataRights\CancelDataRequest;
 use App\Modules\Accounts\Actions\DataRights\DownloadExport;
+use App\Modules\Accounts\Actions\DataRights\KeepDependant;
 use App\Modules\Accounts\Actions\DataRights\MakeDataRequest;
 use App\Modules\Accounts\Http\Middleware\BindDataSubject;
 use App\Modules\Accounts\Http\Requests\DataRequestRequest;
@@ -15,13 +16,13 @@ use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\AccountsProblem;
 use App\Modules\Accounts\Support\DataRequestRows;
 use App\Modules\Accounts\Support\DataRightsLists;
+use App\Modules\Accounts\Support\LastKeepers;
 use App\Modules\Foundation\Support\AuthProblem;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 use Symfony\Component\HttpFoundation\Response as Answer;
-use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
  * PA-97 "My data rights" of the patient website (plan-WP-08 decisions 29, 30 and 49). Thin: BindDataSubject and the Actions
@@ -36,10 +37,16 @@ final class DataRightsController
         $page = $lists->requests($viewer, ListQuery::from($request));
 
         $people = $lists->people($viewer);
+        $own = BindDataSubject::person($request)->id;
+        // Whom the accept of the own deletion would be refused for: these must be settled first (the "two waits").
+        $sole = LastKeepers::leftBy($own);
 
         return AccountPages::render('data-rights', [
             'tabs' => AccountPages::tabs(BindDataSubject::person($request)),
-            'people' => array_map(fn (array $person): array => [...$person, 'requestUrl' => "/app/people/{$person['personId']}/data-requests"], $people),
+            'people' => array_map(fn (array $person): array => [
+                ...$person, 'requestUrl' => "/app/people/{$person['personId']}/data-requests", ...($person['personId'] === $own ? ['soleManagerOf' => $sole] : []),
+            ], $people),
+            'deletionWaitDays' => $settings->int('data_rights.deletion_wait_days'),
             'selectedPersonId' => self::selected($request->query('person'), $people),
             'requests' => ['data' => $rows->forPage($page->data, $viewer), 'meta' => $page->meta, 'links' => $page->links],
             'exportLinkHours' => $settings->int('data_rights.export_link_hours'),
@@ -76,10 +83,12 @@ final class DataRightsController
         return back(303);
     }
 
-    /** "Keep the record of {name}" (decision 51). Part F1 calls KeepDependant here; until then 404. */
-    public function keep(): RedirectResponse
+    /** "Keep the record of {name}" (decision 51). */
+    public function keep(Request $request, KeepDependant $keep): RedirectResponse
     {
-        throw new NotFoundHttpException;
+        $keep->handle(AccountPages::user($request), (string) $request->route('req'));
+
+        return back(303);
     }
 
     /**
