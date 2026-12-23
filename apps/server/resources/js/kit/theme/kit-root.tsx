@@ -15,7 +15,7 @@ import { BrandThemeProvider } from './brand-theme';
 
 type Words = {
     byLocale: Partial<Record<Locale, Messages>>;
-    /** `bn site`, `en all`: the languages and surfaces that are here, and those that could not load. */
+    /** `bn site`, `en admin`: the languages and areas that are here, and those that could not load. */
     ready: ReadonlySet<string>;
     failed: ReadonlySet<string>;
 };
@@ -58,6 +58,24 @@ const WORDS_FAILED: Record<Locale, string> = {
     bn: 'এই পাতার লেখা আনা যায়নি। ইন্টারনেট সংযোগ দেখে পাতাটি আবার লোড করুন।',
     en: 'The words of this page could not load. Check the connection and reload the page.',
 };
+
+/**
+ * While the words of the page load, or when they failed: the other language when it has the words of this
+ * area, and each language fills the gaps of the other. The words of the area before stand in `byLocale`
+ * too, so a language that is there may still lack the words of this page.
+ */
+function wordsMeanwhile(
+    state: Words,
+    locale: Locale,
+    surface: WordSurface,
+): Messages {
+    const own = state.byLocale[locale];
+    const other = state.byLocale[otherLocale(locale)];
+
+    return isReady(state, otherLocale(locale), surface)
+        ? { ...own, ...other }
+        : { ...other, ...own };
+}
 
 /** Loads the words of one language; false when they could not load (after one retry). */
 async function loadInto(
@@ -128,11 +146,9 @@ export function KitRoot({ children }: { children: ReactNode }) {
     const surface = wordSurfaceOf(component);
     const here = isReady(state, prefs.locale, surface);
     const wordsFailed = !here && state.failed.has(slot(prefs.locale, surface));
-    // While another language loads (or when it failed), keep showing the one already here.
-    const messages =
-        state.byLocale[prefs.locale] ??
-        state.byLocale[otherLocale(prefs.locale)] ??
-        {};
+    const messages = here
+        ? state.byLocale[prefs.locale]!
+        : wordsMeanwhile(state, prefs.locale, surface);
 
     useEffect(() => {
         // A language that failed is not fetched again on every render (no request loop).

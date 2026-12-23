@@ -1,30 +1,77 @@
-// Which word files a page loads (plan-WP-10, lead decision K5). A visitor of the public website never
-// downloads the words of the staff; every other page loads them all, as before.
-// surfaces.test.ts reads the source of every page: a page of the website that uses a word of another
-// file fails there. Then the file joins SITE_WORDS, or the page joins OUTSIDE_THE_SITE.
-export type WordSurface = 'site' | 'all';
+// Which word files a page loads (plan-WP-10, lead decision K5): the files of its area only, so a patient on
+// a phone does not download the words of the staff. surfaces.test.ts reads the source of every page: a page
+// that uses a word of a file its area does not load fails there, and the message names the line to add here.
+export type WordSurface = 'site' | 'patient' | 'console' | 'admin' | 'all';
 
-/** The folders of lang/json the public website uses; the server's links name words of `nav` too. */
-export const SITE_WORDS: readonly string[] = [
-    'common',
-    'data',
-    'feedback',
-    'forms',
-    'nav',
-    'site',
-    'site_videos',
-];
+/** The folders of lang/json each area loads. */
+const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
+    // The public website; the server's links name words of `nav` too.
+    site: ['common', 'data', 'feedback', 'forms', 'nav', 'site', 'site_videos'],
+    patient: [
+        'accounts',
+        'accounts_errors',
+        'auth',
+        'auth_errors',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+    ],
+    // Doctors.
+    console: [
+        'accounts',
+        'auth',
+        'auth_errors',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+    ],
+    // Staff. The names of settings and permissions come from the server as text.
+    admin: [
+        'accounts',
+        'admin_areas',
+        'admin_brand',
+        'admin_cms',
+        'admin_common',
+        'admin_nav',
+        'admin_roles',
+        'admin_rules',
+        'admin_settings',
+        'admin_staff',
+        'auth',
+        'auth_errors',
+        'common',
+        'data',
+        'feedback',
+        'forms',
+        'nav',
+    ],
+};
 
-/** They stand in the website's frame but belong to the accounts. */
-const OUTSIDE_THE_SITE = ['website/freeze'];
+/** Pages whose folder does not say their area. */
+const AREA_OF_PAGE: Record<string, WordSurface> = {
+    // Opened from a text message: the frame of the website, the words of an account.
+    'website/freeze': 'patient',
+    'website/number-move-object': 'patient',
+    // The error page of every area; two word files, and the shortest list holds both.
+    error: 'site',
+};
 
-/** The surface of a page component, by its Inertia name ("website/home"). */
+const AREA_OF_FOLDER: Record<string, WordSurface> = {
+    website: 'site',
+    patient: 'patient',
+    console: 'console',
+    admin: 'admin',
+};
+
+/** The area of a page component, by its Inertia name ("website/home"); any other page loads every file. */
 export function wordSurfaceOf(page: string): WordSurface {
-    return page.startsWith('website/') && !OUTSIDE_THE_SITE.includes(page)
-        ? 'site'
-        : 'all';
+    return AREA_OF_PAGE[page] ?? AREA_OF_FOLDER[page.split('/')[0]!] ?? 'all';
 }
 
 export function surfaceLoads(surface: WordSurface, wordFile: string): boolean {
-    return surface === 'all' || SITE_WORDS.includes(wordFile);
+    return surface === 'all' || WORDS_OF[surface].includes(wordFile);
 }
