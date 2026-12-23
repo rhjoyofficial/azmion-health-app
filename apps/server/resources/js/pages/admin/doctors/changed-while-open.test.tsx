@@ -111,7 +111,9 @@ describe.each([
     );
 
     it('says nothing after any other answer', () => {
-        setAdminPage('/admin/doctors', { errors: { reason: 'Give a reason.' } });
+        setAdminPage('/admin/doctors', {
+            errors: { reason: 'Give a reason.' },
+        });
         renderKit(page, { locale: 'en' });
 
         expect(

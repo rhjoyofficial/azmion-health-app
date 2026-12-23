@@ -72,7 +72,7 @@ describe('opening', () => {
 
         expect(fetched).toHaveBeenCalledTimes(1);
         const [url, options] = fetched.mock.calls[0]!;
-        expect(String(url)).toBe(new URL(URL_OF_FILE, location.href).href);
+        expect(url as string).toBe(new URL(URL_OF_FILE, location.href).href);
         expect(options).toMatchObject({
             credentials: 'same-origin',
             cache: 'no-store',

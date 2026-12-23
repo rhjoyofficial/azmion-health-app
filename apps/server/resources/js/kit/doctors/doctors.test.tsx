@@ -313,8 +313,8 @@ describe('the documents of a doctor', () => {
 
     it.each([
         ['there is nothing to choose', undefined, false],
-        ['it was opened before', <button key="b" type="button" />, true],
-        ['the reader is who it is about', <button key="b" type="button" />, null],
+        ['it was opened before', <p key="b">Accept</p>, true],
+        ['the reader is who it is about', <p key="b">Accept</p>, null],
     ])('says nothing of it when %s', (_why, children, isOpened) => {
         renderKit(
             <CredentialRow
@@ -340,7 +340,9 @@ describe('the documents of a doctor', () => {
                 />,
             );
 
-            expect(screen.getByText(word(`match.${numberMatch}`))).toBeVisible();
+            expect(
+                screen.getByText(word(`match.${numberMatch}`)),
+            ).toBeVisible();
         },
     );
 
