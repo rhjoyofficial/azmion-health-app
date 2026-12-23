@@ -597,6 +597,7 @@ export default function AccountLookup({
                     reasonRequired={{
                         ...CHANGE_REASON,
                         label: t('admin_common.reason.label'),
+                        hint: t('admin_common.reason.hint_no_name'),
                     }}
                     busy={busy}
                     onConfirm={act}

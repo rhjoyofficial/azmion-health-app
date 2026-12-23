@@ -18,6 +18,11 @@ final class PublishConsentVersionJob implements ShouldQueue
 {
     use Queueable;
 
+    public int $tries = 3;
+
+    /** @var list<int> seconds between the tries (spec/01 section 7) */
+    public array $backoff = [60, 300, 900];
+
     private const int AT_ONCE = 1000;
 
     public function __construct(public readonly string $key) {}
