@@ -6,6 +6,7 @@ use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
 use App\Core\Ui\Words;
 use App\Models\User;
+use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
 use App\Modules\Doctors\Jobs\ReconcileDoctorSlotsJob;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
@@ -344,6 +345,23 @@ describe('free times follow the first price', function (): void {
         feec_set($this->admin, $this->speciality->id, 600, ['doctorId' => $doctor->id, 'mode' => 'audio']);
 
         expect(Queue::pushed(ReconcileDoctorSlotsJob::class)->map(fn (ReconcileDoctorSlotsJob $job): string => $job->doctorId)->all())->toBe([$doctor->id]);
+    });
+
+    it('that starts on a later day: the night run of that day makes the times, and none before it', function (): void {
+        CalendarFixtures::everyDay($doctor = CalendarFixtures::doctor(priced: false), '09:00', '10:00');
+        feec_set($this->admin, CalendarFixtures::primary($doctor), 600, ['startsOn' => FEEC_DAY]);
+        // What GenerateSlotsJob (01:00 in Dhaka, decision 37) queues for every approved doctor.
+        $night = function (string $wallClock) use ($doctor): void {
+            $this->clock->set(CarbonImmutable::parse($wallClock, 'Asia/Dhaka'));
+            (new ReconcileDoctorSlotsJob($doctor))->handle(app(ReconcileSlots::class));
+        };
+
+        $night('2027-01-31 01:00');
+        expect(CalendarFixtures::starts($doctor))->toBe([]);
+        $night(FEEC_DAY.' 01:00');
+        expect(CalendarFixtures::starts($doctor, FEEC_DAY))->toBe(['09:00', '09:30'])
+            ->and(CalendarFixtures::starts($doctor, '2027-03-03'))->toBe(['09:00', '09:30'])
+            ->and(DB::table('slots')->where('doctor_id', $doctor)->pluck('modes')->unique()->all())->toBe(['{video}']);
     });
 });
 

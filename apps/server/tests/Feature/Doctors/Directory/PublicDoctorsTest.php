@@ -69,6 +69,25 @@ it('gives the profile with both bios, the degrees, the prices in force and the f
         ->and($data['modes'])->toBe(['video', 'audio']);
 });
 
+it('leaves a price out whose speciality was switched while the page was being read', function (Closure $read): void {
+    $doctor = $this->world->doctor([], null, $heart = Speciality::factory()->create(['name_en' => 'Heart']));
+    FeeFixtures::practises($doctor, $skin = Speciality::factory()->create(['name_en' => 'Skin', 'is_active' => false]));
+    FeeFixtures::price($heart->id, 500);
+    FeeFixtures::price($skin->id, 700);
+    // Somebody switches it on after the specialities were read and before the prices are.
+    DB::listen(function ($query) use ($skin): void {
+        if (str_contains($query->sql, 'from "doctor_qualifications"')) {
+            DB::table('specialities')->where('id', $skin->id)->update(['is_active' => true]);
+        }
+    });
+
+    expect($read($this, $doctor->id))->toBe([500])
+        ->and($skin->fresh()->is_active)->toBeTrue();
+})->with([
+    'the API' => [fn (object $t, string $id): array => $t->getJson("/api/v1/doctors/{$id}")->assertOk()->json('data.fees.*.fee_taka')],
+    'the website' => [fn (object $t, string $id): array => array_column($t->world->directory()->find($id, 'en')->fees, 'taka')],
+]);
+
 it('answers a hidden doctor, an unknown one and any other text with the same 404', function (): void {
     $bodies = [];
     foreach ([...array_values($this->world->hiddenDoctors()), '0195b3c6-7f00-4000-8000-00000000dead', 'dr-rahim', '%27', '42'] as $id) {
