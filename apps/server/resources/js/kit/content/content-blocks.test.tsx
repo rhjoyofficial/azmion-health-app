@@ -55,6 +55,21 @@ describe('a picture of the website', () => {
         expect(image).toHaveAttribute('decoding', 'async');
     });
 
+    it('keeps its place by its own size, or by a box when the size is not known', () => {
+        const { unmount } = show([picture]);
+        const image = screen.getByRole('img');
+
+        expect(image).toHaveAttribute('width', '1440');
+        expect(image).toHaveAttribute('height', '960');
+        expect(image).toHaveClass('h-auto', 'max-w-full');
+        unmount();
+
+        show([{ ...picture, width: null, height: null }]);
+        expect(screen.getByRole('img')).not.toHaveAttribute('width');
+        expect(screen.getByRole('img')).not.toHaveAttribute('height');
+        expect(screen.getByRole('img')).toHaveClass('aspect-3/2');
+    });
+
     it('low data: the one small copy, with no larger one to choose', () => {
         show([{ ...picture, url: '/media/p1/480', copies: [] }]);
         const image = screen.getByRole('img');
