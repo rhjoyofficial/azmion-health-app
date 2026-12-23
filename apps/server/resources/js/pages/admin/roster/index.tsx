@@ -8,6 +8,7 @@ import { useRef, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { keepUnlessStale } from '@/kit/data/stale-write';
 import {
+    TakeOffWords,
     WeekNav,
     addDays,
     dhakaDay,
@@ -42,18 +43,20 @@ type Open =
     | { step: ShiftStep; row: RosterShift }
     | { step: 'take-off'; row: RosterShift; seat: ShiftSeat };
 
-/** The fields the open form shows its own error for; any other error stands on top of the page. */
-const FORM_FIELDS = new Set([
+/** The fields each form shows its own error for; any other error stands on top of the page. */
+const SHIFT_FIELDS = [
     'kind',
     'speciality_id',
     'starts_at',
     'ends_at',
-    'doctor_id',
-    'role',
-    'from',
-    'to',
     'reason',
-]);
+];
+const FORM_FIELDS: Partial<Record<Open['step'], string[]>> = {
+    new: SHIFT_FIELDS,
+    edit: SHIFT_FIELDS,
+    add: ['doctor_id', 'role', 'reason'],
+    copy: ['from', 'to', 'reason'],
+};
 
 export default function Roster(props: RosterPageProps) {
     const { week, tab, shifts, leftOut, actions } = props;
@@ -68,6 +71,7 @@ export default function Roster(props: RosterPageProps) {
     // The tab list reports one click twice (press, then focus): one visit only.
     const opening = useRef(false);
     const close = () => setOpen(null);
+    const formFields = (open && FORM_FIELDS[open.step]) ?? [];
 
     const send = (
         method: 'post' | 'patch' | 'delete',
@@ -87,7 +91,9 @@ export default function Roster(props: RosterPageProps) {
             onSuccess: close,
             // A form stays open and shows its field; everything else is told on the page.
             onError: (found) => {
-                if (!Object.keys(found).every((key) => FORM_FIELDS.has(key))) {
+                if (
+                    !Object.keys(found).every((key) => formFields.includes(key))
+                ) {
                     close();
                 }
             },
@@ -97,10 +103,8 @@ export default function Roster(props: RosterPageProps) {
 
     const sheet = { busy, errors, onClose: close };
     const row = open !== null && 'row' in open ? open.row : null;
-    const isForm =
-        open !== null && ['new', 'copy', 'edit', 'add'].includes(open.step);
     const pageErrors = Object.entries(errors).filter(
-        ([field]) => !isForm || !FORM_FIELDS.has(field),
+        ([field]) => !formFields.includes(field),
     );
 
     return (
@@ -380,7 +384,17 @@ function Confirm({
             title={t(`roster.confirm.${step}.title`, {
                 name: seat?.doctorName ?? '',
             })}
-            description={t(`roster.confirm.${step}.body`)}
+            description={
+                seat === null ? (
+                    t(`roster.confirm.${step}.body`)
+                ) : (
+                    <TakeOffWords
+                        seat={seat}
+                        seats={row.seats}
+                        isDraft={!row.isPublished}
+                    />
+                )
+            }
             confirmLabel={t(`roster.action.${step}`)}
             busy={busy}
             reasonRequired={{ minLength: 1, maxLength: 500 }}

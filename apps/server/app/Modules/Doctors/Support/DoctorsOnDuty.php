@@ -56,7 +56,9 @@ final class DoctorsOnDuty
             ->join('users as u', 'u.id', '=', 'd.user_id')
             ->where('s.kind', $kind->value)
             // Without a speciality the kind `speciality` finds nobody, never somebody of another field.
-            ->when($kind === ShiftKind::Speciality, fn (Builder $q) => $q->where('s.speciality_id', $specialityId))
+            ->when($kind === ShiftKind::Speciality, fn (Builder $q) => $q->where('s.speciality_id', $specialityId)
+                ->whereExists(fn (Builder $held) => $held->selectRaw('1')->from('doctor_specialities as l')
+                    ->whereColumn('l.doctor_id', 'm.doctor_id')->whereColumn('l.speciality_id', 's.speciality_id')))
             ->whereNotNull('s.published_at')
             ->whereIn('s.status', [ShiftStatus::Planned->value, ShiftStatus::Active->value])
             ->where('s.starts_at', '<=', $moment)

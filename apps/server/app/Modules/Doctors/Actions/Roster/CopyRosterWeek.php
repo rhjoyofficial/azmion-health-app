@@ -91,7 +91,7 @@ final class CopyRosterWeek
         $leftOut = [];
         $seated = 0;
         foreach ($old->members->sortBy('doctor_id') as $member) {
-            $refusal = $this->rules->refusal($member->doctor_id, MemberRole::from($member->role), $startsAt, $endsAt, $new->id);
+            $refusal = $this->rules->refusal($member->doctor_id, MemberRole::from($member->role), $old->speciality_id, $startsAt, $endsAt, $new->id);
             if ($refusal !== null) {
                 $leftOut[] = ['doctorId' => $member->doctor_id, 'startsAt' => DhakaTime::toDhaka($startsAt)->toIso8601String(), 'reason' => $refusal->reason];
 
