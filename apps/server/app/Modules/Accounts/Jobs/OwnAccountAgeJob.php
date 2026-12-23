@@ -18,6 +18,7 @@ use App\Modules\Accounts\Support\PersonGuard;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
 use Illuminate\Support\Facades\DB;
+use Throwable;
 
 /**
  * Daily at 06:00 Dhaka (plan-WP-08 decision 38): a dependant who has reached the age may have their own account. It marks the
@@ -28,6 +29,11 @@ use Illuminate\Support\Facades\DB;
 final class OwnAccountAgeJob implements ShouldQueue
 {
     use Queueable;
+
+    public int $tries = 3;
+
+    /** @var list<int> seconds between the tries (spec/01 section 7) */
+    public array $backoff = [60, 300, 900];
 
     private const int AT_ONCE = 200;
 
@@ -45,19 +51,24 @@ final class OwnAccountAgeJob implements ShouldQueue
             ->whereNotIn('id', DataRightsRequest::query()->select('person_id')->where('type', 'deletion')->whereIn('status', DataRequests::LIVE));
 
         foreach ($people->select('id')->lazyById(self::AT_ONCE) as $found) {
-            DB::transaction(function () use ($found, $guard, $families, $age, $clock): void {
-                $person = $guard->lock($found->id);
-                $managers = $families->managersOf($person);
-                if ($person->user_id !== null || $person->own_account_offer_at !== null || $person->birth_date === null || ! $age->hasOwnAccountAge($person->birth_date)
-                    || $managers === [] || ! Person::query()->open()->whereKey($person->id)->exists() || $this->isAskedToBeDeleted($person->id)) {
-                    return;
-                }
-                $now = $clock->now();
-                $person->forceFill(['own_account_offer_at' => $now, 'updated_at' => $now])->save();
-                foreach ($managers as $manager) {
-                    AccountNotices::sendAfterCommit($manager, 'accounts.own_account_offer', ['name' => $person->display_name], personId: $person->id);
-                }
-            }, 2);
+            try {
+                DB::transaction(function () use ($found, $guard, $families, $age, $clock): void {
+                    $person = $guard->lock($found->id);
+                    $managers = $families->managersOf($person);
+                    if ($person->user_id !== null || $person->own_account_offer_at !== null || $person->birth_date === null || ! $age->hasOwnAccountAge($person->birth_date)
+                        || $managers === [] || ! Person::query()->open()->whereKey($person->id)->exists() || $this->isAskedToBeDeleted($person->id)) {
+                        return;
+                    }
+                    $now = $clock->now();
+                    $person->forceFill(['own_account_offer_at' => $now, 'updated_at' => $now])->save();
+                    foreach ($managers as $manager) {
+                        AccountNotices::sendAfterCommit($manager, 'accounts.own_account_offer', ['name' => $person->display_name], personId: $person->id);
+                    }
+                }, 2);
+            } catch (Throwable $failed) {
+                // Without its mark this person comes again tomorrow; those behind them do not wait for it.
+                report($failed);
+            }
         }
     }
 
