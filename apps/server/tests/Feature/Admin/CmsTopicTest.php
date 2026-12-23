@@ -10,6 +10,7 @@ use App\Core\Ui\Words;
 use App\Models\User;
 use App\Modules\Admin\Models\CmsEntry;
 use App\Modules\Admin\Models\CmsTopic;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Testing\TestResponse;
 use Tests\Support\CmsFixtures;
@@ -484,6 +485,8 @@ describe('the topics of a post', function (): void {
         cmsTopicPut($this, $this->en, $all)->assertStatus(422)->assertJsonPath('errors.topics.0', Words::get('admin_cms.topics.too_many', ['max' => 3]));
         cmsTopicPut($this, $this->en, array_slice($all, 0, 3))->assertStatus(303);
 
+        // Between two requests: the system actor changes a setting from the console only (MarkHttpRequest).
+        $this->app->instance('request', Request::create('/'));
         app(SettingsService::class)->asSystem()->set('site.post_topics_max', 1, SettingScope::global(), 'One topic is enough');
 
         cmsTopicPut($this, $this->en, array_slice($all, 0, 2))->assertStatus(422)->assertJsonValidationErrors(['topics']);

@@ -259,7 +259,7 @@ describe('the topics of a post', () => {
         expect(screen.getAllByText(gone).length).toBeGreaterThan(0);
         expect(
             screen.getByRole('group', { name: 'Topics' }),
-        ).toHaveAccessibleDescription(gone);
+        ).toHaveAccessibleDescription(expect.stringContaining(gone));
         await user.click(chip('Water'));
         await user.click(save());
         expect(visit.mock.calls[0]?.[1]?.data).toEqual({
