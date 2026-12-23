@@ -8,6 +8,7 @@ use App\Core\Content\SafeHref;
 use App\Core\Settings\CrossSettingCheck;
 use App\Core\Settings\SettingScope;
 use App\Core\Settings\SettingsService;
+use App\Core\Ui\Words;
 use Carbon\CarbonImmutable;
 
 /**
@@ -24,10 +25,11 @@ final class StoreAddress implements CrossSettingCheck
 
     private const string CHARACTERS = '~\A[A-Za-z0-9:/.?=_%-]+\z~';
 
+    /** Setting => the store, the pattern of the whole address, the short form an admin is shown. */
     private const array STORES = [
-        'apps.android_store_url' => ['Google Play', '~\Ahttps://play\.google\.com/store/apps/details\?id=[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+\z~'],
+        'apps.android_store_url' => ['Google Play', '~\Ahttps://play\.google\.com/store/apps/details\?id=[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z0-9_]+)+\z~', 'https://play.google.com/store/apps/details?id=...'],
         // The name part may hold an escaped Bangla name (bytes from %80 up), never an escaped slash or control character.
-        'apps.ios_store_url' => ['App Store', '~\Ahttps://apps\.apple\.com/(?:[a-z]{2}/)?app/(?:(?:[A-Za-z0-9-]|%[89A-Fa-f][0-9A-Fa-f])+/)?id[0-9]{5,15}\z~'],
+        'apps.ios_store_url' => ['App Store', '~\Ahttps://apps\.apple\.com/(?:[a-z]{2}/)?app/(?:(?:[A-Za-z0-9-]|%[89A-Fa-f][0-9A-Fa-f])+/)?id[0-9]{5,15}\z~', 'https://apps.apple.com/app/id...'],
     ];
 
     /** @return list<string> */
@@ -38,8 +40,13 @@ final class StoreAddress implements CrossSettingCheck
 
     public function problem(string $key, mixed $value, SettingScope $scope, CarbonImmutable $effectiveFrom, SettingsService $settings): ?string
     {
-        // The value is not repeated: this text is shown to the admin.
-        return self::accepts($key, $value) ? null : 'is not the address of an app in '.(self::STORES[$key][0] ?? 'a store').'; copy the link from the page of the app in the store, or leave it empty';
+        if (self::accepts($key, $value)) {
+            return null;
+        }
+
+        // The admin reads this text. It shows the short form, because the link a store page offers to copy often carries more
+        // after the app id (lead decision G12), and it does not repeat what was typed.
+        return Words::get('admin_settings.error.store_address', ['store' => self::STORES[$key][0], 'example' => self::STORES[$key][2]]);
     }
 
     /** May this value be saved? Empty is allowed: the app is not in the store yet. */

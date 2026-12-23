@@ -1855,7 +1855,7 @@ return [
         'min' => 0, 'max' => 300, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
-        'description' => 'Google Play address of the app, for the button on the public website. Empty shows the words for coming soon. Change needs step-up.',
+        'description' => 'Google Play address of the app, for the button on the public website. The short form, nothing after the app id: https://play.google.com/store/apps/details?id=... Empty shows the words for coming soon. Change needs step-up.',
     ],
     [
         'key' => 'apps.ios_store_url', 'spec_row' => null, 'type' => 'text',
@@ -1863,7 +1863,7 @@ return [
         'min' => 0, 'max' => 300, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
-        'description' => 'App Store address of the app, for the button on the public website. Empty shows the words for coming soon. Change needs step-up.',
+        'description' => 'App Store address of the app, for the button on the public website. The short form, nothing after the app id: https://apps.apple.com/app/id... Empty shows the words for coming soon. Change needs step-up.',
     ],
     [
         'key' => 'site.posts_per_page', 'spec_row' => null, 'type' => 'int',
@@ -1883,7 +1883,7 @@ return [
     ],
     [
         'key' => 'site.home_services', 'spec_row' => null, 'type' => 'int',
-        'default' => 4,
+        'default' => 3,
         'min' => 0, 'max' => 12, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
@@ -1907,7 +1907,7 @@ return [
     ],
     [
         'key' => 'site.home_questions', 'spec_row' => null, 'type' => 'int',
-        'default' => 5,
+        'default' => 3,
         'min' => 0, 'max' => 12, 'allowed' => null,
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
