@@ -235,7 +235,10 @@ paths:
                             properties:
                                 ticket: { type: string }
                                 choice: { type: string, enum: [keep, delete] }
-                                ticks: { $ref: '#/components/schemas/ConsentTicks' }
+                                ticks:
+                                    {
+                                        $ref: '#/components/schemas/ConsentTicks',
+                                    }
                                 versions:
                                     {
                                         $ref: '#/components/schemas/ConsentVersions',
@@ -243,7 +246,10 @@ paths:
                                 shownLocale: { type: string, enum: [bn, en] }
             responses:
                 '200': { $ref: '#/components/responses/SignInStep' }
-                '204': { description: The ticket is spent and nothing else changed. }
+                '204':
+                    {
+                        description: The ticket is spent and nothing else changed.,
+                    }
                 '409': { $ref: '#/components/responses/Problem' }
                 '422': { $ref: '#/components/responses/Problem' }
                 '423': { $ref: '#/components/responses/Problem' }
@@ -854,7 +860,8 @@ components:
                                 type: string,
                                 enum: [queued, running, ready, failed, expired],
                             }
-                        expires_at: { type: [string, 'null'], format: date-time }
+                        expires_at:
+                            { type: [string, 'null'], format: date-time }
                         downloads_left: { type: integer }
         Problem:
             description: RFC 9457 problem details (spec/05 1.4), code from lang/json/auth_errors.
