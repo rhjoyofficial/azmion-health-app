@@ -1,6 +1,6 @@
 // BlockSheet: the form of one working block: new (for one or more days at once) or changed. It changes the plan on the
 // page only; the plan is saved as a whole. Mount it with a new `key` for each block.
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { Sheet } from '@/kit/feedback/sheet';
 import { FilterChip } from '@/kit/forms/filter-chip';
@@ -40,6 +40,7 @@ export function BlockSheet({
     onClose: () => void;
 }) {
     const { t, locale } = useI18n();
+    const formId = useId();
     const [days, setDays] = useState<Weekday[]>([block.weekday]);
     const [start, setStart] = useState<string | null>(
         isNew ? null : block.start,
@@ -117,8 +118,22 @@ export function BlockSheet({
                       })
             }
             description={t('schedule.block.description')}
+            footer={
+                // Outside the part that scrolls, so a phone shows it at once.
+                <div className="flex flex-col gap-2">
+                    <Button type="submit" form={formId} block>
+                        {isNew
+                            ? t('schedule.block.add')
+                            : t('schedule.block.change')}
+                    </Button>
+                    <Button variant="ghost" block onClick={onClose}>
+                        {t('common.actions.cancel')}
+                    </Button>
+                </div>
+            }
         >
             <form
+                id={formId}
                 noValidate
                 className="flex flex-col gap-4 px-4 py-2"
                 onSubmit={(event) => {
@@ -234,11 +249,6 @@ export function BlockSheet({
                         )}
                     </FormField>
                 ) : null}
-                <Button type="submit" block>
-                    {isNew
-                        ? t('schedule.block.add')
-                        : t('schedule.block.change')}
-                </Button>
                 {isNew ? null : (
                     <Button variant="secondary" block onClick={onRemove}>
                         {t('schedule.block.remove')}
