@@ -132,7 +132,7 @@ it('names the field of each mistake', function (array $body, array $fields): voi
 it('sends back to the form without the typed words in the session', function (): void {
     ($this->own)();
     $this->withHeaders(SettingsFixtures::inertia('/console/fee-offers'))->post('/console/fee-offers', ['mode' => 'video', 'fee_taka' => 6000, 'note' => 'Private words'])
-        ->assertStatus(303)->assertSessionHasErrors('fee_taka');
+        ->assertRedirect('/console/fee-offers')->assertSessionHasErrors('fee_taka');
     expect(json_encode(session()->all()))->not->toContain('Private words');
 });
 

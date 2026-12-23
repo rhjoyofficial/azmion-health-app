@@ -146,7 +146,7 @@ it('names every mistake of the question and never fails on it', function (string
     $answer = $this->getJson("/api/v1/doctors?{$query}")->assertStatus(422)->assertJsonPath('code', 'invalid_list_query');
     expect(array_keys($answer->json('errors')))->toBe([$field]);
 })->with([
-    ['filter=x', 'filter'], ['filter[phone]=017', 'filter.phone'], ['filter[%FF]=1', 'filter'], ['filter[q]=a', 'filter.q'], ['filter[q]=%FF%FE%FD', 'filter.q'], ['filter[q]=ab%00', 'filter.q'],
+    ['filter=x', 'filter'], ['filter[phone]=017', 'filter.phone'], ['filter[%FF]=1', 'filter'], ['filter[q]=a', 'filter.q'], ['filter[q]=%FF%FE%FD', 'filter.q'], ['filter[q]=a%00b', 'filter.q'],
     ['filter[q][]=ab', 'filter.q'], ['filter[sex]=other', 'filter.sex'], ['filter[mode]=chat', 'filter.mode'], ['filter[fee_min]=1.5', 'filter.fee_min'],
     ['filter[fee_min]=500&filter[fee_max]=100', 'filter.fee_max'], ['filter[available_from]=2027-02-30', 'filter.available_from'], ['filter[available_from]=2027-01-14', 'filter.available_from'],
     ['sort=rating', 'sort'], ['sort[]=fee', 'sort'], ['limit=0', 'limit'], ['limit=49', 'limit'], ['limit=2x', 'limit'],

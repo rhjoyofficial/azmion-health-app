@@ -68,9 +68,9 @@ it('shows the own fee, and where there is none the one of the speciality, named 
     renderKit(<FeesTab data={feesTab} page={doctorPage()} />);
     const table = within(screen.getByRole('table'));
 
-    expect(table.getByText('2,500 ৳')).toBeVisible();
-    expect(table.queryByText('1,500 ৳')).toBeNull();
-    expect(table.getByText('1,100 ৳')).toBeVisible();
+    expect(table.getByText('2,500৳')).toBeVisible();
+    expect(table.queryByText('1,500৳')).toBeNull();
+    expect(table.getByText('1,100৳')).toBeVisible();
     expect(
         table.getAllByText(w('en', 'fees.table.of_speciality')),
     ).toHaveLength(1);
@@ -192,9 +192,7 @@ it('makes an offer: the note is for the doctor, the reason for the audit log, th
 describe('the answer to the doctor', () => {
     it('is a yes with a reason, and says that the doctor reads the reason of a no', async () => {
         renderKit(<FeesTab data={asked} page={doctorPage()} />);
-        await userEvent.click(
-            button('fees.offers.accept', { amount: '900 ৳' }),
-        );
+        await userEvent.click(button('fees.offers.accept', { amount: '900৳' }));
         let dialog = within(screen.getByRole('alertdialog'));
         await userEvent.type(
             dialog.getByLabelText(like('en', 'feedback.confirm.reason_label')),
@@ -228,9 +226,7 @@ describe('the answer to the doctor', () => {
     it('can be no yes while the doctor is not approved', () => {
         renderKit(<FeesTab data={asked} page={doctorPage('applied')} />);
 
-        expect(
-            button('fees.offers.accept', { amount: '900 ৳' }),
-        ).toBeDisabled();
+        expect(button('fees.offers.accept', { amount: '900৳' })).toBeDisabled();
         expect(
             screen.getByText(w('en', 'fees.offers.after_approval.admin')),
         ).toBeVisible();

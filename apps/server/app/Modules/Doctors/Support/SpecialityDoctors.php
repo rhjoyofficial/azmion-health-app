@@ -28,4 +28,11 @@ final class SpecialityDoctors
 
         return $ids;
     }
+
+    /** Working doctors who have it as the primary one: above none it can not be switched off (decision 25). */
+    public static function primaryCount(string $specialityId): int
+    {
+        return DB::table('doctor_specialities as l')->join('doctors as d', 'd.id', '=', 'l.doctor_id')
+            ->where('l.speciality_id', $specialityId)->where('l.is_primary', true)->whereIn('d.status', ['approved', 'suspended'])->count();
+    }
 }

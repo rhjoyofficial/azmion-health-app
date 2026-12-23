@@ -51,8 +51,8 @@ it("tells the talk from the doctor's side, oldest step first", () => {
     ).getAllByRole('listitem');
 
     expect(steps).toHaveLength(2);
-    expect(steps[0]).toHaveTextContent('You offered 1,200 ৳');
-    expect(steps[1]).toHaveTextContent('The office offered 600 ৳');
+    expect(steps[0]).toHaveTextContent('You offered 1,200৳');
+    expect(steps[1]).toHaveTextContent('The office offered 600৳');
     expect(steps[1]).toHaveTextContent('Starts on 01/02/2027');
     expect(steps[1]).toHaveTextContent('Note: For your evening hours');
     expect(steps[1]).toHaveAttribute('aria-current', 'step');
@@ -60,7 +60,7 @@ it("tells the talk from the doctor's side, oldest step first", () => {
 
 it('accepts after one more question and needs no reason', async () => {
     renderKit(<FeeOffers {...ownOffers} />);
-    await userEvent.click(button('fees.offers.accept', { amount: '600 ৳' }));
+    await userEvent.click(button('fees.offers.accept', { amount: '600৳' }));
     expect(post).not.toHaveBeenCalled();
     await userEvent.click(
         within(screen.getByRole('alertdialog')).getByRole('button', {
@@ -106,7 +106,7 @@ it('answers with another amount and with a no, the words are optional', async ()
 it('lets an applicant answer with another amount but not accept', () => {
     renderKit(<FeeOffers {...ownOffers} canAccept={false} />);
 
-    expect(button('fees.offers.accept', { amount: '600 ৳' })).toBeDisabled();
+    expect(button('fees.offers.accept', { amount: '600৳' })).toBeDisabled();
     expect(
         screen.getByText(w('en', 'fees.offers.after_approval.doctor')),
     ).toBeVisible();

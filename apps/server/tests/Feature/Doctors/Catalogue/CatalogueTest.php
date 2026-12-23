@@ -183,8 +183,8 @@ describe('the routes', function (): void {
     })->with([
         'ML' => ['ML', 200, 303, ['catalogue']],
         'ADM' => ['ADM', 200, 303, ['catalogue', 'fees']],
-        'OPS' => ['OPS', 403, 403, []],
-        'FIN' => ['FIN', 403, 403, []],
+        'OPS' => ['OPS', 403, 404, []],
+        'FIN' => ['FIN', 403, 404, []],
     ]);
 
     it('with the fee key alone show the prices and not the list, and that key saves no speciality', function (): void {

@@ -189,7 +189,7 @@ describe('the state table', function (): void {
             ->and($row->fee_withdrawn_by)->toBe($this->admin->id)
             ->and($row->fee_withdrawn_at->format('Y-m-d H:i:s.u'))->toBe('2027-01-15 07:00:00.000000')
             ->and(FeeFixtures::chain($this->speciality->id, $this->doctor->id))->toBe([[700, '2026-01-01 00:00:00.000000', null]])
-            ->and([$ofOffer->subject_id, json_decode($ofOffer->before, true)])->toBe([$offer->id, ['applies_from' => FEEC_OFFER_DAY, 'fee_schedule_id' => $feeId, 'fee_taka' => 600]])
+            ->and([$ofOffer->subject_id, json_decode($ofOffer->before, true)])->toEqual([$offer->id, ['applies_from' => FEEC_OFFER_DAY, 'fee_schedule_id' => $feeId, 'fee_taka' => 600]])
             ->and([$ofFee->subject_id, json_decode($ofFee->before, true)['offer_id'], json_decode($ofFee->before, true)['fee_taka']])->toBe([$feeId, $offer->id, 600])
             ->and(feec_notices($this->doctor->user))->toBe(['doctor.fee_offer_made', 'doctor.fee_future_withdrawn']);
 
