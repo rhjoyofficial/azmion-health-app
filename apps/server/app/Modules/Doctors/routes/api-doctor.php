@@ -24,7 +24,7 @@ Route::prefix('doctor/me')->name('api.doctor.')->whereUuid('exception')
     });
 
 // Group E1: the own shifts and the duty switch.
-Route::middleware(['auth:sanctum', 'token-fresh', CheckAbilities::class.':app:doctor'])->name('api.doctor.')->group(function (): void {
+Route::middleware(['auth:sanctum', 'token-fresh', CheckAbilities::class.':app:doctor', 'consent-current'])->name('api.doctor.')->group(function (): void {
     Route::get('doctor/me/shifts', [DutyController::class, 'shifts'])->middleware(['can:viewOwn,'.DutyShift::class, 'throttle:api'])->name('shifts');
     Route::post('duty/status', [DutyController::class, 'status'])->middleware(['can:'.PermissionKeys::DUTY_STATUS_SET_OWN, Idempotency::class, 'throttle:api'])->name('duty.status');
 });
