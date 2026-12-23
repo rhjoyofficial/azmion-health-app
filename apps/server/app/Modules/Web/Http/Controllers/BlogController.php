@@ -79,7 +79,7 @@ final class BlogController
     {
         $post = $this->reader->post($slug, $locale, withTopics: true) ?? abort(404);
         $lowData = UiPreferences::for($request)->lowData();
-        $copies = $this->blocks->copies($lowData, $post['blocks']);
+        $copies = $this->blocks->copies($post['blocks']);
         $note = $this->settings->json('site.health_note_text');
 
         return Inertia::render('website/post', [

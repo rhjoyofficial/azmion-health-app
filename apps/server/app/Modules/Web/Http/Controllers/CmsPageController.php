@@ -41,7 +41,7 @@ final class CmsPageController
             abort(404);
         }
         $lowData = UiPreferences::for($request)->lowData();
-        $copies = $this->blocks->copies($lowData, $page['blocks']);
+        $copies = $this->blocks->copies($page['blocks']);
 
         return Inertia::render('website/cms-page', [
             ...$this->props->page($request, new Seo(
