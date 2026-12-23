@@ -42,5 +42,8 @@
     "admin_nav.helplines": "Helplines",
     "admin_nav.hospitals": "Hospitals",
     "admin_nav.settings_all": "All settings",
-    "admin_nav.staff_approvals": "Waiting approvals"
+    "admin_nav.staff_approvals": "Waiting approvals",
+    "admin_nav.doctor_applications": "Doctor applications",
+    "admin_nav.duty_roster": "Duty roster",
+    "admin_nav.specialities_fees": "Specialities and fees"
 }
