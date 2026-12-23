@@ -99,6 +99,9 @@ function pamRemove(Person $dependant, int $daysAgo): void
     $at = CarbonImmutable::now()->subDays($daysAgo);
     DB::table('family_members')->where('person_id', $dependant->id)->whereNull('left_at')->update(['left_at' => $at]);
     DB::table('persons')->where('id', $dependant->id)->update(['deleted_at' => $at]);
+    // Nobody can be removed from a family before it stood: its members were in it by then.
+    DB::table('family_members')->whereIn('family_group_id', DB::table('family_members')->where('person_id', $dependant->id)->select('family_group_id'))
+        ->where('joined_at', '>', $at->subDay())->update(['joined_at' => $at->subDay()]);
 }
 
 /** A live grant row; $source family_share by default. */
