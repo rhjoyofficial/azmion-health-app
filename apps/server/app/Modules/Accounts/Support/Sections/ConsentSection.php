@@ -92,6 +92,8 @@ final class ConsentSection implements PersonDataSection
 
     public function erase(string $personId, ErasureContext $ctx): ErasureReport
     {
-        throw SectionPart::notBuilt(self::KEY);
+        $rows = DB::table('consent_records')->where('person_id', $personId)->count();
+
+        return (new ErasureReport)->kept('consent_records', $rows, 'proof of consent, retention.consent_records.years_after_close, plan-WP-08 decision 31');
     }
 }

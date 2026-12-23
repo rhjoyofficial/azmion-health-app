@@ -20,6 +20,9 @@ interface SentInvitations
 
     public const string PIN_RESET = 'pin_reset';
 
+    /** The account was deleted for good (plan-WP-08 decision 33). */
+    public const string PERSON_ERASED = 'person_erased';
+
     /**
      * Ends every invitation of this account that still waits. Called inside the caller's transaction, under the row lock
      * of the account, which every writer takes before an invitation row it shares with this one.
