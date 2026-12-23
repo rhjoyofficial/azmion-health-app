@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Http\Controllers\Api;
 
 use App\Core\Http\Paginated;
+use App\Core\Http\PublicUrl;
 use App\Core\Time\Clock;
 use App\Modules\Doctors\Actions\Catalogue\ListPublicSpecialities;
 use App\Modules\Doctors\Http\Requests\Catalogue\PublicDoctorsRequest;
@@ -12,6 +13,7 @@ use App\Modules\Doctors\Http\Resources\Catalogue\PublicDoctor;
 use App\Modules\Doctors\Support\DoctorDirectoryQuery;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use stdClass;
 
 /** The public reads GET /api/v1/specialities, /doctors and /doctors/{id} (plan-WP-11 decision 48). A guest may ask. */
@@ -29,7 +31,7 @@ final class PublicDoctorController
         $page = $doctors->page($ask->filters, $ask->cursor, $ask->limit, $ask->sort, $ask->mode);
         $details = $doctors->details($page['rows']);
         $free = $doctors->nextFreeByMode($page['rows']);
-        $link = fn (?string $cursor): ?string => $cursor === null ? null : $request->fullUrlWithQuery(['cursor' => $cursor]);
+        $link = fn (?string $cursor): ?string => $cursor === null ? null : PublicUrl::to('/api/v1/doctors').'?'.Arr::query([...$request->query(), 'cursor' => $cursor]);
 
         return new Paginated(
             array_map(fn (stdClass $row): array => PublicDoctor::card($row, $details, $free), $page['rows']),

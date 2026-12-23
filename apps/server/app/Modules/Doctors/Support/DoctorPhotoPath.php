@@ -9,12 +9,12 @@ final class DoctorPhotoPath
 {
     public static function of(?string $photoFileId): ?string
     {
-        return $photoFileId === null ? null : route('doctors.photo', ['file' => $photoFileId], absolute: false);
+        return $photoFileId === null ? null : "/doctor-media/{$photoFileId}";
     }
 
     /** Answers the photo itself when it has no small copy, so a list never asks for the copies. */
     public static function small(?string $photoFileId): ?string
     {
-        return $photoFileId === null ? null : route('doctors.photo.small', ['file' => $photoFileId], absolute: false);
+        return $photoFileId === null ? null : "/doctor-media/{$photoFileId}/small";
     }
 }
