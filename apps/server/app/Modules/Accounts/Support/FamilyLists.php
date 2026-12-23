@@ -137,7 +137,7 @@ final class FamilyLists
     /**
      * @param  list<string>  $groupIds
      * @return Collection<array-key, Collection<int, \stdClass>> the dependants the viewer can bring back, under the group each was removed from (decision 49);
-     *                                                                     without a viewer every one of them: the staff look-up only (decision 36), which has no family member who looks
+     *                                                           without a viewer every one of them: the staff look-up only (decision 36), which has no family member who looks
      */
     public function removed(?User $viewer, array $groupIds): Collection
     {

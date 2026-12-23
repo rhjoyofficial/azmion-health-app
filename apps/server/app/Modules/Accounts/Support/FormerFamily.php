@@ -18,31 +18,35 @@ use Illuminate\Database\Eloquent\Builder;
  */
 final class FormerFamily
 {
-    /** %1$s: the person, %2$s: the login. The group is the one of the person's last row as a dependant. */
-    private const string MANAGED = <<<'SQL'
-        EXISTS (
-            SELECT 1 FROM family_members d
-            JOIN persons removed ON removed.id = d.person_id
-            JOIN family_members m ON m.family_group_id = d.family_group_id
-            JOIN persons mp ON mp.id = m.person_id
-            WHERE d.person_id = %1$s AND d.member_role = 'dependant'
-              AND d.left_at = (SELECT max(l.left_at) FROM family_members l WHERE l.person_id = d.person_id AND l.member_role = 'dependant')
-              AND removed.deleted_at IS NOT NULL AND removed.erased_at IS NULL AND removed.user_id IS NULL
-              AND m.member_role IN ('holder', 'adult') AND m.left_at IS NULL AND m.can_manage_dependants
-              AND mp.user_id = %2$s AND mp.erased_at IS NULL
-              AND EXISTS (
-                  SELECT 1 FROM family_members then_in
-                  WHERE then_in.family_group_id = d.family_group_id AND then_in.person_id = m.person_id
-                    AND then_in.member_role IN ('holder', 'adult') AND then_in.can_manage_dependants
-                    AND then_in.joined_at <= d.left_at AND (then_in.left_at IS NULL OR then_in.left_at >= d.left_at)
-              )
-        )
-        SQL;
-
-    /** The rule as an SQL condition; both arguments are written in this code, never input: a column (no table alias used in the rule: d, m, mp, l) or a placeholder. */
+    /**
+     * The rule as an SQL condition; both arguments are written in this code, never input: a column (no table alias used in
+     * the rule: d, m, mp, l) or a placeholder. The group is the one of the person's last row as a dependant.
+     *
+     * @param  literal-string  $person
+     * @param  literal-string  $login
+     * @return literal-string
+     */
     public static function sql(string $person, string $login): string
     {
-        return sprintf(self::MANAGED, $person, $login);
+        return <<<SQL
+            EXISTS (
+                SELECT 1 FROM family_members d
+                JOIN persons removed ON removed.id = d.person_id
+                JOIN family_members m ON m.family_group_id = d.family_group_id
+                JOIN persons mp ON mp.id = m.person_id
+                WHERE d.person_id = {$person} AND d.member_role = 'dependant'
+                  AND d.left_at = (SELECT max(l.left_at) FROM family_members l WHERE l.person_id = d.person_id AND l.member_role = 'dependant')
+                  AND removed.deleted_at IS NOT NULL AND removed.erased_at IS NULL AND removed.user_id IS NULL
+                  AND m.member_role IN ('holder', 'adult') AND m.left_at IS NULL AND m.can_manage_dependants
+                  AND mp.user_id = {$login} AND mp.erased_at IS NULL
+                  AND EXISTS (
+                      SELECT 1 FROM family_members then_in
+                      WHERE then_in.family_group_id = d.family_group_id AND then_in.person_id = m.person_id
+                        AND then_in.member_role IN ('holder', 'adult') AND then_in.can_manage_dependants
+                        AND then_in.joined_at <= d.left_at AND (then_in.left_at IS NULL OR then_in.left_at >= d.left_at)
+                  )
+            )
+            SQL;
     }
 
     /** @return list<User> the managers with an active login, in id order */
