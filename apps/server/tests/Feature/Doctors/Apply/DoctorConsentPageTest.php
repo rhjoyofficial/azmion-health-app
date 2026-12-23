@@ -24,6 +24,8 @@ function wp11a_publish(int $version): void
 {
     foreach (['bn', 'en'] as $locale) {
         $old = (array) DB::table('consent_documents')->where('key', 'doctor_onboarding')->where('locale', $locale)->where('version', 1)->first();
+        // One published text for each language (consent_documents_published_key_unique, WP-08).
+        DB::table('consent_documents')->where('key', 'doctor_onboarding')->where('locale', $locale)->where('status', 'published')->update(['status' => 'retired']);
         DB::table('consent_documents')->insert([...$old, 'id' => (string) Str::uuid7(), 'version' => $version, 'body' => "One paragraph.\n\nThe second one."]);
     }
 }

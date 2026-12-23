@@ -35,8 +35,11 @@ function wp11a_history(Doctor $doctor): array
 function wp11a_newText(int $version): void
 {
     foreach (['bn', 'en'] as $locale) {
+        // One published text for each language (consent_documents_published_key_unique, WP-08).
+        $old = (array) DB::table('consent_documents')->where('key', 'doctor_onboarding')->where('locale', $locale)->where('version', 1)->first();
+        DB::table('consent_documents')->where('key', 'doctor_onboarding')->where('locale', $locale)->where('status', 'published')->update(['status' => 'retired']);
         DB::table('consent_documents')->insert([
-            ...collect((array) DB::table('consent_documents')->where('key', 'doctor_onboarding')->where('locale', $locale)->where('version', 1)->first())->except(['id'])->all(),
+            ...collect($old)->except(['id'])->all(),
             'id' => (string) Str::uuid7(), 'version' => $version,
         ]);
     }

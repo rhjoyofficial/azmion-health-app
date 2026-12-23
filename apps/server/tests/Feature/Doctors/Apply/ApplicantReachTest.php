@@ -19,7 +19,7 @@ use Tests\Support\SettingsFixtures;
 
 const WP11A_OPEN = [
     'console/application', 'console/application/profile', 'console/application/qualifications', 'console/application/specialities',
-    'console/application/photo', 'console/application/credentials', 'console/application/submit',
+    'console/application/photo', 'console/application/credentials', 'console/application/submit', 'console/application/withdraw',
     'console/fee-offers',
 ];
 
