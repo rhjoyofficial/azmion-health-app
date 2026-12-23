@@ -358,14 +358,15 @@ it('takes the name out of a family they once held although the name was correcte
         return (string) Notification::query()->where('user_id', $to->id)->where('template_key', $key)->latest('id')->value('id');
     };
     $gone = [$tell($holder, 'accounts.holder_transferred', "Rahima's family"), $tell($sister, 'accounts.family_member_removed', 'Rahima-এর পরিবার')];
-    $stays = $tell($holder, 'accounts.family_member_removed', 'Khan household');
+    // A name somebody typed stays, and so does the one the family has from Karim, who holds it now.
+    $stays = [$tell($holder, 'accounts.family_member_removed', 'Khan household'), $tell($sister, 'accounts.holder_transferred', "Karim's family")];
 
     ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
 
     expect($made->refresh()->name)->toBe("Karim's family")
         ->and($guest->refresh()->name)->toBe("Khan's family")
         ->and(Notification::query()->whereIn('id', $gone)->count())->toBe(0)
-        ->and(Notification::query()->whereKey($stays)->exists())->toBeTrue();
+        ->and(Notification::query()->whereIn('id', $stays)->count())->toBe(2);
 });
 
 it('knows from the trail that they held a family somebody else had made', function (): void {
