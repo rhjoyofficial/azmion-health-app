@@ -147,7 +147,7 @@ final class OpenSupportNumberMoveJob implements ShouldBeEncrypted, ShouldQueue
             'name_matched' => $this->nameMatched,
             'birth_date_matched' => $this->birthDateMatched,
             // As the setting is now: one admin who shortens it later opens no door for a request that waits (RW8D2, L-6).
-            'wait_hours' => $settings->int(MoveWait::SETTING),
+            'wait_hours' => $settings->int('accounts.phone_move_wait_hours'),
         ])->save();
         $evidence->forceFill(['request_id' => $request->id])->save();
         $audit->audit('phone_move.requested', $request, after: ['status' => 'pending']);

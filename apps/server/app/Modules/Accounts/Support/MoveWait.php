@@ -17,8 +17,6 @@ use LogicException;
  */
 final class MoveWait
 {
-    public const string SETTING = 'accounts.phone_move_wait_hours';
-
     /** A shorter wait than this is told to every admin (MoveWaitShortened). */
     public const int A_DAY = 24;
 

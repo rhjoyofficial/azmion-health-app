@@ -19,10 +19,10 @@ final class MoveWaitShortened
 
     public function handle(SettingChanged $event): void
     {
-        if ($event->key !== MoveWait::SETTING) {
+        if ($event->key !== 'accounts.phone_move_wait_hours') {
             return;
         }
-        $hours = $this->settings->int(MoveWait::SETTING);
+        $hours = $this->settings->int('accounts.phone_move_wait_hours');
         if ($hours >= MoveWait::A_DAY) {
             return;
         }
