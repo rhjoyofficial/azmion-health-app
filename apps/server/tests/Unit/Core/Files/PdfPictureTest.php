@@ -107,6 +107,8 @@ describe('a picture that holds what its size needs', function (): void {
         'fax' => fn (): string => wp11ka4_picture('/Width 1728 /Height 2200 /ImageMask true /Filter /CCITTFaxDecode /DecodeParms << /K -1 /Columns 1728 /Rows 2200 >>', "\0\x10\1"),
         'fax, rows not said' => fn (): string => wp11ka4_picture('/Width 1728 /Height 2200 /BitsPerComponent 1 /Filter [ /CCITTFaxDecode ] /DecodeParms [ << /K -1 /Columns 1728 /Rows 0 >> ]', "\0\x10\1"),
         'JBIG2' => fn (): string => wp11ka4_picture('/Width 1728 /Height 2200 /BitsPerComponent 1 /Filter /JBIG2Decode', 'x'),
+        // The survey of real files found some: a filter that makes a picture is enough, and is read as one.
+        'a soft mask that does not say it is a picture' => fn (): string => HostilePdf::onePage()->object(5, HostilePdf::stream(HostilePdf::jpeg(), '/Width 8 /Height 8 /Filter /DCTDecode'))->end(),
         'JBIG2, with what the pages of a scan share' => fn (): string => HostilePdf::onePage()->object(6, HostilePdf::stream("\0\0\0\0\0\1\0\0\0\x12"))
             ->object(5, HostilePdf::stream('x', '/Subtype /Image /Width 1728 /Height 2200 /BitsPerComponent 1 /Filter [ /JBIG2Decode ] /DecodeParms [ << /JBIG2Globals 6 0 R >> ]'))->end(),
     ]);
@@ -125,6 +127,7 @@ describe('a picture that holds more, or does not say its size', function (): voi
         'as text' => fn (): string => wp11ka4_picture('/Width 10 /Height 10 '.WP11KA4_GRAY.' /Filter [ /ASCIIHexDecode /FlateDecode ]', bin2hex((string) gzcompress(str_repeat("\0", 5000))).'>'),
         'run lengths' => fn (): string => wp11ka4_picture('/Width 100 /Height 128 '.WP11KA4_GRAY.' /Filter /RunLengthDecode', str_repeat("\x81a", 120)),
         'run lengths as text' => fn (): string => wp11ka4_picture('/Width 100 /Height 128 '.WP11KA4_GRAY.' /Filter [ /AHx /RL ]', str_repeat('8161', 120).'>'),
+        'run lengths as text, too many only by the last digit' => fn (): string => wp11ka4_picture('/Width 100 /Height 1 '.WP11KA4_GRAY.' /Filter [ /AHx /RL ]', str_repeat('8161', 8).'9>'),
         'LZW' => fn (): string => wp11ka4_picture('/Width 100 /Height 100 '.WP11KA4_GRAY.' /Filter /LZWDecode', wp11ka4_lzw(1_000_000)),
         'LZW with a code that is not known yet' => fn (): string => wp11ka4_picture('/Width 100 /Height 100 '.WP11KA4_GRAY.' /Filter /LZWDecode', "\x80\x3F\xFF\xFF"),
         'LZW that changes early in a way nobody knows' => fn (): string => wp11ka4_picture('/Width 1000 /Height 1000 '.WP11KA4_GRAY.' /Filter /LZWDecode /DecodeParms << /EarlyChange 2 >>', wp11ka4_lzw(1000)),
@@ -209,6 +212,15 @@ describe('a picture that holds more, or does not say its size', function (): voi
             ->and(HostilePdf::check($file->object(99, $stream)->end()))->toBe('pdf_picture_too_large');
     });
 });
+
+it('finds a later height of a photo split anywhere across two 64 KiB reads', function (int $before): void {
+    $photo = fn (int $data): string => wp11ka4_picture('/Width 40 /Height 30 /Filter /DCTDecode',
+        HostilePdf::jpeg(40, 30).str_repeat('a', $data)."\xFF\xDC\0\4\xFF\xFF".str_repeat('a', 70_000 - $data));
+    $at = (int) strpos($photo(0), "\xFF\xDC\0\4");
+
+    // The file is as long for every $data, so the marker starts $before bytes in front of the end of the first read.
+    expect(HostilePdf::check($photo(65536 - $at - $before)))->toBe('pdf_unreadable');
+})->with(range(0, 7));
 
 it('counts the row a predictor writes for each stream', function (): void {
     $stream = HostilePdf::stream((string) gzcompress("\0BT ET"), '/Filter /FlateDecode /DecodeParms << /Predictor 12 /Columns 30000000 >>');
