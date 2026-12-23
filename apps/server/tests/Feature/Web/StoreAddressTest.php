@@ -56,6 +56,12 @@ dataset('hostile store addresses', [
     'a tab' => [STORE_ANDROID, "https://play.google.com/\tstore/apps/details?id=a.b"],
     'a space at the end' => [STORE_ANDROID, STORE_ANDROID_GOOD.' '],
     'a fragment' => [STORE_ANDROID, STORE_ANDROID_GOOD.'#x'],
+    // Real links that people copy; the site wants the short form (lead decision G12, 23 Dec 2026).
+    'the language of the store after the app id' => [STORE_ANDROID, STORE_ANDROID_GOOD.'&hl=en_US'],
+    'the mark of the share button after the app id' => [STORE_ANDROID, STORE_ANDROID_GOOD.'&pcampaignid=web_share'],
+    'the mark of the Apple lookup after the app id' => [STORE_IOS, STORE_IOS_GOOD.'?uo=4'],
+    'a slash after the Android app id' => [STORE_ANDROID, STORE_ANDROID_GOOD.'/'],
+    'a slash after the iPhone app id' => [STORE_IOS, STORE_IOS_GOOD.'/'],
     'a second parameter' => [STORE_ANDROID, STORE_ANDROID_GOOD.'&url=https://evil.example'],
     '301 characters' => [STORE_ANDROID, str_pad(STORE_ANDROID_GOOD, 301, 'a')],
     'the Android link in the iPhone setting' => [STORE_IOS, STORE_ANDROID_GOOD],
@@ -82,8 +88,9 @@ it('saves one good link of each kind and the empty value, and gives the page the
         ->and(StoreAddress::link($key, $address))->toBe($link);
 })->with([
     'Android' => [STORE_ANDROID, STORE_ANDROID_GOOD, STORE_ANDROID_GOOD],
+    'Android with an upper-case letter in the app id' => [STORE_ANDROID, 'https://play.google.com/store/apps/details?id=com.bKash.customerapp', 'https://play.google.com/store/apps/details?id=com.bKash.customerapp'],
     'iPhone' => [STORE_IOS, STORE_IOS_GOOD, STORE_IOS_GOOD],
-    'iPhone without a country' => [STORE_IOS, 'https://apps.apple.com/app/id1234567890', 'https://apps.apple.com/app/id1234567890'],
+    'iPhone without a country and a name' => [STORE_IOS, 'https://apps.apple.com/app/id1234567890', 'https://apps.apple.com/app/id1234567890'],
     'iPhone with an escaped Bangla name' => [STORE_IOS, 'https://apps.apple.com/bd/app/%E0%A6%A6%E0%A6%B0%E0%A6%A6%E0%A7%80/id1234567890', 'https://apps.apple.com/bd/app/%E0%A6%A6%E0%A6%B0%E0%A6%A6%E0%A7%80/id1234567890'],
     'empty' => [STORE_ANDROID, '', null],
 ]);
@@ -96,14 +103,24 @@ it('gives no link for a value that is no text or for another setting', function 
     'another key' => ['brand.name_en', STORE_ANDROID_GOOD],
 ]);
 
-it('names the two settings and says which store is missing, without repeating the value', function (): void {
+it('names the two settings and says in the language of the admin what to type: the short form, nothing after the app id', function (string $locale, string $nothing): void {
+    app()->setLocale($locale);
     $check = new StoreAddress;
-    $problem = $check->problem(STORE_ANDROID, 'https://evil.example/', SettingScope::global(), app(Clock::class)->now(), $this->settings);
+    $problem = fn (string $key, string $value): ?string => $check->problem($key, $value, SettingScope::global(), app(Clock::class)->now(), $this->settings);
 
     expect($check->keys())->toBe([STORE_ANDROID, STORE_IOS])
-        ->and($problem)->toContain('Google Play')->not->toContain('evil.example')
-        ->and($check->problem(STORE_IOS, '', SettingScope::global(), app(Clock::class)->now(), $this->settings))->toBeNull();
-});
+        ->and($problem(STORE_ANDROID, 'https://evil.example/'))->toContain($nothing, 'https://play.google.com/store/apps/details?id=...')->not->toContain('evil.example')
+        ->and($problem(STORE_IOS, STORE_IOS_GOOD.'?uo=4'))->toContain($nothing, 'https://apps.apple.com/app/id...')->not->toContain('uo=4')
+        ->and($problem(STORE_IOS, ''))->toBeNull();
+
+    // The help text under the field says the same before anything is typed.
+    foreach ([STORE_ANDROID => 'https://play.google.com/store/apps/details?id=...', STORE_IOS => 'https://apps.apple.com/app/id...'] as $key => $example) {
+        expect(__("settings_catalogue.{$key}.description"))->toContain($nothing, $example);
+    }
+})->with([
+    'English' => ['en', 'nothing after the app id'],
+    'Bangla' => ['bn', 'অ্যাপ আইডির পরে কিছু নয়'],
+]);
 
 it('is registered with a cached route file too', function (): void {
     $running = Container::getInstance();
