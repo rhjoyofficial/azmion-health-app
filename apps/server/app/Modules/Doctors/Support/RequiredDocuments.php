@@ -1,0 +1,95 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Modules\Doctors\Support;
+
+use App\Core\Time\Clock;
+use App\Core\Time\DhakaTime;
+use App\Modules\Doctors\Enums\CredentialStatus;
+use App\Modules\Doctors\Enums\DoctorStatus;
+use App\Modules\Doctors\Models\DoctorDocumentType;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Query\Builder;
+use Illuminate\Support\Facades\DB;
+
+/**
+ * Which documents a doctor must have, in one place (plan-WP-11 decisions 15 and 20). The admin's list is the only source:
+ * the active types marked required, and the ones for a speciality other than general practice only when the doctor has
+ * such a speciality. Sending an application, approving it and the "document missing" list all ask here.
+ */
+final class RequiredDocuments
+{
+    public function __construct(private readonly Clock $clock) {}
+
+    /** @return Collection<int, DoctorDocumentType> in the admin's order */
+    public function of(string $doctorId): Collection
+    {
+        return $this->types($this->pairs()->where('d.id', $doctorId));
+    }
+
+    /**
+     * What is still missing before the application can be sent: a type with no document that waits or was accepted.
+     *
+     * @return Collection<int, DoctorDocumentType>
+     */
+    public function missingForSubmit(string $doctorId): Collection
+    {
+        return $this->types($this->pairs()->where('d.id', $doctorId)->whereNotExists(
+            fn (Builder $c) => $this->held($c)->whereIn('c.status', [CredentialStatus::Pending->value, CredentialStatus::Verified->value]),
+        ));
+    }
+
+    /**
+     * What stands in the way of an approval: a type with no accepted document, and a registration that has ended.
+     *
+     * @param  list<string>  $verifying  the types this very decision accepts; the caller checks the dates typed for them
+     * @return Collection<int, DoctorDocumentType>
+     */
+    public function missingForApproval(string $doctorId, array $verifying = []): Collection
+    {
+        $today = DhakaTime::date($this->clock->now());
+
+        return $this->types($this->pairs()->where('d.id', $doctorId)->whereNotIn('t.code', $verifying)->whereNotExists(
+            fn (Builder $c) => $this->held($c)->where('c.status', CredentialStatus::Verified->value)
+                ->where(fn (Builder $q) => $q->where('c.type', '<>', DoctorDocumentType::BMDC_REGISTRATION)->orWhere('c.expires_on', '>', $today)),
+        ));
+    }
+
+    /**
+     * The "document missing" tasks: approved doctors with no accepted document of a type they must have, one row
+     * (`doctor_id`, `type`) each. It is a question, not a table, and it takes nothing away from the doctor.
+     */
+    public function tasks(?string $type = null, ?string $doctorId = null): Builder
+    {
+        return $this->pairs()->where('d.status', DoctorStatus::Approved->value)
+            ->when($type !== null, fn (Builder $q) => $q->where('t.code', $type))
+            ->when($doctorId !== null, fn (Builder $q) => $q->where('d.id', $doctorId))
+            ->whereNotExists(fn (Builder $c) => $this->held($c)->where('c.status', CredentialStatus::Verified->value))
+            ->select(['d.id as doctor_id', 't.code as type']);
+    }
+
+    /** Every doctor (d) beside every type (t) that doctor must have. */
+    private function pairs(): Builder
+    {
+        return DB::table('doctors as d')->crossJoin('doctor_document_types as t')
+            ->whereNull('d.erased_at')->where('t.is_active', true)->where('t.is_required', true)
+            ->where(fn (Builder $q) => $q->where('t.required_when', DoctorDocumentType::ALWAYS)
+                ->orWhereExists(fn (Builder $s) => $s->selectRaw('1')->from('doctor_specialities as ds')
+                    ->join('specialities as s', 's.id', '=', 'ds.speciality_id')
+                    ->whereColumn('ds.doctor_id', 'd.id')->where('s.is_gp', false)));
+    }
+
+    /** The documents of the pair's doctor and type. */
+    private function held(Builder $query): Builder
+    {
+        return $query->selectRaw('1')->from('doctor_credentials as c')
+            ->whereColumn('c.doctor_id', 'd.id')->whereColumn('c.type', 't.code');
+    }
+
+    /** @return Collection<int, DoctorDocumentType> */
+    private function types(Builder $pairs): Collection
+    {
+        return DoctorDocumentType::query()->whereIn('code', $pairs->select('t.code'))->orderBy('sort')->orderBy('code')->get();
+    }
+}
