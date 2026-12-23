@@ -25,6 +25,8 @@
     "admin_common.history.subject.rule_set": "নিয়মের তথ্যের সংস্করণ",
     "admin_common.history.subject.area": "সেবার এলাকা",
     "admin_common.history.subject.cms_entry": "ওয়েবসাইটের লেখা",
+    "admin_common.history.subject.data_request": "ডেটা অধিকারের অনুরোধ",
+    "admin_common.history.subject.account": "রোগীর অ্যাকাউন্ট",
     "admin_common.history.description": "এই রেকর্ডের প্রতিটি পরিবর্তন: কে, কখন, কী বদলেছে এবং কেন। নতুনটি আগে।",
     "admin_common.home.welcome": "স্বাগতম, {name}",
     "admin_common.home.signed_in_as": "{role} হিসেবে সাইন ইন করেছেন। আপনার মেনুতে শুধু এই দায়িত্বে যা করা যায় তা-ই দেখা যায়।",
@@ -78,5 +80,14 @@
     "admin_common.action.cms.legal_draft_set": "আইনি খসড়া চিহ্নিত হয়েছে",
     "admin_common.action.cms.legal_draft_cleared": "চূড়ান্ত লেখা চিহ্নিত হয়েছে",
     "admin_common.action.cms.order_set": "ক্রম বদলানো হয়েছে",
-    "admin_common.action.cms.schedule_folded": "নির্ধারিত সংস্করণ চালু হয়েছে"
+    "admin_common.action.cms.schedule_folded": "নির্ধারিত সংস্করণ চালু হয়েছে",
+    "admin_common.action.account.registered": "অ্যাকাউন্ট খোলা হয়েছে",
+    "admin_common.action.data_request.created": "অনুরোধ এসেছে",
+    "admin_common.action.data_request.assigned": "একজন স্টাফকে দায়িত্ব দেওয়া হয়েছে",
+    "admin_common.action.data_request.updated": "অনুরোধ বদলানো হয়েছে",
+    "admin_common.action.data_request.cancelled": "অনুরোধ বাতিল হয়েছে",
+    "admin_common.action.export.retried": "ফাইল আবার তৈরি করতে দেওয়া হয়েছে",
+    "admin_common.action.export.failed": "ফাইল তৈরি করা যায়নি",
+    "admin_common.action.export.downloaded": "ফাইল ডাউনলোড হয়েছে",
+    "admin_common.action.export.ended": "ফাইল সরানো হয়েছে"
 }
