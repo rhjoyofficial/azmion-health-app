@@ -277,8 +277,8 @@ export type SiteHomePageProps = {
     actions: {
         /** The doctor list; also the "all doctors" link under the doctors. */
         findDoctor: string;
-        /** The instant queue once its route exists (WP-12), else `/app`, where a guest meets the sign-in. */
-        seeDoctorNow: string;
+        /** The instant queue once its route exists (WP-12), else null: no button (K6). */
+        seeDoctorNow: string | null;
     };
     /** Up to three steps from the first list block of the page `how-it-works`; null when not live or no list. */
     howItWorks: { steps: string[]; href: string } | null;
