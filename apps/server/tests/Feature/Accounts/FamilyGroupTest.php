@@ -137,6 +137,8 @@ it('shows the holder each member with what may be done, the waiting invitations 
     $adultRow = PeopleFixtures::adult($group, $adult);
     $child = PeopleFixtures::dependant($group, 'Tuni');
     $gone = PeopleFixtures::dependant($group, 'Rafi', relationship: 'son');
+    // Everyone was in the family before Rafi was removed: only who managed them then sees them in the list of removed people.
+    FamilyMember::query()->where('family_group_id', $group->id)->update(['joined_at' => CarbonImmutable::now()->subDays(30)]);
     FamilyMember::query()->where('person_id', $gone->id)->update(['left_at' => CarbonImmutable::now()->subDays(2)]);
     DB::table('persons')->where('id', $gone->id)->update(['deleted_at' => CarbonImmutable::now()->subDays(2)]);
     $invitation = AccountInvitation::factory()->familyAdult()->create([
