@@ -30,7 +30,7 @@ const FEEC_BOOKABLE_FILES = [
     'app/Modules/Doctors/Actions/Review/RecomputeBookability.php',
     'app/Modules/Doctors/Actions/Review/SetDoctorStatus.php',
     'app/Modules/Doctors/Actions/Schedule/ReconcileSlots.php',
-    // The two pages of the admin panel: staff see whether a doctor can be booked.
+    // The admin pages of the doctors: staff see the mark itself, also on a doctor no guest may see.
     'app/Modules/Doctors/Http/Support/Review/DoctorPage.php',
     'app/Modules/Doctors/Http/Support/Review/DoctorsList.php',
     'app/Modules/Doctors/Models/Doctor.php',
