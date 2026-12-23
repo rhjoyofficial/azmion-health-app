@@ -22,7 +22,8 @@ use RuntimeException;
  * ones, and two that must not show: one published but private, one taken off. The clips and covers are our own drawings
  * (scripts/make-sample-videos.ps1): no person, no advice, no sound. Every video has files of its own, a source too.
  *
- * The topics are CatalogueSample's and stay at a reset. The files are real objects, so a reset removes them as well.
+ * The topics are CatalogueSample's and stay at a reset. The files are real objects, so a reset removes them as well, once it
+ * is certain: an object that is gone does not come back with a rollback.
  */
 final class VideoSample extends SamplePart
 {
@@ -69,11 +70,17 @@ final class VideoSample extends SamplePart
         foreach ($covers as $cover) {
             $files = [...$files, ...DB::table('files')->where('bucket', 'public-media')->where('object_key', 'like', "video-cover-variants/{$cover}/%")->pluck('id')];
         }
-        foreach (StoredFile::query()->whereIn('id', $files)->whereNull('deleted_at')->get() as $file) {
-            $this->files->delete($file, 'Sample data removed');
+        if ($files === []) {
+            return;
         }
-        // The store keeps the row of a deleted object; a sample leaves none, like the pictures of WebsiteSample.
-        $this->delete($tally, 'files', fn ($query) => $query->whereIn('id', $files));
+        $tally->add('files', DB::table('files')->whereIn('id', $files)->count());
+        DB::afterCommit(function () use ($files): void {
+            foreach (StoredFile::query()->whereIn('id', $files)->whereNull('deleted_at')->get() as $file) {
+                $this->files->delete($file, 'Sample data removed');
+            }
+            // The store keeps the row of a deleted object; a sample leaves none, like the pictures of WebsiteSample.
+            DB::table('files')->whereIn('id', $files)->delete();
+        });
     }
 
     /**

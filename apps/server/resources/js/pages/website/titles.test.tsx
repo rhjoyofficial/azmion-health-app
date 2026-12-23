@@ -6,6 +6,10 @@ import { describe, expect, it, vi } from 'vite-plus/test';
 import { messagesFor, renderKit } from '@/kit/test/render';
 import { siteContentProps } from '@/kit/test/site-fixtures-content';
 import { siteDoctorFixtures } from '@/kit/test/site-fixtures-doctors';
+import {
+    siteVideoProps,
+    siteVideosProps,
+} from '@/kit/test/site-fixtures-videos';
 import { siteProps } from '@/kit/test/site-props';
 import SiteError from './error';
 
@@ -42,7 +46,12 @@ function propsOf(file: string): Record<string, unknown> {
         'bn',
     );
 
-    return content[name] ?? siteDoctorFixtures[name] ?? {};
+    const videos: Record<string, Record<string, unknown>> = {
+        videos: siteVideosProps('bn'),
+        video: siteVideoProps('bn'),
+    };
+
+    return content[name] ?? siteDoctorFixtures[name] ?? videos[name] ?? {};
 }
 
 it.each(Object.keys(modules))('%s names the tab', (file) => {

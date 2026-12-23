@@ -74,6 +74,13 @@ return [
     // Files: our bucket names (spec/02 files.bucket) mapped to the S3 bucket that holds them.
     'files' => [
         'disk' => 's3',
+        // What anybody may read without signing in (FileStore::play() and servePublic(): at most 1 MB of a video, a picture)
+        // waits this long for the storage and is asked for once, so a dead storage cannot hold every worker. Private files
+        // have no such limit: a long recording may take its time.
+        'public_read' => [
+            'connect_seconds' => 2,
+            'total_seconds' => 10,
+        ],
         'buckets' => [
             'vault' => env('FILES_BUCKET_VAULT', 'dorodi-vault'),
             'clinical-docs' => env('FILES_BUCKET_CLINICAL_DOCS', 'dorodi-clinical-docs'),

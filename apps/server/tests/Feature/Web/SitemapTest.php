@@ -180,7 +180,7 @@ it('names no video, and no empty list of videos, that a visitor cannot open', fu
     Videos::published();
     $change($video);
 
-    expect(array_filter(array_keys(sitemapRead()), fn (string $path): bool => str_contains($path, '/videos')))
+    expect(array_values(array_filter(array_keys(sitemapRead()), fn (string $path): bool => str_contains($path, '/videos'))))
         ->toEqualCanonicalizing(array_map(fn (string $path): string => str_replace('{video}', $video->id, $path), $left));
 })->with([
     'videos in one language only' => [fn () => null, ['/bn/videos', '/bn/videos/{video}']],

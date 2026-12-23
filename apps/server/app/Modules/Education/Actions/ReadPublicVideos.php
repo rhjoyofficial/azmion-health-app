@@ -7,6 +7,7 @@ namespace App\Modules\Education\Actions;
 use App\Core\Files\Bucket;
 use App\Core\Http\InvalidListQuery;
 use App\Core\Settings\SettingsService;
+use App\Core\Time\Clock;
 use App\Core\Time\DhakaTime;
 use App\Modules\Education\Models\HealthVideo;
 use Carbon\CarbonImmutable;
@@ -17,8 +18,9 @@ use stdClass;
 
 /**
  * The one rule for which health video anybody may see, and nothing else decides it (plan-WP-10 decision 24). A video counts
- * while ALL of this holds: `videos.enabled` is on; `is_public`, which by the CHECK of the table means published now; the
- * company made it; its length is known; both streams are `ready`, each one live MP4 file in the bucket health-videos.
+ * while ALL of this holds: `videos.enabled` is on; `is_public`, which by the CHECK of the table means published; the moment
+ * of publishing has come, which the table cannot know; the company made it; its length is known; both streams are `ready`,
+ * each one live MP4 file in the bucket health-videos.
  *
  * A doctor's video never counts yet: it must vanish with the doctor's suspension or a credential that ran out. WP-23, which
  * builds the upload, widens public() with that rule and fills the publisher.
@@ -31,7 +33,7 @@ final class ReadPublicVideos
 {
     private const array LANGUAGES = ['bn', 'en'];
 
-    public function __construct(private readonly SettingsService $settings) {}
+    public function __construct(private readonly SettingsService $settings, private readonly Clock $clock) {}
 
     public function enabled(): bool
     {
@@ -184,6 +186,7 @@ final class ReadPublicVideos
         $query = DB::table('health_videos as v')
             // Written as the index has it: a bound value would hide it from the planner.
             ->whereRaw('v.is_public')
+            ->where('v.published_at', '<=', $this->clock->now()->format('Y-m-d H:i:s.uP'))
             ->where('v.publisher_type', 'company')
             ->whereNotNull('v.duration_seconds')
             ->leftJoin('health_video_topics as t', fn ($join) => $join->on('t.id', '=', 'v.topic_id')->where('t.is_active', true))
