@@ -13,6 +13,7 @@ use Database\Sample\CatalogueSample;
 use Database\Sample\VideoSample;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\Support\SiteFixtures;
 use Tests\Support\SiteFixturesVideos as Videos;
 
@@ -122,6 +123,31 @@ it('takes everything away at a reset, rows and objects, and nothing else; then s
 
     expect(videoSampleReset())->toBe([])
         ->and(videoSampleSeed()['health_videos'])->toBe(19);
+});
+
+it('leaves the objects of a reset that fails further on, so the videos that come back still play', function (): void {
+    videoSampleSeed();
+    $video = app(ReadPublicVideos::class)->list('bn', null, null, null, 1)['videos'][0]['id'];
+    $files = app(ReadPublicVideos::class)->find($video, 'bn')['files'];
+
+    expect(fn () => DB::transaction(function (): void {
+        videoSampleReset();
+        throw new RuntimeException('planted: a later part of the reset fails');
+    }))->toThrow(RuntimeException::class, 'planted');
+
+    expect(app(ReadPublicVideos::class)->find($video, 'bn'))->not->toBeNull();
+    foreach ($files as $file) {
+        expect(substr(app(FileStore::class)->read(StoredFile::query()->findOrFail($file['id'])), 4, 4))->toBe('ftyp');
+    }
+});
+
+it('takes the objects away as soon as the reset is certain', function (): void {
+    videoSampleSeed();
+    $files = StoredFile::query()->whereIn('bucket', ['health-videos', 'public-media'])->get();
+    DB::transaction(fn (): array => videoSampleReset());
+
+    $left = $files->filter(fn (StoredFile $file): bool => Storage::build(['bucket' => $file->bucket->s3Name()] + config('filesystems.disks.s3'))->exists($file->object_key));
+    expect($files)->toHaveCount(19 * 6)->and($left)->toHaveCount(0);
 });
 
 it('refuses to run while sample mode is off', function (): void {

@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Education\Actions\ReadPublicVideos;
+use App\Modules\Education\Models\HealthVideo;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\SiteFixtures;
 use Tests\Support\SiteFixturesVideos as Videos;
@@ -49,6 +50,32 @@ function videoPlans(Closure $read): array
     );
 }
 
+/** 500 more public videos like this one, so that walking through all of them costs more than going straight to one. */
+function videoPlanCrowd(HealthVideo $like): void
+{
+    DB::statement(<<<'SQL'
+        INSERT INTO files (id, bucket, object_key, mime, size_bytes, sha256, encryption)
+        SELECT uuidv4(), 'health-videos', 'sample/crowd-' || n || '-' || k || '.mp4', 'video/mp4', 4096, sha256('x'), 'bucket'
+          FROM generate_series(1, 500) n CROSS JOIN (VALUES ('standard'), ('low_data')) kinds (k)
+        SQL);
+    DB::statement(<<<'SQL'
+        INSERT INTO health_videos (publisher_type, uploaded_by, topic_id, language, title, source_file_id, duration_seconds, status, is_sample)
+        SELECT 'company', v.uploaded_by, v.topic_id, v.language, 'Sample: crowd ' || n, v.source_file_id, 180, 'draft', true
+          FROM health_videos v CROSS JOIN generate_series(1, 500) n WHERE v.id = ?
+        SQL, [$like->id]);
+    DB::statement(<<<'SQL'
+        INSERT INTO health_video_renditions (video_id, kind, file_id, height, bitrate_kbps, status)
+        SELECT v.id, k, f.id, 360, 800, 'ready'
+          FROM health_videos v CROSS JOIN (VALUES ('standard'), ('low_data')) kinds (k)
+          JOIN files f ON f.object_key = 'sample/crowd-' || split_part(v.title, ' ', 3) || '-' || k || '.mp4'
+         WHERE v.title LIKE 'Sample: crowd %'
+        SQL);
+    $crowd = DB::table('health_videos')->where('title', 'like', 'Sample: crowd %');
+    (clone $crowd)->update(['status' => 'processing']);
+    (clone $crowd)->update(['status' => 'published', 'published_at' => '2026-12-31 05:00:00+00']);
+    (clone $crowd)->update(['is_public' => true]);
+}
+
 it('reads the list, the menu question and the sitemap from the index of the public videos', function (Closure $read): void {
     $plans = videoPlans(fn (ReadPublicVideos $videos) => $read($videos, $this->video->id));
 
@@ -68,14 +95,19 @@ it('reads the first page in the order of the index, without sorting', function (
 });
 
 it('finds one video, one file and one cover by their own indexes', function (): void {
+    videoPlanCrowd($this->video);
     $file = Videos::fileIdOf($this->video);
 
     $find = videoPlans(fn (ReadPublicVideos $videos) => $videos->find($this->video->id, 'bn'));
     $play = videoPlans(fn (ReadPublicVideos $videos) => $videos->playable($file));
     $cover = videoPlans(fn (ReadPublicVideos $videos) => $videos->coverIsPublic($this->video->id));
 
+    expect([count($find), count($play), count($cover)])->toBe([1, 1, 1])
+        ->and($find[0])->toContain('health_videos_pkey')
+        ->and($play[0])->toContain('health_video_renditions_file_id_index')->toContain('health_videos_pkey')
+        ->and($cover[0])->toContain('health_videos_pkey');
+    // None of them walks through the public videos to find its one.
     foreach ([...$find, ...$play, ...$cover] as $plan) {
-        expect($plan)->not->toContain('Seq Scan')->toContain('Index');
+        expect($plan)->not->toContain('Seq Scan')->not->toContain('health_videos_public_index');
     }
-    expect([count($find), count($play), count($cover)])->toBe([1, 1, 1]);
 });

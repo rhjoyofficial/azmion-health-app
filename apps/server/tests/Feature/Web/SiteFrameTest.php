@@ -13,6 +13,7 @@ use Illuminate\Testing\TestResponse;
 use Inertia\Inertia;
 use Tests\Support\CmsFixtures;
 use Tests\Support\SiteFixtures;
+use Tests\Support\SiteFixturesVideos as Videos;
 
 /*
  * What stands around every page of the website: the frame (menu, footer, language links) and the head (plan-WP-10
@@ -109,6 +110,30 @@ it('keeps the order of lead decision K1 when every page is live', function (): v
     ]);
 });
 
+it('shows the health videos last in the menu and last under help, only while one is public in this language', function (): void {
+    $words = fn (string $locale): array => [
+        array_column(app(SiteLinks::class)->frame($locale)['menu'], 'href', 'labelKey'),
+        array_column(array_column(app(SiteLinks::class)->frame($locale)['footer'], 'links', 'titleKey')['nav.footer.col.help'], 'href', 'labelKey'),
+    ];
+    $video = Videos::published();
+    foreach ($words('bn') as $links) {
+        expect($links)->not->toHaveKey('nav.patient.videos');
+    }
+
+    DB::table('health_videos')->where('id', $video->id)->update(['is_public' => true]);
+    foreach ($words('bn') as $links) {
+        expect(array_key_last($links))->toBe('nav.patient.videos')->and(array_last($links))->toBe('/bn/videos');
+    }
+    foreach ($words('en') as $links) {
+        expect($links)->not->toHaveKey('nav.patient.videos');
+    }
+
+    SiteFixtures::setting('videos.enabled', false);
+    foreach ($words('bn') as $links) {
+        expect($links)->not->toHaveKey('nav.patient.videos');
+    }
+});
+
 it('leaves a column with no link out, and a page of another work package until its route exists', function (): void {
     expect(array_column(app(SiteLinks::class)->frame('bn')['footer'], 'titleKey'))->not->toContain('nav.footer.col.company');
 
@@ -119,8 +144,13 @@ it('leaves a column with no link out, and a page of another work package until i
     expect($company)->toBe([['href' => '/bn/partners', 'labelKey' => 'nav.footer.partners']]);
 });
 
-it('reads the menu in two queries, and the fixed links in none', function (): void {
-    expect(SiteFixtures::queries(fn () => app(SiteLinks::class)->frame('bn')))->toHaveCount(2)
+it('reads the menu in three queries, two while videos are switched off, and the fixed links in none', function (): void {
+    // The settings come from their cache in production.
+    $reads = fn (): array => array_filter(SiteFixtures::queries(fn () => app(SiteLinks::class)->frame('bn')), fn (string $sql): bool => ! str_contains($sql, 'setting'));
+
+    expect($reads())->toHaveCount(3);
+    SiteFixtures::setting('videos.enabled', false);
+    expect($reads())->toHaveCount(2)
         ->and(SiteFixtures::queries(fn () => SiteLinks::fixed('bn')))->toBe([])
         ->and(SiteLinks::fixed('bn'))->toBe(app(SiteLinks::class)->frame('bn'));
 });

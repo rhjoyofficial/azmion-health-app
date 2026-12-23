@@ -130,10 +130,10 @@ it('marks the text a draft at once when a content editor schedules a newer one: 
     expect(siteLegalShown())->toBe(['Title en 1', true]);
 });
 
-it('stays under the ceiling: four reads (decision 35)', function (string $address): void {
+it('stays under the ceiling: five reads (decision 35)', function (string $address): void {
     SiteFixturesCms::live('legal', 'privacy');
     siteLegalConsent('signup', 1, 'Terms');
     siteLegalConsent('optional', 1, 'Offers');
 
-    expect(count(SiteFixturesCms::pageReads($address)))->toBeLessThanOrEqual(4);
+    expect(count(SiteFixturesCms::pageReads($address)))->toBeLessThanOrEqual(5);
 })->with(['/bn/legal', '/bn/legal/consent', '/bn/legal/privacy']);

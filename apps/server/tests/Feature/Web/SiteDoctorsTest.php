@@ -295,8 +295,8 @@ it('reads the menu and nothing else beside the contract, however many doctors th
         $id = $this->doctors->has("Doctor {$number}");
     }
 
-    expect(siteDoctorsReads('/bn/doctors'))->toHaveCount(2)
+    expect(siteDoctorsReads('/bn/doctors'))->toHaveCount(3)
         ->and($this->doctors->called())->toBe(['options', 'list'])
-        ->and(siteDoctorsReads("/bn/doctors/{$id}"))->toHaveCount(2)
+        ->and(siteDoctorsReads("/bn/doctors/{$id}"))->toHaveCount(3)
         ->and($this->doctors->called())->toBe(['options', 'list', 'find']);
 });

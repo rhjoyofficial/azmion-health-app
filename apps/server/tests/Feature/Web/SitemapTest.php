@@ -10,6 +10,7 @@ use Tests\Support\CmsFixtures;
 use Tests\Support\SiteFixtures;
 use Tests\Support\SiteFixturesCms;
 use Tests\Support\SiteFixturesSeo;
+use Tests\Support\SiteFixturesVideos as Videos;
 
 /*
  * plan-WP-10 decisions 7, 12 and 13 with T3: /sitemap.xml is an empty 404 until the website is open to search engines, and
@@ -159,6 +160,36 @@ it('names every public doctor in both languages, without a day, and no hidden on
         ->and(implode(' ', array_keys($found)))->not->toContain($hidden->card->id);
 });
 
+it('names every public video under its own language with its Dhaka day and no twin, and the two lists as twins', function (): void {
+    // 20:00 UTC on the 5th is the 6th in Dhaka.
+    $bangla = Videos::public(['published_at' => '2027-01-05 20:00:00+00']);
+    $english = Videos::public(['language' => 'en', 'published_at' => '2027-01-08 05:00:00+00']);
+    $lists = ['bn' => '/bn/videos', 'en' => '/en/videos'];
+
+    $found = sitemapRead();
+    expect(array_filter($found, fn (string $path): bool => str_contains($path, '/videos'), ARRAY_FILTER_USE_KEY))->toEqual([
+        '/bn/videos' => ['day' => null, 'alternates' => $lists],
+        '/en/videos' => ['day' => null, 'alternates' => $lists],
+        "/bn/videos/{$bangla->id}" => ['day' => '2027-01-06', 'alternates' => []],
+        "/en/videos/{$english->id}" => ['day' => '2027-01-08', 'alternates' => []],
+    ])->and($found)->toHaveCount(2 * count(SITEMAP_FIXED) + 4);
+});
+
+it('names no video, and no empty list of videos, that a visitor cannot open', function (Closure $change, array $left): void {
+    $video = Videos::public();
+    Videos::published();
+    $change($video);
+
+    expect(array_filter(array_keys(sitemapRead()), fn (string $path): bool => str_contains($path, '/videos')))
+        ->toEqualCanonicalizing(array_map(fn (string $path): string => str_replace('{video}', $video->id, $path), $left));
+})->with([
+    'videos in one language only' => [fn () => null, ['/bn/videos', '/bn/videos/{video}']],
+    'made private' => [Videos::makePrivate(...), []],
+    'taken off' => [Videos::takeOff(...), []],
+    'videos switched off' => [fn () => SiteFixtures::setting('videos.enabled', false), []],
+    'a language that is switched off' => [fn () => SiteFixtures::setting('lang.enabled', ['en']), []],
+]);
+
 it('takes the ids of the doctors one by one and only once', function (): void {
     SiteFixturesSeo::streamedDoctors([SiteFixtures::doctorId(1), SiteFixtures::doctorId(2), SiteFixtures::doctorId(3)]);
 
@@ -189,6 +220,9 @@ it('asks the database the same number of times for few texts and for many', func
 it('names only addresses that open, each as the page itself names it', function (): void {
     SiteFixtures::content();
     SiteFixturesCms::live('page', 'only-bangla', 'bn');
+    $this->withoutVite();
+    Videos::public();
+    Videos::public();
     SiteFixturesSeo::open();
 
     foreach (SiteFixturesSeo::sitemap($this->get('/sitemap.xml')->assertOk()) as $address => $entry) {

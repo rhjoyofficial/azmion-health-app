@@ -41,10 +41,10 @@ it('stands empty with a built-in title', function (): void {
     expect($props['topics'])->toBe([])->and($props['seo']['title'])->toBe('Questions and answers');
 });
 
-it('reads at most four times, however many topics there are', function (): void {
+it('reads at most five times, however many topics there are', function (): void {
     for ($number = 1; $number <= 5; $number++) {
         SiteFixturesCms::live('faq', "topic-{$number}", version: ['blocks' => [SiteFixturesCms::faq('Why?')]]);
     }
 
-    expect(count(SiteFixturesCms::pageReads('/bn/faq')))->toBeLessThanOrEqual(4);
+    expect(count(SiteFixturesCms::pageReads('/bn/faq')))->toBeLessThanOrEqual(5);
 });

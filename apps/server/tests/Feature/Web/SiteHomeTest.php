@@ -11,6 +11,7 @@ use Tests\Support\CmsFixtures;
 use Tests\Support\ContentFixtures;
 use Tests\Support\SiteFixtures;
 use Tests\Support\SiteFixturesCms;
+use Tests\Support\SiteFixturesVideos as Videos;
 
 /*
  * The home page (WB-01, plan-WP-10 decision 18, lead decisions G1 to G4 and K6): every section comes from data and is null
@@ -197,7 +198,21 @@ it('offers "see a doctor now" only once the instant queue exists (lead decision 
     expect(SiteFixturesCms::props('/bn')['actions']['seeDoctorNow'])->toBe('/app/instant');
 });
 
-it('reads at most nine times for a full page, the pictures of all sections in one (decision 35)', function (): void {
+it('shows the card of the health videos while its language has a public one, and leads where the menu leads', function (): void {
+    $card = fn (string $locale): array => [
+        SiteFixturesCms::props("/{$locale}")['videosHref'],
+        array_column(SiteFixturesCms::props("/{$locale}")['site']['menu'], 'href', 'labelKey')['nav.patient.videos'] ?? null,
+    ];
+    $video = Videos::public();
+    expect($card('bn'))->toBe(['/bn/videos', '/bn/videos'])
+        ->and($card('en'))->toBe([null, null]);
+
+    Videos::makePrivate($video);
+    expect($card('bn'))->toBe([null, null]);
+});
+
+it('reads at most ten times for a full page, the pictures of all sections in one (decision 35)', function (): void {
+    Videos::public();
     SiteFixtures::siteFakeDoctors(4);
     SiteFixturesCms::live('page', 'home', version: ['blocks' => [CmsFixtures::imageBlock(CmsFixtures::liveImage()->id)]]);
     SiteFixturesCms::live('page', 'how-it-works', version: ['blocks' => [siteHomeList('One')]]);
@@ -210,6 +225,6 @@ it('reads at most nine times for a full page, the pictures of all sections in on
 
     $props = SiteFixturesCms::props('/bn');
     expect($props['posts']['items'][0]['picture'])->not->toBeNull()
-        ->and(array_filter($props, fn (mixed $value, string $key): bool => $value === null && $key !== 'videosHref', ARRAY_FILTER_USE_BOTH))->toBe([])
-        ->and(count(SiteFixturesCms::pageReads('/bn')))->toBe(9);
+        ->and(array_filter($props, fn (mixed $value): bool => $value === null))->toBe([])
+        ->and(count(SiteFixturesCms::pageReads('/bn')))->toBe(10);
 });

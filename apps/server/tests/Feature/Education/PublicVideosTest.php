@@ -71,6 +71,17 @@ it('hides a video for each reason alone, on every way in', function (Closure $hi
     'a file in another bucket' => [fn (HealthVideo $video) => DB::table('files')->where('id', Videos::fileIdOf($video, 'low_data'))->update(['bucket' => 'recordings'])],
 ]);
 
+it('hides a video whose day of publishing is still to come, until that moment', function (): void {
+    $video = Videos::public(['published_at' => '2027-01-15 07:00:00+00']);
+    Videos::cover($video);
+
+    expect(array_filter(publicVideoSeen($video)))->toBe([]);
+    $this->clock->advance('59 minutes 59 seconds');
+    expect(array_filter(publicVideoSeen($video)))->toBe([]);
+    $this->clock->advance('1 second');
+    expect(array_unique(publicVideoSeen($video)))->toBe(['any' => true]);
+});
+
 it('hides a video that is not published, whatever its status', function (string $status): void {
     $video = HealthVideo::factory()->company()->at($status)->create();
     foreach (['standard', 'low_data'] as $kind) {

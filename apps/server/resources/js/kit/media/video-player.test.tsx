@@ -16,6 +16,8 @@ import type { Locale } from '@/types/ui-kit';
 import { PlayRefused, VideoPlayer } from './index';
 
 const calls: string[] = [];
+/** The address the element held at each load(). */
+const loaded: (string | null)[] = [];
 const wide = { width: 1440, height: 900 };
 
 function onScreen({ width, height }: { width: number; height: number }) {
@@ -25,9 +27,13 @@ function onScreen({ width, height }: { width: number; height: number }) {
 
 beforeEach(() => {
     calls.length = 0;
+    loaded.length = 0;
     onScreen(wide);
-    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => {
+    vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(function (
+        this: HTMLMediaElement,
+    ) {
         calls.push('load');
+        loaded.push(this.getAttribute('src'));
     });
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockImplementation(
         async () => {
@@ -61,23 +67,31 @@ function show(
     }: { lowData?: boolean; locale?: Locale } = {},
 ) {
     const shared = siteProps(locale);
-    setPageProps({ ...shared, prefs: { ...shared.prefs, low_data: lowData } });
+    const save = (on: boolean) =>
+        setPageProps({ ...shared, prefs: { ...shared.prefs, low_data: on } });
+    save(lowData);
     const onAsk = addresses();
+    const player = () => (
+        <VideoPlayer
+            title="Sample: what diabetes is"
+            seconds={245}
+            poster="/cover/960"
+            bytes={{ standard: 56_250_000, lowData: 6_750_000 }}
+            onAsk={onAsk}
+            allHref="/en/videos"
+            {...props}
+        />
+    );
+    const shown = renderKit(player(), { locale });
 
     return {
         onAsk: props.onAsk ?? onAsk,
-        ...renderKit(
-            <VideoPlayer
-                title="Sample: what diabetes is"
-                seconds={245}
-                poster="/cover/960"
-                bytes={{ standard: 56_250_000, lowData: 6_750_000 }}
-                onAsk={onAsk}
-                allHref="/en/videos"
-                {...props}
-            />,
-            { locale },
-        ),
+        ...shown,
+        /** The low data switch of the page: the same page comes again with the other setting. */
+        turnLowData: (on: boolean) => {
+            save(on);
+            shown.rerender(player());
+        },
     };
 }
 
@@ -115,6 +129,16 @@ function serverSays(...answers: [status: number, retryAfter?: string][]) {
 }
 
 const fail = () => act(async () => void fireEvent.error(film()));
+
+/** jsdom calls every film paused; this one runs, or stands still. */
+const paused = (value: boolean) =>
+    Object.defineProperty(film(), 'paused', { configurable: true, value });
+
+/** Which quality button is the chosen one. */
+const chosen = () =>
+    [quality(/^Low data/), quality(/^Standard/)].map((button) =>
+        button.getAttribute('aria-pressed'),
+    );
 
 describe('before the press', () => {
     it('asks for nothing, shows the cover, the length and both sizes', async () => {
@@ -237,6 +261,174 @@ describe('the press', () => {
 
         expect(film().currentTime).toBe(42);
         expect(onAsk).toHaveBeenCalledTimes(1);
+    });
+});
+
+describe('the low data switch of the page', () => {
+    it('while the film runs: the small file at once, at the same second, and the button says so', async () => {
+        const { onAsk, turnLowData } = show();
+        await press();
+        runTo(42);
+        paused(false);
+        calls.length = 0;
+
+        turnLowData(true);
+
+        expect(src()).toBe('/low?n=1');
+        expect(calls).toEqual(['play']);
+        expect(chosen()).toEqual(['true', 'false']);
+        film().currentTime = 0;
+        fireEvent.timeUpdate(film());
+        fireEvent.loadedMetadata(film());
+        expect(film().currentTime).toBe(42);
+        expect(onAsk).toHaveBeenCalledTimes(1);
+
+        // Both buttons still do what they say.
+        fireEvent.click(quality(/^Standard/));
+        expect(src()).toBe('/standard?n=1');
+        expect(chosen()).toEqual(['false', 'true']);
+        fireEvent.click(quality(/^Low data/));
+        expect(src()).toBe('/low?n=1');
+        expect(chosen()).toEqual(['true', 'false']);
+    });
+
+    it('while the film stands still: it goes on standing, and goes on at that second', async () => {
+        const { turnLowData } = show();
+        await press();
+        runTo(42);
+        paused(true);
+        calls.length = 0;
+
+        turnLowData(true);
+
+        expect(src()).toBe('/low?n=1');
+        expect(calls).toEqual([]);
+        fireEvent.loadedMetadata(film());
+        expect(film().currentTime).toBe(42);
+    });
+
+    it('after the end: the next press begins at the start, not at the last second', async () => {
+        const { turnLowData } = show();
+        await press();
+        runTo(245);
+        fireEvent.ended(film());
+        paused(true);
+
+        turnLowData(true);
+        film().currentTime = 0;
+        fireEvent.loadedMetadata(film());
+
+        expect(film().currentTime).toBe(0);
+    });
+
+    it('switched off: the small file runs on, and the button says which file that is', async () => {
+        const { turnLowData } = show({}, { lowData: true });
+        await press();
+        runTo(10);
+        paused(false);
+        calls.length = 0;
+
+        turnLowData(false);
+
+        expect(src()).toBe('/low?n=1');
+        expect(calls).toEqual([]);
+        expect(chosen()).toEqual(['true', 'false']);
+        fireEvent.click(quality(/^Standard/));
+        expect(src()).toBe('/standard?n=1');
+    });
+
+    it('while the player waits for a busy network: no try before its time, then the small file', async () => {
+        serverSays([429, '7']);
+        const { turnLowData } = show();
+        await press();
+        vi.useFakeTimers();
+        await fail();
+        calls.length = 0;
+
+        turnLowData(true);
+        expect(chosen()).toEqual(['true', 'false']);
+        await act(() => vi.advanceTimersByTimeAsync(6_900));
+        expect(calls).toEqual([]);
+        await act(() => vi.advanceTimersByTimeAsync(200));
+
+        expect(src()).toBe('/low?n=1');
+    });
+
+    it('while the addresses are asked for: the small file is the one that plays', async () => {
+        let answer: (addresses: {
+            standard: string;
+            lowData: string;
+        }) => void = () => undefined;
+        const { turnLowData } = show({
+            onAsk: () => new Promise((resolve) => (answer = resolve)),
+        });
+        fireEvent.click(playButton());
+        turnLowData(true);
+        await act(async () => answer({ standard: '/s', lowData: '/l' }));
+
+        expect(src()).toBe('/l');
+        expect(chosen()).toEqual(['true', 'false']);
+    });
+
+    it('before the press: the button follows the setting and nothing is fetched', () => {
+        const { onAsk, turnLowData } = show();
+        turnLowData(true);
+
+        expect(chosen()).toEqual(['true', 'false']);
+        expect(onAsk).not.toHaveBeenCalled();
+        expect(src()).toBeNull();
+    });
+});
+
+describe('the keyboard', () => {
+    /** A button elsewhere on the page. */
+    const elsewhere = () => {
+        const button = document.body.appendChild(
+            document.createElement('button'),
+        );
+        button.focus();
+
+        return button;
+    };
+
+    it('a press that brings no address leads on to "Try again"', async () => {
+        show({ onAsk: vi.fn(() => Promise.reject(new PlayRefused(0))) });
+        playButton().focus();
+        fireEvent.click(playButton());
+
+        const again = await screen.findByRole('button', { name: 'Try again' });
+        await waitFor(() => expect(document.activeElement).toBe(again));
+    });
+
+    it('a video that is gone leads on to the link to all videos', async () => {
+        serverSays([404]);
+        show();
+        await press();
+        await waitFor(() => expect(document.activeElement).toBe(film()));
+        await fail();
+
+        await waitFor(() =>
+            expect(document.activeElement).toBe(
+                screen.getByRole('link', { name: 'All videos' }),
+            ),
+        );
+    });
+
+    it('a visitor who went on to something else is left there, when the film goes on and when it fails', async () => {
+        serverSays([429, '7'], [500]);
+        show();
+        await press();
+        vi.useFakeTimers();
+        await fail();
+        const button = elsewhere();
+
+        await act(() => vi.advanceTimersByTimeAsync(7_100));
+        expect(film().controls).toBe(true);
+        expect(document.activeElement).toBe(button);
+        await fail();
+        expect(screen.getByRole('alert')).toBeVisible();
+        expect(document.activeElement).toBe(button);
+        button.remove();
     });
 });
 
@@ -368,6 +560,21 @@ describe('a piece is refused', () => {
             expect(film().currentTime).toBe(55);
         },
     );
+
+    it('"Try again" lets go of the refused address first, so it is neither loaded again nor heard of again', async () => {
+        const asked = serverSays([500], [403]);
+        show();
+        await press();
+        await fail();
+
+        fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+        expect(loaded.at(-1)).toBeNull();
+        // What the element still had to say about the old address.
+        fireEvent.error(film());
+        await waitFor(() => expect(src()).toBe('/standard?n=2'));
+
+        expect(asked).toHaveBeenCalledTimes(1);
+    });
 
     it('no answer at all is the same', async () => {
         vi.stubGlobal(

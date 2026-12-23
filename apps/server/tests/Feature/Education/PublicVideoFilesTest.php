@@ -43,6 +43,25 @@ function videoFilePiece(string $address, array $headers = []): TestResponse
     return test()->get($address, ['Range' => 'bytes=0-1', ...$headers]);
 }
 
+/** Noise, which no copy can press small. */
+function videoFileNoise(): string
+{
+    mt_srand(20261223);
+    $tile = imagecreatetruecolor(128, 128);
+    for ($y = 0; $y < 128; $y++) {
+        for ($x = 0; $x < 128; $x++) {
+            imagesetpixel($tile, $x, $y, mt_rand(0, 0xFFFFFF));
+        }
+    }
+    $picture = imagecreatetruecolor(1280, 720);
+    imagesettile($picture, $tile);
+    imagefilledrectangle($picture, 0, 0, 1279, 719, IMG_COLOR_TILED);
+    ob_start();
+    imagepng($picture);
+
+    return (string) ob_get_clean();
+}
+
 /** A drawn picture of this size, as PNG or JPEG bytes. */
 function videoFilePicture(int $width = 1280, int $height = 720, string $type = 'png'): string
 {
@@ -166,6 +185,27 @@ it('counts the pieces of one address on the internet and says when to come back'
     $this->get('/bn', ['REMOTE_ADDR' => '203.0.113.7'])->assertHeader('X-RateLimit-Remaining', '299');
 });
 
+it('counts no request whose address nobody signed, so it spends nothing of the others behind the same address', function (): void {
+    SiteFixtures::setting('rate_limits.site_video', [2, 1]);
+    $address = videoFileAddress(Videos::fileIdOf(Videos::stored('standard-bytes', 'low-bytes')));
+    $bad = [
+        (string) strtok($address, '?'), $address.'&x=1', '/media/videos/'.Str::uuid(),
+        (string) preg_replace('/expires=\d+/', 'expires=1700000000', $address),
+        URL::temporarySignedRoute('public.video.play', CarbonImmutable::createFromTimestamp(1_700_000_000), ['file' => (string) Str::uuid()], absolute: false),
+    ];
+
+    foreach ($bad as $one) {
+        $refused = videoFilePiece($one)->assertForbidden();
+        expect($refused->headers->has('X-RateLimit-Remaining'))->toBeFalse()
+            ->and($refused->headers->get('X-Robots-Tag'))->toBe('noindex, nofollow');
+    }
+    videoFilePiece($address)->assertStatus(206)->assertHeader('X-RateLimit-Remaining', '1');
+    videoFilePiece($address)->assertStatus(206);
+
+    videoFilePiece($address)->assertStatus(429);
+    videoFilePiece($bad[0])->assertForbidden();
+});
+
 // ----- the cover -----
 
 it('stores a cover with its small copies and puts it on the video', function (string $type): void {
@@ -191,10 +231,23 @@ it('stores no cover from bytes that are no picture, and leaves the video as it w
 });
 
 it('leaves a copy out that cannot be small enough', function (): void {
-    SiteFixtures::setting('low_data.image_max_kb', 1);
-    $cover = videoFileCover(Videos::public());
+    $noise = videoFileNoise();
+    // Width => bytes of the copies made while a copy may have this many KB.
+    $copies = function (int $kb) use ($noise): array {
+        SiteFixtures::setting('low_data.image_max_kb', $kb);
+        $cover = app(StoreVideoCover::class)->handle(Videos::public()->id, $noise, SystemActor::ID);
 
-    expect(DB::table('files')->where('object_key', 'like', "video-cover-variants/{$cover->id}/%")->where('size_bytes', '>', 1024)->count())->toBe(0);
+        return DB::table('files')->where('object_key', 'like', "video-cover-variants/{$cover->id}/%")->orderBy('object_key')->get()
+            ->mapWithKeys(fn (object $copy): array => [(int) substr((string) strrchr($copy->object_key, 'w'), 1) => (int) $copy->size_bytes])->all();
+    };
+
+    $all = $copies(10_000);
+    // Room for the small one as it is, never for one four times as large.
+    $kb = (int) ceil($all[480] / 1024);
+
+    expect(array_keys($all))->toBe([480, 960])
+        ->and($all[960])->toBeGreaterThan($kb * 1024)
+        ->and($copies($kb))->toBe([480 => $all[480]]);
 });
 
 it('shows the cover of a public video in each width it has, for a day', function (string $width): void {

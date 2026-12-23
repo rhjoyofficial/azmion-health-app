@@ -9,6 +9,7 @@ use App\Modules\Web\Support\SiteUrl;
 use Illuminate\Support\Facades\Route;
 use Tests\Support\SiteFixtures;
 use Tests\Support\SiteFixturesCms;
+use Tests\Support\SiteFixturesVideos as Videos;
 
 /*
  * The links of the website into other work packages and its words (plan-WP-10 decision 29, lead decision T7). A wrong route
@@ -75,13 +76,14 @@ it('sends only words that exist in both languages, and never a text in place of 
         Route::get("{locale}/{$path}", fn (): string => '')->name($name);
     }
     Route::getRoutes()->refreshNameLookups();
+    Videos::public();
 
     $frame = app(SiteLinks::class)->frame('bn');
     $keys = [...array_column($frame['menu'], 'labelKey'), ...array_column($frame['footer'], 'titleKey'), ...array_column(array_merge(...array_column($frame['footer'], 'links')), 'labelKey')];
     $words = array_map(fn (string $locale): array => json_decode((string) file_get_contents(lang_path("json/nav/{$locale}.json")), true), ['bn' => 'bn', 'en' => 'en']);
 
-    // Every link there can be: 7 in the menu, 4 columns, 18 in the footer.
-    expect($keys)->toHaveCount(29);
+    // Every link there can be: 8 in the menu, 4 columns, 19 in the footer.
+    expect($keys)->toHaveCount(31);
     foreach (array_unique($keys) as $key) {
         expect($key)->toMatch('/\A[a-z_.]+\z/')
             ->and(trim((string) ($words['bn'][$key] ?? '')))->not->toBe('', "{$key} has no Bangla word")
@@ -90,7 +92,10 @@ it('sends only words that exist in both languages, and never a text in place of 
 });
 
 it('leads every link of the menu and the footer to a page that is there', function (): void {
+    // The page files of the videos are not in the build of SiteFixtures.
+    $this->withoutVite();
     foreach (['bn', 'en'] as $locale) {
+        Videos::public(['language' => $locale]);
         foreach (['how-it-works', 'for-doctors', 'perks', 'about'] as $slug) {
             SiteFixturesCms::live('page', $slug, $locale);
         }

@@ -35,6 +35,7 @@ final class SiteFixturesSeo
         'FAQPage' => ['mainEntity'],
         'Question' => ['name', 'acceptedAnswer'],
         'Answer' => ['text'],
+        'VideoObject' => ['name', 'description', 'thumbnailUrl', 'uploadDate', 'duration'],
     ];
 
     /** @return array<string, array{bool, bool}> the cells in which nothing may be indexed */

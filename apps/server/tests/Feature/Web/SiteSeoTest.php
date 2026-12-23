@@ -15,6 +15,7 @@ use Tests\Support\ContentFixtures;
 use Tests\Support\SiteFixtures;
 use Tests\Support\SiteFixturesCms;
 use Tests\Support\SiteFixturesSeo;
+use Tests\Support\SiteFixturesVideos as Videos;
 
 /*
  * plan-WP-10 decisions 9, 11, 12 and 14: what a search engine or a link preview finds in the first HTML of every page.
@@ -249,6 +250,32 @@ it('lists the questions of the FAQ page with their answers as plain words', func
         '@type' => 'FAQPage',
         'mainEntity' => [$question('How do I pay?', 'With bKash or a card. See more'), $question('Is it safe?', 'Yes.')],
     ]);
+});
+
+it('describes a video by its title, its words, its cover, its day and its length', function (int $seconds, string $length): void {
+    expect(json_decode(SeoJson::video('হাঁটার উপকার', 'One. Two.', '/media/video-covers/x/960', '2027-01-10', $seconds), true))->toBe([
+        '@context' => 'https://schema.org',
+        '@type' => 'VideoObject',
+        'name' => 'হাঁটার উপকার',
+        'description' => 'One. Two.',
+        'thumbnailUrl' => SiteFixtures::PUBLIC_URL.'/media/video-covers/x/960',
+        'uploadDate' => '2027-01-10',
+        'duration' => $length,
+    ]);
+})->with([[45, 'PT45S'], [180, 'PT3M'], [245, 'PT4M5S'], [3600, 'PT1H'], [3725, 'PT1H2M5S']]);
+
+it('puts that description of a video into the first HTML, with no key the plan does not name and no address to play', function (): void {
+    $this->withoutVite();
+    $title = 'Walk </script><script>alert(1)</script> & "care"';
+    $video = Videos::public(['title' => $title]);
+    Videos::cover($video);
+    $data = siteSeoData("/bn/videos/{$video->id}");
+
+    expect($data['@type'])->toBe('VideoObject')
+        ->and($data['name'])->toBe($title)
+        ->and(SiteFixturesSeo::foreignKeys($data))->toBe([])
+        ->and(json_encode($data))->not->toContain('media\/videos')
+        ->and(siteSeoData('/bn/videos'))->toBeNull();
 });
 
 it('sends no FAQ data without a question', function (): void {

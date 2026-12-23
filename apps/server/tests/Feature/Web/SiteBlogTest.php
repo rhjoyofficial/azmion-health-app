@@ -216,16 +216,16 @@ it('puts nothing a visitor typed into a link or the head', function (): void {
     expect(json_encode($props))->not->toContain('typed-words');
 });
 
-it('stays under its ceiling: five reads, six with a topic (decision 35)', function (): void {
+it('stays under its ceiling: six reads, seven with a topic (decision 35)', function (): void {
     siteBlogPosts(5, ['bn', 'en']);
     siteBlogTopic('heart', 'post-1', 'post-2', 'post-4', 'post-5');
     foreach (['post-4', 'post-5'] as $slug) {
         SiteFixturesCms::live('post', "{$slug}-x", version: ['blocks' => [CmsFixtures::imageBlock(CmsFixtures::liveImage()->id)]]);
     }
 
-    expect(count(SiteFixturesCms::pageReads('/bn/blog')))->toBeLessThanOrEqual(5)
-        ->and(count(SiteFixturesCms::pageReads('/bn/blog?topic=heart')))->toBeLessThanOrEqual(6)
-        ->and(count(SiteFixturesCms::pageReads('/bn/blog?topic=heart&cursor=post-4')))->toBeLessThanOrEqual(6);
+    expect(count(SiteFixturesCms::pageReads('/bn/blog')))->toBeLessThanOrEqual(6)
+        ->and(count(SiteFixturesCms::pageReads('/bn/blog?topic=heart')))->toBeLessThanOrEqual(7)
+        ->and(count(SiteFixturesCms::pageReads('/bn/blog?topic=heart&cursor=post-4')))->toBeLessThanOrEqual(7);
 });
 
 // ----- a post -----
@@ -266,12 +266,12 @@ it('gives a post published again its new day', function (): void {
     expect([$props['title'], $props['publishedOn']])->toBe(['Corrected', '2027-01-14']);
 });
 
-it('stays under the ceiling of a post: five reads, and one more for its pictures (decision 35)', function (): void {
+it('stays under the ceiling of a post: six reads, and one more for its pictures (decision 35)', function (): void {
     SiteFixtures::putTopics(SiteFixturesCms::live('post', 'words'), SiteFixtures::topic('heart'));
     SiteFixturesCms::live('post', 'pictures', version: ['blocks' => [
         CmsFixtures::imageBlock(CmsFixtures::liveImage()->id), CmsFixtures::imageBlock(CmsFixtures::liveImage()->id),
     ]]);
 
-    expect(count(SiteFixturesCms::pageReads('/bn/blog/words')))->toBeLessThanOrEqual(5)
-        ->and(count(SiteFixturesCms::pageReads('/bn/blog/pictures')))->toBeLessThanOrEqual(6);
+    expect(count(SiteFixturesCms::pageReads('/bn/blog/words')))->toBeLessThanOrEqual(6)
+        ->and(count(SiteFixturesCms::pageReads('/bn/blog/pictures')))->toBeLessThanOrEqual(7);
 });

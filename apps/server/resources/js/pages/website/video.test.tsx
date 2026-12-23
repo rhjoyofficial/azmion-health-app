@@ -7,7 +7,14 @@ import {
     waitFor,
     within,
 } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vite-plus/test';
+import {
+    afterEach,
+    beforeEach,
+    describe,
+    expect,
+    it,
+    vi,
+} from 'vite-plus/test';
 import { LOOKS, applyTheme, lookName } from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations, setPageProps } from '@/kit/test/setup';
@@ -25,6 +32,10 @@ beforeEach(() => {
     vi.spyOn(window.screen, 'height', 'get').mockReturnValue(900);
     vi.spyOn(HTMLMediaElement.prototype, 'load').mockReturnValue(undefined);
     vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+});
+
+afterEach(() => {
+    Reflect.deleteProperty(navigator, 'clipboard');
 });
 
 function show(
@@ -121,10 +132,21 @@ describe('the words', () => {
         ).toBeVisible();
     });
 
-    it('the address to copy is the canonical one', () => {
+    it('the address to copy is the canonical one', async () => {
+        const writeText = vi.fn(() => Promise.resolve());
+        Object.defineProperty(navigator, 'clipboard', {
+            configurable: true,
+            value: { writeText },
+        });
         show();
 
-        expect(main().getByRole('button', { name: 'Copy link' })).toBeEnabled();
+        fireEvent.click(main().getByRole('button', { name: 'Copy link' }));
+        await waitFor(() =>
+            expect(main().getByText('Link copied')).toBeVisible(),
+        );
+        expect(writeText.mock.calls).toEqual([
+            [siteVideoProps('en').seo.canonical],
+        ]);
     });
 
     it('more videos: eight cards, each a link', () => {

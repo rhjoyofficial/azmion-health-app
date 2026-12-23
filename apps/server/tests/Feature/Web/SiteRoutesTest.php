@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Core\Directory\PublicDoctorDirectory;
+use App\Core\Http\Middleware\SignedPlayAddress;
 use App\Core\Http\Middleware\SiteRobotsHeader;
 use App\Http\Middleware\HandleAppearance;
 use App\Modules\Web\Http\Middleware\HandleSiteRequests;
@@ -53,7 +54,7 @@ const SITE_ROUTES = [
     'public.media.variant' => ['media/{file}/{width}', [SiteRobotsHeader::class, 'throttle:media']],
     'public.media' => ['media/{file}', [SiteRobotsHeader::class, 'throttle:media']],
     'public.brand.logo' => ['brand/logo/{file}', [SiteRobotsHeader::class, 'throttle:media']],
-    'public.video.play' => ['media/videos/{file}', [SiteRobotsHeader::class, 'throttle:site_video']],
+    'public.video.play' => ['media/videos/{file}', [SiteRobotsHeader::class, SignedPlayAddress::class, 'throttle:site_video']],
     'public.video.cover' => ['media/video-covers/{video}/{width}', [SiteRobotsHeader::class, 'throttle:media']],
 ];
 
