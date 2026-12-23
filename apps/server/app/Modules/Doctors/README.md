@@ -4,14 +4,14 @@ Doctors from the application to the calendar: application, documents, approval, 
 
 ## Where a group puts its work
 
-| Part | Route file | Words (`lang/json`) | Pages |
-|---|---|---|---|
-| A, application and own credentials | `web-apply` | `doctors` | `console/sign-up`, `console/application`, `console/credentials`, `console/consent`, `console/profile` |
-| B, review | `web-review` | `doctors_admin` | `admin/doctor-applications`, `admin/doctor-document-types`, `admin/doctors/tabs/{profile,credentials,history}`, `admin/doctors/cards/status-card` |
-| C, specialities and fees | `web-catalogue`, `api-public`, `media` | `fees` | `admin/specialities`, `console/fee-offers`, `admin/doctors/tabs/fees` |
-| D, schedule and slots | `web-schedule` | `schedule` | `console/schedule`, `admin/doctors/tabs/schedule` |
-| E1, roster and duty status | `web-roster` | `roster` | `admin/roster`, `console/shifts`, `admin/doctors/tabs/duty` |
-| E2, swaps | `web-roster-swaps` | `roster_swaps` | `console/shifts/swap-request`, `swap-answer`, `admin/roster/swap-requests` |
+| Part                               | Route file                             | Words (`lang/json`) | Pages                                                                                                                                             |
+| ---------------------------------- | -------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A, application and own credentials | `web-apply`                            | `doctors`           | `console/sign-up`, `console/application`, `console/credentials`, `console/consent`, `console/profile`                                             |
+| B, review                          | `web-review`                           | `doctors_admin`     | `admin/doctor-applications`, `admin/doctor-document-types`, `admin/doctors/tabs/{profile,credentials,history}`, `admin/doctors/cards/status-card` |
+| C, specialities and fees           | `web-catalogue`, `api-public`, `media` | `fees`              | `admin/specialities`, `console/fee-offers`, `admin/doctors/tabs/fees`                                                                             |
+| D, schedule and slots              | `web-schedule`                         | `schedule`          | `console/schedule`, `admin/doctors/tabs/schedule`                                                                                                 |
+| E1, roster and duty status         | `web-roster`                           | `roster`            | `admin/roster`, `console/shifts`, `admin/doctors/tabs/duty`                                                                                       |
+| E2, swaps                          | `web-roster-swaps`                     | `roster_swaps`      | `console/shifts/swap-request`, `swap-answer`, `admin/roster/swap-requests`                                                                        |
 
 Shared, and edited by the lead alone: `routes/api-doctor.php` (rows of D and E1), `DoctorsServiceProvider` (binds, tags, policies, route files), `lang/json/doctors_common`, `admin/doctors/{index,show,marks}.tsx`, `admin/doctors/tabs/registry.tsx`, `resources/js/types/doctors-pages.d.ts` (the props of every page; `Tests\Support\DoctorsPagesContract` compares a page with it).
 

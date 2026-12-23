@@ -19,9 +19,9 @@ use Illuminate\Support\Facades\Route;
 // a doctor id. No route here carries `step_up`: an applicant is held by `can:` alone (decision 4). Every answer of a page is
 // `no-store` (`auth-page`, R9 (6)). The sign-up pages and the withdrawal of a draft wait for WP-08 (group 3b).
 Route::prefix('console')->name('console.')->middleware(['auth', 'device-session', 'surface:console', 'idle', 'throttle:api'])->group(function (): void {
-    Route::get('application', [ApplicationController::class, 'show'])->middleware(['auth-page', 'can:doctor_application.view'])->name('application');
+    Route::get('application', [ApplicationController::class, 'show'])->middleware(['auth-page', 'can:doctor_application_view'])->name('application');
 
-    Route::prefix('application')->name('application.')->middleware('can:doctor_application.edit')->group(function (): void {
+    Route::prefix('application')->name('application.')->middleware('can:doctor_application_edit')->group(function (): void {
         Route::put('profile', [ApplicationController::class, 'saveProfile'])->name('profile');
         Route::put('qualifications', [ApplicationController::class, 'saveQualifications'])->name('qualifications');
         Route::put('specialities', [ApplicationController::class, 'saveSpecialities'])->name('specialities');
@@ -31,9 +31,9 @@ Route::prefix('console')->name('console.')->middleware(['auth', 'device-session'
     });
     // The key first: after the first answer the application is closed, and a retry of that press must get the answer again, not a 404.
     Route::post('application/submit', [ApplicationController::class, 'submit'])
-        ->middleware([Idempotency::class, 'can:doctor_application.submit'])->name('application.submit');
+        ->middleware([Idempotency::class, 'can:doctor_application_submit'])->name('application.submit');
 
-    Route::middleware('can:doctor_consent.give')->group(function (): void {
+    Route::middleware('can:doctor_consent_give')->group(function (): void {
         Route::get('consent/doctor', [DoctorConsentController::class, 'show'])->middleware('auth-page')->name('consent.doctor');
         Route::post('consent/doctor', [DoctorConsentController::class, 'give'])->name('consent.doctor.give');
     });

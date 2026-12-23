@@ -42,7 +42,7 @@ final class RecordDoctorConsent
     {
         DB::transaction(function () use ($user, $shownVersion): void {
             $doctor = $this->own->lockPractising($user);
-            Gate::forUser($user)->authorize('doctor_consent.give', $doctor);
+            Gate::forUser($user)->authorize('doctor_consent_give', $doctor);
             $documentId = $this->text->idOf($shownVersion, app()->getLocale());
             if (! $this->status->isCurrent($doctor->id)) {
                 $this->write($doctor, $user, $documentId, $shownVersion);
