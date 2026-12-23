@@ -40,6 +40,9 @@ final class PdfPicture
     /** Segments before the size of a JPEG: a photo has a handful, and up to some hundreds with a depth map in them. */
     private const int MAX_SEGMENTS = 10_000;
 
+    /** Boxes in front of the size of a JPEG 2000 picture: programs write about five, some with a few pieces of XML. */
+    private const int MAX_BOXES = 1000;
+
     /** Bytes FF that may stand before the markers of a JPEG as filling, all together. */
     private const int MAX_FILLING = 65_536;
 
@@ -56,6 +59,11 @@ final class PdfPicture
     private string $head = '';
 
     private int $segments = 0;
+
+    /** Where the next box of a JPEG 2000 picture starts in $head, and how many were passed over. */
+    private int $box = 0;
+
+    private int $boxes = 0;
 
     private bool $started = false;
 
@@ -203,19 +211,30 @@ final class PdfPicture
         if (! $this->inData && ! $this->readSegments()) {
             return;
         }
-        // "FF DC length height" in the first scan gives the height, and a reader takes it also when there was one already.
-        // Any other marker but the restarts (D0 to D7) ends that scan; data never holds one by chance.
+        // "FF DC 00 04 height" in the first scan gives the height, and a reader takes it also when there was one already.
+        // Any other marker but the restarts (D0 to D7) ends that scan; data never holds one by chance. Bytes below C0 are
+        // no marker: the viewer (pdf.js) may look past them.
         $at = 0;
-        while (preg_match('/\xFF(?:\xDC..(..)|[\xC0-\xCF\xD8-\xDB\xDD-\xFE])/s', $this->head, $found, PREG_OFFSET_CAPTURE, $at) === 1) {
-            if (! isset($found[1])) {
+        while (preg_match('/\xFF[\xC0-\xCF\xD8-\xFE]/', $this->head, $found, PREG_OFFSET_CAPTURE, $at) === 1) {
+            [[$marker, $at]] = $found;
+            if ($marker !== "\xFF\xDC") {
                 [$this->ended, $this->head] = [true, ''];
 
                 return;
             }
-            $this->holds($this->ownWidth, max(1, self::number($found[1][0], 0, 2)), $this->ownParts);
-            $at = $found[0][1] + 1;
+            if (strlen($this->head) < $at + 6) {
+                // Its end is still to come, and its own bytes can look like a marker: nothing behind it is read before.
+                $this->head = substr($this->head, $at);
+
+                return;
+            }
+            if (substr($this->head, $at + 2, 2) !== "\0\4") {
+                throw self::refusal('a JPEG whose later height is not as long as it says');
+            }
+            $this->holds($this->ownWidth, max(1, self::number($this->head, $at + 4, 2)), $this->ownParts);
+            $at += 6;
         }
-        $this->head = substr($this->head, -5);
+        $this->head = substr($this->head, max($at, strlen($this->head) - 1));
     }
 
     /**
@@ -339,34 +358,38 @@ final class PdfPicture
     /** The first FF 51 is the size to the viewer, the one at the start of the code stream to the decoder: both must fit. */
     private function readJpx(string $bytes): void
     {
-        if ($this->sized) {
+        if ($this->sized || $bytes === '') {
             return;
         }
         $this->head .= $bytes;
         $at = 0;
         if (str_starts_with($this->head, "\0\0\0\x0CjP  \r\n\x87\n")) {
-            while (strlen($this->head) >= $at + 16 && substr($this->head, $at + 4, 4) !== 'jp2c') {
+            // The walk goes on where the piece before ended: from the start each time would cost the square of the size.
+            $at = $this->box;
+            while (strlen($this->head) >= $at + 8 && substr($this->head, $at + 4, 4) !== 'jp2c') {
                 $length = self::number($this->head, $at, 4);
                 $at += $length;
-                if ($length < 8 || $at > self::MAX_JPX_HEAD) {
+                if ($length < 8 || $at > self::MAX_JPX_HEAD || ++$this->boxes > self::MAX_BOXES) {
                     throw self::refusal('a JPEG 2000 file with no size near its start');
                 }
             }
-            $at += self::number(str_pad($this->head, $at + 4, "\0"), $at, 4) === 1 ? 16 : 8;
-        }
-        if (strlen($this->head) < $at + 42) {
-            if (strlen($this->head) > self::MAX_JPX_HEAD) {
-                throw self::refusal('a JPEG 2000 file with no size near its start');
+            $this->box = $at;
+            if (strlen($this->head) < $at + 8) {
+                return;
             }
-
+            $at += self::number($this->head, $at, 4) === 1 ? 16 : 8;
+        }
+        // No box ends behind MAX_JPX_HEAD, so what is kept here never grows much past it.
+        if (strlen($this->head) < $at + 42) {
             return;
         }
         if (substr($this->head, $at, 4) !== "\xFF\x4F\xFF\x51") {
             throw self::refusal('a JPEG 2000 picture with no size at its start');
         }
-        // A palette in front ("pclr", entries, colours) makes that many parts out of one.
-        $palette = strpos(substr($this->head, 0, $at), 'pclr');
-        $colours = $palette === false ? 0 : self::number($this->head, $palette + 6, 1);
+        // A palette in front ("pclr", entries, colours) makes that many parts out of one. Which box is the real one is not
+        // asked: the most colours after any of these letters count.
+        preg_match_all('/pclr(?=..(.))/s', substr($this->head, 0, $at), $palettes);
+        $colours = max([0, ...array_map(ord(...), $palettes[1])]);
         foreach ([(int) strpos($this->head, "\xFF\x51"), $at + 2] as $size) {
             $this->holds(
                 self::number($this->head, $size + 6, 4) - self::number($this->head, $size + 14, 4),
