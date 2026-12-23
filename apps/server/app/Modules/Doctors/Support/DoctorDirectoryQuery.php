@@ -22,7 +22,8 @@ use stdClass;
  * phone, a pending profile change, a status or anything of a document.
  *
  * The order is made from the free times as they are now. One probe of `slots_open_index` per listed doctor finds the first
- * one; then the rows of the page cost one query per relation. Nothing here is cached.
+ * one; the fee is worked out for the page alone, unless the list is sorted or filtered by it. Then the rows of the page cost
+ * one query per relation. Nothing here is cached.
  */
 final class DoctorDirectoryQuery
 {
@@ -154,8 +155,13 @@ final class DoctorDirectoryQuery
             return [];
         }
 
+        // The rows of the page are chosen first, with no more than the choice needs; only they are read in full.
+        $free = $this->firstFree($mode);
+        $freeValues = [FeeRows::text($from), FeeRows::text($until), ...($mode === null ? [] : [$mode])];
         [$fee, $feeValues] = PublicFees::lowestScheduled($now);
-        $values = [FeeRows::text($from), FeeRows::text($until), ...($mode === null ? [] : [$mode]), ...$feeValues];
+        $asksFree = $sort === 'free' || $filters->availableFrom !== null || $mode !== null;
+        $asksFee = $sort === 'fee' || $filters->feeMinTaka !== null || $filters->feeMaxTaka !== null;
+        $values = [...($asksFree ? $freeValues : []), ...($asksFee ? $feeValues : [])];
         $where = ['d.is_bookable'];
         $ask = function (string $sql, string|int ...$given) use (&$where, &$values): void {
             $where[] = $sql;
@@ -190,9 +196,11 @@ final class DoctorDirectoryQuery
             $ask("({$key}, d.full_name, d.id) ".($place->isBackward ? '<' : '>')." (?::{$type}, ?::text, ?::uuid)", $value, $place->name, $place->id);
         }
         $way = $place?->isBackward === true ? 'DESC' : 'ASC';
+        $order = "ORDER BY {$key} {$way}, d.full_name {$way}, d.id {$way}";
+        $page = 'SELECT d.id FROM doctors d '.($asksFree ? $free : '').' '.($asksFee ? $fee : '').' WHERE '.implode(' AND ', $where)." {$order} LIMIT {$limit}";
 
-        return array_values(DB::select('SELECT '.self::COLUMNS.' FROM doctors d '.$this->firstFree($mode)." {$fee}
-             WHERE ".implode(' AND ', $where)." ORDER BY {$key} {$way}, d.full_name {$way}, d.id {$way} LIMIT {$limit}", $values));
+        return array_values(DB::select('SELECT '.self::COLUMNS." FROM ({$page}) page JOIN doctors d ON d.id = page.id {$free} {$fee} {$order}",
+            [...$values, ...$freeValues, ...$feeValues]));
     }
 
     /** One probe of slots_open_index; needs the two ends of the time and the mode, if one is asked. */
