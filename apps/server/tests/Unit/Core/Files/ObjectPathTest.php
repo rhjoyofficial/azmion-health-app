@@ -23,6 +23,10 @@ it('builds the object keys of spec/01 section 9.1 from ids and the UTC date only
     'prescription' => [fn () => ObjectPath::prescription(PATH_OTHER, 3), Bucket::ClinicalDocs, 'prescriptions/'.PATH_OTHER.'/v3/'.PATH_FILE.'.pdf'],
     'invoice' => [fn () => ObjectPath::invoice(), Bucket::ClinicalDocs, 'invoices/2027/01/'.PATH_FILE.'.pdf'],
     'health video source' => [fn () => ObjectPath::healthVideoSource(PATH_OTHER), Bucket::HealthVideos, 'videos/'.PATH_OTHER.'/source/'.PATH_FILE],
+    // plan-WP-10 decisions 24a and 24b: one MP4 file for each stream, and the cover in the public bucket.
+    'health video stream' => [fn () => ObjectPath::healthVideoRendition(PATH_OTHER, 'low_data'), Bucket::HealthVideos, 'videos/'.PATH_OTHER.'/low_data/'.PATH_FILE.'.mp4'],
+    'health video cover' => [fn () => ObjectPath::healthVideoCover(PATH_OTHER), Bucket::PublicMedia, 'video-covers/'.PATH_OTHER.'/'.PATH_FILE],
+    'copy of a health video cover' => [fn () => ObjectPath::healthVideoCoverVariant(PATH_OTHER, 480), Bucket::PublicMedia, 'video-cover-variants/'.PATH_OTHER.'/w480'],
     'export' => [fn () => ObjectPath::export(PATH_OTHER), Bucket::Exports, 'exports/'.PATH_OTHER.'/'.PATH_FILE],
     'staging' => [fn () => ObjectPath::staging(PATH_PERSON, PATH_OTHER), Bucket::Staging, 'uploads/'.PATH_PERSON.'/'.PATH_OTHER.'/'.PATH_FILE],
     'cms' => [fn () => ObjectPath::cms(PATH_OTHER), Bucket::PublicMedia, 'cms/'.PATH_OTHER.'/'.PATH_FILE],

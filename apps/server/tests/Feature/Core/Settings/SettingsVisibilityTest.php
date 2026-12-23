@@ -115,7 +115,7 @@ it('holds the hand-written lists to the counts of decision 7 and to the catalogu
         ->and(array_unique(VISIBILITY_MONEY_KEYS))->toHaveCount(42)
         ->and(array_diff([...VISIBILITY_ML_KEYS, ...VISIBILITY_MONEY_KEYS, ...VISIBILITY_CE_KEYS], $catalogue))->toBe([])
         ->and(SettingDefinition::query()->count())->toBe(count($catalogue))
-        ->and($catalogue)->toContain('rate_limits.media', 'rate_limits.site', 'rate_limits.site_search');
+        ->and($catalogue)->toContain('rate_limits.media', 'rate_limits.site', 'rate_limits.site_search', 'rate_limits.site_video');
 });
 
 it('answers every definition for every sample login exactly as the hand-written table says', function (string $login): void {
