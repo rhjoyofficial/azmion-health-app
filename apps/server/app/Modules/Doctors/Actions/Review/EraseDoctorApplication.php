@@ -102,7 +102,7 @@ final class EraseDoctorApplication
             'bmdc_number' => ($doctor->is_sample ? 'SAMPLE-' : '')."ERASED-{$doctor->id}",
             'title' => null, 'bio_en' => null, 'bio_bn' => null, 'contact_phone' => null, 'photo_file_id' => null,
             'pending_bio_en' => null, 'pending_bio_bn' => null, 'pending_photo_file_id' => null, 'pending_submitted_at' => null,
-            'payout_account_enc' => null, 'is_bookable' => false,
+            'payout_account_enc' => null,
             'reapply_allowed_from' => null, 'erase_after' => null, 'retention_override_by' => null, 'retention_override_reason' => null,
             'erased_at' => $now,
         ]);

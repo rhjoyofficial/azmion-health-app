@@ -82,7 +82,6 @@ final class RegisterDoctorApplicant
                     'languages' => $values['languages'],
                     'bmdc_number' => $number->value,
                     'status' => DoctorStatus::Draft->value,
-                    'is_bookable' => false,
                     'is_sample' => false,
                 ])->save();
                 $this->audit->audit('doctor.registered', $doctor, after: ['user_id' => $user->id, 'status' => DoctorStatus::Draft->value]);

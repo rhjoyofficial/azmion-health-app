@@ -9,7 +9,6 @@ use App\Modules\Doctors\Actions\Review\EraseDoctorApplication;
 use App\Modules\Doctors\Enums\ErasureOutcome;
 use App\Modules\Doctors\Jobs\DeleteApplicationFilesJob;
 use App\Modules\Doctors\Models\Doctor;
-use App\Modules\Doctors\Support\ApplicationFiles;
 use App\Modules\Foundation\SignIn\Surface;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Exceptions;
