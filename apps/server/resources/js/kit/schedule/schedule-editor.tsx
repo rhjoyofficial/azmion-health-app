@@ -517,6 +517,7 @@ export function ScheduleEditor({
                 ) : null}
                 <ExceptionList
                     exceptions={plan.exceptions}
+                    specialities={specialities}
                     onRemove={setRemoving}
                 />
             </Card>
@@ -555,6 +556,7 @@ export function ScheduleEditor({
                 <ExceptionSheet
                     firstDay={plan.effectiveFrom.first}
                     defaultMinutes={plan.defaultSlotMinutes}
+                    specialities={specialities}
                     isStaff={isStaff}
                     busy={busy === 'send'}
                     errors={entryErrors}
