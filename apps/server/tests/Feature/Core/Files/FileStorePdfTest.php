@@ -62,8 +62,8 @@ it('refuses by itself what the check refuses, whichever way the file comes in', 
 ]);
 
 it('refuses one page too many, another type and a file above the limit', function (): void {
-    app(SettingsService::class)->asSystem()->set('uploads.max_original_mb', 1, SettingScope::global(), 'Small for the test');
-    $big = HostilePdf::onePage()->raw('%'.str_repeat('x', 1048576)."\n")->end();
+    app(SettingsService::class)->asSystem()->set('uploads.max_original_mb', 2, SettingScope::global(), 'Small for the test');
+    $big = HostilePdf::onePage()->raw('%'.str_repeat('x', 2 * 1048576)."\n")->end();
 
     expect(($this->reason)(fn (FileStore $files) => $files->storePdf($this->path, wp11a2_forty(), maxPages: 39)))->toBe('pdf_pages')
         ->and(($this->reason)(fn (FileStore $files) => $files->storePdf($this->path, ApplyFixtures::picture(), maxPages: 39)))->toBe('type')
