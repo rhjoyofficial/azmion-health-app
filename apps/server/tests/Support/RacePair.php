@@ -6,6 +6,7 @@ namespace Tests\Support;
 
 use Closure;
 use Database\Seeders\Core\SettingDefinitionSeeder;
+use Illuminate\Database\DeadlockException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PDO;
@@ -158,7 +159,7 @@ final class RacePair
                 return ['value' => null, 'error' => $e->problem];
             }
             // A serialization failure inside a transaction arrives as another class with the driver's error behind it.
-            for ($cause = $e; $cause !== null && ! $cause instanceof PDOException; $cause = $cause->getPrevious()) {
+            for ($cause = $e; $cause !== null && (! $cause instanceof PDOException || $cause instanceof DeadlockException); $cause = $cause->getPrevious()) {
             }
 
             return ['value' => null, 'error' => $cause instanceof PDOException ? (string) $cause->getCode() : $e::class.': '.$e->getMessage()];

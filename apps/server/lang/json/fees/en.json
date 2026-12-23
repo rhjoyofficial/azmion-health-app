@@ -1,3 +1,14 @@
 {
-    "fees.title": "Consultation fees"
+    "fees.title": "Consultation fees",
+    "fees.error.choice": "Choose one from the list.",
+    "fees.error.fee_too_low": "The fee can not be less than {amount}.",
+    "fees.error.fee_too_high": "The fee can not be more than {amount}.",
+    "fees.error.day": "This is not a day we can read.",
+    "fees.error.day_past": "Choose today or a later day.",
+    "fees.error.day_far": "Choose a day within {days} days from today.",
+    "fees.error.not_their_speciality": "The doctor does not have this speciality.",
+    "fees.problem.doctor_not_approved": "The doctor is not approved, so there can be no fee yet.",
+    "fees.problem.future_fee_exists": "Another fee is already waiting for its day. Withdraw it first.",
+    "fees.problem.fee_just_changed": "This fee was changed a moment ago. Look at the page again before you go on.",
+    "fees.problem.fee_already_started": "This fee has already started, so it can not be withdrawn. Set a new fee instead."
 }
