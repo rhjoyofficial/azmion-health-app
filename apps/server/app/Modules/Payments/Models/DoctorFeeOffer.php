@@ -10,6 +10,7 @@ use App\Core\Database\ModuleRecord;
 use App\Models\User;
 use App\Modules\Doctors\Support\DoctorRows;
 use App\Modules\Foundation\Support\PermissionKeys;
+use Carbon\CarbonImmutable;
 use Database\Factories\Payments\DoctorFeeOfferFactory;
 use Illuminate\Database\Eloquent\Attributes\UseFactory;
 use Illuminate\Database\Eloquent\Builder;
@@ -23,8 +24,26 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * database freezes them: an open offer takes its answer and nothing else.
  * doctor_id and speciality_id point at the Doctors module: uuid attributes, not relations (module rule).
  *
- * @property int $fee_taka whole taka
+ * @property string $id
+ * @property string $thread_id the first offer of the exchange; that one names itself
+ * @property string $doctor_id
+ * @property string $speciality_id
+ * @property string $booking_kind
  * @property string $mode
+ * @property string $made_by_side `doctor` or `admin`
+ * @property string $made_by
+ * @property int $fee_taka whole taka
+ * @property CarbonImmutable|null $applies_from a Dhaka day
+ * @property string|null $note
+ * @property string $status
+ * @property string|null $answered_by
+ * @property CarbonImmutable|null $answered_at
+ * @property string|null $answer_reason
+ * @property string|null $fee_schedule_id
+ * @property CarbonImmutable|null $fee_withdrawn_at
+ * @property string|null $fee_withdrawn_by
+ * @property CarbonImmutable $created_at
+ * @property CarbonImmutable $updated_at
  */
 #[UseFactory(DoctorFeeOfferFactory::class)]
 final class DoctorFeeOffer extends Model implements DeclaresAuditFields

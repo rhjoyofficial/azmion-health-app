@@ -59,6 +59,22 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * The notices of the fee offers (plan-WP-11 decisions 26, 30, 51), key => [bn title, bn body, en title, en body]. The
+     * doctor reads the amount and the day; staff read only that there is news.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array FEES = [
+        'doctor.fee_offer_made' => ['ফির নতুন প্রস্তাব', 'অফিস আপনার জন্য {{fee}} ফির প্রস্তাব দিয়েছে, {{day}} থেকে। কনসোলে দেখে উত্তর দিন।', 'New fee offer', 'The office offers you a fee of {{fee}} from {{day}}. Open the console to answer.'],
+        'doctor.fee_offer_countered' => ['ফির প্রস্তাবের উত্তর এসেছে', 'আপনার প্রস্তাবের উত্তরে অফিস {{fee}} বলেছে, {{day}} থেকে। কনসোলে দেখে উত্তর দিন।', 'Another amount was offered', 'The office answered your offer with {{fee}} from {{day}}. Open the console to answer.'],
+        'doctor.fee_offer_accepted' => ['ফির প্রস্তাবে অফিস রাজি', 'আপনার প্রস্তাব করা {{fee}} ফি {{day}} থেকে চালু হবে।', 'Your fee offer was accepted', 'The fee of {{fee}} you offered starts on {{day}}.'],
+        'doctor.fee_offer_declined' => ['ফির প্রস্তাবে অফিস রাজি হয়নি', 'আপনার {{fee}} ফির প্রস্তাবে অফিস রাজি হয়নি। কারণ কনসোলে দেখুন।', 'Your fee offer was declined', 'The office declined your offer of {{fee}}. The reason is in the console.'],
+        'doctor.fee_offer_withdrawn' => ['ফির প্রস্তাব ফিরিয়ে নেওয়া হয়েছে', 'অফিস তার {{fee}} ফির প্রস্তাব ফিরিয়ে নিয়েছে।', 'A fee offer was withdrawn', 'The office withdrew its offer of {{fee}}.'],
+        'doctor.fee_future_withdrawn' => ['নতুন ফি চালু হচ্ছে না', '{{day}} থেকে {{fee}} ফি চালু হওয়ার কথা ছিল। অফিস তা ফিরিয়ে নিয়েছে, তাই আগের ফি থাকবে।', 'The new fee will not start', 'The fee of {{fee}} from {{day}} was withdrawn by the office. The fee you have now stays.'],
+        'staff.fee_offer_waiting' => ['ফির প্রস্তাবে নতুন খবর', 'একজন ডাক্তার ফির প্রস্তাব দিয়েছেন বা উত্তর দিয়েছেন। ডাক্তারের পাতায় ফি অংশে দেখুন।', 'News about a fee offer', 'A doctor made or answered a fee offer. See the fees on the page of the doctor.'],
+    ];
+
+    /**
      * The text messages of the staff pages (plan-WP-09 decisions 36 and 54), key => [bn body, en body]. Sent by
      * StaffTexts through the SmsSender to a staff number: the invite, and after a phone change one to the old number and
      * one to the new. Brand first; no code, PIN or phone number; {{hours}} is the 24 hour sign-in window, {{link}} the
@@ -140,7 +156,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::FEES] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {
