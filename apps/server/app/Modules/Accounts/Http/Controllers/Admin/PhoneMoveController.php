@@ -192,8 +192,8 @@ final class PhoneMoveController
     /** @throws AccountsProblem */
     public function check(CheckNumberMoveRequest $request, string $move, CheckSupportNumberMove $check): RedirectResponse
     {
-        $check->handle(self::viewer($request), self::find($move)->id, (string) $request->validated('note'), (string) $request->validated('reason'),
-            (string) $request->validated('old_number_answer'));
+        $check->handle(self::viewer($request), self::find($move)->id, $request->validated('note'), (string) $request->validated('reason'),
+            (string) $request->validated('old_number_answer'), $request->boolean('face_matched'));
 
         return self::done($move, 'accounts.phone_move.toast.checked');
     }

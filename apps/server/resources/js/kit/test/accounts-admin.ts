@@ -153,9 +153,13 @@ export const foundAccount: LookedUpAccount = {
             removedOn: '2026-11-20T23:30:00+06:00',
         },
     ],
+    leftNumberAt: null,
+    leftNumberBy: null,
+    lock: null,
     actions: {
         lock: '/admin/accounts/lookups/l1/lock',
         unlock: null,
+        lockForReturn: null,
         signOutAll: '/admin/accounts/lookups/l1/sign-out',
         history: '/admin/accounts/lookups/l1/history',
     },
@@ -301,20 +305,35 @@ export const consentLog: ConsentLogPageProps = {
 
 export const MOVE_URL = '/admin/phone-moves/m1';
 
+/** The time of the check as the server sends it: the approval sends it back unchanged. */
+export const CHECKED_AT = '2026-12-20T11:30:00.123456+06:00';
+
 export const pendingMove: PhoneMovePageProps = {
     move: {
         requestId: 'm1',
+        returns: false,
+        firstMove: null,
         accountName: 'Amina Begum',
         oldPhoneMasked: '*******111',
         newPhoneMasked: '*******222',
         status: 'pending',
         nameMatched: true,
         birthDateMatched: true,
+        earlier: { objected: 0, refused: 0, lastObjectedAt: null },
+        tries: 1,
+        otherClaims: 0,
+        otherAccounts: 0,
+        needsAdmin: false,
         objectedAt: null,
         createdAt: '2026-12-20T10:00:00+06:00',
+        ownerWarnedAt: '2026-12-20T10:00:00+06:00',
         approvableAt: '2026-12-21T10:00:00+06:00',
+        closesAt: '2027-01-03T10:00:00+06:00',
         checkedByName: null,
+        checkedAt: null,
         checkNote: null,
+        faceMatched: null,
+        oldNumberAnswer: null,
         approvedByName: null,
         approvedAt: null,
         completedAt: null,
@@ -328,6 +347,8 @@ export const pendingMove: PhoneMovePageProps = {
     },
     viewerIsChecker: false,
     actions: {
+        numbers: `${MOVE_URL}/numbers`,
+        warn: null,
         check: `${MOVE_URL}/check`,
         approve: null,
         refuse: `${MOVE_URL}/refuse`,
@@ -341,7 +362,10 @@ export const verifiedMove: PhoneMovePageProps = {
         ...pendingMove.move,
         status: 'verified',
         checkedByName: 'Nadia Rahman',
+        checkedAt: CHECKED_AT,
         checkNote: 'Video call done, the face matches the photo',
+        faceMatched: true,
+        oldNumberAnswer: 'no_answer',
     },
     actions: {
         ...pendingMove.actions,
@@ -349,6 +373,88 @@ export const verifiedMove: PhoneMovePageProps = {
         approve: `${MOVE_URL}/approve`,
     },
 };
+
+/**
+ * The way back: Amina's account moved from 111 to 222 by support, the link sent to 111 locked it, and the holder of 111 asks
+ * for it back. So 222 is the number of now and 111 the one that asks.
+ */
+export const returnMove: PhoneMovePageProps = {
+    ...pendingMove,
+    move: {
+        ...pendingMove.move,
+        returns: true,
+        oldPhoneMasked: '*******222',
+        newPhoneMasked: '*******111',
+        firstMove: {
+            changedSince: [
+                {
+                    what: 'holder_given',
+                    familyName: 'Begum family',
+                    name: 'Karim Uddin',
+                    at: '2026-12-18T09:00:00+06:00',
+                },
+                {
+                    what: 'dependant_removed',
+                    familyName: 'Begum family',
+                    name: 'Rafi',
+                    at: '2026-12-18T10:00:00+06:00',
+                },
+                {
+                    what: 'family_left',
+                    familyName: 'Uddin family',
+                    name: null,
+                    at: '2026-12-18T11:00:00+06:00',
+                },
+            ],
+            leftAt: '2026-12-17T10:00:00+06:00',
+            leftBy: 'support',
+            lockedAt: '2026-12-19T10:00:00+06:00',
+            lockedBy: 'link',
+            nameMatched: true,
+            birthDateMatched: false,
+            checkedByName: 'Rafiq Hasan',
+            viewerChecked: false,
+            checkNote: 'The first video call looked fine',
+            oldNumberAnswer: 'no_answer',
+            approvedByName: 'Sadia Islam',
+            evidence: [
+                {
+                    evidenceId: 'e0',
+                    kind: 'birth_certificate',
+                    url: `${MOVE_URL}/evidence/e0`,
+                },
+            ],
+        },
+    },
+};
+
+/** The same request once it is checked, and this admin may approve it. */
+export const verifiedReturn: PhoneMovePageProps = {
+    ...returnMove,
+    move: {
+        ...returnMove.move,
+        status: 'verified',
+        checkedByName: 'Nadia Rahman',
+        checkedAt: CHECKED_AT,
+        checkNote: 'Both sides called, the face matches the first photo',
+        faceMatched: true,
+        oldNumberAnswer: 'does_not_know',
+    },
+    actions: verifiedMove.actions,
+};
+
+/** Fills the check of a number move: the note, the face, and what the person on the old number said. */
+export async function fillCheck(
+    user: UserEvent,
+    said = 'They know about this request',
+    note = 'Video call done, the face matches the photo',
+) {
+    await user.type(screen.getByRole('textbox', { name: /^Check note/ }), note);
+    await user.click(
+        screen.getByRole('checkbox', { name: /the face matches the photo/ }),
+    );
+    await user.click(screen.getByRole('radio', { name: said }));
+}
 
 /** Types the PIN in the open step-up dialog; the server takes it and the page sends the write again. */
 export async function passStepUp(user: UserEvent) {

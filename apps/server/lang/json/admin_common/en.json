@@ -25,6 +25,8 @@
     "admin_common.history.subject.rule_set": "Rule data version",
     "admin_common.history.subject.area": "Coverage area",
     "admin_common.history.subject.cms_entry": "Website content",
+    "admin_common.history.subject.data_request": "Data rights request",
+    "admin_common.history.subject.account": "Patient account",
     "admin_common.history.description": "Every change to this record: who, when, what changed and why. Newest first.",
     "admin_common.home.welcome": "Welcome, {name}",
     "admin_common.home.signed_in_as": "Signed in as {role}. Your menu shows only what this role may do.",
@@ -78,5 +80,14 @@
     "admin_common.action.cms.legal_draft_set": "Marked as a legal draft",
     "admin_common.action.cms.legal_draft_cleared": "Marked as final",
     "admin_common.action.cms.order_set": "Order changed",
-    "admin_common.action.cms.schedule_folded": "Scheduled version went live"
+    "admin_common.action.cms.schedule_folded": "Scheduled version went live",
+    "admin_common.action.account.registered": "Account created",
+    "admin_common.action.data_request.created": "Request received",
+    "admin_common.action.data_request.assigned": "Assigned to a staff member",
+    "admin_common.action.data_request.updated": "Request changed",
+    "admin_common.action.data_request.cancelled": "Request cancelled",
+    "admin_common.action.export.retried": "File made again",
+    "admin_common.action.export.failed": "File could not be made",
+    "admin_common.action.export.downloaded": "File downloaded",
+    "admin_common.action.export.ended": "File removed"
 }

@@ -3,7 +3,8 @@
 // only. The form offers no hold on one consult yet: no staff page shows the id of a consult (the
 // list can show such a hold). Placing a hold takes a reason of 20 characters or more; a release
 // takes a reason too and says before its button works which hold it is, what it lets happen and
-// that every active admin is told. Both writes go through the step-up. The list is server-paged,
+// that every active admin is told. When another live hold covers the same person, the row and the
+// dialog say that this release does not free them. Both writes go through the step-up. The list is server-paged,
 // live holds first.
 import { Scale } from 'lucide-react';
 import { useState } from 'react';
@@ -167,9 +168,16 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
             priority: 4,
             cell: (row) =>
                 row.releasedAt === null ? (
-                    <Badge tone="warning">
-                        {t('accounts.admin.holds.state.active')}
-                    </Badge>
+                    <span className="flex flex-col gap-1">
+                        <Badge tone="warning" className="self-start">
+                            {t('accounts.admin.holds.state.active')}
+                        </Badge>
+                        {row.otherHoldRemains ? (
+                            <span className="text-small text-text-secondary">
+                                {t('accounts.admin.holds.other_remains')}
+                            </span>
+                        ) : null}
+                    </span>
                 ) : (
                     <span className="flex flex-col gap-1">
                         <Badge tone="neutral" className="self-start">
@@ -186,6 +194,13 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
                         {row.releaseReason ? (
                             <span className="text-small whitespace-pre-wrap text-text-secondary">
                                 {row.releaseReason}
+                            </span>
+                        ) : null}
+                        {row.otherHoldRemains ? (
+                            <span className="text-small text-text-secondary">
+                                {t(
+                                    'accounts.admin.holds.other_remains_released',
+                                )}
                             </span>
                         ) : null}
                     </span>
@@ -328,6 +343,12 @@ export default function LegalHolds({ holds, actions }: LegalHoldsPageProps) {
                 busy={busy}
                 onConfirm={release}
             >
+                {releasing?.otherHoldRemains ? (
+                    <Alert
+                        tone="warning"
+                        title={t('accounts.admin.holds.other_remains')}
+                    />
+                ) : null}
                 {releasing ? (
                     <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-body">
                         <dt className="text-text-secondary">
