@@ -57,6 +57,8 @@ const CATALOGUE_DEPARTURES = [
     'site.indexing_enabled' => 'plan-WP-10 decision 12 and "Shared base" item 5 (lead decision O4, 22 Dec): search engines stay out until the owner switches this on',
     // CR-33 (owner decision, 22 Dec 2026).
     'accounts.phone_move_wait_hours' => 'plan-WP-08 decision 37 and CR-33: hours a lost-number request waits before support may approve it',
+    // CR-28 (owner decision, 22 Dec 2026).
+    'data_rights.deletion_wait_days' => 'plan-WP-08 decisions 33 and 47 and CR-28: days between the accept of a deletion and the erasure',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -180,6 +182,8 @@ const CATALOGUE_STEP_UP_ROLE = [
     'site.indexing_enabled',
     // CR-33: the time an owner has to stop a move of their account to another number; a hijacked session could end it.
     'accounts.phone_move_wait_hours',
+    // CR-28: how long a person can come back after an accepted deletion.
+    'data_rights.deletion_wait_days',
 ];
 
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
@@ -304,7 +308,7 @@ it('reads spec/08: 196 rows, the limiter row as 14 limiters', function (): void 
         ->and($spec['rate_limits.<limiter>']['limiters'])->toHaveCount(14);
 });
 
-it('holds 228 definitions with unique keys and every field', function (): void {
+it('holds 229 definitions with unique keys and every field', function (): void {
     $file = base_path('database/data/settings-catalogue.php');
     expect(is_file($file))->toBeTrue('database/data/settings-catalogue.php does not exist yet');
 
@@ -323,8 +327,8 @@ it('holds 228 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(228)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(228)
+    expect($rows)->toHaveCount(229)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(229)
         ->and($problems)->toBe([]);
 });
 
@@ -450,14 +454,14 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(228)
+        ->and(count(catalogueRows()))->toBe(229)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
         ->and(collect(catalogueRows())->countBy('step_up_class')->sortKeys()->all())
         // plan-WP-08 decision 47: ten new rows, four of them role (O2): none 139 to 145, role 30 to 34.
-        // CR-33: accounts.phone_move_wait_hours joins, class role (34 to 35).
-        ->toBe(['brand' => 5, 'money' => 42, 'none' => 145, 'role' => 35, 'spec' => 1]);
+        // CR-33: accounts.phone_move_wait_hours joins, class role (34 to 35). CR-28: data_rights.deletion_wait_days (35 to 36).
+        ->toBe(['brand' => 5, 'money' => 42, 'none' => 145, 'role' => 36, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -639,7 +643,7 @@ it('has a place for step-up on every definition: needs_step_up boolean NOT NULL 
     expect($definition->needs_step_up)->toBeFalse();
 });
 
-it('seeds exactly the 228 catalogue rows, step-up and its class included', function (): void {
+it('seeds exactly the 229 catalogue rows, step-up and its class included', function (): void {
     $this->seed(SettingDefinitionSeeder::class);
     $rows = catalogueRows();
     $problems = [];
@@ -688,7 +692,7 @@ it('seeds exactly the 228 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(228)
+    expect($stored)->toHaveCount(229)
         ->and($problems)->toBe([]);
 });
 
@@ -764,4 +768,12 @@ it('passes every registered save check (cross-setting and format) on the full se
     // 24: ExportLinkWithinRetention joins (AccountsServiceProvider, plan-WP-08 decision 47); 24 hours within 7 days.
     expect($checks)->toBe(24)
         ->and($problems)->toBe([]);
+});
+
+it('waits 60 days before an accepted deletion ends, never under 14 or over 90, for new acceptances only (CR-28)', function (): void {
+    expect(catalogueRows()['data_rights.deletion_wait_days'])->toMatchArray([
+        'spec_row' => null, 'type' => 'int', 'default' => 60, 'min' => 14, 'max' => 90,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'new_records',
+        'sensitive' => false, 'step_up' => true, 'step_up_class' => 'role',
+    ]);
 });
