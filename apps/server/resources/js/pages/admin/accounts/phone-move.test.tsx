@@ -15,6 +15,7 @@ import {
     it,
     vi,
 } from 'vite-plus/test';
+import { CHECKED_AT, fillCheck } from '@/kit/test/accounts-admin';
 import { LOOKS, applyTheme, lookName, setAdminPage } from '@/kit/test/admin';
 import { renderKit } from '@/kit/test/render';
 import { expectNoAxeViolations } from '@/kit/test/setup';
@@ -27,17 +28,29 @@ const post = vi.mocked(router.post);
 const pending: PhoneMovePageProps = {
     move: {
         requestId: 'm1',
+        returns: false,
+        firstMove: null,
         accountName: 'Amina Begum',
         oldPhoneMasked: '*******111',
         newPhoneMasked: '*******222',
         status: 'pending',
         nameMatched: true,
         birthDateMatched: false,
+        earlier: { objected: 0, refused: 0, lastObjectedAt: null },
+        tries: 1,
+        otherClaims: 0,
+        otherAccounts: 0,
+        needsAdmin: false,
         objectedAt: null,
         createdAt: '2026-12-20T10:00:00+06:00',
+        ownerWarnedAt: '2026-12-20T10:00:00+06:00',
         approvableAt: '2026-12-21T10:00:00+06:00',
+        closesAt: '2027-01-03T10:00:00+06:00',
         checkedByName: null,
+        checkedAt: null,
         checkNote: null,
+        faceMatched: null,
+        oldNumberAnswer: null,
         approvedByName: null,
         approvedAt: null,
         completedAt: null,
@@ -51,6 +64,8 @@ const pending: PhoneMovePageProps = {
     },
     viewerIsChecker: false,
     actions: {
+        numbers: '/admin/phone-moves/m1/numbers',
+        warn: null,
         check: '/admin/phone-moves/m1/check',
         approve: null,
         refuse: '/admin/phone-moves/m1/refuse',
@@ -64,7 +79,10 @@ const verified: PhoneMovePageProps = {
         ...pending.move,
         status: 'verified',
         checkedByName: 'Nadia Rahman',
+        checkedAt: CHECKED_AT,
         checkNote: 'Video call done, the face matches the photo',
+        faceMatched: true,
+        oldNumberAnswer: 'no_answer',
     },
     actions: {
         ...pending.actions,
@@ -200,10 +218,7 @@ describe('number move request', () => {
         const user = userEvent.setup();
         renderKit(<PhoneMove {...pending} />);
 
-        await user.type(
-            screen.getByRole('textbox', { name: /^Check note/ }),
-            'Video call done, the face matches the photo',
-        );
+        await fillCheck(user);
         await user.click(
             screen.getByRole('button', { name: 'Mark as checked' }),
         );
@@ -224,6 +239,8 @@ describe('number move request', () => {
             {
                 note: 'Video call done, the face matches the photo',
                 reason: 'Lost SIM case from support',
+                face_matched: true,
+                old_number_answer: 'knows',
             },
             expect.any(Object),
         );
@@ -274,7 +291,7 @@ describe('number move request', () => {
 
         expect(post).toHaveBeenCalledWith(
             '/admin/phone-moves/m1/approve',
-            { reason: 'Second check agrees' },
+            { reason: 'Second check agrees', checked_at: CHECKED_AT },
             expect.any(Object),
         );
     });
@@ -349,6 +366,8 @@ describe('number move request', () => {
                     evidence: [],
                 }}
                 actions={{
+                    numbers: null,
+                    warn: null,
                     check: null,
                     approve: null,
                     refuse: null,
@@ -389,6 +408,8 @@ describe('number move request', () => {
                     objectedAt: '2026-12-20T15:00:00+06:00',
                 }}
                 actions={{
+                    numbers: null,
+                    warn: null,
                     check: null,
                     approve: null,
                     refuse: null,
