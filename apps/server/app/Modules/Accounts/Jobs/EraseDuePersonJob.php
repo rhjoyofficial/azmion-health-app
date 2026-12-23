@@ -5,14 +5,17 @@ declare(strict_types=1);
 namespace App\Modules\Accounts\Jobs;
 
 use App\Core\Queues\QueueName;
+use App\Modules\Accounts\Actions\DataRights\RunDeletion;
+use App\Modules\Accounts\Support\Erasure\DeletionLocks;
+use App\Modules\Accounts\Support\Erasure\DeletionStops;
 use Illuminate\Contracts\Queue\ShouldBeUnique;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
-use LogicException;
+use Throwable;
 
 /**
- * The erasure of one person whose date has passed (plan-WP-08 decision 51): calls RunDeletion.
- * One job a request, 3 tries. Nothing queues it yet, and it refuses until part F2 fills it.
+ * The erasure of one person whose date has passed (plan-WP-08 decision 51): calls RunDeletion, which asks everything again.
+ * RunDueDeletionsJob queues it, one job a request, 3 tries.
  */
 final class EraseDuePersonJob implements ShouldBeUnique, ShouldQueue
 {
@@ -33,8 +36,20 @@ final class EraseDuePersonJob implements ShouldBeUnique, ShouldQueue
         return $this->requestId;
     }
 
-    public function handle(): void
+    public function handle(RunDeletion $run): void
     {
-        throw new LogicException('EraseDuePersonJob is not built yet (plan-WP-08 group F, part F2)');
+        $run->handle($this->requestId);
+    }
+
+    /** The third try ended with an error: the request says so, and staff are told. The run of 10:00 tries it again. */
+    public function failed(?Throwable $why): void
+    {
+        $locks = app(DeletionLocks::class);
+        $locks->transaction(function () use ($locks): void {
+            $request = $locks->take($this->requestId);
+            if ($request !== null && $request->stopped_at === null) {
+                app(DeletionStops::class)->stop($request, DeletionStops::FAILED);
+            }
+        });
     }
 }

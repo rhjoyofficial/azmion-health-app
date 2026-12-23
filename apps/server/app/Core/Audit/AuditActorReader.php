@@ -20,6 +20,15 @@ use DateTimeInterface;
  */
 final class AuditActorReader
 {
+    /** For the list of what an erasure keeps (plan-WP-08 decision 33): no other code may write the name of the log. */
+    public const string TABLE = 'audit_logs';
+
+    /** How many acts of this login the log holds. */
+    public function countOf(string $actorUserId): int
+    {
+        return AuditLog::query()->toBase()->where('actor_user_id', strtolower($actorUserId))->count();
+    }
+
     /**
      * @param  list<string>  $actions
      * @return list<AuditActorRow>

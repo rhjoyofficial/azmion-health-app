@@ -1,0 +1,586 @@
+<?php
+
+declare(strict_types=1);
+
+use App\Core\Notify\Sms\SmsSender;
+use App\Core\Notify\Sms\SmsUnavailable;
+use App\Models\User;
+use App\Modules\Accounts\Actions\DataRights\EraseAccount;
+use App\Modules\Accounts\Jobs\EraseDuePersonJob;
+use App\Modules\Accounts\Jobs\RunDueDeletionsJob;
+use App\Modules\Accounts\Jobs\SendDeletionNoticeJob;
+use App\Modules\Accounts\Models\DataRightsRequest;
+use App\Modules\Accounts\Models\FamilyMember;
+use App\Modules\Accounts\Models\LegalHold;
+use App\Modules\Accounts\Models\Person;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Queue;
+use Tests\Support\AccessFixtures;
+use Tests\Support\DeletionFixtures;
+use Tests\Support\ErasureFixtures;
+use Tests\Support\MoveFixtures;
+use Tests\Support\PeopleFixtures;
+use Tests\Support\RightsFixtures;
+
+/*
+ * plan-WP-08 decision 51 (CR-28): when a deletion ends and when it does not. The last notice, the notice that no longer
+ * counts, the hourly run, the stop and the way out of it. Every doubt ends with the person still there.
+ */
+
+beforeEach(function (): void {
+    $this->clock = AccessFixtures::boot();
+    $this->ops = AccessFixtures::staff(['OPS'], 'Ops One');
+    DeletionFixtures::everythingIsBuilt();
+});
+
+/** Runs a job as the worker does. */
+function dueJob(object $job): void
+{
+    app()->forgetScopedInstances();
+    app()->call([$job, 'handle']);
+    DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    DB::statement('SET CONSTRAINTS ALL DEFERRED');
+}
+
+function dueErased(Person $person): bool
+{
+    return $person->refresh()->erased_at !== null;
+}
+
+/** The request as the run left it. @return array{status: string, stopped_by: string|null, notice: bool} */
+function dueState(DataRightsRequest $request): array
+{
+    $request->refresh();
+
+    return ['status' => $request->status, 'stopped_by' => $request->stopped_by, 'notice' => $request->last_notice_at !== null];
+}
+
+const DUE_WAITS = ['status' => 'switched_off', 'stopped_by' => null, 'notice' => true];
+
+const DUE_NO_NOTICE = ['status' => 'switched_off', 'stopped_by' => null, 'notice' => false];
+
+function dueEvent(User $user, string $event): void
+{
+    DB::table('auth_events')->insert(['user_id' => $user->id, 'event' => $event, 'occurred_at' => now()->format('Y-m-d H:i:s.uP')]);
+}
+
+/** Sets the clock to an hour of the present day in Dhaka (UTC + 6). */
+function dueHour(int $hour): void
+{
+    test()->clock->set(test()->clock->now()->addHours(6)->startOfDay()->addHours($hour)->subHours(6));
+}
+
+// ---- the end: nothing is erased too early or in doubt ----
+
+it('erases when the last day is over, and not a second before', function (): void {
+    [, $person] = PeopleFixtures::patient();
+    $request = ErasureFixtures::due($this->clock, $person);
+    $this->clock->set($request->erase_after);
+    dueJob(new EraseDuePersonJob($request->id));
+    expect(dueErased($person))->toBeFalse()->and(dueState($request))->toBe(DUE_WAITS);
+
+    $this->clock->advance('1 second');
+    dueJob(new EraseDuePersonJob($request->id));
+    expect(dueErased($person))->toBeTrue()->and($request->refresh()->status)->toBe('done');
+});
+
+it('does nothing for a person who came back, and nothing a second time', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $request = ErasureFixtures::due($this->clock, $person);
+    $request->forceFill(['status' => 'cancelled'])->save();
+    $user->refresh()->forceFill(['status' => 'active', 'closed_at' => null])->save();
+    dueJob(new EraseDuePersonJob($request->id));
+    expect(dueErased($person))->toBeFalse()->and($request->refresh()->status)->toBe('cancelled');
+
+    [, $other] = PeopleFixtures::patient();
+    $done = ErasureFixtures::run(ErasureFixtures::due($this->clock, $other));
+    $rows = DB::table('deletion_logs')->count();
+    dueJob(new EraseDuePersonJob($done->id));
+    expect(DB::table('deletion_logs')->count())->toBe($rows);
+});
+
+it('erases nobody without a last notice, however long the date has passed', function (): void {
+    [, $person] = PeopleFixtures::patient();
+    $request = DeletionFixtures::off($person);
+    $this->clock->advance('400 days');
+
+    dueJob(new EraseDuePersonJob($request->id));
+
+    expect(dueErased($person))->toBeFalse()->and(dueState($request))->toBe(DUE_NO_NOTICE);
+});
+
+it('leaves a stopped request alone until the look of the next day', function (): void {
+    [, $person] = PeopleFixtures::patient();
+    $request = ErasureFixtures::due($this->clock, $person);
+    $request->forceFill(['stopped_at' => now(), 'stopped_by' => 'export_open'])->save();
+
+    dueJob(new EraseDuePersonJob($request->id));
+
+    expect(dueErased($person))->toBeFalse()->and(dueState($request)['stopped_by'])->toBe('export_open');
+});
+
+// ---- what stands in the way at the end ----
+
+it('stops with the word of what stands in the way, writes nothing else, and tells staff once', function (string $word, Closure $arrange): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $request = ErasureFixtures::due($this->clock, $person);
+    $arrange($user, $person);
+    $before = [DB::table('persons')->where('id', $person->id)->value('display_name'), DB::table('deletion_logs')->count(), DB::table('users')->where('id', $user->id)->value('phone_enc')];
+
+    dueJob(new EraseDuePersonJob($request->id));
+    dueJob(new EraseDuePersonJob($request->id));
+
+    $audit = AccessFixtures::audits('deletion.stopped');
+    expect(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => $word, 'notice' => true])
+        ->and($request->stopped_at)->not->toBeNull()
+        ->and([DB::table('persons')->where('id', $person->id)->value('display_name'), DB::table('deletion_logs')->count(), DB::table('users')->where('id', $user->id)->value('phone_enc')])->toBe($before)
+        ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(1)
+        ->and($audit)->toHaveCount(1)
+        ->and(json_decode((string) $audit[0]->after, true))->toBe(['stopped_by' => $word]);
+})->with([
+    'a legal hold' => ['legal_hold', fn (User $user, Person $person) => LegalHold::factory()->create(['person_id' => $person->id])],
+    'a copy that is being made' => ['export_open', fn (User $user, Person $person) => ErasureFixtures::exportJob($person, $user, 'queued')],
+    'the last who can keep a child' => ['last_adult', function (User $user, Person $person): void {
+        PeopleFixtures::dependant(PeopleFixtures::group($person));
+    }],
+    'a part that is not built' => ['unhandled_person_identities', function (User $user, Person $person): void {
+        DB::table('person_identities')->insert(['person_id' => $person->id, 'address_enc' => 'x']);
+        DeletionFixtures::everythingIsBuilt('person_identities.person_id');
+    }],
+]);
+
+it('stops when the login is locked, and leaves it locked', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $request = ErasureFixtures::due($this->clock, $person);
+    $user->refresh()->forceFill(['status' => 'locked'])->save();
+
+    dueJob(new EraseDuePersonJob($request->id));
+
+    expect(dueState($request)['stopped_by'])->toBe('account_locked')
+        ->and($user->refresh()->status)->toBe('locked');
+});
+
+it('stops when other adults are left in a family and none of them can hold it', function (Closure $arrange): void {
+    [, $person] = PeopleFixtures::patient('Rahima Begum');
+    $group = PeopleFixtures::group($person);
+    $arrange($group);
+    $request = ErasureFixtures::due($this->clock, $person);
+
+    dueJob(new EraseDuePersonJob($request->id));
+
+    expect(dueErased($person))->toBeFalse()
+        ->and(dueState($request)['stopped_by'])->toBe('family_without_holder')
+        ->and($group->refresh()->holder_user_id)->toBe($person->user_id);
+})->with([
+    'the other one holds a family of their own' => [function ($group): void {
+        [, $other] = PeopleFixtures::patient('Karim Ali');
+        PeopleFixtures::group($other);
+        PeopleFixtures::adult($group, $other);
+    }],
+    'the other one is switched off too' => [function ($group): void {
+        [, $other] = PeopleFixtures::patient('Karim Ali');
+        PeopleFixtures::adult($group, $other);
+        DeletionFixtures::off($other);
+    }],
+]);
+
+it('never gives a child to an adult the family did not let manage it', function (): void {
+    [, $person] = PeopleFixtures::patient('Rahima Begum');
+    $group = PeopleFixtures::group($person);
+    [, $first] = PeopleFixtures::patient('Early Guest');
+    [$manager, $second] = PeopleFixtures::patient('Karim Ali');
+    PeopleFixtures::adult($group, $first, manages: false)->forceFill(['joined_at' => now()->subYear()])->save();
+    PeopleFixtures::adult($group, $second);
+    PeopleFixtures::dependant($group);
+    $request = ErasureFixtures::due($this->clock, $person);
+
+    dueJob(new EraseDuePersonJob($request->id));
+
+    expect(dueErased($person))->toBeTrue()
+        ->and($group->refresh()->holder_user_id)->toBe($manager->id)
+        ->and((bool) FamilyMember::query()->where('person_id', $first->id)->sole()->can_manage_dependants)->toBeFalse();
+});
+
+// ---- a notice that no longer counts ----
+
+it('takes back a notice that went to a number they lost or a login that was locked since, and erases nobody', function (string $event): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $request = ErasureFixtures::due($this->clock, $person);
+    dueEvent($user, $event);
+
+    dueJob(new EraseDuePersonJob($request->id));
+
+    expect(dueErased($person))->toBeFalse()
+        ->and(dueState($request))->toBe(DUE_NO_NOTICE)
+        ->and($request->last_notice_to)->toBeNull();
+})->with(['phone_changed', 'account_locked']);
+
+it('takes no notice of an older change of the number, nor of a sign-in', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    dueEvent($user, 'phone_changed');
+    $request = ErasureFixtures::due($this->clock, $person);
+    dueEvent($user, 'pin_ok');
+
+    dueJob(new EraseDuePersonJob($request->id));
+
+    expect(dueErased($person))->toBeTrue();
+});
+
+it('counts a notice about a child only when every parent who can keep it now got it and could act on it', function (Closure $arrange, bool $erased): void {
+    [$father, , $group, $child] = RightsFixtures::family();
+    [$mother, $motherPerson] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult($group, $motherPerson);
+    $request = ErasureFixtures::due($this->clock, $child, $father, $arrange($father, $mother));
+    if (! $erased && $request->last_notice_to === [$father->id, $mother->id]) {
+        dueEvent($mother, 'phone_changed');
+    }
+
+    dueJob(new EraseDuePersonJob($request->id));
+
+    expect(dueErased($child))->toBe($erased)
+        ->and($request->refresh()->last_notice_at === null)->toBe(! $erased);
+})->with([
+    'both got it' => [fn (User $father, User $mother): array => [$mother->id, $father->id], true],
+    'one can act again and did not get it' => [fn (User $father, User $mother): array => [$father->id], false],
+    'one has a new number since' => [fn (User $father, User $mother): array => [$father->id, $mother->id], false],
+]);
+
+it('asks for a removed child whether a former manager is back who did not hear of it', function (): void {
+    [$father, , $group, $child] = RightsFixtures::family();
+    RightsFixtures::remove($father, $group, $child);
+    $this->clock->advance('31 days');
+    $father->refresh()->forceFill(['status' => 'locked'])->save();
+    $request = ErasureFixtures::due($this->clock, $child->refresh(), $this->ops, [], ['origin' => 'operations']);
+    $father->forceFill(['status' => 'active'])->save();
+
+    dueJob(new EraseDuePersonJob($request->id));
+
+    expect(dueErased($child))->toBeFalse()->and(dueState($request))->toBe(DUE_NO_NOTICE);
+});
+
+// ---- the last notice ----
+
+it('sends the last notice 7 days before the end, not a second earlier, and stores who got it', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $phone = (string) $user->phone_enc;
+    $request = DeletionFixtures::off($person);
+    $end = $request->erase_after;
+    $this->clock->set($end->subDays(7)->subSecond());
+    dueJob(new SendDeletionNoticeJob($request->id));
+    expect(AccessFixtures::texts($phone, 'accounts.deletion_last_notice'))->toBe([]);
+
+    $this->clock->advance('1 second');
+    dueJob(new SendDeletionNoticeJob($request->id));
+
+    $request->refresh();
+    $audit = AccessFixtures::audits('deletion.last_notice_sent');
+    expect(AccessFixtures::texts($phone, 'accounts.deletion_last_notice'))->toHaveCount(1)
+        ->and($request->last_notice_at?->equalTo($this->clock->now()))->toBeTrue()
+        ->and($request->last_notice_to)->toBe([$user->id])
+        ->and($request->erase_after?->equalTo($end))->toBeTrue()
+        ->and($audit)->toHaveCount(1)
+        ->and($audit[0]->before.$audit[0]->after.$audit[0]->reason)->not->toContain($person->display_name);
+});
+
+it('gives 7 full days after a late notice, and never fewer than were promised', function (): void {
+    [, $person] = PeopleFixtures::patient();
+    $request = DeletionFixtures::off($person);
+    $this->clock->set($request->erase_after->addDays(3));
+
+    dueJob(new SendDeletionNoticeJob($request->id));
+
+    $end = $request->refresh()->erase_after;
+    expect($end?->toIso8601String())->toBe($this->clock->now()->addHours(6)->startOfDay()->addDays(8)->subHours(6)->subSecond()->toIso8601String());
+    $this->clock->set($end);
+    dueJob(new EraseDuePersonJob($request->id));
+    expect(dueErased($person))->toBeFalse();
+});
+
+it('tells every parent of a child, in the app and by text, and stores both', function (): void {
+    [$father, , $group, $child] = RightsFixtures::family();
+    [$mother, $motherPerson] = PeopleFixtures::patient('Salma Khatun');
+    PeopleFixtures::adult($group, $motherPerson);
+    $request = DeletionFixtures::off($child, $father);
+    $this->clock->advance('54 days');
+
+    dueJob(new SendDeletionNoticeJob($request->id));
+
+    $both = [$father->id, $mother->id];
+    sort($both);
+    foreach ([$father, $mother] as $parent) {
+        expect(AccessFixtures::texts((string) $parent->phone_enc, 'accounts.dependant_deletion_last_notice'))->toHaveCount(1)
+            ->and(AccessFixtures::notices($parent, 'accounts.dependant_deletion_last_notice'))->toBe(1);
+    }
+    expect($request->refresh()->last_notice_to)->toBe($both);
+});
+
+it('sends no second notice for the same date', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $request = DeletionFixtures::off($person);
+    $this->clock->advance('54 days');
+
+    dueJob(new SendDeletionNoticeJob($request->id));
+    dueJob(new SendDeletionNoticeJob($request->id));
+
+    expect(AccessFixtures::texts((string) $user->phone_enc, 'accounts.deletion_last_notice'))->toHaveCount(1);
+});
+
+it('names no date in a text while something stands in the way: it stops with that word', function (string $word, Closure $arrange): void {
+    [$father, , , $child] = RightsFixtures::family();
+    $request = DeletionFixtures::off($child, $father);
+    $arrange($father, $child);
+    $this->clock->advance('54 days');
+
+    dueJob(new SendDeletionNoticeJob($request->id));
+
+    expect(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => $word, 'notice' => false])
+        ->and(AccessFixtures::texts((string) $father->phone_enc, 'accounts.dependant_deletion_last_notice'))->toBe([]);
+})->with([
+    'a legal hold' => ['legal_hold', fn (User $father, Person $child) => LegalHold::factory()->create(['person_id' => $child->id])],
+    'nobody who can keep it: locked' => ['no_manager', fn (User $father, Person $child) => $father->refresh()->forceFill(['status' => 'locked'])->save()],
+    'nobody who can keep it: an open number move' => ['no_manager', fn (User $father, Person $child) => MoveFixtures::request($father)],
+]);
+
+it('stops and records nothing when no text can be sent, before or in the middle', function (bool $known): void {
+    [, $person] = PeopleFixtures::patient();
+    $request = DeletionFixtures::off($person);
+    $end = $request->erase_after;
+    $this->clock->advance('54 days');
+    app()->instance(SmsSender::class, new class($known) implements SmsSender
+    {
+        public function __construct(private readonly bool $known) {}
+
+        public function available(): bool
+        {
+            return ! $this->known;
+        }
+
+        public function send(string $to, string $body, string $templateKey): void
+        {
+            throw new SmsUnavailable;
+        }
+    });
+
+    dueJob(new SendDeletionNoticeJob($request->id));
+
+    expect(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => 'sms_unavailable', 'notice' => false])
+        ->and($request->erase_after?->equalTo($end))->toBeTrue();
+})->with(['the gateway says so' => [true], 'the text fails' => [false]]);
+
+it('records nothing for a person who came back or was stopped while the text went out', function (Closure $meanwhile): void {
+    [, $person] = PeopleFixtures::patient();
+    $request = DeletionFixtures::off($person);
+    $this->clock->advance('54 days');
+    app()->instance(SmsSender::class, new class(fn () => $meanwhile($request->refresh())) implements SmsSender
+    {
+        public function __construct(private readonly Closure $meanwhile) {}
+
+        public function available(): bool
+        {
+            return true;
+        }
+
+        public function send(string $to, string $body, string $templateKey): void
+        {
+            ($this->meanwhile)();
+        }
+    });
+
+    dueJob(new SendDeletionNoticeJob($request->id));
+
+    expect($request->refresh()->last_notice_at)->toBeNull()
+        ->and($request->last_notice_to)->toBeNull();
+})->with([
+    'kept' => [function (DataRightsRequest $request): void {
+        $request->forceFill(['status' => 'cancelled'])->save();
+        User::query()->where('status', 'closed')->sole()->forceFill(['status' => 'active', 'closed_at' => null])->save();
+    }],
+    'stopped' => [fn (DataRightsRequest $request) => $request->forceFill(['stopped_at' => now(), 'stopped_by' => 'legal_hold'])->save()],
+    'another date' => [fn (DataRightsRequest $request) => $request->forceFill(['erase_after' => $request->erase_after->addDay()])->save()],
+]);
+
+it('holds no lock and no transaction of its own while the text goes out', function (): void {
+    [, $person] = PeopleFixtures::patient();
+    $request = DeletionFixtures::off($person);
+    $this->clock->advance('54 days');
+    $outside = DB::transactionLevel();
+    $seen = new ArrayObject;
+    app()->instance(SmsSender::class, new class($seen) implements SmsSender
+    {
+        public function __construct(private readonly ArrayObject $seen) {}
+
+        public function available(): bool
+        {
+            return true;
+        }
+
+        public function send(string $to, string $body, string $templateKey): void
+        {
+            $this->seen->append(DB::transactionLevel());
+        }
+    });
+
+    dueJob(new SendDeletionNoticeJob($request->id));
+
+    expect($seen->getArrayCopy())->toBe([$outside]);
+});
+
+// ---- the hourly run ----
+
+it('queues the notices and the erasures that are due, each once, and nothing else', function (): void {
+    dueHour(11);
+    $make = fn (): Person => PeopleFixtures::patient()[1];
+    $erase = ErasureFixtures::due($this->clock, $make());
+    $stopped = ErasureFixtures::due($this->clock, $make());
+    $stopped->forceFill(['stopped_at' => now(), 'stopped_by' => 'legal_hold'])->save();
+    $back = ErasureFixtures::due($this->clock, $make());
+    $back->forceFill(['status' => 'cancelled'])->save();
+    $notice = DeletionFixtures::off($make());
+    $this->clock->advance('54 days');
+    $early = DeletionFixtures::off($make());
+    $waits = DeletionFixtures::off($make());
+    $waits->forceFill(['last_notice_at' => now(), 'last_notice_to' => [$waits->requested_by]])->save();
+    Queue::fake();
+
+    dueJob(new RunDueDeletionsJob);
+
+    expect(Queue::pushed(EraseDuePersonJob::class)->pluck('requestId')->all())->toBe([$erase->id])
+        ->and(Queue::pushed(SendDeletionNoticeJob::class)->pluck('requestId')->all())->toBe([$notice->id])
+        ->and($early->refresh()->last_notice_at)->toBeNull();
+});
+
+it('takes at most 500 of each a run, the oldest date first, and stopped ones do not fill them', function (): void {
+    dueHour(11);
+    [$user] = PeopleFixtures::patient();
+    $staff = AccessFixtures::staff(['ADM'], 'Admin One');
+    $at = now()->format('Y-m-d H:i:s.uP');
+    // Dependants without a family: the choice of the run reads only the requests.
+    DB::statement("INSERT INTO persons (id, display_name, sex, birth_date, preferred_language, completeness_pct, created_by)
+        SELECT uuidv7(), 'Crowd '||n, 'female', '2020-01-01', 'bn', 0, ? FROM generate_series(1, 503) n", [$user->id]);
+    DB::statement("INSERT INTO data_rights_requests (id, person_id, requested_by, type, status, due_at, accepted_by, switched_off_at, erase_after, stopped_at, stopped_by)
+        SELECT uuidv7(), p.id, ?, 'deletion', 'switched_off', now(), ?, ?::timestamptz - interval '100 days',
+               ?::timestamptz - make_interval(days => split_part(p.display_name, ' ', 2)::int % 80),
+               CASE WHEN p.display_name IN ('Crowd 79', 'Crowd 159') THEN ?::timestamptz END, CASE WHEN p.display_name IN ('Crowd 79', 'Crowd 159') THEN 'legal_hold' END
+        FROM persons p WHERE p.display_name LIKE 'Crowd %'", [$user->id, $staff->id, $at, $at, $at]);
+    Queue::fake();
+
+    dueJob(new RunDueDeletionsJob);
+
+    $pushed = Queue::pushed(SendDeletionNoticeJob::class)->pluck('requestId')->all();
+    $dates = DB::table('data_rights_requests')->whereIn('id', $pushed)->pluck('erase_after', 'id');
+    $inOrder = array_map(fn (string $id): string => (string) $dates[$id], $pushed);
+    $sorted = $inOrder;
+    sort($sorted);
+    $left = DB::table('data_rights_requests')->whereNotIn('id', $pushed)->whereNull('stopped_at')->pluck('erase_after');
+    expect($pushed)->toHaveCount(500)
+        ->and($inOrder)->toBe($sorted)
+        ->and($left)->toHaveCount(1)
+        ->and((string) $left[0] >= end($sorted))->toBeTrue();
+});
+
+it('goes the whole way by itself: notice, seven days, erased', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $phone = (string) $user->phone_enc;
+    $request = DeletionFixtures::off($person);
+    for ($day = 0; $day < 70 && $request->refresh()->status !== 'done'; $day++) {
+        $this->clock->advance('1 day');
+        dueHour(11);
+        dueJob(new RunDueDeletionsJob);
+    }
+
+    expect(dueErased($person))->toBeTrue()
+        ->and($request->closed_at?->greaterThan($request->erase_after))->toBeTrue()
+        ->and($request->closed_at?->diffInDays($request->last_notice_at, true))->toBeGreaterThan(6.0)
+        ->and($request->closed_at?->diffInDays($request->switched_off_at, true))->toBeGreaterThan(60.0)
+        ->and(AccessFixtures::texts($phone, 'accounts.deletion_last_notice'))->toHaveCount(1);
+});
+
+// ---- stopped, and on again ----
+
+it('looks at a stopped request in the run of 10:00 only, and starts again with a new notice and full days', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $request = ErasureFixtures::due($this->clock, $person);
+    $hold = LegalHold::factory()->create(['person_id' => $person->id]);
+    dueJob(new EraseDuePersonJob($request->id));
+    $hold->forceFill(['released_by' => $hold->placed_by, 'released_at' => now(), 'release_reason' => 'The court order was lifted'])->save();
+
+    $this->clock->advance('1 day');
+    dueHour(11);
+    dueJob(new RunDueDeletionsJob);
+    expect(dueState($request)['stopped_by'])->toBe('legal_hold');
+
+    dueHour(10);
+    dueJob(new RunDueDeletionsJob);
+
+    // The run resumes it and, in the same go, sends the new notice.
+    $request->refresh();
+    expect(dueErased($person))->toBeFalse()
+        ->and([$request->stopped_at, $request->stopped_by])->toBe([null, null])
+        ->and($request->last_notice_at?->equalTo($this->clock->now()))->toBeTrue()
+        ->and($request->erase_after?->greaterThan($this->clock->now()->addDays(7)))->toBeTrue()
+        ->and(AccessFixtures::texts((string) $user->phone_enc, 'accounts.deletion_last_notice'))->toHaveCount(1)
+        ->and(AccessFixtures::audits('deletion.resumed'))->toHaveCount(1);
+});
+
+it('changes the word when another thing stands in the way now, and tells staff of the new one', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $request = ErasureFixtures::due($this->clock, $person);
+    $hold = LegalHold::factory()->create(['person_id' => $person->id]);
+    dueJob(new EraseDuePersonJob($request->id));
+    $hold->forceFill(['released_by' => $hold->placed_by, 'released_at' => now(), 'release_reason' => 'The court order was lifted'])->save();
+    ErasureFixtures::exportJob($person, $user, 'queued');
+    dueHour(10);
+
+    dueJob(new RunDueDeletionsJob);
+    dueJob(new RunDueDeletionsJob);
+
+    expect(dueState($request)['stopped_by'])->toBe('export_open')
+        ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(2);
+});
+
+it('marks a request that failed three times, tells staff, and tries it again the next morning on the same notice', function (): void {
+    [$user, $person] = PeopleFixtures::patient();
+    $request = ErasureFixtures::due($this->clock, $person);
+    $notice = $request->last_notice_at;
+
+    (new EraseDuePersonJob($request->id))->failed(new RuntimeException('the database went away'));
+    expect(dueState($request))->toBe(['status' => 'switched_off', 'stopped_by' => 'failed', 'notice' => true])
+        ->and(AccessFixtures::notices($this->ops, 'accounts.deletion_stopped'))->toBe(1);
+
+    dueHour(10);
+    dueJob(new RunDueDeletionsJob);
+
+    expect(dueErased($person))->toBeTrue()
+        ->and([$request->refresh()->status, $request->stopped_at, $request->stopped_by])->toBe(['done', null, null])
+        ->and($request->last_notice_at?->equalTo($notice))->toBeTrue()
+        ->and(AccessFixtures::texts((string) $user->phone_enc, 'accounts.deletion_last_notice'))->toBe([]);
+});
+
+it('marks nothing as failed that has ended or is stopped for another reason', function (): void {
+    [, $person] = PeopleFixtures::patient();
+    $done = ErasureFixtures::run(ErasureFixtures::due($this->clock, $person));
+    (new EraseDuePersonJob($done->id))->failed(null);
+
+    [, $other] = PeopleFixtures::patient();
+    $held = ErasureFixtures::due($this->clock, $other);
+    $held->forceFill(['stopped_at' => now(), 'stopped_by' => 'legal_hold'])->save();
+    (new SendDeletionNoticeJob($held->id))->failed(null);
+
+    expect($done->refresh()->stopped_by)->toBeNull()
+        ->and($held->refresh()->stopped_by)->toBe('legal_hold');
+});
+
+it('is started by the job alone: no route and no other class of the app calls the end', function (): void {
+    $callers = [];
+    foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator(app_path(), FilesystemIterator::SKIP_DOTS)) as $file) {
+        $code = (string) file_get_contents((string) $file);
+        foreach (['RunDeletion', 'EraseAccount', 'EraseDependant'] as $class) {
+            if (preg_match("/^use App\\\\\\\\Modules\\\\\\\\Accounts\\\\\\\\Actions\\\\\\\\DataRights\\\\\\\\{$class};/m", $code) === 1) {
+                $callers[$class][] = $file->getFilename();
+            }
+        }
+    }
+
+    expect($callers)->toBe(['RunDeletion' => ['EraseDuePersonJob.php']])
+        ->and(class_exists(EraseAccount::class))->toBeTrue();
+});

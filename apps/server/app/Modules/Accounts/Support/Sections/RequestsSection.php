@@ -4,12 +4,18 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support\Sections;
 
+use App\Core\Audit\AuditLogger;
 use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataSection;
+use App\Core\Time\Clock;
 use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\DataRequests;
+use App\Modules\Accounts\Support\Erasure\ErasureLog;
+use App\Modules\Accounts\Support\ExportJobs;
+use Illuminate\Support\Facades\DB;
 
 /**
  * `accounts.requests` (plan-WP-08 decisions 30 and 31): the data-rights requests about the person: type, status and date.
@@ -24,6 +30,11 @@ final class RequestsSection implements PersonDataSection
 {
     public const string KEY = 'accounts.requests';
 
+    /** The outcome of a request that was open when its person was erased. */
+    public const string DELETED = 'account deleted';
+
+    public function __construct(private readonly ExportJobs $exports, private readonly AuditLogger $audit, private readonly Clock $clock) {}
+
     public function key(): string
     {
         return self::KEY;
@@ -31,7 +42,7 @@ final class RequestsSection implements PersonDataSection
 
     public function tables(): array
     {
-        return ['data_rights_requests'];
+        return ['data_rights_requests', 'export_jobs', 'legal_holds'];
     }
 
     public function export(string $personId, ExportBundle $bundle): void
@@ -49,6 +60,21 @@ final class RequestsSection implements PersonDataSection
 
     public function erase(string $personId, ErasureContext $ctx): ErasureReport
     {
-        throw SectionPart::notBuilt(self::KEY);
+        $open = DataRightsRequest::query()->where('person_id', $personId)->whereKeyNot($ctx->run->ruleValue)->whereIn('status', DataRequests::OPEN)
+            ->orderBy('id')->lockForUpdate()->get();
+        foreach ($open as $request) {
+            $before = $request->status;
+            $request->forceFill(['status' => 'cancelled', 'outcome_enc' => self::DELETED, 'closed_at' => $this->clock->now()])->save();
+            $this->audit->audit('data_request.cancelled', $request, before: ['status' => $before], after: ['status' => 'cancelled'], reason: 'person_erased');
+        }
+        $emptied = ErasureLog::anonymise($ctx, 'data_rights_requests', 'UPDATE data_rights_requests SET details_enc = NULL WHERE person_id = ? AND details_enc IS NOT NULL RETURNING id', [$personId]);
+        $holds = DB::table('legal_holds')->where('person_id', $personId)->count();
+
+        return (new ErasureReport)
+            ->anonymised('data_rights_requests', $emptied, ['details_enc'])
+            ->kept('data_rights_requests', DB::table('data_rights_requests')->where('person_id', $personId)->count(), 'proof that the right was served, retention.data_rights.years, plan-WP-08 decision 33 (R20)')
+            ->kept('export_jobs', $this->exports->endAllOf($personId), 'expired and without a file, retention.exports.days, plan-WP-08 decisions 31 and 33 (R20)')
+            ->kept('legal_holds', $holds, 'released holds are the legal record, plan-WP-08 decisions 31 and 34')
+            ->files($this->exports->liveFilesOf($personId));
     }
 }

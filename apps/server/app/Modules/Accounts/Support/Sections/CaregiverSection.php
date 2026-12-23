@@ -4,12 +4,20 @@ declare(strict_types=1);
 
 namespace App\Modules\Accounts\Support\Sections;
 
+use App\Core\Audit\AuditLogger;
 use App\Core\DataRights\ErasureContext;
 use App\Core\DataRights\ErasureReport;
 use App\Core\DataRights\ExportBundle;
 use App\Core\DataRights\PersonDataSection;
+use App\Core\Ids\SystemActor;
 use App\Core\Time\Clock;
+use App\Models\User;
+use App\Modules\Accounts\Actions\Access\RevokeAccess;
+use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
+use App\Modules\Accounts\Models\AccessGrant;
+use App\Modules\Accounts\Models\CaregiverLink;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -22,7 +30,15 @@ final class CaregiverSection implements PersonDataSection
 {
     public const string KEY = 'accounts.caregivers';
 
-    public function __construct(private readonly Clock $clock) {}
+    /** The reason in the audit rows of what an erasure ends. */
+    private const string ERASED = 'person_erased';
+
+    public function __construct(
+        private readonly Clock $clock,
+        private readonly RevokeAccess $revoke,
+        private readonly SyncPatientSideRoles $roles,
+        private readonly AuditLogger $audit,
+    ) {}
 
     public function key(): string
     {
@@ -80,6 +96,35 @@ final class CaregiverSection implements PersonDataSection
 
     public function erase(string $personId, ErasureContext $ctx): ErasureReport
     {
-        throw SectionPart::notBuilt(self::KEY);
+        $system = User::query()->findOrFail(SystemActor::ID);
+        $now = $this->clock->now();
+        $links = CaregiverLink::query()->whereIn('status', ['invited', 'active'])
+            ->where(fn (Builder $side) => $side->where('person_id', $personId)->when($ctx->userId !== null, fn (Builder $side) => $side->orWhere('caregiver_user_id', $ctx->userId)))
+            ->orderBy('id')->lockForUpdate()->get();
+        $caregivers = [];
+        foreach ($links as $link) {
+            $before = $link->status;
+            $link->forceFill(['status' => 'revoked', 'revoked_at' => $now, 'ended_by' => $system->id, 'updated_at' => $now])->save();
+            $this->audit->audit('caregiver_link.ended', $link, before: ['status' => $before], after: ['status' => 'revoked', 'ended_by' => $system->id], reason: self::ERASED);
+            $caregivers[(string) $link->caregiver_user_id] = true;
+        }
+        // Every live grant of their record and every one they held on another: links, family shares and shares with a doctor.
+        $grants = AccessGrant::query()->whereNull('revoked_at')
+            ->where(fn (Builder $side) => $side->where('person_id', $personId)->when($ctx->userId !== null, fn (Builder $side) => $side->orWhere(fn (Builder $held) => $held->where('grantee_type', 'user')->where('grantee_id', $ctx->userId))))
+            ->orderBy('id')->get();
+        foreach ($grants as $grant) {
+            $this->revoke->handle($system, $grant, self::ERASED);
+        }
+        // The caregiver role ends with the last person cared for; the logins are locked, in this order (DeletionLocks).
+        ksort($caregivers);
+        foreach (array_keys($caregivers) as $userId) {
+            $this->roles->handle(User::query()->findOrFail($userId));
+        }
+
+        $kept = 'ended; the record of who could act or see, plan-WP-08 decisions 31 and 33';
+
+        return (new ErasureReport)
+            ->kept('caregiver_links', DB::table('caregiver_links')->where('person_id', $personId)->when($ctx->userId !== null, fn ($side) => $side->orWhere('caregiver_user_id', $ctx->userId))->count(), $kept)
+            ->kept('access_grants', DB::table('access_grants')->where('person_id', $personId)->when($ctx->userId !== null, fn ($side) => $side->orWhere('grantee_id', $ctx->userId))->count(), $kept);
     }
 }

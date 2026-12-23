@@ -61,10 +61,13 @@ final class DataRightsRequest extends Model implements DeclaresAuditFields
         ];
     }
 
-    /** `corrected_fields`: the names of the profile fields a correction changed, never a value (review RW8D1, M5). */
+    /**
+     * `corrected_fields`: the names of the profile fields a correction changed, never a value (review RW8D1, M5).
+     * `erase_after` is a date of ours and `stopped_by` one word of decision 51, no fact about health.
+     */
     public function auditFields(): array
     {
-        return ['corrected_fields' => AuditField::Clear];
+        return ['corrected_fields' => AuditField::Clear, 'erase_after' => AuditField::Clear, 'stopped_by' => AuditField::Clear];
     }
 
     /** @return BelongsTo<Person, $this> */
