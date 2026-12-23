@@ -48,23 +48,29 @@ final class SwapFixtures
     /** The named colleague answers from a page that is up to date. */
     public static function answer(DutyShiftSwapRequest $request, Doctor $by, bool $accepts = true): DutyShiftSwapRequest
     {
-        return app(AnswerShiftSwap::class)->handle(RosterFixtures::login($by), $request, $accepts, self::version($request));
+        return app(AnswerShiftSwap::class)->handle(RosterFixtures::login($by), self::read($request), $accepts, self::version($request));
     }
 
     public static function approve(User $by, DutyShiftSwapRequest $request, ?Doctor $to = null, ?string $reason = 'Fits'): DutyShiftSwapRequest
     {
-        return app(DecideShiftSwap::class)->handle($by, $request, true, $to?->id, $reason);
+        return app(DecideShiftSwap::class)->handle($by, self::read($request), true, $to?->id, $reason);
     }
 
     public static function decline(User $by, DutyShiftSwapRequest $request, ?string $reason = 'Nobody is free'): DutyShiftSwapRequest
     {
-        return app(DecideShiftSwap::class)->handle($by, $request, false, null, $reason);
+        return app(DecideShiftSwap::class)->handle($by, self::read($request), false, null, $reason);
     }
 
     /** Asked and accepted: it waits for a decision. */
     public static function accepted(DutyShift $shift, Doctor $from, Doctor $to): DutyShiftSwapRequest
     {
         return self::answer(self::ask($shift, $from, $to), $to);
+    }
+
+    /** As a new visit reads it: on the connection of the caller, which matters in a race. */
+    public static function read(DutyShiftSwapRequest $request): DutyShiftSwapRequest
+    {
+        return DutyShiftSwapRequest::query()->findOrFail($request->id);
     }
 
     public static function version(DutyShiftSwapRequest $request): string

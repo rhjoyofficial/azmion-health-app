@@ -348,7 +348,7 @@ it('new times while the colleague says yes: no yes stands for hours nobody showe
         app(SaveShift::class)->handle($this->ops, $this->shift, ShiftKind::InstantGp, null, DhakaTime::fromDhaka('2027-01-17 20:00'), DhakaTime::fromDhaka('2027-01-18 04:00'), $version, 'Night');
     };
     $yes = function () use ($request, $page): void {
-        app(AnswerShiftSwap::class)->handle(RosterFixtures::login($this->other), $request, true, $page);
+        app(AnswerShiftSwap::class)->handle(RosterFixtures::login($this->other), SwapFixtures::read($request), true, $page);
     };
 
     expect(wp11e2r_race($level, $saveFirst ? $save : $yes, $saveFirst ? $yes : $save))->toBe($saveFirst ? wp11e2r_refused(StaleWrite::CODE) : WP11E2R_DONE)
@@ -359,7 +359,7 @@ it('a yes and a no from two tabs: the first one counts', function (string $level
     $request = wp11e2r_committed(fn (): DutyShiftSwapRequest => SwapFixtures::ask($this->shift, $this->duty, $this->other));
     $page = wp11e2r_on(fn (): string => SwapFixtures::version($request));
     $say = function (bool $yes) use ($request, $page): void {
-        app(AnswerShiftSwap::class)->handle(RosterFixtures::login($this->other), $request, $yes, $page);
+        app(AnswerShiftSwap::class)->handle(RosterFixtures::login($this->other), SwapFixtures::read($request), $yes, $page);
     };
 
     expect(wp11e2r_race($level, fn () => $say($yesFirst), fn () => $say(! $yesFirst)))->toBe(wp11e2r_refused('swap_already_answered'))
@@ -371,7 +371,7 @@ it('a yes and a no from two tabs: the first one counts', function (string $level
 it('the one who asked takes it back while it is approved: one of the two', function (string $level, bool $backFirst): void {
     $request = ($this->request)();
     $back = function () use ($request): void {
-        app(WithdrawShiftSwap::class)->handle(RosterFixtures::login($this->duty), $request);
+        app(WithdrawShiftSwap::class)->handle(RosterFixtures::login($this->duty), SwapFixtures::read($request));
     };
     $approve = fn () => SwapFixtures::approve($this->ops, $request);
 
