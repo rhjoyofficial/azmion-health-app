@@ -30,6 +30,9 @@ final class DataRequests
 
     public const array TYPES = ['export', 'correction', 'deletion'];
 
+    /** Accepting a deletion and undoing the accept: admins only (CR-28, decision 40; DataRightsRequestPolicy asks the role too). */
+    public const string ACCEPT_DELETION = 'accounts.deletion.accept';
+
     public const array OPEN = ['received', 'in_progress', 'waiting_patient'];
 
     /** Open, or accepted and waiting for its date: a person with a deletion in one of these gets no second one (CR-28). */

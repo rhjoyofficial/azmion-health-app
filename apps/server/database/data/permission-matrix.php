@@ -1179,4 +1179,11 @@ return [
         'scope' => 'R: written reason and a fresh step-up; every release is told to every active admin',
         'reason' => 'plan-WP-08 decisions 34 and 40 (spec/03 9.1, spec/05 /admin/legal-holds)',
     ],
+    [
+        'key' => 'accounts.deletion.accept', 'module' => 'M02', 'touches_health_data' => true,
+        'spec_action' => null, 'description' => 'Accept a deletion request (the person is switched off until the date), or undo the accept',
+        'letters' => 'N N - N N N N N N N N N N A N',
+        'scope' => null,
+        'reason' => 'CR-28 and plan-WP-08 decision 40: operations prepare a deletion, an admin accepts it, with a fresh step-up',
+    ],
 ];

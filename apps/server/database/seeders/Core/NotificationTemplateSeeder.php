@@ -86,7 +86,19 @@ final class NotificationTemplateSeeder extends Seeder
         'accounts.legal_hold_released_other_remains' => ['একটি আইনি আটক তুলে নেওয়া হয়েছে, আরেকটি আছে', '{{name}} {{time}}-এ একটি আইনি আটক তুলে নিয়েছেন। কারণ: {{reason}} (আটক {{hold}})। একই ব্যক্তির উপর আরেকটি আইনি আটক এখনও বহাল আছে।', 'A legal hold was released, another remains', '{{name}} released a legal hold on {{time}}. Reason: {{reason}} (hold {{hold}}). Another legal hold on the same person is still in force.'],
         'accounts.data_request_new' => ['নতুন তথ্যের অনুরোধ', 'একটি নতুন তথ্যের অনুরোধ এসেছে। তথ্যের অনুরোধের তালিকা দেখুন।', 'A new data request', 'A new data request has come in. See the list of data requests.'],
         // To whoever can still cancel it: a deletion never starts unannounced (decision 29).
-        'accounts.deletion_in_progress' => ['মুছে ফেলার কাজ শুরু হয়েছে', 'আপনার মুছে ফেলার অনুরোধ নিয়ে কাজ শুরু হয়েছে। এখনো "আমার তথ্য" পাতা থেকে এটি বাতিল করতে পারেন।', 'Work on your deletion request has started', 'We have started work on your deletion request. You can still cancel it on My data.'],
+        'accounts.deletion_in_progress' => ['মুছে ফেলার অনুরোধ দেখা হচ্ছে', 'আমরা আপনার মুছে ফেলার অনুরোধটি দেখছি। আপনি এখনও এটি বাতিল করতে পারেন।', 'Your deletion request', 'We are looking at your deletion request. You can still cancel it.'],
+        // CR-28 (decisions 33, 42, 51): the days between the accept and the end. The accept and the last notice have no in-app
+        // row for the person, who is signed out then. Only `dependant_deletion_kept` names anybody, to the managers.
+        'accounts.deletion_kept' => ['আপনার অ্যাকাউন্ট আবার চালু', 'আপনার অ্যাকাউন্ট আবার চালু হয়েছে। কিছু মোছা হয়নি। এটি আপনি না করে থাকলে আমাদের জানান।', 'Your account is open again', 'Your account is open again. Nothing was deleted. If this was not you, contact us.'],
+        'accounts.deletion_accept_undone' => ['অ্যাকাউন্ট আবার চালু', 'অ্যাকাউন্টটি আবার চালু হয়েছে। মুছে ফেলার অনুরোধটি আমরা এখনও দেখছি।', 'The account is open again', 'The account is open again. We are still looking at the deletion request.'],
+        'accounts.dependant_deletion_requested' => ['একজন সদস্যের তথ্য মোছার অনুরোধ', 'আপনার পরিবারের একজন এমন এক সদস্যের তথ্য মুছতে বলেছেন যাঁর দেখাশোনা আপনিও করেন। "আমার ডেটা অধিকার" পাতা থেকে এটি বাতিল করতে পারেন।', 'A request to delete a record', 'Someone in your family asked us to delete the record of a member you manage. You can cancel this in My data rights.'],
+        'accounts.dependant_deletion_accepted' => ['একজন সদস্যের তথ্য বন্ধ আছে', 'আপনার দেখাশোনার একজন সদস্যের তথ্য এখন বন্ধ আছে। রাখতে চাইলে {{date}} তারিখের মধ্যে "আমার ডেটা অধিকার" পাতা খুলে "রাখুন" চাপুন।', 'A record is switched off', 'The record of a member you manage is switched off. To keep it, open My data rights by {{date}} and press Keep.'],
+        'accounts.dependant_deletion_last_notice' => ['একজন সদস্যের তথ্য মুছে যাবে', '{{date}} তারিখের পর আপনার দেখাশোনার একজন সদস্যের তথ্য স্থায়ীভাবে মুছে যাবে। রাখতে চাইলে "আমার ডেটা অধিকার" পাতা খুলে "রাখুন" চাপুন।', 'A record will be deleted', 'After {{date}} the record of a member you manage is deleted for good. To keep it, open My data rights and press Keep.'],
+        'accounts.dependant_deletion_kept' => ['একজন সদস্যের তথ্য আবার চালু', '{{name}}-এর তথ্য আবার চালু হয়েছে। কিছু মোছা হয়নি।', 'A record is open again', 'The record of {{name}} is open again. Nothing was deleted.'],
+        'accounts.removed_deletion_accepted' => ['একজন সদস্যের তথ্য বন্ধ আছে', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য এখন বন্ধ আছে। {{date}} তারিখের পর তা স্থায়ীভাবে মুছে যাবে। রাখতে চাইলে আমাদের জানান।', 'A record is switched off', 'The record of a removed family member is switched off and is deleted for good after {{date}}. To keep it, contact us.'],
+        'accounts.removed_deletion_last_notice' => ['একজন সদস্যের তথ্য মুছে যাবে', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য {{date}} তারিখের পর স্থায়ীভাবে মুছে যাবে। রাখতে চাইলে আমাদের জানান।', 'A record will be deleted', 'The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.'],
+        // To operations and the admins: the list shows which one, and why.
+        'accounts.deletion_stopped' => ['একটি মোছার কাজ থেমে আছে', 'একটি মুছে ফেলার কাজ শেষ করা যায়নি। কিছু মোছা হয়নি। তথ্যের অনুরোধের তালিকা দেখুন।', 'A deletion stopped', 'A deletion could not be finished. Nothing was deleted. See the list of data requests.'],
         // The same for a dependant the family removed: they cannot cancel it themselves (review RW8D1, M4).
         'accounts.removed_deletion_in_progress' => ['একজন সদস্যের তথ্য মোছার অনুরোধ', 'পরিবার থেকে বাদ দেওয়া একজন সদস্যের তথ্য মুছে ফেলার অনুরোধ আমরা দেখছি। রাখতে চাইলে আমাদের জানান।', 'A request to delete a record', 'We are looking at a request to delete the record of a removed family member. To keep it, contact us.'],
         // To operations: work on such a deletion has started and nobody of the family is left to hear it.
@@ -112,9 +124,46 @@ final class NotificationTemplateSeeder extends Seeder
      * @var array<string, array{0: string, 1: string}>
      */
     public const array ACCOUNTS_SMS = [
+        // CR-28: each fits one text message (a Bangla one holds 70 characters), only `deletion_accepted` may take two.
         'accounts.deletion_in_progress' => [
-            '{{brand}}: আপনার মুছে ফেলার অনুরোধ নিয়ে কাজ শুরু হয়েছে। এখনো এটি বাতিল করতে পারেন।',
-            '{{brand}}: We have started work on your deletion request. You can still cancel it.',
+            '{{brand}}: মোছার অনুরোধটি দেখছি। চাইলে এখনও বাতিল করতে পারেন।',
+            '{{brand}}: We are looking at your deletion request. You can still cancel it.',
+        ],
+        'accounts.deletion_accepted' => [
+            '{{brand}}: আপনার অ্যাকাউন্ট বন্ধ। রাখতে {{date}}-এর মধ্যে সাইন ইন করে "রাখুন" চাপুন। এরপর তথ্য স্থায়ীভাবে মুছে যাবে।',
+            '{{brand}}: Your account is switched off. To keep it, sign in by {{date}} and press Keep. After that day your data is deleted for good.',
+        ],
+        'accounts.deletion_last_notice' => [
+            '{{brand}}: {{date}}-এর পর তথ্য মুছবে। রাখতে সাইন ইন করে "রাখুন" চাপুন।',
+            '{{brand}}: After {{date}} your data is deleted for good. To keep your account, sign in by then and press Keep.',
+        ],
+        'accounts.deletion_kept' => [
+            '{{brand}}: অ্যাকাউন্ট আবার চালু। আপনি না করে থাকলে আমাদের জানান।',
+            '{{brand}}: Your account is open again. Nothing was deleted. If this was not you, contact us.',
+        ],
+        'accounts.deletion_accept_undone' => [
+            '{{brand}}: অ্যাকাউন্ট আবার চালু। মোছার অনুরোধটি আমরা এখনও দেখছি।',
+            '{{brand}}: The account is open again. We are still looking at the deletion request.',
+        ],
+        'accounts.dependant_deletion_requested' => [
+            '{{brand}}: পরিবারের একজনের তথ্য মোছার অনুরোধ এসেছে। অ্যাপে দেখুন।',
+            '{{brand}}: Someone in your family asked us to delete the record of a member you manage. You can cancel this in My data rights.',
+        ],
+        'accounts.dependant_deletion_accepted' => [
+            '{{brand}}: পরিবারের একজনের তথ্য বন্ধ। {{date}}-এর মধ্যে রাখতে পারেন।',
+            '{{brand}}: The record of a member you manage is switched off. To keep it, open My data rights by {{date}} and press Keep.',
+        ],
+        'accounts.dependant_deletion_last_notice' => [
+            '{{brand}}: পরিবারের একজনের তথ্য {{date}}-এর পর মুছবে। অ্যাপে দেখুন।',
+            '{{brand}}: After {{date}} the record of a family member you manage is deleted for good. To keep it, sign in and press Keep.',
+        ],
+        'accounts.removed_deletion_accepted' => [
+            '{{brand}}: পরিবারের একজনের তথ্য {{date}}-এর পর মুছবে। রাখতে জানান।',
+            '{{brand}}: The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.',
+        ],
+        'accounts.removed_deletion_last_notice' => [
+            '{{brand}}: পরিবারের একজনের তথ্য {{date}}-এর পর মুছবে। রাখতে জানান।',
+            '{{brand}}: The record of a removed family member is deleted for good after {{date}}. To keep it, contact us.',
         ],
         'accounts.removed_deletion_in_progress' => [
             '{{brand}}: পরিবারের একজনের তথ্য মোছার অনুরোধ দেখছি। রাখতে জানান।',
