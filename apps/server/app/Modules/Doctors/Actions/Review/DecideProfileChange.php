@@ -5,13 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Doctors\Actions\Review;
 
 use App\Core\Audit\AuditLogger;
-use App\Core\Files\FileStore;
-use App\Core\Files\Models\StoredFile;
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
 use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Support\DoctorNotices;
+use App\Modules\Doctors\Support\DoctorPhotoFiles;
 use App\Modules\Doctors\Support\DoctorProblem;
 use App\Modules\Doctors\Support\NotSelfRule;
 use App\Modules\Doctors\Support\ReviewGuard;
@@ -21,15 +20,15 @@ use Illuminate\Support\Facades\DB;
 /**
  * Yes or no to a new bio or photo of a doctor who works here (plan-WP-11 decision 47): the public sees the old ones until
  * then. The change that waits holds the whole wanted text of both bios (an empty one means "no bio"); only a photo that is
- * not there means "the photo stays". The picture that lost is deleted after the commit, so a rolled back decision never
- * leaves a profile without its photo.
+ * not there means "the photo stays". The picture that lost is deleted with its small copy after the commit, so a rolled back
+ * decision never leaves a profile without its photo.
  */
 final class DecideProfileChange
 {
     public function __construct(
         private readonly ReviewGuard $guard,
         private readonly NotSelfRule $notSelf,
-        private readonly FileStore $files,
+        private readonly DoctorPhotoFiles $photos,
         private readonly AuditLogger $audit,
     ) {}
 
@@ -65,12 +64,7 @@ final class DecideProfileChange
 
             DoctorNotices::sendAfterCommit($doctor->user_id, 'doctor.profile_change_decided');
             if ($lost !== null && $lost !== $doctor->photo_file_id) {
-                DB::afterCommit(function () use ($lost): void {
-                    $file = StoredFile::query()->find($lost);
-                    if ($file !== null) {
-                        $this->files->delete($file, 'profile change decided');
-                    }
-                });
+                $this->photos->removeAfterCommit($lost);
             }
         }, 3);
     }
