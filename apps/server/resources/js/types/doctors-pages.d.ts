@@ -1114,6 +1114,10 @@ export type DoctorShowPageProps = {
         /** For the call-back before a number is changed (decision 50). Null without the key `foundation.roles.manage`. */
         contactPhone: string | null;
         recovery: AccountRecovery;
+        /** Goes back as `version` with `changePhone`: it changes with the number alone, not with the row of the doctor. */
+        phoneVersion: string;
+        /** The same for `resetSecondStep`. */
+        secondStepVersion: string;
         /** POST { phone, phone_confirmation, reason }; null without the key or on oneself. */
         changePhone: StaffWrite | null;
         /** POST { reason }; null without the key or on oneself. */
