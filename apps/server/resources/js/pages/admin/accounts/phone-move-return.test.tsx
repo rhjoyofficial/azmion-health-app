@@ -19,6 +19,7 @@ import {
     confirmWithReason,
     fillCheck,
     lastWrite,
+    refuse,
     returnMove,
     verifiedReturn,
 } from '@/kit/test/accounts-admin';
@@ -293,26 +294,37 @@ describe('the check and the approval of a way back', () => {
         expect(post).not.toHaveBeenCalled();
     });
 
-    it('"does not know" asks for no note here either, and saves the check', async () => {
+    // Corrected by the lead on 23 Dec 2026: here the check stands, and the second person reads its note.
+    it('"does not know" still asks for the note, which the approver reads', async () => {
         const user = userEvent.setup();
         renderKit(<PhoneMove {...returnMove} />);
+        const note = () => screen.getByRole('textbox', { name: /^Check note/ });
 
         await user.click(
             screen.getByRole('checkbox', { name: /the face matches/ }),
         );
+        await user.click(button('Mark as checked'));
         await user.click(
             screen.getByRole('radio', { name: 'They do not know about it' }),
         );
-        expect(screen.queryByRole('textbox')).toBeNull();
+        // The error of the note stands as long as its field is empty.
+        expect(note()).toBeInvalid();
+        await user.click(button('Mark as checked'));
+        expect(screen.queryByRole('alertdialog')).toBeNull();
+        expect(screen.getByText('Write what you checked.')).toBeInTheDocument();
+
+        await user.type(note(), 'They say the account is theirs');
         await user.click(button('Mark as checked'));
         await confirmWithReason(user, 'Mark as checked');
-
-        const { data } = lastWrite('post');
-        expect(data).toMatchObject({
+        expect(lastWrite('post').data).toMatchObject({
+            note: 'They say the account is theirs',
             face_matched: true,
             old_number_answer: 'does_not_know',
         });
-        expect(data).not.toHaveProperty('note');
+
+        // A refusal about the note stands at its field.
+        refuse('post', { note: 'Say it about the note.' });
+        expect(note()).toHaveAccessibleDescription(/Say it about the note\./);
     });
 
     it('the checker of the first move is told why they can neither check nor approve', () => {
