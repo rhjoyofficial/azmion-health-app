@@ -59,7 +59,7 @@ final class KeepAccount
         return $this->atGate($surface, $ticket, function (User $user, Person $person, DataRightsRequest $request) use ($ticks, $versions, $shownLocale): User {
             // The request first, the tick last: a tick given again must find no open deletion of the withdrawal to cancel.
             $request->forceFill(['status' => 'cancelled'])->save();
-            $this->switchOn->login($person);
+            $this->switchOn->openLogin($person);
             if ($this->consent->stateOf($person->id, 'signup_required') !== 'given') {
                 $this->agree($user->refresh(), $person, $ticks, $versions, $shownLocale);
             }

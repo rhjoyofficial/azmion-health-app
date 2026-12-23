@@ -52,7 +52,7 @@ final class UndoDeletionAccept
             }
 
             $this->accept->handle($request, $reason);
-            $this->switchOn->login($person);
+            $this->switchOn->openLogin($person);
             $this->notices->acceptUndone($request->refresh());
 
             return $request;
