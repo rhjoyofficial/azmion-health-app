@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Files\FileStore;
 use App\Core\Files\ImageLimits;
 use App\Core\Files\ImageReencoder;
+use App\Core\Files\Models\StoredFile;
 use App\Core\Files\ObjectPath;
 use App\Modules\Admin\Actions\CmsImageCopies;
 use App\Modules\Admin\Actions\DeleteCmsImage;
@@ -214,7 +215,8 @@ it('makes each copy once when two runs of the command meet, and its object stays
         expect($answers)->toBe(['first' => 2, 'second' => 0])
             ->and(wp10ImagesRaceLive($id))->toBe(["cms-variants/{$id}/w480", "cms-variants/{$id}/w960"]);
         foreach ([480, 960] as $width) {
-            $this->get("/media/{$id}/{$width}")->assertOk()->streamedContent();
+            $copy = StoredFile::query()->where('object_key', "cms-variants/{$id}/w{$width}")->firstOrFail();
+            expect(getimagesizefromstring(app(FileStore::class)->read($copy))[0] ?? null)->toBe($width);
         }
     });
 })->with(['READ COMMITTED', 'REPEATABLE READ']);
