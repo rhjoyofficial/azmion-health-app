@@ -13,15 +13,18 @@ use InflateContext;
  *  - first, a quick pass over the plain syntax alone (streams skipped, nothing inflated) looks for /Encrypt: an
  *    encrypted PDF is refused as pdf_encrypted, since its strings and streams can not be read;
  *  - every stream's /Length must agree with where "endstream" is: a direct whole number, or a reference to an
- *    object that is one direct whole number, found by a verified xref entry (or by this pass when there is no
- *    xref);
+ *    object that is one direct whole number, found by a verified xref entry. That object may be kept in an object
+ *    stream (Ghostscript does it), but not when the stream is one itself: its length would need a stream to be read;
  *  - an object stream (/Type /ObjStm, or any stream with /First: readers parse those as objects) is decoded and
  *    read the same way: that is where compressed dictionaries hide;
  *  - plain (unfiltered) page content is read the same way; compressed page content is decoded (a broken or
  *    oversized one is refused) but not read, and binary streams (images, fonts, colour profiles, metadata,
  *    functions) are never read as syntax: binary read as names would refuse honest files;
- *  - any filter other than one FlateDecode on a non-image stream, filter parameters by reference and data in an
- *    external file are refused;
+ *  - only object streams and xref streams are read behind a filter, so there any filter other than one FlateDecode is
+ *    refused. The viewer decodes the other streams, so what they grow to is counted here first: Flate, also written as
+ *    text (ReportLab does it), and run lengths. Two filters that make data grow, one behind the other, are refused on
+ *    any stream, a picture too, and so is LZW outside pictures. Filter parameters by reference and data in an external
+ *    file are refused;
  *  - xref tables and xref streams (PNG predictors; rows capped and counted against the token budget) are read,
  *    and at the end every in-use entry must land on an "N G obj" header this pass read; the object stream of every
  *    compressed entry, found as a reader finds it (newest section first, along /Prev), must be the very stream
@@ -40,7 +43,11 @@ use InflateContext;
  * The time is bounded by the size of the file, never by its square: a text cut by the end of a read is searched on from
  * there, an object that many streams or trailers name is looked up once, xref rows are charged by their width.
  *
+ * Offsets count from the "%PDF-" marker, as readers count them; a few bytes may stand before it (header()).
+ *
  * pages() is the same pass, which also counts the pages (PdfPageCount) once everything above has passed.
+ *
+ * This is the second layer (plan-WP-11 R13): the first is that staff see a document only drawn inside our own page.
  *
  * Out of reach: what an image or font holds as content (a malformed JPEG aimed at a decoder, say) is not judged
  * here. The upload WP's antivirus scan and PDF rewrite (CDR) step covers that, and must run before a vault file is
@@ -56,7 +63,23 @@ final class PdfActiveContent
 
     private const array FLATE = ['FlateDecode', 'Fl'];
 
-    private const array IMAGE_ONLY_FILTERS = ['DCTDecode', 'JPXDecode', 'CCITTFaxDecode', 'JBIG2Decode'];
+    private const array RUN_LENGTH = ['RunLengthDecode', 'RL'];
+
+    private const array ASCII_HEX = ['ASCIIHexDecode', 'AHx'];
+
+    /** Filters that only write bytes as text: ASCII85 five characters for four, hex two for one. */
+    private const array TEXT = ['ASCII85Decode', 'A85', ...self::ASCII_HEX];
+
+    private const array IMAGE_ONLY_FILTERS = ['DCTDecode', 'DCT', 'JPXDecode', 'CCITTFaxDecode', 'CCF', 'JBIG2Decode'];
+
+    /** Filters that can turn a few bytes into many: 1,000 times for Flate, more for LZW. */
+    private const array GROWING_FILTERS = [...self::FLATE, ...self::RUN_LENGTH, 'LZWDecode', 'LZW'];
+
+    /** What five "!" add up to: "!" is the digit 0. */
+    private const int ASCII_85_ZERO = 33 * (85 ** 4 + 85 ** 3 + 85 ** 2 + 85 + 1);
+
+    /** Two bytes of run lengths are at most 128 bytes of data. */
+    private const int RUN_LENGTH_GROWTH = 64;
 
     private const array BINARY_SUBTYPES = ['/Image', '/Type1C', '/CIDFontType0C', '/OpenType', '/XML'];
 
@@ -83,6 +106,15 @@ final class PdfActiveContent
     /** Tokens in one array of filter parameters: one entry per filter, and no honest stream has more than a few. */
     public const int MAX_FILTER_PARAMETERS = 200;
 
+    /** Readers look for "%PDF-" in the first 1,024 bytes. */
+    private const int MAX_BEFORE_MARKER = 1000;
+
+    /** Memory the check may take before it gives up on a file. A list that doubles goes past it once: 64 MB at most. */
+    private const int MEMORY_BYTES = 40 * 1048576;
+
+    /** Objects a page tree may name, before one is looked up. */
+    private const int MAX_KIDS = 200_000;
+
     /** See places(): no entry kind has these low bits. */
     private const int TWO_PLACES = 3;
 
@@ -108,8 +140,17 @@ final class PdfActiveContent
 
     private string $buffer = '';
 
-    /** Absolute file offset of $buffer[0]. */
+    /** Offset of $buffer[0], from the "%PDF-" marker as every offset here. */
     private int $offset = 0;
+
+    /** How many bytes stand before the "%PDF-" marker. */
+    private int $marker = 0;
+
+    /** The most memory_get_usage() may say during the pass. */
+    private readonly int $memoryLimit;
+
+    /** Objects in all object streams read so far. */
+    private int $streamObjects = 0;
 
     private bool $eof = false;
 
@@ -120,6 +161,14 @@ final class PdfActiveContent
     private int $mode = self::SKIP;
 
     private ?InflateContext $inflate = null;
+
+    /** The filter that wrote this stream's compressed data as text; null for none. */
+    private ?string $textFilter = null;
+
+    /** Text of $textFilter not decoded yet: less than one group, or everything from its end mark on. */
+    private string $text = '';
+
+    private bool $runLengths = false;
 
     private int $streamDecoded = 0;
 
@@ -163,8 +212,21 @@ final class PdfActiveContent
     /** @var array{int, int}|null the [number, generation] of the current stream's /Length object */
     private ?array $lengthObject = null;
 
-    /** @var list<array{int, int, int}> lengths to resolve at the end: [number, generation, raw data bytes] */
+    /**
+     * Lengths to resolve at the end: number => generation => [fewest, most] raw data bytes of the streams that name it.
+     *
+     * @var array<int, array<int, array{int, int}>>
+     */
     private array $pendingLengths = [];
+
+    /** @var array<int, true> numbers that are the /Length of an object stream: they must stand in the plain file */
+    private array $plainLengths = [];
+
+    /** @var array<int, array<int, int>> object stream header offset => object number => value, for whole numbers */
+    private array $objectStreamIntegers = [];
+
+    /** @var array<int, string> object stream header offset => the indexes of what PdfTokens::opens() allows, packed (J), ascending */
+    private array $objectStreamOpenings = [];
 
     /**
      * Counting pages: object stream header offset => object number => PdfPageCount::fact() of that object.
@@ -181,6 +243,7 @@ final class PdfActiveContent
     {
         $this->syntax = new PdfTokens(recordStructure: true, pageFacts: $countPages);
         $this->hidden = new PdfHiddenStructure;
+        $this->memoryLimit = $this->syntax->memoryLimit = memory_get_usage() + self::MEMORY_BYTES;
         $stat = fstat($source);
         $this->fileBytes = is_array($stat) ? (int) $stat['size'] : 0;
     }
@@ -305,8 +368,32 @@ final class PdfActiveContent
         }
     }
 
+    /**
+     * Bytes before the marker (a scanner's or a mail program's) are dropped, unless they could be structure to a reader
+     * that rebuilds the file.
+     */
+    private function header(): void
+    {
+        while (! $this->eof && strlen($this->buffer) < self::CHUNK) {
+            $this->fill();
+        }
+        $at = strpos(substr($this->buffer, 0, self::CHUNK), '%PDF');
+        if ($at === false || $at === 0) {
+            return;
+        }
+        $before = substr($this->buffer, 0, $at);
+        if ($at > self::MAX_BEFORE_MARKER || substr($this->buffer, $at, 5) !== '%PDF-' || str_contains($before, '<')) {
+            throw FileRefused::pdfUnreadable('a file that does not start with %PDF-');
+        }
+        $this->hidden->stream($before);
+        $this->hidden->endStream();
+        $this->buffer = substr($this->buffer, $at);
+        $this->marker = $at;
+    }
+
     private function run(): void
     {
+        $this->header();
         $at = 0;
         while (true) {
             $this->syntax->base = $this->offset;
@@ -365,7 +452,12 @@ final class PdfActiveContent
         // /Length would see other bytes as objects than this check did. An "endstream" inside the data fails here.
         // A /Length object is usually written after its stream: it is checked once the whole file is read.
         if ($this->lengthObject !== null) {
-            $this->pendingLengths[] = [...$this->lengthObject, $this->streamRaw];
+            [$number, $generation] = $this->lengthObject;
+            if ($this->isObjectStream) {
+                $this->plainLengths[$number] = true;
+            }
+            [$fewest, $most] = $this->pendingLengths[$number][$generation] ?? [$this->streamRaw, $this->streamRaw];
+            $this->pendingLengths[$number][$generation] = [min($fewest, $this->streamRaw), max($most, $this->streamRaw)];
         } else {
             $length = (int) $this->streamEntries['Length'][0];
             self::lengthMatches($this->streamRaw, $length);
@@ -399,8 +491,8 @@ final class PdfActiveContent
         $subtype = $entries['Subtype'] ?? null;
         $objectStream = $type === ['/ObjStm'] || isset($entries['First']);
         $xref = $type === ['/XRef'];
-        if ($objectStream && (int) ($entries['N'][0] ?? 0) > PdfTokens::MAX_STREAM_OBJECTS) {
-            throw FileRefused::pdfUnreadable('an object stream with more than '.PdfTokens::MAX_STREAM_OBJECTS.' objects');
+        if ($objectStream && (int) ($entries['N'][0] ?? 0) > PdfTokens::MAX_STREAM_OBJECTS - $this->streamObjects) {
+            throw FileRefused::pdfUnreadable('object streams with more than '.PdfTokens::MAX_STREAM_OBJECTS.' objects');
         }
         if ($xref && ($objectStream || isset($entries['N']))) {
             throw FileRefused::pdfUnreadable('a stream that is both an xref stream and an object stream');
@@ -410,13 +502,15 @@ final class PdfActiveContent
         }
         $filters = self::filters($entries['Filter'] ?? null);
         $flate = count($filters) === 1 && in_array($filters[0], self::FLATE, true);
+        // What is left of the filters of an ordinary stream once one that only writes bytes as text is taken off.
+        $textFilter = in_array($filters[0] ?? '', self::TEXT, true) ? $filters[0] : null;
+        $inner = $textFilter === null ? $filters : array_slice($filters, 1);
         $binary = ! $objectStream && (
             in_array($subtype[0] ?? '', self::BINARY_SUBTYPES, true)
             || $type === ['/Metadata']
             || isset($entries['Length1']) || isset($entries['Length2']) || isset($entries['Length3'])
             || isset($entries['N']) || isset($entries['FunctionType']) || isset($entries['BitsPerSample'])
             || (isset($entries['Width']) && isset($entries['Height'])));
-        $imageOnly = $filters !== [] && array_diff($filters, self::IMAGE_ONLY_FILTERS) === [];
 
         $this->streamEntries = $entries;
         $this->isObjectStream = $objectStream;
@@ -425,24 +519,37 @@ final class PdfActiveContent
         $this->streamRaw = 0;
         $this->collected = '';
         $this->inflate = null;
+        $this->textFilter = null;
+        $this->text = '';
+        $this->runLengths = false;
 
         // An object stream first: readers parse it as objects whatever else its dictionary says.
         $this->mode = match (true) {
             $objectStream && $filters === [] => self::READ_RAW,
             $objectStream && $flate => self::INFLATE_AND_READ,
             $xref && ($filters === [] || $flate) => self::XREF,
-            ! $objectStream && ! $xref && ($subtype === ['/Image'] || $imageOnly) => self::SKIP,
-            ! $objectStream && ! $xref && $filters === [] => $binary ? self::SKIP : self::READ_RAW,
-            ! $objectStream && ! $xref && $flate => self::INFLATE,
-            default => throw FileRefused::pdfUnreadable(
-                ($objectStream ? 'an object stream' : ($xref ? 'an xref stream' : 'a stream')).' uses a filter other than FlateDecode',
+            $objectStream || $xref => throw FileRefused::pdfUnreadable(
+                ($objectStream ? 'an object stream' : 'an xref stream').' uses a filter other than FlateDecode',
             ),
+            count($filters) > 1 && count(array_intersect($filters, self::GROWING_FILTERS)) > 1 => throw FileRefused::pdfUnreadable(
+                'a stream with two filters that both make it grow',
+            ),
+            $subtype === ['/Image'] => self::SKIP,
+            $filters === [] => $binary ? self::SKIP : self::READ_RAW,
+            count($inner) === 1 && in_array($inner[0], self::FLATE, true) => self::INFLATE,
+            count($inner) === 1 && in_array($inner[0], self::RUN_LENGTH, true),
+            array_diff($inner, self::IMAGE_ONLY_FILTERS) === [] => self::SKIP,
+            default => throw FileRefused::pdfUnreadable('a stream uses filters whose result can not be measured'),
         };
 
         if ($this->mode === self::INFLATE_AND_READ && self::number($entries, 'Predictor') > 1) {
             throw FileRefused::pdfUnreadable('an object stream uses a predictor');
         }
-        if ($flate && $this->mode !== self::SKIP) {
+        if ($this->mode === self::INFLATE) {
+            $this->textFilter = $textFilter;
+        }
+        $this->runLengths = $inner !== [] && $this->mode === self::SKIP && $subtype !== ['/Image'] && in_array($inner[0], self::RUN_LENGTH, true);
+        if ($this->mode === self::INFLATE || ($flate && $this->mode !== self::SKIP)) {
             $context = inflate_init(ZLIB_ENCODING_DEFLATE);
             $this->inflate = $context !== false ? $context : throw FileRefused::pdfUnreadable('zlib is not available');
         }
@@ -457,11 +564,17 @@ final class PdfActiveContent
         if ($this->inflate === null) {
             if ($this->mode === self::READ_RAW || $this->mode === self::XREF) {
                 $this->decoded($data);
+            } elseif ($this->runLengths) {
+                $this->grown(self::RUN_LENGTH_GROWTH * strlen($data));
             }
 
             return;
         }
+        $this->inflateBytes($this->textFilter === null ? $data : $this->fromText($data));
+    }
 
+    private function inflateBytes(string $data): void
+    {
         foreach (str_split($data, self::INFLATE_SLICE) as $slice) {
             // Bytes after the end of the zlib data (the end of line before "endstream") are not content.
             if (inflate_get_status($this->inflate) === ZLIB_STREAM_END) {
@@ -475,8 +588,44 @@ final class PdfActiveContent
         }
     }
 
+    /**
+     * The bytes that $data stands for: whole groups at once, the rest with the next piece or at the end. Readers differ on
+     * anything but plain groups, an end mark and white space, and would then inflate other bytes than this check did: refused.
+     */
+    private function fromText(string $data, bool $last = false): string
+    {
+        $hex = in_array($this->textFilter, self::ASCII_HEX, true);
+        $this->text .= str_replace([' ', "\t", "\r", "\n"], '', $data);
+        preg_match($hex ? '/^(?:[0-9A-Fa-f]{2})*+/' : '/^(?:z|[!-u]{5})*+/', $this->text, $match);
+        $whole = $match[0] ?? '';
+        $this->text = substr($this->text, strlen($whole));
+        $rest = $last ? (string) preg_replace($hex ? '/>\z/' : '/~>\z/', '', $this->text) : '';
+        // Whole groups are gone: at most four digits and the end mark can be left.
+        if (strlen($this->text) > 6 || ($last && preg_match($hex ? '/^[0-9A-Fa-f]?\z/' : '/^(?:[!-u]{2,4})?\z/', $rest) !== 1)) {
+            throw FileRefused::pdfUnreadable('compressed data written as text that is not well formed');
+        }
+        if ($hex) {
+            return (string) hex2bin($whole.($rest === '' ? '' : $rest.'0'));
+        }
+
+        $out = '';
+        $digits = unpack('C*', str_replace('z', '!!!!!', $whole).($rest === '' ? '' : str_pad($rest, 5, 'u'))) ?: [];
+        for ($i = 1, $end = count($digits); $i < $end; $i += 5) {
+            $value = ((($digits[$i] * 85 + $digits[$i + 1]) * 85 + $digits[$i + 2]) * 85 + $digits[$i + 3]) * 85 + $digits[$i + 4] - self::ASCII_85_ZERO;
+            if ($value > 0xFFFFFFFF) {
+                throw FileRefused::pdfUnreadable('compressed data written as text that is not well formed');
+            }
+            $out .= pack('N', $value);
+        }
+
+        return $rest === '' ? $out : substr($out, 0, strlen($rest) - 5);
+    }
+
     private function finishStream(): void
     {
+        if ($this->textFilter !== null) {
+            $this->inflateBytes($this->fromText('', last: true));
+        }
         if ($this->inflate !== null && inflate_get_status($this->inflate) !== ZLIB_STREAM_END) {
             $out = @inflate_add($this->inflate, '', ZLIB_FINISH);
             if ($out === false || inflate_get_status($this->inflate) !== ZLIB_STREAM_END) {
@@ -488,6 +637,8 @@ final class PdfActiveContent
         if ($this->mode === self::INFLATE_AND_READ || $this->mode === self::READ_RAW) {
             $content = new PdfTokens(pageContent: ! $this->isObjectStream, pageFacts: $this->countPages && $this->isObjectStream);
             $content->tokenLimit = self::MAX_TOKENS - $this->contentTokens - $this->syntax->tokenCount;
+            $content->objectLimit = PdfTokens::MAX_STREAM_OBJECTS - $this->streamObjects;
+            $content->memoryLimit = $this->memoryLimit;
             try {
                 $content->read($this->collected, 0, final: true);
                 $content->finish();
@@ -501,12 +652,16 @@ final class PdfActiveContent
             if ($content->streamDictionary !== null) {
                 throw FileRefused::pdfUnreadable('a stream inside another stream');
             }
+            $this->syntax->openActions += $content->openActions;
             if ($this->isObjectStream) {
-                [$listed, $catalogs, $facts] = $this->objectStreamHeader($content->catalogs, $content->facts, $content->topLevel);
+                [$listed, $catalogs, $facts, $integers, $openings] = $this->objectStreamHeader($content->catalogs, $content->facts, $content->topLevel);
+                $this->streamObjects += count($listed);
                 if ($this->streamHeader !== null) {
                     $this->objectStreams[$this->streamHeader[2]] = $listed;
                     $this->objectStreamCatalogs[$this->streamHeader[2]] = $catalogs;
                     $this->objectStreamFacts[$this->streamHeader[2]] = $facts;
+                    $this->objectStreamIntegers[$this->streamHeader[2]] = $integers;
+                    $this->objectStreamOpenings[$this->streamHeader[2]] = $openings;
                 }
             }
         }
@@ -525,13 +680,14 @@ final class PdfActiveContent
      * object. The header is exactly 2N whole numbers ending before /First; after it come exactly N values (a
      * reference "N G R" is one value). Anything else is refused.
      *
-     * Returns number => index, number => /Pages value for the objects that are catalogs, and number => page fact
+     * Returns number => index, number => /Pages value for the objects that are catalogs, number => page fact, number =>
+     * value for the whole numbers, and the indexes of what an open action may name (see $objectStreamOpenings)
      * ($catalogs and $facts are keyed by where a dictionary starts).
      *
      * @param  array<int, list<string>>  $catalogs
      * @param  array<int, int|array{bool, string|null, int|null}>  $facts  PdfTokens::$facts of the content
      * @param  string  $topLevel  PdfTokens::$topLevel of the content
-     * @return array{array<int, int>, array<int, list<string>>, array<int, int|array{bool, string|null, int|null}>}
+     * @return array{array<int, int>, array<int, list<string>>, array<int, int|array{bool, string|null, int|null}>, array<int, int>, string}
      */
     private function objectStreamHeader(array $catalogs, array $facts, string $topLevel): array
     {
@@ -560,25 +716,28 @@ final class PdfActiveContent
                 throw FileRefused::pdfUnreadable('an object stream whose header does not list its objects');
             }
             $header[] = (int) substr($this->collected, $at, $size);
+            $this->withinMemory();
         }
         if (count($header) !== 2 * $objects) {
             throw FileRefused::pdfUnreadable('an object stream whose header does not list its objects');
         }
 
-        $values = [];
+        [$values, $kinds] = [[], ''];
         while ($i < $tokens) {
             if (count($values) === $objects) {
                 throw FileRefused::pdfUnreadable('an object stream holding more objects than its header lists');
             }
             $values[] = $token($i)[0];
             $reference = $token($i)[1] === 'd' && $token($i + 1)[1] === 'd' && $token($i + 2)[1] === 'R';
+            $kinds .= $reference ? 'r' : $token($i)[1];
             $i += $reference ? 3 : 1;
+            $this->withinMemory();
         }
         if (count($values) !== $objects) {
             throw FileRefused::pdfUnreadable('an object stream holding fewer objects than its header lists');
         }
 
-        [$listed, $found, $foundFacts] = [[], [], []];
+        [$listed, $found, $foundFacts, $integers, $openings] = [[], [], [], [], ''];
         for ($k = 0; $k < $objects; $k++) {
             [$number, $offset] = [$header[2 * $k], $header[2 * $k + 1]];
             if (isset($listed[$number])) {
@@ -587,6 +746,7 @@ final class PdfActiveContent
             if (self::skipSpace($this->collected, $first + $offset) !== $values[$k]) {
                 throw FileRefused::pdfUnreadable("object {$number} does not start where its object stream header says");
             }
+            $this->withinMemory();
             $listed[$number] = $k;
             if (isset($catalogs[$values[$k]])) {
                 $found[$number] = $catalogs[$values[$k]];
@@ -594,9 +754,15 @@ final class PdfActiveContent
             if (isset($facts[$values[$k]])) {
                 $foundFacts[$number] = $facts[$values[$k]];
             }
+            $digits = $kinds[$k] === 'd' ? strspn($this->collected, '0123456789', $values[$k]) : 0;
+            if ($digits > 0 && $digits <= 10) {
+                $integers[$number] = (int) substr($this->collected, $values[$k], $digits);
+            } elseif ($kinds[$k] === 'D') {
+                $openings .= pack('J', $k);
+            }
         }
 
-        return [$listed, $found, $foundFacts];
+        return [$listed, $found, $foundFacts, $integers, $openings];
     }
 
     /** Where a reader starting at $at finds the next token: whitespace and comments skipped. */
@@ -613,15 +779,29 @@ final class PdfActiveContent
         return $at;
     }
 
-    private function decoded(string $bytes): void
+    private function grown(int $bytes): void
     {
-        $this->streamDecoded += strlen($bytes);
-        $this->decodedTotal += strlen($bytes);
+        $this->streamDecoded += $bytes;
+        $this->decodedTotal += $bytes;
         if ($this->streamDecoded > self::STREAM_CAP_BYTES || $this->decodedTotal > self::TOTAL_CAP_BYTES) {
             throw FileRefused::pdfUnreadable('a stream grows past the safe size limit');
         }
+    }
+
+    private function decoded(string $bytes): void
+    {
+        $this->grown(strlen($bytes));
         if ($this->mode !== self::INFLATE) {
             $this->collected .= $bytes;
+            $this->withinMemory();
+        }
+    }
+
+    /** One plain rule for whatever a hostile file piles up: over the limit, the file is refused. */
+    private function withinMemory(): void
+    {
+        if (memory_get_usage() > $this->memoryLimit) {
+            throw FileRefused::pdfUnreadable('it takes too much memory to check');
         }
     }
 
@@ -632,6 +812,10 @@ final class PdfActiveContent
     private function readXrefStream(): void
     {
         $entries = $this->streamEntries;
+        if (isset($entries['XRefStm'])) {
+            // Only a table's trailer may name one; some readers follow it here too, others do not.
+            throw FileRefused::pdfUnreadable('an xref stream that names a second one');
+        }
         $widths = self::integers($entries['W'] ?? [], bracketed: true);
         if (count($widths) !== 3 || max($widths) > 8) {
             throw FileRefused::pdfUnreadable('an xref stream with field widths it can not read');
@@ -652,8 +836,8 @@ final class PdfActiveContent
 
         // Every object takes some bytes of the file: a long list in a small file is a decompression trick.
         $fileBytes = max($this->fileBytes, $this->offset + strlen($this->buffer));
-        if (max($size, $rows) > self::MAX_XREF_ROWS) {
-            throw FileRefused::pdfUnreadable('an xref stream with more than '.self::MAX_XREF_ROWS.' entries');
+        if (max($size, $rows) > self::MAX_XREF_ROWS - intdiv(strlen($this->xrefLog), PdfTokens::ENTRY_BYTES)) {
+            throw FileRefused::pdfUnreadable('xref streams with more than '.self::MAX_XREF_ROWS.' entries');
         }
         if (max($size, $rows) > intdiv($fileBytes, 2)) {
             throw FileRefused::pdfUnreadable('an xref stream that lists more objects than the file can hold');
@@ -683,6 +867,7 @@ final class PdfActiveContent
         $at = 0;
         for ($pair = 0; $pair < count($index); $pair += 2) {
             for ($k = 0; $k < $index[$pair + 1]; $k++) {
+                $this->withinMemory();
                 $fields = [];
                 foreach ($widths as $width) {
                     $fields[] = $width === 0 ? null : self::field(substr($data, $at, $width));
@@ -722,7 +907,7 @@ final class PdfActiveContent
         }
         // Readers take the last "startxref" in the raw bytes: it must be the one read here, not one in a comment,
         // a string or stream data.
-        if ($this->lastStartxrefBytes !== $this->syntax->startxrefAt[count($this->syntax->startxrefAt) - 1]) {
+        if ($this->lastStartxrefBytes - $this->marker !== $this->syntax->startxrefAt[count($this->syntax->startxrefAt) - 1]) {
             throw FileRefused::pdfUnreadable('the last startxref of the file is not in its structure');
         }
         foreach ($this->syntax->trailers as [$section, $trailer]) {
@@ -731,6 +916,7 @@ final class PdfActiveContent
             if ($section !== null) {
                 $this->sectionDicts[$section] = $entries;
             }
+            $this->withinMemory();
         }
 
         // A reader starts at the last startxref and follows /Prev and /XRefStm. An earlier startxref is read by no
@@ -744,7 +930,18 @@ final class PdfActiveContent
                 throw FileRefused::pdfUnreadable("an xref pointer ({$pointer}) that lands on no xref section");
             }
         }
+        // A reader that counts from the first byte must not find a section too: it would read another file.
+        $newestAt = $pointers[0];
+        foreach ($this->marker > 0 ? array_keys($sections) : [] as $section) {
+            if ($section < $newestAt && $section >= $newestAt - $this->marker) {
+                throw FileRefused::pdfUnreadable('offsets that lead somewhere from the first byte as well as from %PDF-');
+            }
+        }
         $order = $this->sectionOrder();
+        if ($this->syntax->linearized && array_diff_key($sections, $order) !== []) {
+            // A reader that loads a linearized file in parts starts at its first section: it must be on the same chain.
+            throw FileRefused::pdfUnreadable('a linearized file with an xref section the last startxref does not lead to');
+        }
 
         // Every in-use entry lands on a header with its number and generation; note the object streams named.
         $headers = array_keys($this->syntax->objectHeaders);
@@ -759,6 +956,9 @@ final class PdfActiveContent
                 }
             } elseif ($kind === 2) {
                 $objectStreams[$field] = true;
+                if (count($objectStreams) > count($this->objectStreams)) {
+                    throw FileRefused::pdfUnreadable('objects are listed in more object streams than the file has');
+                }
             }
         }
 
@@ -768,9 +968,8 @@ final class PdfActiveContent
         foreach ($references as [$number]) {
             $wanted[$number] = true;
         }
-        foreach ($this->pendingLengths as [$number]) {
-            $wanted[$number] = true;
-        }
+        $wanted += array_fill_keys(array_keys($this->pendingLengths), true);
+        $wanted += array_fill_keys(array_column($this->syntax->openActions, 0), true);
         foreach ([$this->syntax->catalogs, ...$this->objectStreamCatalogs] as $catalogs) {
             foreach ($catalogs as $pages) {
                 if (count($pages) === 3 && ctype_digit($pages[0])) {
@@ -830,14 +1029,16 @@ final class PdfActiveContent
         }
 
         $treeRoot = $this->checkCatalog($order, $listed, $headers, $streamAt);
+        $this->checkOpenActions($order, $listed, $headers, $streamAt);
 
-        // Many streams may name one length object, and the xref may list that object many times: it is looked up once.
-        $lengths = [];
-        foreach ($this->pendingLengths as [$number, $generation, $raw]) {
-            [$least, $most] = $lengths["{$number} {$generation}"]
-                ??= $this->lengthValues($number, $generation, $listed[$number] ?? [], $headers);
-            self::lengthMatches($raw, $least);
-            self::lengthMatches($raw, $most);
+        // Many streams may name one number, under many generations, and the xref may list it as often: one look each.
+        foreach ($this->pendingLengths as $number => $generations) {
+            $values = $this->lengthValues($number, $listed[$number] ?? [], $headers, $streamAt);
+            foreach ($generations as $generation => [$fewest, $most]) {
+                [$least, $largest] = $values[$generation] ?? throw FileRefused::pdfUnreadable("stream length object {$number} is missing");
+                self::lengthMatches($fewest, $largest);
+                self::lengthMatches($most, $least);
+            }
         }
 
         // Last of all: a file refused for anything above is never counted.
@@ -869,7 +1070,11 @@ final class PdfActiveContent
                 foreach (PdfPageCount::kidsOf($fact) as $key) {
                     $wanted[intdiv($key, 65536)] = true;
                 }
+                if (count($wanted) > self::MAX_KIDS) {
+                    throw FileRefused::pdfUnreadable('a page tree that names more than '.self::MAX_KIDS.' objects');
+                }
             }
+            $this->withinMemory();
         }
 
         if (count($this->syntax->roots) > 1) {
@@ -877,8 +1082,11 @@ final class PdfActiveContent
             throw FileRefused::pdfUnreadable('a file whose trailers name different catalogs');
         }
 
+        $pageObjects = count($pageNumbers);
+        $places = $this->places($wanted, $order);
+        unset($pageNumbers, $wanted);
         [$facts, $stands] = [[], []];
-        foreach ($this->places($wanted, $order) as $number => $place) {
+        foreach ($places as $number => $place) {
             if ($place === self::TWO_PLACES && $number === $catalog) {
                 throw FileRefused::pdfUnreadable('the catalog is listed in two places at once');
             }
@@ -895,10 +1103,11 @@ final class PdfActiveContent
             if ($fact !== null) {
                 $facts[$key] = $fact;
             }
+            $this->withinMemory();
         }
         $this->sameWhenRebuilt($stands);
 
-        return PdfPageCount::total($treeRoot, $facts, count($pageNumbers));
+        return PdfPageCount::total($treeRoot, $facts, $pageObjects);
     }
 
     /**
@@ -994,6 +1203,63 @@ final class PdfActiveContent
     }
 
     /**
+     * Each object an open action names must be one PdfTokens::opens() allows, found where a reader finds it, and stand in
+     * the file one time only: written twice, a reader that rebuilds the file may take the other one.
+     *
+     * @param  array<int, array{int, int}>  $order
+     * @param  array<int, list<array{int, int, int, int, int}>>  $listed
+     * @param  list<int>  $headers
+     * @param  array<int, int>  $streamAt
+     */
+    private function checkOpenActions(array $order, array $listed, array $headers, array $streamAt): void
+    {
+        if (count($this->syntax->openActions) > PdfTokens::MAX_OPEN_ACTIONS) {
+            throw FileRefused::activeContent();
+        }
+        if ($this->syntax->openActions === []) {
+            return;
+        }
+        $written = array_fill_keys(array_column($this->syntax->openActions, 0), 0);
+        foreach ($this->syntax->objectHeaders as $key) {
+            if (isset($written[intdiv($key, 65536)])) {
+                $written[intdiv($key, 65536)]++;
+            }
+        }
+        foreach ($this->objectStreams as $objects) {
+            foreach ($written as $number => $_) {
+                $written[$number] += isset($objects[$number]) ? 1 : 0;
+            }
+        }
+        foreach ($this->syntax->openActions as [$number, $generation]) {
+            $entry = self::newestEntry($listed[$number] ?? [], $order);
+            $allowed = $written[$number] === 1 && match ($entry[0] ?? 0) {
+                1 => $entry[3] === $generation && self::holds($this->syntax->openings, (int) self::firstAtOrAfter($headers, $entry[2])),
+                2 => $generation === 0 && self::holds($this->objectStreamOpenings[$streamAt[$entry[2]] ?? -1] ?? '', $entry[3]),
+                default => false,
+            };
+            if (! $allowed) {
+                throw FileRefused::activeContent();
+            }
+        }
+    }
+
+    /** Is $value one of the ascending numbers packed (J) in $packed? */
+    private static function holds(string $packed, int $value): bool
+    {
+        [$low, $high, $wanted] = [0, intdiv(strlen($packed), 8), pack('J', $value)];
+        while ($low < $high) {
+            $middle = intdiv($low + $high, 2);
+            $order = strcmp(substr($packed, 8 * $middle, 8), $wanted);
+            if ($order === 0) {
+                return true;
+            }
+            [$low, $high] = $order < 0 ? [$middle + 1, $high] : [$low, $middle];
+        }
+
+        return false;
+    }
+
+    /**
      * Xref sections in the order a reader reads them, from the last startxref along /Prev; a table's /XRefStm
      * stream belongs to the table's group, read right after it.
      *
@@ -1072,6 +1338,7 @@ final class PdfActiveContent
     {
         $references = [];
         foreach (array_keys($order) as $at => $section) {
+            $this->withinMemory();
             $dictionary = $this->sectionDicts[$section] ?? [];
             if ($at === 0 && ! isset($dictionary['Root'])) {
                 throw FileRefused::pdfUnreadable('the newest trailer names no /Root');
@@ -1094,6 +1361,9 @@ final class PdfActiveContent
     {
         foreach ([$this->syntax->xrefLog, $this->xrefLog] as $log) {
             for ($at = 0, $end = strlen($log); $at < $end; $at += PdfTokens::ENTRY_BYTES) {
+                if ($at % (1024 * PdfTokens::ENTRY_BYTES) === 0) {
+                    $this->withinMemory();
+                }
                 $entry = unpack('Ckind/Nnumber/Nfield/ngeneration/Nsection', $log, $at);
                 if ($entry !== false) {
                     yield [(int) $entry['kind'], (int) $entry['number'], (int) $entry['field'], (int) $entry['generation'], (int) $entry['section']];
@@ -1103,28 +1373,34 @@ final class PdfActiveContent
     }
 
     /**
-     * The smallest and the largest value of a /Length object, over all its (already verified) in-use xref entries: a
-     * stream must match both. Not listed, kept in an object stream or no whole number: refused.
+     * The smallest and the largest value of a /Length object for each of its generations, over all its (already verified)
+     * in-use xref entries: a stream must match both. No whole number, or the length of an object stream kept in an object
+     * stream: refused.
      *
      * @param  list<array{int, int, int, int, int}>  $entries
      * @param  list<int>  $headers  sorted header offsets
-     * @return array{int, int}
+     * @param  array<int, int>  $streamAt
+     * @return array<int, array{int, int}>
      */
-    private function lengthValues(int $number, int $generation, array $entries, array $headers): array
+    private function lengthValues(int $number, array $entries, array $headers, array $streamAt): array
     {
-        $range = null;
-        foreach ($entries as [$kind, , $field, $entryGeneration]) {
-            if ($kind === 2) {
-                throw FileRefused::pdfUnreadable("stream length object {$number} is kept in an object stream");
+        $values = [];
+        foreach ($entries as [$kind, , $field, $generation]) {
+            if ($kind === 2 && isset($this->plainLengths[$number])) {
+                throw FileRefused::pdfUnreadable("object {$number}, the length of an object stream, is kept in an object stream");
             }
-            if ($kind === 1 && $entryGeneration === $generation) {
-                $value = $this->syntax->objectIntegers[(int) self::firstAtOrAfter($headers, $field)]
+            if ($kind !== 0) {
+                $value = ($kind === 1 ? $this->syntax->objectIntegers[(int) self::firstAtOrAfter($headers, $field)] ?? null
+                    : $this->objectStreamIntegers[$streamAt[$field] ?? -1][$number] ?? null)
                     ?? throw FileRefused::pdfUnreadable("stream length object {$number} is not one direct whole number");
-                $range = [min($range[0] ?? $value, $value), max($range[1] ?? $value, $value)];
+                // In an object stream the fourth field is the index; the generation there is always 0.
+                $generation = $kind === 1 ? $generation : 0;
+                [$least, $largest] = $values[$generation] ?? [$value, $value];
+                $values[$generation] = [min($least, $value), max($largest, $value)];
             }
         }
 
-        return $range ?? throw FileRefused::pdfUnreadable("stream length object {$number} is missing");
+        return $values;
     }
 
     /** The data runs to "endstream", so it may hold the length plus its end of line (CRLF at most). */
