@@ -23,7 +23,9 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-11 decision 53: its 15 definitions join before the code that reads them: 178 to 193.
 // plan-WP-11 decision 36: slots.generate_ahead_days is read by ReconcileSlots now: 193 to 192.
 // 1K-b: OwnDocumentWindow reads doctors.own_document_open_hours: 192 to 191.
-const SETTINGS_NOT_READ_YET_MAX = 191;
+// E1: SaveShift and TickShifts read shifts.max_hours and the three shift rates: 191 to 187.
+// Group A reads seven keys now (warn days, text length, re-apply, draft days, specialities, document size and pages): 187 to 180.
+const SETTINGS_NOT_READ_YET_MAX = 180;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -38,7 +40,7 @@ const SETTINGS_NOT_READ_YET = [
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'caregiver.may_share_recordings', 'complaints.resolve_days',
     'consult.default_minutes', 'consult.types', 'coverage.outside_text', 'data_rights.response_days', 'doctor.brief',
     'doctor.drafts', 'doctor.live_prompts', 'doctor.live_transcript', 'doctor.voice_note_summary',
-    'doctor_chat.fee_taka', 'doctors.approval_checklist', 'doctors.credential_warn_days',
+    'doctor_chat.fee_taka', 'doctors.approval_checklist',
     'documents.invoice_purposes', 'documents.number_prefix', 'dues.allowed', 'dues.max_open_taka',
     'family.max_members', 'followup.report_window_days', 'fraud.max_accounts_per_device',
     'fraud.rewards_per_device_days', 'helper.doctor_finder', 'helper.general_info', 'helper.medicine_explainer',
@@ -74,20 +76,16 @@ const SETTINGS_NOT_READ_YET = [
     'retention.support.years', 'retention.transcripts.years', 'retention.video_events.days',
     'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
     'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
-    'shifts.rate.chat_review_hour_taka',
-    'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka',
-    'slots.keep_past_days', 'support.first_reply_hours', 'text.max_chars', 'tokens.default_earn_per_taka',
+    'slots.keep_past_days', 'support.first_reply_hours', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
     'videos.disclaimer_text', 'videos.doctor_needs_approval', 'videos.enabled', 'videos.low_data_kbps',
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
-    'rate_limits.doctor_registration', 'doctors.registration_open', 'doctors.reapply_after_days',
-    'doctors.draft_keep_days', 'doctors.max_specialities', 'doctors.document_max_mb', 'doctors.document_max_pages',
+    'rate_limits.doctor_registration', 'doctors.registration_open',
     'doctors.approval.second_approver',
     'doctors.account_recovery.second_admin_hours', 'retention.doctor_applications.rejected_days',
     'retention.doctor_applications.max_keep_years', 'payments.fee.min_taka', 'payments.fee.max_taka',
-    'shifts.max_hours',
 ];
 
 /**

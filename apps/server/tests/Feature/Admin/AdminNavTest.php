@@ -29,6 +29,8 @@ const ADMIN_NAV_FILE = AdminNavTree::FILE;
  */
 const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
+    // WP-11: the duty roster.
+    'duty-roster' => ['operations > duty-roster', '/admin/roster', ['doctors.roster.manage']],
     // WP-09 (decision 46): rule data under clinical, the website under content, the rest under settings (AD-35 shows
     // Settings, so helplines and hospitals sit there).
     'medicine-rules' => ['clinical > medicine-rules', '/admin/rule-data/medicine-rules', ['admin.clinical_rules.read']],

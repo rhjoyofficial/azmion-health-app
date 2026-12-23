@@ -5,6 +5,7 @@ declare(strict_types=1);
 use App\Core\Audit\SealAuditDay;
 use App\Core\Http\Models\IdempotencyKey;
 use App\Modules\Admin\Jobs\PromoteScheduledCms;
+use App\Modules\Doctors\Jobs\ShiftTickJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Foundation\Inspiring;
@@ -32,3 +33,6 @@ Schedule::job(new TwoStepRoleGuardJob)->dailyAt('03:15')->timezone('Asia/Dhaka')
 
 // CMS (plan-WP-09 decision 41): fold due schedules into the published pointer; the reader already serves them.
 Schedule::job(new PromoteScheduledCms)->everyMinute()->withoutOverlapping();
+
+// The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
+Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
