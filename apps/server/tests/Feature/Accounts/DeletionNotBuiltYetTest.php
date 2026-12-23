@@ -3,13 +3,11 @@
 declare(strict_types=1);
 
 use App\Modules\Accounts\Actions\Consent\DeletionOfWithdrawal;
-use App\Modules\Accounts\Actions\DataRights\AcceptDeletion;
 use App\Modules\Accounts\Actions\DataRights\EraseAccount;
 use App\Modules\Accounts\Actions\DataRights\EraseDependant;
 use App\Modules\Accounts\Actions\DataRights\KeepAccount;
 use App\Modules\Accounts\Actions\DataRights\KeepDependant;
 use App\Modules\Accounts\Actions\DataRights\RunDeletion;
-use App\Modules\Accounts\Actions\DataRights\UndoDeletionAccept;
 use App\Modules\Accounts\Actions\Moves\AcceptOwnAccountMove;
 use App\Modules\Accounts\Actions\Moves\StartOwnAccountMove;
 use App\Modules\Accounts\Jobs\DeleteErasedFilesJob;
@@ -66,8 +64,6 @@ it('refuses in every Action and one-person job of the part that is not built', f
     expect(fn () => app($class)->handle(...$values))->toThrow(LogicException::class, 'is not built yet')
         ->and(dnbState())->toBe($before);
 })->with([
-    'F1 accept' => [AcceptDeletion::class, ['user', 'id', '678']],
-    'F1 undo' => [UndoDeletionAccept::class, ['user', 'id', 'A wrong accept']],
     'F1 keep the account' => [KeepAccount::class, ['surface', 'ticket', 'list', 'list', 'bn']],
     'F1 keep a dependant' => [KeepDependant::class, ['user', 'id']],
     'F2 run' => [RunDeletion::class, ['id']],
@@ -137,18 +133,3 @@ it('answers 404 on the signed-in routes that lead to a part not built', function
     $this->get("/app/people/{$other->id}/own-account")->assertNotFound();
     expect(dnbState())->toBe($before);
 });
-
-it('answers 404 to an admin who accepts or takes back, and 403 to operations', function (string $step): void {
-    [$holder, , , $child] = RightsFixtures::family();
-    $request = DeletionFixtures::asked($child, $holder);
-    [$admin, $operations] = [AccessFixtures::staff(['ADM'], 'Admin'), AccessFixtures::staff(['OPS'], 'Operations')];
-    $before = dnbState();
-
-    RightsFixtures::panel($admin, stepUp: true);
-    $this->post("/admin/data-requests/{$request->id}/{$step}", ['typed' => '678', 'reason' => 'A wrong accept'])->assertNotFound();
-    app('auth')->forgetGuards();
-    RightsFixtures::panel($operations, stepUp: true);
-    $this->post("/admin/data-requests/{$request->id}/{$step}", ['typed' => '678', 'reason' => 'A wrong accept'])->assertForbidden();
-
-    expect(dnbState())->toBe($before);
-})->with(['accept-deletion', 'undo-accept']);

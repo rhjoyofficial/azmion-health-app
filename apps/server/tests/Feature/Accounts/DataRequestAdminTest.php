@@ -21,6 +21,7 @@ use Illuminate\Testing\TestResponse;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AdminGrants;
 use Tests\Support\AdminPagesContract;
+use Tests\Support\DeletionFixtures;
 use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
 
@@ -105,6 +106,48 @@ it('filters by status, type, overdue and assigned to me', function (string $quer
     'mine' => ['filter[mine]=1', ['mine']],
 ]);
 
+/* Decision 35 (CR-28): an accepted deletion waits for its own date, not for an answer. */
+it('shows an accepted deletion with the last day to come back in place of the answer day, never overdue', function (): void {
+    [$user, $person] = PeopleFixtures::patient('Rahima Begum');
+    $off = DeletionFixtures::off($person, $user, ['due_at' => CarbonImmutable::now()->subDay()]);
+    [$other, $otherPerson] = PeopleFixtures::patient();
+    draRequest($other, $otherPerson, 'deletion');
+    RightsFixtures::panel($this->ops);
+
+    [$component, $props] = PeopleFixtures::page('/admin/data-requests?filter[status]=switched_off');
+
+    expect($component)->toBe('admin/data-rights/index')
+        ->and(array_column($props['requests']['data'], 'requestId'))->toBe([$off->id])
+        ->and($props['requests']['data'][0]['dueAt'])->toBe('2027-03-16T17:59:59Z')
+        ->and($props['requests']['data'][0]['overdue'])->toBeFalse();
+    [, $late] = PeopleFixtures::page('/admin/data-requests?filter[overdue]=1');
+    expect($late['requests']['data'])->toBe([]);
+});
+
+it('changes nothing of a switched-off person: every step answers 409', function (array $step): void {
+    [$holder, , , $child] = RightsFixtures::family();
+    $correction = draRequest($holder, $child, 'correction', ['status' => 'in_progress']);
+    $deletion = DeletionFixtures::off($child, $holder);
+    RightsFixtures::panel($this->ops);
+    $before = [$correction->refresh()->getRawOriginal(), $deletion->refresh()->getRawOriginal()];
+
+    foreach ([$correction, $deletion] as $request) {
+        test()->patchJson("/admin/data-requests/{$request->id}", $step)->assertStatus(409)->assertJsonPath('code', 'request_switched_off');
+        [, $props] = PeopleFixtures::page("/admin/data-requests/{$request->id}");
+        expect($props['nextStatuses'])->toBe([])
+            ->and($props['correction'])->toBeNull()
+            ->and($props['actions']['update'])->toBeNull()
+            ->and($props['actions']['assignToMe'])->toBeNull()
+            ->and($props['actions']['retryExport'])->toBeNull();
+    }
+
+    // Above all, a correction that waits is not closed because its asker cannot sign in now.
+    expect([$correction->refresh()->getRawOriginal(), $deletion->refresh()->getRawOriginal()])->toBe($before);
+})->with([
+    'a step' => [['status' => 'done', 'outcome' => 'We corrected it']],
+    'assign' => [['assign' => 'me']],
+]);
+
 /* Who. */
 
 it('shows a medical lead only what is assigned to them, and answers 404 for the rest', function (): void {
@@ -181,7 +224,11 @@ it('opens a request with the words of the patient, a masked phone and an access 
         ->and($props['nextStatuses'])->toBe(['in_progress'])
         ->and($props['actions']['assignToMe'])->not->toBeNull()
         ->and($props['actions']['retryExport'])->toBeNull()
+        // Decision 33 (CR-28): a deletion is accepted here; no address starts its end.
         ->and($props['actions']['runDeletion'])->toBeNull()
+        ->and($props['actions']['acceptDeletion'])->toBeNull()
+        ->and($props['actions']['undoAccept'])->toBeNull()
+        ->and($props['request']['switchedOff'])->toBeNull()
         ->and($log)->toHaveCount(1)
         ->and($log[0]->basis)->toBe('staff_permission')
         ->and($log[0]->user_id)->toBe($this->ops->id)
