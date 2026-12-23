@@ -28,7 +28,11 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // plan-WP-08 step 2 group D2: accounts.patient_lookup_daily_alert is read now (Support\StaffLookups): 183 to 182.
 // plan-WP-08 step 2 group D1: the settings of data requests and exports are read now: 182 to 178.
 // The same group: accounts.phone_move_evidence_days is read now (Jobs\PurgePhoneMoveEvidenceJob): 178 to 177.
-const SETTINGS_NOT_READ_YET_MAX = 177;
+// plan-WP-11 decision 53: its 15 definitions join before the code that reads them: 178 to 193.
+// plan-WP-11 decision 36: slots.generate_ahead_days is read by ReconcileSlots now: 193 to 192.
+// 1K-b: OwnDocumentWindow reads doctors.own_document_open_hours: 192 to 191.
+// WP-08 and WP-11 joined, counted from the list: 190.
+const SETTINGS_NOT_READ_YET_MAX = 190;
 
 const SETTINGS_NOT_READ_YET = [
     'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
@@ -80,7 +84,7 @@ const SETTINGS_NOT_READ_YET = [
     'reviews.ask_after_minutes', 'reviews.ratings_enabled', 'rx.amend_reason_min_chars',
     'rx.list_a_min_video_seconds', 'rx.paper_size', 'rx.sign_session_max_hours',
     'shifts.rate.chat_review_hour_taka',
-    'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka', 'slots.generate_ahead_days',
+    'shifts.rate.instant_gp_hour_taka', 'shifts.rate.speciality_hour_taka',
     'slots.keep_past_days', 'support.first_reply_hours', 'text.max_chars', 'tokens.default_earn_per_taka',
     'tokens.expiry_days', 'tokens.max_redeem_bp', 'tokens.per_taka',
     'uploads.target_kb', 'vault.ocr', 'vault.share_window_presets',
@@ -88,6 +92,13 @@ const SETTINGS_NOT_READ_YET = [
     'videos.max_minutes', 'videos.max_upload_mb', 'videos.standard_max_height',
     // plan-WP-08 decision 47: new definitions, by CR.
     'rate_limits.invites', 'rate_limits.invite_sms', 'rate_limits.nid_save', 'rate_limits.patient_lookup',
+    // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
+    'rate_limits.doctor_registration', 'doctors.registration_open', 'doctors.reapply_after_days',
+    'doctors.draft_keep_days', 'doctors.max_specialities', 'doctors.document_max_mb', 'doctors.document_max_pages',
+    'doctors.approval.second_approver',
+    'doctors.account_recovery.second_admin_hours', 'retention.doctor_applications.rejected_days',
+    'retention.doctor_applications.max_keep_years', 'payments.fee.min_taka', 'payments.fee.max_taka',
+    'shifts.max_hours',
 ];
 
 /**

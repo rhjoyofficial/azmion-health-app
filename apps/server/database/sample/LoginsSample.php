@@ -64,6 +64,12 @@ final class LoginsSample extends SamplePart
 
     public const string LOGINS_FILE = 'sample/logins.md';
 
+    /** @var list<string> the tables of doctors, the roster and fees in which a staff login leaves its name */
+    private const array DOCTOR_TABLES = [
+        'doctors', 'doctor_status_history', 'doctor_approval_reviews', 'doctor_consent_records', 'doctor_credentials', 'schedule_exceptions',
+        'duty_shifts', 'duty_status_events', 'duty_shift_swap_requests', 'doctor_fee_offers', 'fee_schedules',
+    ];
+
     public static function email(string $code): string
     {
         return strtolower($code).'@sample.dorodi.invalid';
@@ -134,7 +140,10 @@ final class LoginsSample extends SamplePart
         $shift = $this->ensure($tally, 'duty_shifts', [
             'kind' => 'instant_gp', 'speciality_id' => null, 'starts_at' => DhakaTime::dayStart($today), 'ends_at' => DhakaTime::dayEnd($today),
             'created_by' => SystemActor::ID,
-        ], ['rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'status' => 'active']);
+        ], [
+            'rate_setting_key' => 'shifts.rate.instant_gp_hour_taka', 'status' => 'active',
+            'published_at' => DhakaTime::dayStart($today), 'published_by' => SystemActor::ID,
+        ]);
         foreach (['DUT' => 'duty_doctor', 'SUP' => 'supervisor'] as $code => $role) {
             $this->ensure($tally, 'duty_shift_members', ['duty_shift_id' => $shift, 'doctor_id' => $doctors[$code]], ['role' => $role, 'availability' => 'available']);
         }
@@ -153,7 +162,9 @@ final class LoginsSample extends SamplePart
 
     protected function remove(SampleTally $tally): void
     {
-        $users = DB::table('users')->where('is_sample', true)->whereIn('email', array_map(self::email(...), array_keys(self::LOGINS)))->pluck('id')->all();
+        $users = array_map(strval(...), array_values(DB::table('users')->where('is_sample', true)->whereIn('email', array_map(self::email(...), array_keys(self::LOGINS)))->pluck('id')->all()));
+        // First, so that only the doctor rows, shifts and fees that stay can still name a login (staffBesideDoctors()).
+        $this->removeDoctors($tally, $users);
         // R8: the author of a published rule set is kept (locked, no roles).
         $kept = DB::table('rule_sets')->get(['created_by', 'reviewed_by', 'published_by'])
             ->flatMap(fn (object $set): array => [$set->created_by, $set->reviewed_by, $set->published_by])
@@ -175,10 +186,10 @@ final class LoginsSample extends SamplePart
             ->merge(DB::table('persons')->whereIn('id', $consented)->whereNotNull('user_id')->pluck('user_id'))
             ->merge(DB::table('consent_records')->whereIn('person_id', $persons)->pluck('given_by_user_id'))
             ->merge($authors)
+            ->merge($this->staffBesideDoctors($users))
             ->unique()->intersect($users)->values()->all();
         $removed = array_values(array_diff($users, $kept));
 
-        $this->removeDoctors($tally, $users);
         $groups = DB::table('family_groups')->whereIn('holder_user_id', $users)->pluck('id')->all();
         $this->delete($tally, 'caregiver_links', fn (Builder $q) => $q->whereIn('person_id', $persons)->orWhereIn('caregiver_user_id', $users));
         $this->delete($tally, 'family_members', fn (Builder $q) => $q->whereIn('family_group_id', $groups));
@@ -197,6 +208,30 @@ final class LoginsSample extends SamplePart
         DB::table('users')->whereIn('id', $kept)->update(['status' => 'locked']);
 
         Storage::disk('local')->delete(self::LOGINS_FILE);
+    }
+
+    /**
+     * The logins that stand beside a doctor, a shift or a fee this reset leaves alone: who approved a real doctor, planned a
+     * shift with one, or set a fee (plan-WP-11, lead decision R6 point 6). The database keeps such a login (RESTRICT), so
+     * the columns are asked from the database and a new one is never forgotten.
+     *
+     * @param  list<string>  $users
+     * @return list<string>
+     */
+    private function staffBesideDoctors(array $users): array
+    {
+        $columns = DB::select(
+            "SELECT c.conrelid::regclass::text AS name, a.attname AS col FROM pg_constraint c
+               JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = c.conkey[1]
+              WHERE c.contype = 'f' AND c.confrelid = 'users'::regclass AND c.conrelid = ANY (?::regclass[]) ORDER BY 1, 2",
+            ['{'.implode(',', self::DOCTOR_TABLES).'}'],
+        );
+        $named = [];
+        foreach ($columns as $column) {
+            array_push($named, ...DB::table($column->name)->whereIn($column->col, $users)->distinct()->pluck($column->col)->all());
+        }
+
+        return $named;
     }
 
     /** Sign-up consent of a sample patient on the current documents, once: none when it is already current. */

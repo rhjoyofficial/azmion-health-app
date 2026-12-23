@@ -5,7 +5,15 @@
 // up it says so and offers to sign in again; the server has already ended the session. The frame
 // also shows the one-time "set up your authenticator again" banner after a recovery-code sign-in.
 import { router, usePage } from '@inertiajs/react';
-import { House, ShieldCheck, TimerReset, UserRound } from 'lucide-react';
+import {
+    BadgeCheck,
+    Banknote,
+    FileText,
+    House,
+    ShieldCheck,
+    TimerReset,
+    UserRound,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -157,6 +165,34 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console',
         },
         {
+            // No key: an applicant has no role, and the page answers 404 to a login without an application.
+            key: 'application',
+            labelKey: 'nav.console.application',
+            icon: FileText,
+            href: '/console/application',
+        },
+        {
+            key: 'credentials',
+            labelKey: 'nav.console.credentials',
+            icon: BadgeCheck,
+            href: '/console/credentials',
+            permission: 'doctors.credentials.upload_own',
+        },
+        {
+            key: 'profile',
+            labelKey: 'doctors.profile.page_title',
+            icon: UserRound,
+            href: '/console/profile',
+            permission: 'doctors.application.submit_own',
+        },
+        {
+            // No key, as the application: the offer flow begins before the approval.
+            key: 'fee-offers',
+            labelKey: 'fees.own.title',
+            icon: Banknote,
+            href: '/console/fee-offers',
+        },
+        {
             key: 'security',
             labelKey: 'auth.security.title',
             icon: ShieldCheck,
@@ -185,7 +221,14 @@ export function AuthWorkArea({
 }: {
     surface: AuthSurface;
     title: string;
-    activeKey: 'home' | 'account' | 'security';
+    activeKey:
+        | 'home'
+        | 'account'
+        | 'application'
+        | 'credentials'
+        | 'profile'
+        | 'fee-offers'
+        | 'security';
     /**
      * Patient web only, the bar above the page: left out = the person picked on the home page,
      * `null` = no bar, a node = that bar (PatientWebLayout says the same).

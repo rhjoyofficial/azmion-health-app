@@ -20,7 +20,8 @@ use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\Route;
 
 // plan-WP-07 decision 29, R18, spec/03 8.3, spec/05 1.4 and 1.8: the 14 named limiters, read from settings, and the
-// limiter `media` of plan-WP-09 decision 28 (pictures, per IP only).
+// limiter `media` of plan-WP-09 decision 28 (pictures, per IP only), and `doctor_registration` of plan-WP-11 decision 5
+// (new doctor applications, per IP only).
 
 beforeEach(function (): void {
     $this->seed(SettingDefinitionSeeder::class);
@@ -56,7 +57,7 @@ function codesLimitSetting(string $key, mixed $value): void
     app(SettingsService::class)->forget([$key]);
 }
 
-it('registers all 19 limiters (spec/03 8.3, media and the four of WP-08), each read from its rate_limits setting', function (string $name, array $expected): void {
+it('registers all 20 limiters (spec/03 8.3, media, the four of WP-08 and doctor_registration), each read from its rate_limits setting', function (string $name, array $expected): void {
     $limits = codesLimitsFor($name, codesLimitRequest(headers: ['X-Device-Id' => 'install-1'], input: ['phone' => '01712345678']));
 
     expect(array_map(fn (Limit $l): array => [$l->maxAttempts, $l->decaySeconds], $limits))->toBe($expected);
@@ -82,6 +83,7 @@ it('registers all 19 limiters (spec/03 8.3, media and the four of WP-08), each r
     'patient_lookup (per staff user; plan-WP-08)' => ['patient_lookup', [[30, 3600]]],
     // invite_sms is an object counted only by hitPhone in the Action; a route that named it would fail closed.
     'invite_sms (no route carries it: one try a minute; plan-WP-08)' => ['invite_sms', [[1, 60]]],
+    'doctor_registration (new doctor applications, per IP; plan-WP-11 decision 5, R7)' => ['doctor_registration', [[10, 86400]]],
 ]);
 
 it('counts invitation SMS per invitee phone through hitPhone, apart from the sign-in code budget (plan-WP-08 decision 14)', function (): void {
@@ -115,9 +117,9 @@ it('reads the per-IP count of the sign-in limiters from their own per_ip member,
     'two_factor' => ['two_factor', 'per_account', [5, 5]],
 ]);
 
-it('names exactly the 19 limiters of the settings catalogue', function (): void {
-    // plan-WP-08 decision 41: invites, invite_sms, nid_save and patient_lookup take the 15 of main to 19.
-    expect(RateLimits::LIMITERS)->toHaveCount(19)
+it('names exactly the 20 limiters of the settings catalogue', function (): void {
+    // plan-WP-08 decision 41: invites, invite_sms, nid_save and patient_lookup; plan-WP-11 decision 5: doctor_registration.
+    expect(RateLimits::LIMITERS)->toHaveCount(20)
         ->and(RateLimits::LIMITERS)->toBe(RateLimitShape::LIMITERS);
 });
 

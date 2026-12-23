@@ -64,22 +64,22 @@ it('adds a key that touches no health data to any role, also where the cell is N
         ->and(AccessFixtures::keys($fin))->toContain('foundation.backups.read_status');
 });
 
-it('named case (plan-WP-11 9.2): the two doctor approval keys on a copy of FIN, and removed from and ticked again on a copy of OPS', function (): void {
+it('named case (plan-WP-11 9.2): the two doctor approval keys ticked on a copy of FIN and on a copy of OPS, which starts without them, and removed again', function (): void {
     $keys = ['doctors.applications.decide', 'doctors.credentials.approve'];
     expect(DB::table('permissions')->whereIn('key', $keys)->where('touches_health_data', false)->count())->toBe(2);
 
     $copyOfFin = AccessFixtures::customRole('FIN', 'FINX');
     $copyOfOps = AccessFixtures::customRole('OPS', 'OPSD');
     expect(AccessFixtures::keys($copyOfFin))->not->toContain(...$keys)
-        ->and(AccessFixtures::keys($copyOfOps))->toContain(...$keys);
+        ->and(AccessFixtures::keys($copyOfOps))->not->toContain(...$keys);
 
     expect(roleCeilingSave($this->admin, $copyOfFin, $keys))->toBeNull()
         ->and(AccessFixtures::keys($copyOfFin))->toContain(...$keys)
-        ->and(roleCeilingSave($this->admin, $copyOfOps, [], $keys))->toBeNull()
-        ->and(AccessFixtures::keys($copyOfOps))->not->toContain(...$keys);
-
-    expect(roleCeilingSave($this->admin, $copyOfOps, $keys))->toBeNull()
+        ->and(roleCeilingSave($this->admin, $copyOfOps, $keys))->toBeNull()
         ->and(AccessFixtures::keys($copyOfOps))->toContain(...$keys);
+
+    expect(roleCeilingSave($this->admin, $copyOfOps, [], $keys))->toBeNull()
+        ->and(AccessFixtures::keys($copyOfOps))->not->toContain(...$keys);
 });
 
 it('always lets a health key be removed', function (): void {
