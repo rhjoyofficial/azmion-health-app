@@ -119,6 +119,7 @@ describe('a picture that holds what its size needs', function (): void {
         'a line end behind the pixels' => fn (): string => wp11ka4_flate('/Width 10 /Height 10 '.WP11KA4_GRAY, 102),
         'less than it needs' => fn (): string => wp11ka4_flate('/Width 100 /Height 50 '.WP11KA4_GRAY, 10),
         'A4 in colour at 600 dpi' => fn (): string => wp11ka4_flate('/Width 4960 /Height 7016 /ColorSpace /DeviceRGB /BitsPerComponent 8', 104_398_080),
+        'an empty picture, as some programs write one' => fn (): string => wp11ka4_flate('/Width 0 /Height 0 '.WP11KA4_GRAY, 0),
         'no filter' => fn (): string => wp11ka4_picture('/Width 2 /Height 1 '.WP11KA4_GRAY, 'ab'),
         'run lengths' => fn (): string => wp11ka4_picture('/Width 100 /Height 128 '.WP11KA4_GRAY.' /Filter /RunLengthDecode', str_repeat("\x81a", 100)."\x80"),
         'LZW' => fn (): string => wp11ka4_picture('/Width 1000 /Height 1000 '.WP11KA4_GRAY.' /Filter /LZWDecode', wp11ka4_lzw(1_000_000)),
@@ -201,6 +202,8 @@ describe('a picture that holds more, or does not say its size', function (): voi
         'a width by reference' => fn (): string => wp11ka4_flate('/Width 9 0 R /Height 50 '.WP11KA4_GRAY, 10),
         'a width that is no whole number' => fn (): string => wp11ka4_flate('/Width 50.0 /Height 50 '.WP11KA4_GRAY, 10),
         'a negative height' => fn (): string => wp11ka4_flate('/Width 50 /Height -50 '.WP11KA4_GRAY, 10),
+        'an empty picture that holds bytes' => fn (): string => wp11ka4_flate('/Width 0 /Height 0 '.WP11KA4_GRAY, 5000),
+        'an empty photo' => fn (): string => wp11ka4_picture('/Width 0 /Height 0 /Filter /DCTDecode', HostilePdf::jpeg()),
         'a height of 0' => fn (): string => wp11ka4_flate('/Width 50 /Height 0 '.WP11KA4_GRAY, 0),
         'no number of bits' => fn (): string => wp11ka4_flate('/Width 50 /Height 50 /ColorSpace /DeviceGray', 10),
         'a number of bits nobody has' => fn (): string => wp11ka4_flate('/Width 50 /Height 50 /ColorSpace /DeviceGray /BitsPerComponent 800', 10),
@@ -281,6 +284,49 @@ it('takes a sound later height wherever the pieces of a photo end', function ():
         expect(wp11ka4_refusedAt('DCTDecode', [substr($photo, 0, $at), '', substr($photo, $at)]))->toBeNull("cut at byte {$at}");
     }
 });
+
+/**
+ * What a picture of 40 x 30 with this JPEG is answered, as it stands and behind Flate.
+ *
+ * @return list<string|null>
+ */
+function wp11ka4_photo(string $jpeg): array
+{
+    return [
+        HostilePdf::check(wp11ka4_picture('/Width 40 /Height 30 /Filter /DCTDecode', $jpeg)),
+        HostilePdf::check(wp11ka4_picture('/Width 40 /Height 30 /Filter [ /FlateDecode /DCTDecode ]', (string) gzcompress($jpeg))),
+    ];
+}
+
+it('refuses a photo that ends inside a later height', function (int $bytes): void {
+    expect(wp11ka4_photo(HostilePdf::jpeg(40, 30).'data'.substr("\xFF\xDC\0\4\0\x1E", 0, $bytes)))->toBe(['pdf_unreadable', 'pdf_unreadable']);
+})->with(range(2, 5));
+
+it('refuses a photo that ends inside a size where the viewer looks everywhere', function (string $size, int $bytes): void {
+    // Filling behind camera data, see "a photo with filling bytes before its parts"; the first scan has ended.
+    $photo = "\xFF\xD8\xFF\xE1\0\x06Exif\xFF".substr(HostilePdf::jpeg(40, 30), 2)."data\xFF\xD9";
+
+    expect(wp11ka4_photo($photo.substr($size, 0, $bytes)))->toBe(['pdf_unreadable', 'pdf_unreadable'])
+        ->and(wp11ka4_photo($photo))->toBe([null, null]);
+})->with([
+    ...array_map(fn (int $bytes): array => ["\xFF\xDC\0\4\0\x1E", $bytes], range(2, 5)),
+    ...array_map(fn (int $bytes): array => ["\xFF\xC0\0\x11\x08\0\x1E\0\x28\3", $bytes], range(2, 9)),
+]);
+
+it('refuses a photo that ends inside a second frame header', function (): void {
+    expect(wp11ka4_photo(substr(HostilePdf::jpeg(40, 30), 0, 21)."\xFF\xFF\xC2\0\x11\x08\xFF\xFF\xFF\xFF\3"))->toBe(['pdf_unreadable', 'pdf_unreadable']);
+});
+
+it('takes a photo that is cut off anywhere else', function (string $jpeg): void {
+    expect(wp11ka4_photo($jpeg))->toBe([null, null]);
+})->with([
+    'in its data' => fn (): string => HostilePdf::jpeg(40, 30).'data',
+    'at a byte FF of its data' => fn (): string => HostilePdf::jpeg(40, 30)."data\xFF",
+    'behind a restart' => fn (): string => HostilePdf::jpeg(40, 30)."data\xFF\xD3",
+    'before its data' => fn (): string => substr(HostilePdf::jpeg(40, 30), 0, 21),
+    'inside its tables' => fn (): string => substr(HostilePdf::jpeg(40, 30), 0, 21)."\xFF\xC4\0\x1F\0",
+    'behind a later height and the end' => fn (): string => HostilePdf::jpeg(40, 0)."data\xFF\xDC\0\4\0\x1E\xFF\xD9",
+]);
 
 it('takes a JPEG 2000 picture in pieces of one byte', function (): void {
     $box = pack('N', 20).'free'.str_repeat('a', 12);
