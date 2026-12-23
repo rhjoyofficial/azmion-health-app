@@ -367,6 +367,7 @@ const ARCH_ERASED_FILTERS = [
     'app/Modules/Accounts/Support/FamiliesSinceMove.php' => 'takes back what a taken number did, whatever the account is now',
     'app/Modules/Accounts/Support/DataRightsLists.php' => 'the data rights page shows switched-off people with their date (F1)',
     'app/Modules/Accounts/Support/Sections/FamilySection.php' => 'the names of the family in an export',
+    'app/Modules/Payments/Support/FeeRows.php' => 'doctors.erased_at, the fee list of the doctors: no person is read',
 ];
 
 /** @return list<string> */
