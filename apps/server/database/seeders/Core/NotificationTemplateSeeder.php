@@ -252,6 +252,27 @@ final class NotificationTemplateSeeder extends Seeder
     ];
 
     /**
+     * plan-WP-11 decision 51, group B: in-app only, general words. No template holds a reason, a document or a number.
+     *
+     * @var array<string, array{0: string, 1: string, 2: string, 3: string}>
+     */
+    public const array DOCTOR_REVIEW = [
+        'doctor.application_changes_requested' => ['আবেদনে কিছু ঠিক করতে হবে', 'যাচাইকারী আপনার আবেদনে কিছু ঠিক করতে বলেছেন। আবেদনটি খুলে দেখুন, ঠিক করে আবার পাঠান।', 'Your application needs changes', 'The reviewer asked you to correct something. Open your application, correct it and send it again.'],
+        'doctor.application_approved' => ['আপনার আবেদন অনুমোদিত হয়েছে', 'আপনি এখন দরদীতে ডাক্তার হিসেবে কাজ করতে পারবেন। সাইন ইন করে আপনার সময়সূচি দিন।', 'Your application is approved', 'You can now work as a doctor on Dorodi. Sign in and set your schedule.'],
+        'doctor.application_rejected' => ['আপনার আবেদন গ্রহণ করা হয়নি', 'কারণ ও আবার আবেদনের তারিখ আপনার আবেদনের পাতায় আছে।', 'Your application was not accepted', 'The reason and the day you may apply again are on your application page.'],
+        'doctor.credential_due' => ['নথির মেয়াদ শেষ হচ্ছে', 'আপনার একটি নথির মেয়াদ {{date}} তারিখে শেষ হবে। তার আগে নতুন নথি পাঠান।', 'A document ends soon', 'One of your documents ends on {{date}}. Send the new one before that day.'],
+        'doctor.credential_expired' => ['নথির মেয়াদ শেষ', 'আপনার একটি নথির মেয়াদ {{date}} তারিখে শেষ হয়েছে। নতুন নথি পাঠান।', 'A document has ended', 'One of your documents ended on {{date}}. Send the new one.'],
+        'doctor.credential_renewal_verified' => ['নতুন নথি গ্রহণ করা হয়েছে', 'আপনার পাঠানো নতুন নথি যাচাই করে গ্রহণ করা হয়েছে।', 'Your new document is accepted', 'The new document you sent was checked and accepted.'],
+        'doctor.credential_renewal_rejected' => ['নতুন নথি গ্রহণ করা হয়নি', 'আপনার পাঠানো নতুন নথি গ্রহণ করা হয়নি। কারণ দেখে আবার পাঠান।', 'Your new document was not accepted', 'The new document you sent was not accepted. Read the reason and send it again.'],
+        'doctor.document_missing' => ['একটি নথি দরকার', 'আপনার প্রোফাইলে একটি দরকারি নথি নেই। নথির পাতা খুলে সেটি পাঠান।', 'A document is needed', 'A required document is missing from your profile. Open your documents page and send it.'],
+        'doctor.status_suspended' => ['আপনার কাজ সাময়িক বন্ধ', 'দরদীতে আপনার ডাক্তার হিসেবে কাজ সাময়িক বন্ধ রাখা হয়েছে। জানতে সাপোর্টে যোগাযোগ করুন।', 'Your work is paused', 'Your work as a doctor on Dorodi is paused. Contact support to know more.'],
+        'doctor.status_reinstated' => ['আপনি আবার কাজ করতে পারবেন', 'দরদীতে আপনার ডাক্তার হিসেবে কাজ আবার চালু হয়েছে। আপনার সময়সূচি দেখে নিন।', 'You can work again', 'Your work as a doctor on Dorodi is open again. Please check your schedule.'],
+        'doctor.profile_change_decided' => ['প্রোফাইলের পরিবর্তন দেখা হয়েছে', 'আপনার পাঠানো প্রোফাইলের পরিবর্তন যাচাই হয়েছে। ফল আপনার প্রোফাইলে দেখুন।', 'Your profile change was checked', 'The profile change you sent was checked. See the answer on your profile.'],
+        'security.doctor_approved' => ['একজন ডাক্তার অনুমোদিত হয়েছেন', 'একজন যাচাইকারী একজন ডাক্তারের আবেদন অনুমোদন করেছেন। ডাক্তার তালিকায় দেখুন।', 'A doctor was approved', 'A reviewer approved the application of a doctor. See the doctors list.'],
+        'staff.doctor_expiry_failed' => ['ডাক্তারের মেয়াদ দেখার কাজ শেষ হয়নি', 'কোনো কোনো ডাক্তারের নথির মেয়াদ আজ দেখা যায়নি। কারিগরি দলকে এখনই জানান।', 'The check of ended documents failed', 'For some doctors the check of ended documents did not finish today. Tell the technical team now.'],
+    ];
+
+    /**
      * The text messages of the staff pages (plan-WP-09 decisions 36 and 54), key => [bn body, en body]. Sent by
      * StaffTexts through the SmsSender to a staff number: the invite, and after a phone change one to the old number and
      * one to the new. Brand first; no code, PIN or phone number; {{hours}} is the 24 hour sign-in window, {{link}} the
@@ -333,7 +354,7 @@ final class NotificationTemplateSeeder extends Seeder
         // number after a phone move, with the single-use freeze link (R12); it also has an in_app row like every key.
         // SECURITY_SMS adds the sms rows of the notices spec/03 sends by SMS (B-V5).
         $security = [];
-        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::FEES, ...self::ROSTER, ...self::ACCOUNTS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
+        foreach ([...self::SECURITY, ...self::DOCTORS, ...self::DOCTOR_REVIEW, ...self::FEES, ...self::ROSTER, ...self::ACCOUNTS] as $key => [$bnTitle, $bnBody, $enTitle, $enBody]) {
             foreach ([['bn', $bnTitle, $bnBody], ['en', $enTitle, $enBody]] as [$locale, $title, $body]) {
                 $security[] = ['key' => $key, 'channel' => 'in_app', 'locale' => $locale, 'title' => $title, 'body' => $body];
                 if ($key === 'security.phone_change_not_me') {

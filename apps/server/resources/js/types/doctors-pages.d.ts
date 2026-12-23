@@ -731,6 +731,8 @@ export type ReviewFile = {
     link: string | null;
     /** POST { reason }: ReviewFileLinkAnswer; null while `link` is given. */
     askLink: string | null;
+    /** The reader opened it before; a reminder, no wall. Null on the own record. */
+    isOpened: boolean | null;
 };
 
 /** The JSON answer of `askLink`. */
@@ -755,6 +757,10 @@ export type ReviewCredential = {
     checkNote: string | null;
     /** True for a renewal of an older credential. */
     isRenewal: boolean;
+    /** It waits, and a reviewer accepted it before the name or the number changed. False on the own record. */
+    wasAccepted: boolean;
+    /** The number of a waiting or accepted registration against the claimed one; `none`: one is missing. Else null, and on the own record. */
+    numberMatch: 'same' | 'other' | 'none' | null;
     files: ReviewFile[];
 };
 
@@ -814,6 +820,13 @@ export type DoctorApplicationPageProps = {
         firstApprovedBy: string | null;
         /** The reader gave the first yes: another person must give the second. */
         isFirstApprover: boolean;
+        /** What the first one chose for each document that still waits: it counts where the second one leaves it out. */
+        firstChoices: {
+            credentialId: string;
+            decision: 'verified' | 'rejected';
+            issuedOn: IsoDay | null;
+            expiresOn: IsoDay | null;
+        }[];
     } | null;
     /**
      * The never-self rule refuses the reader (decision 21). Then `reviewerName`, `secondApproval`, `retention`, every
@@ -927,10 +940,10 @@ export type DoctorProfileTab = {
     };
     actions: {
         /** PATCH { name, title, sex, qualifications, reason } with the version. */
-        saveIdentity: string;
+        saveIdentity: string | null;
         /** PUT { specialities, primary, reason } with the version. */
-        saveSpecialities: string;
-        /** POST { bmdc_number, reason }; null when it is the reader's own. */
+        saveSpecialities: string | null;
+        /** POST { bmdc_number, reason } with the version. All three are null on the own record and for a doctor who left. */
         correctBmdc: StaffWrite | null;
     };
 };
@@ -941,8 +954,26 @@ export type DoctorCredentialsTab = {
         version: string;
         /** POST { decision, issued_on?, expires_on?, note?, reason? }; null when the reader may not decide it. */
         decide: StaffWrite | null;
+        /** PATCH { issued_on?, expires_on?, reason, version }: only for an accepted document. */
+        correctDates: StaffWrite | null;
     })[];
     missingDocuments: MissingDocument[];
+    /** Documents that are over and were folded away: the address shows them all. */
+    older: { count: number; url: string } | null;
+    /** What stands after the last day; null when nothing does, on the own record, and for a doctor who left. */
+    afterEnd: {
+        /** Null: no registration holds now. */
+        until: IsoDay | null;
+        /** The first 50; `slotCount` counts them all. */
+        slots: { id: string; startsAt: IsoTime; endsAt: IsoTime }[];
+        slotCount: number;
+        shifts: {
+            id: string;
+            startsAt: IsoTime;
+            endsAt: IsoTime;
+            rosterUrl: string | null;
+        }[];
+    } | null;
 };
 
 /** Tab `history` (keys `doctors.applications.decide` or `doctors.doctors.suspend`; group B). */

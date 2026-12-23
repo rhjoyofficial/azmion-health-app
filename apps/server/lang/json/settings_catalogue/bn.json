@@ -536,6 +536,8 @@
     "settings_catalogue.doctors.document_max_mb.description": "ডাক্তার নথি হিসেবে সবচেয়ে বড় কত MB-এর PDF আপলোড করতে পারবেন।",
     "settings_catalogue.doctors.document_max_pages.label": "ডাক্তারের নথির পৃষ্ঠার সংখ্যা",
     "settings_catalogue.doctors.document_max_pages.description": "ডাক্তারের একটি PDF নথিতে সবচেয়ে বেশি কত পৃষ্ঠা থাকতে পারে।",
+    "settings_catalogue.doctors.document_max_valid_years.label": "ডাক্তারের নথির সবচেয়ে লম্বা মেয়াদ",
+    "settings_catalogue.doctors.document_max_valid_years.description": "ডাক্তারের একটি নথির শেষ দিন আজ থেকে সবচেয়ে বেশি কত বছর পরে হতে পারে। অনুমান (ASSUMPTION): 6 বছর, নিশ্চিত করতে হবে।",
     "settings_catalogue.doctors.own_document_open_hours.label": "নিজের নথি খোলার সময়",
     "settings_catalogue.doctors.own_document_open_hours.description": "আপলোডের পর কত ঘণ্টা ডাক্তার নিজের PDF নথি খুলে দেখতে পারবেন। 0 মানে কখনোই নয়।",
     "settings_catalogue.doctors.approval.second_approver.label": "ডাক্তারের জন্য দ্বিতীয় অনুমোদনকারী",

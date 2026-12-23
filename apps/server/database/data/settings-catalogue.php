@@ -5,7 +5,7 @@ declare(strict_types=1);
 /*
  * The setting definitions: the one source of truth (plan-WP-05 decision 17). SettingDefinitionSeeder reads only this
  * file; SettingCatalogueTest compares every row with spec/08 section 2 through tests/Schema/spec08-settings.json.
- * 196 spec rows = 232 definitions: the row `rate_limits.<limiter>` is its 14 limiters, the limiter media of plan-WP-09
+ * 196 spec rows = 245 definitions: the row `rate_limits.<limiter>` is its 14 limiters, the limiter media of plan-WP-09
  * and the limiter doctor_registration of plan-WP-11, plus the rows with spec_row null, each named below.
  *
  * Per row: key; spec_row (the spec/08 key, null only for a named departure); type; default (a SAMPLE, spec/08
@@ -79,7 +79,8 @@ declare(strict_types=1);
  * Named departures of plan-WP-11 (decision 53; the last block of this file):
  * - NEW rate_limits.doctor_registration [10, 1440] per IP: the limiter of the public doctor sign-up (decision 5, R7);
  *   spec_row rate_limits.<limiter>, sensitive like its siblings, class none.
- * - 14 NEW rows with spec_row null, not sensitive: doctors.registration_open, doctors.reapply_after_days,
+ * - 15 NEW rows with spec_row null, not sensitive: doctors.document_max_valid_years (review of W11-B, H2: a year typed wrong
+ *   must not keep a doctor at work; its default is an ASSUMPTION), doctors.registration_open, doctors.reapply_after_days,
  *   doctors.draft_keep_days, doctors.max_specialities, doctors.document_max_mb, doctors.document_max_pages,
  *   doctors.own_document_open_hours, doctors.approval.second_approver, doctors.account_recovery.second_admin_hours,
  *   retention.doctor_applications.rejected_days, retention.doctor_applications.max_keep_years, payments.fee.min_taka,
@@ -1997,6 +1998,14 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Most pages a PDF document of a doctor may have.',
+    ],
+    [
+        'key' => 'doctors.document_max_valid_years', 'spec_row' => null, 'type' => 'int',
+        'default' => 6,
+        'min' => 1, 'max' => 20, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Most years from today that the last day of a doctor document may lie ahead. ASSUMPTION: 6 years.',
     ],
     [
         'key' => 'doctors.own_document_open_hours', 'spec_row' => null, 'type' => 'int',

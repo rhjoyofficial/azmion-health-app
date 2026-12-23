@@ -536,6 +536,8 @@
     "settings_catalogue.doctors.document_max_mb.description": "Largest PDF a doctor may upload as a document, in MB.",
     "settings_catalogue.doctors.document_max_pages.label": "Pages in a doctor document",
     "settings_catalogue.doctors.document_max_pages.description": "Most pages a PDF document of a doctor may have.",
+    "settings_catalogue.doctors.document_max_valid_years.label": "Longest validity of a doctor document",
+    "settings_catalogue.doctors.document_max_valid_years.description": "Most years from today that the last day of a doctor document may lie ahead. ASSUMPTION: 6 years, to be confirmed.",
     "settings_catalogue.doctors.own_document_open_hours.label": "Doctor may open an own document for",
     "settings_catalogue.doctors.own_document_open_hours.description": "Hours after upload that a doctor may open an own PDF document. 0 means never.",
     "settings_catalogue.doctors.approval.second_approver.label": "Second approver for a doctor",

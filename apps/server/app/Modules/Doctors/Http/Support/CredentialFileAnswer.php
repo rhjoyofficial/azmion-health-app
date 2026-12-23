@@ -118,6 +118,10 @@ final class CredentialFileAnswer
         }
 
         if ($user->account_kind === 'staff') {
+            // A PDF goes out as bytes: our own viewer draws it, and no browser opens it by itself (R13).
+            if ($file->mime === 'application/pdf') {
+                $response->headers->set('Content-Type', 'application/octet-stream');
+            }
             // The name the sender gave may name the person; it stays with the owner (R9, L3).
             $response->headers->set('Content-Disposition', HeaderUtils::makeDisposition(HeaderUtils::DISPOSITION_ATTACHMENT, self::staffName($file, $credential)));
         }
