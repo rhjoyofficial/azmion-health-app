@@ -64,7 +64,7 @@
     "accounts_errors.phone_move_same_person": "আপনি নিজেই এটি যাচাই করেছেন। অন্য একজন স্টাফকে অনুমোদন দিতে হবে।",
     "accounts_errors.phone_move_text_not_sent": "এখন কোনো মেসেজ পাঠানো যাচ্ছে না, তাই কিছু বদলানো হয়নি। একটু পরে আবার চেষ্টা করুন।",
     "accounts_errors.phone_move_too_early": "{time} থেকে এই বদল অনুমোদন করা যাবে। তার আগে মালিক এটি থামানোর সময় পান।",
-    "accounts_errors.phone_move_unavailable": "এই নম্বরে স্থানান্তর করা যাবে না। সাপোর্টে যোগাযোগ করুন।",
+    "accounts_errors.phone_move_unavailable": "এই নতুন নম্বরে আগে থেকেই একটি অ্যাকাউন্ট আছে, তাই অন্য অ্যাকাউন্ট এই নম্বরে আনা যাবে না। অন্য একটি নতুন নম্বর দিন, অথবা সাপোর্টে যোগাযোগ করুন।",
     "accounts_errors.precondition_required": "এই পরিবর্তনটি পাঠানো যায়নি। পাতাটি আবার খুলে আরেকবার চেষ্টা করুন।",
     "accounts_errors.record_read_only": "এটি চিকিৎসার রেকর্ডের অংশ। এখানে বদলানো যায় না, সংশোধনের আবেদন করুন।",
     "accounts_errors.request_cancelled": "এই অনুরোধটি বাতিল হয়েছে। কিছুই করা হয়নি।",

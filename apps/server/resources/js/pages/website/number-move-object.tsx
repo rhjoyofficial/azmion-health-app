@@ -7,6 +7,7 @@ import { Head, Link, router } from '@inertiajs/react';
 import {
     CircleCheck,
     Link2Off,
+    PhoneCall,
     ShieldAlert,
     ShieldQuestion,
 } from 'lucide-react';
@@ -104,6 +105,29 @@ export default function NumberMoveObject({
                             title={t('accounts.number_move.done_title')}
                             message={t('accounts.number_move.done_body')}
                             action={home}
+                        />
+                    </>
+                ) : null}
+                {/* A way back: both sides say the account is theirs, so the press stops nothing.
+                    Support calls both numbers and decides. */}
+                {state === 'noted' ? (
+                    <>
+                        <h1 className="sr-only">
+                            {t('accounts.number_move.title')}
+                        </h1>
+                        <StateBlock
+                            kind="empty"
+                            icon={PhoneCall}
+                            title={t('accounts.number_move.noted_title')}
+                            message={t('accounts.number_move.noted_body')}
+                            action={
+                                <div className="flex flex-col items-center gap-4">
+                                    <p className="text-body-strong text-text-primary">
+                                        {t('accounts.number_move.noted_next')}
+                                    </p>
+                                    {home}
+                                </div>
+                            }
                         />
                     </>
                 ) : null}

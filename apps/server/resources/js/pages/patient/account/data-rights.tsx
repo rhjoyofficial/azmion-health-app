@@ -198,6 +198,14 @@ function RequestRow({
                     ) : null}
                 </div>
             ) : null}
+            {/* Every other open request has a cancel button: say why this one has none. */}
+            {request.origin === 'operations' &&
+            request.closedAt === null &&
+            cancelUrl === null ? (
+                <p className="text-small text-text-secondary">
+                    {t('accounts.data_rights.no_cancel')}
+                </p>
+            ) : null}
             {downloadUrl || cancelUrl ? (
                 <div className="flex flex-wrap gap-2">
                     {downloadUrl ? (
