@@ -2,7 +2,10 @@
 // a correction or the deletion of the account, for the own person and each dependant managed (a
 // removed dependant inside the restore window: a copy only); follow every request with its status
 // in words, download a ready copy and cancel an open request. Export, deletion and download need
-// the second step (the server asks; the dialog answers). The words of a correction are free text:
+// the second step (the server asks; the dialog answers). An accepted deletion (CR-28) is switched
+// off: the row says until which day the record can be kept, and a parent keeps it here with one
+// press; the days, and the two waits of a parent who is alone, are said before anybody asks. Every
+// day and number is the server's. The words of a correction are free text:
 // they go to the server once and are kept nowhere in the browser.
 import type { Page } from '@inertiajs/core';
 import { router } from '@inertiajs/react';
@@ -33,6 +36,7 @@ import { StateBlock } from '@/kit/feedback/state-block';
 import { FormField } from '@/kit/forms/form-field';
 import { Select } from '@/kit/forms/select';
 import { Textarea } from '@/kit/forms/textarea';
+import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import type {
     DataRequestRow,
@@ -44,10 +48,14 @@ import type {
 /** The most a request may say (Routes: details 0 to 1,000). */
 const DETAILS_MAX = 1000;
 
-const statusTone: Record<DataRequestStatus, BadgeTone> = {
+/** `switched_off` is read from the request's `switchedOff`, which is set exactly then. */
+type ShownStatus = DataRequestStatus | 'switched_off';
+
+const statusTone: Record<ShownStatus, BadgeTone> = {
     received: 'info',
     in_progress: 'info',
     waiting_patient: 'warning',
+    switched_off: 'warning',
     done: 'success',
     refused: 'danger',
     cancelled: 'neutral',
@@ -57,7 +65,7 @@ const statusTone: Record<DataRequestStatus, BadgeTone> = {
  * The status of a request, in words. The one place this page shows a status: group E2's
  * kit/accounts/request-status piece (the same badge for the admin queue) replaces this function.
  */
-function RequestStatus({ status }: { status: DataRequestStatus }) {
+function RequestStatus({ status }: { status: ShownStatus }) {
     const { t } = useI18n();
 
     return (
@@ -67,13 +75,63 @@ function RequestStatus({ status }: { status: DataRequestStatus }) {
     );
 }
 
+/** An accepted deletion: until which day it can be kept, what comes after, and "Keep". */
+function SwitchedOffPart({
+    off,
+    name,
+    keeping,
+    onKeep,
+}: {
+    off: NonNullable<DataRequestRow['switchedOff']>;
+    name: string;
+    keeping: string | null;
+    onKeep: (url: string) => void;
+}) {
+    const { t } = useI18n();
+    const format = useFormat();
+    const { keepUrl } = off;
+    const date = format.date(off.eraseAfter);
+
+    return (
+        <div className="flex flex-col gap-2">
+            {off.datePassed ? null : (
+                <p className="text-body-strong text-text-primary">
+                    {t('accounts.data_rights.off_until', { date })}
+                </p>
+            )}
+            <p className="text-body break-words text-text-primary">
+                {t(
+                    !off.datePassed
+                        ? 'accounts.data_rights.off_body'
+                        : keepUrl
+                          ? 'accounts.data_rights.off_passed_keep'
+                          : 'accounts.data_rights.off_passed',
+                    { date, name },
+                )}
+            </p>
+            {keepUrl ? (
+                <Button
+                    className={`${wrapButton} self-start`}
+                    loading={keeping === keepUrl}
+                    disabled={keeping !== null && keeping !== keepUrl}
+                    onClick={() => onKeep(keepUrl)}
+                >
+                    {t('accounts.data_rights.keep_for', { name })}
+                </Button>
+            ) : null}
+        </div>
+    );
+}
+
 function RequestRow({
     request,
     hours,
     downloads,
     busy,
+    keeping,
     onDownload,
     onCancel,
+    onKeep,
 }: {
     request: DataRequestRow;
     hours: number;
@@ -81,11 +139,15 @@ function RequestRow({
     busy: boolean;
     onDownload: (url: string) => void;
     onCancel: (request: DataRequestRow) => void;
+    /** The address of the "Keep" that is on its way; null when none is. */
+    keeping: string | null;
+    onKeep: (url: string) => void;
 }) {
     const { t } = useI18n();
     const { downloadUrl, cancelUrl } = request;
     const file = request.export;
     const waiting = request.status === 'waiting_patient';
+    const off = request.switchedOff ?? null;
 
     return (
         <li className="flex flex-col gap-2 py-4">
@@ -100,7 +162,9 @@ function RequestRow({
                         })}
                     </p>
                 </div>
-                <RequestStatus status={request.status} />
+                <RequestStatus
+                    status={off === null ? request.status : 'switched_off'}
+                />
             </div>
             <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-small">
                 <dt className="text-text-secondary">
@@ -118,7 +182,7 @@ function RequestRow({
                             <DateText value={request.closedAt} />
                         </dd>
                     </>
-                ) : (
+                ) : off === null ? (
                     <>
                         <dt className="text-text-secondary">
                             {t('accounts.data_rights.answer_by')}
@@ -127,12 +191,20 @@ function RequestRow({
                             <DateText value={request.dueAt} />
                         </dd>
                     </>
-                )}
+                ) : null}
             </dl>
             {request.origin !== 'request' ? (
                 <p className="text-small text-text-secondary">
                     {t(`accounts.data_rights.origin.${request.origin}`)}
                 </p>
+            ) : null}
+            {off ? (
+                <SwitchedOffPart
+                    off={off}
+                    name={request.person.name}
+                    keeping={keeping}
+                    onKeep={onKeep}
+                />
             ) : null}
             {request.type === 'deletion' && request.status === 'in_progress' ? (
                 <p className="text-body text-text-primary">
@@ -201,6 +273,7 @@ function RequestRow({
             ) : null}
             {/* Every other open request has a cancel button: say why this one has none. */}
             {request.origin === 'operations' &&
+            off === null &&
             request.closedAt === null &&
             cancelUrl === null ? (
                 <p className="text-small text-text-secondary">
@@ -349,6 +422,8 @@ export default function DataRights(props: DataRightsPageProps) {
     // A download the server wants the second step for: the URL waits here, never in the address bar.
     const [downloadWaiting, setDownloadWaiting] = useState<string | null>(null);
     const [downloading, setDownloading] = useState(false);
+    // The "Keep" that is on its way, by its address: only that button spins.
+    const [keeping, setKeeping] = useState<string | null>(null);
     const person = props.people.find((one) => one.personId === personId) ?? me;
     // The words name a dependant: "my account" would be false.
     const own = person?.personId === me?.personId;
@@ -357,6 +432,18 @@ export default function DataRights(props: DataRightsPageProps) {
         : t('accounts.data_rights.deletion_sentence_for', {
               name: person?.name ?? '',
           });
+    const days = props.deletionWaitDays;
+    // The server's number or no sentence: the page never says one of its own.
+    const waitSentence =
+        days === undefined
+            ? null
+            : own
+              ? t('accounts.data_rights.deletion_days', { days })
+              : t('accounts.data_rights.deletion_days_for', {
+                    days,
+                    name: person?.name ?? '',
+                });
+    const alone = own ? (me?.soleManagerOf ?? []) : [];
 
     const request = (
         type: DataRequestType,
@@ -449,7 +536,7 @@ export default function DataRights(props: DataRightsPageProps) {
                       h: props.exportLinkHours,
                       n: props.exportMaxDownloads,
                   }),
-                  more: null,
+                  more: [],
                   confirm: t('accounts.data_rights.export_button'),
               }
             : ask?.kind === 'deletion'
@@ -458,7 +545,10 @@ export default function DataRights(props: DataRightsPageProps) {
                         name,
                     }),
                     body: deletionSentence,
-                    more: t('accounts.data_rights.deletion_confirm_more'),
+                    more: [
+                        t('accounts.data_rights.deletion_confirm_more'),
+                        waitSentence,
+                    ],
                     confirm: t('accounts.data_rights.deletion_confirm'),
                 }
               : ask?.kind === 'cancel'
@@ -470,7 +560,7 @@ export default function DataRights(props: DataRightsPageProps) {
                           ),
                           name: ask.request.person.name,
                       }),
-                      more: t('accounts.data_rights.cancel_body'),
+                      more: [t('accounts.data_rights.cancel_body')],
                       confirm: t('accounts.data_rights.cancel'),
                   }
                 : null;
@@ -558,7 +648,7 @@ export default function DataRights(props: DataRightsPageProps) {
                     <CorrectionForm
                         // Words about one person never go out for another.
                         key={`${person.personId}-${formKey}`}
-                        busy={busy && !open}
+                        busy={busy && !open && keeping === null}
                         onSubmit={(text) =>
                             request('correction', text, () =>
                                 setFormKey((key) => key + 1),
@@ -572,6 +662,20 @@ export default function DataRights(props: DataRightsPageProps) {
                     title={t('accounts.data_rights.deletion_title')}
                     description={deletionSentence}
                 >
+                    {waitSentence ? (
+                        <p className="text-body break-words text-text-primary">
+                            {waitSentence}
+                        </p>
+                    ) : null}
+                    {alone.length > 0 && days !== undefined ? (
+                        <Alert
+                            tone="warning"
+                            title={t('accounts.data_rights.two_waits', {
+                                names: alone.join(', '),
+                                days,
+                            })}
+                        />
+                    ) : null}
                     <Button
                         variant="danger"
                         className={`${wrapButton} self-start`}
@@ -603,7 +707,16 @@ export default function DataRights(props: DataRightsPageProps) {
                                 hours={props.exportLinkHours}
                                 downloads={props.exportMaxDownloads}
                                 busy={downloading}
+                                keeping={keeping}
                                 onDownload={download}
+                                onKeep={(url) => {
+                                    setReceived(false);
+                                    setKeeping(url);
+                                    send(
+                                        { method: 'post', url },
+                                        { onFinish: () => setKeeping(null) },
+                                    );
+                                }}
                                 onCancel={(one) => {
                                     if (one.cancelUrl) {
                                         openAsk({
@@ -631,7 +744,9 @@ export default function DataRights(props: DataRightsPageProps) {
                     busy={busy}
                     onConfirm={confirm}
                 >
-                    {shown.more ? <p>{shown.more}</p> : null}
+                    {shown.more.map((line) =>
+                        line === null ? null : <p key={line}>{line}</p>,
+                    )}
                     <LimitLine sending={busy} />
                 </ConfirmDialog>
             ) : null}

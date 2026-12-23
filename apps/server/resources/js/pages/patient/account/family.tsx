@@ -2,7 +2,9 @@
 // viewer is an adult of. Members are shown by name only (no record of another adult, RL-04), with
 // the waiting invitations of the holder and the removed dependants a manager can still bring back.
 // Leaving, removing and handing the holder role over each ask first and say what will happen; the
-// server asks for the second step where decision 46 says so. Every URL comes from the props.
+// server asks for the second step where decision 46 says so. Every URL comes from the props. A
+// switched-off member (CR-28) stays by name with "Not in use now", without a reason; only who
+// manages a dependant reads until which day the record can be kept, and keeps it with one press.
 import { Link } from '@inertiajs/react';
 import {
     ChevronRight,
@@ -35,6 +37,7 @@ import { StateBlock } from '@/kit/feedback/state-block';
 import { FormField } from '@/kit/forms/form-field';
 import { RadioGroup } from '@/kit/forms/radio-group';
 import { TextInput } from '@/kit/forms/text-input';
+import { useFormat } from '@/kit/i18n/hooks';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import type {
@@ -93,13 +96,19 @@ function actionOf(ask: Ask, reason: RemovalReason | undefined): PendingAction {
 
 function MemberRowItem({
     member,
+    busy,
     onAsk,
+    onKeep,
 }: {
     member: FamilyMemberRow;
+    busy: boolean;
     onAsk: (ask: Ask) => void;
+    onKeep: (url: string) => void;
 }) {
     const { t } = useI18n();
+    const format = useFormat();
     const { removeUrl, makeHolderUrl } = member;
+    const keep = member.keep ?? null;
     const forName = (
         <span className="sr-only">
             {t('accounts.family.for_name', { name: member.name })}
@@ -124,7 +133,19 @@ function MemberRowItem({
                             {t(`accounts.relationship.${member.relationship}`)}
                         </span>
                     ) : null}
+                    {member.notInUse ? (
+                        <Badge tone="warning">
+                            {t('accounts.family.not_in_use')}
+                        </Badge>
+                    ) : null}
                 </div>
+                {keep ? (
+                    <p className="text-small text-text-primary">
+                        {t('accounts.family.keep_until', {
+                            date: format.date(keep.until),
+                        })}
+                    </p>
+                ) : null}
                 {member.consentNeeded && member.consentUrl ? (
                     <Link
                         href={member.consentUrl}
@@ -150,6 +171,17 @@ function MemberRowItem({
                 ) : null}
             </div>
             <div className="flex max-w-full flex-wrap items-center gap-2">
+                {keep ? (
+                    <Button
+                        className={wrapButton}
+                        disabled={busy}
+                        onClick={() => onKeep(keep.url)}
+                    >
+                        {t('accounts.family.keep_record', {
+                            name: member.name,
+                        })}
+                    </Button>
+                ) : null}
                 {makeHolderUrl ? (
                     <Button
                         variant="secondary"
@@ -202,12 +234,13 @@ function GroupCard({
     group,
     busy,
     onAsk,
-    onRestore,
+    onSend,
 }: {
     group: FamilyGroupView;
     busy: boolean;
     onAsk: (ask: Ask) => void;
-    onRestore: (url: string) => void;
+    /** "Restore" and "Keep the record": a write that asks nothing first. */
+    onSend: (url: string) => void;
 }) {
     const { t } = useI18n();
     const { leave, addDependant, inviteAdult } = group.actions;
@@ -248,7 +281,9 @@ function GroupCard({
                     <MemberRowItem
                         key={member.memberId}
                         member={member}
+                        busy={busy}
                         onAsk={onAsk}
+                        onKeep={onSend}
                     />
                 ))}
             </ul>
@@ -326,7 +361,7 @@ function GroupCard({
                                     variant="secondary"
                                     className={wrapButton}
                                     disabled={busy}
-                                    onClick={() => onRestore(person.restoreUrl)}
+                                    onClick={() => onSend(person.restoreUrl)}
                                 >
                                     <span>
                                         {t('accounts.family.restore')}
@@ -564,7 +599,7 @@ export default function Family(props: FamilyPageProps) {
                             setReason(undefined);
                             setOpen(true);
                         }}
-                        onRestore={(url) => send({ method: 'post', url })}
+                        onSend={(url) => send({ method: 'post', url })}
                     />
                 ))
             )}

@@ -1,7 +1,8 @@
 // PA-90 Caregivers (plan-WP-08 decisions 21 and 22, WB-27 caregivers tab): the links I gave, the
 // invitations that wait, the people I care for, and "Link a caregiver" for each person I manage.
 // Ending a link or cancelling an invitation narrows access, so it needs no second step: one
-// confirm that says what will happen, then a DELETE to the URL the server gave for that row.
+// confirm that says what will happen, then a DELETE to the URL the server gave for that row. Who is
+// switched off (CR-28) stays by name with "Not in use now": no way in, no reason, only the end.
 import { Link } from '@inertiajs/react';
 import { HeartHandshake, UserPlus } from 'lucide-react';
 import { useState } from 'react';
@@ -66,6 +67,17 @@ function ScopeWords({
     );
 }
 
+/** Somebody who is switched off, in words that give no reason. */
+function NotInUse() {
+    const { t } = useI18n();
+
+    return (
+        <Badge tone="warning" className="self-start">
+            {t('accounts.family.not_in_use')}
+        </Badge>
+    );
+}
+
 /** One row: a heading, its lines, and its buttons under them (they wrap at 360 px). */
 function Row({
     heading,
@@ -91,6 +103,7 @@ export default function Caregivers(props: CaregiversPageProps) {
     const { t, digits } = useI18n();
     const { busy, send } = useBusy(usePlainRun());
     const [ending, setEnding] = useState<Ending | null>(null);
+    const notInUse = props.notInUseCaringFor ?? [];
     const day = (moment: string) => formatDate(moment, { digits });
     const until = (moment: string | null) =>
         moment === null
@@ -142,20 +155,22 @@ export default function Caregivers(props: CaregiversPageProps) {
                                 heading={link.caregiverName}
                                 actions={
                                     <>
-                                        <Button
-                                            asChild
-                                            variant="secondary"
-                                            className={wrapButton}
-                                        >
-                                            <Link href={link.url}>
-                                                {t(
-                                                    'accounts.caregivers.change',
-                                                    {
-                                                        name: link.caregiverName,
-                                                    },
-                                                )}
-                                            </Link>
-                                        </Button>
+                                        {link.notInUse ? null : (
+                                            <Button
+                                                asChild
+                                                variant="secondary"
+                                                className={wrapButton}
+                                            >
+                                                <Link href={link.url}>
+                                                    {t(
+                                                        'accounts.caregivers.change',
+                                                        {
+                                                            name: link.caregiverName,
+                                                        },
+                                                    )}
+                                                </Link>
+                                            </Button>
+                                        )}
                                         <Button
                                             variant="ghost"
                                             onClick={() =>
@@ -190,6 +205,7 @@ export default function Caregivers(props: CaregiversPageProps) {
                                     </>
                                 }
                             >
+                                {link.notInUse ? <NotInUse /> : null}
                                 <p className="text-body text-text-secondary">
                                     {t('accounts.caregivers.given.for', {
                                         name: link.person.name,
@@ -273,7 +289,10 @@ export default function Caregivers(props: CaregiversPageProps) {
             ) : null}
 
             <AccountCard title={t('accounts.caregivers.caring.title')}>
-                {props.caringFor.length + props.formerCaringFor.length === 0 ? (
+                {props.caringFor.length +
+                    props.formerCaringFor.length +
+                    notInUse.length ===
+                0 ? (
                     <StateBlock
                         kind="empty"
                         icon={HeartHandshake}
@@ -327,6 +346,40 @@ export default function Caregivers(props: CaregiversPageProps) {
                                 <p className="text-body text-text-primary">
                                     {until(cared.validUntil)}
                                 </p>
+                            </Row>
+                        ))}
+                        {notInUse.map((link) => (
+                            <Row
+                                key={link.linkId}
+                                heading={link.name}
+                                actions={
+                                    <Button
+                                        variant="ghost"
+                                        onClick={() =>
+                                            setEnding({
+                                                url: link.removeUrl,
+                                                title: t(
+                                                    'accounts.caregivers.caring.stop_title',
+                                                    { name: link.name },
+                                                ),
+                                                body: t(
+                                                    'accounts.caregivers.caring.stop_body',
+                                                    { name: link.name },
+                                                ),
+                                                confirm: t(
+                                                    'accounts.caregivers.remove',
+                                                ),
+                                                keep: t(
+                                                    'accounts.caregivers.keep',
+                                                ),
+                                            })
+                                        }
+                                    >
+                                        {t('accounts.caregivers.remove')}
+                                    </Button>
+                                }
+                            >
+                                <NotInUse />
                             </Row>
                         ))}
                         {/* Removed from their family: no name and no way in, only the end of the link. */}

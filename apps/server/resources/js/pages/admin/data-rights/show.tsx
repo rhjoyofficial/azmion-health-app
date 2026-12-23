@@ -6,12 +6,14 @@
 // the version it sends are one snapshot (kit/data/versioned-form): a visit that brings a newer
 // profile never puts the new version beside old values. The page is kept after a stale save too, so
 // the note and the outcome are not typed twice; it saves again once the fresh profile is loaded.
-// Every refusal is said: at its field, or where the act was started. Running a deletion says in
-// plain words what happens and to whom, asks for the last 3 digits of the masked phone, and goes
-// through the step-up; a refusal comes back under `runDeletion`: the message first, then one line
-// per blocking data type.
+// Every refusal is said: at its field, or where the act was started. Accepting a deletion (CR-28)
+// switches the account off and deletes nothing: the page says so and to whom it happens, asks for
+// the last 3 digits of the masked phone (the last 4 characters of the request id when operations
+// opened the request: then the phone is not the person's), and goes through the step-up. A refusal
+// comes back under `acceptDeletion`: the message first, then one line per reason. While it is off
+// the page shows the last day, the last notice and a stop, and an admin can undo the accept.
 import { Link, router, usePage } from '@inertiajs/react';
-import { History, RotateCcw, Trash2, UserCheck } from 'lucide-react';
+import { History, PowerOff, RotateCcw, Undo2, UserCheck } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '@/kit/actions/button';
 import { PersonId } from '@/kit/accounts/person-id';
@@ -33,6 +35,8 @@ import { AdminCard, AdminPage, useAdminRun } from '@/kit/layouts/admin-page';
 import type { DataRequestPageProps } from '@/types/admin-pages';
 
 const TEXT_MAX = 1000;
+/** The reason of an undo (decision 33). */
+const UNDO_REASON = { min: 10, max: 300 };
 const BLOOD_GROUPS = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
 const SEXES = ['female', 'male', 'other', 'unknown'] as const;
 
@@ -100,8 +104,10 @@ const SHOWN_AT_FIELDS = [
     'sex',
     'preferred_language',
     'blood_group',
-    'last3',
-    'runDeletion',
+    'typed',
+    'acceptDeletion',
+    'reason',
+    'undoAccept',
 ];
 
 export default function DataRequest({
@@ -120,7 +126,8 @@ export default function DataRequest({
     const [outcome, setOutcome] = useState('');
     const profile = useVersionedForm(snapshotOf(correction), sameValues);
     const fields = profile.typed;
-    const [last3, setLast3] = useState('');
+    const [typed, setTyped] = useState('');
+    const [reason, setReason] = useState('');
     // What is wrong with the text in the birth date box; it stands for no date then.
     const [dateError, setDateError] = useState<string>();
     const [dateKey, setDateKey] = useState(0);
@@ -130,13 +137,23 @@ export default function DataRequest({
     // The refusal itself can close the request, and then the form is gone.
     const atForm = startedAt === 'form' && actions.update !== null;
     const [busy, setBusy] = useState<
-        'update' | 'assign' | 'retry' | 'delete' | null
+        'update' | 'assign' | 'retry' | 'accept' | 'undo' | null
     >(null);
-    const refusal = linesOf(shared.runDeletion);
+    const refusal = [
+        ...linesOf(shared.acceptDeletion),
+        ...linesOf(shared.undoAccept),
+    ];
+    const off = request.switchedOff ?? null;
+    const accept = actions.acceptDeletion ?? null;
+    const undo = actions.undoAccept ?? null;
     const stale =
         typeof shared.stale_write === 'string' ? shared.stale_write : null;
     const corrected = correction !== null && profile.touched;
-    const phoneEnd = request.requester.phoneMasked.slice(-3);
+    // Operations opened it: the phone on the page is not the person's, so the request itself is named.
+    const byId = request.origin === 'operations';
+    const wanted = byId
+        ? request.requestId.slice(-4).toLowerCase()
+        : request.requester.phoneMasked.slice(-3);
 
     const patch = (
         url: string,
@@ -229,32 +246,55 @@ export default function DataRequest({
         );
     };
 
-    const runDeletion = () => {
-        if (actions.runDeletion === null) {
+    const act = (
+        kind: 'accept' | 'undo',
+        url: string,
+        data: Record<string, string>,
+        done: () => void,
+    ) => {
+        setErrors({});
+        setStartedAt('page');
+        setBusy(kind);
+        run(
+            { method: 'post', url, data },
+            {
+                onSuccess: done,
+                onError: (failed) => setErrors(errorWords(failed)),
+                onFinish: () => setBusy(null),
+            },
+        );
+    };
+
+    const acceptDeletion = (url: string) => {
+        if (typed !== wanted) {
+            setErrors({
+                typed: byId
+                    ? t('accounts.admin.request.delete.last4_error')
+                    : t('accounts.admin.request.delete.error', {
+                          phone: request.requester.phoneMasked,
+                      }),
+            });
+
             return;
         }
 
-        if (last3 !== phoneEnd) {
+        act('accept', url, { typed }, () => setTyped(''));
+    };
+
+    const undoAccept = (url: string) => {
+        const why = reason.trim();
+
+        if (why.length < UNDO_REASON.min) {
             setErrors({
-                last3: t('accounts.admin.request.delete.error', {
-                    phone: request.requester.phoneMasked,
+                reason: t('accounts.admin.error.reason_short', {
+                    min: UNDO_REASON.min,
                 }),
             });
 
             return;
         }
 
-        setErrors({});
-        setStartedAt('page');
-        setBusy('delete');
-        run(
-            { method: 'post', url: actions.runDeletion, data: { last3 } },
-            {
-                onSuccess: () => setLast3(''),
-                onError: (failed) => setErrors(errorWords(failed)),
-                onFinish: () => setBusy(null),
-            },
-        );
+        act('undo', url, { reason: why }, () => setReason(''));
     };
 
     const facts: [string, string][] = [
@@ -274,7 +314,30 @@ export default function DataRequest({
             t('accounts.admin.requests.column.asked'),
             format.dateTime(request.createdAt),
         ],
-        [t('accounts.admin.requests.column.due'), format.date(request.dueAt)],
+        // An accepted deletion was answered: there is no day to answer by any more.
+        ...(off === null
+            ? ([
+                  [
+                      t('accounts.admin.requests.column.due'),
+                      format.date(request.dueAt),
+                  ],
+              ] as [string, string][])
+            : ([
+                  [
+                      t('accounts.admin.request.off.accepted'),
+                      format.dateTime(off.acceptedAt),
+                  ],
+                  [
+                      t('accounts.admin.request.off.until'),
+                      format.date(off.eraseAfter),
+                  ],
+                  [
+                      t('accounts.admin.request.off.last_notice'),
+                      off.lastNoticeAt === null
+                          ? t('accounts.admin.request.off.no_notice')
+                          : format.dateTime(off.lastNoticeAt),
+                  ],
+              ] as [string, string][])),
         [
             t('accounts.admin.requests.column.assigned'),
             request.assignedToName ?? t('accounts.admin.requests.unassigned'),
@@ -323,6 +386,18 @@ export default function DataRequest({
                             ))}
                         </ul>
                     ) : null}
+                </Alert>
+            ) : null}
+            {off?.stopped ? (
+                <Alert
+                    tone="warning"
+                    title={t('accounts.admin.request.off.stopped', {
+                        reason: off.stopped.reason,
+                    })}
+                >
+                    {t('accounts.admin.request.off.stopped_since', {
+                        date: format.dateTime(off.stopped.at),
+                    })}
                 </Alert>
             ) : null}
             <AdminCard
@@ -666,7 +741,7 @@ export default function DataRequest({
                     </form>
                 </AdminCard>
             ) : null}
-            {actions.runDeletion ? (
+            {accept ? (
                 <AdminCard
                     title={t('accounts.admin.request.delete.title', {
                         name: request.person.name,
@@ -679,29 +754,47 @@ export default function DataRequest({
                         })}
                     </p>
                     <p className="text-body text-text-primary">
+                        {t('accounts.admin.request.delete.more')}
+                    </p>
+                    <p className="text-body text-text-primary">
                         {t('accounts.admin.request.delete.keeps')}
                     </p>
+                    {byId ? (
+                        <p className="text-body break-all text-text-primary">
+                            {t('accounts.admin.request.delete.last4_id', {
+                                id: request.requestId,
+                            })}
+                        </p>
+                    ) : null}
                     <FormField
-                        label={t('accounts.admin.request.delete.last3', {
-                            phone: request.requester.phoneMasked,
-                        })}
+                        label={
+                            byId
+                                ? t('accounts.admin.request.delete.last4')
+                                : t('accounts.admin.request.delete.last3', {
+                                      phone: request.requester.phoneMasked,
+                                  })
+                        }
                         hint={t('admin_common.step_up.note')}
-                        error={errors.last3}
+                        error={errors.typed}
                         required
                         className="max-w-sm"
                     >
                         {(control) => (
                             <TextInput
                                 {...control}
-                                inputMode="numeric"
+                                inputMode={byId ? 'text' : 'numeric'}
                                 autoComplete="off"
-                                maxLength={3}
-                                value={last3}
+                                maxLength={wanted.length}
+                                value={typed}
                                 onChange={(event) =>
-                                    setLast3(
+                                    setTyped(
                                         applyDigits(event.target.value, 'latin')
-                                            .replace(/[^0-9]/g, '')
-                                            .slice(0, 3),
+                                            .toLowerCase()
+                                            .replace(
+                                                byId ? /[^0-9a-f]/g : /[^0-9]/g,
+                                                '',
+                                            )
+                                            .slice(0, wanted.length),
                                     )
                                 }
                             />
@@ -709,13 +802,49 @@ export default function DataRequest({
                     </FormField>
                     <Button
                         variant="danger"
-                        icon={Trash2}
+                        icon={PowerOff}
                         className="self-start"
-                        disabled={last3.length !== 3}
-                        loading={busy === 'delete'}
-                        onClick={runDeletion}
+                        disabled={typed.length !== wanted.length}
+                        loading={busy === 'accept'}
+                        onClick={() => acceptDeletion(accept)}
                     >
                         {t('accounts.admin.request.delete.run')}
+                    </Button>
+                </AdminCard>
+            ) : null}
+            {undo ? (
+                <AdminCard title={t('accounts.admin.request.undo.title')}>
+                    <p className="text-body text-text-primary">
+                        {t('accounts.admin.request.undo.body', {
+                            name: request.person.name,
+                        })}
+                    </p>
+                    <FormField
+                        label={t('accounts.admin.request.undo.reason')}
+                        hint={t('accounts.admin.request.undo.hint')}
+                        error={errors.reason}
+                        required
+                    >
+                        {(control) => (
+                            <Textarea
+                                {...control}
+                                rows={2}
+                                maxLength={UNDO_REASON.max}
+                                value={reason}
+                                onChange={(event) =>
+                                    setReason(event.target.value)
+                                }
+                            />
+                        )}
+                    </FormField>
+                    <Button
+                        variant="secondary"
+                        icon={Undo2}
+                        className="self-start"
+                        loading={busy === 'undo'}
+                        onClick={() => undoAccept(undo)}
+                    >
+                        {t('accounts.admin.request.undo.title')}
                     </Button>
                 </AdminCard>
             ) : null}
