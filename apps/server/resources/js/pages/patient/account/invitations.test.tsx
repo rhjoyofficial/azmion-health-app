@@ -324,7 +324,7 @@ describe('invitations page', () => {
 
         await user.type(codeField(caregiverCard()), '930117');
 
-        // Kept from before the press: a busy button is named "Loading Accept".
+        // Kept from before the press.
         const accept = within(caregiverCard()).getByRole('button', {
             name: 'Accept',
         });

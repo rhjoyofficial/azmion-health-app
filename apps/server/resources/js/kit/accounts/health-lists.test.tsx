@@ -233,7 +233,7 @@ describe('AllergyList', () => {
 
         await user.type(screen.getByLabelText(/What causes it/), 'Dust');
 
-        // A busy button is named "Loading Save": keep the element from before the click.
+        // Keep the element from before the click.
         const save = screen.getByRole('button', { name: 'Save' });
 
         await user.click(save);

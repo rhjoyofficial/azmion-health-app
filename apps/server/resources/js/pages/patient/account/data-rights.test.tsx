@@ -287,7 +287,7 @@ describe('my data rights: asking', () => {
             screen.getByRole('button', { name: 'Prepare my data' }),
         );
 
-        // Kept from before the press: a busy button is named "Loading Prepare my data".
+        // Kept from before the press.
         const confirm = within(screen.getByRole('alertdialog')).getByRole(
             'button',
             { name: 'Prepare my data' },

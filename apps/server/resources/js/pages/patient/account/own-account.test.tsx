@@ -195,7 +195,7 @@ describe('move to own account', () => {
 
         await typeNumber(user);
 
-        // Kept from before the press: a busy button is named "Loading Start the move".
+        // Kept from before the press.
         const start = within(screen.getByRole('alertdialog')).getByRole(
             'button',
             { name: 'Start the move' },
