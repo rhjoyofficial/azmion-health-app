@@ -12,6 +12,7 @@ export const SITE_WORDS: readonly string[] = [
     'forms',
     'nav',
     'site',
+    'site_videos',
 ];
 
 /** They stand in the website's frame but belong to the accounts. */
