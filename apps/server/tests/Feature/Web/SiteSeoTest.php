@@ -31,12 +31,10 @@ afterEach(function (): void {
     ContentFixtures::removeObjects();
 });
 
-/** The pages that carry a head: the two doctor pages get theirs from group B, their cases wait in a patch. */
+/** The address of every page, by the name of its route. */
 function siteSeoPages(): array
 {
-    $pages = array_diff_key(SiteFixtures::PAGES, array_flip(['site.doctors', 'site.doctors.show']));
-
-    return array_map(fn (array $page): array => [$page[0]], $pages);
+    return array_map(fn (array $page): array => [$page[0]], SiteFixtures::PAGES);
 }
 
 /** The first HTML of a page that opens. */

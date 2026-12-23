@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Modules\Web\Http\Controllers;
 
+use App\Core\Ui\BrandTheme;
 use App\Core\Ui\UiPreferences;
 use App\Core\Ui\Words;
 use App\Modules\Web\Actions\BuildHomePage;
 use App\Modules\Web\Support\Seo;
+use App\Modules\Web\Support\SeoJson;
 use App\Modules\Web\Support\SiteAlternates;
 use App\Modules\Web\Support\SiteProps;
 use App\Modules\Web\Support\SiteUrl;
@@ -31,6 +33,7 @@ final class HomeController
                 canonical: SiteUrl::path('site.home', $locale),
                 alternates: SiteAlternates::of('site.home'),
                 image: $home['image'],
+                structuredData: SeoJson::home(BrandTheme::for($request), $locale),
             )),
             ...$home['content'],
         ]);

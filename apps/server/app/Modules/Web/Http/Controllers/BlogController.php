@@ -6,11 +6,13 @@ namespace App\Modules\Web\Http\Controllers;
 
 use App\Core\Settings\SettingsService;
 use App\Core\Time\DhakaTime;
+use App\Core\Ui\BrandTheme;
 use App\Core\Ui\UiPreferences;
 use App\Core\Ui\Words;
 use App\Modules\Admin\Actions\ReadLiveCms;
 use App\Modules\Web\Http\Requests\BlogListRequest;
 use App\Modules\Web\Support\Seo;
+use App\Modules\Web\Support\SeoJson;
 use App\Modules\Web\Support\SiteAlternates;
 use App\Modules\Web\Support\SiteBlocks;
 use App\Modules\Web\Support\SitePostCards;
@@ -81,18 +83,22 @@ final class BlogController
         $lowData = UiPreferences::for($request)->lowData();
         $copies = $this->blocks->copies($lowData, $post['blocks']);
         $note = $this->settings->json('site.health_note_text');
+        $day = DhakaTime::date($post['live_at']);
+        $address = SiteUrl::path('site.blog.post', $locale, ['slug' => $slug]);
+        $image = SiteBlocks::largest(SiteBlocks::firstImage($post['blocks'])['fileId'] ?? null, $copies);
 
         return Inertia::render('website/post', [
             ...$this->props->page($request, new Seo(
                 title: Seo::first($post['seo']['title'], $post['title']),
                 description: Seo::first($post['seo']['description'], $post['summary']),
-                canonical: SiteUrl::path('site.blog.post', $locale, ['slug' => $slug]),
+                canonical: $address,
                 alternates: SiteAlternates::of('site.blog.post', ['slug' => $slug], $this->reader->alternates('post', $slug)),
                 ogType: 'article',
-                image: SiteBlocks::largest(SiteBlocks::firstImage($post['blocks'])['fileId'] ?? null, $copies),
+                image: $image,
+                structuredData: SeoJson::post(BrandTheme::for($request), $locale, $post['title'], $day, $address, $image),
             )),
             'title' => $post['title'],
-            'publishedOn' => DhakaTime::date($post['live_at']),
+            'publishedOn' => $day,
             'topics' => self::links($post['topics'] ?? [], $locale),
             'blocks' => $this->blocks->build($post['blocks'], $lowData, $copies),
             'healthNote' => is_string($note[$locale] ?? null) ? $note[$locale] : '',

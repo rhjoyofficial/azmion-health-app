@@ -193,11 +193,7 @@ it('names only addresses that open, each as the page itself names it', function 
 
     foreach (SiteFixturesSeo::sitemap($this->get('/sitemap.xml')->assertOk()) as $address => $entry) {
         $path = substr($address, strlen(SiteFixtures::PUBLIC_URL));
-        $seo = SiteFixtures::page($this->get($path)->assertOk())['props']['seo'] ?? null;
-        // The two doctor pages get their head from group B.
-        if ($seo === null && str_contains($path, '/doctors')) {
-            continue;
-        }
+        $seo = SiteFixtures::page($this->get($path)->assertOk())['props']['seo'];
         expect([$seo['canonical'], $seo['robots'], array_column($seo['alternates'], 'href', 'locale')])
             ->toBe([$address, 'index, follow', $entry['alternates']], $path);
     }

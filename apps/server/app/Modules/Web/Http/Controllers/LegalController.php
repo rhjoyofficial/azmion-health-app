@@ -57,6 +57,7 @@ final class LegalController
         return Inertia::render('website/legal-consent', [
             ...$this->props->page($request, new Seo(
                 title: Words::get('site.legal.consent_heading'),
+                description: Words::get('site.legal.consent_intro'),
                 canonical: SiteUrl::path('site.legal.consent', $locale),
                 alternates: SiteAlternates::of('site.legal.consent'),
             )),
