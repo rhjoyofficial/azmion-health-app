@@ -20,6 +20,7 @@ use App\Modules\Doctors\Support\RequiredDocuments;
 use App\Modules\Foundation\Support\PermissionKeys;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -40,7 +41,7 @@ final class DoctorsList
         private readonly Clock $clock,
     ) {}
 
-    /** @return Paginated<array<string, mixed>> by name */
+    /** @return Paginated<covariant array<string, mixed>> by name */
     public function page(Request $request, User $reader): Paginated
     {
         $page = ListQuery::from($request)->filters([
@@ -88,7 +89,7 @@ final class DoctorsList
     /**
      * A registration that ends within the days of the warning, or a doctor at work with none in force.
      *
-     * @param  Builder<Doctor>  $query
+     * @param  Builder<covariant Model>  $query
      */
     private function expiring(Builder $query, bool $soon): void
     {

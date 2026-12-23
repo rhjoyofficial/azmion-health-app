@@ -71,7 +71,7 @@ final class CorrectCredentialDates
                 throw new DoctorProblem('credential_not_accepted', 409, namespace: 'doctors_admin');
             }
 
-            $before = ['issued_on' => $credential->issued_on?->format('Y-m-d'), 'expires_on' => $credential->expires_on?->format('Y-m-d')];
+            $before = ['issued_on' => $credential->getRawOriginal('issued_on'), 'expires_on' => $credential->getRawOriginal('expires_on')];
             [$issued, $ends] = $this->credentials->correctedDates($credential, $issuedOn, $expiresOn);
             $after = ['issued_on' => $issued, 'expires_on' => $ends];
             if ($after !== $before) {

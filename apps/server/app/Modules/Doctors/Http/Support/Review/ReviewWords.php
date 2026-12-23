@@ -9,6 +9,7 @@ use App\Core\Ui\Contracts\AuditActorLabels;
 use App\Modules\Doctors\Models\DoctorDocumentType;
 use App\Modules\Doctors\Models\DoctorQualification;
 use App\Modules\Doctors\Models\Speciality;
+use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Facades\DB;
 
@@ -26,14 +27,19 @@ final class ReviewWords
         return ['bn' => $row->name_bn, 'en' => $row->name_en];
     }
 
-    public static function time(?CarbonInterface $at): ?string
+    public static function time(CarbonInterface|string|null $at): ?string
     {
-        return $at?->utc()->format('Y-m-d\TH:i:s\Z');
+        return self::moment($at)?->utc()->format('Y-m-d\TH:i:s\Z');
     }
 
-    public static function day(?CarbonInterface $day): ?string
+    public static function day(CarbonInterface|string|null $day): ?string
     {
-        return $day?->format('Y-m-d');
+        return self::moment($day)?->format('Y-m-d');
+    }
+
+    private static function moment(CarbonInterface|string|null $at): ?CarbonInterface
+    {
+        return is_string($at) ? CarbonImmutable::parse($at) : $at;
     }
 
     /** @return array{url: string, stepUp: bool} */

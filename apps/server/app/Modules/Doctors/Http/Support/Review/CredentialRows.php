@@ -114,7 +114,7 @@ final class CredentialRows
     {
         $pages = $credential->pages->filter(fn (DoctorCredentialFile $page): bool => $page->file !== null)
             ->map(fn (DoctorCredentialFile $page): array => [$page->file, $page->page_count])->values()->all();
-        if ($pages === [] && $credential->file_id !== null) {
+        if ($pages === []) {
             $only = StoredFile::query()->find($credential->file_id);
             $pages = $only === null ? [] : [[$only, null]];
         }

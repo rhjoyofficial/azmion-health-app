@@ -8,7 +8,6 @@ use App\Core\Http\ProblemDetails;
 use Illuminate\Contracts\Validation\Validator;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Http\Exceptions\HttpResponseException;
-use Illuminate\Http\RedirectResponse;
 
 /**
  * A form about a doctor. A refused one goes back with its messages and WITHOUT what was typed: a name, a number and a reason
@@ -23,7 +22,7 @@ abstract class ReviewRequest extends FormRequest
     {
         throw new HttpResponseException($this->header('X-Inertia') === null && $this->expectsJson()
             ? ProblemDetails::validationFailed($this, $validator->errors()->toArray())
-            : (new RedirectResponse($this->getRedirectUrl(), 303))->setSession($this->session())->withErrors($validator, $this->errorBag));
+            : $this->redirector->to($this->getRedirectUrl(), 303)->withErrors($validator, $this->errorBag));
     }
 
     public function text(string $field): ?string

@@ -19,7 +19,7 @@ final class ReviewRows
         return array_values($reviews->map(fn (DoctorApprovalReview $row): array => [
             'decision' => $row->decision,
             'reason' => $row->reason,
-            'checklist' => ApprovalChecklist::shown($row->checklist),
+            'checklist' => ApprovalChecklist::shown((array) $row->checklist),
             'reviewerName' => $people[$row->reviewer_id] ?? '',
             'decidedAt' => ReviewWords::time($row->decided_at),
         ])->all());

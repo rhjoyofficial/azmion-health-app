@@ -71,7 +71,7 @@ final class ApplicationQueue
         ], self::TABS);
     }
 
-    /** @return Paginated<array<string, mixed>> oldest first */
+    /** @return Paginated<covariant array<string, mixed>> oldest first */
     public function applications(Request $request, User $reader): Paginated
     {
         $list = ListQuery::from($request)->filters([
@@ -107,7 +107,7 @@ final class ApplicationQueue
         ]);
     }
 
-    /** @return Paginated<array<string, mixed>> oldest first */
+    /** @return Paginated<covariant array<string, mixed>> oldest first */
     public function renewals(Request $request): Paginated
     {
         $page = ListQuery::from($request)->defaultSort('created_at')->pages($this->waitingCredentials()->with(['doctor', 'documentType']));
@@ -115,7 +115,7 @@ final class ApplicationQueue
         $now = [];
         foreach (DoctorCredential::query()->where('status', CredentialStatus::Verified->value)->whereNotNull('expires_on')
             ->whereIn('doctor_id', array_map(fn (DoctorCredential $row): string => $row->doctor_id, $page->data))->orderBy('expires_on')->get() as $row) {
-            $now[$row->doctor_id.$row->type] = $row->expires_on;
+            $now[$row->doctor_id.$row->type] = ReviewWords::day($row->expires_on);
         }
         $today = CarbonImmutable::parse(DhakaTime::date($this->clock->now()), 'UTC');
         $horizon = $this->settings->int('slots.generate_ahead_days');
@@ -127,16 +127,16 @@ final class ApplicationQueue
                 'doctorName' => $row->doctor->full_name,
                 'typeName' => $row->documentType === null ? ['bn' => $row->type, 'en' => $row->type] : ReviewWords::name($row->documentType),
                 'uploadedAt' => ReviewWords::time($row->created_at),
-                'currentExpiresOn' => ReviewWords::day($end),
+                'currentExpiresOn' => $end,
                 // End date minus horizon minus today (decision 17); a registration that is gone has begun long ago.
                 'daysUntilTimesLost' => $row->type !== DoctorDocumentType::BMDC_REGISTRATION ? null
-                    : ($end === null ? 0 : (int) round(($end->shiftTimezone('UTC')->getTimestamp() - $today->getTimestamp()) / 86400) - $horizon),
+                    : ($end === null ? 0 : (int) round((CarbonImmutable::parse($end, 'UTC')->getTimestamp() - $today->getTimestamp()) / 86400) - $horizon),
                 'showUrl' => PublicUrl::to("/admin/doctors/{$row->doctor_id}?tab=credentials"),
             ];
         });
     }
 
-    /** @return Paginated<array<string, mixed>> oldest first */
+    /** @return Paginated<covariant array<string, mixed>> oldest first */
     public function profileChanges(Request $request): Paginated
     {
         return ListQuery::from($request)->defaultSort('pending_submitted_at')->pages($this->changed())->through(fn (Doctor $row): array => [
@@ -150,7 +150,7 @@ final class ApplicationQueue
         ]);
     }
 
-    /** @return Paginated<array<string, mixed>> by name */
+    /** @return Paginated<covariant array<string, mixed>> by name */
     public function documentsMissing(Request $request): Paginated
     {
         $page = ListQuery::from($request)->defaultSort('full_name')->pages($this->lacking());
