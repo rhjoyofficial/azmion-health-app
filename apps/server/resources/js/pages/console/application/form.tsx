@@ -761,7 +761,7 @@ export default function ApplicationForm(page: ApplicationFormPageProps) {
         <AuthWorkArea
             surface="console"
             title={t('doctors.application.title')}
-            activeKey="home"
+            activeKey="application"
         >
             <Head title={t('doctors.application.title')} />
             <div className="flex flex-col gap-5">

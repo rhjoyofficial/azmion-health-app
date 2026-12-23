@@ -255,7 +255,7 @@ export default function EditProfile(page: DoctorProfilePageProps) {
         <AuthWorkArea
             surface="console"
             title={t('doctors.profile.page_title')}
-            activeKey="home"
+            activeKey="profile"
         >
             <Head title={t('doctors.profile.page_title')} />
             <div className="flex flex-col gap-5">

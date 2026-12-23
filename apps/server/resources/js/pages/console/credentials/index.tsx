@@ -33,7 +33,7 @@ export default function Credentials({
         <AuthWorkArea
             surface="console"
             title={t('doctors.credentials.title')}
-            activeKey="home"
+            activeKey="credentials"
         >
             <Head title={t('doctors.credentials.title')} />
             <div className="flex flex-col gap-5">

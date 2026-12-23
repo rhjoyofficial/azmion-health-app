@@ -5,7 +5,14 @@
 // up it says so and offers to sign in again; the server has already ended the session. The frame
 // also shows the one-time "set up your authenticator again" banner after a recovery-code sign-in.
 import { router, usePage } from '@inertiajs/react';
-import { House, ShieldCheck, TimerReset } from 'lucide-react';
+import {
+    BadgeCheck,
+    FileText,
+    House,
+    ShieldCheck,
+    TimerReset,
+    UserRound,
+} from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
@@ -149,6 +156,27 @@ const menus: Record<AuthSurface, NavNode[]> = {
             href: '/console',
         },
         {
+            // No key: an applicant has no role, and the page answers 404 to a login without an application.
+            key: 'application',
+            labelKey: 'nav.console.application',
+            icon: FileText,
+            href: '/console/application',
+        },
+        {
+            key: 'credentials',
+            labelKey: 'nav.console.credentials',
+            icon: BadgeCheck,
+            href: '/console/credentials',
+            permission: 'doctors.credentials.upload_own',
+        },
+        {
+            key: 'profile',
+            labelKey: 'doctors.profile.page_title',
+            icon: UserRound,
+            href: '/console/profile',
+            permission: 'doctors.application.submit_own',
+        },
+        {
             key: 'security',
             labelKey: 'auth.security.title',
             icon: ShieldCheck,
@@ -176,7 +204,7 @@ export function AuthWorkArea({
 }: {
     surface: AuthSurface;
     title: string;
-    activeKey: 'home' | 'security';
+    activeKey: 'home' | 'application' | 'credentials' | 'profile' | 'security';
     children: ReactNode;
 }) {
     const { t } = useI18n();
