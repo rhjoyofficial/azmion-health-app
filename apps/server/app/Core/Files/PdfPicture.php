@@ -100,9 +100,11 @@ final class PdfPicture
                 throw self::refusal('a short key that readers understand in different ways');
             }
         }
-        $this->width = self::side($entries['Width'] ?? null);
-        $this->height = self::side($entries['Height'] ?? null);
-        if ($this->width > intdiv(self::MAX_BYTES, $this->height)) {
+        // Some programs write an empty picture of 0 x 0. Viewers leave it out, and it may hold no more than the margin.
+        $empty = $codec === null && ($entries['Width'] ?? null) === ['0'] && ($entries['Height'] ?? null) === ['0'];
+        $this->width = $empty ? 0 : self::side($entries['Width'] ?? null);
+        $this->height = $empty ? 0 : self::side($entries['Height'] ?? null);
+        if (! $empty && $this->width > intdiv(self::MAX_BYTES, $this->height)) {
             throw FileRefused::pdfPictureTooLarge();
         }
         $this->limit = match (true) {
@@ -140,7 +142,17 @@ final class PdfPicture
             }
         } elseif (! $this->sized && in_array($this->codec, ['DCTDecode', 'DCT', 'JPXDecode', 'JPX'], true)) {
             throw self::refusal('no size inside');
+        } elseif ($this->endsInSize()) {
+            throw self::refusal('data that ends inside its size');
         }
+    }
+
+    /** The bytes of a JPEG that still wait for more could give a size: a second frame header, or a later height. */
+    private function endsInSize(): bool
+    {
+        // $seen may hold a line end in front of "endstream" as well, so what is whole only with two bytes more is cut too.
+        return preg_match('/\A\xFF+[\xC0-\xC3\xC5-\xC7\xC9-\xCB\xCD-\xCF\xDC]/', $this->head) === 1
+            || preg_match('/\xFF(?:\xDC.{0,5}|[\xC0-\xC2].{0,9})\z/s', $this->seen ?? '') === 1;
     }
 
     /**
@@ -222,8 +234,9 @@ final class PdfPicture
 
                 return;
             }
-            if (strlen($this->head) < $at + 6) {
+            if (strlen($this->head) < $at + 8) {
                 // Its end is still to come, and its own bytes can look like a marker: nothing behind it is read before.
+                // Two bytes more, because the line end in front of "endstream" could stand in for its last ones.
                 $this->head = substr($this->head, $at);
 
                 return;
@@ -316,7 +329,7 @@ final class PdfPicture
         foreach ($later[1] as $height) {
             $this->holds($this->width, max(1, self::number($height, 0, 2)), 1);
         }
-        $this->seen = substr($bytes, -9);
+        $this->seen = substr($bytes, -11);
     }
 
     private function segment(int $marker, string $body): void
