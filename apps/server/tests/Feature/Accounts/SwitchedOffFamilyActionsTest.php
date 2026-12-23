@@ -15,6 +15,11 @@ use App\Modules\Accounts\Models\DataRightsRequest;
 use App\Modules\Accounts\Models\FamilyGroup;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
+use App\Modules\Accounts\Support\AskerRight;
+use App\Modules\Accounts\Support\DataRequests;
+use App\Modules\Accounts\Support\PersonAccess;
+use App\Modules\Accounts\Support\PersonBasis;
+use App\Modules\Accounts\Support\Scope;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
@@ -91,6 +96,51 @@ it('lets the holder remove an adult when no deletion waits that this adult could
 
     expect($member->refresh()->left_at)->not->toBeNull();
 })->with(['who manages nobody', 'after it was cancelled', 'while an export waits', 'who is switched off', 'another family waits']);
+
+it('protects nobody by the deletion they asked for themself: the removal cancels it while it is open (review RW8F0, L4)', function (string $status): void {
+    [$holder, $adult, $group, $child, $member] = sofaFamily();
+    $request = DataRightsRequest::factory()->create(['person_id' => $child->id, 'requested_by' => $adult->id, 'type' => 'deletion', 'status' => $status]);
+
+    app(RemoveFamilyAdult::class)->handle($holder, $group->id, $member->id);
+
+    $audit = AccessFixtures::audits('data_request.cancelled');
+    expect($member->refresh()->left_at)->not->toBeNull()
+        ->and($request->refresh()->status)->toBe('cancelled')
+        ->and($audit)->toHaveCount(1)
+        ->and($audit[0]->subject_id)->toBe($request->id)
+        ->and($audit[0]->actor_user_id)->toBe($holder->id)
+        ->and($audit[0]->reason)->toBe('requester_without_right')
+        ->and(AccessFixtures::notices($adult, 'accounts.data_request_closed'))->toBe(1)
+        ->and(AccessFixtures::notices($holder, 'accounts.data_request_unfinished'))->toBe(1);
+})->with(['received', 'in_progress', 'waiting_patient']);
+
+it('leaves an accepted deletion as it is when the adult who asked for it is removed: the holder can keep the child, and nothing is erased on it', function (): void {
+    [$holder, $adult, $group, $child, $member] = sofaFamily();
+    $request = DeletionFixtures::off($child, $adult);
+    $was = $request->only(['status', 'erase_after', 'switched_off_at', 'accepted_by', 'requested_by']);
+
+    app(RemoveFamilyAdult::class)->handle($holder, $group->id, $member->id);
+    app()->forgetScopedInstances();
+
+    expect($member->refresh()->left_at)->not->toBeNull()
+        ->and($request->refresh()->only(array_keys($was)))->toEqual($was)
+        ->and(app(PersonAccess::class)->basis($holder, $child->id, Scope::SwitchedOffRecord))->toBe(PersonBasis::FamilyManager)
+        ->and(app(PersonAccess::class)->basis($adult, $child->id, Scope::SwitchedOffRecord))->toBeNull()
+        // Whoever asked has no right any more, so the run stops: a removed adult's word erases no child.
+        ->and(app(DataRequests::class)->askerRight($request))->toBe(AskerRight::Lost);
+});
+
+it('still keeps the adult while the deletion of another child waits that somebody else asked for', function (string $by): void {
+    [$holder, $adult, $group, $child, $member] = sofaFamily();
+    [$third, $thirdPerson] = PeopleFixtures::patient('Rafiq Ali');
+    PeopleFixtures::adult($group, $thirdPerson);
+    DeletionFixtures::asked($child, $adult);
+    DeletionFixtures::asked(PeopleFixtures::dependant($group, 'Mina'), $by === 'the holder' ? $holder : $third);
+
+    expect(AccessFixtures::problem(fn () => app(RemoveFamilyAdult::class)->handle($holder, $group->id, $member->id)))->toBe('deletion_waiting')
+        ->and($member->refresh()->left_at)->toBeNull()
+        ->and(DataRightsRequest::query()->where('status', 'in_progress')->count())->toBe(2);
+})->with(['the holder', 'a third adult']);
 
 it('does not remove a child that was switched off between the question and the locks', function (): void {
     [$holder, , $group, $child] = sofaFamily();
