@@ -17,12 +17,12 @@ final class SitePostCards
 
     /**
      * @param  list<array{slug: string, locale: string, title: string, summary: string|null, live_at: CarbonImmutable, image_file_id?: string|null}>  $posts  rows of ReadLiveCms::posts(withImage)
-     * @param  array<string, list<array{width: int, bytes: int}>>|null  $copies  from SiteBlocks::copiesOf(); null: looked up here, for all posts in one query
+     * @param  array<string, array{width: int|null, height: int|null, bytes: int, copies: list<array{width: int, bytes: int}>}>|null  $copies  from SiteBlocks::copiesOf(); null: looked up here, for all posts in one query
      * @return list<array{title: string, summary: string|null, href: string, publishedOn: string, picture: array{url: string, copies: list<array{url: string, width: int}>}|null}>
      */
     public function of(array $posts, string $locale, bool $lowData, ?array $copies = null): array
     {
-        $copies ??= $this->blocks->copiesOf(array_column($posts, 'image_file_id'), $lowData);
+        $copies ??= $this->blocks->copiesOf(array_column($posts, 'image_file_id'));
 
         return array_map(fn (array $post): array => [
             'title' => $post['title'],

@@ -170,6 +170,16 @@ it('stores the small copies of its photo once, the smallest light enough for low
     expect(websiteSamplePictures()->count())->toBe(0);
 });
 
+it('keeps the size of its photo, and fills it for a photo that was stored without', function (): void {
+    websiteSampleSeed();
+    $size = fn (): array => (array) DB::table('files')->where('object_key', 'like', 'cms/images/%')->sole(['width_px', 'height_px']);
+    expect($size())->toBe(['width_px' => 1280, 'height_px' => 720]);
+
+    DB::table('files')->where('object_key', 'like', 'cms/images/%')->update(['width_px' => null, 'height_px' => null]);
+    websiteSampleSeed();
+    expect($size())->toBe(['width_px' => 1280, 'height_px' => 720]);
+});
+
 it('fills the website: a hero with its photo, three steps, services, questions and a post', function (): void {
     SiteFixtures::boot();
     websiteSampleSeed();

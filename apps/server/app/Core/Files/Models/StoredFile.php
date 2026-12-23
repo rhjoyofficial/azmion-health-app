@@ -23,6 +23,8 @@ use InvalidArgumentException;
  * @property string $object_key
  * @property string $mime
  * @property int $size_bytes
+ * @property int|null $width_px a website picture only: whole pixels as stored; null with height_px when not measured
+ * @property int|null $height_px
  * @property string $sha256 64 hex characters (bytea in the database)
  * @property Encryption $encryption
  * @property string|null $wrapped_data_key
@@ -96,6 +98,8 @@ final class StoredFile extends Model implements DeclaresAuditFields
             'bucket' => Bucket::class,
             'encryption' => Encryption::class,
             'size_bytes' => 'integer',
+            'width_px' => 'integer',
+            'height_px' => 'integer',
             'original_name_enc' => 'encrypted',
             'deleted_at' => 'immutable_datetime',
             'created_at' => 'immutable_datetime',

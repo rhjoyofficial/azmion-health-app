@@ -130,17 +130,19 @@ it('publishes no key a stored block has by accident', function (): void {
     ]);
 });
 
-// width and height: the contract has them, the size of an original is not stored yet, so both are null.
+// width and height are the original's own (files.width_px, height_px); null for a picture whose size is not filled yet.
 it('sends a picture with all its copies, small to large, and never its file id as a key', function (): void {
     $picture = CmsFixtures::liveImage()->id;
     $plain = CmsFixtures::liveImage()->id;
+    SiteFixturesCms::pictureSize($picture, 1200, 700);
+    SiteFixturesCms::pictureSize($plain, null, null);
     SiteFixtures::imageCopy($picture, 960, 300 * 1024);
     SiteFixtures::imageCopy($picture, 480, 30 * 1024);
 
     $sent = siteCmsBlocks([CmsFixtures::imageBlock($picture, 'A doctor', 'In Barguna'), CmsFixtures::imageBlock($plain, '')]);
 
     expect($sent)->toBe([
-        ['type' => 'image', 'url' => "/media/{$picture}/960", 'width' => null, 'height' => null, 'copies' => [
+        ['type' => 'image', 'url' => "/media/{$picture}/960", 'width' => 1200, 'height' => 700, 'copies' => [
             ['url' => "/media/{$picture}/480", 'width' => 480], ['url' => "/media/{$picture}/960", 'width' => 960],
         ], 'alt' => 'A doctor', 'caption' => 'In Barguna', 'missing' => null],
         ['type' => 'image', 'url' => "/media/{$plain}", 'width' => null, 'height' => null, 'copies' => [], 'alt' => '', 'caption' => null, 'missing' => null],
@@ -150,6 +152,10 @@ it('sends a picture with all its copies, small to large, and never its file id a
 it('sends in low data the smallest copy, or the original of a picture too narrow for copies, when it is small enough, else the alt text only', function (): void {
     SiteFixtures::setting('low_data.image_max_kb', 40);
     [$small, $large, $light, $heavy] = array_map(fn (): string => CmsFixtures::liveImage()->id, range(1, 4));
+    SiteFixturesCms::pictureSize($small, 1200, 700);
+    SiteFixturesCms::pictureSize($large, 1000, 500);
+    SiteFixturesCms::pictureSize($light, 300, 200);
+    SiteFixturesCms::pictureSize($heavy, 300, 200);
     SiteFixtures::imageCopy($small, 960, 90 * 1024);
     SiteFixtures::imageCopy($small, 480, 40 * 1024);
     SiteFixtures::imageCopy($large, 480, 40 * 1024 + 1);
@@ -162,19 +168,22 @@ it('sends in low data the smallest copy, or the original of a picture too narrow
     ], SiteFixturesCms::lowData());
 
     expect($sent)->toBe([
-        ['type' => 'image', 'url' => "/media/{$small}/480", 'width' => null, 'height' => null, 'copies' => [], 'alt' => 'Small', 'caption' => 'Caption', 'missing' => null],
+        ['type' => 'image', 'url' => "/media/{$small}/480", 'width' => 1200, 'height' => 700, 'copies' => [], 'alt' => 'Small', 'caption' => 'Caption', 'missing' => null],
         ['type' => 'image', 'url' => null, 'width' => null, 'height' => null, 'copies' => [], 'alt' => 'Large', 'caption' => 'Caption', 'missing' => 'low_data'],
-        ['type' => 'image', 'url' => "/media/{$light}", 'width' => null, 'height' => null, 'copies' => [], 'alt' => 'Light', 'caption' => null, 'missing' => null],
+        ['type' => 'image', 'url' => "/media/{$light}", 'width' => 300, 'height' => 200, 'copies' => [], 'alt' => 'Light', 'caption' => null, 'missing' => null],
         ['type' => 'image', 'url' => null, 'width' => null, 'height' => null, 'copies' => [], 'alt' => 'Heavy', 'caption' => null, 'missing' => 'low_data'],
     ]);
 
-    // The sizes of all originals without a copy are one read more, in low data only.
-    $reads = SiteFixtures::queries(fn () => $this->withUnencryptedCookies(SiteFixturesCms::lowData())->get('/bn/about')->assertOk());
-    expect(array_filter($reads, fn (string $sql): bool => str_contains($sql, '"files"') || str_contains($sql, 'FROM files')))->toHaveCount(2);
+    // The copies, the bytes and the size of every picture of the page are one read, with and without low data.
+    foreach ([SiteFixturesCms::lowData(), ['dorodi_low_data' => '0']] as $cookies) {
+        $reads = SiteFixtures::queries(fn () => $this->withUnencryptedCookies($cookies)->get('/bn/about')->assertOk());
+        expect(array_filter($reads, fn (string $sql): bool => str_contains($sql, '"files"') || str_contains($sql, 'FROM files')))->toHaveCount(1);
+    }
 });
 
 it('takes back with a picture what it showed: no alt text, no caption, no address', function (array $cookies): void {
     $picture = CmsFixtures::liveImage()->id;
+    SiteFixturesCms::pictureSize($picture, 1200, 700);
     SiteFixtures::imageCopy($picture, 480);
     DB::table('files')->where('id', $picture)->update(['deleted_at' => SiteFixturesCms::ago('1 minute')]);
 
