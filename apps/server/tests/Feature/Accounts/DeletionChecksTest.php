@@ -112,6 +112,8 @@ it('stops on a legal hold on the person or on a consult', function (string $mome
 
 it('stops for the last adult who can keep a family with dependants, a switched-off dependant included', function (string $moment): void {
     [$user, $person, $group, $child] = RightsFixtures::family();
+    // The database switches nobody off who is the only adult in use (003090). Rafiq is one, and may keep nobody.
+    PeopleFixtures::adult($group, PeopleFixtures::patient('Rafiq Ali')[1], manages: false);
     $request = dckRequest($moment, $person, $user);
     expect(dckAsk($moment, $request))->toBe(['last_adult_with_dependants', 'last_adult', []]);
 

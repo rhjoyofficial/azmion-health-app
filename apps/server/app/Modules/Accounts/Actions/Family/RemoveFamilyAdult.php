@@ -25,7 +25,9 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  * dependant (RemoveDependant). The adult keeps their own record and loses the family's at once. No step-up: it only
  * takes access away, and a wrong acceptance must be undone in one tap (decision 14). While the deletion of a dependant of
  * this family waits, an adult who manages dependants stays (409 `deletion_waiting`, CR-28): each manager can keep the child
- * alone, and the holder must not put the other parent out before they press "Keep". Leaving by oneself stays possible.
+ * alone, and the holder must not put the other parent out before they press "Keep". A deletion this adult asked for
+ * protects them from nothing (review RW8F0, L4): while it is open it ends with the removal (LostRequests), and an accepted
+ * one stays for the holder, who can keep the child. Leaving by oneself stays possible.
  */
 final class RemoveFamilyAdult
 {
@@ -49,7 +51,7 @@ final class RemoveFamilyAdult
             $row ?? throw new NotFoundHttpException;
             $person = Person::query()->findOrFail($row->person_id);
             $removed = User::query()->findOrFail($person->user_id);
-            if ($row->can_manage_dependants && $this->deletionWaits($groupId)) {
+            if ($row->can_manage_dependants && $this->deletionWaits($groupId, $removed)) {
                 throw new AccountsProblem('deletion_waiting', 409);
             }
 
@@ -65,10 +67,11 @@ final class RemoveFamilyAdult
         }, 2);
     }
 
-    /** A deletion of a dependant of this family is asked, or accepted and waits for its date. */
-    private function deletionWaits(string $groupId): bool
+    /** A deletion of a dependant of this family is asked, or accepted and waits for its date, by anybody but the adult to remove. */
+    private function deletionWaits(string $groupId, User $removed): bool
     {
         return DataRightsRequest::query()->where('type', 'deletion')->whereIn('status', DataRequests::LIVE)
+            ->whereRaw('requested_by IS DISTINCT FROM ?', [$removed->id])
             ->whereIn('person_id', FamilyMember::query()->select('person_id')->where('family_group_id', $groupId)->where('member_role', 'dependant')->whereNull('left_at'))
             ->exists();
     }

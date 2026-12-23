@@ -45,6 +45,9 @@ final class EndCaregiverLink
             : $this->guard->authorize($actor, (string) $seen->person_id, Scope::Manage);
 
         DB::transaction(function () use ($actor, $linkId, $byCaregiver, $seen): void {
+            // The consent row below needs the person row, and an accept that lets another caregiver in takes the person and
+            // then the logins: so it comes before them here too (review RW8F0, M5).
+            Person::query()->whereKey($seen->person_id)->lock('for key share')->firstOrFail();
             $this->links->lockLogins($seen);
             $link = $this->links->find($linkId, lock: true);
             $person = Person::query()->findOrFail($link->person_id);

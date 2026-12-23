@@ -60,6 +60,17 @@ final class Person extends Model
         $query->whereRaw(SwitchedOff::openSql('persons'));
     }
 
+    /**
+     * A person who is still there: open() and the switched-off. Only for a row that must outlive the wait of a deletion
+     * (whom something is shared with or hidden from, and the name in such a row); it never says that a record may be read.
+     *
+     * @param  Builder<static>  $query
+     */
+    public function scopePresent(Builder $query): void
+    {
+        $query->whereRaw(SwitchedOff::presentSql('persons'));
+    }
+
     /** @return BelongsTo<User, $this> */
     public function user(): BelongsTo
     {
