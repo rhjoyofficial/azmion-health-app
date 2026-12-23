@@ -15,6 +15,7 @@ use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AccountsPagesContract;
+use Tests\Support\FlowsFixtures;
 use Tests\Support\PeopleFixtures;
 
 /*
@@ -146,6 +147,9 @@ it('shows the holder each member with what may be done, the waiting invitations 
         'phone_hash' => BlindIndex::of(BlindIndex::PHONE, '+8801711000321'), 'expires_at' => CarbonImmutable::now()->addDays(7),
     ]);
     PeopleFixtures::web($user);
+
+    // The consent given with the add form: nothing is due (decision 50).
+    FlowsFixtures::consent($user, $child->id);
 
     [$component, $props] = PeopleFixtures::page('/app/family');
     $view = famGroupOf($props, $group->id);

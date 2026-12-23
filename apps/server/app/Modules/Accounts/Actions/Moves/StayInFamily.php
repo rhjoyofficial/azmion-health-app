@@ -9,6 +9,7 @@ use App\Core\Auth\Contracts\StillSignedIn;
 use App\Core\Notify\NotificationLink;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Consent\RecordConsent;
 use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
 use App\Modules\Accounts\Models\FamilyMember;
 use App\Modules\Accounts\Models\Person;
@@ -30,6 +31,7 @@ final class StayInFamily
     public function __construct(
         private readonly Families $families,
         private readonly ConsentRows $consent,
+        private readonly RecordConsent $record,
         private readonly SecondStepLock $logins,
         private readonly StillSignedIn $signedIn,
         private readonly AuditLogger $audit,
@@ -39,14 +41,15 @@ final class StayInFamily
     /**
      * @param  array<array-key, mixed>  $ticks
      * @param  array<array-key, mixed>  $versions
+     * @param  string|null  $shownLocale  the language of the text that was ticked; null: no text was sent, and no version either
      * @return Person the own person, whose sharing page is next
      */
-    public function handle(User $youngPerson, array $ticks, array $versions): Person
+    public function handle(User $youngPerson, array $ticks, array $versions, ?string $shownLocale): Person
     {
         $seen = StayOffer::of($youngPerson) ?? throw new NotFoundHttpException;
         $this->consent->assertTicked($this->consent->current(AcceptInvitation::MEMBERSHIP), $ticks, $versions);
 
-        return DB::transaction(function () use ($youngPerson, $seen): Person {
+        return DB::transaction(function () use ($youngPerson, $seen, $versions, $shownLocale): Person {
             $this->families->lock($seen->group->id);
             $this->families->ownPerson($youngPerson);
             Person::query()->whereKey($seen->person->id)->lock('for key share')->firstOrFail();
@@ -58,6 +61,9 @@ final class StayInFamily
             $this->signedIn->assert($youngPerson->id);
             // Once more under the locks: a second press, or a family that ended, finds no offer.
             $offer = StayOffer::of($youngPerson) ?? throw new NotFoundHttpException;
+            // Again and held: a text published since the ticks were checked is not the one that was read.
+            $membership = $this->consent->held($shownLocale, AcceptInvitation::MEMBERSHIP)->firstOrFail();
+            ConsentRows::assertVersion($membership, $versions);
 
             $now = $this->clock->now();
             $row = $this->families->mapped(fn (): FamilyMember => FamilyMember::query()->create([
@@ -65,7 +71,7 @@ final class StayInFamily
                 'can_manage_dependants' => false, 'joined_at' => $now, 'created_at' => $now, 'updated_at' => $now,
             ]));
             $this->audit->audit('family_member.added', $row, after: ['member_role' => 'adult', 'relationship' => $offer->relationship]);
-            $this->consent->write($youngPerson, $offer->person->id, $this->consent->current(AcceptInvitation::MEMBERSHIP)->firstOrFail(), 'given', 'family');
+            $this->record->handle($offer->person->id, $membership, 'given', 'in_app_tick', 'family', $youngPerson);
             $holder = User::query()->find($offer->group->holder_user_id);
             if ($holder !== null) {
                 AccountNotices::sendAfterCommit($holder, 'accounts.invitation_accepted', ['name' => $offer->person->display_name], new NotificationLink('family_member', $row->id), $offer->person->id);

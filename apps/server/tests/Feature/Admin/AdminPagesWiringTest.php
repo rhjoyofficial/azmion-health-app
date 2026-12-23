@@ -11,6 +11,9 @@ use App\Modules\Admin\Models\Area;
 use Tests\Support\AccessFixtures;
 use Tests\Support\AdminPagesContract;
 use Tests\Support\CmsFixtures;
+use Tests\Support\MoveFixtures;
+use Tests\Support\PeopleFixtures;
+use Tests\Support\RightsFixtures;
 use Tests\Support\RuleSetFixtures;
 use Tests\Support\SettingsFixtures;
 
@@ -22,25 +25,23 @@ use Tests\Support\SettingsFixtures;
  * Shared props (SharedPropsTest pins that set) are left out, unless the page type names one itself.
  */
 
-const ADMIN_WIRING_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem'];
+const ADMIN_WIRING_SHARED_PROPS = ['errors', 'brand', 'prefs', 'auth', 'sampleMode', 'sidebar', 'sessionTimeout', 'notices', 'stepUp', 'problem', 'pickedPerson'];
 
-/** Every component this file visits; the contract may list no page this file does not visit, except the list below. */
+/** Every component this file visits; the contract may list no page this file does not visit. */
 const ADMIN_WIRING_COMPONENTS = [
     'admin/settings/index', 'admin/settings/show', 'admin/settings/history', 'admin/brand/index', 'admin/brand/history',
     'admin/areas/index', 'admin/rule-data/index', 'admin/rule-data/show', 'admin/rule-data/diff', 'admin/roles/index',
     'admin/roles/show', 'admin/staff/index', 'admin/staff/show', 'admin/staff/approvals', 'admin/cms/index',
     'admin/cms/edit', 'admin/history',
-];
-
-/**
- * The 9 WP-08 admin pages, in the contract since plan-WP-08 step 1 and visited by no test until step 4 wires them to
- * their controllers. Named one by one, so a page in neither list, a missing one or one in both still fails.
- */
-const ADMIN_WIRING_NOT_YET_VISITED = [
+    // WP-08 (plan-WP-08 step 4).
     'admin/accounts/lookup', 'admin/accounts/phone-moves', 'admin/accounts/phone-move', 'admin/data-rights/index',
     'admin/data-rights/show', 'admin/consent-texts/index', 'admin/consent-texts/edit', 'admin/consent-log',
     'admin/legal-holds',
 ];
+
+afterEach(function (): void {
+    RightsFixtures::cleanFiles();
+});
 
 beforeEach(function (): void {
     $this->clock = AccessFixtures::boot();
@@ -69,7 +70,7 @@ function adminWiringPage(mixed $test, string $url, string $component): array
 }
 
 it('reads every page type of the contract and rejects a missing, an extra or a nested key', function (): void {
-    expect(array_keys(AdminPagesContract::components()))->toEqualCanonicalizing([...ADMIN_WIRING_COMPONENTS, ...ADMIN_WIRING_NOT_YET_VISITED])
+    expect(array_keys(AdminPagesContract::components()))->toEqualCanonicalizing(ADMIN_WIRING_COMPONENTS)
         ->and(AdminPagesContract::typeMismatches('RecordHistoryPageProps', [
             'subject' => ['type' => 'role', 'label' => 'x'],
             'history' => ['data' => [['id' => 'a']], 'meta' => [], 'links' => []],
@@ -176,4 +177,60 @@ it('the record history page of each record type', function (): void {
     }
 
     expect($history['history']['data'])->toHaveCount(1);
+});
+
+/** Posts a search of staff ({phone, reason}) and gives the address it led to. */
+function adminWiringSearch(mixed $test, string $page, string $phone): string
+{
+    $response = $test->withHeaders(SettingsFixtures::inertia("http://localhost{$page}"))->post("{$page}/search", ['phone' => $phone, 'reason' => 'The patient asked for help on the phone']);
+    $test->flushHeaders();
+    $response->assertStatus(303)->assertSessionHasNoErrors();
+
+    return (string) parse_url((string) $response->headers->get('Location'), PHP_URL_PATH);
+}
+
+it('the account look-up and the consent log, empty and with the person they found', function (): void {
+    [$patient] = PeopleFixtures::patient('Rahima Begum');
+    $phone = (string) $patient->phone_enc;
+    RightsFixtures::panel($this->admin, stepUp: true);
+
+    adminWiringPage($this, '/admin/accounts', 'admin/accounts/lookup');
+    $found = adminWiringPage($this, adminWiringSearch($this, '/admin/accounts', $phone), 'admin/accounts/lookup');
+    adminWiringPage($this, '/admin/consent-log', 'admin/consent-log');
+    $log = adminWiringPage($this, adminWiringSearch($this, '/admin/consent-log', $phone), 'admin/consent-log');
+
+    expect($found['account'])->not->toBeNull()
+        ->and(json_encode($log))->toContain('signup_required');
+});
+
+it('the number moves that wait and one of them, with its evidence', function (): void {
+    [$patient] = PeopleFixtures::patient('Rahima Begum');
+    $move = MoveFixtures::request($patient);
+    RightsFixtures::panel($this->admin, stepUp: true);
+
+    $list = adminWiringPage($this, '/admin/phone-moves', 'admin/accounts/phone-moves');
+    $show = adminWiringPage($this, "/admin/phone-moves/{$move->id}", 'admin/accounts/phone-move');
+
+    expect(json_encode($list))->toContain($move->id)->and(json_encode($show))->toContain($move->id);
+});
+
+it('the data requests and one of them, and the legal holds', function (): void {
+    [$patient, $person] = PeopleFixtures::patient('Rahima Begum');
+    [$request] = RightsFixtures::export($patient, $person);
+    RightsFixtures::panel($this->admin, stepUp: true);
+    PeopleFixtures::form('post', '/admin/legal-holds', ['person_id' => $person->id, 'reason' => 'A court asked us to keep this record'], '/admin/legal-holds')
+        ->assertSessionHasNoErrors();
+
+    $list = adminWiringPage($this, '/admin/data-requests', 'admin/data-rights/index');
+    adminWiringPage($this, "/admin/data-requests/{$request->id}", 'admin/data-rights/show');
+    $holds = adminWiringPage($this, '/admin/legal-holds', 'admin/legal-holds');
+
+    expect(json_encode($list))->toContain($request->id)->and(json_encode($holds))->toContain($person->id);
+});
+
+it('the consent texts and the editor of one version', function (): void {
+    $list = adminWiringPage($this, '/admin/consent-texts', 'admin/consent-texts/index');
+    adminWiringPage($this, '/admin/consent-texts/signup_required/1', 'admin/consent-texts/edit');
+
+    expect(json_encode($list))->toContain('signup_required');
 });

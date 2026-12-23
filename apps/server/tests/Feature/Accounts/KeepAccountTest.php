@@ -78,7 +78,7 @@ function kaGate(string $side): ?string
 function kaPage(): array
 {
     $page = json_decode((string) json_encode(PeopleFixtures::visit(KA_PAGE)->assertOk()->viewData('page')), true);
-    $props = array_diff_key($page['props'], array_flip(['errors', 'notices', 'brand', 'prefs', 'auth', 'sampleMode', 'sessionTimeout', 'sidebar', 'stepUp']));
+    $props = array_diff_key($page['props'], array_flip(['errors', 'notices', 'brand', 'prefs', 'auth', 'sampleMode', 'sessionTimeout', 'sidebar', 'stepUp', 'pickedPerson']));
     expect($page['component'])->toBe('patient/auth/keep-account')
         ->and(AccountsPagesContract::typeMismatches('KeepAccountPageProps', $props))->toBe([]);
 

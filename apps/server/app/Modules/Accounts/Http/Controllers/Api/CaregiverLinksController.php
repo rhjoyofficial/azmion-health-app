@@ -11,6 +11,7 @@ use App\Modules\Accounts\Actions\Invitations\AcceptInvitation;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Requests\AcceptInvitationRequest;
 use App\Modules\Accounts\Http\Requests\CaregiverRequest;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Models\CaregiverLink;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\CaregiverLinks;
@@ -29,7 +30,7 @@ final class CaregiverLinksController
 {
     public function store(CaregiverRequest $request, InviteCaregiver $invite): JsonResponse
     {
-        $issued = $invite->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->phone(), $request->scopes(), $request->endPresetDays(), $request->versions());
+        $issued = $invite->handle(AccountPages::user($request), BindPerson::person($request)->id, $request->phone(), $request->scopes(), $request->endPresetDays(), $request->versions(), ShownLocale::of($request));
 
         return response()->json([
             'id' => $issued->invitation->id,

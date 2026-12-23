@@ -555,7 +555,7 @@ export type ReceivedInvitationRow = {
     documents: AccountConsentText[];
     /** caregiver: "Accepting turns on two-step sign-in for your account" (decision 4). */
     turnsOnTwoStep: boolean;
-    /** POST { code, ticks, versions }; own_account: code null, and shownLocale, the language of the texts shown. */
+    /** POST { code, ticks, versions, shownLocale } (shownLocale only with `documents`); own_account: code null. */
     acceptUrl: string;
     /** POST. */
     declineUrl: string;
@@ -608,7 +608,7 @@ export type OwnAccountStayPageProps = {
     /** family_membership. */
     documents: AccountConsentText[];
     actions: {
-        /** POST { ticks, versions }; it leads to the sharing page. */
+        /** POST { ticks, versions, shownLocale }; it leads to the sharing page. */
         stay: string;
         /** GET PA-86, "Not now". */
         back: string;

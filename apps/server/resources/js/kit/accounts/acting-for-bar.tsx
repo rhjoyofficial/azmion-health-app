@@ -1,7 +1,7 @@
 // The acting-for bar of the patient web (spec/06 section 0 and PA-17, plan-WP-08 decision 2): it
 // stays under the top bar of every page while the picked person is not the viewer's own, so nobody
 // forgets whose record they are in. The picked person comes from ONE shared prop, `pickedPerson`
-// (`{ personId, name }`, or null), which the server checks again on every request; this bar gives
+// (`{ personId, name, backUrl }`, or null), which the server checks again on every request; this bar gives
 // no access and reads nothing else. Same fixed ink on a light tint as the kit's other bars. It is
 // a region of its own, because it stands outside the header and the main part of the page.
 import { Link, usePage } from '@inertiajs/react';
@@ -10,26 +10,11 @@ import { useId } from 'react';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { cn } from '@/lib/utils';
-
-/**
- * The shared prop of the patient surface (decision 2). `backUrl` is not in the contract yet: the
- * plan names no route that clears the pick, so the bar shows "Back to me" only when it arrives.
- */
-export type PickedPerson = {
-    personId: string;
-    name: string;
-    /** POST: clears the picked person (back to the viewer's own account). */
-    backUrl?: string | null;
-};
+import type { SharedPickedPerson } from '@/types/auth';
 
 /** The picked person of the shared props; null for the own account, a guest and other surfaces. */
-export function usePickedPerson(): PickedPerson | null {
-    const { props } = usePage();
-
-    return (
-        (props as unknown as { pickedPerson?: PickedPerson | null })
-            .pickedPerson ?? null
-    );
+export function usePickedPerson(): SharedPickedPerson {
+    return usePage().props.pickedPerson ?? null;
 }
 
 export function ActingForPersonBar({

@@ -140,6 +140,7 @@ describe('consentTextPayload', () => {
         ).toEqual({
             ticks: { family_membership: true, signup_optional: false },
             versions: { family_membership: 2, signup_optional: 5 },
+            shownLocale: 'en',
         });
     });
 });

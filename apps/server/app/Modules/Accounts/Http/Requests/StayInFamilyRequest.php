@@ -12,10 +12,10 @@ final class StayInFamilyRequest extends FormRequest
 {
     use ProblemValidation;
 
-    /** @return array<string, list<string>> */
+    /** @return array<string, list<mixed>> */
     public function rules(): array
     {
-        return ['ticks' => ['sometimes', 'nullable', 'array'], 'versions' => ['sometimes', 'nullable', 'array']];
+        return ['ticks' => ['sometimes', 'nullable', 'array'], 'versions' => ['sometimes', 'nullable', 'array'], ShownLocale::FIELD => ShownLocale::withVersions()];
     }
 
     /** @return array<array-key, bool> */

@@ -10,6 +10,7 @@ use App\Core\Time\Clock;
 use App\Models\User;
 use App\Modules\Accounts\Models\Person;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 
@@ -24,6 +25,9 @@ final class PeopleLists
     private const array ALL_SCOPES = [
         'profile', 'bookings', 'consults', 'consult_on_behalf', 'prescriptions', 'vault_all', 'payments', 'recordings', 'act_for', 'manage',
     ];
+
+    /** The picker is no list to page through: more people than this are found on the family and caregiver pages. */
+    private const int PICKER_MAX = 100;
 
     /** The user (one placeholder) is a live holder or managing adult of the family this person is a dependant of. */
     private const string MANAGES = <<<'SQL'
@@ -64,6 +68,39 @@ final class PeopleLists
      */
     public function people(User $viewer, ListQuery $list): Paginated
     {
+        return $list->defaultSort('display_name')->pages($this->peopleOf($viewer))->through(fn (Person $person): array => self::personRow($viewer, $person));
+    }
+
+    /**
+     * The same people for the picker of the home page (decision 2), by name after the own person.
+     *
+     * @return list<array{personId: string, name: string, kind: string, relationship: string|null}> kind: self, dependant or cared_for
+     */
+    public function pickable(User $viewer): array
+    {
+        $rows = $this->peopleOf($viewer)
+            ->selectRaw("(SELECT d.relationship FROM family_members d WHERE d.person_id = persons.id AND d.member_role = 'dependant'
+                AND d.left_at IS NULL ORDER BY d.joined_at, d.id LIMIT 1) AS relationship")
+            ->orderBy('display_name')->orderBy('id')->limit(self::PICKER_MAX)->get();
+
+        return array_values($rows->map(function (Person $person) use ($viewer): array {
+            $kind = match (self::basisOf($viewer, $person)) {
+                PersonBasis::Own => 'self',
+                PersonBasis::FamilyManager => 'dependant',
+                default => 'cared_for',
+            };
+            $relationship = $person->getAttribute('relationship');
+
+            return [
+                'personId' => $person->id, 'name' => $person->display_name, 'kind' => $kind,
+                'relationship' => $kind === 'dependant' && is_string($relationship) ? $relationship : null,
+            ];
+        })->all());
+    }
+
+    /** @return Builder<Person> the people of people(), each with `manages` and `caregiver_scopes`, the own person first */
+    private function peopleOf(User $viewer): Builder
+    {
         $now = $this->clock->now()->format('Y-m-d H:i:s.uP');
         $manages = self::MANAGES;
         $scopes = <<<'SQL'
@@ -76,25 +113,30 @@ final class PeopleLists
         $scopeValues = [$viewer->id, $now, $now, $viewer->id, $now];
 
         $actsForOthers = Gate::forUser($viewer)->allows(AccountPermissions::ACTING_FOR);
-        $query = Person::query()->select('persons.*')
+
+        return Person::query()->select('persons.*')
             ->selectRaw("{$manages} AS manages", [$viewer->id])
             ->selectRaw("{$scopes} AS caregiver_scopes", $scopeValues)
             ->open()
             ->where(fn ($people) => $people->where('user_id', $viewer->id)
                 ->when($actsForOthers, fn ($people) => $people->orWhereRaw($manages, [$viewer->id])->orWhereRaw("{$scopes} IS NOT NULL", $scopeValues)))
             ->orderByRaw('(user_id IS NOT DISTINCT FROM ?) DESC', [$viewer->id]);
+    }
 
-        return $list->defaultSort('display_name')->pages($query)->through(fn (Person $person): array => self::personRow($viewer, $person));
+    /** What the viewer is to a row of peopleOf(). */
+    private static function basisOf(User $viewer, Person $person): PersonBasis
+    {
+        return match (true) {
+            $person->user_id === $viewer->id => PersonBasis::Own,
+            (bool) $person->getAttribute('manages') => PersonBasis::FamilyManager,
+            default => PersonBasis::Caregiver,
+        };
     }
 
     /** @return array{id: string, name: string, basis: string, scopes: list<string>} */
     private static function personRow(User $viewer, Person $person): array
     {
-        $basis = match (true) {
-            $person->user_id === $viewer->id => PersonBasis::Own,
-            (bool) $person->getAttribute('manages') => PersonBasis::FamilyManager,
-            default => PersonBasis::Caregiver,
-        };
+        $basis = self::basisOf($viewer, $person);
 
         return [
             'id' => $person->id,

@@ -26,7 +26,7 @@ final class AcceptInvitationRequest extends FormRequest
             'code' => [Rule::requiredIf(! in_array($this->kind(), [null, 'own_account'], true)), 'nullable', 'string', 'digits:6'],
             'ticks' => ['sometimes', 'nullable', 'array'],
             'versions' => ['sometimes', 'nullable', 'array'],
-            'shownLocale' => ['sometimes', 'nullable', 'string', Rule::in(['bn', 'en'])],
+            ShownLocale::FIELD => ShownLocale::withVersions(),
         ];
     }
 
@@ -42,12 +42,6 @@ final class AcceptInvitationRequest extends FormRequest
     public function kind(): ?string
     {
         return $this->kind ??= app(ReceivedInvitations::class)->kindOf(AccountPages::user($this), strtolower((string) $this->route('invitation')));
-    }
-
-    /** The language of the texts the page showed (own_account); the page's own when it was not sent. */
-    public function shownLocale(): string
-    {
-        return $this->string('shownLocale')->toString() ?: app()->getLocale();
     }
 
     public function code(): string

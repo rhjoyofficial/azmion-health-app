@@ -7,11 +7,13 @@ namespace App\Modules\Accounts\Actions\Caregivers;
 use App\Core\Audit\AuditLogger;
 use App\Core\Time\Clock;
 use App\Models\User;
+use App\Modules\Accounts\Actions\Consent\RecordConsent;
 use App\Modules\Accounts\Actions\Support\SyncPatientSideRoles;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\CaregiverLinks;
 use App\Modules\Accounts\Support\ConsentRows;
+use App\Modules\Accounts\Support\ConsentTarget;
 use App\Modules\Accounts\Support\Families;
 use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\Scope;
@@ -29,6 +31,7 @@ final class EndCaregiverLink
         private readonly CaregiverLinks $links,
         private readonly Families $families,
         private readonly ConsentRows $consent,
+        private readonly RecordConsent $record,
         private readonly SyncPatientSideRoles $roles,
         private readonly AuditLogger $audit,
         private readonly Clock $clock,
@@ -57,7 +60,10 @@ final class EndCaregiverLink
             $link->forceFill(['status' => 'revoked', 'revoked_at' => $now, 'ended_by' => $actor->id, 'updated_at' => $now])->save();
             $this->audit->audit('caregiver_link.ended', $link, before: ['status' => 'active'], after: ['status' => 'revoked', 'ended_by' => $actor->id]);
             $this->links->close($actor, $link, 'link_ended');
-            $this->consent->write($actor, $person->id, $this->consent->current(InviteCaregiver::CONSENT)->firstOrFail(), 'withdrawn', 'caregiver_link', 'caregiver_link', (string) $link->id);
+            $document = $this->consent->held(null, InviteCaregiver::CONSENT)->firstOrFail();
+            $byCaregiver
+                ? $this->record->endOfLink($actor, $link, $document)
+                : $this->record->handle($person->id, $document, 'withdrawn', 'in_app_tick', 'caregiver_link', $actor, target: new ConsentTarget('caregiver_link', (string) $link->id));
             $values = ['caregiver' => (string) Person::query()->where('user_id', $caregiver->id)->value('display_name'), 'name' => $person->display_name];
             foreach ($byCaregiver ? $this->families->managersOf($person) : [$caregiver] as $other) {
                 AccountNotices::sendAfterCommit($other, 'accounts.caregiver_link_ended', $values, personId: $person->id);

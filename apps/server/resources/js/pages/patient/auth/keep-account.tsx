@@ -95,10 +95,7 @@ export default function KeepAccount(props: KeepAccountPageProps) {
             choice: next,
             // Whoever leaves gives no consent on the way out.
             ...(next === 'keep' && consent !== null
-                ? {
-                      ...consentTextPayload(texts, ticks),
-                      shownLocale: consent.locale,
-                  }
+                ? consentTextPayload(texts, ticks)
                 : {}),
         });
     };

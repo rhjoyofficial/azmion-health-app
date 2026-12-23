@@ -281,6 +281,7 @@ describe('invitations page', () => {
             code: '481205',
             ticks: { family_membership: true },
             versions: { family_membership: 2 },
+            shownLocale: 'en',
         });
     });
 

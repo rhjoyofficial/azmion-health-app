@@ -11,6 +11,7 @@ use App\Modules\Accounts\Actions\Caregivers\InviteCaregiver;
 use App\Modules\Accounts\Actions\Invitations\CancelInvitation;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Requests\CaregiverRequest;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\CaregiverLinks;
@@ -54,7 +55,7 @@ final class CaregiverController
     public function store(CaregiverRequest $request, InviteCaregiver $invite): RedirectResponse
     {
         $person = BindPerson::person($request);
-        $issued = $invite->handle(AccountPages::user($request), $person->id, $request->phone(), $request->scopes(), $request->endPresetDays(), $request->versions());
+        $issued = $invite->handle(AccountPages::user($request), $person->id, $request->phone(), $request->scopes(), $request->endPresetDays(), $request->versions(), ShownLocale::of($request));
         IssuedCode::put($request, IssuedCode::CAREGIVER, $issued);
 
         return redirect()->to("/app/people/{$person->id}/caregivers/new", 303);

@@ -79,7 +79,7 @@ it('asks for the declaration when an edit makes a dependant an adult, on the web
     expect(srpBirth($child))->toBe($adult)->and(srpDeclared($child))->toBe(1);
     $row = ConsentRecord::query()->where('person_id', $child->id)->orderByDesc('id')->firstOrFail();
     expect($row->only(['given_by_user_id', 'action', 'context', 'method']))->toBe(['given_by_user_id' => $user->id, 'action' => 'given', 'context' => 'dependant', 'method' => 'in_app_tick']);
-    ActingFor::assertAuditedActingFor($child->id, 'consent.recorded');
+    ActingFor::assertAuditedActingFor($child->id, 'consent.given');
 
     // Declared is declared: another adult birth date asks nothing more.
     $again = srpSave($side, $user, $child->refresh(), '1961-02-01');

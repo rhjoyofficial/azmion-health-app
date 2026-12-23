@@ -92,6 +92,11 @@ final class PhoneMoveController
     {
         $viewer = self::viewer($request);
         $found = self::find($move);
+        $owner = Person::query()->where('user_id', $found->user_id)->first();
+        if ($owner !== null) {
+            // The page tells about one person: each look is logged, as on the look-up page (decision 36).
+            $access->log($owner->id, $owner, AccessBasis::StaffPermission);
+        }
         $open = in_array($found->status, ['pending', 'verified'], true);
         $closesAt = $open ? MoveWait::closesAt($found) : null;
         // Past its 14 days only a refusal is left to it, whether or not the job that closes it came round.
@@ -111,7 +116,7 @@ final class PhoneMoveController
                 'requestId' => $found->id,
                 'returns' => $found->returns,
                 'firstMove' => $first === null ? null : ['viewerChecked' => $wasFirstChecker, 'changedSince' => $this->changedSince($found, $first, $access)] + $this->firstMove($first, $files),
-                'accountName' => $this->accountName($found, Person::query()->where('user_id', $found->user_id)->value('display_name')),
+                'accountName' => $this->accountName($found, $owner?->display_name),
                 'oldPhoneMasked' => $open ? self::masked($found->user?->phone_enc) : null,
                 'newPhoneMasked' => $found->new_phone_enc === null ? null : self::masked($found->new_phone_enc),
                 'status' => $found->status,

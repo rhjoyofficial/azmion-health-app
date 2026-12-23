@@ -9,22 +9,9 @@ import { Badge } from '@/kit/display/badge';
 import { useI18n } from '@/kit/i18n/i18n';
 import { AccountSwitcher } from '@/kit/navigation/account';
 import { cn } from '@/lib/utils';
-import type { Relationship } from '@/types/accounts-pages';
+import type { PickerPerson } from '@/types/auth-pages';
 
-/** One person the viewer may pick. Not in the page contract yet: see the hand-back of group E1. */
-export type PickerPerson = {
-    personId: string;
-    name: string;
-    /** The viewer, a dependant the viewer manages, or a person the viewer is caregiver for. */
-    kind: 'self' | 'dependant' | 'cared_for';
-    relationship: Relationship | null;
-    /** A dependant whose consent is due (decision 50); false for everyone else. */
-    consentNeeded: boolean;
-    /** GET the consent page of that dependant; null unless consentNeeded. */
-    consentUrl: string | null;
-    /** POST: makes this person the picked one. */
-    pickUrl: string;
-};
+export type { PickerPerson };
 
 export function PersonPicker({
     people,

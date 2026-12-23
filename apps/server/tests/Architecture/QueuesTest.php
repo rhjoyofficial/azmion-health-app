@@ -3,7 +3,10 @@
 declare(strict_types=1);
 
 use App\Modules\Accounts\Jobs\ExportDataJob;
+use App\Modules\Accounts\Jobs\PublishConsentVersionJob;
+use App\Modules\Admin\Jobs\PromoteScheduledCms;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
+use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
 use Illuminate\Console\Scheduling\Schedule;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Support\Facades\Queue;
@@ -177,6 +180,15 @@ test('the own time limit of a job is below the retry_after of every connection t
         }
     }
 });
+
+// A supervisor tries a job once (config/horizon.php): a job that says nothing is lost at its first hiccup, and two-step
+// would stay off for a whole day, or a published text would ask nobody.
+test('a job that must not be lost is tried three times, with a pause between (spec/01 section 7)', function (string $job): void {
+    $defaults = (new ReflectionClass($job))->getDefaultProperties();
+
+    expect($defaults['tries'] ?? null)->toBe(3)
+        ->and($defaults['backoff'] ?? null)->toBe([60, 300, 900]);
+})->with([TwoStepRoleGuardJob::class, PromoteScheduledCms::class, PublishConsentVersionJob::class]);
 
 test('an export has one worker of its own, on a connection that waits longer than the export may take', function (): void {
     foreach (queuesSupervisors() as $environment => $supervisors) {

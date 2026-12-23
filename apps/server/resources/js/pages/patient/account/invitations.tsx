@@ -91,10 +91,6 @@ function InvitationCard({
                 data: {
                     code: codeLength === null ? null : code,
                     ...consentTextPayload(documents, ticks),
-                    // The sign-up texts are recorded in the language they were read in.
-                    ...(invitation.kind === 'own_account'
-                        ? { shownLocale: documents[0]?.locale }
-                        : {}),
                 },
             },
             {

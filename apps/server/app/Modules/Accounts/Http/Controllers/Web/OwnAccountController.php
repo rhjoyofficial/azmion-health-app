@@ -11,6 +11,7 @@ use App\Modules\Accounts\Actions\Moves\StartOwnAccountMove;
 use App\Modules\Accounts\Actions\Moves\StayInFamily;
 use App\Modules\Accounts\Http\Middleware\BindPerson;
 use App\Modules\Accounts\Http\Requests\OwnAccountRequest;
+use App\Modules\Accounts\Http\Requests\ShownLocale;
 use App\Modules\Accounts\Http\Requests\StayInFamilyRequest;
 use App\Modules\Accounts\Support\AccountPages;
 use App\Modules\Accounts\Support\BirthDate;
@@ -82,7 +83,7 @@ final class OwnAccountController
 
     public function join(StayInFamilyRequest $request, StayInFamily $stay): RedirectResponse
     {
-        $person = $stay->handle(AccountPages::user($request), $request->ticks(), $request->versions());
+        $person = $stay->handle(AccountPages::user($request), $request->ticks(), $request->versions(), ShownLocale::of($request));
 
         // What to share back is the next question, on the page that exists (decision 17).
         return redirect()->to("/app/people/{$person->id}/sharing", 303);

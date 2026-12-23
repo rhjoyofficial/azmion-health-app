@@ -27,7 +27,7 @@ final class CaregiverRequest extends FormRequest
     {
         $offered = $links->offered();
 
-        return ($this->isMethod('post') ? InviteAdultRequest::phoneRules() + ['versions' => ['required', 'array']] : []) + [
+        return ($this->isMethod('post') ? InviteAdultRequest::phoneRules() + ['versions' => ['required', 'array'], ShownLocale::FIELD => ShownLocale::withVersions()] : []) + [
             'scopes' => ['bail', 'present', 'array', function (string $attribute, mixed $value, Closure $fail) use ($offered): void {
                 $scopes = (array) $value;
                 $known = array_filter($scopes, fn (mixed $scope): bool => is_string($scope) && in_array($scope, $offered, true));

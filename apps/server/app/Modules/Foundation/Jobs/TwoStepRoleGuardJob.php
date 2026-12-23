@@ -27,6 +27,11 @@ final class TwoStepRoleGuardJob implements ShouldQueue
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
+    public int $tries = 3;
+
+    /** @var list<int> seconds between the tries (spec/01 section 7) */
+    public array $backoff = [60, 300, 900];
+
     public function handle(TwoStepRoles $roles, TwoStepForcer $forcer, SecondStepLock $lock): void
     {
         $list = $roles->mayDisableList();

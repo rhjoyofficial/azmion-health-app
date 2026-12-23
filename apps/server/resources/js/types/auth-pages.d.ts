@@ -8,6 +8,8 @@
 // with two named exceptions: the TOTP enrolment page (secret text + QR, shown once) and the
 // recovery codes panel (shown once); both pages are history-encrypted and sent with no-store (R20).
 
+import type { Relationship } from './accounts-pages';
+
 /** Where the page is: patient website, doctor console, admin panel. */
 export type AuthSurface = 'patient_web' | 'console' | 'admin';
 
@@ -277,9 +279,36 @@ export type ConsoleHomePageProps = {
     comingIn: string;
 };
 
+/** One person the viewer may pick (PA-17, plan-WP-08 decisions 2 and 50). */
+export type PickerPerson = {
+    personId: string;
+    name: string;
+    /** The viewer, a dependant the viewer manages, or a person the viewer is caregiver for. */
+    kind: 'self' | 'dependant' | 'cared_for';
+    relationship: Relationship | null;
+    /** A dependant whose consent is due (decision 50); false for everyone else. */
+    consentNeeded: boolean;
+    /** GET the consent page of that dependant; null unless consentNeeded. */
+    consentUrl: string | null;
+    /** POST: makes this person the picked one. */
+    pickUrl: string;
+};
+
+/** The picker of the patient home page. */
+export type HomePicker = {
+    /** The viewer first, then the dependants they manage and the people they care for, by name. */
+    people: PickerPerson[];
+    /** The picked person, or the viewer's own person while nobody is picked. */
+    currentId: string;
+    /** GET the family page ("Add family member"); null hides the entry. */
+    addUrl: string | null;
+};
+
 /** Patient home placeholder until WP-08 / WP-10 (component `patient/home`). */
 export type PatientHomePageProps = {
     comingIn: string;
+    /** Null for an account without a person of its own. */
+    picker?: HomePicker | null;
 };
 
 /** AD-61 message log, developer PC only (component `dev/messages`). */

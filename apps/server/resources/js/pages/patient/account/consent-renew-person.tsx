@@ -145,14 +145,10 @@ export default function ConsentRenewPerson(props: ConsentRenewPersonPageProps) {
                                 send({
                                     method: 'post',
                                     url: props.actions.submit,
-                                    data: {
-                                        ...consentTextPayload(
-                                            props.documents,
-                                            ticks,
-                                        ),
-                                        // The language the server says the texts are in, never the toggle of the page.
-                                        shownLocale: props.documents[0]?.locale,
-                                    },
+                                    data: consentTextPayload(
+                                        props.documents,
+                                        ticks,
+                                    ),
                                 });
                             }
                         }}
