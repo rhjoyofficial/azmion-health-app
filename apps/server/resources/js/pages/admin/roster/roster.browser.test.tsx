@@ -113,7 +113,7 @@ describe('the forms of AD-14 on a phone', () => {
                     .first(),
             );
             const cell = page
-                .getByRole('gridcell')
+                .getByRole('cell')
                 .getByText(locale === 'bn' ? '২১' : '21', { exact: true });
             await userEvent.click(cell.first());
 

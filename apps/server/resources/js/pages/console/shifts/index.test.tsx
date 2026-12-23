@@ -109,12 +109,12 @@ describe('DC-18', () => {
         renderKit(<ConsoleShifts {...shiftsPage} />);
         expect(
             screen.queryByRole('button', {
-                name: 'Take Dr. Karim Uddin off this shift',
+                name: 'Take off Dr. Karim Uddin from this shift',
             }),
         ).toBeNull();
         await userEvent.click(
             screen.getByRole('button', {
-                name: 'Take Dr. Nadia Rahman off this shift',
+                name: 'Take off Dr. Nadia Rahman from this shift',
             }),
         );
         await userEvent.click(

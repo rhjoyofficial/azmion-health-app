@@ -6,6 +6,7 @@ use App\Core\Http\Middleware\Idempotency;
 use App\Modules\Doctors\Actions\Schedule\ReconcileSlots;
 use App\Modules\Doctors\Http\Controllers\Api\DutyController;
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DoctorConsentRecord;
 use App\Modules\Doctors\Models\DutyShift;
 use App\Modules\Doctors\Support\DutyAvailabilityPort;
 use App\Modules\Foundation\SignIn\Surface;
@@ -170,7 +171,7 @@ describe('the duty switch', function (): void {
         app(DutyAvailabilityPort::class)->markBusy($seat->id);
         expect(wp11e1_shifts()['duty']['blockedBy'])->toBe('in_consult');
 
-        DB::table('doctor_consent_records')->where('doctor_id', $this->boss->id)->delete();
+        DoctorConsentRecord::factory()->create(['doctor_id' => $this->boss->id, 'action' => 'withdrawn', 'recorded_at' => $this->clock->now()]);
         wp11e1_asDoctor($this->boss);
         $page = wp11e1_shifts();
         expect($page['duty']['blockedBy'])->toBe('doctor_consent_required')

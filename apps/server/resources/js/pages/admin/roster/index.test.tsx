@@ -218,7 +218,7 @@ describe('AD-14', () => {
         ['Cancel shift', 0, 'post', '/admin/roster/shifts/s-night/cancel'],
         ['Delete draft', 1, 'delete', '/admin/roster/shifts/s-draft'],
         [
-            'Take Dr. Nadia Rahman off this shift',
+            'Take off Dr. Nadia Rahman from this shift',
             0,
             'delete',
             '/admin/roster/shifts/s-night/members/m-2',
