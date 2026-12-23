@@ -11,6 +11,7 @@ use App\Modules\Web\Actions\BuildHomePage;
 use App\Modules\Web\Support\Seo;
 use App\Modules\Web\Support\SeoJson;
 use App\Modules\Web\Support\SiteAlternates;
+use App\Modules\Web\Support\SiteLinks;
 use App\Modules\Web\Support\SiteProps;
 use App\Modules\Web\Support\SiteUrl;
 use Illuminate\Http\Request;
@@ -25,17 +26,19 @@ final class HomeController
     public function __invoke(Request $request, string $locale): Response
     {
         $home = $this->build->handle($locale, UiPreferences::for($request)->lowData());
+        $page = $this->props->page($request, new Seo(
+            title: Seo::first($home['title'], Words::get('site.home.heading')),
+            description: Seo::first($home['description']),
+            canonical: SiteUrl::path('site.home', $locale),
+            alternates: SiteAlternates::of('site.home'),
+            image: $home['image'],
+            structuredData: SeoJson::home(BrandTheme::for($request), $locale),
+        ));
 
         return Inertia::render('website/home', [
-            ...$this->props->page($request, new Seo(
-                title: Seo::first($home['title'], Words::get('site.home.heading')),
-                description: Seo::first($home['description']),
-                canonical: SiteUrl::path('site.home', $locale),
-                alternates: SiteAlternates::of('site.home'),
-                image: $home['image'],
-                structuredData: SeoJson::home(BrandTheme::for($request), $locale),
-            )),
+            ...$page,
             ...$home['content'],
+            'videosHref' => array_column($page['site']['menu'], 'href', 'labelKey')[SiteLinks::VIDEOS_WORD] ?? null,
         ]);
     }
 }
