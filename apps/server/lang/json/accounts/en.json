@@ -999,7 +999,7 @@
     "accounts.data_rights.no_cancel": "You cannot cancel this request here. If you have a question, contact support.",
     "accounts.data_rights.status.switched_off": "Switched off",
     "accounts.data_rights.off_until": "Can be kept until {date}",
-    "accounts.data_rights.off_body": "Nobody can open the record of {name} now. After {date} it is deleted for good.",
+    "accounts.data_rights.off_body": "Nobody it was shared with, and nobody in the family, can open the record of {name} now. After {date} it is deleted for good.",
     "accounts.data_rights.off_passed": "The date {date} has passed. The data of {name} has not been deleted yet.",
     "accounts.data_rights.off_passed_keep": "The date {date} has passed. The data of {name} has not been deleted yet. You can still keep the record.",
     "accounts.data_rights.keep_for": "Keep the record of {name}",
