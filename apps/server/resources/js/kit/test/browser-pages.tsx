@@ -11,6 +11,7 @@ import { setPageProps } from './browser-setup';
 
 export * from './site-fixtures-content';
 export * from './site-fixtures-doctors';
+export * from './site-fixtures-videos';
 
 export type Theme = 'light' | 'dark';
 
