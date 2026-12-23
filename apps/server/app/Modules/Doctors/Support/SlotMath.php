@@ -18,7 +18,7 @@ use DateTimeZone;
  * @phpstan-type Exception array{id: string, kind: string, starts_at: CarbonImmutable, ends_at: CarbonImmutable, slot_minutes: int|null, modes: list<string>|null, speciality_id: string|null}
  * @phpstan-type Shift array{starts_at: CarbonImmutable, ends_at: CarbonImmutable, status: string, published: bool}
  * @phpstan-type Fee array{speciality_id: string, booking_kind: string, mode: string, doctor_id: string|null, valid_from: CarbonImmutable, valid_to: CarbonImmutable|null}
- * @phpstan-type Plan array{doctor_id: string, primary: string|null, valid_until: string|null, blocks: list<Block>, exceptions: list<Exception>, shifts: list<Shift>, fees: list<Fee>}
+ * @phpstan-type Plan array{doctor_id: string, primary: string|null, valid_until: string|null, blocks: list<Block>, exceptions: list<Exception>, shifts: list<Shift>, fees: list<Fee>, switched_off?: list<string>}
  * @phpstan-type Wanted array{starts_at: CarbonImmutable, ends_at: CarbonImmutable, modes: list<string>, speciality_id: string, template_id: string|null}
  */
 final class SlotMath
@@ -64,6 +64,7 @@ final class SlotMath
             $row['modes'] = array_values(array_filter($row['modes'], fn (string $mode): bool => self::isPriced($plan, $row['speciality_id'], $mode, $now)));
             sort($row['modes']);
             if ($row['modes'] !== []
+                && ! in_array($row['speciality_id'], $plan['switched_off'] ?? [], true)
                 && $row['starts_at'] > $now
                 && $row['starts_at'] >= DhakaTime::dayStart($fromDay)
                 && $row['starts_at'] < DhakaTime::dayEnd($toDay)

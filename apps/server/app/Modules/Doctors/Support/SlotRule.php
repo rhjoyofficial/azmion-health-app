@@ -20,7 +20,8 @@ use LogicException;
  *   an extra-hours exception gives its own times;
  * - a wall-clock time becomes a moment through the time zone database, never by adding six hours;
  * - the speciality is written down (the block's, else the doctor's primary now), and only the modes with a live `scheduled`
- *   fee for that doctor and speciality are kept; a slot with no such mode is not wanted;
+ *   fee for that doctor and speciality are kept; a slot with no such mode is not wanted, and neither is one of a speciality
+ *   that is switched off, the primary or another one (R12);
  * - gone are: times that are not after $now, a slot that would run past the last day of the registration, times inside a
  *   leave, a break or a staff block, times inside a live shift of the doctor (RT-27);
  * - if two rows still overlap (only a clock change can do that) the first one stays: weekly plan before extra hours, then
@@ -96,6 +97,7 @@ final class SlotRule
                                   AND f.valid_from <= ask.now AND (f.valid_to IS NULL OR f.valid_to > ask.now))
              ) priced
              WHERE priced.modes IS NOT NULL
+               AND EXISTS (SELECT 1 FROM specialities sp WHERE sp.id = h.speciality_id AND sp.is_active)
         ),
         moment AS (
             SELECT t.id, (day.d + t.start_time + k.k * make_interval(mins => t.slot_minutes)) AT TIME ZONE 'Asia/Dhaka' AS starts_at
