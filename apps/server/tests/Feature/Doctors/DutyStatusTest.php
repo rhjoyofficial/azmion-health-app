@@ -143,8 +143,8 @@ describe('who is on duty now', function (): void {
     });
 
     it('asks for the speciality and never gives a doctor of another one', function (): void {
-        $skin = CalendarFixtures::speciality();
         $doctor = RosterFixtures::doctor(['DUT'], 'Skin');
+        $skin = CalendarFixtures::primary($doctor->id);
         RosterFixtures::live(RosterFixtures::doctor(['SUP']), [$doctor], values: ['kind' => 'speciality', 'speciality_id' => $skin, 'rate_setting_key' => 'shifts.rate.speciality_hour_taka']);
         ($this->running)();
         ($this->set)(DutyAvailability::Available, $doctor);
