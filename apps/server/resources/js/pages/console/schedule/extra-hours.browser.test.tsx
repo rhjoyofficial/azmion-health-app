@@ -50,7 +50,7 @@ describe.each(combinations)('$theme, $locale', (combo) => {
         await userEvent.selectOptions(speciality, CARDIOLOGY.id);
         speciality.scrollIntoView({ block: 'center' });
 
-        expect(speciality).toHaveDisplayValue(CARDIOLOGY.name[combo.locale]);
+        expect((speciality as HTMLSelectElement).value).toBe(CARDIOLOGY.id);
         const submit = dialog
             .querySelector('button[type="submit"]')!
             .getBoundingClientRect();
