@@ -919,6 +919,24 @@ Counts after the review of the videos: 45 decisions, 18 settings, 3 limiter name
 - **K7. `ErrorPage` knows 429** (with "try again"), and the public error page prints the words of its own status.
 - **K8. Words.** Consent texts: সম্মতিপত্র. Speciality on the public site: কোন বিষয়ের ডাক্তার as the filter label. 429: title একটু অপেক্ষা করুন, text অল্প সময়ে অনেকবার পাতা খোলা হয়েছে। এক মিনিট পরে আবার চেষ্টা করুন। Page not found: পাতাটি খুঁজে পাওয়া যায়নি, everywhere. The strip of doctors: আমাদের ডাক্তাররা / Our doctors.
 
+## Lead decisions after the look at the drawings (23 Dec 2026; they win over the text above)
+
+Source: `H:/WORK/AZMION/wp10-scratch/figma/frames.md` (16 pictures, copied into the evidence folder at the merge) and `store-addresses.md`. The drawings give the look; this plan gives the facts, the rules and the data. Where a drawing shows something the product cannot keep yet, the plan wins.
+
+- **G1. Counts (settings, decision 36).** `site.home_doctors` 4 (a phone shows the first 2, by CSS); `site.home_questions` 3; `site.home_services` 3; `site.home_posts` 3; `site.posts_per_page` 10 (the newest one large on the first page of the bare list, then 9 in three columns); `site.doctors_per_page` 12. The bounds stay.
+- **G2. Order of the home page:** hero, emergency strip, how it works, services, doctors, perks, app buttons, questions, health videos, latest posts. Each hides without data, as before. Prices, "why" and the story are not fixed sections: they are promises an editor types (W2), as blocks of a page.
+- **G3. Emergency strip:** the kit's own line and `tel:999` in the drawn red strip under the hero, at every width. No list of symptoms and no page of hospitals: those are WP-15's and need a doctor's word.
+- **G4. Hero buttons:** "Find a doctor" and "How it works". "See a doctor now" as K6 says; "Sign in" stands in the bar only.
+- **G5. Menu and footer stay as K1 and K2 say** (the drawn menu has no way to Services, Questions or Blog). On a phone the footer columns fold.
+- **G6. Topics:** chips above the blog list; no topic badge on a card in this version (one more query and one more line on each card; the chips say it). On a post the topic stands above the title.
+- **G7. FAQ:** topic chips that filter in the browser, beside the search, over the headings of decision 21; no new read.
+- **G8. Doctor profile:** without slot picker, ratings, reviews, number of consults, years or reply times until the work package that owns the data.
+- **G9. Never copied from a drawing:** a waiting time, a price, a refund, a free follow-up, "every post is checked by a doctor", a working-name note, search by illness.
+- **G10. Photo line in the footer** ("the people in the photos are models, not patients or doctors") only while sample data is in, from the same flag as the Sample tag: once real doctors are shown it would be false. The attribution of a stock photo stays in `design/assets/CREDITS.md`.
+- **G11. Words:** the drawings win for short labels a visitor reads (কীভাবে কাজ করে, আমাদের সেবা, প্রশ্ন ও উত্তর, স্বাস্থ্য পরামর্শ); the rest of the glossary stays. All of it goes to the native read (W12).
+- **G12. Store addresses:** the two patterns stay. Help text and refusal say: nothing after the app id. `StoreAddressTest` names `&hl=en_US`, `&pcampaignid=web_share`, `?uo=4` and a slash at the end as refused, and an upper-case package name, the iPhone address without country and name, and an escaped name as accepted.
+- **G13. Widths that are not drawn** (390 of WB-02, 03, 06 to 09, all of 360 and Night): the group chooses in the pattern of the drawn ones and shows the pictures in its hand-back.
+
 ## Gate
 
 - [x] Accepted in advance by delegation, Joy's words of 13 Dec 2026 (chat): "complete all the works as a owner and take decision with all roles necessary and always verify yourself okay proceed", and of 17 Dec 2026: "noted, follow recommendations" (on planning WP-10 and WP-11 ahead of their build). As read for WP-04 to WP-09: plans accepted in advance, owner role taken by the lead, a fresh-context reviewer attacks the plan before the build. Joy can overrule any decision at any time; nothing reaches `main` without his merge.
