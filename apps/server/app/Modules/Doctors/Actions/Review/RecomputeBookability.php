@@ -57,7 +57,7 @@ final class RecomputeBookability
         $was ??= (bool) $row->is_bookable;
         $slots = $this->reconcile->handle($doctorId);
         if ($was !== $is) {
-            DB::afterCommit(fn () => DoctorBookabilityChanged::dispatch($doctorId, $is));
+            event(new DoctorBookabilityChanged($doctorId, $is));
         }
 
         return ['was' => $was, 'is' => $is, 'slots' => $slots];
