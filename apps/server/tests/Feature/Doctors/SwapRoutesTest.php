@@ -109,7 +109,7 @@ it('is for staff who plan on the admin side', function (array $roles, int $statu
 
     $this->post("/admin/roster/swap-requests/{$request->id}/decision", ['decision' => 'decline', 'reason' => 'No', 'version' => SwapFixtures::version($request)])->assertStatus($status);
     expect($request->refresh()->status)->toBe($status === 303 ? 'declined' : 'open');
-})->with(['operations' => [['OPS'], 303], 'medical lead' => [['ML'], 303], 'admin' => [['ADM'], 303], 'finance' => [['FIN'], 403]]);
+})->with(['operations' => [['OPS'], 303], 'medical lead' => [['ML'], 303], 'admin' => [['ADM'], 303], 'finance, who has no part in it' => [['FIN'], 404]]);
 
 it('answers a request one has no part in like one that does not exist, whatever is sent', function (): void {
     $request = SwapFixtures::ask($this->shift, $this->duty, $this->other);

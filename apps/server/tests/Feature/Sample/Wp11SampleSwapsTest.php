@@ -30,6 +30,7 @@ function wp11e2_sample(SampleAction $action): void
 {
     expect(app(SampleRunner::class)->run($action)->status)->toBe(SampleRunStatus::Ok);
     DB::statement('SET CONSTRAINTS ALL IMMEDIATE');
+    DB::statement('SET CONSTRAINTS ALL DEFERRED'); // as at the start of the transaction of the next run
 }
 
 it('shows each sample login its side, and both requests can go through', function (): void {
