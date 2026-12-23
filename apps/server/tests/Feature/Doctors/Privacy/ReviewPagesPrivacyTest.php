@@ -204,5 +204,5 @@ it('sends no number of an NID, not even one that stands in an old row', function
     $nid = collect(ReviewPages::open($this, "/admin/doctor-applications/{$doctor->id}", 'admin/doctor-applications/show')['credentials'])->firstWhere('typeCode', 'nid');
 
     expect($nid['number'])->toBeNull()
-        ->and(fn () => DB::table('doctor_credentials')->where('id', $nid['id'])->update(['number' => '1990123456789']))->toThrow(QueryException::class);
+        ->and(fn () => DB::transaction(fn () => DB::table('doctor_credentials')->where('id', $nid['id'])->update(['number' => '1990123456789'])))->toThrow(QueryException::class);
 });

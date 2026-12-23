@@ -86,9 +86,10 @@ it('asks for the PIN again where the plan says so, before it looks at anything',
     $url = wp11b_address($pattern, ReviewFixtures::application());
     AccessFixtures::actor(['ADM'], stepUp: false);
 
+    // A page that this reader may open answers as a page and not as JSON: the word is looked for in the text.
     $answer = $this->json($method, $url);
 
-    expect($answer->json('code') === 'step_up_required')->toBe($stepUp);
+    expect(str_contains((string) $answer->baseResponse->getContent(), 'step_up_required'))->toBe($stepUp);
 })->with(wp11b_routes());
 
 it('names each route, keeps each answer out of every cache and takes no id that is no id', function (string $method, string $pattern): void {
