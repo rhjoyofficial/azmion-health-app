@@ -230,30 +230,32 @@ it('refuses a canonical address or an alternate that is no page of the website',
 
 // ----- the printed head -----
 
-it('prints the head on the first load, each tag with the mark the browser half keeps in step', function (): void {
-    siteFrameOpen();
-    $html = (string) siteFramePage(siteFrameSeo(structuredData: '{"@type":"FAQPage"}'), 'en')->getContent();
-    $base = SiteFixtures::PUBLIC_URL;
-
-    foreach ([
-        '<title data-inertia="title">Health blog - Dorodi</title>',
-        '<meta name="description" content="Plain words about health." data-inertia="description">',
-        '<meta name="robots" content="index, follow" data-inertia="robots">',
-        "<link rel=\"canonical\" href=\"{$base}/bn/blog\" data-inertia=\"canonical\">",
-        "<link rel=\"alternate\" hreflang=\"bn\" href=\"{$base}/bn/blog\" data-inertia=\"alternate-bn\">",
-        "<link rel=\"alternate\" hreflang=\"en\" href=\"{$base}/en/blog\" data-inertia=\"alternate-en\">",
-        '<meta property="og:title" content="Health blog" data-inertia="og:title">',
-        '<meta property="og:description" content="Plain words about health." data-inertia="og:description">',
-        '<meta property="og:type" content="website" data-inertia="og:type">',
-        "<meta property=\"og:url\" content=\"{$base}/bn/blog\" data-inertia=\"og:url\">",
-        "<meta property=\"og:image\" content=\"{$base}/brand/og-default.png\" data-inertia=\"og:image\">",
-        '<meta property="og:site_name" content="Dorodi" data-inertia="og:site_name">',
-        '<script type="application/ld+json" data-inertia="ld">{"@type":"FAQPage"}</script>',
-    ] as $tag) {
-        expect($html)->toContain($tag);
+/*
+ * One list for both halves of the head: kit/test/fixtures/site-head.json. This test holds Blade to it, vitest holds the
+ * browser half (site/server-head.ts) to the same file, so a tag or a mark that only one half knows fails.
+ */
+it('prints the head on the first load, each tag with the mark the browser half keeps in step', function (string $case, bool $open): void {
+    $fixture = json_decode((string) file_get_contents(resource_path('js/kit/test/fixtures/site-head.json')), true, flags: JSON_THROW_ON_ERROR);
+    ['seo' => $prop, 'tags' => $tags] = $fixture['cases'][$case];
+    if ($open) {
+        siteFrameOpen();
     }
-    expect(substr_count($html, '<title'))->toBe(1);
-});
+    $links = $prop['canonical'] === null ? ['canonical' => null, 'alternates' => []] : [];
+    $answer = siteFramePage(siteFrameSeo(...[
+        ...$links, 'title' => $prop['title'], 'description' => $prop['description'], 'ogType' => $prop['ogType'],
+        'structuredData' => $prop['structuredData'],
+    ]), 'en');
+    $html = (string) $answer->getContent();
+    preg_match_all('~<(?:title|meta|link|script)\b[^<>]*\bdata-inertia="[^\n]*~', $html, $printed);
+
+    expect($fixture['brand'])->toBe('Dorodi')
+        ->and(SiteFixtures::page($answer)['props']['seo'])->toBe($prop)
+        ->and(array_map(trim(...), $printed[0]))->toBe($tags)
+        ->and(substr_count($html, '<title'))->toBe(1);
+})->with([
+    'every tag, with characters that mean something in HTML' => ['full', true],
+    'only the tags no page is without' => ['bare', false],
+]);
 
 it('prints what an editor wrote as text, never as a tag', function (): void {
     $attack = '"><script>alert(1)</script>';
