@@ -29,6 +29,11 @@ const ADMIN_NAV_FILE = AdminNavTree::FILE;
  */
 const ADMIN_NAV_LEAVES = [
     'home' => ['home', '/admin', ['foundation.menus.read_own']],
+    'doctor-applications' => ['operations > doctor-applications', '/admin/doctor-applications', ['doctors.applications.decide']],
+    'doctors' => ['operations > doctors', '/admin/doctors', [
+        'doctors.applications.decide', 'doctors.doctors.suspend', 'doctors.credentials.approve', 'doctors.schedules.edit_any',
+        'doctors.roster.manage', 'payments.settings.change', 'foundation.roles.manage',
+    ]],
     'specialities' => ['operations > specialities', '/admin/specialities', ['doctors.specialities.manage', 'payments.settings.change']],
     // WP-11: the duty roster.
     'duty-roster' => ['operations > duty-roster', '/admin/roster', ['doctors.roster.manage']],

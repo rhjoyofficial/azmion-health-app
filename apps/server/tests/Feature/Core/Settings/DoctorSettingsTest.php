@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Route;
 use Tests\Support\FactorsFixtures;
 
 /*
- * The 15 settings of the Doctors work (plan-WP-11 decision 53) and the limiter of the public doctor sign-up (decision
+ * The 16 settings of the Doctors work (plan-WP-11 decision 53) and the limiter of the public doctor sign-up (decision
  * 5): the rows as decided, their words in both languages, their edges as a save meets them, and the limit as a caller
  * meets it. The table is typed by hand from the plan. The plan gives no range for the two fee bounds; the ones here are
  * the builder's choice and are named in the hand-back.
@@ -30,6 +30,7 @@ const WP11K_SETTINGS = [
     'doctors.max_specialities' => ['int', 3, 1, 10, 'none'],
     'doctors.document_max_mb' => ['int', 10, 1, 50, 'none'],
     'doctors.document_max_pages' => ['int', 30, 1, 200, 'none'],
+    'doctors.document_max_valid_years' => ['int', 6, 1, 20, 'none'],
     'doctors.own_document_open_hours' => ['int', 24, 0, 720, 'none'],
     'doctors.approval.second_approver' => ['bool', false, null, null, 'role'],
     'doctors.account_recovery.second_admin_hours' => ['int', 24, 1, 168, 'role'],
@@ -49,7 +50,7 @@ function wp11k_setting_rows(): array
     return array_column($rows, null, 'key');
 }
 
-it('holds the 15 rows as decided: everywhere the same value, edited by an admin, in force at once', function (string $key): void {
+it('holds the 16 rows as decided: everywhere the same value, edited by an admin, in force at once', function (string $key): void {
     [$type, $default, $min, $max, $class] = WP11K_SETTINGS[$key];
     $limiter = str_starts_with($key, 'rate_limits.');
 
@@ -93,6 +94,7 @@ it('takes a value at each edge and refuses one step past it', function (string $
     ['doctors.draft_keep_days', 7, 180],
     ['doctors.document_max_mb', 1, 50],
     ['doctors.document_max_pages', 1, 200],
+    ['doctors.document_max_valid_years', 1, 20],
     ['doctors.own_document_open_hours', 0, 720],
     ['doctors.account_recovery.second_admin_hours', 1, 168],
     ['retention.doctor_applications.max_keep_years', 1, 10],
