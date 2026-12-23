@@ -71,8 +71,9 @@ final class VideoSample extends SamplePart
         }
         foreach (StoredFile::query()->whereIn('id', $files)->whereNull('deleted_at')->get() as $file) {
             $this->files->delete($file, 'Sample data removed');
-            $tally->add('files', 1);
         }
+        // The store keeps the row of a deleted object; a sample leaves none, like the pictures of WebsiteSample.
+        $this->delete($tally, 'files', fn ($query) => $query->whereIn('id', $files));
     }
 
     /**
