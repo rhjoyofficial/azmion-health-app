@@ -151,26 +151,19 @@ describe('offsets count from the marker, as readers count them', function (): vo
             return $file->object(1, HostilePdf::CATALOG)->object(2, HostilePdf::ONE_PAGE)->object(3, HostilePdf::PAGE)->end();
         }],
         'n01 offsets that hold from both' => [function (): string {
-            // Behind 900 bytes: the table the last startxref reaches from the first byte lists one page, the table it
-            // reaches from the marker lists forty.
-            $before = 900;
+            // Behind 900 bytes, and every object twice, 900 bytes apart: each row and the startxref hold from the first
+            // byte (two pages) and from the marker (one page).
             $file = new HostilePdf;
-            $file->bytes = str_repeat(' ', $before).$file->bytes;
-            $file->object(1, HostilePdf::CATALOG)->object(2, HostilePdf::ONE_PAGE)->object(3, HostilePdf::PAGE);
-            $one = $file->listed;
-            $file->object(1, HostilePdf::CATALOG)->object(2, HostilePdf::fortyPages())->pages(listed: true);
-            $table = function (array $listed): string {
-                $rows = '';
-                foreach ($listed as $number => $offset) {
-                    $rows .= "{$number} 1\n".sprintf('%010d 00000 n ', $offset)."\n";
-                }
-
-                return "xref\n{$rows}trailer\n<< /Size 90 /Root 1 0 R >>\n";
-            };
+            $file->bytes = str_repeat(' ', 900).$file->bytes;
+            $rows = '';
+            foreach ([1 => [HostilePdf::CATALOG], 2 => ['<< /Type /Pages /Kids [3 0 R 3 0 R] /Count 2 >>', HostilePdf::ONE_PAGE], 3 => [HostilePdf::PAGE]] as $number => $values) {
+                $rows .= "{$number} 1\n".sprintf('%010d 00000 n ', strlen($file->bytes))."\n";
+                $file->raw(str_pad("{$number} 0 obj\n{$values[0]}\nendobj\n", 900))->object($number, $values[1] ?? $values[0]);
+            }
+            $table = "xref\n{$rows}trailer\n<< /Size 4 /Root 1 0 R >>\n";
             $at = strlen($file->bytes);
 
-            return $file->bytes.str_pad($table($one), $before).$table(array_map(fn (int $offset): int => $offset - $before, $file->listed))
-                ."startxref\n{$at}\n%%EOF\n";
+            return $file->bytes.str_pad($table, 900).$table."startxref\n{$at}\n%%EOF\n";
         }],
         'a marker further in than readers look' => [fn (): string => str_repeat(' ', 1001).HostilePdf::onePage()->end()],
         'a half marker before the marker' => [fn (): string => "%PDF 1\n".HostilePdf::onePage()->end()],
