@@ -131,10 +131,10 @@ describe('the page and the start', function (): void {
         // One day too young, and the own person.
         PeopleFixtures::visit("/app/people/{$small->id}/own-account")->assertNotFound();
         PeopleFixtures::visit("/app/people/{$own->id}/own-account")->assertNotFound();
-        // A caregiver and a stranger do not even hold the permission of the route.
+        // A caregiver and a stranger read the same as for a child who is not there.
         foreach ([RightsFixtures::caregiver($child), PeopleFixtures::patient('Stranger')[0]] as $other) {
             PeopleFixtures::web($other);
-            PeopleFixtures::visit("/app/people/{$child->id}/own-account")->assertForbidden();
+            PeopleFixtures::visit("/app/people/{$child->id}/own-account")->assertNotFound();
         }
         [$parent, $parentPerson] = PeopleFixtures::patient('Another parent');
         PeopleFixtures::dependant(PeopleFixtures::group($parentPerson), 'Rafi');
@@ -227,7 +227,7 @@ describe('the page and the start', function (): void {
         $url = "/api/v1/profiles/{$child->id}/move-to-own-account";
 
         PeopleFixtures::api('POST', $url, $form, PeopleFixtures::app($holder))->assertForbidden()->assertJsonPath('code', 'step_up_required');
-        PeopleFixtures::api('POST', $url, $form, PeopleFixtures::app(PeopleFixtures::patient('Stranger')[0], stepUp: true))->assertForbidden();
+        PeopleFixtures::api('POST', $url, $form, PeopleFixtures::app(PeopleFixtures::patient('Stranger')[0], stepUp: true))->assertNotFound();
         $answer = PeopleFixtures::api('POST', $url, $form, PeopleFixtures::app($holder, stepUp: true))->assertCreated();
 
         $move = OwnMoveFixtures::pending($child);

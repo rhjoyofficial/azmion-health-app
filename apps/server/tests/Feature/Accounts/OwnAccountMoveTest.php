@@ -2,8 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Core\Settings\SettingScope;
-use App\Core\Settings\SettingsService;
 use App\Models\User;
 use App\Modules\Accounts\Actions\ConsentStatus;
 use App\Modules\Accounts\Models\AccessGrant;
@@ -51,8 +49,9 @@ function oamError(TestResponse $answer): string
     return implode(' ', PeopleFixtures::errors($answer->assertStatus(303)));
 }
 
-const OAM_REFUSED = 'This account cannot take the record.';
-const OAM_ENDED = 'This invitation is no longer open.';
+// The website speaks the language of the visit, so the words are asked by their key.
+const OAM_REFUSED = 'accounts_errors.own_account_move_refused';
+const OAM_ENDED = 'accounts_errors.invitation_ended';
 
 describe('the card of the invitation', function (): void {
     it('shows the two sign-up texts and no code box, says from when it can be accepted, and names nobody', function (): void {
@@ -94,7 +93,7 @@ describe('the card of the invitation', function (): void {
         PeopleFixtures::form('post', "/app/invitations/{$move->id}/decline", [], '/app/invitations')->assertStatus(303)->assertSessionHasNoErrors();
 
         expect($move->refresh()->status)->toBe('declined')->and(AccessFixtures::notices($holder, 'accounts.invitation_declined'))->toBe(1);
-        expect(oamError(OwnMoveFixtures::accept($young, $move)))->toContain(OAM_ENDED);
+        expect(oamError(OwnMoveFixtures::accept($young, $move)))->toBe(__(OAM_ENDED));
     });
 });
 
@@ -205,7 +204,7 @@ describe('a clean move', function (): void {
         [, $props] = PeopleFixtures::page('/app/account');
         expect($props['person']['personId'])->toBe($child->id);
         $after = OwnMoveFixtures::state();
-        expect(oamError(OwnMoveFixtures::accept($young, $move)))->toContain(OAM_ENDED)
+        expect(oamError(OwnMoveFixtures::accept($young, $move)))->toBe(__(OAM_ENDED))
             ->and(OwnMoveFixtures::state())->toBe($after);
     });
 });
@@ -219,12 +218,12 @@ describe('the consent of the young person', function (): void {
 
         $answer = OwnMoveFixtures::accept($young, $move, $change);
 
-        expect(oamError($answer))->toContain($words)->and(OwnMoveFixtures::state())->toBe($before);
+        expect(oamError($answer))->toBe(__($words))->and(OwnMoveFixtures::state())->toBe($before);
     })->with([
-        'no tick' => [['ticks' => ['signup_optional' => true]], 'Tick the required box to go on.'],
-        'an old version' => [['versions' => ['signup_required' => 0, 'signup_optional' => 1]], 'The text has changed.'],
+        'no tick' => [['ticks' => ['signup_optional' => true]], 'accounts_errors.consent_tick_required'],
+        'an old version' => [['versions' => ['signup_required' => 0, 'signup_optional' => 1]], 'accounts_errors.consent_text_changed'],
         // Without it the parent's yes to offers would live on as the young person's.
-        'the optional text left out' => [['versions' => ['signup_required' => 1]], 'The text has changed.'],
+        'the optional text left out' => [['versions' => ['signup_required' => 1]], 'accounts_errors.consent_text_changed'],
     ]);
 
     it('carries the own yes to offers when it is ticked', function (): void {
@@ -264,7 +263,7 @@ function oamObstacle(string $what, User $holder, Person $child, User $young, Per
         'child asked' => DeletionFixtures::asked($child, $holder),
         'starter asked' => DeletionFixtures::asked(Person::query()->where('user_id', $holder->id)->sole(), $holder),
         'login asked' => DeletionFixtures::asked($signUp, $young),
-        'age raised' => app(SettingsService::class)->asSystem()->set('accounts.own_account_age', 18, SettingScope::global(), 'Test'),
+        'both too young' => DB::table('persons')->whereIn('id', [$child->id, $signUp->id])->update(['birth_date' => '2011-01-16']),
     };
 }
 
@@ -280,7 +279,7 @@ describe('the accept is refused, and changes nothing', function (): void {
         $answer = OwnMoveFixtures::accept($young, $move);
 
         // One sentence for all of them: the reason is for operations. The invitation stays, and the family hears that it failed.
-        expect(oamError($answer))->toContain(OAM_REFUSED)
+        expect(oamError($answer))->toBe(__(OAM_REFUSED))
             ->and(OwnMoveFixtures::state())->toBe($before)
             ->and(OwnMoveFixtures::refusedFor())->toBe($reason)
             ->and(AccessFixtures::notices($holder, 'accounts.own_account_move_refused'))->toBe(1);
@@ -293,7 +292,7 @@ describe('the accept is refused, and changes nothing', function (): void {
         ['a file', 'login_used_elsewhere'], ['a perk', 'login_used_elsewhere'],
         ['a hold on the child', 'legal_hold'], ['a hold on the login', 'legal_hold'],
         ['child asked', 'deletion_open'], ['starter asked', 'deletion_open'],
-        ['age raised', 'not_at_the_age'],
+        ['both too young', 'not_at_the_age'],
     ]);
 
     it('when a parent typed their own number: neither profile changes', function (): void {
@@ -304,7 +303,7 @@ describe('the accept is refused, and changes nothing', function (): void {
         $this->clock->advance('3 days');
         $before = OwnMoveFixtures::state();
 
-        expect(oamError(OwnMoveFixtures::accept($salma, $move)))->toContain(OAM_REFUSED)
+        expect(oamError(OwnMoveFixtures::accept($salma, $move)))->toBe(__(OAM_REFUSED))
             ->and(OwnMoveFixtures::state())->toBe($before)->and(OwnMoveFixtures::refusedFor())->toBe('login_has_family');
     });
 
@@ -319,7 +318,7 @@ describe('the accept is refused, and changes nothing', function (): void {
             PeopleFixtures::adult($other, $signUp)->forceFill(['left_at' => now()])->save();
         }
 
-        expect(oamError(OwnMoveFixtures::accept($young->refresh(), $move)))->toContain(OAM_REFUSED)->and(OwnMoveFixtures::refusedFor())->toBe('login_has_family');
+        expect(oamError(OwnMoveFixtures::accept($young->refresh(), $move)))->toBe(__(OAM_REFUSED))->and(OwnMoveFixtures::refusedFor())->toBe('login_has_family');
     })->with(['holds', 'left']);
 
     it('tells the managers once an invitation, and works again once the reason is gone', function (): void {
@@ -356,7 +355,7 @@ describe('the accept is refused, and changes nothing', function (): void {
         };
         $before = OwnMoveFixtures::state();
 
-        expect(oamError(OwnMoveFixtures::accept($young, $move)))->toContain(OAM_ENDED)
+        expect(oamError(OwnMoveFixtures::accept($young, $move)))->toBe(__(OAM_ENDED))
             ->and(OwnMoveFixtures::state())->toBe($before);
     })->with(['left', 'no right', 'locked', 'switched off', 'child removed', 'child off']);
 
@@ -370,7 +369,7 @@ describe('the accept is refused, and changes nothing', function (): void {
             PeopleFixtures::form('delete', "/app/people/{$child->id}/own-account/{$move->id}")->assertStatus(303)->assertSessionHasNoErrors();
         }
 
-        expect(oamError(OwnMoveFixtures::accept($young, $move)))->toContain(OAM_ENDED)->and($child->refresh()->user_id)->toBeNull();
+        expect(oamError(OwnMoveFixtures::accept($young, $move)))->toBe(__(OAM_ENDED))->and($child->refresh()->user_id)->toBeNull();
     })->with(['late', 'cancelled']);
 });
 

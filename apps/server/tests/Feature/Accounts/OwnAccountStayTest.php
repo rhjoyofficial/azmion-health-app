@@ -29,6 +29,7 @@ use Tests\Support\PeopleFixtures;
 
 beforeEach(function (): void {
     $this->clock = AccessFixtures::boot();
+    $this->withoutVite(); // the page is new, so a build made before it does not have it: here its props are what counts
 });
 
 /** A family whose child has moved to the own account just now. @return array{0: User, 1: Person, 2: FamilyGroup, 3: Person, 4: User} */
@@ -123,6 +124,6 @@ it('takes a place in the family like every member', function (): void {
     [, , $group, $child, $young] = oayMoved();
     DB::table('family_groups')->where('id', $group->id)->update(['max_members_snapshot' => 2]);
 
-    expect(implode(' ', PeopleFixtures::errors(oayStay($young))))->toContain('This family is full')
+    expect(implode(' ', PeopleFixtures::errors(oayStay($young))))->toBe(__('accounts_errors.family_full'))
         ->and(FamilyMember::query()->where('person_id', $child->id)->whereNull('left_at')->count())->toBe(0);
 });
