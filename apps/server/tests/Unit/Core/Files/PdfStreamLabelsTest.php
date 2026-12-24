@@ -74,3 +74,21 @@ describe('a stream that holds objects is no picture', function () use ($kinds): 
         expect(HostilePdf::count(wp11r4_labelled($kind, $use, '')))->toBe(1);
     })->with($kinds)->with(['direct', 'SMask', 'Mask']);
 });
+
+describe('one side of a picture alone', function (): void {
+    it('is refused: a mask then takes the other side from the picture that has it', function (string $use, string $extra): void {
+        // Shown on 24 December 2026 with pdf.js 6.5.438: beside a picture of 8 x 8 it asked for 3,200 MB at once.
+        expect(HostilePdf::check(wp11r4_labelled('plain', $use, $extra)))->toBe('pdf_unreadable')
+            ->and(HostilePdf::count(wp11r4_labelled('plain', $use, $extra)))->toBe('pdf_unreadable');
+    })->with(['SMask', 'Mask'])->with([
+        'a width' => '/Width 100000000',
+        'a height' => '/Height 100000000',
+        'a small one, beside a picture that may be long' => '/Width 8',
+        'the short width' => '/W 100000000',
+        'the short height' => '/H 100000000',
+    ]);
+
+    it('is no matter to a mask with both, or with none', function (string $use, string $extra): void {
+        expect(HostilePdf::count(wp11r4_labelled('plain', $use, $extra)))->toBe(1);
+    })->with(['SMask', 'Mask'])->with(['both' => '/Width 8 /Height 8', 'none' => '/Decode [0 1]']);
+});
