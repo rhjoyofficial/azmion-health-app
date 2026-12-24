@@ -39,6 +39,12 @@
 
         @viteReactRefresh
         @vite(['resources/css/app.css', 'resources/js/app.tsx', "resources/js/pages/{$page['component']}.tsx"])
+        @isset($page['props']['seo'])
+            {{-- The words of a website page come with its scripts, not one round after them (NFR-03). --}}
+            @foreach (\App\Core\Ui\EarlyWords::forSite($ui['locale']) as $words)
+                <link rel="modulepreload" as="script" href="{{ $words }}"@if (Vite::cspNonce()) nonce="{{ Vite::cspNonce() }}"@endif>
+            @endforeach
+        @endisset
         <x-inertia::head>
             @isset($page['props']['seo'])
                 @include('site.head', ['seo' => $page['props']['seo'], 'brand' => $ui['title']])

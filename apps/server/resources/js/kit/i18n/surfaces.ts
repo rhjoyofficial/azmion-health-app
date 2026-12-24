@@ -1,12 +1,15 @@
 // Which word files a page loads (plan-WP-10, lead decision K5): the files of its area only, so a patient on
 // a phone does not download the words of the staff. surfaces.test.ts reads the source of every page: a page
 // that uses a word of a file its area does not load fails there, and the message names the line to add here.
+import siteWords from './site-words.json';
+
 export type WordSurface = 'site' | 'patient' | 'console' | 'admin' | 'all';
 
 /** The folders of lang/json each area loads. */
 const WORDS_OF: Record<Exclude<WordSurface, 'all'>, readonly string[]> = {
     // The public website; the server's links name words of `nav` too.
-    site: ['common', 'data', 'feedback', 'forms', 'nav', 'site', 'site_videos'],
+    // In a file of its own: the server names the same files in the head of a page (Core\Ui\EarlyWords).
+    site: siteWords,
     patient: [
         'accounts',
         'accounts_errors',
