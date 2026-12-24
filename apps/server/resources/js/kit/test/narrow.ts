@@ -12,6 +12,10 @@ export const NARROW = 360;
 export async function expectFitsNarrow(): Promise<void> {
     // Without this the case would be the one of normal text.
     expect(getComputedStyle(document.documentElement).fontSize).toBe('20.8px');
+    // The large text comes one step after the first paint; a box that measures itself (ScrollBox) answers a frame later.
+    await new Promise((done) =>
+        requestAnimationFrame(() => requestAnimationFrame(done)),
+    );
     expectFits(NARROW);
     await expectNoAxeViolationsAll();
 }
