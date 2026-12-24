@@ -13,6 +13,7 @@ use App\Modules\Vault\Models\TimelineEntry;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Models\VaultItem;
 use App\Modules\Vault\Models\VaultItemPage;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
@@ -72,6 +73,7 @@ describe('opening', function (): void {
 
         $opened = uflJson($this->user, 'POST', "{$this->vault}/uploads", ['page_count' => 3, 'from_pdf' => false, 'original_bytes' => 4_000_000])->assertCreated();
         $upload = UploadSession::query()->sole();
+        app()->instance('request', Request::create('/')); // as the console sees it: a setting is never changed as the system inside a request
         app(SettingsService::class)->asSystem()->set('uploads.target_kb', 1024, SettingScope::global(), 'Test');
 
         expect(VaultPagesContract::typeMismatches('UploadOpened', $opened->json()))->toBe([])
@@ -231,7 +233,7 @@ describe('saving', function (): void {
     it('refuses fields that are not what they should be, and leaves nothing of them in the session', function (array $wrong, string $field): void {
         $upload = VaultPapers::upload($this->user, $this->person);
 
-        uflSave($this->user, $this->person, $upload, $wrong)->assertStatus(303)->assertSessionHasErrors($field);
+        uflSave($this->user, $this->person, $upload, $wrong)->assertStatus(302)->assertSessionHasErrors($field);
 
         expect(VaultItem::query()->count())->toBe(0)
             ->and(array_intersect(['title', 'kind', 'occurred_on'], array_keys((array) session('_old_input'))))->toBe([]);

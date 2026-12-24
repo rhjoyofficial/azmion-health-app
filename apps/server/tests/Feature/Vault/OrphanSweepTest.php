@@ -113,7 +113,7 @@ it('finds the one lost file behind 2,000 that live, by queueing itself again', f
     expect(VaultPapers::live([$lost]))->toBe([$lost]);
     Queue::assertPushed(SweepVaultFilesJob::class, 1);
     $next = Queue::pushed(SweepVaultFilesJob::class)->sole();
-    expect([$next->afterId, $next->full, $next->queue])->toBe([end($named), true, QueueName::Maintenance]);
+    expect([$next->afterId, $next->full, $next->queue])->toBe([end($named), true, QueueName::Maintenance->value]);
 
     app()->call([$next, 'handle']);
 
