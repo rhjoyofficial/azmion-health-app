@@ -1,7 +1,7 @@
 # Plan: WP-16 Calls (video and sound, recording, replay, quality review)
 
 - Change id: 0001-health-app-build, WP-16 (reads build-readiness.md line 106; requirements.md FR-CALL-01 to 12, FR-ACC-04, 05, 07, 18, FR-DOC-07, FR-ADM-05, BR-06, BR-07, DR-05, DR-07, DR-08, DR-23, CR-07, CR-10, NFR-04; spec/01 to 06 and 08; plan-WP-12.md; plan-WP-23.md)
-- Status: reviews R1 and R2 folded on 24 Dec 2026 (tables at the end). No third reading: the lead reads the changed lines. No code.
+- Status: reviews R1 and R2 folded on 24 Dec 2026 (tables at the end). The lead has read the changed lines on 25 Dec. **Waits for Joy: three questions.** No code.
 - Code read: branch `plan/wp-12` at 3a18d406, paths under `apps/server`; the playing in pieces (`playLink`, `play`) on `wp/12-r4-join`. WP-12 is a plan today, not code: what this plan takes from it stands in "Interfaces".
 - Measured on 24 Dec 2026 with LiveKit 1.14.1 and Egress 1.16.0 in containers of our own, with made-up pictures (see "Measured").
 - Branch for the build: `wp/16-calls`, after WP-12 is on `main`.
@@ -508,7 +508,7 @@ All NEW unless marked. Module path `app/Modules/Calls/`.
 
 **3. Stitching (lead),** two browsers with made-up camera (`--use-fake-device-for-media-stream`), then two phones. `verify-WP-16a.md`, verifier in a fresh context, pull request.
 
-**4. 16b, cut from `main`:** lead: `PieceCipher`, bucket, recorder, `MayWatch`, the script and the folders for the locked container of WP-23a, races C5, C7, C8. Then E `dorodi_test_wp16b_e`, F `..._f`, G `..._g`. Stitching, phones, verify, pull request.
+**4. 16b, cut from `main`:** **first try, before any code:** is ONE short recording of nothing enough to warm up a new recorder (23)? If not, as many as the measurement says, and `RecorderTest` holds the number. Then the lead: `PieceCipher`, bucket, recorder, `MayWatch`, the script and the folders for the locked container of WP-23a, races C5, C7, C8. Then E `dorodi_test_wp16b_e`, F `..._f`, G `..._g`. Stitching, phones, verify, pull request.
 
 Rules for every group: as in plan-WP-12 ("Rules for every group").
 
@@ -608,7 +608,7 @@ The same in Barguna, on the networks people have there: WP-26.
 ## Interfaces: what the next packages may rely on
 
 - **WP-12** gives: `OpenConsult`, `MoveConsult`, `RecordingModeFor`, `ServesConsult`, `CallPresence`, `PatientLine::end()`, `CancelBooking` for the system, the booking states. WP-16 binds `CallPresence`, asked with the moment it counts from (`doctor`, `patient`, `both`, `nobody`, `unknown`, each with the times), and `ServesConsult`, and takes out "practice: end".
-- **WP-13:** WP-16 owes money only through `RefundDoor::owe(...)`, with `call_not_enough` or `consent_refused`. The rule of the release, word for word as in plan-WP-13 decision 37: **"Released when (the consult has `ended_at` AND `service_outcome` is not empty) OR a patient's no-show with the fee kept OR a late cancel; 7 days; no debt open."** Empty means: the office has not decided. NEW reason word of the system: `call_not_started`.
+- **WP-13:** WP-16 owes money only through `RefundDoor::owe(...)`, with `call_not_enough` or `consent_refused`. The rule of the release, word for word as in plan-WP-13 decision 37: **"Released when (the consult has `ended_at` AND `service_outcome` is not empty) OR a patient's no-show with the fee kept OR a late cancel; 7 days; no debt open; no hold."** (A hold is WP-13's door `EarningHolds`, for an open complaint; nothing for us.) Empty means: the office has not decided. NEW reason word of the system: `call_not_started`.
 - **WP-15:** sends "join soon" by itself. The SMS "your doctor is calling" goes through its `notify(..., notBefore, stillTrue)`; WP-16 answers `stillTrue` with "is this ring still open" (`call_rings`: not answered, not declined, not ended). It also binds `RecordingBasis` for complaints.
 - **WP-17:** `consults.status = 'ended'` is the start of its work, with or without a `service_outcome`: only the money waits for that; `consults.video_seconds` (12); `ChecklistState::open(consult)`; it closes the consult. Notes may be written while the call runs.
 - **WP-19:** the call as a component `kit/call/room` with no page around it; `DoctorCallState`; the event `ConsultCallEnded`.
@@ -743,7 +743,7 @@ Three questions. Each has a recommended answer. If you agree with all three, "de
 
 - [x] Plan review R1 in a fresh context; findings folded (table at the end)
 - [x] The same reviewer has read the changed places (R2); findings folded
-- [ ] The lead has read the lines changed after R2
+- [x] The lead has read the lines changed after R2 (25 Dec 2026)
 - [x] The lead: CR-16-01 to CR-16-06; WP-23a builds the locked container (32)
 - [ ] Joy: questions 1 to 3
 - [ ] Joy: "accept plan"
