@@ -7,6 +7,7 @@ use App\Core\Directory\DoctorFilters;
 use App\Core\Files\FileStore;
 use App\Core\Files\ObjectPath;
 use App\Core\Time\TestClock;
+use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\Speciality;
 use App\Modules\Doctors\Support\ListedDoctors;
@@ -69,10 +70,11 @@ it('leaves a doctor out from the first moment after the last day of the registra
     'the small photo' => [fn (object $t): array => array_keys(array_filter($t->doctors, fn (Doctor $doctor): bool => $t->get("/doctor-media/{$doctor->photo_file_id}/small")->getStatusCode() === 200)), 'Ends', 'Stays'],
 ]);
 
-it('asks for both: bookable, and a registration that has a last day and has not passed it', function (bool $isBookable, ?string $last, bool $isListed): void {
+it('asks for all three: bookable, a registration that has a last day and has not passed it, and a login that is active', function (bool $isBookable, ?string $last, bool $isListed, string $login = 'active'): void {
     TestClock::install('2027-01-15 06:00:00');
     [$rule, $values] = app(ListedDoctors::class)->rule();
-    $found = DB::select("SELECT 1 FROM (SELECT ?::boolean AS is_bookable, ?::date AS credentials_valid_until) d WHERE {$rule}", [$isBookable ? 'true' : 'false', $last, ...$values]);
+    $userId = User::factory()->kind('doctor')->create(['status' => $login])->id;
+    $found = DB::select("SELECT 1 FROM (SELECT ?::uuid AS user_id, ?::boolean AS is_bookable, ?::date AS credentials_valid_until) d WHERE {$rule}", [$userId, $isBookable ? 'true' : 'false', $last, ...$values]);
 
     expect(count($found) === 1)->toBe($isListed);
 })->with([
@@ -81,6 +83,7 @@ it('asks for both: bookable, and a registration that has a last day and has not 
     'it was yesterday' => [true, '2027-01-14', false],
     'no registration' => [true, null, false],
     'not bookable' => [false, '2027-01-16', false],
+    'the login is locked' => [true, '2027-01-16', false, 'locked'],
 ]);
 
 it('is the only place that decides whom a guest may see', function (): void {
