@@ -288,6 +288,8 @@ export type ApplicationFormPageProps = {
         /** POST { pin }: erases the draft and signs out. Null unless `draft`. */
         withdraw: string | null;
     };
+    /** Why the PIN of `withdraw` was refused; the page itself has to send it, the shared prop is for the admin panel. */
+    problem: AuthProblem | null;
 };
 
 /** component `console/application/status` (DC-03: the owner, while the application waits or is decided) */
@@ -642,6 +644,8 @@ export type ShiftsPageProps = {
         /** Why the switch is off; null when it can be used. */
         blockedBy:
             | 'not_on_shift'
+            | 'suspended'
+            | 'registration_ended'
             | 'doctor_consent_required'
             | 'in_consult'
             | null;
@@ -652,8 +656,8 @@ export type ShiftsPageProps = {
     /** Requests that wait for the reader's yes or no. */
     swapAsks: SwapAsk[];
     /**
-     * Everybody who holds a duty role the reader has a seat in and may work now (approved, registration in date), never
-     * the reader. NOT narrowed by other shifts or bookings: the list would tell them. Empty when the reader has no seat
+     * Everybody who holds a duty role the reader has a seat in and may work (approved, registration valid to the last
+     * coming shift of this week; one list for all shifts), never the reader. NOT narrowed by other shifts or bookings: the list would tell them. Empty when the reader has no seat
      * to hand over.
      */
     colleagues: ShiftDoctorChoice[];
