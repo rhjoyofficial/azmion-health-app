@@ -11,6 +11,7 @@ use App\Modules\Accounts\Support\PersonGuard;
 use App\Modules\Accounts\Support\PrivacyFilter;
 use App\Modules\Accounts\Support\Scope;
 use App\Modules\Vault\Models\VaultItem;
+use Illuminate\Database\Eloquent\Builder;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 
 /**
@@ -22,6 +23,12 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
  */
 final class VaultAccess
 {
+    /**
+     * The one source of papers a caregiver and a family adult see. What a doctor or the system wrote needs more scopes than
+     * `vault_all` (decision 24); until WP-16 and WP-17 bring that rule, the own side alone sees it.
+     */
+    private const string OTHERS_SEE = 'upload';
+
     public function __construct(
         private readonly PersonGuard $guard,
         private readonly PrivacyFilter $privacy,
@@ -50,7 +57,33 @@ final class VaultAccess
     {
         $basis = $item->status === 'active' ? $this->basis($viewer, $item->person_id, $right) : null;
 
-        return $basis === null || $this->privacy->hides($viewer, $item->person_id, HiddenItemType::VaultItem->value, $item->id) ? null : $basis;
+        return $basis === null || ! self::showsSource($basis, $item->source) || $this->privacy->hides($viewer, $item->person_id, HiddenItemType::VaultItem->value, $item->id) ? null : $basis;
+    }
+
+    /**
+     * The papers of this person the viewer may read, as a query: itemBasis() for VaultRight::Read in SQL (PaperSourceTest
+     * holds the two together). Add conditions with where(); a choice goes into a where() of its own, because an orWhere()
+     * on this query would stand beside the rule.
+     *
+     * @return Builder<VaultItem>
+     */
+    public function items(User $viewer, string $personId): Builder
+    {
+        $items = VaultItem::query()->where('vault_items.status', 'active');
+        $basis = $this->basis($viewer, $personId, VaultRight::Read);
+        if ($basis === null) {
+            return $items->whereRaw('false');
+        }
+        if (! VaultRight::isOwnSide($basis)) {
+            $items->where('vault_items.source', self::OTHERS_SEE);
+        }
+
+        return $items->withoutHiddenFor($viewer, $personId);
+    }
+
+    private static function showsSource(PersonBasis $basis, string $source): bool
+    {
+        return VaultRight::isOwnSide($basis) || $source === self::OTHERS_SEE;
     }
 
     public function authorizeItem(User $viewer, VaultItem $item, VaultRight $right): PersonBasis
