@@ -8,8 +8,13 @@ import { openPdf } from './pdf-engine';
 const signal = new AbortController().signal;
 
 /** A font as Word and the lab programs write it. `file` is its entry for the letters, when it brings any. */
-const plainFont = (name: string, flags = 32, file = '') => [
-    `<< /Type /Font /Subtype /TrueType /BaseFont /${name} /Encoding /WinAnsiEncoding /FirstChar 32 /LastChar 255 /Widths [${Array(224).fill(500).join(' ')}] /FontDescriptor 11 0 R >>`,
+const plainFont = (
+    name: string,
+    flags = 32,
+    file = '',
+    encoding = '/WinAnsiEncoding',
+) => [
+    `<< /Type /Font /Subtype /TrueType /BaseFont /${name} /Encoding ${encoding} /FirstChar 32 /LastChar 255 /Widths [${Array(224).fill(600).join(' ')}] /FontDescriptor 11 0 R >>`,
     `<< /Type /FontDescriptor /FontName /${name} /Flags ${flags} /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 80 ${file} >>`,
 ];
 
@@ -32,7 +37,7 @@ function open(content: string, objects: string[], onlyCertainLetters?: true) {
     return openPdf(
         buildPdf({
             pages: [BLACK_BOX, content],
-            resources: '/Font << /N 10 0 R >>',
+            resources: '/Font << /N 10 0 R >> /Pattern << /P 12 0 R >>',
             objects,
         }),
         { maxPages: 5, signal, onlyCertainLetters },
@@ -62,9 +67,54 @@ const UNCERTAIN: [string, string, string[]][] = [
         numberedFont('ArialUnicodeMS', KA),
     ],
     [
-        'a font that is broken: its words would be an empty place',
+        'a font whose name only begins like a known one',
         text('(Hb 11.2)'),
-        plainFont('SutonnyMJ', 32, '/FontFile2 11 0 R'),
+        plainFont('TahomaBangla'),
+    ],
+    [
+        'a known Latin font with places the file changed',
+        text('(Hb 11.2)'),
+        plainFont(
+            'Tahoma',
+            32,
+            '',
+            '<< /Type /Encoding /BaseEncoding /WinAnsiEncoding /Differences [72 /B] >>',
+        ),
+    ],
+    [
+        'a known Latin font that says it holds signs of its own',
+        text('(Hb 11.2)'),
+        plainFont('Tahoma', 4),
+    ],
+    [
+        'a known Latin font whose letters are asked by number',
+        text('<002B>'),
+        numberedFont('Tahoma', '<002B> <0048>'),
+    ],
+    [
+        'Bangla by number in ArialUnicodeMS, where our own letters would stand for other ones',
+        text('<00C8>'),
+        numberedFont('ArialUnicodeMS', '<00C8> <0995>'),
+    ],
+    [
+        'the words of a pattern',
+        `${BLACK_BOX} /Pattern cs /P scn 0 0 600 400 re f`,
+        [
+            ...plainFont('SutonnyMJ'),
+            streamObject(
+                'BT /N 40 Tf 10 10 Td (Hb) Tj ET',
+                '/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 300 100] /XStep 300 /YStep 100 /Resources << /Font << /N 10 0 R >> >>',
+            ),
+        ],
+    ],
+    [
+        'a drawn letter that writes with a font that is not in the file',
+        text('(A)'),
+        [
+            '<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << /a 11 0 R >> /Encoding << /Type /Encoding /Differences [65 /a] >> /FirstChar 65 /LastChar 65 /Widths [1000] /Resources << /Font << /M 12 0 R >> >> >>',
+            streamObject('1000 0 d0 BT /M 900 Tf (H) Tj ET'),
+            '<< /Type /Font /Subtype /TrueType /BaseFont /SutonnyMJ /Encoding /WinAnsiEncoding >>',
+        ],
     ],
     [
         'letters shown again after hidden ones',
@@ -72,6 +122,121 @@ const UNCERTAIN: [string, string, string[]][] = [
         plainFont('SutonnyMJ'),
     ],
 ];
+
+/** The names as programs write them: with a comma, a hyphen or without a space. */
+const LATIN_FONTS = [
+    'Calibri',
+    'Calibri,Bold',
+    'Cambria-Bold',
+    'Georgia-Italic',
+    'MicrosoftSansSerif',
+    'SegoeUI',
+    'Tahoma',
+    'Tahoma,BoldItalic',
+    'Verdana-Bold',
+];
+
+/** One page with one large sign, in a font of this name. */
+async function drawSign(sign: string, name: string): Promise<ImageData> {
+    const pdf = await openPdf(
+        buildPdf({
+            pages: [`BT /N 300 Tf 60 300 Td (${sign}) Tj ET`],
+            resources: '/Font << /N 10 0 R >>',
+            objects: plainFont(name),
+            mediaBox: '[0 0 300 600]',
+        }),
+        { maxPages: 1, signal, onlyCertainLetters: true },
+    );
+    const { canvas } = await pdf.draw(1, { longSide: 600, signal });
+    pdf.close();
+    // An empty canvas would look black everywhere, so two of them alike.
+    expect([canvas.width, canvas.height]).toEqual([300, 600]);
+
+    return canvas.getContext('2d')!.getImageData(0, 0, 300, 600);
+}
+
+const isInk = ({ data, width, height }: ImageData, x: number, y: number) =>
+    x >= 0 &&
+    y >= 0 &&
+    x < width &&
+    y < height &&
+    data[(y * width + x) * 4]! < 128;
+
+function firstInkFromTheLeft(picture: ImageData): number {
+    for (let x = 0; x < picture.width; x++) {
+        for (let y = 0; y < picture.height; y++) {
+            if (isInk(picture, x, y)) {
+                return x;
+            }
+        }
+    }
+
+    throw new Error('an empty picture');
+}
+
+/**
+ * The share of the ink of one picture that has no ink of the other one near it. A lent letter stands in the middle of the
+ * width the file gives it, so sideways they are laid upon each other first; never up or down, where a comma is an accent.
+ */
+function strayInk(one: ImageData, other: ImageData): number {
+    const aside = firstInkFromTheLeft(other) - firstInkFromTheLeft(one);
+    let ink = 0;
+    let stray = 0;
+
+    for (let y = 0; y < one.height; y++) {
+        for (let x = 0; x < one.width; x++) {
+            if (isInk(one, x, y)) {
+                ink++;
+                const isNear = [-2, 0, 2].some((dy) =>
+                    [-2, 0, 2].some((dx) =>
+                        isInk(other, x + aside + dx, y + dy),
+                    ),
+                );
+                stray += isNear ? 0 : 1;
+            }
+        }
+    }
+
+    return stray / ink;
+}
+
+describe('the signs a lab value lives on', () => {
+    // In the bytes of the usual Latin table (WinAnsi). Its minus is the hyphen or the long dash.
+    const SIGNS: [string, string][] = [
+        ['the hyphen as a minus', '-'],
+        ['the dash as a minus', '\\226'],
+        ['the decimal point', '.'],
+        ['the comma', ','],
+        ['less than', '<'],
+        ['more than', '>'],
+        ['micro', '\\265'],
+        ['plus or minus', '\\261'],
+        ['a digit', '7'],
+    ];
+
+    // Our build draws Arial from the letters of Liberation; the lent font must give the same shapes.
+    it.each(SIGNS)(
+        '%s of Tahoma looks as it does in Arial',
+        async (_, sign) => {
+            const wanted = await drawSign(sign, 'ArialMT');
+            const got = await drawSign(sign, 'Tahoma');
+
+            expect(strayInk(wanted, got)).toBeLessThan(0.02);
+            expect(strayInk(got, wanted)).toBeLessThan(0.02);
+        },
+    );
+
+    it('would notice another sign', async () => {
+        const less = await drawSign('<', 'ArialMT');
+
+        expect(strayInk(less, await drawSign('>', 'Tahoma'))).toBeGreaterThan(
+            0.2,
+        );
+        expect(strayInk(less, await drawSign('-', 'Tahoma'))).toBeGreaterThan(
+            0.2,
+        );
+    });
+});
 
 describe('only certain letters', () => {
     it.each(UNCERTAIN)('refuses %s', async (_, content, objects) => {
@@ -90,20 +255,30 @@ describe('only certain letters', () => {
     });
 
     it.each(UNCERTAIN)(
-        'is asked for: without it the viewer draws %s as before',
+        'is asked for: without it the page is drawn and says so (%s)',
         async (_, content, objects) => {
             const pdf = await open(content, objects);
 
+            const drawn = await pdf.draw(2, { longSide: 800, signal });
+            expect(drawn.canvas.height).toBe(800);
+            expect(drawn.lettersUncertain).toBe(true);
             expect(
-                (await pdf.draw(2, { longSide: 800, signal })).canvas.height,
-            ).toBe(800);
+                (await pdf.draw(1, { longSide: 800, signal })).lettersUncertain,
+            ).toBe(false);
             pdf.close();
         },
     );
 
     it.each([
         ['Arial, which every reader brings', text('(Hb 11.2)'), 'ArialMT'],
+        ['Arial Bold', text('(Hb 11.2)'), 'Arial,Bold'],
         ['Times', text('(Hb 11.2)'), 'TimesNewRomanPSMT'],
+        ['Times Bold', text('(Hb 11.2)'), 'TimesNewRomanPS-BoldMT'],
+        ...LATIN_FONTS.map((name): [string, string, string] => [
+            `${name}, which lab programs often leave out`,
+            text('(Hb 11.2)'),
+            name,
+        ]),
         [
             'the hidden words under a scan, whatever their font',
             text('(Hb 11.2)', '3 Tr'),
