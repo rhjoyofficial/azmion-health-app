@@ -11,6 +11,7 @@ use App\Modules\Education\Support\VideoStates;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Tests\Support\VideoFixtures;
 
 /*
  * The states of a video, the refusals and the fixed lists as code (plan-WP-23 "States of a video", decisions 7, 12 to 16). The
@@ -159,6 +160,27 @@ it('takes an answer of a reviewer only with every tick, and asks for exactly the
         ->and(ReviewChecks::missing(['watched' => 'yes'] + $all))->toBe(['watched'])
         ->and(ReviewChecks::missing([]))->toBe(ReviewChecks::KEYS)
         ->and(VideoPromises::missing(['rights' => true, 'people' => true, 'general' => 1]))->toBe(['general']);
+});
+
+it('promises that no patient is in the film, and the reviewer ticks the same (decision 33)', function (): void {
+    foreach (['promise.people', 'check.people'] as $key) {
+        expect(videoCommonWord($key, 'en'))->toStartWith('No patient is seen, heard or named')
+            ->and(videoCommonWord($key, 'bn'))->toContain('কোনো রোগী');
+    }
+    // Who ticked the old words did not say this: they count no more.
+    expect(VideoFixtures::refusal(fn () => VideoPromises::assertGiven(array_fill_keys(VideoPromises::KEYS, true), '2026-12-1')))->toBe('wording_changed');
+});
+
+it('has the words of the corrections 31 and 34 in both languages, and none about a disk', function (): void {
+    foreach (['bn', 'en'] as $locale) {
+        foreach (['person_shown', 'doctor_reads', 'may_be_checked', 'gone.person_shown', 'gone.unused'] as $key) {
+            expect(videoCommonWord($key, $locale))->not->toBe('');
+        }
+    }
+    foreach (['problem.storage_low', 'problem.storage_low_waits'] as $key) {
+        expect(videoCommonWord($key, 'en'))->not->toMatch('/room|disk|space|full/i')
+            ->and(videoCommonWord($key, 'bn'))->not->toContain('জায়গা');
+    }
 });
 
 /** The word of videos_common in one language; the test fails with its key when it is not there. */
