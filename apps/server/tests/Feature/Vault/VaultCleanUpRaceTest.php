@@ -8,6 +8,7 @@ use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
 use App\Modules\Vault\Jobs\SweepVaultFilesJob;
 use App\Modules\Vault\Models\VaultItemPage;
 use App\Modules\Vault\Support\PersonRow;
+use Illuminate\Support\Facades\DB;
 use Tests\Support\VaultPapers;
 use Tests\Support\VaultRace;
 
@@ -29,6 +30,8 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     $this->race->cleanUp();
+    // A committed row left behind is counted by the tests that come after.
+    expect(DB::table('files')->where('owner_person_id', $this->person->id)->count())->toBe(0);
 });
 
 it('keeps the bytes when a hold is placed between the choice and the delete', function (string $isolation, string $job): void {

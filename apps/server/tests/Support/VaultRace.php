@@ -25,7 +25,7 @@ use Throwable;
  * Two forked children with real commits, each on its own connection, for the races of the vault (the harness of
  * AccountsD2RaceTest as a class). The first keeps its transaction open until the second waits for it: a pair that never
  * meets is an error, so no case passes with one side simply after the other. Every row made has a UUIDv7 key after the
- * marker and is removed at the end.
+ * marker, or is a file of such a person, and is removed at the end.
  */
 final class VaultRace
 {
@@ -126,6 +126,8 @@ final class VaultRace
             $this->pdo->rollBack();
         }
         $this->pdo->exec('SET session_replication_role = replica');
+        // A file made to look old has a key from before the marker: it is found by its person.
+        $this->pdo->prepare('DELETE FROM files WHERE owner_person_id >= ?::uuid')->execute([$this->marker]);
         $tables = $this->pdo->query("SELECT c.relname FROM pg_class c
             JOIN pg_namespace n ON n.oid = c.relnamespace
             JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
