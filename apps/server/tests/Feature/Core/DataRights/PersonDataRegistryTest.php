@@ -219,12 +219,12 @@ it('refuses an erase strategy it does not know or that lacks its part', function
 it('collects what a section exported and what it erased', function (): void {
     $bundle = new ExportBundle;
     (new PdrPersonSection)->export('p-1', $bundle);
-    $bundle->addFile('pdr.person', 'file-1');
+    $bundle->addFile('pdr.person', 'file-1', 'files/1-1.jpg');
     $report = (new ErasureReport)->deleted('person_identities', 2)->anonymised('family_groups', 1, ['name'])
         ->kept('consent_records', 3, 'retention.consent_records.years_after_close');
 
     expect($bundle->sections())->toBe(['pdr.person' => ['id' => 'p-1']])
-        ->and($bundle->fileIds())->toBe(['pdr.person' => ['file-1']])
+        ->and($bundle->files())->toBe([['section' => 'pdr.person', 'fileId' => 'file-1', 'name' => 'files/1-1.jpg']])
         ->and(fn () => $bundle->put('pdr.person', []))->toThrow(LogicException::class)
         ->and($report->lines())->toBe([
             ['table' => 'person_identities', 'method' => 'deleted', 'rows' => 2, 'detail' => null],

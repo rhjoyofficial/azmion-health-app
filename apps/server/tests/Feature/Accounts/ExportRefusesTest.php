@@ -15,9 +15,9 @@ use Tests\Support\PeopleFixtures;
 use Tests\Support\RightsFixtures;
 
 /*
- * plan-WP-08 decision 30 (group D1): an export never leaves something out in silence. A section that adds a stored file,
+ * plan-WP-08 decision 30 (group D1): an export never leaves something out in silence. A section that adds an unknown file,
  * or gives data in a shape ExportFile does not write, makes the export fail the normal way: no file, status failed,
- * operations told, the request still open. WP-18 replaces the refusal of files by streaming them.
+ * operations told, the request still open. Since WP-18 a stored file may go in: ExportFilesTest says which, and an unknown one still fails.
  */
 
 beforeEach(function (): void {
@@ -84,7 +84,7 @@ it('fails the export when a section gives what the file does not write, and neve
         ->and(AccessFixtures::notices($ops, 'accounts.export_failed'))->toBe(1)
         ->and(AccessFixtures::notices($user, 'accounts.export_ready'))->toBe(0);
 })->with([
-    'a stored file' => [fn (ExportBundle $bundle) => $bundle->addFile('xrf.section', '01900000-0000-7000-8000-000000000001'), 'files'],
+    'an unknown stored file' => [fn (ExportBundle $bundle) => $bundle->addFile('xrf.section', '01900000-0000-7000-8000-000000000001', 'files/1-1.jpg'), 'files'],
     'an unknown key' => [fn (ExportBundle $bundle) => $bundle->put('xrf.section', ['resources' => [], 'lines' => [], 'files' => [], 'documents' => ['Private words']]), 'documents'],
     'resources that are no list' => [fn (ExportBundle $bundle) => $bundle->put('xrf.section', ['resources' => 'Private words']), 'resources'],
     'a resource that is no array' => [fn (ExportBundle $bundle) => $bundle->put('xrf.section', ['resources' => ['Private words']]), 'resources'],

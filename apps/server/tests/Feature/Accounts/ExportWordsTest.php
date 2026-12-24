@@ -128,7 +128,7 @@ it('keeps two people of one name apart under "Shared with"', function (): void {
     expect($shares)->toBe(['Shared with: Same Name · see all records', 'Shared with: Same Name · see the profile']);
 });
 
-it('says that shares with doctors are not in the copy, and only when there is one', function (bool $shared): void {
+it('names each live share with a doctor, and none that ended', function (bool $shared): void {
     [$user, $person] = PeopleFixtures::patient();
     DB::table('persons')->where('id', $person->id)->update(['preferred_language' => 'en']);
     $grant = ['person_id' => $person->id, 'grantee_type' => 'doctor', 'grantee_id' => (string) Str::uuid7(), 'scope' => 'consults', 'source' => 'doctor_share', 'granted_by' => $user->id, 'valid_from' => $this->clock->now()->subHour(), 'valid_until' => $this->clock->now()->addDays(6)];
@@ -142,7 +142,7 @@ it('says that shares with doctors are not in the copy, and only when there is on
     [, $lines] = xwdExport($user, $person);
 
     expect(array_values(array_filter($lines, fn (string $line): bool => str_contains($line, 'octor'))))
-        ->toBe($shared ? ['Shared with doctors: shares with doctors are not in this copy'] : []);
+        ->toBe($shared ? array_fill(0, 2, 'Shared with doctors: until · 2027-01-21 · join consults') : []);
 })->with(['with a share' => [true], 'without one' => [false]]);
 
 it('writes a typed word as it was typed, also when it looks like a word of the export', function (): void {
