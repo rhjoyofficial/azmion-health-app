@@ -93,7 +93,9 @@ return new class extends Migration
             CREATE OR REPLACE FUNCTION health_video_answer_has_row() RETURNS trigger
             LANGUAGE plpgsql AS $$
             BEGIN
-                IF NOT EXISTS (SELECT 1 FROM health_video_reviews r
+                -- A video that is gone at the end has nothing to prove: sample:reset may answer and delete in one transaction.
+                IF EXISTS (SELECT 1 FROM health_videos v WHERE v.id = NEW.id)
+                   AND NOT EXISTS (SELECT 1 FROM health_video_reviews r
                                 WHERE r.video_id = NEW.id AND r.source_file_id = NEW.source_file_id
                                   AND r.reviewer_id = NEW.reviewed_by AND r.decided_at = NEW.reviewed_at
                                   AND r.decision = CASE NEW.status WHEN 'published' THEN 'approved' ELSE 'sent_back' END) THEN
