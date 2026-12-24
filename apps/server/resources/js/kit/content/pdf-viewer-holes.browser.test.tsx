@@ -336,3 +336,170 @@ describe('a font that is in the file and cannot be read', () => {
         },
     );
 });
+
+describe('a loss one level deeper', () => {
+    /** A font whose letters are drawing orders. `letters` is name => object number, `codes` begins at A. */
+    const drawnFont = (letters: string, codes: string, more = '') =>
+        `<< /Type /Font /Subtype /Type3 /FontBBox [0 0 1000 1000] /FontMatrix [0.001 0 0 0.001 0 0] /CharProcs << ${letters} >> /Encoding << /Type /Encoding /Differences [65 ${codes}] >> /FirstChar 65 /LastChar 67 /Widths [1000 1000 1000] /Resources << /Font << /N 11 0 R /F 3 0 R >> >> ${more} >>`;
+    const pattern = (content: string) =>
+        streamObject(
+            content,
+            '/Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 300 100] /XStep 300 /YStep 100 /Resources << /Font << /N 11 0 R /F 3 0 R /T 15 0 R >> >>',
+        );
+    const stamp = (content: string) =>
+        streamObject(
+            content,
+            '/Type /XObject /Subtype /Form /BBox [0 0 100 100]',
+        );
+    const say = (font: string, words: string) =>
+        `BT /${font} 40 Tf 10 10 Td (${words}) Tj ET`;
+    const PAINT = `${BLACK_BOX} /Pattern cs /P scn 0 0 600 400 re f`;
+    const BOX = '1000 0 d0 100 0 800 700 re f';
+    /** What programs write for a space: a width, a box of nothing, no drawing. */
+    const SPACE = '1000 0 0 0 0 0 d1';
+    const BREAKS = '1000 0 d0 /Missing Do';
+    /** The letter B of the font is a space. */
+    const B_IS_SPACE = streamObject(
+        '/CIDInit /ProcSet findresource begin 12 dict begin begincmap /CMapName /X def /CMapType 2 def 1 begincodespacerange <00> <FF> endcodespacerange 3 beginbfchar <41> <0048> <42> <0020> <43> <0049> endbfchar endcmap end end',
+    );
+
+    const open = ({
+        page,
+        inPattern = '',
+        inStamp,
+        box,
+        glyphs = [BOX, SPACE],
+        secondFont = drawnFont('/g1 13 0 R', '/g1'),
+    }: {
+        page: string;
+        inPattern?: string;
+        inStamp?: string;
+        /** Makes the stamp a box to tick, of a form that asks the reader to draw its fields. */
+        box?: 'Yes' | 'Off';
+        glyphs?: [string, string];
+        secondFont?: string;
+    }) => {
+        const url = URL.createObjectURL(
+            new Blob(
+                [
+                    buildPdf({
+                        pages: [page, BLACK_BOX],
+                        catalog:
+                            '/AcroForm << /Fields [] /NeedAppearances true /DA (/F 12 Tf 0 g) >>',
+                        resources:
+                            '/Font << /F 3 0 R /T 15 0 R /U 17 0 R >> /Pattern << /P 12 0 R >>',
+                        page:
+                            inStamp === undefined
+                                ? ''
+                                : `/Annots [<< /Type /Annot /Rect [10 10 110 110] ${
+                                      box === undefined
+                                          ? '/Subtype /Stamp /AP << /N 18 0 R >>'
+                                          : `/Subtype /Widget /FT /Btn /T (box) /V /${box} /AS /${box} /AP << /N << /Yes 18 0 R >> >>`
+                                  } >>]`,
+                        objects: [
+                            '<< /Type /FontDescriptor /FontName /Report /Flags 32 /FontBBox [0 0 1000 1000] /ItalicAngle 0 /Ascent 900 /Descent -200 /CapHeight 700 /StemV 80 /FontFile2 10 0 R >>',
+                            '<< /Type /Font /Subtype /TrueType /BaseFont /Report /Encoding /WinAnsiEncoding /FontDescriptor 10 0 R >>',
+                            pattern(inPattern),
+                            streamObject(glyphs[0]),
+                            streamObject(glyphs[1]),
+                            drawnFont(
+                                '/g1 13 0 R /g2 14 0 R',
+                                '/g1 /g2 /g1',
+                                '/ToUnicode 16 0 R',
+                            ),
+                            B_IS_SPACE,
+                            secondFont,
+                            stamp(inStamp ?? ''),
+                        ],
+                    }),
+                ],
+                { type: 'application/octet-stream' },
+            ),
+        );
+        made.push(url);
+
+        return renderKitPage(
+            <PdfViewer url={url} label="Medical degree" maxPages={5} />,
+        );
+    };
+
+    it.each<[string, Parameters<typeof open>[0]]>([
+        [
+            'a broken font in a pattern',
+            { page: PAINT, inPattern: say('N', 'Hb') },
+        ],
+        [
+            'a broken font in a drawn letter',
+            {
+                page: `${BLACK_BOX} ${say('T', 'A')}`,
+                glyphs: ['1000 0 d0 BT /N 900 Tf (H) Tj ET', SPACE],
+            },
+        ],
+        [
+            'a drawn letter that breaks off',
+            { page: `${BLACK_BOX} ${say('T', 'A')}`, glyphs: [BREAKS, SPACE] },
+        ],
+        [
+            'a drawn letter that breaks off, in a pattern',
+            {
+                page: PAINT,
+                inPattern: say('T', 'A'),
+                glyphs: [BREAKS, SPACE],
+            },
+        ],
+        [
+            'a drawn letter that breaks off, after another font was laid aside',
+            {
+                page: `${BLACK_BOX} BT /T 40 Tf q /F 40 Tf (x) Tj Q 10 10 Td (A) Tj ET`,
+                glyphs: [BREAKS, SPACE],
+            },
+        ],
+        [
+            'the tick of a box that breaks off',
+            { page: BLACK_BOX, box: 'Yes', inStamp: '/Missing Do' },
+        ],
+        [
+            'a stamp that breaks off',
+            { page: BLACK_BOX, inStamp: '0 g 0 0 50 50 re f /Missing Do' },
+        ],
+    ])('makes the page an error: %s', async (_, file) => {
+        await open(file);
+        await refused(1);
+        expect(document.querySelector('canvas')).toBeNull();
+    });
+
+    it.each<[string, Parameters<typeof open>[0]]>([
+        ['a pattern with words', { page: PAINT, inPattern: say('F', 'Hb') }],
+        [
+            'drawn letters with a space between them',
+            { page: `${BLACK_BOX} ${say('T', 'ABA')}` },
+        ],
+        [
+            'a drawn letter that writes with another font',
+            {
+                page: `${BLACK_BOX} ${say('T', 'A')}`,
+                glyphs: ['1000 0 d0 BT /F 900 Tf (H) Tj ET', SPACE],
+            },
+        ],
+        [
+            // g2 is the space of the first font and a letter of the second.
+            'two fonts that use one name for a space and for a letter',
+            {
+                page: `${BLACK_BOX} ${say('T', 'AB')} ${say('U', 'B')}`,
+                secondFont: drawnFont('/g1 13 0 R /g2 13 0 R', '/g1 /g2'),
+            },
+        ],
+        ['a stamp', { page: BLACK_BOX, inStamp: '0 g 0 0 50 50 re f' }],
+        [
+            'a box with its tick',
+            { page: BLACK_BOX, box: 'Yes', inStamp: '0 g 0 0 50 50 re f' },
+        ],
+        [
+            'a box without a tick, which has no picture',
+            { page: BLACK_BOX, box: 'Off', inStamp: '0 g 0 0 50 50 re f' },
+        ],
+    ])('leaves a sound page whole: %s', async (_, file) => {
+        await open(file);
+        await drawn(1, 2);
+    });
+});
