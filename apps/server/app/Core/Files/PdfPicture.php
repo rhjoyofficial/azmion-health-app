@@ -148,6 +148,21 @@ final class PdfPicture
         }
     }
 
+    /**
+     * An object stream or an xref stream that says it is a picture as well. The viewer (pdf.js 6.5.438) goes by /Subtype,
+     * or takes any stream named as a mask, and looks at no /Type. No program writes these keys there but /W, which every
+     * xref stream has: a list, so no width to the viewer, which gives such a mask the width of its picture.
+     *
+     * @param  array<string, list<string>>  $entries
+     */
+    public static function assertNone(array $entries, bool $xref): void
+    {
+        $keys = ['Width', 'Height', ...($xref ? array_diff(self::SHORT_KEYS, ['W']) : self::SHORT_KEYS)];
+        if (($entries['Subtype'] ?? null) === ['/Image'] || array_intersect_key($entries, array_flip($keys)) !== []) {
+            throw FileRefused::pdfUnreadable('a stream that holds objects and is a picture too');
+        }
+    }
+
     /** Bytes of the picture itself, in pieces, once the filters before its own are undone. */
     public function read(string $bytes): void
     {
