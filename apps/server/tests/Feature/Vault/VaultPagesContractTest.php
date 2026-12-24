@@ -145,6 +145,30 @@ const VPC_SCHEMAS = [
     ...VPC_DOCTOR_SCHEMAS,
 ];
 
+/** What each vault row answers with a body: `page of` = data, meta and links by cursor, `list of` = data alone. */
+const VPC_ROWS = [
+    'get /me/vault-items' => 'page of VaultItem',
+    'post /me/vault-items' => 'one of VaultItem, VaultItemOwn',
+    'get /me/timeline' => 'page of TimelineEntry',
+    'get /me/shares' => 'list of VaultShare',
+    'post /me/shares' => 'list of VaultShare',
+    'get /profiles/{id}/vault-items' => 'page of VaultItem',
+    'post /profiles/{id}/vault-items' => 'one of VaultItem, VaultItemOwn',
+    'get /profiles/{id}/timeline' => 'page of TimelineEntry',
+    'get /profiles/{id}/shares' => 'list of VaultShare',
+    'post /profiles/{id}/shares' => 'list of VaultShare',
+    'get /profiles/{id}/vault-items/{itemId}' => 'one of VaultItem, VaultItemOwn',
+    'patch /profiles/{id}/vault-items/{itemId}' => 'VaultItemOwn',
+    'get /profiles/{id}/vault-items/{itemId}/pages' => 'list of VaultItemPage',
+    'post /profiles/{id}/uploads' => 'UploadOpened',
+    'post /profiles/{id}/uploads/{uploadId}/pages' => 'UploadPageKept',
+    'post /profiles/{id}/uploads/{uploadId}/original' => 'UploadOriginalKept',
+    'post /profiles/{id}/shares/{shareId}/extend' => 'VaultShare',
+    'get /doctor/shared-with-me' => 'page of SharedPerson',
+    'get /doctor/shared-with-me/{id}/items' => 'page of SharedItem',
+    'get /doctor/shared-with-me/{id}/items/{itemId}' => 'OpenSharedItem',
+];
+
 /** Parts of a field name that no page and no answer of 18a may have, on either side. */
 const VPC_NEVER = ['phone', 'mobile', 'file', 'hash', 'storage', 'personid', 'person_id', 'userid', 'user_id', 'grantid', 'email', 'nid', 'value', 'danger', 'total'];
 
@@ -191,6 +215,36 @@ function vpcApi(): array
 function vpcSchema(string $name): array
 {
     return vpcApi()['components']['schemas'][$name] ?? throw new RuntimeException("openapi.yaml has no schema {$name}");
+}
+
+/** The 200 or 201 answer of a row, a shared answer looked up. @param array<string, mixed> $row @return array<string, mixed> */
+function vpcAnswer(array $row): array
+{
+    $answer = $row['responses']['200'] ?? $row['responses']['201'] ?? [];
+
+    return isset($answer['$ref']) ? vpcApi()['components']['responses'][basename((string) $answer['$ref'])] ?? [] : $answer;
+}
+
+/** The body of an answer in the words of VPC_ROWS; a body that names no reviewed schema says so. @param array<string, mixed> $schema */
+function vpcBodyText(array $schema): string
+{
+    if (isset($schema['oneOf'])) {
+        return 'one of '.implode(', ', array_map(vpcBodyText(...), $schema['oneOf']));
+    }
+    if (isset($schema['properties']['data']['items'])) {
+        $parts = array_map(vpcSchemaText(...), array_diff_key($schema['properties'], ['data' => 1]));
+        $closed = ($schema['additionalProperties'] ?? null) === false && ($schema['required'] ?? []) === array_keys($schema['properties']);
+        $kind = match (true) {
+            ! $closed => 'open list of ',
+            $parts === [] => 'list of ',
+            $parts === ['meta' => 'CursorMeta', 'links' => 'CursorLinks'] => 'page of ',
+            default => 'unknown list of ',
+        };
+
+        return $kind.vpcBodyText($schema['properties']['data']['items']);
+    }
+
+    return isset($schema['$ref']) && isset(VPC_SCHEMAS[basename((string) $schema['$ref'])]) ? basename((string) $schema['$ref']) : 'no reviewed schema';
 }
 
 /** What a field of a schema is, in the words of VPC_SCHEMAS. @param array<string, mixed> $field */
@@ -565,4 +619,40 @@ it('takes a search word in a header, never in the address', function (): void {
         ->and($wrong)->toBe([])
         ->and(VaultPagesContract::source())->toContain('X-Dorodi-Search')
         ->and(VaultPagesContract::source())->not->toContain('?q=');
+});
+
+it('names the reviewed schema in every vault row that answers with a body', function (): void {
+    $found = [];
+    foreach (vpcApi()['paths'] as $path => $methods) {
+        foreach ($methods as $method => $row) {
+            // The file route answers with the picture itself, and a delete with nothing.
+            if (array_intersect((array) ($row['tags'] ?? []), ['Vault', 'Vault shares']) === [] || isset($row['responses']['204']) || $path === '/vault/files/{fileId}') {
+                continue;
+            }
+            $found["{$method} {$path}"] = vpcBodyText(vpcAnswer($row)['content']['application/json']['schema'] ?? []);
+        }
+    }
+    $reviewed = VPC_ROWS;
+    ksort($found);
+    ksort($reviewed);
+
+    expect($found)->toBe($reviewed);
+});
+
+it('promises the version of a paper to the own side only, wherever one paper is the answer', function (): void {
+    foreach (['get /profiles/{id}/vault-items/{itemId}', 'post /profiles/{id}/vault-items', 'post /me/vault-items'] as $row) {
+        [$method, $path] = explode(' ', $row);
+        $answer = vpcAnswer(vpcApi()['paths'][$path][$method]);
+
+        expect((string) ($answer['headers']['ETag']['description'] ?? ''))->toContain('own side only')
+            ->and((string) $answer['description'])->toContain('its ETag for the own side only');
+    }
+});
+
+it('pages the papers a doctor sees by cursor, and the shares not at all', function (): void {
+    $takes = fn (string $path): array => array_values(array_filter(array_map(fn (array $parameter): string => basename((string) ($parameter['$ref'] ?? '')), vpcApi()['paths'][$path]['get']['parameters'] ?? [])));
+
+    expect($takes('/doctor/shared-with-me/{id}/items'))->toBe(['Id', 'Limit', 'Cursor'])
+        ->and($takes('/me/shares'))->toBe([])
+        ->and($takes('/profiles/{id}/shares'))->toBe(['Id']);
 });
