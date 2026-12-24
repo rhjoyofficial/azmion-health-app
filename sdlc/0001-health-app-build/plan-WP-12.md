@@ -1,18 +1,21 @@
 # Plan: WP-12 Find and book, instant queue, pre-visit form, danger check, referrals, no-show
 
 - Change id: 0001-health-app-build, WP-12 (reads build-readiness.md sections 3 to 9; requirements.md M04 and CR-01 to CR-35; spec/01 to spec/08; plan-WP-03, 04, 07, 08, 09, 10, 11, 18; the repo CLAUDE.md; the built code at `wp/11-r4-join` 5c0dea68)
-- Status: DRAFT, written 24 Dec 2026. Not reviewed. Next: a review in a fresh context, then Joy's answers to the five questions at the end, then "accept plan"
+- Status: DRAFT, written 24 Dec 2026. Review R1 is folded in (table "Review R1" at the end). Next: a short second reading of the changed places by the same reviewer, then Joy's answers to the two questions, then "accept plan"
 - Branches: `wp/12a-booking` and `wp/12b-queue`, cut from `main` after WP-11 is merged. The names `wp/12-r3-*` and `wp/12-r4-*` on origin are repairs of the website work (WP-10) and have nothing to do with this package
-- Size: L (build-readiness.md l.102). Too big for one review, so **two pull requests**:
+- Size: L (build-readiness.md l.102). Too big for one review, so **two pull requests, and a small third one later**:
   - **12a, a booked time:** danger check, find a doctor, book a free time, pre-visit form, voice note, consent, a practice payment, my consults, move, cancel, "your doctor cannot come", the office list, the doctor's own list, data rights
-  - **12b, a doctor now:** the instant queue with live waiting, the doctor's yes or no, the supervisor's list, no-show rules, referrals. 12b stands on 12a
+  - **12b, a doctor now:** the instant queue with live waiting, the doctor's yes or no, the supervisor's list, no-show rules. 12b stands on 12a
+  - **12c, referrals:** small, built when a doctor can propose one (after the call of WP-16, together with the doctor's form of WP-19). It stays a part of WP-12, so FR-BKG-09 keeps its owner
 - Code paths below are under `apps/server` unless they say otherwise. "l." is a line number in the file at 5c0dea68
 
 ## What you get at the end (plain words)
 
-**Danger first.** A patient who wants a doctor first sees a short list of danger signs, in Bangla. If one is ticked, booking stops. The screen shows 999, the helplines and the hospitals of the patient's own upazila. This part works for everybody, also without an account and also in areas we do not cover yet.
+Two questions wait for you, near the end under "Questions for Joy". Under them stands what we settled without asking. Say no where you disagree.
 
-**Book a time.** With no danger sign, the patient picks a doctor. The list shows who is free soonest. They pick a day, a time, and video or audio. That time is now kept for them for 10 minutes. Nobody else can take it. A clock on the page shows how long is left.
+**Danger first.** A patient who wants a doctor first sees a short list of danger signs, in Bangla. If one is ticked, booking stops. The screen shows 999, the helplines and the hospitals of the patient's own upazila. It also works in areas we do not cover yet, and it is never refused because somebody tapped too often. The same page for people without an account comes with WP-15.
+
+**Book a time.** If we do not cover the patient's area yet, the first page says so, before anything is picked. With no danger sign, the patient picks a doctor. The list shows who is free soonest. They pick a day, a time, and video or audio. That time is now kept for them for 10 minutes. Nobody else can take it. A clock on the page shows how long is left.
 
 **Tell the doctor why.** They write what is wrong, since when, and which medicines they take. They can also speak it in Bangla, up to two minutes, listen to it and record it again. If the browser has no microphone, typing is enough.
 
@@ -22,25 +25,26 @@
 
 **My consults.** The patient sees coming and past consults for each person they care for. They can move a booking to another free time of the same doctor, or cancel it. Before they press the button, the page says how much comes back.
 
-**When the doctor cannot come.** If a doctor goes on leave, is suspended, or loses a registration, every patient with a booking in that time is told at once. They choose: another time, or cancel with all the money back. If they do nothing, the booking is cancelled at its start and all the money is owed back.
+**When the doctor cannot come.** If a doctor goes on leave, is suspended, or loses a registration, every patient with a booking in that time is told inside the app, and the office calls them. SMS and push come only with WP-15, so the office has a call list with a "called" mark. The patient chooses: another time, or cancel with all the money back. If nobody decides, the booking is cancelled at its start and all the money is owed back. A changed plan, a new price or a doctor who is hidden from the list cancels nothing: that doctor still comes.
 
-**A doctor now (12b).** The patient sees if a doctor is on duty and how long the wait is. If the wait is longer than we allow, we do not sell it. After paying they stand in line and see their place. The computer offers the patient to one free doctor at a time. The doctor has 30 seconds to say yes, then the next doctor is asked. The patient sees the doctor's name and BMDC number before the call. If nobody takes them in 20 minutes, all the money is owed back.
+**A doctor now (12b).** The patient sees if a doctor is on duty and how long the wait is. If the wait is longer than we allow, we do not sell it. After paying they stand in line and see their place. The computer offers the patient to one free doctor at a time. The doctor has 30 seconds to say yes, then the next doctor is asked. The patient sees the doctor's name and BMDC number before the call. If nobody takes them in 20 minutes, all the money is owed back. If a doctor said yes and then nothing happens, the supervisor is told and decides.
 
 **For the doctor.** A list of own bookings, with the form and the voice note. For a duty doctor: one page with the patient who is offered now, and yes or no.
 
 **For the office.** A list of all bookings with their state, who booked, and the ones whose doctor cannot come. The office never sees the form or the voice note.
 
-**A doctor sends the patient on (12b).** The patient sees which doctor asks for which other doctor or field, and says yes or no. Only after a yes can the second doctor read the reason, and the patient picks a time.
+**A doctor sends the patient on (12c, later).** The patient sees which doctor asks for which other doctor or field, and says yes or no. Only after a yes can the second doctor read the reason, and the patient picks a time.
 
 **Said plainly, what still waits after this package.** There is no call yet (WP-16), so a booking ends at "your doctor is ready". There is no real money yet (WP-13): we write down what is owed back, WP-13 sends it. Reminders before the consult come with WP-15.
 
 ## Requirements and layers
 
 - **12a builds:** FR-BKG-01 (in the patient's own pages; the website list is WP-10), 02, 04 (free times), 05, 07, 08, 11, 13; the booking half of FR-ACC-04, 05, 07, 18; FR-ADM-04 at booking; BR-02, 03, 06, 08, 10, 12, 14; the patient half of CR-24
-- **12b builds:** FR-BKG-03, 04 (live waiting), 09, 12; the queue half of FR-DOC-05
+- **12b builds:** FR-BKG-03, 04 (live waiting), 12; the queue half of FR-DOC-05
+- **12c builds:** FR-BKG-09 (FL-42, patient's side PA-38 on the web; the doctor's form DC-28 is WP-19's)
 - **Screens:** WB-18, 19, 21, 22 (spec/06 l.290 to 294, without join and replay), the practice form of WB-20, AD-15 and the booking half of AD-16 (l.374, 375); two plain console pages that WP-19 grows into DC-04, 05 and 19
 - **Flows:** FL-05 (steps 1 to 7, 9b as a rule, 10), FL-06 (steps 1 to 7, 9), FL-07, FL-08 (steps 1 to 4, 6), FL-25 steps 4 and 7 from the patient's side
-- **Layers:** 6 migrations, module `Booking` (first Actions, policies, routes, jobs), small doors in Doctors, Accounts, Calls, Support and Payments, web and API controllers, patient, console and admin pages, sample data, tests
+- **Layers:** 5 migrations (a sixth with 12c), module `Booking` (first Actions, policies, routes, jobs), small doors in Doctors, Accounts, Calls, Support and Payments, web and API controllers, patient, console and admin pages, sample data, tests
 
 ### Not in WP-12, and who builds it
 
@@ -48,7 +52,7 @@
 |---|---|
 | Real checkout, the bank page, sending money back, wallet, dues, receipt (FR-PAY-*) | WP-13 |
 | Coupons, tokens, tier discount on the price step | WP-14 |
-| Reminders before the consult (FR-BKG-06), push and SMS texts, care calls (AD-18), the public emergency page WB-11 | WP-15. WP-12 gives it `UpcomingBookings` and the two readers of decision 9 |
+| Reminders before the consult (FR-BKG-06), push and SMS texts, care calls (AD-18), the public emergency page WB-11 for people without an account | WP-15. WP-12 gives it `UpcomingBookings` and the two readers of decision 9 |
 | The call, "join", who was in the call, recording, spoken consent (FL-09, FL-10) | WP-16. WP-12 opens the consult row and asks `CallPresence` |
 | Follow-up and free report follow-up (FR-RX-11, 12) | WP-17 calls `BookConsult` with its kind; the price rule is ready (decision 19) |
 | Doctor emergency: cancel, pass to another doctor, new time (FL-25 steps 1 to 3, FL-57, 58), the call from a danger value | WP-19 with WP-13 |
@@ -78,11 +82,11 @@
 | `consults` | `2026_12_13_000600` l.40 to 100: `booking_id` UNIQUE; `consults_guard` l.113 to 146: `cancelled` is final; doctor may change only while `pending_payment` or `waiting`; recording mode and AI listening NOT NULL | WP-12 opens the row through a door of Calls. **An unpaid booking that runs out leaves its consult at `pending_payment`**, or a late payment could never bring it back (decision 21) |
 | `PersonAccess`, `PersonGuard` | `Accounts/Support/PersonAccess.php` l.79 to 154; `PersonGuard::lock` l.71 locks the family rows, then the person | who may act for whom (decision 2) |
 | `RecordConsent` | the one writer; the caller hands over the `ConsentDocument` (`Actions/Consent/RecordConsent.php` l.61 to 81), but only Accounts may use its models (`tests/Architecture/RulesTest.php` l.162) | a small door in Accounts (decision 25) |
-| Consent texts | `database/seeders/Accounts/ConsentDocumentSeeder.php` l.28 to 48: six keys, none for one consult and none for a referral | two draft texts (decision 25) |
+| Consent texts | `database/seeders/Accounts/ConsentDocumentSeeder.php` l.28 to 48: six keys, none for one consult and none for a referral. `RecordConsent.php` l.131 refuses a text that is not `published` | one new text in 12a, one in 12c, both seeded `published` with "draft, not read by a lawyer" in the text itself, as the six are (decision 25) |
 | `ConsentStatus::isCurrentFor`, `AiListeningStatus::allowed`, `SwitchedOffPeople::isOff`, `StillSignedIn::assert`, `CheckCoverage::covers` | built | asked at every booking (decision 13) |
 | Danger signs, helplines, hospitals | rule data with an editor in the admin; the models belong to the module Support; no reader for a patient exists | two readers in Support (decision 9) |
 | `danger_sign_checks` | `2026_12_12_000410` l.70 to 84: `person_id` and `checked_by_user_id` NOT NULL | a guest's answer is judged and not stored (decision 7) |
-| `intake_form_templates`, `intake_forms`, `voice_notes`, `referrals`, `no_show_records` | same file l.38 to 118; plain | first use |
+| `intake_form_templates`, `intake_forms`, `voice_notes`, `no_show_records` (`referrals`: 12c) | same file l.38 to 118; plain | first use |
 | Settings | the hold, move, refund, no-show, queue, voice note and upload values are all in `database/data/settings-catalogue.php` (l.269 to 430, 561 to 593, 947) | read for the first time; 8 new keys (decision 47) |
 | Permission keys | `booking.*` (10 keys used here), `doctor_portal.offers.respond`, `doctor_portal.queue.assign`, `doctor_portal.queue.read_own`, `calls.consult_consent.give` in `database/data/permission-matrix.php` | used; ONE new key for the office list (decision 46) |
 | `FileStore`, `ContentType` | sound is known as OGG, AAC and MP4 (M4A). WebM is not known | decision 24, first check of step 0 |
@@ -94,7 +98,7 @@
 
 ## Database first
 
-### What is added (6 migrations, all sorted after WP-11 and WP-18; every `down()` complete; every time is `timestampTz(..., 6)`; every function `CREATE OR REPLACE`)
+### What is added (5 migrations and one with 12c, all sorted after WP-11 and WP-18; every `down()` complete; every time is `timestampTz(..., 6)`; every function `CREATE OR REPLACE`)
 
 **`2026_12_24_012000_extend_bookings.php` (12a)**
 
@@ -108,11 +112,12 @@
 | `platform_fee_bp` | `integer NULL`, CHECK 0 to 10000 | our share as it was on the day of the booking (`FeeQuote` gives it). WP-13 must not work it out later from a setting that has moved |
 | `rules` | `jsonb NOT NULL DEFAULT '{}'`, CHECK it is an object | the cancel, move and no-show rules that were shown to the patient. The settings say "effect: new records" (catalogue l.262 to 372), so an old booking keeps its old rules |
 | `doctor_out_since` | `timestamptz(6) NULL` | the doctor cannot come and the patient was told (decision 31) |
-| `refund_bp`, `refund_reason`, `refund_decided_at`, `refund_settled_at` | `integer NULL` 0 to 10000; `text NULL` from the 8 words of decision 29; two times. CHECK: the first three are set together or not at all (written with `IS NOT NULL` on both sides, a NULL does not slip through) | what is owed back, written in the same transaction as the cancel. WP-13 reads the open rows and settles them. Nothing is lost if a worker dies (decision 29) |
+| `doctor_out_called_at`, `doctor_out_called_by` | `timestamptz(6) NULL`, FK users; set together or not at all | the office has called this patient (decision 31), until WP-15 brings SMS and push |
+| `refund_bp`, `refund_reason`, `refund_decided_at`, `refund_settled_at` | `integer NULL` 0 to 10000; `text NULL` from the 8 words of decision 29; two times. CHECK: the first three are set together or not at all (written with `IS NOT NULL` on both sides, a NULL does not slip through). CHECK: settled needs decided | what is owed back, written in the same transaction as the cancel. WP-13 reads the open rows and settles them. Nothing is lost if a worker dies (decision 29) |
 
 - `bookings_kind_slot_check`: `kind IN ('instant','alert_followup') OR slot_id IS NOT NULL`. It closes "one doctor, two bookings without a slot" (plan-WP-03 l.165). `BookingSchemaTest` l.62 accepts a `follow_up` without a slot today: the lead changes that line and says why.
 - `bookings_slot_guard` gets one more rule: a live booking needs a slot that is `held` or `booked`. It closes plan-WP-03 l.161. `BookingFactory` then holds an open slot before it writes a live booking.
-- NEW table `booking_moves` (append-only through `core_refuse_change()`): `id`, `booking_id` FK CASCADE, `from_start`, `to_start`, `moved_by` FK users, `cause` CHECK IN (`patient`, `office`, `doctor_out`), `moved_at`. Index (`booking_id`, `moved_at`).
+- NEW table `booking_moves` (append-only through `core_refuse_change()`): `id`, `booking_id` FK CASCADE, `from_start`, `to_start`, `moved_by` FK users, `cause` CHECK IN (`patient`, `doctor_out`), `moved_at`. Index (`booking_id`, `moved_at`).
 - Indexes: `bookings_pay_by_index (pay_by) WHERE status = 'pending_payment'` (it takes the place of `bookings_pending_payment_index`, `2026_12_12_000400` l.137 to 138, which is dropped; no test names it); `bookings_newest_index (person_id, created_at DESC, id DESC)`; `bookings_office_index (scheduled_start DESC, id DESC) WHERE scheduled_start IS NOT NULL`; `bookings_refund_due_index (refund_decided_at) WHERE refund_decided_at IS NOT NULL AND refund_settled_at IS NULL`; `bookings_noshow_index (scheduled_start) WHERE status = 'confirmed'`.
 
 **`012010_extend_intake.php` (12a)**
@@ -127,11 +132,26 @@
 
 - Status list plus `done` (the consult ended), column `ended_at`, CHECK `status <> 'done' OR ended_at IS NOT NULL`. Without `done` an old patient would stay "assigned" for ever.
 - `queue_entries_one_offer_unique (offered_doctor_id) WHERE status = 'offered'` and `queue_entries_one_patient_unique (assigned_doctor_id) WHERE status = 'assigned'`: the database itself refuses a second offer or a second patient for one doctor.
-- CHECKs: `offered` needs `offered_doctor_id`; `assigned` needs `assigned_doctor_id`, `assigned_at` and `assigned_how`. Today only the offer end is asked (`2026_12_12_000400` l.232).
+- CHECKs: `offered` needs `offered_doctor_id`; `assigned` needs `assigned_doctor_id`, `assigned_at` and `assigned_how`. Today only the offer end is asked (`2026_12_12_000400` l.233).
+- NEW columns `offered_by uuid NULL` FK users (the supervisor who sent this offer; empty = the runner) and `attention_at timestamptz(6) NULL` (the supervisor was told about this patient; emptied when the state changes).
+- `queue_entries_assigned_index (assigned_at) WHERE status = 'assigned'`: an assigned patient has a clock too (decision 41).
+- On `bookings`: `bookings_one_instant_unique (person_id) WHERE kind = 'instant' AND status IN ('pending_payment','in_queue','assigned','in_call')`. One patient stands in the line once (decision 34).
 
 **`012040_extend_no_show_records.php` (12b):** `overridden_at`, `overridden_by` FK users, `override_reason` (10 to 500 characters), set together or not at all. Index (`party`, `detected_at`).
 
-**`012050_extend_referrals.php` (12b):** `expires_at NOT NULL`, `decided_at NULL`; index (`expires_at`) `WHERE status IN ('proposed','patient_consented')`; partial UNIQUE (`from_consult_id`, `kind`) `WHERE status IN ('proposed','patient_consented')`, so a double click makes one referral.
+**With 12c, dated when it is built:** `extend_referrals`: `expires_at NOT NULL`, `decided_at NULL`; index (`expires_at`) `WHERE status IN ('proposed','patient_consented')`; partial UNIQUE (`from_consult_id`, `kind`) `WHERE status IN ('proposed','patient_consented')`, so a double click makes one referral.
+
+**Rows that exist already.** No code writes these tables today, and no file of `database/sample` or `database/seeders` names `bookings`, `queue_entries` or `referrals`. A developer's own database may still hold rows.
+
+| Migration | Up | Down |
+|---|---|---|
+| 012000 | `pay_by` of unpaid rows = `created_at` plus the hold minutes. A live booking on an `open` slot stops the migration with the count and the first number | puts the old guard and the old index back, drops the columns. It stops when a debt is open (`refund_decided_at` set, not settled) |
+| 012010 | two published templates of one speciality, or two notes of one booking: stops with the ids | drops the rules |
+| 012020 | nothing to fill | drops the index |
+| 012030 | an `offered` or `assigned` entry without its doctor, or two live instant bookings of one person: stops with the ids | drops the unique indexes, turns `done` into `assigned` (what the old list would have said), then puts the old list back |
+| 012040 | nothing to fill | drops the columns |
+
+Each one runs up, down, up on a database WITH rows of every state (`Wp12SchemaTest`).
 
 ### Every real query and its index
 
@@ -143,14 +163,14 @@ Measured with EXPLAIN (ANALYZE) on `dorodi_test_r4_money`, in one transaction th
 | Q2 | my consults, newest first, 21 rows | `bookings_newest_index` | 9 rows, 5 pages of `bookings`, 5.7 ms * |
 | Q3 | unpaid bookings whose time is over | `bookings_pay_by_index` | 177 rows, 0.2 ms |
 | Q4 | unpaid and lapsed bookings of one login in 24 hours | `bookings_booked_by_index` | 2 rows, 5 pages, 4.2 ms * |
-| Q5 | taken times the doctor cannot keep | `slots_unkept_index` | 200 rows, 0.2 ms |
+| Q5 | taken times that no longer fit the plan (candidates, decision 31) | `slots_unkept_index` | 200 rows, 0.2 ms |
 | Q6 | next in line | `queue_entries_waiting_index` | under 0.1 ms |
 | Q7 | my place in the line | `queue_entries_waiting_index` | 0.1 ms (it adds `queue_entries_max_wait_index`) |
 | Q8 | offers that ran out; waits that are over | `queue_entries_offer_expiry_index`; `queue_entries_max_wait_index` | under 0.1 ms each |
 | Q9 | the office list of one day, 51 rows | `bookings_office_index` | 51 rows, 0.6 ms |
-| Q10 | bookings to look at for a no-show | `bookings_noshow_index` | 200 rows, 2.2 ms |
+| Q10 | bookings to look at for a no-show; assigned patients whose clock has run | `bookings_noshow_index`; `queue_entries_assigned_index` | 200 rows, 2.2 ms; the second not measured |
 | Q11 | did this person see this doctor before (the label) | `bookings_newest_index` | 5 pages, 5.0 ms * |
-| Q12 | another live booking of this person at that time | `bookings_person_index` | 3 pages, 4.4 ms * |
+| Q12 | another live booking of this person whose time overlaps | `bookings_person_index`, then the slot by its key for the end | measured for an equal start: 3 pages, 4.4 ms *. The overlap shape is not measured |
 | Q13 | the doctor's own coming bookings | `bookings_doctor_queue_index` (exists) | not measured; same shape as Q1 |
 
 \* These times include a walk through a 60,000-row helper table of the script (512 pages), which the app does not have. The pages named are the ones of `bookings`. Also not measured: the hold statement (it goes by the primary key) and `DoctorsOnDuty` (measured by WP-11). The builders measure both.
@@ -170,7 +190,7 @@ Assumption for the numbers: 200 bookings a day at the start.
 
 ### The way the package is cut
 
-1. **12a and 12b.** 12a is useful alone, holds the riskiest money-like piece (one time, one patient) and is reviewed alone. 12b needs live channels, a fast queue and the doctor's page. Reason: plan-WP-18 was cut the same way after its review.
+1. **12a and 12b, and later 12c.** 12a is useful alone, holds the riskiest money-like piece (one time, one patient) and is reviewed alone. 12b needs live channels, a fast queue and the doctor's page. Referrals (12c) cannot be used before a doctor can propose one, so they are built then and not now. Reason: plan-WP-18 was cut the same way after its review.
 
 ### Who may do what, and for whom
 
@@ -178,7 +198,17 @@ Assumption for the numbers: 200 bookings a day at the start.
 3. **A child books only through an adult** (BR-06, FR-ACC-05). A dependant has no login, so the booker is always the adult. A person of `accounts.own_account_age` or more with an own login books alone. The rule "no child in the call without an adult" is WP-16's.
 4. **The health worker door is there and shut.** `bookings.assisted_by_user_id` exists. `BookConsult` takes an `Assist` value that only WP-24 can make. No route of WP-12 accepts an assist session.
 5. **A booking is always read through its person.** `BookingAccess::find($user, $person, $bookingId)` loads by both ids. A booking id of somebody else is 404, with the same body as an id that does not exist.
-6. **The doctor's side.** The doctor of a booking may read it, its form and its note from the moment it is confirmed until `access.consult_window_days` after its start (RL-01). A duty doctor sees them only after the yes (RL-07). Operations and finance never. The matrix lets a shift supervisor and the medical lead read a form with a written reason (`permission-matrix.php` l.357 to 360); this package builds no page for that, WP-19 does. `ConsultAccessResolver` stays unbound here: it answers for the whole record of a person and belongs to WP-16.
+6. **The doctor's side.** The doctor of a booking reads it, its form and its note in these states and in no other (RL-01, RL-07):
+
+| State | The doctor reads |
+|---|---|
+| unpaid, expired | no |
+| confirmed; assigned after the yes; in the call | yes |
+| completed | yes, until `access.consult_window_days` after the consult is CLOSED (RL-01 counts from there). A consult that nobody closed counts from its start |
+| moved to another time, same doctor | yes, it is the same booking |
+| cancelled, no-show, back in line, given to another doctor | no, from that moment |
+
+So a patient who cancels because this doctor should not know is obeyed at once. The rule is asked at every read, also behind a signed link. Operations and finance never read form or note. The matrix lets a shift supervisor and the medical lead read a form with a written reason (`permission-matrix.php` l.357 to 360); this package builds no page for that, WP-19 does. `ConsultAccessResolver` stays unbound here: it answers for the whole record of a person and belongs to WP-16.
 
 ### Danger check
 
@@ -187,11 +217,13 @@ Assumption for the numbers: 200 bookings a day at the start.
 9. **Two readers, built in the module Support, used by us, by WP-15 and by WP-21:** `Support\Actions\DangerSignsNow` (the active list for an age and sex) and `Support\Actions\EmergencyHelp` (999, helplines, hospitals of one upazila). The Support module owns the models (`tests/Architecture/RulesTest.php` l.162).
 10. **If the list cannot be read, help still shows.** `RuleSetService::active()` throws when no version is active (`RuleSetService.php` l.85). Then the page shows 999 from a fixed text and a button "continue" (FL-07 step 1). The server writes "list not available" into the audit row of that booking; the browser cannot claim it.
 11. **No tick is sent anywhere.** Not in a notice, not in an SMS, not in a log line. The duty doctor sees the ticked signs after the yes.
+    - **The check has a limiter of its own** (NEW `danger_check`: 60 a minute for each login, or for each address of a guest). `booking_write` allows 10 an hour, and a parent who booked for three children would have used it up when the fourth cannot breathe. Whatever goes wrong (429, 500, no connection), the page still shows 999 and the helplines, because they came with the page. The API puts them into the 429 answer as well.
+    - **Without a published danger list no time is sold.** `PaymentDoor::isOpen()` also asks whether a list is published. Decision 10 is for a list that fails during the day, not for a website that never had one.
 
 ### Booking a time
 
 12. **`FreeSlots::of(doctor, from, to, mode)` in the Doctors module** returns `SlotOffer` rows: status `open`, start later than now plus the hold time, inside `booking.max_days_ahead`, doctor listed now. A time that starts before the patient could finish paying is not offered. `GET /api/v1/doctors/{id}/slots` is the public read (spec/05).
-13. **`BookConsult` is one transaction and asks everything again, under locks.** The locks come in the order of the section "Lock order": the person's rows, the login's row, the slot. Under them it asks: may this login still act for this person; is the login still signed in and active (`StillSignedIn::assert`, it writes the user row); the person is not on the way to deletion (`SwitchedOffPeople`); the sign-up consent is current; the person's upazila is known and covered; a clear danger check; not too many unpaid bookings (decision 17); no other live booking of this person at that time; then the hold; then the price; then booking, consult, history, audit.
+13. **`BookConsult` is one transaction and asks everything again, under locks.** The locks come in the order of the section "Lock order": the person's rows, the login's row, the slot. Under them it asks: may this login still act for this person; is the login still signed in and active (`StillSignedIn::assert`, it writes the user row); the person is not on the way to deletion (`SwitchedOffPeople`); the sign-up consent is current; the person's upazila is known and covered (the first page has said so already; here it is asked again); a clear danger check; not too many unpaid bookings (decision 17); no other live booking of this person whose time overlaps this one (10:00 to 10:30 and 10:15 to 10:45 clash); then the hold; then the price; then booking, consult, history, audit.
 14. **The hold is one statement and carries the rule of the list.** `SlotDesk::hold()` runs `UPDATE slots s SET status = 'held', hold_expires_at = ? FROM doctors d WHERE s.id = ? AND s.status = 'open' AND s.starts_at BETWEEN ... AND d.id = s.doctor_id AND <ListedDoctors::rule()> RETURNING ...`. No row = 409 `slot_taken`, with the free times of today again. So a doctor who left the list a second ago (locked login, ended registration, hidden) cannot be booked from an old page. The rule is never copied.
     - What can still slip through: the doctor is suspended in the same moment. Then the reconcile marks the held slot (`release_to`), and decision 31 finds it within minutes.
 15. **The database refuses a live booking on a slot nobody holds** (012000). The Actions never need it. It is there for the next developer.
@@ -199,7 +231,7 @@ Assumption for the numbers: 200 bookings a day at the start.
 17. **One login cannot empty a doctor's day.** At most 2 unpaid bookings at once (NEW `booking.max_unpaid`), at most 5 that ran out in 24 hours (NEW `booking.max_lapsed_per_day`), and the limiter `booking_write` (10 an hour, catalogue l.947). The count is safe because `StillSignedIn` holds the login's row.
 18. **The price is the one the patient saw.** The form sends the amount it showed. The server asks `FeeLookup` with the time of the booking, not of the slot. Another amount = 409 `price_changed` and nothing is held. No price = the time is not sold. `fee_taka`, `fee_schedule_id` and `platform_fee_bp` are stored; a later fee change never touches the booking (CR-26).
 19. **Which price for which kind** (`BookingKindRule`, one table in code): `scheduled` and `referral` pay the scheduled fee, `alert_followup` pays the follow-up fee (Joy, D14 of 19 Dec), `follow_up` the follow-up fee, `report_followup` the report follow-up fee, `instant` the instant fee.
-20. **The label** (FR-BKG-13): `follow_up` when this person has a completed booking with this doctor, else `first`. `bmdc_follow_up` means a visit in person before (spec/02 l.747), which we cannot know. It is not given until the medical lead says how to ask for it.
+20. **The label** (FR-BKG-13): `follow_up` when this person has a completed booking with this doctor, else `first`. `bmdc_follow_up` goes with a visit in person before (spec/02 l.504 has the word, l.747 a medicine rule that asks for such a visit); we cannot know that. It is not given until the medical lead says how to ask for it.
 
 ### Between booking and paying
 
@@ -217,15 +249,15 @@ Assumption for the numbers: 200 bookings a day at the start.
 | `assigned` | `in_queue`, `cancelled`, `no_show_*` | the queue; no-show job |
 | `confirmed`, `assigned` | `in_call`, then `completed` | WP-16 |
 
-22. **`ConfirmBooking` is the only door to "confirmed".** It takes the booking id and what paid for it, locks the slot, then the booking, and answers one of five words:
+22. **`ConfirmBooking` is the only door to "confirmed".** It takes the booking id and what paid for it, locks the person, the slot, then the booking, and answers one of five words:
     - `confirmed`: the hold was still ours, also when the job was a few seconds late;
-    - `already`: the same news twice changes nothing;
+    - `already`: this booking has had its answer: it is paid, or what it owes is decided. Nothing changes. The same payment told twice is no news. **A different payment buys nothing and goes back alone** (WP-13);
     - `retaken`: the hold was gone, the time was still free, it is ours again;
-    - `too_late`: the time is gone or has started. All of it is owed back, reason `hold_expired_paid`, and the page offers the next free times;
-    - `cancelled_before`: the patient had cancelled. All of it is owed back, with the same reason word.
+    - `too_late`: the time is gone or has started; or the person is on the way to deletion (`SwitchedOffPeople`, asked under the lock of the person); or the person has meanwhile another live booking at that time, or stands in the line. All of it is owed back, reason `hold_expired_paid`, and the page offers the next free times;
+    - `cancelled_before`: the patient had cancelled before anything was paid. All of it is owed back, with the same reason word. **This is the moment the debt is written.** The cancel of an unpaid booking writes none (decision 29), so no job can have closed it before the money came.
     A payment is never refused and never forgotten: every answer either gives the consult or writes what is owed.
 23. **While WP-13 does not exist** (the contract `Booking\Contracts\PaymentDoor`: `isOpen()`, `next(bookingId)`):
-    - The door is open only when `APP_ENV` is local or testing AND sample mode is on (the same two locks as the log-only SMS sender, `Core/Notify/Sms/SmsBinding.php`). There `PracticePayments` shows "practice: paid" and "practice: failed". No checkout, no ledger row. The history row says `practice`. A price of 0 has no payment step: `ConfirmBooking` runs at once.
+    - The door is open only when a danger list is published AND `APP_ENV` is local or testing AND sample mode is on (the same two locks as the log-only SMS sender, `Core/Notify/Sms/SmsBinding.php`). There `PracticePayments` shows "practice: paid" and "practice: failed". No checkout, no ledger row. The history row says `practice`. A price of 0 has no payment step: `ConfirmBooking` runs at once.
     - Everywhere else `isOpen()` is no, for every price, 0 as well: without a call nobody should hold a booking on a real website. The page says "booking opens soon" BEFORE a time is held, and `BookConsult` answers 409 `payments_not_open`. So no held time can wait for a payment that cannot come.
     - A held time that is not paid is freed by `ReleaseUnpaidBookingsJob` every minute: slot row first, the booking read again under the lock, `expired`, slot "open". A second pass frees a held slot that no live booking names (a safety net; it should find nothing, and a find is logged).
     - WP-13 binds its own `PaymentDoor`. One test fails when `PracticePayments` answers yes under `APP_ENV=production`.
@@ -237,11 +269,11 @@ Assumption for the numbers: 200 bookings a day at the start.
     - The length is read by the server from the file (MP4 header, OGG page times, AAC frames). A file whose length cannot be read is refused.
     - Microphone refused = the typed form is enough; nothing asks again.
     - Played through a signed link of `files.url_minutes`, with the rule of decision 6 asked again at every play.
-25. **Consent for the consult** (FR-ACC-07). NEW text `consult_consent` (Bangla and English, purpose `consult` only: AI listening is asked at sign-up and never per call, BR-01), draft until a lawyer has read it. NEW Accounts Action `GiveConsultConsent(user, personId, consultId, version)`: reads the text under a shared lock, picks the method from the basis (`in_app_tick` for the person and a manager; `caregiver_on_behalf` only with that scope), calls `RecordConsent`, gives back the row's id.
+25. **Consent for the consult** (FR-ACC-07). NEW text `consult_consent` (Bangla and English, purpose `consult` only: AI listening is asked at sign-up and never per call, BR-01), seeded `published` with "draft" in the text until a lawyer has read it. NEW Accounts Action `GiveConsultConsent(user, personId, consultId, version)`: reads the text under a shared lock, picks the method from the basis (`in_app_tick` for the person and a manager; `caregiver_on_behalf` only with that scope), calls `RecordConsent`, gives back the row's id.
     - The person or a manager must tick before paying.
     - A caregiver without `consult_on_behalf` sees no tick. The page says "the patient says yes at the start of the call" (RL-16 d, WP-16).
 26. **The consult row is opened by Calls, not by us.** NEW `Calls\Actions\OpenConsult`, `MoveConsult` (changes its state and its doctor, never the time) and `Calls\Support\RecordingModeFor` (rule for speciality and kind, then speciality, then kind, then the setting; an audio consult is always audio only: the CHECK `consults_audio_consult_check`). AI listening is copied from `AiListeningStatus`. WP-16 owns these files afterwards and asks both answers again when the call starts.
-27. **The form.** Questions come from the published template; one general template is seeded, marked draft for the medical lead. What is wrong is required (3 to 2,000 characters). Answers are encrypted (`IntakeForm.php` l.34). It can be changed until the start of the consult; two tabs that save at once: the second gets 409 and sees the newer text. Every question id and answer type is checked against the template, so nothing else can be stored. There is no editor for templates in this package.
+27. **The form.** Questions come from the published template; one general template is seeded as published, with "draft" in its title for the medical lead. What is wrong is required (3 to 2,000 characters). Answers are encrypted (`IntakeForm.php` l.34). It can be changed until the start of the consult; two tabs that save at once: the second gets 409 and sees the newer text. Every question id and answer type is checked against the template, so nothing else can be stored. There is no editor for templates in this package.
     - Sharing vault papers with this doctor (FL-08 step 4) is a button that calls WP-18's `ShareItemsWithDoctor`. It is stitched in only if 18a is on `main` by then; else it is the first line of "What the next one picks up".
 
 ### Move, cancel, and what is owed back
@@ -250,11 +282,13 @@ Assumption for the numbers: 200 bookings a day at the start.
     - Why not a new row, as spec/02 has it (`rescheduled_from_id`): a checkout belongs to one booking (composite foreign key, `2026_12_13_001100` l.28 to 47) and a consult has one booking for ever. A new row would leave the money, the consent and the form behind on the old one.
     - How, with every guard on, in one transaction: hold the new slot; booking to `rescheduled` (not a live state); old slot "open"; booking to `confirmed` with the new slot and time; new slot `booked`. **Tried on the scratch database, all triggers on, rolled back (`p12_move.sql`, `out/p12-move2.txt`):** this order goes through; the two shorter ways (change the booking first, or open the old slot first) are both refused by the guards. The try had no consult row and left out the foreign keys to people and doctors; `BookingMoveSchemaTest` repeats it with full rows. It also showed that a booked slot keeps its old `hold_expires_at`, so `SlotDesk::take()` clears it, and the clean-up job looks at `held` slots only.
     - Same doctor, same type, same price. Another doctor is a cancel and a new booking. At most `booking.max_reschedules` (2) with the cause `patient`, until `booking.reschedule_min_hours` (6) before the start.
+    - **A move asks what a booking asks.** It takes the person and the login first, as `BookConsult` does, and asks again under the locks: may this login still act for this person, is it still signed in, is the person not on the way to deletion, is there another live booking of this person that overlaps the new time.
     - **A move must not wash away a late cancel.** Without a rule, a patient who is 7 hours away moves to next week and then cancels with everything back. So `RefundRule` reads `booking_moves`: after a move with the cause `patient` made inside the last 24 hours before the old start, a cancel never gives more than the late share. A move because the doctor cannot come does not count.
-29. **`RefundRule` answers in basis points from the rules stored on the booking**, and the cancel writes `refund_bp`, `refund_reason`, `refund_decided_at` in the same transaction. The page asks the same class for "you get back 500 of 500 taka" before the button. WP-13 turns it into taka (half up), a refund row and ledger lines, then writes `refund_settled_at`. For a booking that was never paid it settles with nothing.
+29. **`RefundRule` answers in basis points from the rules stored on the booking**, and the cancel of a PAID booking writes `refund_bp`, `refund_reason`, `refund_decided_at` in the same transaction. The cancel of an unpaid booking writes none of the three. The page asks the same class for "you get back 500 of 500 taka" before the button. WP-13 turns it into taka (half up), a refund row and ledger lines, then writes `refund_settled_at`. Nobody but `ConfirmBooking` writes a debt for money that comes after the end of a booking, and it does so once: when a debt was decided before, for an earlier payment, it is not opened again, or the first payment would go back a second time at 100 %.
 
 | Case | Owed back | Reason word |
 |---|---|---|
+| Cancel before paying | nothing is written | none |
 | Cancel at least 24 hours before | all | `patient_cancel` |
 | Cancel later | 50 % (`refunds.patient_cancel_late_bp`) | `patient_cancel` |
 | Cancel in the last 6 hours | Question 1 | `patient_cancel` |
@@ -266,63 +300,87 @@ Assumption for the numbers: 200 bookings a day at the start.
 | The doctor did not come | all (`refunds.doctor_no_show_bp`) | `doctor_no_show` |
 | The patient did not come | what `noshow.patient_fee_kept_bp` leaves (nothing today) | `patient_no_show` |
 
-
 `refunds_reason_code_check` knows today `doctor_no_show`, `patient_cancel`, `instant_queue_timeout`, `hold_expired_paid` and others, but not `doctor_unavailable`, `queue_left`, `office_cancel`, `patient_no_show`: WP-13 widens it (`2026_12_13_000910` l.252).
-30. **Cancel frees the time at once.** Slot first, booking `cancelled`, slot "open", consult `cancelled`. If the doctor has left meanwhile, the database turns "open" into "blocked"; that is right.
-31. **"Your doctor cannot come."** WP-11 promises a list that is always true: future slots, held or booked, with `release_to <> 'open'` (plan-WP-11 l.647, query Q5).
-    - `TellPatientsDoctorIsOutJob` runs every 5 minutes, and at once after `DoctorScheduleClashFound`. For a confirmed booking on that list it sets `doctor_out_since` and tells the patient's side and the office, once.
-    - The booking page then shows two buttons: another time of the same doctor (this move does not count and has no hour limit), or cancel with everything back.
-    - If the doctor can come after all (`release_to` is `open` again), the mark goes away and the patient is told.
-    - No answer by the start: cancelled by the system, everything owed back. It does not count as a no-show of the doctor.
-    - A doctor whose login is locked is not on that list (a lock is often a lost phone and over in an hour). The office list marks the booking "login locked" from 24 hours before.
-32. **Shift swaps, the patient's half (Joy, D8, CR-24).** `DutyMemberReplaced` is heard by `TellPatientsOfSwap`, which looks for live bookings of the old doctor inside the hours of the shift. **Today it can find none, and the plan says so:** a shift and a booked time of one doctor can never overlap (the guard of plan-WP-11 decision 41, both ways), and an instant patient has no doctor before the shift runs. If it ever finds one, it takes the way of decision 31. The test proves both: nothing found in every state that can be built, and the right notice on a planted one.
+30. **Cancel frees the time at once.** Slot first, booking `cancelled`, slot "open", consult `cancelled`. If the doctor has left meanwhile, the database turns "open" into "blocked"; that is right. **The cancel asks the rule of decision 31 itself**, not only the mark: a patient who cancels in the minutes between the doctor's leave and our notice gets everything back.
+31. **"Your doctor cannot come" is decided for each booking by its cause.** WP-11's list (future slots, held or booked, with `release_to <> 'open'`, plan-WP-11 l.648, query Q5) only says that a time no longer fits the plan. `ReconcileSlots::BECOMES` (l.52 to 57) sets that mark also when the consult length, a mode or the speciality changed or when the doctor is hidden (`RecomputeBookability.php` l.52), and plan-WP-11 l.125 says: "For `plan_edit` and `hidden` the consult still stands and the doctor is expected to hold it." So the list finds candidates, and the door `Doctors\Support\CannotCome` (one statement, written by the lead) decides:
+
+| Cause | Can the doctor come? |
+|---|---|
+| suspended, left, erased, registration ended (`mayPractise` is no) | no |
+| the registration ends before the Dhaka day of the slot. `mayPractise` answers for today only | no |
+| a leave (`leave`) or a block by the staff (`blocked`) touches the slot | no |
+| plan edit, a break, hidden, first or last price, speciality or mode changed | **yes, the booking stands.** The office list shows a mark "plan changed" and nobody is told |
+
+- `TellPatientsDoctorIsOutJob` runs every 5 minutes, and at once after `DoctorScheduleClashFound`. For a confirmed booking whose doctor cannot come it sets `doctor_out_since` and tells the patient's side and the office, once.
+- The booking page then shows two buttons: another time of the same doctor (this move does not count and has no hour limit), or cancel with everything back.
+- **Until WP-15 the patient learns it only inside the app. So the office calls.** The filter "doctor cannot come" of the office list is a call list: name, phone, time, soonest first, with a button "called" (who and when are written).
+- If the doctor can come after all, the mark goes away and the page shows the booking as standing. A row that was called already stays on the call list as "stands again", so the office can call once more. No notice.
+- No answer by the start: cancelled by the system, everything owed back. That is the last step and not the plan. It does not count as a no-show of the doctor, and the no-show job skips every booking whose doctor cannot come.
+- A doctor whose login is locked can come (a lock is often a lost phone and over in an hour). The office list marks the booking "login locked" from 24 hours before.
+32. **Shift swaps, the patient's half (Joy, D8, CR-24): nothing to build, and a test that proves it.** A shift and a booked time of one doctor can never overlap (the guard of plan-WP-11 decision 41, both ways), and an instant patient has no doctor before the shift runs. `SwapTouchesNoPatientTest` builds every state a swap can meet and finds no booking. If that guard is ever loosened, the test goes red, and then `DutyMemberReplaced` gets a listener that takes the way of decision 31.
 33. **Bookings already made stay** when an area is switched off (plan-WP-09 l.385), a fee changes (CR-26) or a doctor is hidden.
 
 ### The instant queue (12b)
 
-34. **When it is open.** `InstantDesk::state()` answers one of three: `open` with the expected wait; `busy` when that wait is longer than `queue.instant.max_wait_minutes`; `closed` with the start of the next published shift. Only `open` can be bought. A patient who is told 45 minutes and gets their money back after 20 was sold nothing.
-35. **Expected wait** = (people before me + 1) x typical minutes / doctors who are on duty or in a consult, rounded up to a minute. Typical minutes: the middle value of the last 50 ended consults of this queue; until there are 50, NEW setting `queue.instant.typical_minutes` (8). Shown as "about N minutes".
+34. **When it is open.** `InstantDesk::state()` answers one of four:
+
+| Word | When | Can it be bought? |
+|---|---|---|
+| `open` | a shift runs, a doctor is there, the wait fits | yes, with the expected wait |
+| `busy` | the wait is longer than `queue.instant.max_wait_minutes` | no |
+| `no_doctor` | a shift runs, but every doctor is away or off | no |
+| `closed` | no shift runs | no; the page shows the start of the next published shift |
+
+A patient who is told 45 minutes and gets their money back after 20 was sold nothing. The wait is worked out for the priority of the person who asks, so a danger patient who would stand first is not sent away by a full line.
+
+**One patient stands in the line once** (partial UNIQUE of 012030). A patient and their caregiver who both tap get one booking: the second is shown the running one and can go on with it (409 `already_in_line` with its address).
+35. **Expected wait** = (people before me + 1) x typical minutes / doctors who are `available` or `busy`, rounded up to a minute. A doctor who is `away` does not count. Zero doctors = `no_doctor`, nothing is divided. Typical minutes: the middle value of the last 50 ended consults of this queue; until there are 50, NEW setting `queue.instant.typical_minutes` (8). Shown as "about N minutes".
 36. **Which speciality.** The first active speciality with `is_gp`, by its sort number. None = closed. Shifts of kind `instant_gp` only.
-37. **Which price.** The patient pays before a doctor is known, so it is the speciality's instant price. NEW `FeeLookup::forSpeciality(specialityId, kind, mode, at)`, which reads only rows without a doctor. An instant price that belongs to one doctor is never used here (Question 5).
+37. **Which price.** The patient pays before a doctor is known, so it is the speciality's instant price. NEW `FeeLookup::forSpeciality(specialityId, kind, mode, at)`, which reads only rows without a doctor. An instant price that belongs to one doctor is never used here (told to Joy, T5).
 38. **One runner, every 5 seconds, on the queue `critical`** (`TickInstantQueueJob`, unique), and again at once when somebody joins or a doctor becomes free. It replaces three jobs of spec/01 (l.280 and the two beside it). In this order: offers that ran out; waits that are over; if no shift runs any more, everybody still waiting is told at once with everything owed back; then offers.
     - An offer: read the first in line (`priority DESC, entered_at`); take the first free seat with `DoctorsOnDuty::query(InstantGp)` and `FOR UPDATE OF m SKIP LOCKED`, without doctors who said no to this patient and without doctors who hold an offer or a patient; then `UPDATE queue_entries SET status = 'offered' ... WHERE id = ? AND status = 'waiting'`; `last_assigned_at` on the seat.
     - No answer in `queue.instant.accept_seconds`: the doctor's seat goes to "away" (`markAway`), so the next patient does not lose 30 seconds too. The doctor switches back on with one tap.
     - A no: that doctor is not asked again for this patient. If nobody else is left, the supervisor is told.
+    - **Patients wait and no doctor is `available` or `busy`** (the only doctor of the night missed one offer and went away): the supervisor and the office are told at once, one time (`attention_at`), and not only after a no.
+    - **The runner must not hang the line.** Unique for 15 seconds, stopped after 10, one try: a worker that was killed costs at most 15 seconds. Every entry has its own transaction and its own catch, so one broken row is reported and the next patient still gets an offer. Each run writes its time; the health page has a line "last run of the queue", red after 60 seconds while a shift runs.
 39. **Accept** (`AcceptOffer`): seat row, booking, entry, consult, in this order. The doctor is asked again (approved, in date, role, login). Then booking `assigned` with the doctor and the shift, consult gets the doctor, seat `busy`, `assigned_how = 'offer_accepted'`. One second too late = 409 `offer_expired`. The patient sees name, degree and BMDC number at once, for at least 5 seconds before "start" (WP-16).
-    - The seat goes off before the call starts (suspension, shift end, the doctor stops): the patient goes back to the first place of the line and keeps the time already waited; the consult loses its doctor. Heard through `DutyStatusChanged` and checked by the runner.
+    - The seat goes off before the call starts (suspension, shift end, the doctor stops): the patient goes back to the first place of the line and keeps the time already waited; the consult loses its doctor. `max_wait_until` is set to at least now plus three times the accept seconds. Without that, a patient accepted at minute 15 whose doctor drops out at minute 21 would be sent away by the next run although a doctor is free. Heard through `DutyStatusChanged` and checked by the runner.
     - Until WP-16 there is no call. On a practice machine the doctor's page has "practice: end", which ends the entry and frees the seat. It does not exist elsewhere (same two locks as decision 23).
-40. **Danger goes first, once.** A patient who ticked a sign and taps "talk to a duty doctor" joins with priority 10. The entry needs a stored check of the last 30 minutes with a ticked sign; the browser cannot send a priority. The doctor sees the ticked signs after the yes. The emergency numbers stay on the waiting page. Whether they pay first is Question 3.
+40. **Danger goes first, once.** A patient who ticked a sign and taps "talk to a duty doctor" joins with priority 10. The entry needs a stored check of the last 30 minutes with a ticked sign; the browser cannot send a priority. The doctor sees the ticked signs after the yes. The emergency numbers stay on the waiting page. They pay first, like everybody (told to Joy, T3).
+    - **One door ends a patient and frees the seat:** `Booking\Support\PatientLine` with `end()` and `backInLine()`, written by the lead in step 1 of 12b. It reads the seat without a lock, then takes seat, booking, entry, consult in this order and reads again. Leaving, cancelling, no-show, the end of the consult, the end of a shift and the supervisor all go through it. Nobody else calls `markFree`.
+    - **The supervisor sends an offer, not a patient** (FL-06 step 6b): `OfferByHand` offers this patient to a chosen doctor who is available and holds nothing. The doctor has the same 30 seconds and says yes or no. `offered_by` remembers who sent it, and after a yes `assigned_how` is `supervisor`.
 
 ### No-show (12b)
 
-41. **The rule.** `NoShowCheckJob`, every minute, looks at confirmed and assigned bookings past their start plus the grace minutes stored on the booking. It asks `Booking\Contracts\CallPresence` who was there.
-    - Doctor not there after 5 minutes: `no_show_doctor`, owed back `refunds.doctor_no_show_bp` (all).
-    - Patient not there after 10 minutes, the doctor was: `no_show_patient`, the kept share is `noshow.patient_fee_kept_bp` (all kept).
-    - Nobody there: Question 4.
-    - **Nobody knows** (`unknown`): nothing happens. That is the answer of the default, `PresenceUnknown`, until WP-16 binds the real one. So this package can never charge a patient for a call that could not take place.
+41. **The rule judges only when we know who was there.** `NoShowCheckJob`, every minute, has two questions: confirmed bookings past their start plus the grace minutes stored on the booking, and assigned instant patients past `assigned_at` plus the same minutes. An instant booking has no start (`BookingFactory.php` l.58), so without the second question a doctor who said yes and closed the laptop would hold the patient until the shift ends. It asks `Booking\Contracts\CallPresence` who was there.
+    - **Nobody knows** (`unknown`, the answer of the default `PresenceUnknown` until WP-16): **nobody is ever judged absent.** For an assigned patient the supervisor and the office are told once (`attention_at`), and a person decides on the supervisor's list: "back in line", or "did not take place" (everything owed back, `office_cancel`). A confirmed booking whose time is over shows in the office list as "started, not ended". So this package can never charge a patient for a call that could not take place.
+    - **We know** (WP-16). The doctor is judged first, whatever the two numbers are: doctor not there after 5 minutes = `no_show_doctor`, owed back `refunds.doctor_no_show_bp` (all). Patient not there after 10 minutes while the doctor was = `no_show_patient`, the kept share is `noshow.patient_fee_kept_bp` (all kept). Nobody there = the doctor was not there, everything back (told to Joy, T4).
+    - For an instant patient whose doctor does not come: not a no-show at first. The seat goes `away`, the patient goes back to the first place (`PatientLine::backInLine`). Only when nobody else takes them is everything owed back.
+    - A booking whose doctor cannot come (decision 31) is skipped, so one consult never gets two reasons.
     - `no_show_records` keeps the rule values that were used.
 42. **A person may overrule it** (`OverrideNoShow`, office or finance, with a reason): it writes who and why, and a new `refund_bp`. It is refused once WP-13 has settled the money; then it is a normal refund there. A doctor with 3 no-shows in 30 days (`noshow.doctor_flag_after_count`) is shown to the office once.
 
-### Referrals (12b)
+### Referrals (12c)
 
-43. **A doctor proposes, the patient decides.** `ProposeReferral` (kind, a doctor or a speciality, a reason that is stored encrypted) needs a doctor who serves that consult. The question goes to `Calls\Contracts\ServesConsult`, whose default is no until WP-16; so the Action is built and tested here with a stand-in, and its console route and form come with WP-19 (the same way as plan-WP-18 decision 37).
+43. **A doctor proposes, the patient decides.** `ProposeReferral` (kind, a doctor or a speciality, a reason that is stored encrypted) needs a doctor who serves that consult. That question can only be answered after WP-16 (`Calls\Contracts\ServesConsult`), and the form is WP-19's. So 12c is cut after WP-16 and built beside WP-19's form. 12a and 12b hold only the price rule for the kind `referral` (decision 19).
     - The patient's side sees who asks, for whom, and the reason, and says yes or no. The yes is a consent row of a NEW text `referral_share` (purpose `sharing`, context `referral`, target the referral). A caregiver cannot give it (matrix `booking.referrals.consent`: own and own dependants).
     - After the yes the patient books as usual, kind `referral`, scheduled price. The second doctor reads the reason only after the booking is confirmed.
     - No answer in 30 days (NEW `referral.valid_days`): `expired`.
 
 ### Shared pieces
 
-44. **Live news.** The first two private channels: `private-bookings.{id}` (state, place in line, doctor found) and `private-doctors.{id}` (offer, offer withdrawn). Who may listen is asked of `BookingAccess` and of the doctor row. An event carries ids, numbers and the doctor's public identity; never a name of a patient, a sign or a word of the form. Every page also asks the server every 10 seconds, so a lost connection costs seconds and not the consult. `tests/Feature/Foundation/BroadcastChannelsTest.php` gets the two names.
+44. **Live news.** The first two private channels: `private-bookings.{id}` (state, place in line, doctor found) and `private-doctors.{id}` (offer, offer withdrawn). Who may listen is asked of `BookingAccess` and of the doctor row. An event says only "something changed" with the id of the booking; for the doctor "an offer" or "offer gone" with the id of the entry. The page then asks the server, which asks for the access again. A channel asks for the access only once, when the page subscribes; so a caregiver whose access ended hears at most that something changed, and the question after it is answered with 404. Every page also asks the server every 10 seconds, so a lost connection costs seconds and not the consult. `tests/Feature/Foundation/BroadcastChannelsTest.php` has three tests that forbid any channel, any broadcast and any listener (l.13 to 45); the lead changes all three in step 1 of 12b to "these two and no other".
 45. **Queue `critical`** with a supervisor of its own in `config/horizon.php`, so a long export can never hold up an offer. If WP-18b has added it already, 12b uses that one. `ReleaseUnpaidBookingsJob` and the runner go there.
 46. **Permissions.** The existing keys, and NEW `booking.bookings.read_office` (operations and finance; the matrix has no key for the list of AD-15). It opens name, phone, times, state, price; no form, no voice, no ticked signs. Opening one booking writes an access log row.
-47. **Eight new settings:** `booking.max_unpaid` 2, `booking.max_lapsed_per_day` 5, `booking.danger_check_minutes` 30, `intake.voice_note.max_mb` 3 (12a); `queue.instant.typical_minutes` 8, `refunds.queue_leave_bp` 10000, `refunds.queue_leave_after_doctor_bp` 5000, `referral.valid_days` 30 (12b). The two refund settings need a fresh PIN to change, as every refund rule does.
+47. **Eight new settings:** `booking.max_unpaid` 2, `booking.max_lapsed_per_day` 5, `booking.danger_check_minutes` 30, `intake.voice_note.max_mb` 3, `rate_limits.danger_check` [60, 1] (12a; its name goes into `RateLimitShape::LIMITERS`); `queue.instant.typical_minutes` 8, `refunds.queue_leave_bp` 10000, `refunds.queue_leave_after_doctor_bp` 5000 (12b). One more with 12c: `referral.valid_days` 30. The two refund settings need a fresh PIN to change, as every refund rule does. The description of `booking.reschedule_min_hours` ("rescheduled or cancelled up to this many hours before the start", catalogue l.371) is changed in the same pull request to what Question 1 decides.
 48. **Data rights.**
     - `LiveBookingBlocker` answers `live_booking` while a booking of the person is unpaid, confirmed, in line, assigned or in a call. So an account is not switched off with a doctor waiting (plan-WP-08 l.155, 199).
     - `LiveBookingRemoval` stops the removal of a dependant in the same case.
-    - `BookingSection` puts bookings, form answers, checks, referrals and the voice note file into "my data". The four rows of the person-data map are switched on.
+    - `BookingSection` puts bookings, form answers, checks and the voice note file into "my data". The four rows of the person-data map are switched on.
     - Erasure keeps the row (a health record with its years) and removes the voice note file and the form when those years are over. The file is named to WP-18's list of files in use (`Vault\Support\FilesPointedAt`), so the vault's clean-up never deletes it. WP-18 owns that list.
     - No sale and no notice for a person on the way to deletion (`SwitchedOffPeople`).
-49. **Notices.** In-app only here, each with a Bangla and an English text. Without a health word, without the speciality, without a reason. Patient's side: confirmed, moved, cancelled, doctor cannot come, doctor can come after all, doctor found, nobody found, back in line, no-show, referral waits. Doctor: new booking, moved, cancelled. Office: bookings without a doctor, a doctor with many no-shows, a danger patient nobody can take.
+49. **Notices.** In-app only here, each with a Bangla and an English text. Without a health word, without the speciality, without a reason. Patient's side: confirmed, moved, cancelled, doctor cannot come, doctor found, nobody found, back in line, no-show. Doctor: new booking, moved, cancelled. Office: bookings without a doctor, a doctor with many no-shows, a danger patient nobody can take. Supervisor and office: patients wait and no doctor is there; a doctor said yes and nothing happened.
+    - **Who "the patient's side" is, is asked at the moment of sending**, never read from `booked_by_user_id`: NEW door `Accounts\Support\PersonSide::userIds(personId, scope)`: the person's own login, the managers of the family, the caregivers with the scope `bookings`, each asked through `PersonAccess::allows()`. A caregiver whose access ended, or a parent whose child has an own account now, hears nothing. Today `PersonAccess` answers for one login at a time and `Families::managersOfId()` (l.175) knows only managers, so this list is new.
 
 ## Threat model
 
@@ -332,13 +390,13 @@ Assumption for the numbers: 200 bookings a day at the start.
 | T2 | Two patients get one time | the hold is one UPDATE; one live booking per slot in the database; the hold asks `status = 'open'` in the same statement | races R1, R2 |
 | T3 | One person blocks a doctor's day with unpaid bookings | 10 minutes, no extension, 2 unpaid, 5 lapsed a day, 10 writes an hour (decision 17) | `HoldAbuseTest`, race R3 |
 | T4 | A held time is never paid and never comes back | the job every minute; the safety pass; the booking read again under the lock | `ReleaseUnpaidTest`, races R4, R5 |
-| T5 | A payment arrives after the hold and is lost | `ConfirmBooking` always ends in a consult or in a written debt (decision 22) | `ConfirmBookingTest`: five answers, each twice |
+| T5 | A payment arrives after the hold and is lost | `ConfirmBooking` always ends in a consult or in a written debt (decision 22) | `ConfirmBookingTest`: five answers, each twice; the order cancel, settle, pay; a second payment after a settled debt |
 | T6 | A crafted page books a doctor who left the list | the rule of the list stands inside the hold (decision 14) | `HoldAsksTheListTest`: hidden, suspended, ended, locked login, ended registration. It changes `ListedDoctors::rule()` with a stand-in and expects the hold to follow |
 | T7 | A crafted page sends a lower price | the amount in the form is only compared, never used (decision 18) | `PriceChangedTest` |
 | T8 | A patient jumps the line | priority only from a stored check with a ticked sign, once per check; the doctor sees the signs; entries with priority are counted for the office (decision 40) | `PriorityTest` |
 | T9 | A doctor picks the patients they like | one offer, no list, a no is written in the audit log, no answer = away (decision 38); `GET /duty/queue` gives a duty doctor counts only | `OfferTest`, `DutyQueueViewTest` |
 | T10 | Two doctors get one patient, or one doctor two | two partial UNIQUE indexes; `UPDATE ... WHERE status = 'waiting'` | races R7 to R10 |
-| T11 | A danger answer or a form leaks into a notice, a log, a live event or the office list | templates without health words; events carry ids; field lists of every answer are written down and tested | `BookingNoticeWordsTest`, `BookingLogTest`, `BookingEventFieldsTest`, `OfficeSeesNoHealthTest` |
+| T11 | A danger answer or a form leaks into a notice, a log, a live event or the office list | templates without health words; events carry one id and nothing else; field lists of every answer are written down and tested | `BookingNoticeWordsTest`, `BookingLogTest`, `BookingEventFieldsTest`, `OfficeSeesNoHealthTest` |
 | T12 | The danger list is down and a patient in danger is sent into booking | 999 and "continue" on the page, the reason in the audit row (decision 10) | `DangerListDownTest` |
 | T13 | A hostile file as a voice note | sound found by its bytes, size and length read by the server, stored encrypted, played by a signed link with `nosniff` through `FileStore::serve()` | `VoiceNoteTest`: HTML with a sound name, picture, 10-minute file with a false header, empty file |
 | T14 | A caregiver gives a consent the patient never gave | method from the basis, never from the browser (decision 25) | `ConsultConsentTest` |
@@ -346,6 +404,11 @@ Assumption for the numbers: 200 bookings a day at the start.
 | T16 | A patient is charged for a call that could not take place | presence `unknown` changes nothing (decision 41) | `NoShowRuleTest` |
 | T17 | Somebody listens to another patient's channel | `Broadcast::channel` asks `BookingAccess` | `BookingChannelTest` |
 | T18 | Staff read bookings out of curiosity | own key, no clinical field, access log row | `OfficeBookingsTest` |
+| T19 | A patient in danger gets "too many requests" | own limiter; the numbers are part of the page and of the 429 (decision 11) | `DangerCheckLimitTest`: ten bookings, then a danger check, a cancel and leaving the line still work; the 61st check still shows 999 |
+| T20 | Patients lose a consult because an office page was edited | decided by the cause (decision 31) | `CannotComeTest`: one test for each of the seven causes of WP-11, a break, a changed mode, and "the first audio price of a speciality tells nobody" |
+| T21 | A doctor reads the form after the patient cancelled | the table of decision 6 | `DoctorReadsTest`: one line for each state, also through an old signed link |
+| T22 | Somebody without access learns of a consult from a notice | `PersonSide` at the moment of sending | `NoticeRecipientsTest`: caregiver removed after booking, child with an own account since |
+| T23 | The queue stands still and nobody sees it | 15 seconds, own catch, health line (decision 38) | `QueueRunnerTest`: one broken row, one killed run, the red line |
 
 What this package cannot stop, said openly: somebody who ticks a danger sign that is not true stands first once. The doctor sees it. We accept that; the other way round (a true danger that waits) is worse.
 
@@ -360,21 +423,23 @@ What this package cannot stop, said openly: somebody who ticks a danger sign tha
 5. the booking
 6. the queue entry
 7. the consult
-8. new rows: history, consent, move, no-show, referral, notices
+8. new rows: history, consent, move, no-show, notices
 9. WP-13 later: checkout, payment, ledger. It calls `ConfirmBooking` first and writes its own rows after
 
-No write of this package ever takes a slot and a seat together.
+No write of this package ever takes a slot and a seat together: a scheduled booking has no seat, and an instant booking has no slot.
 
 | Write | Rows it takes | Held against |
 |---|---|---|
 | `BookConsult` | 1, 2, 3, then new booking and consult | WP-08's accept of a deletion takes 1 then 2 as well: same order. WP-11's reconcile takes `doctor_calendars`, then slots; we never take the calendar: no circle |
-| `ConfirmBooking`, `ReleaseUnpaidBookingsJob`, `CancelBooking`, `TellPatientsDoctorIsOutJob` | 3, 5, 6, 7 | each other: slot first, always (plan-WP-03 l.162). The booking id is read without a lock to learn the slot, then everything is read again under it |
-| `MoveBooking` | 3 (both slots by id), 5 | the same |
-| `TickInstantQueueJob` (offer) | 4, 6 | WP-11's `SetDutyStatus` takes `doctors`, then the seat. We take no `doctors` row by hand; writing `bookings.doctor_id` takes only a key share on it, which does not stand against its no-op UPDATE |
-| `AcceptOffer`, `AssignByHand`, end of a patient | 4, 5, 6, 7 | WP-11's `TakeWorkAway` (`doctors`, calendar, slots, seats): it reaches the seat last and holds none of ours |
-| Seat went off, patient back in line | 5, 6, 7, in its own transaction after the event | nothing held from WP-11 |
+| `ConfirmBooking` | 1, 3, 5, 6, 7 | the accept of a deletion (row 1), so money that comes late never wakes up a booking of a person who is leaving. For the rest as the next line |
+| `ReleaseUnpaidBookingsJob`, `TellPatientsDoctorIsOutJob`, `CancelBooking` of a scheduled booking | 3, 5, 7 | each other: slot first, always (plan-WP-03 l.162). The booking id is read without a lock to learn the slot, then everything is read again under it |
+| `MoveBooking` | 1, 2, 3 (both slots by id), 5 | the same; two moves of one person meet at row 1 |
+| `TickInstantQueueJob` (offer; offer ran out, which writes the seat to `away`), `OfferByHand` | 4, 6 | WP-11's `SetDutyStatus` takes `doctors`, then the seat. We take no `doctors` row by hand; writing `bookings.doctor_id` takes only a key share on it, which does not stand against its no-op UPDATE |
+| `AcceptOffer`; `PatientLine::end()` and `backInLine()`, which carry `LeaveQueue`, `CancelBooking` of an instant booking, `FinishPatient`, the no-show of an instant patient, "did not take place" and the end of a shift | 4, 5, 6, 7. The seat is read first without a lock; after the locks everything is read again, and another seat than expected starts the transaction anew | WP-11's `TakeWorkAway` (`doctors`, calendar, slots, seats): it reaches the seat last and holds none of ours |
+| Seat went off, patient back in line (`backInLine()` after the event of WP-11) | 4, 5, 6, 7, in its own transaction | nothing held from WP-11: the event comes after its commit |
+| `DeclineOffer` | 6 only: the seat stays `available` | the runner and `AcceptOffer`: both write the entry with the old state in the WHERE |
 | `GiveConsultConsent` | 1, then the text (shared), then 7 | WP-08's consent writes: person, then text |
-| `NoShowCheckJob`, `OverrideNoShow` | 3, 5, 7 | as cancel |
+| `NoShowCheckJob` for a scheduled booking, `OverrideNoShow` | 3, 5, 7 | as cancel |
 
 **Two rules from the repo CLAUDE.md that bind here:** a row that is only locked and never written does not stop a second writer at REPEATABLE READ, so slot, booking and entry are always written (an UPDATE with the old status in its WHERE, or a no-op UPDATE). Every write runs in `DB::transaction(..., 3)` as the outermost transaction, reads again inside, and sends nothing outside before the commit.
 
@@ -391,12 +456,17 @@ No write of this package ever takes a slot and a seat together.
 | R7 | two runners offer at once | one offer |
 | R8 | accept against the end of the 30 seconds | assigned to this doctor, or offered to the next. Never both |
 | R9 | accept against the patient leaving | one wins; the other gets a clear answer |
-| R10 | hand assignment against an offer | one doctor |
+| R10 | an offer by hand against an offer of the runner | one offer, one doctor |
 | R11 | accept against suspension of the doctor | assigned and then back in line, or refused |
 | R12 | move against cancel; two moves | one booked slot, the others free |
 | R13 | booking against "delete my account" accepted | the booking stops the deletion, or the deletion stops the booking |
 | R14 | the last fee of the day changes while a booking is written | the price shown or 409 |
-| R15 | two clicks on "yes" of a referral; yes against expiry | one consent row, one end |
+| R15 | leaving or cancelling against accept, and against an offer that runs out | one end, the seat is free or away, no deadlock |
+| R16 | a patient and their caregiver both join the line | one booking, one 409 `already_in_line` |
+| R17 | a late payment against the accept of "delete my account" | the consult stops the deletion, or `too_late` with everything owed back |
+| R18 | two bookings of one person moved to overlapping times | one move, one 409 `time_clash` |
+
+(12c brings its own: two clicks on "yes" of a referral; yes against expiry. One consent row, one end.)
 
 ## Routes: who may call each one (deny by default)
 
@@ -407,8 +477,8 @@ Patient web routes carry `auth`, `device-session`, `surface:app`, `idle`, `conse
 | Route | Permission | Input checked | Limiter | Writes |
 |---|---|---|---|---|
 | GET `/app/book/{doctor}` (`app.book.doctor`) | `booking.doctors.search` | uuid | `api` | none; sends on to the chosen person's page |
-| GET P`/book` | `booking.consults.book` | doctor (optional) | `api` | none: danger check, then doctors |
-| POST P`/danger-checks` | `booking.danger_check.answer` | list version, ids (at most 50, all known) | `booking_write` | check row, audit |
+| GET P`/book` | `booking.consults.book` | doctor (optional) | `api` | none: is this area covered, danger check, then doctors |
+| POST P`/danger-checks` | `booking.danger_check.answer` | list version, ids (at most 50, all known) | `danger_check` (NEW) | check row, audit; 429 with 999 and the helplines |
 | GET P`/emergency` | same | upazila (optional, covered or not) | `api` | none |
 | POST P`/danger-checks/{check}/left` | same | own check | `api` | `continued_to` |
 | GET P`/book/doctors`, GET P`/book/doctors/{doctor}` | `booking.doctors.search` | the filters of the shared directory, cursor, day | `api` | none |
@@ -419,8 +489,8 @@ Patient web routes carry `auth`, `device-session`, `surface:app`, `idle`, `conse
 | GET `/app/bookings/voice-notes/{file}` (signed) | `booking.intake.read` + rule of decision 6 | signature | `api` | access log when not own |
 | POST P`/bookings/{booking}/consent` | `calls.consult_consent.give` | text version | `api` | consent row |
 | POST P`/bookings/{booking}/pay` | `payments.checkout.pay`; a caregiver needs the scope `payments` too (`person:payments`) | practice: `paid` or `failed` | `booking_write` | `ConfirmBooking` |
-| POST P`/bookings/{booking}/move` | `booking.bookings.change` | slot, version | `booking_write` | decision 28; 409 `too_late_to_move`, `no_moves_left`, `slot_taken` |
-| POST P`/bookings/{booking}/cancel` | same | the share shown, version | `booking_write` | decision 29; 409 `share_changed` when the clock passed a limit meanwhile |
+| POST P`/bookings/{booking}/move` | `booking.bookings.change` | slot, version | `booking_write` | decision 28; 409 `too_late_to_move`, `no_moves_left`, `slot_taken`, `time_clash` |
+| POST P`/bookings/{booking}/cancel` | same | the share shown, version | `api` | decision 29; 409 `share_changed` when the clock passed a limit meanwhile |
 
 **12a, doctor and office**
 
@@ -430,6 +500,7 @@ Patient web routes carry `auth`, `device-session`, `surface:app`, `idle`, `conse
 | GET `/console/bookings/voice-notes/{file}` (signed) | same rule | signature | access log |
 | GET `/admin/bookings`, GET `/admin/bookings/{booking}` | NEW `booking.bookings.read_office` | day, state, type, "doctor cannot come", number or phone (exact), cursor | access log at the second |
 | POST `/admin/bookings/{booking}/cancel` | `booking.bookings.change` (operations, reason 10 to 500) | rule or all | as cancel |
+| POST `/admin/bookings/{booking}/called` | `booking.bookings.change` (operations) | none; only while the doctor cannot come | who called and when, audit |
 
 **12b**
 
@@ -438,36 +509,36 @@ Patient web routes carry `auth`, `device-session`, `surface:app`, `idle`, `conse
 | GET `/app/instant` (`app.instant.start`), GET P`/instant` | `booking.queue.join` | none | `api` | none |
 | POST P`/bookings` with kind `instant` | same | mode, amount shown, check id, `urgent` yes or no | `booking_write` | booking; after paying the entry |
 | GET P`/bookings/{booking}/queue` (page and its question every 10 seconds) | side | none | `api` | none |
-| DELETE P`/bookings/{booking}/queue` | side | the share shown | `booking_write` | left, debt |
+| DELETE P`/bookings/{booking}/queue` | side | the share shown | `api` | left, debt |
 | GET `/console/duty` | duty doctor on a running shift | none | `api` | none: counts, own offer, own patient |
 | POST `/console/duty/offers/{entry}/accept`, `/decline` | `doctor_portal.offers.respond`; the offered doctor only, else 404 | none | `api` | decision 39; 409 `offer_expired` |
-| GET `/console/duty/queue`, POST `/console/duty/queue/{entry}/assign` | supervisor of that shift; `doctor_portal.queue.assign` | doctor, reason | `api` | audit |
-| GET P`/referrals`, GET P`/referrals/{referral}`, POST `.../accept`, `.../decline` | `booking.referrals.consent`; person or manager | text version | `api` | consent row, state |
+| GET `/console/duty/queue`; POST `/console/duty/queue/{entry}/offer`, `/back`, `/not-taken-place` | supervisor of that shift; `doctor_portal.queue.assign` | doctor (offer), reason | `api` | an offer to that doctor; decision 41; audit |
 | POST `/admin/bookings/{booking}/no-show` | `booking.no_shows.override`, reason | party, share | `api` | decision 42 |
 
-**API `/api/v1`**, the names of spec/05 (l.209 to 226, 396 to 401), same Actions, same rules, same limits: public `GET /doctors/{id}/slots` and `POST /danger-checks` and `GET /emergency-help` (limiter `public`, answers `no-store`); `/bookings` with `/reschedule`, `/cancel`, `/intake`, `/voice-notes`, `/consent`; `/instant-queue/entries`; `/referrals/{id}/consent`; `/duty/queue`, `/duty/offers/...`; `/admin/...` stays web only. `Idempotency` on book, move, cancel, join, pay. `POST /referrals` and `/hw/*` are not registered (decisions 4, 43).
+**API `/api/v1`**, the names of spec/05 (l.209 to 226, 396 to 401), same Actions, same rules, same limits: public `GET /doctors/{id}/slots` and `POST /danger-checks` and `GET /emergency-help` (limiter `public`, answers `no-store`); `/bookings` with `/reschedule`, `/cancel`, `/intake`, `/voice-notes`, `/consent`; `/instant-queue/entries`; `/duty/queue`, `/duty/offers/...`; `/admin/...` stays web only. `Idempotency` on book, move, cancel, join, pay. `/hw/*` is not registered (decision 4). 12c adds P`/referrals`, P`/referrals/{referral}` with `/accept` and `/decline` (`booking.referrals.consent`; the person or a manager; limiter `api`) and `/referrals/{id}/consent` in the API.
 
 ## Files that change (all NEW unless marked)
 
-- `database/migrations/2026_12_24_012000` to `012050` (names above)
+- `database/migrations/2026_12_24_012000` to `012040` (names above)
+- Everything with "Referral" or "referrals" in its name below is 12c
 - `app/Modules/Booking/`: `BookingServiceProvider.php`, `README.md`
   - `Enums/{BookingStatus,BookingKind,RefundReason,QueueStatus,ReferralStatus}.php`; `Models/*` MODIFIED (states, casts, audit fields)
   - `Actions/Danger/{CheckDangerSigns,LeaveEmergency}.php`
   - `Actions/Booking/{BookConsult,ConfirmBooking,MoveBooking,CancelBooking,ListBookings,ShowBooking}.php`
   - `Actions/Intake/{SaveIntake,ReadIntake,SaveVoiceNote,RemoveVoiceNote}.php`
-  - `Actions/Queue/{JoinQueue,LeaveQueue,RunQueue,AcceptOffer,DeclineOffer,AssignByHand,FinishPatient,ReadQueue}.php`
+  - `Actions/Queue/{JoinQueue,LeaveQueue,RunQueue,AcceptOffer,DeclineOffer,OfferByHand,FinishPatient,ReadQueue}.php`
   - `Actions/NoShow/{CheckNoShows,OverrideNoShow}.php`; `Actions/Referrals/{ProposeReferral,AnswerReferral,ExpireReferrals,ListReferrals}.php`
   - `Contracts/{PaymentDoor,CallPresence}.php`, `Defaults/{PracticePayments,PresenceUnknown}.php`
-  - `Support/{BookingAccess,BookingKindRule,BookingNumber,BookingLabel,RefundRule,RuleSnapshot,DangerGate,InstantDesk,WaitEstimate,GpSpeciality,UpcomingBookings,BookingNotices,SoundLength}.php`
+  - `Support/{BookingAccess,BookingKindRule,BookingNumber,BookingLabel,RefundRule,RuleSnapshot,DangerGate,InstantDesk,WaitEstimate,GpSpeciality,UpcomingBookings,BookingNotices,PatientLine,SoundLength}.php`; `Core/Health/Checks/QueueRunnerCheck.php`
   - `Policies/{BookingPolicy,QueueEntryPolicy,ReferralPolicy}.php`; `Broadcasting/{BookingChannel,DoctorChannel}.php`
-  - `Jobs/{ReleaseUnpaidBookingsJob,TellPatientsDoctorIsOutJob,TickInstantQueueJob,NoShowCheckJob,ExpireReferralsJob}.php`; `Listeners/{TellPatientsOfSwap,LookForClash,SeatChanged}.php`; `Events/{BookingConfirmed,BookingMoved,BookingCancelled,DoctorFound,QueueMoved,OfferMade,OfferWithdrawn}.php`
+  - `Jobs/{ReleaseUnpaidBookingsJob,TellPatientsDoctorIsOutJob,TickInstantQueueJob,NoShowCheckJob,ExpireReferralsJob}.php`; `Listeners/{LookForClash,SeatChanged}.php`; `Events/{BookingConfirmed,BookingMoved,BookingCancelled,DoctorFound,QueueMoved,OfferMade,OfferWithdrawn}.php`
   - `DataRights/{BookingSection,LiveBookingBlocker,LiveBookingRemoval}.php`
   - `Http/*`; `routes/{web-book,web-bookings,web-queue,web-referrals,console,admin,api}.php`
-- Doors in other modules (the lead writes them, the owner of the module keeps them): `Doctors/Support/{FreeSlots,SlotDesk}.php`; `Payments/Contracts/FeeLookup.php` and `Support/DatabaseFeeLookup.php` MODIFIED (12b, `forSpeciality`), with `tests/Support/FakeFeeLookup.php`; `Accounts/Actions/Consent/{GiveConsultConsent,GiveReferralConsent}.php`; `Calls/Actions/{OpenConsult,MoveConsult}.php`, `Calls/Support/RecordingModeFor.php`, `Calls/Contracts/ServesConsult.php`; `Support/Actions/{DangerSignsNow,EmergencyHelp}.php`
+- Doors in other modules (the lead writes them, the owner of the module keeps them): `Doctors/Support/{FreeSlots,SlotDesk,CannotCome}.php`; `Accounts/Support/PersonSide.php`; `Payments/Contracts/FeeLookup.php` and `Support/DatabaseFeeLookup.php` MODIFIED (12b, `forSpeciality`), with `tests/Support/FakeFeeLookup.php`; `Accounts/Actions/Consent/{GiveConsultConsent,GiveReferralConsent}.php`; `Calls/Actions/{OpenConsult,MoveConsult}.php`, `Calls/Support/RecordingModeFor.php`, `Calls/Contracts/ServesConsult.php`; `Support/Actions/{DangerSignsNow,EmergencyHelp}.php`
 - `resources/js/pages/patient/booking/{start,emergency,doctors,times,steps,list,show}.tsx`, `pages/patient/instant/{start,wait}.tsx`, `pages/patient/referrals/{index,show}.tsx`, `pages/console/bookings/{index,show}.tsx`, `pages/console/duty/{index,queue}.tsx`, `pages/admin/bookings/{index,show}.tsx`
 - `resources/js/kit/booking/{slot-picker,hold-clock,voice-recorder,refund-line}.tsx`, each with a test and a gallery entry; used as they are: `display/doctor-card`, `doctors/doctor-identity`, `stepper`, `emergency`, `person-picker`, `acting-for-bar`, `use-list`, `versioned-form`
-- `resources/js/types/booking-pages.d.ts`; words `lang/json/{booking,booking_errors,booking_office,queue,referrals}/{bn,en}.json`
-- MODIFIED shared lists: `database/data/{settings-catalogue,permission-matrix,person-data-map}.php`, `database/seeders/Accounts/ConsentDocumentSeeder.php` (two texts), `database/seeders/Core/NotificationTemplateSeeder.php`, `NEW database/seeders/Booking/IntakeTemplateSeeder.php`, `NEW database/sample/BookingSample.php`, `database/factories/Booking/BookingFactory.php`, `tests/Support/CalendarFixtures.php`, `routes/{console,channels}.php`, `config/horizon.php`, `config/core.php` (`seed_version`), `resources/js/kit/navigation/*`, `tests/Architecture/*` rows, `tests/Feature/Web/SiteLinksTest.php`, `tests/Feature/Foundation/BroadcastChannelsTest.php`
+- `resources/js/types/booking-pages.d.ts`; words `lang/json/{booking,booking_errors,booking_find,booking_mine,booking_steps,booking_office,queue,referrals}/{bn,en}.json`
+- MODIFIED shared lists: `database/data/{settings-catalogue,permission-matrix,person-data-map}.php`, `database/seeders/Accounts/ConsentDocumentSeeder.php` (one text, a second with 12c), `app/Core/Settings/Checks/RateLimitShape.php`, `app/Core/Http/RateLimits.php`, `database/seeders/Core/NotificationTemplateSeeder.php`, `NEW database/seeders/Booking/IntakeTemplateSeeder.php`, `NEW database/sample/BookingSample.php`, `database/factories/Booking/BookingFactory.php`, `tests/Support/CalendarFixtures.php`, `routes/{console,channels}.php`, `config/horizon.php`, `config/core.php` (`seed_version`), `resources/js/kit/navigation/*`, `tests/Architecture/*` rows, `tests/Feature/Web/SiteLinksTest.php`, `tests/Feature/Foundation/BroadcastChannelsTest.php`
 
 ### Shared files and their one owner
 
@@ -478,9 +549,11 @@ A group never edits a file of another group and never waits for its code. What t
 | Migrations, enums, models, factories, all doors in other modules, `BookingAccess`, `RefundRule`, `RuleSnapshot`, contracts with their defaults | lead | step 1 |
 | Route files with names and empty controllers, rows of `RouteCoverageTest` and `PolicyScopeTest`, OpenAPI rows | lead | step 1 |
 | `booking-pages.d.ts` and the field list of every answer (a fresh reviewer reads it for privacy before a page is built) | lead | step 1 |
+| `Support/{BookingNotices,BookingLabel,UpcomingBookings,BookingNumber,GpSpeciality}`, `CannotCome`, `PersonSide`, the shared words `lang/json/booking` | lead | step 1 of 12a |
 | Settings, permission matrix, consent texts, notice templates, `lang/json/booking_errors`, `horizon.php`, `console.php`, `channels.php`, menus | lead | step 1 |
 | `BookConsult`, `ConfirmBooking`, `ReleaseUnpaidBookingsJob`, `SlotDesk` | lead, or one builder whose code the lead reads line by line | step 1 of 12a |
-| `RunQueue`, `AcceptOffer` | the same way | step 1 of 12b |
+| `RunQueue`, `AcceptOffer`, `PatientLine`, `InstantDesk` | the same way | step 1 of 12b |
+| Words of one group: `booking_find` (A), `booking_mine` (B), `booking_steps` (C), `booking_office` (D), `queue` (F and G: F owns the file, the lead adds G's words in step 1) | the group | step 2 |
 | `person-data-map.php`, `BookingSection`, `BookingSample` | group E of 12a | last |
 | Index checks | each group in its own `tests/Feature/Booking/Index/<Group>IndexTest.php` | step 2 |
 
@@ -495,9 +568,9 @@ A group never edits a file of another group and never waits for its code. What t
 | Group | Builds | Files it owns | Test database |
 |---|---|---|---|
 | A `danger-and-find` | danger check, emergency, doctors and times, public reads | `Actions/Danger`, `web-book.php` controllers, `pages/patient/booking/{start,emergency,doctors,times}`, `kit/booking/slot-picker` | `dorodi_test_wp12a_a` |
-| B `my-bookings` | list, detail, move, cancel, doctor cannot come, swap | `Actions/Booking/{MoveBooking,CancelBooking,ListBookings,ShowBooking}`, two jobs, listeners, `pages/patient/booking/{list,show}`, `kit/booking/refund-line` | `dorodi_test_wp12a_b` |
+| B `my-bookings` | list, detail, move, cancel, doctor cannot come, the proof that a swap touches nobody | `Actions/Booking/{MoveBooking,CancelBooking,ListBookings,ShowBooking}`, two jobs, listeners, `pages/patient/booking/{list,show}`, `kit/booking/refund-line` | `dorodi_test_wp12a_b` |
 | C `steps` | form, voice, consent, practice payment | `Actions/Intake`, `SoundLength`, `pages/patient/booking/steps`, `kit/booking/{voice-recorder,hold-clock}` | `dorodi_test_wp12a_c` |
-| D `console-office` | doctor's list, office list | `pages/console/bookings`, `pages/admin/bookings`, their controllers, `lang/json/booking_office` | `dorodi_test_wp12a_d` |
+| D `console-office` | doctor's list, office list, the call list with its "called" button | `pages/console/bookings`, `pages/admin/bookings`, their controllers, `lang/json/booking_office` | `dorodi_test_wp12a_d` |
 | E `rights-sample` (after A to D) | export, erasure, blockers, sample data | `DataRights`, `person-data-map.php`, `BookingSample` | `dorodi_test_wp12a_e` |
 
 **3. Stitching (lead).** Menus, `SiteLinks` names, the vault button if 18a is there, the tests that cross groups (T1, T11).
@@ -510,13 +583,14 @@ A group never edits a file of another group and never waits for its code. What t
 
 | Group | Builds | Files it owns | Test database |
 |---|---|---|---|
-| lead, step 1 | migrations 012030 to 012050, `critical`, channels, `RunQueue`, `AcceptOffer`, `FeeLookup::forSpeciality`, R7 to R11 | as in the table above | `dorodi_test_wp12b` |
+| lead, step 1 | migrations 012030 and 012040, `critical`, channels, the three tests of `BroadcastChannelsTest`, `RunQueue`, `AcceptOffer`, `PatientLine`, `FeeLookup::forSpeciality`, R7 to R11, R15, R16 | as in the table above | `dorodi_test_wp12b` |
 | F `patient-queue` | start, wait, leave, place and wait, priority | `Actions/Queue/{JoinQueue,LeaveQueue,ReadQueue}`, `WaitEstimate`, `pages/patient/instant`, `lang/json/queue` | `dorodi_test_wp12b_f` |
-| G `duty-desk` | offer page, yes, no, supervisor's list | `Actions/Queue/{DeclineOffer,AssignByHand,FinishPatient}`, `pages/console/duty` | `dorodi_test_wp12b_g` |
+| G `duty-desk` | offer page, yes, no, supervisor's list with its three buttons | `Actions/Queue/{DeclineOffer,OfferByHand,FinishPatient}`, `pages/console/duty` | `dorodi_test_wp12b_g` |
 | H `no-show` | rule, record, overrule, doctor's count | `Actions/NoShow`, its job, the block on the office page of a booking | `dorodi_test_wp12b_h` |
-| I `referrals` | propose, answer, expire, book with a referral | `Actions/Referrals`, `pages/patient/referrals`, `lang/json/referrals` | `dorodi_test_wp12b_i` |
 
-Then stitching, two browsers (patient and duty doctor, a third for the second doctor who gets the next offer), verify, pull request.
+Then stitching, two browsers (patient and duty doctor, a third for the second doctor who gets the next offer; one doctor says yes and closes the laptop), verify, pull request.
+
+**12c** is one builder and one small pull request, cut after WP-16: `Actions/Referrals`, its routes, `pages/patient/referrals`, `lang/json/referrals`, the text `referral_share`, one migration, two races, test database `dorodi_test_wp12c`.
 
 Rules for every group: tests are committed failing first, after Pint; tests stay unchanged in the commit that makes them pass; `X-Inertia: true` on web form tests; time only from `Clock`; helper names with the group's letters (`wp12a_`, ...); every run through `slot.sh`; no group edits an existing test, the lead does.
 
@@ -528,29 +602,29 @@ Failing test first, for every line. "Whole" runs are the lead's alone, through `
 |---|---|
 | Each new rule of the database refuses one bad row and lets one good row through; the way back works with data in it | `PHP tests/Feature/Schema/Wp12SchemaTest.php` |
 | The move of decision 28 with every trigger on | `PHP tests/Feature/Schema/BookingMoveSchemaTest.php` |
-| R1 to R6, R12 to R15 | `PHP tests/Feature/Schema/Concurrency/Wp12BookingRaceTest.php` |
-| R7 to R11 | `PHP tests/Feature/Schema/Concurrency/Wp12QueueRaceTest.php` |
+| R1 to R6, R12 to R14, R17, R18 | `PHP tests/Feature/Schema/Concurrency/Wp12BookingRaceTest.php` |
+| R7 to R11, R15, R16 | `PHP tests/Feature/Schema/Concurrency/Wp12QueueRaceTest.php` |
 | Every query of the table uses an index that serves it | `PHP tests/Feature/Booking/Index` |
-| Danger check: each age and sex, guest, stale list, list down, no way back into booking | `PHP tests/Feature/Booking/Danger` |
+| Danger check: each age and sex, guest, stale list, list down, list never published, no way back into booking, the limit | `PHP tests/Feature/Booking/Danger` |
 | Booking: every refusal of decision 13 alone, price, label, limits, the list inside the hold, number | `PHP tests/Feature/Booking/Book` |
-| Confirm: five answers, each twice; practice locks; freeing unpaid times | `PHP tests/Feature/Booking/Pay` |
+| Confirm: five answers, each twice; cancel, settle, pay; a second payment; practice locks; freeing unpaid times | `PHP tests/Feature/Booking/Pay` |
 | Move and cancel: each row of the refund table, one second before and after each limit, with settings changed after the booking; move late, then cancel early | `PHP tests/Feature/Booking/Change` |
-| Doctor cannot come: leave, suspension, ended registration, back again, silence until the start, swap | `PHP tests/Feature/Booking/DoctorOutTest.php` |
+| Doctor cannot come: each cause alone, the first audio price tells nobody, cancel in the gap before the mark, back again, the "called" mark, silence until the start; a swap touches nobody | `PHP tests/Feature/Booking/DoctorOut` |
 | Form and voice | `PHP tests/Feature/Booking/Intake` |
 | Consent texts and methods | `PHP tests/Feature/Booking/ConsultConsentTest.php` |
 | Strangers, on every route | `PHP tests/Feature/Booking/BookingIdorTest.php` |
-| No health word in notice, log, live event, office page | `PHP tests/Feature/Booking/Privacy` |
-| Queue with a test clock: three doctors, one missed offer, one no, nobody left, end of shift, 20 minutes over, priority | `PHP tests/Feature/Booking/Queue` |
-| No-show: both, one, nobody, unknown, overruled | `PHP tests/Feature/Booking/NoShow` |
-| Referrals | `PHP tests/Feature/Booking/Referrals` |
+| No health word in notice, log, live event, office page; what a doctor reads in each state; who gets a notice | `PHP tests/Feature/Booking/Privacy` |
+| Queue with a test clock: three doctors, one missed offer, one no, nobody left, nobody available, end of shift, 20 minutes over, back in line after minute 20, priority with a full line, one broken row, accepted and never started | `PHP tests/Feature/Booking/Queue` |
+| No-show: both, one, nobody, unknown (nobody is judged), the two numbers swapped, doctor cannot come is skipped, overruled | `PHP tests/Feature/Booking/NoShow` |
+| Referrals (12c) | `PHP tests/Feature/Booking/Referrals` |
 | My data, erasure, blockers | `PHP tests/Feature/Booking/Rights` |
 | Rules of the house | `PHP tests/Architecture` |
 | Types and static checks | `npm run types:check`; `vendor/bin/phpstan analyse`; `vendor/bin/pint --test` |
-| Pages, each state, phone width, keyboard, Bangla | `npx vp test run --project browser resources/js/pages/patient/booking` (and `instant`, `referrals`, `console/bookings`, `console/duty`, `admin/bookings`) |
+| Pages, each state, phone width, keyboard, Bangla | `npx vp test run --project browser resources/js/pages/patient/booking` (and `instant`, `console/bookings`, `console/duty`, `admin/bookings`) |
 | 50 bookings at once | `PHP tests/Feature/Booking/Load/BookingLoadTest.php` (own group, not in the daily run) |
 | Everything | `check.ps1`, by the lead |
 
-Existing tests that change, by the lead, each with its reason in the commit: `BookingSchemaTest` l.62 (a follow-up needs a time now), `BroadcastChannelsTest` (it demands that there is no channel), `SiteLinksTest` (two names have landed), the pinned counts of settings, permissions, templates and seed version, and the tests that write a live booking on an open slot (the red list is pasted into verify).
+Existing tests that change, by the lead, each with its reason in the commit: `BookingSchemaTest` l.62 (a follow-up needs a time now), `BroadcastChannelsTest` (all three tests: no channel, no broadcast, no listener), `SiteLinksTest` (two names have landed), the pinned counts of settings, permissions, templates and seed version, and the tests that write a live booking on an open slot (the red list is pasted into verify).
 
 ## Rollback
 
@@ -572,7 +646,8 @@ Existing tests that change, by the lead, each with its reason in the commit: `Bo
 9. **Two packages may add the queue `critical`** (WP-18b, 12b). Guard: decision 45; `QueuesTest` fails when a name has no worker.
 10. **A sub-minute job keeps the scheduler busy for the whole minute** (Laravel docs, sub-minute tasks). Guard: the job is only sent, never run, by the scheduler; `schedule:interrupt` goes into the release steps.
 11. **Money is owed before anybody can pay it back.** Guard: `refund_settled_at` stays empty and the office list has the filter "owed back"; WP-13 cannot be called done while an old row is open.
-12. **Size.** Cuts that lose no safety, in this order: referrals to a package of their own; the supervisor's hand assignment; the browser voice recorder (typed form only); the doctor-out notice "can come after all".
+12. **Size.** Referrals are out (12c), and so are the listener for swaps and the notice "can come after all". Two more cuts lose no safety: the supervisor's offer by hand, and the browser voice recorder (typed form only).
+13. **Until WP-15 the office is the only one who can reach a patient outside the app.** Guard: the call list with its mark; the launch list says that booking does not open for real patients before SMS or push works.
 
 ## Where the documents disagree, and what this plan follows
 
@@ -585,20 +660,28 @@ Existing tests that change, by the lead, each with its reason in the commit: `Bo
 | Offers: three timed jobs and one for the wait | spec/01 l.278 to 283 | | one runner (decision 38) |
 | Consent before the call | RL-16 has four ways | matrix note l.141 | three ways here; the spoken one is WP-16's |
 | The guest's danger check is "all patient-side roles" and public | spec/05 l.209 | table needs a person | judged, not stored (decision 7) |
-| "A booking can be rescheduled or cancelled up to 6 hours before" | setting text, catalogue l.366 | refund settings give 50 % for every later cancel | Question 1 |
+| "A booking can be rescheduled or cancelled up to 6 hours before" | setting text, catalogue l.371 | refund settings give 50 % for every later cancel | Question 1; the text of the setting follows the answer |
+| WP-11's list of taken times that no longer fit | plan-WP-11 l.648 calls it "when a doctor can no longer attend" | plan-WP-11 l.125: after a plan edit or a hide the consult stands; `ReconcileSlots.php` l.52 marks both | l.125 (decision 31) |
 
 ## Spec changes this plan carries
 
-CR-12-01 one runner for the queue, 5 seconds. CR-12-02 a move keeps the booking; `booking_moves`; `rescheduled_from_id` stays unused by patients. CR-12-03 new columns of `bookings` (012000). CR-12-04 queue state `done`. CR-12-05 a guest's danger check is not stored. CR-12-06 permission `booking.bookings.read_office`. CR-12-07 eight settings. CR-12-08 texts `consult_consent` and `referral_share`. CR-12-09 a slot is needed for every kind but instant and alert follow-up. CR-12-10 one voice note per booking. CR-12-11 health worker booking to WP-24. The lead writes them into spec/01, 02, 03, 05 and 08 after "accept plan".
+CR-12-01 one runner for the queue, 5 seconds. CR-12-02 a move keeps the booking; `booking_moves`; `rescheduled_from_id` stays unused by patients. CR-12-03 new columns of `bookings` (012000). CR-12-04 queue state `done`. CR-12-05 a guest's danger check is not stored. CR-12-06 permission `booking.bookings.read_office`. CR-12-07 eight settings (a ninth with 12c), and a limiter for the danger check. CR-12-08 texts `consult_consent` and, with 12c, `referral_share`. CR-12-09 a slot is needed for every kind but instant and alert follow-up. CR-12-10 one voice note per booking. CR-12-11 health worker booking to WP-24. CR-12-12 referrals (FR-BKG-09) as 12c after WP-16; still WP-12's. CR-12-13 the doctor's reading by state (decision 6). CR-12-14 an assigned instant patient has a clock. The lead writes them into spec/01, 02, 03, 05 and 08 after "accept plan".
 
 ## Interfaces: what the next packages may rely on
 
-- **WP-13 (payments).** Bind `PaymentDoor`. Call `ConfirmBooking(bookingId, paidBy)` first, inside your transaction, then write your rows; act on its five answers. Owed money: `bookings` rows with `refund_decided_at` set and `refund_settled_at` empty; `refund_bp` is the share of what was paid. Prices: `fee_taka`, `platform_fee_bp`, `fee_schedule_id` on the booking. Widen `refunds_reason_code_check` by four words (decision 29). Ask the patient "bank or wallet" in the cancel dialog. One checkout per booking, also after a move.
-- **WP-15 (notices).** `UpcomingBookings::between(from, to)`; events `BookingConfirmed`, `BookingMoved`, `BookingCancelled`; the readers `EmergencyHelp`, `DangerSignsNow` for WB-11.
-- **WP-16 (calls).** The consult exists from the first minute with recording mode and consent row. Bind `CallPresence` and `ServesConsult`. Move the booking to `in_call` and `completed`; call `FinishPatient` at the end of an instant consult. Remove "practice: end".
+- **WP-13 (payments).** Bind `PaymentDoor` (and keep its question for a published danger list). Call `ConfirmBooking(bookingId, paidBy)` first, inside your transaction, then write your rows; it takes the person, then the slot. Act on its five answers.
+  - `already` with ANOTHER payment than the one that paid: that payment buys nothing. Record it (`payments.late_after_hold`) and send it back alone. The booking does not change.
+  - Owed money: `bookings` rows with `refund_decided_at` set and `refund_settled_at` empty; `refund_bp` is the share of what was paid. **An unpaid booking that was cancelled is not on this list and must not be stamped** (the CHECK "settled needs decided" refuses it). The debt appears when the money comes. Test on your side too: cancel, settle, pay.
+  - A debt that was decided once is never opened again by a second payment.
+  - Prices: `fee_taka`, `platform_fee_bp`, `fee_schedule_id` on the booking. Widen `refunds_reason_code_check` by four words (decision 29). Ask the patient "bank or wallet" in the cancel dialog. One checkout per booking, also after a move.
+- **WP-15 (notices).** Recipients come from `PersonSide` at the moment of sending. When SMS or push works, the call list stays as a second way. `UpcomingBookings::between(from, to)`; events `BookingConfirmed`, `BookingMoved`, `BookingCancelled`; the readers `EmergencyHelp`, `DangerSignsNow` for WB-11.
+- **WP-16 (calls).** The consult exists from the first minute with recording mode and consent row. Bind `CallPresence`. Move the booking to `in_call` and `completed`; end an instant patient only through `PatientLine::end()`. Remove "practice: end".
+  - **Take the slot row before the booking.** Every UPDATE of `bookings.status` fires `bookings_slot_guard`, which writes the slot (`2026_12_12_000400` l.151 to 190). Booking first would meet a cancel in the wrong order.
+  - **When you know who was there**, the second half of decision 41 comes alive. An assigned instant patient counts from `assigned_at`: the doctor is not there after `noshow.doctor_grace_minutes` = seat `away`, patient back to the first place, one offer round more to wait; the patient is not there after `noshow.patient_grace_minutes` while the doctor was = `no_show_patient`, the seat is free. The doctor is always judged first. Until you bind it, people decide.
+  - Close the consult: the doctor's reading window counts from there (decision 6). Answer `ServesConsult` for 12c.
 - **WP-17.** `BookConsult` with kind `follow_up` or `report_followup` and the parent consult; one free report follow-up per consult is yours to check.
 - **WP-18.** Add `voice_notes.file_id` to `FilesPointedAt`. We call `ShareItemsWithDoctor`.
-- **WP-19.** The two console pages are plain on purpose. `ProposeReferral` waits for your form. A pass takes its slot through `SlotDesk` and moves the booking in the order of decision 28.
+- **WP-19.** The two console pages are plain on purpose. 12c is built beside your form DC-28. `CannotCome` is the one rule for "the doctor cannot come"; ask it, never `release_to`. A pass takes its slot through `SlotDesk` and moves the booking in the order of decision 28.
 - **WP-21, WP-24, WP-26, WP-29, WP-33.** Danger readers; the `Assist` door; the journey of step 4; the API of spec/05.
 
 ## For the medical lead
@@ -619,9 +702,9 @@ Nothing clinical is live before these are signed. Until then the pages use the s
 
 ## Questions for Joy
 
-Five. Each has an answer we use if you say "default". Everything else was already answered in your forms of 19 and 22 December and is followed here.
+Two. Each has an answer we use if you say "default". Everything else was already answered in your forms of 19 and 22 December and is followed here.
 
-1. **A patient cancels in the last 6 hours before the consult. What happens?** Your settings today: 24 hours before = all back, later = half back, and "can be cancelled up to 6 hours before". What comes after that is not said.
+1. **A patient cancels in the last 6 hours before the consult. What happens?** Your settings today: 24 hours before = all back, later = half back. And one more sentence stands there: "can be rescheduled or cancelled up to 6 hours before the start". Read word for word, that is answer (b), "they cannot cancel". The default changes it.
    - (a) They can still cancel, nothing comes back, and the time is free for another patient.
    - (b) They cannot cancel.
    - (c) They can still cancel and get half back.
@@ -631,31 +714,25 @@ Five. Each has an answer we use if you say "default". Everything else was alread
    - (b) All, always.
    - (c) All before, nothing after.
    - **Default: (a).** Both shares are settings, you can change them later.
-3. **A patient has a danger sign and wants our duty doctor now. Must they pay first?** 999, the helplines and the hospitals are always free and always shown first.
-   - (a) Yes, the same price, but they stand first in line. This is what the accepted plan of the app says today.
-   - (b) No: the doctor first, the price is owed afterwards. This needs an unpaid consult and a way to collect it, so WP-13 grows.
-   - **Default: (a).**
-4. **Neither the patient nor the doctor comes to the consult.**
-   - (a) Everything goes back to the patient.
-   - (b) It counts against the patient, nothing goes back.
-   - **Default: (a).** We did not have a doctor there, so we keep nothing.
-5. **Which price does "a doctor now" have?** The patient pays before we know which doctor will come.
-   - (a) One price per speciality. An own instant price of a single doctor is not used.
-   - (b) The price of the doctor who comes. Then the patient pays more or gets money back after the doctor has said yes.
-   - **Default: (a).**
 
-**Told, nothing to answer:**
+**Told to you. Say no if you disagree:**
 
 - T1. Booking stays shut on the real website until payments (WP-13) are built. On our test machines a practice button stands in for the money.
-- T2. Your rule for shift swaps ("the patient may keep the booking or cancel with full refund") is built. But a duty shift and a booked time never overlap for one doctor, so today no patient can be touched by a swap. The rule works in full when a doctor goes on leave, is suspended or loses a registration, which is where patients are really hit. There the choice is "another time, or all the money back". "Keep it with another doctor" comes with the doctor's pass in WP-19.
-- T3. A patient may hold 2 unpaid times at once and let 5 run out in a day. Both are settings.
-- T4. The office can see who has a booking and when, but not why.
+- T2. Your rule for shift swaps ("the patient may keep the booking or cancel with full refund") needs nothing in this package: a duty shift and a booked time never overlap for one doctor, so a swap touches no patient. A test proves it. The rule works in full when a doctor goes on leave, is suspended or loses a registration, which is where patients are really hit. There the choice is "another time, or all the money back". "Keep it with another doctor" comes with the doctor's pass in WP-19.
+- T3. **A patient with a danger sign who wants our duty doctor pays first**, the same price, and stands first in the line. 999, the helplines and the hospitals are always free and always shown first. Settled in the accepted plan of the app: `spec/06-screens.md` l.689 (G5, "pay before joining"), and FL-07 sends this patient into the same line with priority.
+- T4. **Neither the patient nor the doctor comes: everything goes back to the patient.** It follows from your settings: the doctor has 5 minutes, the patient 10, and a doctor who does not come gives everything back. We look at the doctor first (decision 41).
+- T5. **"A doctor now" has one price per speciality.** The patient pays before we know which doctor comes (G5), so an own price of one doctor cannot be shown. The own prices from the fee offers are for booked times only (plan-WP-11 decision 30).
+- T6. **When a doctor cannot come, the patient is told inside the app, and the office calls.** SMS and push come with WP-15. Only if nobody decides is the booking cancelled at its start, with everything owed back.
+- T7. Sending a patient on to another doctor (referral) is built a little later, when a doctor can do it from the call (12c).
+- T8. A patient may hold 2 unpaid times at once and let 5 run out in a day. Both are settings.
+- T9. The office can see who has a booking and when, but not why.
 
 ## Gate
 
-- [ ] Plan review R1 in a fresh context; findings folded
-- [ ] The lead confirms: two pull requests; the health worker goes to WP-24 (CR-12-11); a move keeps the booking (CR-12-02)
-- [ ] Joy: questions 1 to 5
+- [x] Plan review R1 in a fresh context (1 blocker, 3 high, 13 medium, 14 low); folded, table below
+- [ ] Second reading of the changed places by the same reviewer
+- [x] The lead confirms: two pull requests and 12c; the health worker goes to WP-24 (CR-12-11); a move keeps the booking (CR-12-02); one runner; a guest's danger check is not stored; the new permission, settings and texts
+- [ ] Joy: questions 1 and 2, and a look at "Told to you"
 - [ ] Joy: "accept plan"
 - [ ] WP-11 on `main`, with the repair for locked logins (81cdb07e)
 - [ ] Step 0: the three tries, answers in `verify-WP-12.md`
@@ -663,6 +740,45 @@ Five. Each has an answer we use if you say "default". Everything else was alread
 Before real patients (not before the build):
 
 - [ ] Medical lead: the eleven points
-- [ ] A lawyer has read `consult_consent` and `referral_share`
+- [ ] A lawyer has read `consult_consent` (and `referral_share` before 12c)
 - [ ] WP-13, WP-15 (reminders, SMS) and WP-16 are live
 - [ ] Two real duty doctors have worked one practice shift with the queue
+## Review R1
+
+Review of 24 Dec 2026 at 3a18d406 (`wp08-scratch/review-PLAN-12-R1.md`): NOT READY, 1 BLOCKER, 3 HIGH, 13 MEDIUM, 14 LOW. Every finding was read again in the code. None was wrong. One is folded with a change (H2).
+
+| Finding | What was done | Where |
+|---|---|---|
+| B1 "cannot come" told to patients whose doctor comes | confirmed (`ReconcileSlots.php` l.52 to 57, `RecomputeBookability.php` l.52, `FeeRows` first price, plan-WP-11 l.125). WP-11's list only finds candidates, `CannotCome` decides by the cause | decisions 31, 33; T20; interface WP-19 |
+| H1 accepted and then nothing | clock from `assigned_at`, own index and query; with unknown presence nobody is judged, people decide | 012030, Q10, decision 41, routes 12b, interface WP-16 |
+| H2 money after a settled cancel | the cancel of an unpaid booking writes no debt; `ConfirmBooking` writes it; CHECK "settled needs decided"; the order cancel, settle, pay is a test. **Changed:** `ConfirmBooking` does not empty `refund_settled_at`. With the first rule and the CHECK the case of the review can no longer arise. And emptying would do harm: paid, cancelled late, half sent back, then a second payment comes; an opened debt at 100 % would send the first payment back again. The second payment goes back alone (L4) | 012000, decisions 22, 29; interface WP-13 |
+| H3 one limit for danger check, cancel and booking | limiter `danger_check`; its 429 shows 999; cancel and leaving on `api` | decision 11, T19, routes |
+| M1 seat missing in the lock table | one door `PatientLine`, lead, step 1 of 12b; rows and race added | decision 40, lock order, R15 |
+| M2 the runner hangs | unique 15 s, timeout 10 s, one try, own transaction and catch per entry, health line | decision 38, T23 |
+| M3 shift without a doctor | only `available` and `busy` count; state `no_doctor`; supervisor and office told once | decisions 34, 35, 38 |
+| M4 back in line and thrown out | `max_wait_until` at least three offer times ahead | decision 39 |
+| M5 twice in the line | partial UNIQUE, 409 `already_in_line`. A late payment that would break it is `too_late` | 012030, decisions 22, 34; R16 |
+| M6 late payment and deletion | `ConfirmBooking` always takes the person first (simpler than only for an expired booking, and the state cannot change in between) | decision 22, lock order, R17 |
+| M7 a move asks too little | rows 1 and 2, access, login and clash again | decision 28, R18 |
+| M8 the doctor keeps the form | table by state, clock of RL-01 | decision 6, T21 |
+| M9 who gets a notice | `PersonSide` at the moment of sending | decision 49, T22 |
+| M10 "without an account" | the sentence is changed; the page is WP-15's | first part, "Not in WP-12" |
+| M11 told only inside the app | said in the first part; call list with a "called" mark | first part, 012000, decision 31, T6 under Told |
+| M12 rows that exist | up and down per migration, rehearsed with rows | "Rows that exist already" |
+| M13 files without an owner | owners named, one word file per group | "Shared files and their one owner" |
+| L1 text not published | seeded `published`, "draft" in the text | decisions 25, 27 |
+| L2 `BroadcastChannelsTest` | all three tests, lead, step 1 of 12b | decision 44, order of work |
+| L3 slot before booking | written for WP-16 | interface WP-16 |
+| L4 a second payment | `already` with another payment = send it back alone | decision 22, interface WP-13 |
+| L5 no-show meets "doctor out" | skipped | decisions 31, 41 |
+| L6 the gap before the mark | the cancel asks the rule itself | decision 30 |
+| L7 list never published | `PaymentDoor` stays shut | decisions 11, 23 |
+| L8 full line and danger | the wait for the priority of the person | decision 34 |
+| L9 clash as overlap | done | decision 13, Q12 |
+| L10 hand assignment | the supervisor sends an offer (FL-06 6b) | decision 40, routes |
+| L11 coverage first | on the first page, and again at booking | first part, decision 13, routes |
+| L12 channels | "something changed" only; the page asks | decision 44 |
+| L13 text of the setting | changes with the answer to Question 1 | decision 47 |
+| L14 references | l.648, l.233, and l.504 beside l.747 | decision 31, 012030, decision 20 |
+| Questions | two stay, three are told with the place that settles them | "Questions for Joy" |
+| Cuts | referrals to 12c, no listener for swaps, no cause `office`, no notice "can come after all" | decisions 1, 31, 32; 012000 |
