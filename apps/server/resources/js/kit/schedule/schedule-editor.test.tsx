@@ -15,6 +15,7 @@ import type {
     RunAction,
     RunOptions,
 } from '@/kit/auth/step-up-dialog';
+import { like, w } from '@/kit/test/lang-words';
 import { renderKit } from '@/kit/test/render';
 import {
     CARDIOLOGY,
@@ -257,6 +258,109 @@ describe('the save', () => {
     });
 });
 
+describe('the day the plan starts on', () => {
+    const startsOn = () =>
+        screen.getByRole('textbox', {
+            name: like('en', 'schedule.field.effective_from'),
+        });
+
+    it.each([
+        ['25/1/27', 'forms.date.format', {}],
+        ['31/02/2027', 'forms.date.not_real', {}],
+        ['14/01/2027', 'forms.date.before_min', { date: '15/01/2027' }],
+        ['01/03/2027', 'forms.date.after_max', { date: '15/02/2027' }],
+    ] as const)(
+        '%s: says so, and nothing is saved from another day',
+        async (typed, key, values) => {
+            const user = userEvent.setup();
+            renderKit(doctorEditor());
+            await dropTuesday(user);
+            await user.clear(startsOn());
+            await user.type(startsOn(), typed);
+
+            expect(screen.getByText(like('en', key, values))).toBeVisible();
+            expect(startsOn()).toHaveAttribute('aria-invalid', 'true');
+            expect(saveButton()).toBeDisabled();
+
+            await user.clear(startsOn());
+            await user.type(startsOn(), '01/02/2027');
+            expect(startsOn()).not.toHaveAttribute('aria-invalid');
+            await confirmSave(user);
+            expect(sent[0]!.action.data).toMatchObject({
+                effective_from: '2027-02-01',
+            });
+        },
+    );
+
+    it('an empty box is asked for, not filled in behind the back', async () => {
+        const user = userEvent.setup();
+        renderKit(doctorEditor());
+        await dropTuesday(user);
+        await user.clear(startsOn());
+
+        expect(screen.getByText(w('en', 'forms.required'))).toBeVisible();
+        expect(saveButton()).toBeDisabled();
+    });
+
+    it('a day the server moves replaces what could not be read', async () => {
+        const user = userEvent.setup();
+        const { rerender } = renderKit(doctorEditor());
+        await user.clear(startsOn());
+        await user.type(startsOn(), '31/02/2027');
+        rerender(
+            doctorEditor(
+                weeklyPlan({
+                    version: 5,
+                    effectiveFrom: { first: '2027-01-16', last: '2027-02-16' },
+                }),
+            ),
+        );
+
+        expect(startsOn()).toHaveValue('16/01/2027');
+        expect(startsOn()).not.toHaveAttribute('aria-invalid');
+        await dropTuesday(user);
+        expect(saveButton()).toBeEnabled();
+    });
+});
+
+describe('a block in a speciality that is switched off', () => {
+    it('says so beside the block, and beside no other', () => {
+        renderKit(
+            doctorEditor(
+                weeklyPlan({
+                    blocks: [
+                        planBlock(),
+                        planBlock({ weekday: 2, specialityId: CARDIOLOGY.id }),
+                    ],
+                    specialities: [GP, { ...CARDIOLOGY, isActive: false }],
+                }),
+            ),
+        );
+        const words = w('en', 'schedule.block.switched_off');
+
+        expect(day('Tuesday')).toHaveTextContent(words);
+        expect(day('Sunday')).not.toHaveTextContent(words);
+    });
+
+    it('is said of the doctor on the tab of staff too', () => {
+        renderKit(
+            <ScheduleEditor
+                plan={weeklyPlan({
+                    blocks: [planBlock({ specialityId: CARDIOLOGY.id })],
+                    specialities: [GP, { ...CARDIOLOGY, isActive: false }],
+                })}
+                actions={SCHEDULE_ACTIONS}
+                isStaff
+                run={run}
+            />,
+        );
+
+        expect(day('Sunday')).toHaveTextContent(
+            w('en', 'schedule.block.switched_off'),
+        );
+    });
+});
+
 describe('a newer plan from the server', () => {
     const newer = weeklyPlan({
         version: 5,
@@ -377,6 +481,168 @@ describe('days off and other times', () => {
                 ends_at: '2027-01-22 00:00',
                 note: 'Trip',
             },
+        });
+    });
+
+    describe('a box that can not be read', () => {
+        const WRONG_LAST = [
+            ['25/1/27', 'forms.date.format', {}],
+            ['31/02/2027', 'forms.date.not_real', {}],
+            ['19/01/2027', 'forms.date.before_min', { date: '20/01/2027' }],
+        ] as const;
+
+        const FIRST = like('en', 'schedule.exceptions.first_day');
+        const LAST = like('en', 'schedule.exceptions.last_day');
+        const START = like('en', 'schedule.field.start');
+        const END = like('en', 'schedule.field.end');
+
+        type Sheet = Awaited<ReturnType<typeof openSheet>>;
+        const box = (sheet: Sheet, name: RegExp) =>
+            sheet.getByRole('textbox', { name });
+        const add = (sheet: Sheet) =>
+            sheet.getByRole('button', {
+                name: w('en', 'schedule.exceptions.add_confirm'),
+            });
+
+        it.each(WRONG_LAST)(
+            'last day %s: says so and sends nothing, never a leave of one day',
+            async (typed, key, values) => {
+                const user = userEvent.setup();
+                renderKit(doctorEditor());
+                const sheet = await openSheet(user);
+                await user.type(box(sheet, FIRST), '20/01/2027');
+                await user.type(box(sheet, LAST), typed);
+
+                expect(sheet.getByText(like('en', key, values))).toBeVisible();
+                expect(box(sheet, LAST)).toHaveAttribute(
+                    'aria-invalid',
+                    'true',
+                );
+                await user.click(add(sheet));
+                expect(sent).toEqual([]);
+
+                await user.clear(box(sheet, LAST));
+                await user.type(box(sheet, LAST), '25/01/2027');
+                expect(box(sheet, LAST)).not.toHaveAttribute('aria-invalid');
+                await user.click(add(sheet));
+                expect(sent[0]!.action.data).toMatchObject({
+                    starts_at: '2027-01-20 00:00',
+                    ends_at: '2027-01-26 00:00',
+                });
+            },
+        );
+
+        it('last day emptied again: a leave of one day, as the hint says', async () => {
+            const user = userEvent.setup();
+            renderKit(doctorEditor());
+            const sheet = await openSheet(user);
+            await user.type(box(sheet, FIRST), '20/01/2027');
+            await user.type(box(sheet, LAST), '25/1/27');
+            await user.clear(box(sheet, LAST));
+            await user.click(add(sheet));
+
+            expect(sent[0]!.action.data).toMatchObject({
+                ends_at: '2027-01-21 00:00',
+            });
+        });
+
+        it.each([
+            ['20/1/27', 'forms.date.format', {}],
+            ['31/02/2027', 'forms.date.not_real', {}],
+            ['14/01/2027', 'forms.date.before_min', { date: '15/01/2027' }],
+        ] as const)(
+            'first day %s: says what is wrong with it',
+            async (typed, key, values) => {
+                const user = userEvent.setup();
+                renderKit(doctorEditor());
+                const sheet = await openSheet(user);
+                await user.type(box(sheet, FIRST), typed);
+                await user.click(add(sheet));
+
+                expect(sheet.getByText(like('en', key, values))).toBeVisible();
+                expect(sent).toEqual([]);
+            },
+        );
+
+        it.each([
+            ['start', START, END],
+            ['end', END, START],
+        ] as const)(
+            '%s: says what is wrong with the time',
+            async (_name, wrong, right) => {
+                const user = userEvent.setup();
+                renderKit(doctorEditor());
+                const sheet = await openSheet(user);
+                await user.click(
+                    sheet.getByRole('checkbox', {
+                        name: w('en', 'schedule.exceptions.whole_days'),
+                    }),
+                );
+                await user.type(box(sheet, FIRST), '20/01/2027');
+                await user.type(box(sheet, right), '10:00');
+                await user.type(box(sheet, wrong), '25:99');
+                await user.click(add(sheet));
+
+                expect(
+                    sheet.getByText(w('en', 'forms.time.invalid')),
+                ).toBeVisible();
+                expect(box(sheet, wrong)).toHaveAttribute(
+                    'aria-invalid',
+                    'true',
+                );
+                expect(sent).toEqual([]);
+            },
+        );
+
+        it('does not stand in the way once its box is gone, and comes back empty', async () => {
+            const user = userEvent.setup();
+            renderKit(doctorEditor());
+            const sheet = await openSheet(user);
+            const kind = sheet.getByRole('combobox', { name: /^Kind/ });
+            await user.type(box(sheet, FIRST), '20/01/2027');
+            await user.type(box(sheet, LAST), '25/1/27');
+            await user.selectOptions(kind, 'break');
+            await user.type(box(sheet, START), '10:00');
+            await user.type(box(sheet, END), '11:00');
+            await user.click(add(sheet));
+            expect(sent[0]!.action.data).toMatchObject({
+                kind: 'break',
+                starts_at: '2027-01-20 10:00',
+                ends_at: '2027-01-20 11:00',
+            });
+
+            sent[0]!.options.onFinish?.();
+            await user.selectOptions(kind, 'leave');
+            expect(box(sheet, LAST)).toHaveValue('');
+            expect(box(sheet, LAST)).not.toHaveAttribute('aria-invalid');
+        });
+
+        it('keeps its words when another kind leaves the box where it is', async () => {
+            const user = userEvent.setup();
+            renderKit(
+                <ScheduleEditor
+                    plan={weeklyPlan()}
+                    actions={SCHEDULE_ACTIONS}
+                    isStaff
+                    run={run}
+                />,
+            );
+            const sheet = await openSheet(user);
+            await user.type(box(sheet, FIRST), '20/01/2027');
+            await user.type(box(sheet, LAST), '25/1/27');
+            await user.selectOptions(
+                sheet.getByRole('combobox', { name: /^Kind/ }),
+                'leave',
+            );
+            await user.type(
+                box(sheet, like('en', 'schedule.field.reason')),
+                'Asked by phone',
+            );
+            await user.click(add(sheet));
+
+            expect(box(sheet, LAST)).toHaveValue('25/1/27');
+            expect(sheet.getByText(w('en', 'forms.date.format'))).toBeVisible();
+            expect(sent).toEqual([]);
         });
     });
 
