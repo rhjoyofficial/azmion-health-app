@@ -1,0 +1,142 @@
+ Container dorodi-app-run-dcw-1307858-1798101310 Creating
+ Container dorodi-app-run-dcw-1307858-1798101310 Created
+== 1. the schema without the migrations of WP-10
+2026_12_22_010000_create_cms_topics_tables.php
+2026_12_22_010010_add_health_videos_is_public.php
+2026_12_23_010010_add_picture_size_to_files.php
+2026_12_24_010020_add_live_key_index_to_files.php
+$ php artisan migrate:fresh
+  2026_12_22_011090_add_doctor_sign_up_code_purpose .............. 2.15ms DONE
+exit 0
+drop the function that an earlier build left behind
+exit 0
+schema, without: 7763 lines a4f42a7c4dac507cae25354affa8e130
+== 2. fresh, seeded, with the sample
+$ php artisan migrate:fresh --seed
+  Database\Seeders\Foundation\PermissionCatalogueSeeder .......... 384 ms DONE
+  Database\Seeders\Accounts\ConsentDocumentSeeder .................... RUNNING
+  Database\Seeders\Accounts\ConsentDocumentSeeder .................. 5 ms DONE
+exit 0
+schema, new: 7816 lines 26f56ff69b526384f8b59da4537bd4b5
+rows, fresh and seeded: cms_topics=0 cms_entry_topics=0 cms_entries=0 health_videos=0 files=0 doctors=0 migrations=106 public videos=0 pictures with a size=0
+$ php artisan sample:seed
+| user_two_factor          | 14   |
+| users                    | 86   |
++--------------------------+------+
+Test logins: storage/app/private/sample/logins.md
+exit 0
+rows, with the sample: cms_topics=2 cms_entry_topics=6 cms_entries=34 health_videos=19 files=158 doctors=25 migrations=106 public videos=17 pictures with a size=1
+$ php artisan cms:image-variants
+Pictures looked at: 1. Copies made: 0. Sizes written: 0.
+exit 0
+/bn/videos/a9795399-d802-45cb-a984-a9d2515e8db2
+exit 0
+READY
+the journeys had 83 seconds
+== 3. what an editor does and a visitor sees
+ok      the 16 pages in bn: {"":200,"/services":200,"/faq":200,"/blog":200,"/blog/sample-health-tips":200,"/legal":200,"/legal/privacy":200,"/legal/consent":200,"/about":200,"/how-it-works":200,"/for-doctors":200,"/perks":200,"/doctors":200,"/doctors/01a2a733-c68d-7af7-8f11-08feaa4d29db":200,"/videos":200,"/videos/22ffc7e7-a39d-4b08-97c5-854a7fda61da":200}
+ok      the 16 pages in en: {"":200,"/services":200,"/faq":200,"/blog":200,"/blog/sample-health-tips":200,"/legal":200,"/legal/privacy":200,"/legal/consent":200,"/about":200,"/how-it-works":200,"/for-doctors":200,"/perks":200,"/doctors":200,"/doctors/01a2a733-c68d-7af7-8f11-08feaa4d29db":200,"/videos":200,"/videos/ac766bd7-4227-4dfb-9933-1cc68741ca48":200}
+ok      / without a cookie: [302,"http://127.0.0.1:58031/bn"]
+ok      a new page before it is published: 404
+ok      the page at the next load: 200
+ok      the same page asked with its tag: 304
+ok      after the next version, with the old tag: [200,true]
+ok      taken back: 404
+ok      a post two minutes ahead: 404
+ok      it appeared by itself, after 110 to 130 seconds: true
+        it took 122 seconds
+ok      the draft mark: published, made final, published again: [true,false,true]
+ok      the services after a new order: ["sample-health-worker","sample-video-consult"]
+ok      a new picture and its copy: [200,200]
+ok      the picture and its copy after it is deleted: [404,404]
+ok      the list of the topic: [200,["/bn/blog/round-trip-post"]]
+ok      the topic switched off: 404
+ok      a second page of videos: 200
+ok      a topic of the videos: 200
+ok      two bytes of the film: [206,2]
+ok      the next piece, and the page, after is_public went off: [404,404]
+ok      videos switched off: list, video, menu line: [404,404,false]
+ok      and on again: [200,true]
+ok      the store address before and after: [null,"https://play.google.com/store/apps/details?id=com.example.roundtrip"]
+ok      closed, sample mode on: [false,404,"noindex, nofollow"]
+ok      the switch on, sample mode on: [false,404,"noindex, nofollow"]
+ok      closed again: [false,404,"noindex, nofollow"]
+ALL OF THE WALK IS AS THE PLAN SAYS
+walk exit 0
+== 4. sample out and in
+| user_roles               | 88   |
+| user_two_factor          | 10   |
+| users                    | 82   |
++--------------------------+------+
+exit 0
+rows, after the reset: cms_topics=0 cms_entry_topics=0 cms_entries=4 health_videos=0 files=3 doctors=0 migrations=106 public videos=0 pictures with a size=1
+$ php artisan sample:seed
+| user_two_factor          | 10   |
+| users                    | 82   |
++--------------------------+------+
+Test logins: storage/app/private/sample/logins.md
+exit 0
+rows, sample again: cms_topics=2 cms_entry_topics=6 cms_entries=38 health_videos=19 files=161 doctors=25 migrations=106 public videos=17 pictures with a size=2
+== 5. back by the commands of the plan, each by its own name
+$ php artisan migrate:rollback --path=database/migrations/2026_12_23_010010_add_picture_size_to_files.php --step=1000
+  0001_01_01_000001_create_cache_table ................... Migration not found
+  0001_01_01_000000_create_users_table ................... Migration not found
+exit 0
+$ php artisan migrate:rollback --path=database/migrations/2026_12_22_010010_add_health_videos_is_public.php --step=1000
+  0001_01_01_000001_create_cache_table ................... Migration not found
+  0001_01_01_000000_create_users_table ................... Migration not found
+exit 0
+$ php artisan migrate:rollback --path=database/migrations/2026_12_22_010000_create_cms_topics_tables.php --step=1000
+  0001_01_01_000001_create_cache_table ................... Migration not found
+  0001_01_01_000000_create_users_table ................... Migration not found
+exit 0
+schema, back3: 7764 lines 3d945c73d4f836a6c169f0a3f8764d6c
+rows, after the three of the plan: cms_topics=no table cms_entry_topics=no table cms_entries=38 health_videos=19 files=161 doctors=25 migrations=103 public videos=no column pictures with a size=no column
+without against back3:
+6711a6712
+> index CREATE INDEX files_live_key_index ON public.files USING btree (bucket, object_key COLLATE "C") WHERE (deleted_at IS NULL)
+diff exit 1
+the fourth, made after the plan
+$ php artisan migrate:rollback --path=database/migrations/2026_12_24_010020_add_live_key_index_to_files.php --step=1000
+  0001_01_01_000001_create_cache_table ................... Migration not found
+  0001_01_01_000000_create_users_table ................... Migration not found
+exit 0
+schema, back4: 7763 lines a4f42a7c4dac507cae25354affa8e130
+without against back4:
+diff exit 0
+== 6. up again
+$ php artisan migrate
+   INFO  Running migrations.
+  2026_12_22_010000_create_cms_topics_tables .................... 21.04ms DONE
+  2026_12_22_010010_add_health_videos_is_public .................. 4.74ms DONE
+  2026_12_23_010010_add_picture_size_to_files .................... 2.64ms DONE
+  2026_12_24_010020_add_live_key_index_to_files .................. 2.57ms DONE
+exit 0
+schema, again: 7816 lines 26f56ff69b526384f8b59da4537bd4b5
+new against again:
+diff exit 0
+rows, after the way up again: cms_topics=0 cms_entry_topics=0 cms_entries=38 health_videos=19 files=161 doctors=25 migrations=106 public videos=0 pictures with a size=0
+$ php artisan cms:image-variants
+Pictures looked at: 1. Copies made: 0. Sizes written: 1.
+exit 0
+$ php artisan sample:seed
+| cms_topics       | 2    |
+| slots            | 0    |
++------------------+------+
+Test logins: storage/app/private/sample/logins.md
+exit 0
+rows, sample again: cms_topics=2 cms_entry_topics=6 cms_entries=38 health_videos=19 files=161 doctors=25 migrations=106 public videos=0 pictures with a size=1
+5435
+reset exit 0
+$ php artisan sample:seed
+Test logins: storage/app/private/sample/logins.md
+exit 0
+rows, after a reset and a seed: cms_topics=2 cms_entry_topics=6 cms_entries=38 health_videos=19 files=161 doctors=25 migrations=106 public videos=17 pictures with a size=1
+last reset exit 0
+== 7. open for search engines
+refused by the guard: system.sample_mode cannot be switched off while these active rule sets are sample versions: critical_values, danger_signs, helplines, hospitals, medicine_rules
+        so the row is written past it, in this test database only
+ok      the switch on, sample mode off: robots opens, the sitemap answers, no header: [true,200,null]
+exit 0
+== end
+exit 0

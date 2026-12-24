@@ -1,0 +1,14 @@
+the bare address answers 302
+ok  the bare address opens the Bangla home page (0.7 s)
+ok  a chosen language holds, and the site can always change it (3.5 s)
+ok  the back button shows the page, never raw data (2.1 s)
+ok  one title, one address and one description, also after a click (2.9 s)
+ok  low data asks for no font and only the smallest pictures (3.6 s)
+ok  large text goes on and off (0.8 s)
+ok  the website sets no cookie (3 s)
+ok  from the home page to a doctor and on to the sign-in (2 s)
+    /bn: 4315 ms until the menu answers
+FAILED  a phone on 4G can use the page within three seconds (44.2 s)
+/bn needs 4315 ms, more than 3000
+Site journeys: 8 of 11 passed. Evidence: H:\WORK\AZMION\wp08-scratch\out\W12S-rt3-evidence
+exit 1

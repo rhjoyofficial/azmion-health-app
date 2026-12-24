@@ -1,0 +1,21 @@
+slot.sh: waiting for a light slot (free memory 7802 MB)
+ Container dorodi-app-run-dcw-1237214-1798092639 Creating
+ Container dorodi-app-run-dcw-1237214-1798092639 Created
+tests/Feature/Schema/Wp10VideoSchemaTest.php | 17 passed (42 assertions) | exit 0
+tests/Feature/Schema/EducationSchemaTest.php | 125 passed (330 assertions) | exit 0
+tests/Feature/Schema/SpecColumnsTest.php | 4 passed (4 assertions) | exit 0
+tests/Feature/Education | 70 passed (203 assertions) | exit 0
+tests/Feature/Web/Wp10VideoQueryPlanTest.php | 9 passed (29 assertions) | exit 0
+tests/Feature/Web/SiteVideosTest.php | 75 passed (355 assertions) | exit 0
+tests/Feature/Web/SiteVideosContractTest.php | 4 passed (235 assertions) | exit 0
+tests/Feature/Core/Files | 178 passed (632 assertions) | exit 0
+tests/Feature/Foundation/RateLimitTest.php | 49 passed (231 assertions) | exit 0
+tests/Feature/Sample/VideoSampleTest.php | 6 passed (106 assertions) | exit 0
+tests/Feature/Sample/WebsiteSampleTest.php | 9 passed (105 assertions) | exit 0
+tests/Feature/Sample/SampleDataTest.php | 33 passed (469 assertions) | exit 0
+tests/Feature/Core/Sample/SampleCommandsTest.php | 7 passed (53 assertions) | exit 0
+tests/Feature/RouteCoverageTest.php | 5 passed (7 assertions) | exit 0
+tests/Feature/Core/Settings | 287 passed (40097 assertions) | exit 0
+tests/Feature/Accounts/AccountsPagesContractTest.php | 6 passed (110 assertions) | exit 0
+tests/Architecture | 90 passed (1696 assertions) | exit 0
+exit 0

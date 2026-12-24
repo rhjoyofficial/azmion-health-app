@@ -1,0 +1,14 @@
+slot.sh: waiting for a light slot (free memory 9705 MB)
+ Container dorodi-app-run-dcw-1196619-1798090227 Creating
+ Container dorodi-app-run-dcw-1196619-1798090227 Created
+
+  .......................
+/bn normal 44318 (html 13490, 1 pictures), low data 26872 (html 13358, 1 pictures, largest 13514)
+/en normal 40839 (html 10011, 1 pictures), low data 23393 (html 9879, 1 pictures, largest 13514)
+/bn/videos normal 114605 (html 16557, 12 pictures), low data 56231 (html 13461, 10 pictures, largest 5066)
+/en/videos normal 36540 (html 8578, 3 pictures), low data 22770 (html 8072, 3 pictures, largest 5916).
+
+  Tests:    24 passed (212 assertions)
+  Duration: 30.05s
+
+exit 0

@@ -1,0 +1,13 @@
+diff --git a/apps/server/tests/site/page-journeys.mjs b/apps/server/tests/site/page-journeys.mjs
+index 09e5cc7d..cbdc8d14 100644
+--- a/apps/server/tests/site/page-journeys.mjs
++++ b/apps/server/tests/site/page-journeys.mjs
+@@ -16,7 +16,7 @@ const heading = (page) => page.getByRole('heading', { level: 1 });
+ /** A click of the site itself: the menu, not the address bar. */
+ async function openFromMenu(page, href) {
+     await page.getByRole('button', { name: MENU }).click();
+-    await page.locator(`[role="dialog"] a[href="${href}"]`).click();
++    await page.locator(`[role="dialog"] nav a[href="${href}"]`).click();
+     await page.waitForURL(`**${href}`);
+     await heading(page).waitFor();
+ }

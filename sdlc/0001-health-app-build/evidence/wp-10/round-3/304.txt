@@ -1,0 +1,9 @@
+== as it was
+FAILED  a page that did not change is not sent again
+/bn, asked with its own tag
+
+200 !== 304
+
+== with the dev tools off
+ok  a page that did not change is not sent again
+ok  the film

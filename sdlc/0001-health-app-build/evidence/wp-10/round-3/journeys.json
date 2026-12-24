@@ -1,0 +1,52 @@
+{
+  "origin": "http://127.0.0.1:58031",
+  "planned": 11,
+  "results": [
+    {
+      "name": "the bare address opens the Bangla home page",
+      "passed": true,
+      "seconds": 0.7
+    },
+    {
+      "name": "a chosen language holds, and the site can always change it",
+      "passed": true,
+      "seconds": 3.5
+    },
+    {
+      "name": "the back button shows the page, never raw data",
+      "passed": true,
+      "seconds": 2.1
+    },
+    {
+      "name": "one title, one address and one description, also after a click",
+      "passed": true,
+      "seconds": 2.9
+    },
+    {
+      "name": "low data asks for no font and only the smallest pictures",
+      "passed": true,
+      "seconds": 3.6
+    },
+    {
+      "name": "large text goes on and off",
+      "passed": true,
+      "seconds": 0.8
+    },
+    {
+      "name": "the website sets no cookie",
+      "passed": true,
+      "seconds": 3
+    },
+    {
+      "name": "from the home page to a doctor and on to the sign-in",
+      "passed": true,
+      "seconds": 2
+    },
+    {
+      "name": "a phone on 4G can use the page within three seconds",
+      "passed": false,
+      "seconds": 44.2,
+      "error": "/bn needs 4315 ms, more than 3000"
+    }
+  ]
+}

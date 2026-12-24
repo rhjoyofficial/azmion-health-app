@@ -1,0 +1,168 @@
+slot.sh: waiting for a light slot (free memory 7722 MB)
+ Container dorodi-app-run-dcw-1185396-1798089662 Creating
+ Container dorodi-app-run-dcw-1185396-1798089662 Created
+
+  .....
+
+  ──────────────────────────────────────────────────────────────────── Laravel
+    PASS   ........................................................... 5 files
+
+pint exit 0
+Note: Using configuration file /var/www/server/phpstan.neon.
+ ------ -----------------------------------------------------------------------
+  Line   Feature/Web/SiteCacheTest.php
+ ------ -----------------------------------------------------------------------
+  21     Access to an undefined property Pest\PendingCalls\TestCall::$store.
+         🪪  property.notFound
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und
+         efined-property
+  25     Access to an undefined property Pest\PendingCalls\TestCall::$clock.
+         🪪  property.notFound
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und
+         efined-property
+  30     Access to an undefined property Pest\PendingCalls\TestCall::$store.
+         🪪  property.notFound
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und
+         efined-property
+  34     Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  37     Access to an undefined property
+         Pest\Mixins\Expectation<mixed>::$not.
+         🪪  property.notFound
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und
+         efined-property
+  44     Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  46     Call to an undefined method
+         Pest\PendingCalls\TestCall::withHeaders().
+         🪪  method.notFound
+  55     Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  58     Call to an undefined method
+         Pest\PendingCalls\TestCall::withHeaders().
+         🪪  method.notFound
+  65     Call to an undefined method object::withUnencryptedCookie().
+         🪪  method.notFound
+  66     Call to an undefined method object::withUnencryptedCookie().
+         🪪  method.notFound
+  67     Call to an undefined method object::withUnencryptedCookie().
+         🪪  method.notFound
+  74     Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  76     Call to an undefined method
+         Pest\PendingCalls\TestCall::withHeaders().
+         🪪  method.notFound
+  93     Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  94     Call to an undefined method
+         Pest\PendingCalls\TestCall::withHeaders().
+         🪪  method.notFound
+  103    Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  104    Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  107    Call to an undefined method
+         Pest\PendingCalls\TestCall::withUnencryptedCookies().
+         🪪  method.notFound
+  108    Call to an undefined method
+         Pest\PendingCalls\TestCall::withUnencryptedCookies().
+         🪪  method.notFound
+  109    Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  110    Access to an undefined property
+         Pest\PendingCalls\TestCall::$unencryptedCookies.
+         🪪  property.notFound
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und
+         efined-property
+  112    Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  113    Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  117    Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+ ------ -----------------------------------------------------------------------
+
+ ------ ----------------------------------------------------------------------
+  Line   Feature/Web/SitePageBytesTest.php
+ ------ ----------------------------------------------------------------------
+  22     Call to an undefined method Pest\PendingCalls\TestCall::seed().
+         🪪  method.notFound
+  23     Call to an undefined method Pest\PendingCalls\TestCall::artisan().
+         🪪  method.notFound
+  58     Call to an undefined method
+         Pest\PendingCalls\TestCall|Pest\Support\HigherOrderTapProxy::call().
+         🪪  method.notFound
+  60     Call to an undefined method
+         Pest\PendingCalls\TestCall|Pest\Support\HigherOrderTapProxy::get().
+         🪪  method.notFound
+  80     Parameter #1 ...$arg1 of function max expects non-empty-array,
+         list<int> given.
+         🪪  argument.type
+         💡  list<int> might be empty.
+ ------ ----------------------------------------------------------------------
+
+ ------ -----------------------------------------------------------------------
+  Line   Feature/Web/SitePagesContractTest.php
+ ------ -----------------------------------------------------------------------
+  38     Call to an undefined method
+         Pest\PendingCalls\TestCall::withoutVite().
+         🪪  method.notFound
+  161    Function siteContractPublic() should return list<string> but
+         returns array<mixed>.
+         🪪  return.type
+         💡  array<mixed> might not be a list.
+  189    Access to an undefined property
+         Pest\PendingCalls\TestCall::$unencryptedCookies.
+         🪪  property.notFound
+         💡  Learn more: https://phpstan.org/blog/solving-phpstan-access-to-und
+         efined-property
+  191    Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  232    Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+  264    Call to an undefined method Pest\PendingCalls\TestCall::get().
+         🪪  method.notFound
+ ------ -----------------------------------------------------------------------
+
+ [ERROR] Found 36 errors
+
+stan exit 1
+== plant: a publish that leaves the old version live
+      1    FAILED  Tests\Feature\Web\SiteCacheTest > it sends a page again at once w…
+      1   Tests:    1 failed (7 assertions)
+      1   ⨯
+      1 Failed asserting that 304 is identical to 200.
+exit 1
+== plant: the site shows the newest saved draft
+      1    FAILED  Tests\Feature\Web\SiteCacheTest > it sends a page again at once w…
+      1   Tests:    1 failed (4 assertions)
+      1   ⨯
+      1 Failed asserting that 200 is identical to 304.
+exit 1
+== plant: low data gets the large pictures
+      1    FAILED  Tests\Feature\Web\SitePageBytesTest > it costs a visitor in low d…
+      1   Tests:    1 failed (13 assertions)
+      1   ⨯
+      1 Failed asserting that 44713 is equal to 33525 or is less than 33525.
+exit 1
+== plant: an id nobody needs, in a prop nobody knows
+      1    FAILED  Tests\Feature\Web\SitePagesContractTest > it holds every page of…
+      1    FAILED  Tests\Feature\Web\SitePagesContractTest > it puts an id only wher…
+      1   Failed asserting that an array contains '019b1000-0000-7000-8000-000000000001'.
+      1   Tests:    2 failed (42 assertions)
+      1   ⨯⨯
+      1 Failed asserting that two arrays are identical.
+exit 1
+== plant: videos nobody made public
+      1    FAILED  Tests\Feature\Web\SitePagesContractTest > it puts an id only wher…
+      1   Failed asserting that an array contains '0be09f4d-e535-4524-b26d-6913936ea0ab'.
+      1   Tests:    1 failed (217 assertions)
+      1   ⨯
+exit 1
+== everything put back
+      1    FAILED  Tests\Feature\Web\SitePageBytesTest > it costs a visitor in low d…
+      1   Tests:    1 failed, 39 passed (1119 assertions)
+      1 /en normal 41221 (html 10393, 1 pictures), low data 23775 (html 10261, 1 pictures, largest 13514)⨯
+      1 Failed asserting that 500 is identical to 200.
+exit 1
+exit 0

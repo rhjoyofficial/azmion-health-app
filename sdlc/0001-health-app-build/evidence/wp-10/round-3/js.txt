@@ -1,0 +1,22 @@
+slot.sh: waiting for a light slot (free memory 8816 MB)
+Finished in 639ms on 5 files using 4 threads.
+fmt write 0
+Checking formatting...
+
+All matched files use the correct format.
+Finished in 1384ms on 829 files using 4 threads.
+fmt check 0
+lint 0
+types 0
+types browser 0
+
+ RUN  v5.1.1 H:/WORK/AZMION/healthcare-app-wp10-kit/apps/server
+
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  11:35:59
+   Duration  217.21s (setup 44%, tests 28%, worker 20%, import 8%)
+
+browser 0
+exit 0
