@@ -29,6 +29,8 @@
 | Every race file `Wp11*` | W12-races | `316 passed (1182 assertions)` |
 | Schema of WP-11, indexes, foreign keys, row versions, PDF page count, link end, data map | W12-schema | `544 passed (1668 assertions)` |
 | Sample | W12-sample | `58 passed (947 assertions)` |
+| Architecture tests | W12-arch | `83 passed (1616 assertions)` |
+| Static analysis (Larastan) | W12-stan | `[OK] No errors` |
 | PHP style of the new files | W12-pint-1, W12-pint-2, W12-pint-3 | `PASS` |
 
 `Tests\Feature\Doctors` with all its folders and `Tests\Feature\Payments\Fees` ran complete, in three parts and the journeys.
