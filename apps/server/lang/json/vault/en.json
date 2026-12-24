@@ -1,0 +1,9 @@
+{
+    "vault.form.title": "Write a title of 1 to 120 characters, on one line.",
+    "vault.form.kind": "Choose what this paper is.",
+    "vault.form.occurred_on": "Choose the day on the paper: a real date, not in the future and not before 1900.",
+    "vault.form.page_count": "One paper has 1 to {max} pages.",
+    "vault.form.original_bytes": "The file may be at most {mb} MB.",
+    "vault.toast.changed": "The change is saved.",
+    "vault.toast.deleted": "The paper was deleted."
+}
