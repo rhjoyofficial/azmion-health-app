@@ -10,6 +10,7 @@ import { StateBlock } from '@/kit/feedback/state-block';
 import { useI18n } from '@/kit/i18n/i18n';
 import { Icon } from '@/kit/icons/icon';
 import { SampleDataRibbon } from '@/kit/navigation/bars';
+import { useListFocus } from '@/site/list-focus';
 import { MoreLink } from '@/site/more-link';
 import { Band, PageHeader } from '@/site/section';
 import { SiteShell } from '@/site/site-shell';
@@ -34,6 +35,12 @@ export default function Videos({
     empty,
 }: SiteVideosPageProps) {
     const { t } = useI18n();
+    const {
+        target,
+        asked: listAsked,
+        cancelled,
+        failed,
+    } = useListFocus<HTMLElement>();
     const [state, setState] = useState<{
         phase: 'ready' | 'loading' | 'failed';
         query: VideoQuery;
@@ -41,13 +48,18 @@ export default function Videos({
     const visit = (query: VideoQuery) => {
         const fail = (): false => {
             setState({ phase: 'failed', query });
+            failed();
 
             // The page has its own words; the box of Inertia stays closed.
             return false;
         };
 
         return {
-            onStart: () => setState({ phase: 'loading', query }),
+            onStart: () => {
+                listAsked();
+                setState({ phase: 'loading', query });
+            },
+            onCancel: cancelled,
             onHttpException: fail,
             onNetworkError: fail,
             onFinish: () =>
@@ -166,7 +178,14 @@ export default function Videos({
                             filters={filters}
                             onChoose={show}
                         />
-                        {list}
+                        <section
+                            ref={target}
+                            tabIndex={-1}
+                            aria-label={t('nav.patient.videos')}
+                            className="flex flex-col gap-6 outline-none max-md:gap-5"
+                        >
+                            {list}
+                        </section>
                     </>
                 )}
                 {signedInHref === null ? null : (

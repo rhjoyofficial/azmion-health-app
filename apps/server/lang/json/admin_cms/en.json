@@ -85,7 +85,6 @@
     "admin_cms.edit.untitled": "Untitled",
     "admin_cms.edit.description": "{kind}, {slug}, {language}. Every save keeps a new version.",
     "admin_cms.edit.languages": "Languages",
-    "admin_cms.edit.errors": "This could not be saved",
     "admin_cms.edit.text": "Text",
     "admin_cms.edit.title": "Title",
     "admin_cms.edit.summary": "Summary",

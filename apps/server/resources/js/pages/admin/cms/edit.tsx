@@ -25,6 +25,7 @@ import type { Versioned } from '@/kit/data/versioned-form';
 import { Badge } from '@/kit/display/badge';
 import { Alert } from '@/kit/feedback/alert';
 import { ConfirmDialog } from '@/kit/feedback/confirm-dialog';
+import { ErrorSummary } from '@/kit/forms/error-summary';
 import { fieldBox } from '@/kit/forms/field-styles';
 import { FilterChip } from '@/kit/forms/filter-chip';
 import { FieldError, FormField } from '@/kit/forms/form-field';
@@ -350,9 +351,9 @@ export default function CmsEdit({
         );
     };
 
-    const errorList = Object.entries(pageErrors).filter(
-        ([field]) => field !== 'stale_write',
-    );
+    // The stale answer has its own alert; everything else stands in the summary, without links: the
+    // fields make their own ids, and most reasons are about the version or a block.
+    const { stale_write: staleWords, ...refusals } = pageErrors;
 
     const deleteUrlOf = (fileId: string): string | null =>
         takenBack.has(fileId)
@@ -453,18 +454,17 @@ export default function CmsEdit({
                 ) : null}
             </nav>
 
-            {pageErrors.stale_write ? (
-                <Alert tone="danger" title={pageErrors.stale_write} announce />
+            {staleWords ? (
+                <Alert tone="danger" title={staleWords} announce />
             ) : null}
-            {errorList.length > 0 ? (
-                <Alert tone="danger" title={t('admin_cms.edit.errors')}>
-                    <ul className="list-disc ps-5">
-                        {errorList.map(([field, message]) => (
-                            <li key={field}>{message}</li>
-                        ))}
-                    </ul>
-                </Alert>
-            ) : null}
+            <ErrorSummary
+                errors={refusals}
+                fieldIds={Object.fromEntries(
+                    Object.keys(refusals).map((field) => [field, null]),
+                )}
+                // Every answer of the server brings its own errors.
+                focusKey={props.errors}
+            />
 
             <div className="grid gap-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
                 <div className="flex min-w-0 flex-col gap-6">

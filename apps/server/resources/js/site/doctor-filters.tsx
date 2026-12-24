@@ -32,6 +32,7 @@ export type DoctorQuery = {
 /** What a visit to another state of the list tells the page: it began, it failed, it ended. */
 export type ListVisit = {
     onStart: () => void;
+    onCancel: () => void;
     onHttpException: () => false;
     onNetworkError: () => false;
     onFinish: () => void;

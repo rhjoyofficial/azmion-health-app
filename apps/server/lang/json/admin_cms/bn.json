@@ -85,7 +85,6 @@
     "admin_cms.edit.untitled": "শিরোনাম নেই",
     "admin_cms.edit.description": "{kind}, {slug}, {language}। প্রতিবার সংরক্ষণে একটি নতুন সংস্করণ থাকে।",
     "admin_cms.edit.languages": "ভাষা",
-    "admin_cms.edit.errors": "সংরক্ষণ করা যায়নি",
     "admin_cms.edit.text": "লেখা",
     "admin_cms.edit.title": "শিরোনাম",
     "admin_cms.edit.summary": "সারাংশ",
