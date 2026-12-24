@@ -182,3 +182,13 @@ it('writes its own digits as 1, 2, 3 in Bangla too: the numbers beside them are 
     expect(words.length).toBeGreaterThan(100);
     expect(words.filter(([, text]) => /[০-৯]/.test(text))).toEqual([]);
 });
+
+it('writes the numbers of a sentence in the digits the person chose', () => {
+    const chosen = { locale: 'bn', digits: 'bangla' } as const;
+    const { container, unmount } = renderKit(mine, chosen);
+    expect(container.textContent).toContain('গত ৩০ দিনে');
+    unmount();
+
+    renderKit(<VaultShareNew {...shareNew} />, chosen);
+    expect(screen.getByText(/অন্তত ২টি/)).toBeInTheDocument();
+});
