@@ -726,10 +726,12 @@ describe('booking_interventions: the doctor rule under real concurrency', functi
             JOIN pg_namespace n ON n.oid = c.relnamespace
             JOIN pg_attribute a ON a.attrelid = c.oid AND a.attname = 'id' AND a.atttypid = 'uuid'::regtype
             WHERE n.nspname = current_schema() AND c.relkind IN ('r', 'p') AND NOT c.relispartition")->fetchAll(PDO::FETCH_COLUMN);
+        // A doctor has a random id, so the marker finds them by their login.
+        portalRaceExec($this->a, 'DELETE FROM doctor_specialities WHERE doctor_id IN (SELECT id FROM doctors WHERE user_id >= ?::uuid)', [$this->marker]);
+        portalRaceExec($this->a, 'DELETE FROM doctors WHERE user_id >= ?::uuid', [$this->marker]);
         foreach ($tables as $table) {
             portalRaceExec($this->a, "DELETE FROM \"{$table}\" WHERE id >= ?::uuid", [$this->marker]);
         }
-        portalRaceExec($this->a, 'DELETE FROM doctor_specialities WHERE doctor_id >= ?::uuid', [$this->marker]);
         portalRaceExec($this->a, 'DELETE FROM ledger_balances WHERE account_id >= ?::uuid', [$this->marker]);
         $this->a->exec('SET session_replication_role = DEFAULT');
         DB::purge('portal_race_a');

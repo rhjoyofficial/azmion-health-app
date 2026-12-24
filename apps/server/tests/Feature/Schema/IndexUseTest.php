@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\Speciality;
 use Illuminate\Support\Facades\DB;
 use Tests\Support\IndexPlan;
 
@@ -352,6 +353,56 @@ it('serves each hot query with its own index', function (string $sql, array $bin
     'video reports queue' => [
         "SELECT * FROM health_video_reports WHERE status = 'open' ORDER BY created_at LIMIT 50", [], 'health_video_reports_status_created_index',
     ],
+
+    // plan-WP-11: doctors.
+    'application queue, oldest first (AD-10)' => [
+        "SELECT * FROM doctors WHERE status IN ('applied','under_review') ORDER BY submitted_at LIMIT 50", [], 'doctors_application_queue_index',
+    ],
+    'profile changes waiting for a reviewer (AD-10)' => [
+        'SELECT * FROM doctors WHERE pending_submitted_at IS NOT NULL ORDER BY pending_submitted_at LIMIT 50', [], 'doctors_pending_profile_index',
+    ],
+    'rejected applications the night job may wipe' => [
+        "SELECT id FROM doctors WHERE status = 'rejected' AND erased_at IS NULL ORDER BY id LIMIT 100", [], 'doctors_rejected_to_wipe_index',
+    ],
+    'who already works under this BMDC number' => [
+        "SELECT id FROM doctors WHERE bmdc_number_key = 'A12345' AND status IN ('approved','suspended')", [], 'doctors_bmdc_number_key_unique',
+    ],
+    'the newest rejection of an application' => [
+        'SELECT * FROM doctor_status_history WHERE doctor_id = ? ORDER BY changed_at DESC LIMIT 1', [INDEX_USE_ID], 'doctor_status_history_doctor_id_changed_at_index',
+    ],
+    'the newest consent of a doctor' => [
+        'SELECT * FROM doctor_consent_records WHERE doctor_id = ? ORDER BY recorded_at DESC LIMIT 1', [INDEX_USE_ID], 'doctor_consent_records_current_index',
+    ],
+    'documents and renewals waiting' => [
+        "SELECT * FROM doctor_credentials WHERE status = 'pending' ORDER BY created_at LIMIT 50", [], 'doctor_credentials_pending_index',
+    ],
+    'the pages of a credential' => [
+        'SELECT * FROM doctor_credential_files WHERE credential_id = ? ORDER BY sort', [INDEX_USE_ID], 'doctor_credential_files_credential_id_sort_unique',
+    ],
+    'the fee offers of a doctor' => [
+        'SELECT * FROM doctor_fee_offers WHERE doctor_id = ? ORDER BY created_at DESC LIMIT 50', [INDEX_USE_ID], 'doctor_fee_offers_doctor_created_index',
+    ],
+    'fee offers waiting for an answer' => [
+        "SELECT * FROM doctor_fee_offers WHERE status = 'open' ORDER BY created_at LIMIT 50", [], 'doctor_fee_offers_open_queue_index',
+    ],
+    'the exceptions of a doctor that have not ended' => [
+        'SELECT * FROM schedule_exceptions WHERE doctor_id = ? AND ends_at > now() ORDER BY ends_at', [INDEX_USE_ID], 'schedule_exceptions_doctor_ends_index',
+    ],
+    'the times of a doctor that patients hold' => [
+        "SELECT * FROM slots WHERE doctor_id = ? AND status IN ('held','booked') AND starts_at >= now() ORDER BY starts_at", [INDEX_USE_ID], 'slots_taken_index',
+    ],
+    'old free slots to prune' => [
+        "SELECT id FROM slots WHERE status IN ('open','blocked','void') AND ends_at < now() ORDER BY ends_at LIMIT 1000", [], 'slots_prune_index',
+    ],
+    'live shifts' => [
+        "SELECT * FROM duty_shifts WHERE published_at IS NOT NULL AND status IN ('planned','active') AND starts_at <= now() ORDER BY starts_at", [], 'duty_shifts_live_index',
+    ],
+    'the duty history of a seat' => [
+        'SELECT * FROM duty_status_events WHERE duty_shift_member_id = ? ORDER BY changed_at', [INDEX_USE_ID], 'duty_status_events_duty_shift_member_id_changed_at_index',
+    ],
+    'the open request of a seat' => [
+        "SELECT * FROM duty_shift_swap_requests WHERE duty_shift_member_id = ? AND status = 'open'", [INDEX_USE_ID], 'duty_shift_swap_requests_one_open_unique',
+    ],
 ]);
 
 it('still shows the slot index when the table holds pages and no rows', function (): void {
@@ -360,10 +411,10 @@ it('still shows the slot index when the table holds pages and no rows', function
     // hair less than slots_open_index, and the plan changed with the order of the tests (CI on 17 Dec 2026).
     $doctor = Doctor::factory()->create();
     DB::statement(
-        "INSERT INTO slots (doctor_id, starts_at, ends_at, modes, status)
-         SELECT ?, now() + make_interval(hours => g), now() + make_interval(hours => g, mins => 15), ARRAY['video'], 'open'
+        "INSERT INTO slots (doctor_id, speciality_id, starts_at, ends_at, modes, status)
+         SELECT ?, ?, now() + make_interval(hours => g), now() + make_interval(hours => g, mins => 15), ARRAY['video'], 'open'
          FROM generate_series(1, 3000) g",
-        [$doctor->id],
+        [$doctor->id, Speciality::factory()->create()->id],
     );
     DB::statement('DELETE FROM slots');
 

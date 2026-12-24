@@ -20,6 +20,13 @@ final class SampleRunner
     /** One run at a time: a second seed waits instead of interleaving its rows with the first. */
     private const string LOCK = 'core.sample.run';
 
+    /**
+     * The sample reset's door through the frozen tables (plan-WP-11 decision 49): a transaction-local flag that their
+     * guards read. While it is on, the evidence rows and fee offers of a SAMPLE doctor, and fee rows, may be deleted.
+     * This class is the only writer; a WP-11 migration is the only reader.
+     */
+    private const string RESET_DOOR = 'dorodi.sample_reset';
+
     public function __construct(
         private readonly SampleMode $mode,
         private readonly Clock $clock,
@@ -52,9 +59,14 @@ final class SampleRunner
             DB::transaction(function () use ($steps, $action, $tally): void {
                 DB::select('SELECT pg_advisory_xact_lock(hashtext(?))', [self::LOCK]);
 
+                if ($action === SampleAction::Reset) {
+                    DB::select('SELECT set_config(?, ?, true)', [self::RESET_DOOR, 'on']);
+                }
                 foreach ($steps as $step) {
                     $action === SampleAction::Seed ? $step->seed($tally) : $step->reset($tally);
                 }
+                // Closed as soon as the deletes are done; a run that fails rolls the flag back with its rows.
+                DB::select('SELECT set_config(?, ?, true)', [self::RESET_DOOR, '']);
             });
         } catch (Throwable $e) {
             $run->update(['status' => SampleRunStatus::Failed, 'finished_at' => $this->clock->now()]);

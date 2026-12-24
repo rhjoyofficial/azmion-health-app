@@ -35,6 +35,8 @@ use Illuminate\Support\Str;
  * | pin_reset                  | patient side: always. An active patient account gets the real code by SMS; any other number gets a stand-in row that no code can match and no SMS (verifier round 2, N1). Never on staff surfaces (R1) | pin_reset |
  * | phone_change_old           | the signed-in active account holds this number             | phone_change_old     |
  * | phone_change_new           | the signed-in account is active (the number is the new one) | phone_change_new    |
+ * | phone_move_new             | always, for any number (plan-WP-08 decision 37)            | phone_move_new       |
+ * | doctor_sign_up             | no account of the surface's kinds, in any status, holds the number (plan-WP-11 decision 5) | doctor_sign_up |
  *
  * The row names the surface's audience (departure B-A2): VerifyCode passes it only on a surface of that audience.
  * Writing a code voids the older live codes of the same phone, audience and purpose family (`code_voided` event, R26), in one
@@ -145,6 +147,9 @@ final class DeliverCode implements ShouldBeEncrypted, ShouldQueue
             // plan-WP-08 decision 37: the guest number move. Always written, for any number, naming no account, so the
             // answer and its timing never depend on the number.
             CodePurpose::PhoneMoveNew => [CodePurpose::PhoneMoveNew, null, false],
+            // plan-WP-11 decision 5: a number that has a doctor account already, in any status, gets nothing; whoever asked
+            // is told nothing, and the wrong-code answer of this surface names no tries left.
+            CodePurpose::DoctorSignUp => [$accounts->isEmpty() ? CodePurpose::DoctorSignUp : null, null, false],
             default => [null, null, false],
         };
     }

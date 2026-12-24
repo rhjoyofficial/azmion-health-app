@@ -32,7 +32,13 @@ function doctorsAt(string $time): CarbonImmutable
 /** A slot of $doctor from $time for $minutes, in $status. */
 function doctorsMakeSlot(Doctor $doctor, string $time, int $minutes = 30, string $status = 'open'): Slot
 {
-    return Slot::factory()->at(doctorsAt($time), $minutes)->create([
+    $slot = Slot::factory()->at(doctorsAt($time), $minutes);
+    if ($status === 'booked') {
+        // A booked slot names its booking (plan-WP-11 decision 34): the factory makes the booking and books the slot.
+        return $slot->booked()->create(['doctor_id' => $doctor->id]);
+    }
+
+    return $slot->create([
         'doctor_id' => $doctor->id,
         'status' => $status,
         'hold_expires_at' => $status === 'held' ? doctorsAt($time)->addMinutes(10) : null,
@@ -68,7 +74,7 @@ describe('doctors', function (): void {
         $doctor = Doctor::factory()->create();
 
         schemaRefuses(fn () => Doctor::factory()->create(['user_id' => $doctor->user_id]), 'doctors_user_id_unique');
-        schemaRefuses(fn () => Doctor::factory()->create(['bmdc_number' => $doctor->bmdc_number]), 'doctors_bmdc_number_unique');
+        schemaRefuses(fn () => Doctor::factory()->create(['bmdc_number' => $doctor->bmdc_number]), 'doctors_bmdc_number_key_unique');
     });
 
     // plan-WP-10 T9 (P2): the id is the address of the public profile; a version 7 id would tell the millisecond of the application.
@@ -78,7 +84,7 @@ describe('doctors', function (): void {
             'factory' => Doctor::factory()->create(),
             'model' => Doctor::query()->create([
                 'user_id' => $user->id, 'full_name' => 'Dr. Model', 'bmdc_number' => 'A-2', 'sex' => 'female',
-                'languages' => ['bn'], 'status' => 'applied',
+                'languages' => ['bn'], 'status' => 'draft',
             ]),
         ];
 
@@ -90,11 +96,14 @@ describe('doctors', function (): void {
 
     it('gives every sample doctor a SAMPLE- BMDC number, and real doctors any number', function (): void {
         schemaRefuses(fn () => Doctor::factory()->create(['bmdc_number' => 'A-12345']), 'doctors_sample_bmdc_check');
-        schemaAccepts(fn () => Doctor::factory()->create(['bmdc_number' => 'A-12345', 'is_sample' => false]));
+        // A real doctor starts as a draft (plan-WP-11 decision 7).
+        schemaAccepts(fn () => Doctor::factory()->create(['bmdc_number' => 'A-12345', 'is_sample' => false, 'status' => 'draft']));
     });
 
     it('refuses sex and status values outside the spec lists', function (string $column, string $value, string $constraint): void {
-        schemaRefuses(fn () => Doctor::factory()->create([$column => $value]), $constraint);
+        // Written straight to the row: the model itself refuses a status outside its moves (plan-WP-11 decision 7).
+        $doctor = Doctor::factory()->create(['is_bookable' => false]);
+        schemaRefuses(fn () => DB::table('doctors')->where('id', $doctor->id)->update([$column => $value]), $constraint);
     })->with([
         ['sex', 'unknown', 'doctors_sex_check'],
         ['status', 'active', 'doctors_status_check'],
@@ -115,7 +124,7 @@ describe('doctors', function (): void {
         $user = User::factory()->kind('doctor')->create();
         DB::table('doctors')->insert([
             'user_id' => $user->id, 'full_name' => 'Dr. Raw', 'bmdc_number' => 'A-1', 'sex' => 'female',
-            'languages' => '{bn}', 'status' => 'applied',
+            'languages' => '{bn}', 'status' => 'applied', 'submitted_at' => DB::raw('now()'),
         ]);
 
         expect(DB::table('doctors')->where('user_id', $user->id)->value('is_bookable'))->toBeFalse();
@@ -151,7 +160,7 @@ describe('doctor_credentials', function (): void {
     it('refuses types and statuses outside the spec lists', function (string $column, string $value, string $constraint): void {
         schemaRefuses(fn () => DoctorCredential::factory()->create([$column => $value]), $constraint);
     })->with([
-        ['type', 'passport', 'doctor_credentials_type_check'],
+        ['type', 'passport', 'doctor_credentials_type_foreign'],
         ['status', 'approved', 'doctor_credentials_status_check'],
     ]);
 
@@ -345,7 +354,9 @@ describe('duty_shifts and duty_shift_members', function (): void {
 
     it('refuses member roles and availability outside the spec lists', function (): void {
         schemaRefuses(fn () => DutyShiftMember::factory()->create(['role' => 'lead']), 'duty_shift_members_role_check');
-        schemaRefuses(fn () => DutyShiftMember::factory()->create(['availability' => 'sleeping']), 'duty_shift_members_availability_check');
+        // Written straight to the row: the model itself refuses a move outside its list (plan-WP-11 decision 43).
+        $member = DutyShiftMember::factory()->create();
+        schemaRefuses(fn () => DB::table('duty_shift_members')->where('id', $member->id)->update(['availability' => 'sleeping']), 'duty_shift_members_availability_check');
     });
 
     it('allows a doctor once per shift and one supervisor per shift', function (): void {
@@ -405,11 +416,9 @@ describe('duty_shifts and duty_shift_members', function (): void {
         $shift = doctorsMakeShift('09:00', '13:00');
         $member = DutyShiftMember::factory()->create(['duty_shift_id' => $shift->id, 'doctor_id' => $doctor->id]);
         // Spec/02: the slot side is kept clean by GenerateSlotsJob and roster publish, not by this trigger.
-        DB::table('slots')->insert([
-            'doctor_id' => $doctor->id, 'starts_at' => doctorsAt('10:00'), 'ends_at' => doctorsAt('10:30'),
-            'modes' => '{video}', 'status' => 'booked',
-        ]);
+        doctorsMakeSlot($doctor, '10:00', 30, 'booked');
 
-        schemaAccepts(fn () => $member->update(['availability' => 'available', 'checked_in_at' => doctorsAt('09:00')]));
+        // The move writes both in one UPDATE (plan-WP-11 decision 43).
+        schemaAccepts(fn () => $member->fill(['checked_in_at' => doctorsAt('09:00')])->transitionTo('available'));
     });
 });

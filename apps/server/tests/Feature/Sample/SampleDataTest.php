@@ -20,6 +20,7 @@ use App\Providers\SampleDataServiceProvider;
 use Carbon\CarbonImmutable;
 use Database\Sample\AdminSample;
 use Database\Sample\CatalogueSample;
+use Database\Sample\DoctorsSample;
 use Database\Sample\LoginsSample;
 use Database\Sample\MedicineSample;
 use Database\Sample\PartnerSample;
@@ -33,11 +34,12 @@ use Illuminate\Support\Facades\Storage;
 use Tests\Support\AdminNavTree;
 use Tests\Support\FactorsFixtures;
 use Tests\Support\FlowsFixtures;
+use Tests\Support\ReviewPages;
 use Tests\Support\SettingsFixtures;
 
 /*
  * The sample data set of WP-05 (plan-WP-05 decisions 21 to 27, R7, R8, R15, R16, R23): reference data from db:seed,
- * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Medicine > RuleData > Admin
+ * then `php artisan sample:seed` in tag order Catalogue > Partner > Logins > People > Doctors > Medicine > RuleData > Admin
  * (plan-WP-09 decision 51: the staff profiles and the website entries).
  * The login secrets come from phpunit.xml (throwaway test values), never from git.
  */
@@ -67,16 +69,19 @@ const SAMPLE_DATA_MENUS = [
     'HW' => ['home', 'security'],
     'PU' => ['home', 'security'],
     'OPS' => [
-        'home', 'patient-lookup', 'phone-moves', 'data-requests', 'medicine-rules', 'danger-signs', 'critical-values',
+        'home', 'patient-lookup', 'phone-moves', 'data-requests', 'doctors', 'duty-roster', 'medicine-rules', 'danger-signs', 'critical-values',
         'staff', 'areas', 'helplines', 'hospitals', 'consent-log', 'security',
     ],
     'FIN' => ['home', 'settings-all', 'security'],
     'CE' => ['home', 'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'settings-all', 'helplines', 'hospitals', 'security'],
-    'ML' => ['home', 'data-requests', 'medicine-rules', 'danger-signs', 'critical-values', 'settings-all', 'helplines', 'hospitals', 'security'],
+    'ML' => [
+        'home', 'data-requests', 'doctor-applications', 'doctors', 'specialities', 'duty-roster', 'medicine-rules', 'danger-signs',
+        'critical-values', 'settings-all', 'helplines', 'hospitals', 'security',
+    ],
     'ADM' => [
-        'home', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'medicine-rules', 'danger-signs',
-        'critical-values', 'pages', 'blog', 'consent-texts', 'settings-all', 'roles', 'staff', 'staff-approvals', 'areas',
-        'helplines', 'hospitals', 'brand', 'consent-log', 'security',
+        'home', 'patient-lookup', 'phone-moves', 'data-requests', 'legal-holds', 'doctor-applications', 'doctors', 'specialities', 'duty-roster',
+        'medicine-rules', 'danger-signs', 'critical-values', 'pages', 'blog', 'consent-texts', 'settings-all', 'roles', 'staff',
+        'staff-approvals', 'areas', 'helplines', 'hospitals', 'brand', 'consent-log', 'security',
     ],
     'APR' => ['home', 'settings-all', 'security'],
 ];
@@ -88,6 +93,9 @@ beforeEach(function (): void {
     // WP-07 group B: set() now checks the edit permission and the step-up itself; these tests are about other things.
     FactorsFixtures::allowSettings();
 });
+
+// A sample seed stores a real picture for every document.
+afterEach(fn () => ReviewPages::sweep());
 
 /** @return array<string, int> row count of every sample-set table */
 function sampleDataCounts(): array
@@ -262,7 +270,7 @@ describe('sample:seed', function (): void {
             ->and($expiringSoon)->toBe(2)
             ->and(DB::table('persons')->where('is_sample', true)->whereNotNull('user_id')->count())->toBe(53)
             ->and(DB::table('caregiver_links')->where('status', 'active')->count())->toBe(2)
-            ->and(DB::table('fee_schedules')->count())->toBe(8 * 4 * 2)
+            ->and(DB::table('fee_schedules')->count())->toBe(8 * 4 * 2 + 1) // and the own price of one doctor
             ->and(DB::table('loyalty_tiers')->where('key', 'like', 'sample_%')->count())->toBe(3)
             ->and(DB::table('token_earn_rules')->where('name', 'like', 'Sample%')->count())->toBe(1)
             ->and(DB::table('perk_tiers')->where('key', 'like', 'sample_%')->count())->toBe(2)
@@ -337,7 +345,7 @@ describe('sample:seed', function (): void {
     it('writes the WP-09 seed version on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp09-1');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-1');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {
@@ -480,7 +488,7 @@ describe('production guards (decision 26, RT-07)', function (): void {
         app(SettingsService::class)->set('system.sample_mode', false, SettingScope::global(), 'Going live in the test');
 
         expect(fn () => app($class)->seed(new SampleTally))->toThrow(SampleModeRefusal::class);
-    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class]);
+    })->with([CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class]);
 
     it('refuses when a login secret is missing or malformed, and rolls every part back', function (string $key, ?string $value): void {
         config(["core.sample.{$key}" => $value]);
@@ -496,8 +504,8 @@ describe('production guards (decision 26, RT-07)', function (): void {
         'PIN all one digit' => ['login_pin', '777777'],
     ]);
 
-    it('registers the seven parts in tag order in local and testing, and nothing in production', function (): void {
-        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class];
+    it('registers the eight parts in tag order in local and testing, and nothing in production', function (): void {
+        $order = [CatalogueSample::class, PartnerSample::class, LoginsSample::class, PeopleSample::class, DoctorsSample::class, MedicineSample::class, RuleDataSample::class, AdminSample::class];
 
         expect(SampleDataServiceProvider::partsFor('production'))->toBe([])
             ->and(SampleDataServiceProvider::partsFor('staging'))->toBe([])

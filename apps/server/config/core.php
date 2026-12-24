@@ -61,8 +61,9 @@ return [
     // Sample data (sample:seed / sample:reset): the version written to sample_data_runs.seed_version.
     // Bump it whenever the seed content changes (WP-05 set the first real one). wp09-1: the AdminSample part
     // (plan-WP-09 decision 51); the second of the WP-08 and WP-09 merges sets one value for both (Interfaces 15).
+    // wp11-1: the sample doctors under the rules of WP-11 (pictures in the vault, the publish mark of the shift).
     'sample' => [
-        'seed_version' => 'wp09-1',
+        'seed_version' => 'wp11-1',
         // The sample login PIN (plan-WP-05 decision 24, plan-WP-07 decision 41 and R27: no password any more): only from
         // the environment, never in git. scripts/setup-local.ps1 draws one the PIN rules accept into apps/server/.env;
         // phpunit.xml carries a throwaway test value. The seed refuses a missing or too-easy PIN and stores it only as
@@ -84,6 +85,8 @@ return [
             'backups' => env('FILES_BUCKET_BACKUPS', 'dorodi-backups'),
             'health-videos' => env('FILES_BUCKET_HEALTH_VIDEOS', 'dorodi-health-videos'),
         ],
+        // Pictures of uploads redrawn at the same time, all servers together: each one holds a PHP worker and about 36 MiB.
+        'reencode_parallel' => (int) env('FILES_REENCODE_PARALLEL', 2),
     ],
 
 ];

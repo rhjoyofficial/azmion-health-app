@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use App\Modules\Doctors\Models\Doctor;
+use App\Modules\Doctors\Models\DoctorCredentialFile;
 use App\Modules\Services\Models\InsuranceClaim;
 use App\Modules\Vault\Models\UploadSession;
 use App\Modules\Vault\Models\VaultItemPage;
@@ -46,6 +48,15 @@ it('names the files a row of the vault points at, and no other', function (): vo
         ->toEqualCanonicalizing([$report, $original, $reduced, $kept, $page])
         ->and($this->files->among([$orphan]))->toBe([])
         ->and($this->files->among([]))->toBe([]);
+});
+
+it('names a file that only a page of a doctor\'s document, or only a photo waiting for approval, points at', function (): void {
+    [$sheet, $photo, $orphan] = [VaultItemFactory::sampleFileId(), VaultItemFactory::sampleFileId(), VaultItemFactory::sampleFileId()];
+    DoctorCredentialFile::factory()->create(['file_id' => $sheet]);
+    Doctor::factory()->create(['photo_file_id' => null, 'pending_photo_file_id' => $photo]);
+
+    expect($this->files->among([$sheet, $orphan]))->toBe([$sheet])
+        ->and($this->files->among([$photo, $orphan]))->toBe([$photo]);
 });
 
 it('does not count the rows that go together with the file', function (): void {
