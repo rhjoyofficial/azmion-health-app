@@ -1,6 +1,7 @@
 // PA-21: the directory for the person in the address. What is searched and the field of medicine say
 // something about that person: they travel in headers and never in an address, also with "more".
 import { router } from '@inertiajs/react';
+import { router as history } from '@inertiajs/core';
 import type { Page, VisitOptions } from '@inertiajs/core';
 import { act, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -79,6 +80,8 @@ useLooks();
 
 beforeEach(() => {
     get.mockReset();
+    // A new entry of the history: nothing of the test before is remembered in it.
+    history.remember(undefined, 'booking-doctors');
     signedIn({}, HERE);
     window.history.replaceState({}, '', HERE);
 });
@@ -147,6 +150,18 @@ describe('the search and the field of medicine', () => {
         arrive(list([doctor('d1', 'Sadia Islam')]));
         expect(screen.getByRole('searchbox')).toHaveValue('');
         expect(names()).toHaveLength(1);
+    });
+
+    it('shows the same list and says what it was asked with after a look at one doctor and back', async () => {
+        const { unmount } = show();
+        await search('sadia');
+        arrive(list([doctor('d1', 'Sadia Islam')]));
+        unmount();
+
+        // Back gives the page the props of its first visit; the list on it was a later one.
+        show();
+        expect(names()).toEqual(['Dr. Sadia Islam']);
+        expect(screen.getByRole('searchbox')).toHaveValue('sadia');
     });
 
     it('keeps the doctors and says so when the line is dead', async () => {
