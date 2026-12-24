@@ -12,6 +12,7 @@ use App\Modules\Doctors\Models\DutyShiftSwapRequest;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\ReviewPages;
 use Tests\Support\SwapFixtures;
 
 /*
@@ -25,6 +26,9 @@ beforeEach(function (): void {
     $this->seed(DatabaseSeeder::class);
     $this->login = fn (string $code): User => User::query()->where('email', strtolower($code).'@sample.dorodi.invalid')->sole();
 });
+
+// A sample seed stores a real picture for every document.
+afterEach(fn () => ReviewPages::sweep());
 
 function wp11e2_sample(SampleAction $action): void
 {

@@ -7,6 +7,7 @@ use App\Modules\Doctors\Jobs\GenerateSlotsJob;
 use App\Modules\Doctors\Jobs\WarnCredentialsJob;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Doctors\Models\DoctorCredential;
+use Carbon\CarbonImmutable;
 use Tests\Support\AccessFixtures;
 use Tests\Support\ApplyFixtures;
 use Tests\Support\CalendarFixtures;
@@ -166,7 +167,8 @@ it('ends the work of a doctor whose registration ends, in every place at once, a
     Journey::asStaff($this->ops);
     Journey::press('POST', $roster['actions']['createShift'], ['kind' => 'instant_gp', 'speciality_id' => null, 'starts_at' => '2027-01-22 20:00', 'ends_at' => '2027-01-23 02:00', 'reason' => 'Night']);
     foreach ([[$doctor, 'duty_doctor'], [$boss, 'supervisor']] as [$who, $role]) {
-        $shift = collect(Journey::open('/admin/roster?week=2027-01-18', 'admin/roster/index')['shifts'])->firstWhere('shift.startsAt', '2027-01-22T14:00:00Z');
+        $shift = collect(Journey::open('/admin/roster?week=2027-01-18', 'admin/roster/index')['shifts'])
+            ->first(fn (array $row): bool => CarbonImmutable::parse($row['shift']['startsAt'])->equalTo('2027-01-22 14:00:00'));
         Journey::press('POST', $shift['actions']['addMember'], ['doctor_id' => $who->id, 'role' => $role, 'reason' => 'Night', 'version' => $shift['version']]);
     }
     Journey::keepsPrivate('1700999888');

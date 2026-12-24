@@ -16,6 +16,7 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\CalendarFixtures;
+use Tests\Support\ReviewPages;
 
 /*
  * sample:reset when a real doctor stands on a published shift whose supervisor is a sample doctor (plan-WP-11, hand-back of
@@ -45,6 +46,9 @@ beforeEach(function (): void {
         return $id;
     };
 });
+
+// A sample seed stores a real picture for every document.
+afterEach(fn () => ReviewPages::sweep());
 
 function wp11e1_reset(): void
 {

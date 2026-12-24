@@ -16,6 +16,7 @@ use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Tests\Support\ReviewPages;
 
 /*
  * The sample doctors under the rules of WP-11 (plan-WP-11 decisions 15, 24, 31, 40, 49; order of work 1S): what a seed
@@ -28,6 +29,9 @@ beforeEach(function (): void {
     $this->seed(DatabaseSeeder::class);
     $this->artisan('sample:seed')->assertExitCode(0);
 });
+
+// A sample seed stores a real picture for every document.
+afterEach(fn () => ReviewPages::sweep());
 
 /** Tables whose rows hang on a doctor, the frozen ones among them. */
 const WP11_SAMPLE_TABLES = [
@@ -81,15 +85,16 @@ it('makes 20 doctors the way the database allows: a picture in the vault, a date
     $doctors = DB::table('doctors')->where('is_sample', true)->pluck('id')->all();
     $credentials = DB::table('doctor_credentials')->whereIn('doctor_id', $doctors);
 
-    expect($doctors)->toHaveCount(20)
+    // The 20 who work, and the five of DoctorsSample: four applications and an ended registration.
+    expect($doctors)->toHaveCount(25)
         ->and(DB::table('doctors')->where('is_bookable', true)->count())->toBe(20)
         ->and(DB::table('doctors')->join('doctor_credentials', 'doctor_credentials.doctor_id', '=', 'doctors.id')
             ->whereColumn('doctors.credentials_valid_until', 'doctor_credentials.expires_on')->count())->toBe(20)
-        ->and(DB::table('doctor_calendars')->whereIn('doctor_id', $doctors)->count())->toBe(20)
+        ->and(DB::table('doctor_calendars')->whereIn('doctor_id', $doctors)->count())->toBe(25)
         ->and($credentials->clone()->join('files', 'files.id', '=', 'doctor_credentials.file_id')
-            ->where('files.bucket', 'vault')->where('files.mime', 'image/jpeg')->count())->toBe(20)
+            ->where('files.bucket', 'vault')->where('files.mime', 'image/jpeg')->count())->toBe(20 + 1 + 5 * 4)
         ->and(DB::table('doctor_credential_files')->join('doctor_credentials', fn ($join) => $join->on('doctor_credentials.id', '=', 'doctor_credential_files.credential_id')
-            ->on('doctor_credentials.file_id', '=', 'doctor_credential_files.file_id'))->where('doctor_credential_files.sort', 1)->count())->toBe(20);
+            ->on('doctor_credentials.file_id', '=', 'doctor_credential_files.file_id'))->where('doctor_credential_files.sort', 1)->count())->toBe(20 + 1 + 5 * 4);
 });
 
 it('publishes the shift of the seed day, with its supervisor', function (): void {

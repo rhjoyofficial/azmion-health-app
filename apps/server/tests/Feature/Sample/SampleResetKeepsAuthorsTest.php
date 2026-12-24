@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Tests\Support\FactorsFixtures;
+use Tests\Support\ReviewPages;
 
 /*
  * sample:reset after a sample login wrote through a WP-09 screen (found by the step 6 round trip: CE published a page,
@@ -35,6 +36,9 @@ beforeEach(function (): void {
     FactorsFixtures::allowSettings();
     app(SampleRunner::class)->run(SampleAction::Seed);
 });
+
+// A sample seed stores a real picture for every document.
+afterEach(fn () => ReviewPages::sweep());
 
 function sampleResetLogin(string $code): User
 {

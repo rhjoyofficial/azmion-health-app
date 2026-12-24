@@ -11,6 +11,7 @@ use App\Modules\Doctors\Models\Doctor;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Tests\Support\ReviewPages;
 
 /*
  * sample:reset after a sample login worked with the roster (plan-WP-11, lead decision R6 point 6). A shift nobody sits in
@@ -34,6 +35,9 @@ beforeEach(function (): void {
         'user_id' => User::factory()->kind('doctor')->create()->id, 'is_sample' => false, 'bmdc_number' => 'A-778899', 'status' => 'draft', 'is_bookable' => false,
     ]);
 });
+
+// A sample seed stores a real picture for every document.
+afterEach(fn () => ReviewPages::sweep());
 
 function wp11kb_reset(): void
 {
