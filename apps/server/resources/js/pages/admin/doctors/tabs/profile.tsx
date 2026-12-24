@@ -39,6 +39,9 @@ type FormProps = {
     onClose: () => void;
 };
 
+/** A button that breaks its words into lines before it runs past a narrow page. */
+const LONG_WORDS = 'h-auto min-h-touch max-w-full py-2 whitespace-normal';
+
 export default function ProfileTab({ data, page }: DoctorTabProps<'profile'>) {
     const { t } = useI18n();
     const { run, dialog } = useAdminRun();
@@ -66,18 +69,21 @@ export default function ProfileTab({ data, page }: DoctorTabProps<'profile'>) {
                         <>
                             <Button
                                 variant="secondary"
+                                className={LONG_WORDS}
                                 onClick={() => setOpen('identity')}
                             >
                                 {t('doctors_admin.profile.edit')}
                             </Button>
                             <Button
                                 variant="secondary"
+                                className={LONG_WORDS}
                                 onClick={() => setOpen('specialities')}
                             >
                                 {t('doctors_admin.profile.specialities.edit')}
                             </Button>
                             <Button
                                 variant="secondary"
+                                className={LONG_WORDS}
                                 onClick={() => setOpen('bmdc')}
                             >
                                 {t('doctors_admin.profile.bmdc.edit')}

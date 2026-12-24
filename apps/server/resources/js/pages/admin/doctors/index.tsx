@@ -71,7 +71,7 @@ export default function DoctorsIndex({
                     <span className="flex flex-wrap items-center gap-2">
                         <Link
                             href={row.showUrl}
-                            className="text-body-strong text-text-link underline-offset-4 hover:underline"
+                            className="min-w-0 text-body-strong break-words text-text-link underline-offset-4 hover:underline"
                         >
                             {[row.title, row.name].filter(Boolean).join(' ')}
                         </Link>
