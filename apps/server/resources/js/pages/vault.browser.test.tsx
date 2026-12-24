@@ -4,7 +4,7 @@
 // rule on real colours in Light and Night. Then the parts only a browser can prove: real pictures
 // that open, stay open and get fresh links after 6 minutes.
 import { router } from '@inertiajs/react';
-import { act, screen } from '@testing-library/react';
+import { act, screen, within } from '@testing-library/react';
 import { useState } from 'react';
 import type { ReactElement } from 'react';
 import {
@@ -18,7 +18,10 @@ import {
 } from 'vite-plus/test';
 import { page, userEvent } from 'vite-plus/test/browser/context';
 import { renderKitPage } from '@/kit/test/browser-pages';
-import { expectNoAxeViolationsAll } from '@/kit/test/browser-setup';
+import {
+    expectNoAxeViolationsAll,
+    setPageProps,
+} from '@/kit/test/browser-setup';
 import { expectFits, shoot } from '@/kit/test/browser-shots';
 import bangla from '@/kit/test/fixtures/pdf/bangla.pdf?url';
 import locked from '@/kit/test/fixtures/pdf/locked.pdf?url';
@@ -467,6 +470,131 @@ describe('the pictures of a paper', () => {
         );
         expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(360);
     });
+});
+
+// The server goes back to the page with its words, and that one answer holds the rows as they are now
+// (VaultProblem::render): nothing is asked for a second time.
+describe('a later end chosen on an old page', () => {
+    const { live, ended } = shares.full.props;
+    const [row] = live;
+    const [one] = row.papers;
+    const doctors = [1, 2, 3, 4, 5].map((number) => ({
+        ...row,
+        doctorName: `Dr. Number ${number}`,
+        stopAllUrl: `/stop-all/${number}`,
+        papers: [
+            {
+                ...one,
+                title: `Paper ${number}`,
+                stopUrl: `/stop/${number}`,
+                extendUrl: `/extend/${number}`,
+            },
+        ],
+    }));
+    const changed =
+        'The end of this share has changed: it now ends on 30/12/2026, 10:00 AM. Look at My shares again, then choose.';
+    const over = 'This share has already ended.';
+    const newEnd = '2026-12-30T04:00:00Z';
+
+    it.each([
+        [
+            'the end has changed since',
+            changed,
+            {
+                live: [
+                    ...doctors.slice(0, 4),
+                    {
+                        ...doctors[4],
+                        endsAt: newEnd,
+                        papers: [
+                            {
+                                ...doctors[4].papers[0],
+                                stopUrl: '/stop/new',
+                                extendUrl: '/extend/new',
+                            },
+                        ],
+                    },
+                ],
+                ended,
+            },
+        ],
+        [
+            'the share has ended since',
+            over,
+            {
+                live: doctors.slice(0, 4),
+                ended: [
+                    {
+                        ...ended[0],
+                        doctorName: 'Dr. Number 5',
+                        titles: ['Paper 5'],
+                    },
+                ],
+            },
+        ],
+    ])(
+        '%s: the words stay in view, over the rows as they are now',
+        async (_name, words, now) => {
+            await page.viewport(360, 800);
+            post.mockReset();
+            let answered: (rows: typeof now) => void = () => undefined;
+            const Opened = () => {
+                const [rows, setRows] = useState<typeof now>({
+                    live: doctors,
+                    ended: [],
+                });
+                answered = setRows;
+
+                return <VaultShares {...shares.full.props} {...rows} />;
+            };
+            await renderKitPage(<Opened />, { props: shared() });
+            const extend = () =>
+                screen.getAllByRole('button', { name: 'Extend' });
+            await userEvent.click(extend().at(-1)!);
+            const sheet = within(await screen.findByRole('dialog'));
+            await userEvent.click(sheet.getByRole('radio', { name: '7 days' }));
+            await userEvent.click(
+                sheet.getByRole('button', { name: 'Extend' }),
+            );
+            expect(post.mock.lastCall?.[0]).toBe('/extend/5');
+
+            act(() => {
+                setPageProps(shared({ form: words }));
+                answered(now);
+                post.mock.lastCall![2]?.onError?.({ form: words });
+                post.mock.lastCall![2]?.onFinish?.({} as never);
+            });
+            await expect.poll(() => screen.queryByRole('dialog')).toBeNull();
+            const alert = screen.getByText(words);
+            // Longer than the sheet needs to close and to give the focus back.
+            await new Promise((resolve) => setTimeout(resolve, 600));
+            const { top, bottom } = alert.getBoundingClientRect();
+            expect(top).toBeGreaterThanOrEqual(0);
+            expect(bottom).toBeLessThanOrEqual(window.innerHeight);
+            expectFits(360);
+
+            if (words === over) {
+                expect(extend()).toHaveLength(4);
+                expect(
+                    screen.getByText('Paper 5').closest('section'),
+                ).toHaveTextContent('Dr. Number 5');
+
+                return;
+            }
+
+            // Choosing anew: from the new end, to the share as it is now.
+            await userEvent.click(extend().at(-1)!);
+            const again = within(await screen.findByRole('dialog'));
+            expect(again.getByText(/30\/12\/2026/)).toBeInTheDocument();
+            await userEvent.click(
+                again.getByRole('radio', { name: '30 days' }),
+            );
+            await userEvent.click(
+                again.getByRole('button', { name: 'Extend' }),
+            );
+            expect(post.mock.lastCall?.[0]).toBe('/extend/new');
+        },
+    );
 });
 
 describe('adding a paper', () => {
