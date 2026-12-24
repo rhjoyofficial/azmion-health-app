@@ -8,6 +8,8 @@
 // - The original film has no address anywhere. The two versions are asked for by a press (`play`) and stand in no first HTML.
 // - A doctor never reads the name of the member of staff who decided, only that somebody did, why and when.
 // - No file name, no id of a stored file, no id of an upload or a run, and no number of reports.
+// - `coverUrl` and `captionsUrl` are always the signed-in address of this surface (`/console/media/...`, `/admin/media/...`): it
+//   asks the policy every time and is kept by nobody (`no-store`). Never the public address, also not for a public video.
 // - A moment is ISO 8601 (UTC), a length is whole seconds, a size is bytes.
 // - `version` goes back with a save as it came. An old one is answered 409 `stale_write`: the page is visited again.
 // - Words that depend on a code of the server come ready to read in the language of the page (`failedBecause`, `promises[].text`).
@@ -67,7 +69,9 @@ export type FilmUploadState = {
 export type FilmStatus = {
     /**
      * `none`: no film yet. `uploading`: some pieces are there. `waiting` and `preparing`: the server has it. `failed`. `there`: both
-     * versions are ready. `gone`: the files of an unused video were removed, its row stays.
+     * versions are ready. `gone`: nobody can play it any more, neither the doctor nor the staff, and nothing brings it back
+     * (plan-WP-23 decisions 26 and 31). Then `preview` and every `coverUrl` are null, and of the actions only `website` and the
+     * links stay. It is `gone` as soon as staff marked it, also while the files are still being removed.
      */
     state:
         | 'none'
@@ -85,6 +89,8 @@ export type FilmStatus = {
     isSlow: boolean;
     /** Only `failed`: the reason in plain words, with what to do. */
     failedBecause: string | null;
+    /** Only `gone`: why, in plain words (`videos_common.gone.*`). A legal hold is never named. */
+    goneBecause: string | null;
     /** Only `uploading`: how much is there, so that the page can offer to go on. */
     uploaded: { bytes: number; ofBytes: number; until: IsoTime } | null;
 };
@@ -178,6 +184,11 @@ export type MyVideoPageProps = {
         reason: string;
         at: IsoTime;
     } | null;
+    /**
+     * Staff said that a person is shown who may not be shown. `reason` null: read the note of `sentBack` or `takenOff`. Never who
+     * said it, and never who complained.
+     */
+    personShown: { reason: string | null; at: IsoTime } | null;
     submittedAt: IsoTime | null;
     publishedAt: IsoTime | null;
     /** As in the row. */
@@ -195,7 +206,11 @@ export type SubmitForm = {
     url: string;
     wordingVersion: string;
     promises: { key: 'rights' | 'people' | 'general'; text: string }[];
-    /** False: no approval is asked for this video, patients see it at once. The button says which. */
+    /**
+     * Whether approval is switched on, the same for every video of every doctor. True: "a person looks at it first". False: "it may
+     * be checked first" (`videos_common.may_be_checked`). Never why, and never whether THIS film is known: that would tell a
+     * doctor that a film was refused, perhaps one of somebody else. It is asked only when the video is sent (decision 34).
+     */
     needsApproval: boolean;
 };
 

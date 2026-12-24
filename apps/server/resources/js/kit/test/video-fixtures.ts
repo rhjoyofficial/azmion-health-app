@@ -69,12 +69,17 @@ export const uploadState: FilmUploadState = {
 export function film(state: FilmStatus['state'] = 'there'): FilmStatus {
     return {
         state,
-        seconds: state === 'there' ? 184 : null,
+        // A film that is gone keeps its length.
+        seconds: state === 'there' || state === 'gone' ? 184 : null,
         placeInQueue: state === 'waiting' ? 2 : null,
         isSlow: false,
         failedBecause:
             state === 'failed'
                 ? 'The film is damaged. Play it on your phone first, then send it again.'
+                : null,
+        goneBecause:
+            state === 'gone'
+                ? 'The film was removed, because a person is shown who may not be shown.'
                 : null,
         uploaded:
             state === 'uploading'
@@ -177,13 +182,14 @@ export function myVideo(
         website: { isAllowed: true, isPublicNow: false, needsCaptions: true },
         sentBack: null,
         takenOff: null,
+        personShown: null,
         submittedAt: null,
         publishedAt: null,
         views: null,
         isHiddenWithDoctor: false,
         submit: {
             url: `${base}/submit`,
-            wordingVersion: '2026-12-1',
+            wordingVersion: '2026-12-2',
             promises: [
                 {
                     key: 'rights',
@@ -191,7 +197,7 @@ export function myVideo(
                 },
                 {
                     key: 'people',
-                    text: 'Everybody who can be seen or heard in it has agreed.',
+                    text: 'No patient is seen, heard or named in it. Everybody else who is seen or heard has agreed.',
                 },
                 {
                     key: 'general',
@@ -241,6 +247,20 @@ export function libraryRow(over: Partial<LibraryRow> = {}): LibraryRow {
     };
 }
 
+/** A doctor's video that was not sent: staff see that it is there and no more (plan-WP-23 decision 32). */
+export function libraryRowNotSent(over: Partial<LibraryRow> = {}): LibraryRow {
+    return libraryRow({
+        title: null,
+        state: 'ready',
+        topic: null,
+        language: null,
+        coverUrl: null,
+        publishedAt: null,
+        views: null,
+        ...over,
+    });
+}
+
 /** As the medical lead sees it. A content editor gets `review: null`, whoever only reads gets `create` and `topicsHref` null too. */
 export function videoLibrary(
     over: Partial<VideoLibraryPageProps> = {},
@@ -257,6 +277,7 @@ export function videoLibrary(
                 views: null,
                 stuck: { minutes: 95, attempt: 2 },
             }),
+            libraryRowNotSent(),
             libraryRow(),
         ]),
         filters: { state: null, publisher: null, topic: null },
@@ -300,7 +321,8 @@ export function libraryVideo(
         publishedAt: '2027-01-14T10:30:00Z',
         views: 88,
         takenOff: null,
-        rounds: [],
+        personShown: null,
+        rounds: null,
         actions: {
             back: '/admin/videos',
             history: `${base}/history`,
@@ -314,10 +336,51 @@ export function libraryVideo(
             tryAgain: null,
             giveUp: null,
             unpublish: `${base}/unpublish`,
+            markPersonShown: null,
             publishAgain: null,
+            remove: null,
         },
         ...over,
     };
+}
+
+/** A doctor's video whose film was refused, as the medical lead sees it: whose it is and what went wrong, not what is in it. */
+export function libraryVideoNotSent(
+    over: Partial<LibraryVideoPageProps> = {},
+): LibraryVideoPageProps {
+    const base = `/admin/videos/${VIDEO}`;
+
+    return libraryVideo({
+        state: 'failed',
+        publisher: libraryRow().publisher,
+        text: null,
+        topics: [],
+        film: film('failed'),
+        failedBecauseForStaff: 'The film is damaged.',
+        preview: null,
+        isPublic: false,
+        publishedAt: null,
+        views: null,
+        rounds: [],
+        actions: {
+            back: '/admin/videos',
+            history: null,
+            review: null,
+            save: null,
+            upload: null,
+            promises: null,
+            anotherFilm: null,
+            cover: null,
+            captions: null,
+            tryAgain: `${base}/run/try-again`,
+            giveUp: null,
+            unpublish: null,
+            markPersonShown: null,
+            publishAgain: null,
+            remove: null,
+        },
+        ...over,
+    });
 }
 
 export function queueRow(over: Partial<ReviewQueueRow> = {}): ReviewQueueRow {
@@ -376,7 +439,10 @@ export function videoToReview(
             { key: 'advice', text: 'It gives no wrong or dangerous advice.' },
             { key: 'cure', text: 'It promises no cure.' },
             { key: 'advertising', text: 'It holds no advertising.' },
-            { key: 'people', text: 'Nobody is shown who may not be shown.' },
+            {
+                key: 'people',
+                text: 'No patient is seen, heard or named. Nobody else is shown without having agreed.',
+            },
             {
                 key: 'language_topic',
                 text: 'The language and the topic fit the video.',

@@ -1,8 +1,16 @@
 // The props contract of the video pages of the admin panel (plan-WP-23, 23a): library, one video, approval and topics. The rules
 // at the top of console-videos.d.ts hold here too. What is added for staff:
 // - The names of staff stand here (who took it off, who judged): these pages are for staff only.
+//   Except on an own video: whoever holds a staff login and a doctor login reads null instead of the name (DoctorIdentityCheck).
 // - A doctor is named as the public page names them: title, name, BMDC number. No phone, no login, no id.
 // - What a content editor may not do with a doctor's video arrives as null, and the server refuses it anyway (404).
+// - A doctor's video in `draft`, `processing`, `failed` or `ready` is the doctor's own work (decision 32): staff see that it is
+//   there, whose it is, its state, its length, when it was made and how long it hangs. Title, text, topic, language, cover and
+//   preview are null, for every member of staff. HealthVideoPolicy says so (`readContent`), and the page only repeats it.
+// - A doctor's video that is not published has `coverUrl` and `preview` only for a reader who decides
+//   (`education.doctor_videos.decide`; HealthVideoPolicy `seeCover`, `watch`).
+// - Beside every field in which staff write a reason or a note stands `videos_common.doctor_reads`: "The doctor reads this. Name
+//   nobody." The page never adds who complained.
 // - Nothing here says that a video was reported: that is 23b, on a page of its own.
 import type { Paginated } from '@/kit/data/list-query';
 import type {
@@ -40,13 +48,15 @@ export type StuckFilm = {
 // ---------------------------------------------------------------- component `admin/videos/index`
 
 export type LibraryRow = {
-    title: string;
+    /** Null: the doctor has not sent it. The page writes "not sent yet" in its place. So are `topic` and `language`. */
+    title: string | null;
     href: string;
     state: VideoState;
     publisher: VideoPublisher;
-    topic: Bilingual;
-    language: VideoLanguage;
+    topic: Bilingual | null;
+    language: VideoLanguage | null;
     seconds: number | null;
+    /** Null too: not sent, not published and the reader does not decide, or the film is gone. */
     coverUrl: string | null;
     createdAt: IsoTime;
     publishedAt: IsoTime | null;
@@ -59,7 +69,10 @@ export type LibraryRow = {
 export type VideoLibraryPageProps = {
     /** Newest first; cursor mode, 20 rows. */
     videos: Paginated<LibraryRow>;
-    /** Validated; null: not asked. The address takes `filter[state]`, `filter[publisher]`, `filter[topic]` and `cursor`. */
+    /**
+     * Validated; null: not asked. The address takes `filter[state]`, `filter[publisher]`, `filter[topic]` and `cursor`. With a
+     * topic asked, a doctor's video that was not sent is not found: the answer would tell its topic.
+     */
     filters: {
         state: VideoState | null;
         publisher: 'doctor' | 'company' | null;
@@ -80,8 +93,11 @@ export type LibraryVideoPageProps = {
     state: VideoState;
     version: string;
     publisher: VideoPublisher;
-    text: VideoText;
+    /** Null: the doctor has not sent it (decision 32). */
+    text: VideoText | null;
+    /** To choose from while `actions.save` is there; else empty. */
     topics: VideoTopicChoice[];
+    /** Of a video that was not sent: `placeInQueue` and `uploaded` are null. */
     film: FilmStatus;
     /** Why it failed, as staff read it (memory: "it may have been the server"); null: not failed. */
     failedBecauseForStaff: string | null;
@@ -92,16 +108,20 @@ export type LibraryVideoPageProps = {
     submittedAt: IsoTime | null;
     publishedAt: IsoTime | null;
     views: number | null;
-    takenOff: { by: string; reason: string; at: IsoTime } | null;
-    /** Every round of the approval, newest first. Empty for a company video. */
-    rounds: ReviewRound[];
+    /** `by` null: it is the reader's own video. */
+    takenOff: { by: string | null; reason: string; at: IsoTime } | null;
+    /** Staff said that a person is shown who may not be shown. `reason` null: it was said with "sent back" or "taken off". */
+    personShown: { reason: string | null; at: IsoTime } | null;
+    /** Every round of the approval, newest first. Null: the reader does not decide about doctors' videos, or a company video. */
+    rounds: ReviewRound[] | null;
     actions: LibraryVideoActions;
 };
 
 /** One answer of a reviewer. */
 export type ReviewRound = {
     decision: 'approved' | 'sent_back';
-    by: string;
+    /** Null: it is the reader's own video. */
+    by: string | null;
     at: IsoTime;
     note: string | null;
 };
@@ -109,7 +129,11 @@ export type ReviewRound = {
 /** Null: not in this state, or not for this reader. */
 export type LibraryVideoActions = {
     back: string;
-    history: string;
+    /**
+     * GET the record history page (type `video`). Of a doctor's video only for a reader who decides, when it was sent, and never on
+     * an own one (HealthVideoPolicy `readHistory`): it names who judged, and why.
+     */
+    history: string | null;
     /** To the approval page with this video open. */
     review: string | null;
     /** PATCH VideoText with snake_case keys, and version (company videos). */
@@ -130,10 +154,22 @@ export type LibraryVideoActions = {
     tryAgain: string | null;
     /** POST: stop the work; the film is `failed` for good. The page asks first. */
     giveUp: string | null;
-    /** POST { reason } 5 to 500 characters. */
+    /**
+     * POST { reason, person_shown }: reason 5 to 500 characters, person_shown true or false. True (`videos_common.person_shown`):
+     * from this moment nobody can play the film any more, it is removed for good and the video never comes back (decision 31).
+     * The page asks once more before it sends the tick.
+     */
     unpublish: string | null;
+    /**
+     * POST { reason, version }: "a person is shown who may not be shown", said about a video that is `rejected` or `unpublished`
+     * already. Reason 5 to 500 characters; the doctor reads it. The film is gone for everybody at once; the page asks once more
+     * before it sends. Null too when it was said before.
+     */
+    markPersonShown: string | null;
     /** POST: a company video that was taken off. */
     publishAgain: string | null;
+    /** DELETE { version }: a company video that was never published, while no work on its film is under way (decision 35). */
+    remove: string | null;
 };
 
 // ---------------------------------------------------------------- component `admin/videos/review`
@@ -187,7 +223,7 @@ export type VideoToReview = {
         lacksCaptions: boolean;
     };
     /** Shown in red. Null: staff never took it off. */
-    takenOffBefore: { by: string; reason: string; at: IsoTime } | null;
+    takenOffBefore: { by: string | null; reason: string; at: IsoTime } | null;
     /** The same film was taken off or sent back before, perhaps under another title. */
     isKnownFilm: boolean;
     rounds: ReviewRound[];
@@ -203,7 +239,8 @@ export type VideoToReview = {
         text: string;
     }[];
     /**
-     * POST { decision: 'approved' | 'sent_back', checks, note, version } with an Idempotency-Key. `sent_back` needs the note.
+     * POST { decision: 'approved' | 'sent_back', checks, note, person_shown, version } with an Idempotency-Key. `sent_back` needs
+     * the note. `person_shown` goes with `sent_back` only and means the same as at `unpublish`: the film is removed for good.
      * Null: it is the reader's own video, and the page says that somebody else has to decide.
      */
     answer: string | null;
