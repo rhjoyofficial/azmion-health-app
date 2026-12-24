@@ -23,6 +23,9 @@ use App\Modules\Doctors\Jobs\ShiftTickJob;
 use App\Modules\Doctors\Jobs\WarnCredentialsJob;
 use App\Modules\Foundation\Jobs\PruneAuthRecords;
 use App\Modules\Foundation\Jobs\TwoStepRoleGuardJob;
+use App\Modules\Vault\Jobs\ExpireUploadSessionsJob;
+use App\Modules\Vault\Jobs\PurgeDeletedVaultFilesJob;
+use App\Modules\Vault\Jobs\SweepVaultFilesJob;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -85,6 +88,13 @@ Schedule::job(new WarnCredentialsJob)->dailyAt('08:00')->timezone('Asia/Dhaka')-
 
 // The duty roster (plan-WP-11 decision 44): starts and closes published shifts. Who is on duty is read by the clock, never from this.
 Schedule::job(new ShiftTickJob)->everyMinute()->withoutOverlapping();
+
+// The vault (plan-WP-18 decisions 9 and 19): uploads whose day is over, the files of deleted papers, and files no row names. The
+// sweep looks at the files of the last week; at night after Friday it looks at all of them.
+Schedule::job(new ExpireUploadSessionsJob)->hourlyAt(10)->withoutOverlapping();
+Schedule::job(new PurgeDeletedVaultFilesJob)->hourlyAt(20)->withoutOverlapping();
+Schedule::job(new SweepVaultFilesJob)->hourlyAt(40)->withoutOverlapping();
+Schedule::job(new SweepVaultFilesJob(null, true))->weeklyOn(6, '02:00')->timezone('Asia/Dhaka')->withoutOverlapping();
 
 // Failed jobs: a payload may hold a number or a text (sealed), and it stays when its person is erased (review W8F2, L9).
 Schedule::command('queue:prune-failed --hours=720')->dailyAt('04:00')->timezone('Asia/Dhaka')->withoutOverlapping();
