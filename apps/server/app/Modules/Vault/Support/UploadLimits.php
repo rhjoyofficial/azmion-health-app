@@ -19,4 +19,19 @@ final class UploadLimits
 
     /** The long side of a page picture never goes below this, in px. */
     public const int MIN_EDGE_PX = 900;
+
+    /** The browser reduces a page to this long side, in px; a larger one is refused from its header, not helped. */
+    public const int MAX_EDGE_PX = 2000;
+
+    /** A page with a side shorter than this, in px, shows nothing anybody can read. */
+    public const int MIN_SIDE_PX = 200;
+
+    /** How long a page waits for its turn to be redrawn before the browser is told to come back. */
+    public const int FUNNEL_WAIT_SECONDS = 5;
+
+    /** The next smaller long side for a page that is still above its target: 0.8 of this one, and the floor as the last step. */
+    public static function nextEdge(int $edge): int
+    {
+        return max(self::MIN_EDGE_PX, intdiv($edge * 4, 5));
+    }
 }
