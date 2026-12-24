@@ -53,7 +53,8 @@ it('takes the paper out of every read and ends its shares, and keeps the title a
         ->and(TimelineEntry::query()->pluck('ref_id')->all())->toBe([$kept->id])
         ->and(array_map(fn ($share): ?string => $share->itemId, app(DoctorShares::class)->live($this->person->id)))->toBe([$kept->id])
         ->and($audit->subject_id)->toBe($item->id)
-        ->and(json_encode($audit))->not->toContain('HIV');
+        // The hashes of the row are binary, the rest is text.
+        ->and(json_encode(array_filter((array) $audit, is_string(...)), JSON_THROW_ON_ERROR))->not->toContain('HIV');
     PeopleFixtures::visit("/app/people/{$this->person->id}/vault/items/{$item->id}")->assertNotFound();
     expect((string) PeopleFixtures::visit("/app/people/{$this->person->id}/vault")->getContent())->not->toContain('HIV');
 });

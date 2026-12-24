@@ -252,11 +252,11 @@ describe('the search word', function (): void {
         $page = vitSearch($this->vault, $word, encoded: true);
         $props = vitProps($page);
 
-        expect($props['errors'])->toBe(['search' => 'Type 2 to 60 characters.'])
+        expect($props['errors'])->toBe(['search' => '2 থেকে 60টি অক্ষর লিখুন।'])
             ->and($props['items']['data'])->toBe([])
             ->and($props['items']['links'])->toBe(['next' => null]);
 
-        $app = PeopleFixtures::api('GET', '/api/v1/me/vault-items', [], PeopleFixtures::app($this->user) + ['X-Dorodi-Search' => $word]);
+        $app = PeopleFixtures::api('GET', '/api/v1/me/vault-items', [], PeopleFixtures::app($this->user) + ['X-Dorodi-Search' => $word, 'Accept-Language' => 'en']);
         $app->assertStatus(422)->assertJsonPath('code', 'search_length')->assertJsonPath('errors.search.0', 'Type 2 to 60 characters.');
     })->with([
         'one sign' => ['a'], 'one sign with blanks' => ['%20a%20'], 'one Bangla sign' => [rawurlencode('ক')],
@@ -271,7 +271,7 @@ describe('the search word', function (): void {
         $answer = $this->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) $version, 'X-Inertia-Partial-Component' => 'patient/vault/index',
             'X-Inertia-Partial-Data' => 'items', 'X-Dorodi-Search' => 'a'])->get($this->vault)->assertOk();
 
-        expect($answer->json('props.errors.search'))->toBe('Type 2 to 60 characters.')
+        expect($answer->json('props.errors.search'))->toBe('2 থেকে 60টি অক্ষর লিখুন।')
             ->and(array_key_exists('personName', $answer->json('props')))->toBeFalse();
     });
 
