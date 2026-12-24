@@ -59,9 +59,14 @@ const shared = globalThis as typeof globalThis & { kitTestPage?: TestPage };
 shared.kitTestPage = blankPage();
 
 /** Props the next `usePage()` call returns (merged over an empty page). */
-export function setPageProps(props: Record<string, unknown>, url = '/test') {
+export function setPageProps(
+    props: Record<string, unknown>,
+    url = '/test',
+    component = 'test',
+) {
     shared.kitTestPage = {
         ...blankPage(),
+        component,
         url,
         props: { errors: {}, ...props },
     } as TestPage;
