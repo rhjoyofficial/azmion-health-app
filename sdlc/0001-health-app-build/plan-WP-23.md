@@ -40,7 +40,7 @@
 | FR-EDU-05 (line 259) | taking a video off; reports |
 | FR-EDU-06 (line 260) | our own storage, size and length limits from settings, two versions, streaming only |
 | CR-19, CR-31 (requirements.md) | the switch "public", and doctors' videos in the public list WP-10 built |
-| FR-NTF-01, FR-WEB-04, FR-WEB-06, FR-WEB-07 | the notices of this module; low data and plain words on its pages |
+| FR-WEB-06, FR-WEB-07 | low data, and plain words with few steps, on the new pages |
 
 Screens: DC-33, DC-34, WB-30, WB-31, AD-67 to AD-71 (spec/06 lines 344, 345, 302, 303, 461 to 465). Flows: FL-55, FL-56 (spec/04). The Actions are written so that the phone apps call the same ones.
 
@@ -107,7 +107,7 @@ Migration names are `2026_12_2x_0230xx`, dated after the newest file on `main` o
 | `has_speech boolean NOT NULL DEFAULT true` | WP-10's line (e). The migration first sets it to false on the sample videos, which have no sound |
 | `caption_file_id uuid NULL` with foreign key and index | the subtitles |
 | `public_allowed boolean NOT NULL DEFAULT false` | the doctor's yes or no to the public website (question 4) |
-| `source_removed_at`, `files_removed_at timestamptz(6) NULL` | when the original, and when everything, was deleted. With `files_removed_at` set the video can never leave `unpublished` |
+| `source_removed_at`, `files_removed_at timestamptz(6) NULL` | when the original, and when everything, was deleted. CHECK: `files_removed_at` only in `rejected` and `unpublished`; once it is set the video can never leave that state |
 
 - CHECKs on the switch: `NOT is_public OR NOT has_speech OR caption_file_id IS NOT NULL`, and `NOT is_public OR publisher_type = 'company' OR public_allowed`.
 - **A review counts for one film only.** Entering `draft`, `processing` or `ready` is refused while `reviewed_at` or `reviewed_by` still holds a value. So a published doctor's video with `reviewed_at` was reviewed with exactly this film, and the old warning in the module's README ("`reviewed_at` may be left from an older round") is closed by the database, not by care.
@@ -116,7 +116,6 @@ Migration names are `2026_12_2x_0230xx`, dated after the newest file on `main` o
 **023010, the upload (23a).**
 - `health_video_uploads`: `video_id` (foreign key, cascade), `user_id`, `size_bytes`, `piece_bytes`, `pieces`, `status` (`open`, `complete`, `used`, `ended`), `expires_at`. One open upload per video (partial UNIQUE). CHECK `pieces = ceil(size_bytes / piece_bytes)`.
 - `health_video_upload_pieces`: `upload_id` (cascade), `number`, `file_id` (UNIQUE, foreign key), `size_bytes`, `sha256 bytea`. Primary key (`upload_id`, `number`), so the same piece sent twice is one piece.
-
 - `health_video_runs`: one row per try to make the two versions: `video_id`, `status` (`waiting`, `fetching`, `cutting`, `checking`, `done`, `failed`), `tries`, `started_at`, `ended_at`, `fail_code`, `seconds`. One unfinished run per video (partial UNIQUE). A restart of the server continues from this row (decision 7).
 
 **023020, the approval (23a).**
@@ -126,9 +125,11 @@ Migration names are `2026_12_2x_0230xx`, dated after the newest file on `main` o
 
 **023100, reports (23b).** The CHECK of `health_video_reports.reason` gets three words more: `person_shown` (somebody is shown who did not agree), `copyright`, `advertising`. NEW index `(video_id, reporter_user_id, created_at DESC)`, which also serves the foreign key; the old `health_video_reports_video_id_index` goes.
 
-**023110, numbers (23b).** `health_video_events` gets `viewer_key bytea NULL` (decision 21) and a CHECK `user_id IS NULL OR viewer_key IS NULL`. NEW partial index on `daily_metrics (dimension) WHERE metric = 'video_plays'`.
+**023110, numbers (23b).** `health_video_events` gets `viewer_key bytea NULL` (decision 21) and a CHECK `user_id IS NULL OR viewer_key IS NULL`.
 
-**023120, settings (23b and 23a, each its own rows).** See decision 25. No table changes.
+**023120, daily numbers (23b).** NEW partial index on `daily_metrics (dimension) WHERE metric = 'video_plays'` (the table: `2026_12_14_001400_create_admin_tables.php` lines 218 to 226).
+
+The new settings (decision 25) are rows of the catalogue and need no migration.
 
 ### The real queries and the index that serves each (each gets an `IndexUseTest` case)
 
@@ -167,7 +168,7 @@ The database is not what breaks. The lists read one page along an index at every
 
 1. **The film goes through our own server, in pieces of 8 MB.** The browser cuts the file and sends one piece per request; each piece is stored as a file in the bucket `staging` with `FileStore::storeGenerated()` (`ObjectPath::staging()`, line 78). After a break the page asks which pieces have arrived and sends the rest, also on another day, within `videos.upload_hours` (new setting, 48). Reasons: PHP takes at most 64 MB a request (`php.ini` lines 3, 4); a mobile line loses one piece and not the whole film; Joy accepted "through our own server" for health records (CR-34).
    - Other ways looked at: (a) a direct signed address to the file store, as spec/05 1.9 says: Garage can do it (its S3 page lists all multipart calls and signed addresses as implemented), but it opens the store to the internet and no check of ours stands in front; (b) the tus protocol: one more library on both sides for what two routes do.
-   - Price: a PHP worker is held while a piece arrives. The web server in front must take in the whole request first (deploy work) and cap this route at 9 MB. The deviation from spec/05 1.9 is change request 1.
+   - Price: a PHP worker is held while a piece arrives. The web server in front must take in the whole request first (deploy work) and cap this route at 9 MB. Every stored and every deleted piece writes one audit row (`FileStore.php` lines 478 and 613): 500 rows for the largest film. The deviation from spec/05 1.9 is change request 1.
 2. **What is checked at which moment.**
    - Before the first byte: the size the browser names, against `videos.max_upload_mb`; the free places of this person (decision 4).
    - The first piece: it must begin like an MP4, MOV or 3GP film. NEW `App\Core\Files\FilmType::sniff()` reads the `ftyp` box; the shared `ContentType` stays as it is, because it answers `audio/mp4` for the same bytes and the vault depends on that.
@@ -178,7 +179,7 @@ The database is not what breaks. The lists read one page along an index at every
 
 ### Making the two versions
 
-5. **ffmpeg 7.1.6 from Debian 13, in a small container of its own that can do nothing else.** NEW service `film-cutter`, image `infra/local/film-cutter/Dockerfile`: Debian 13 (trixie), package `ffmpeg`, one script. It has **no network, no password, no database, no file store**. It sees one shared folder. It runs as an ordinary user, with a read-only system, no extra rights, a limit on memory, processors, processes and time.
+5. **ffmpeg 7.1.6 from Debian 13, in a small container of its own that can do nothing else.** NEW service `film-cutter`, image `infra/local/film-cutter/Dockerfile`: Debian 13 (trixie), package `ffmpeg`, one script. It has **no network, no password, no database, no file store**. It sees one shared folder. It runs as an ordinary user, with a read-only system, no extra rights, limits on memory (1.5 GB), processors (2, at the lowest share), processes (64) and time.
    - Why at all: spec/03 already asks for it (threat T58, line 478: "transcode in the isolated media worker, only renditions are served").
    - Why not in the PHP image: ffmpeg reads hostile files in C, and errors that let a file take over the program are found every year (ffmpeg.org/security.html lists several for each release of 2026). In the PHP worker such a file would sit beside the keys of the database and of all health files.
    - Why Debian's package and not the newest 9.1 (20 Nov 2026): Debian ships 7.1.6 through its security channel, and ffmpeg.org lists 7.1.6 as released on 1 Dec 2026. We get repairs by building the image again. Debian's tracker still shows many open smaller findings for it (at least 62 on 24 Dec 2026), which is one more reason for the locked container and against trusting the program. Building the image again every month is a line for WP-25.
@@ -193,7 +194,7 @@ The database is not what breaks. The lists read one page along an index at every
    - After a crash, a restart or a release the row in `health_video_runs` and the folder are still there, and the next minute goes on. Three tries, then `failed` with a reason.
 8. **What the two versions are** (plan-WP-10 line (a), exact): MP4, H.264 High, `yuv420p`, a key picture every 2 seconds, AAC-LC sound or none, the index in front. Clear: the short side at most `videos.standard_max_height`, at most the kbps of the ladder in `LowDataBelowStandard` (720 gives 2,500, sound included). Small: short side 360, `videos.low_data_kbps` (300) in all, 48 of it for one sound track. At most 30 pictures a second. Never made larger than the film. A film held upright stays upright. A film with bright "HDR" colours is brought to normal colours, or it looks grey on most phones.
    - `-map_metadata -1 -map_chapters -1 -sn -dn` and one picture and one sound track only: place, phone model, time, subtitles and data tracks are gone. This answers point 2 of the privacy read.
-   - Speed preset: see "Measured".
+   - Speed preset `veryfast`, two threads (see "Measured").
 9. **Every film is an enemy until the end.** Four walls, each with a test:
    - *Before:* only the readers for MP4 and MOV are switched on (`-format_whitelist`), only files may be opened (`-protocol_whitelist file`), only the listed decoders (`-codec_whitelist`: h264, hevc, aac, mp3, amrnb, amrwb, pcm_s16le, pcm_s16be), at most 8.9 million points a picture (`-max_pixels`), at most 8 tracks. The mov reader's options for outside tracks stay off, which is ffmpeg's default ("poses a security risk", ffmpeg-formats). The length is read before anything is cut: over `videos.max_minutes`, or under 5 seconds, ends it.
    - *During:* memory, processors, time (10 minutes and 8 times the length of the film) and the size of each result are limited. Too much of any = `failed`.
@@ -218,19 +219,20 @@ The database is not what breaks. The lists read one page along an index at every
     - The same condition stands in the public list, the public page, the site map, the signed-in list and page, and in the question asked for each piece that is played. So a playing video stops too.
     - Whether a locked login should also take the doctor out of the booking list is a question for the owner of WP-11, not decided here.
 20. **One class per audience, one rule inside.** `ReadPublicVideos` stays the only reader for guests; its `where publisher_type = 'company'` (line 203) becomes "company, or `VideoDoctors::visible()`". NEW `ReadVideos` for signed-in people: published, day reached, both versions ready, company or visible doctor; not `is_public`. Both build on one shared piece, `Support\ShowableVideo`, so that no condition is written twice. "Published but the doctor is away" is not a state in the table: it is asked each time, and is never wrong because a job did not run.
-21. **We count views, not people.** The spec has a column for the person in each watch event. A list of who watched the video about HIV or pregnancy says something about that person's health. Plan: `user_id` stays empty; `viewer_key` is a one-way code of person, video and day, made with a secret key that is new every day and gone after the night's count. It lets us count a person once a day and tells nobody anything later. Question 5; change request 4. "Continue watching" of the phone app lives on the phone.
+21. **We count views, not people.** The spec has a column for the person in each watch event. A list of who watched the video about HIV or pregnancy says something about that person's health. Plan: `user_id` stays empty; `viewer_key` is a one-way code of person, video and day, made with a secret key that is new every day and gone after the night's count. The key lives only in the cache (Valkey), never in the database or a backup; if it is lost in the middle of a day, some people count twice that day, and that is all. It lets us count a person once a day and tells nobody anything later. Question 5; change request 4. "Continue watching" of the phone app lives on the phone.
 22. **Numbers.** A view is written when the player asks for the addresses, and "watched to the end" when the player says so. The night job counts each person once per video and day, writes the day to `daily_metrics`, and sets `play_count` to the sum of the days. Not from the events, as spec/02 says: they are deleted after `retention.video_events.days`, and the number would shrink. Seen by the doctor (own videos) and staff; never by patients (CR-31).
 23. **Reports.** Eight reasons, a note of at most 500 letters. One open report per person and video (the database), and not again within `videos.report_again_days` (30) after an answer. Staff see one line per video with the number of different people and the reasons; `person_shown` and `unsafe_advice` stand on top and send a notice at once. The doctor hears only that a video was taken off and why, never who reported or how many. Nothing comes off by itself (question 3). A person who closes reports cannot be the doctor of the video.
 24. **Public on the website.** The switch belongs to whoever has `admin.web_pages.edit` (content editor and admin; there is no separate publish right for the website, `permission-matrix.php` lines 851 to 853). Off by default, a line in the audit each way, refused without subtitles when somebody speaks, refused for a doctor who said no. Every Action that takes a video out of `published` clears it in the same UPDATE. Subtitles are a WebVTT file: the server reads it and writes a new one with times and plain text only. A video without speech needs a text that says what is seen.
 
 ### Cross-cutting
 
-25. **New settings** (every default can be changed by Joy; bounds in brackets): `videos.upload_hours` 48 (1 to 168); `videos.unfinished_per_person` 3 (1 to 20); `videos.uploads_per_month` 20 (1 to 500); `videos.source_keep_days` 90 (7 to 3650); `videos.unused_keep_days` 90 (30 to 3650): after so many days an untouched draft, failed or returned video, and the files of one that was taken off, are deleted; `videos.report_again_days` 30 (0 to 365); `retention.video_reports.years` 2 (1 to 10; spec/02 names the 2 years); limiters `rate_limits.video_upload` [600, 60] and `rate_limits.video_play` [240, 1], both per person, and `rate_limits.video_reports` [10, 60]. Changed: `videos.max_upload_mb` 500 becomes 2,000 (question 1).
+25. **New settings** (every default can be changed by Joy; bounds in brackets): `videos.upload_hours` 48 (1 to 168); `videos.unfinished_per_person` 3 (1 to 20); `videos.uploads_per_month` 20 (1 to 500); `videos.source_keep_days` 90 (7 to 3650); `videos.unused_keep_days` 90 (30 to 3650): after so many days without a change a video that was never sent is deleted whole, and of a returned or taken off one the files go and the row stays; `videos.report_again_days` 30 (0 to 365); `retention.video_reports.years` 2 (1 to 10; spec/02 names the 2 years); limiters `rate_limits.video_upload` [600, 60] and `rate_limits.video_play` [240, 1], both per person, and `rate_limits.video_reports` [10, 60]. Changed: `videos.max_upload_mb` 500 becomes 2,000 (question 1).
     - Fixed in the code, with reason: 8 MB a piece (fits every limit in between), 2 seconds between key pictures (the player jumps by them), 30 pictures a second, 48 kbps sound in the small version, 3 tries, the lists of decision 9.
-26. **Files are deleted after the commit, never inside it** (the way of `VideoSample.php` lines 74 to 83), and the row says so afterwards. An original or a taken off video is not deleted while a report on it is open.
+26. **Files are deleted after the commit, never inside it** (the way of `VideoSample.php` lines 77 to 83), and the row says so afterwards. An original or a taken off video is not deleted while a report on it is open. **A video that was ever sent keeps its row for good,** because the promises and the reviews point at it (foreign keys RESTRICT) and are the proof of who said and approved what. Only a video that was never sent can be deleted, by its doctor or by the clean-up.
 27. **When a doctor leaves,** a listener on `DoctorStatusChanged` to `left` takes every published video of that doctor off, with the system as the person and "the doctor has left" as the reason. From then on the 90 days run. This is needed on top of decision 19: without it the files would stay for ever. A night job does the same for any it missed.
 28. **Notices** stand in the app only, with general words and never the note (`DoctorNotices.php` lines 13 to 17): `doctor.video_ready`, `doctor.video_failed`, `doctor.video_approved`, `doctor.video_sent_back`, `doctor.video_taken_off`, `staff.video_waiting`, `staff.video_reported`.
 29. **Privacy of the patient's request.** Signed-in pages send `no-store`; covers for signed-in people are sent `private`; no title and no search word goes to any other server.
+30. **Data rights** (closes the two open rows of `person-data-map.php`, lines 146 and 147). `VideoDataSection` exports to a doctor the own videos (titles, texts, states, dates, promises) and to everybody the own reports. A deleted patient account: reports stay and point at the emptied login, as the map says; watch events hold no person (21), and the map's row says so. If Joy answers question 5 with (b), export and deletion of the watch events are built here too.
 
 ## States of a video
 
@@ -243,11 +245,42 @@ The database is not what breaks. The lists read one page along an index at every
 | `in_review` | the uploader and the reviewers | sent, with the three promises | approved: `published`; `rejected`; taken back by the doctor: `ready` |
 | `rejected` ("sent back") | the uploader, with the note | a reviewer | text changed: `ready`; another film: `draft` |
 | `published` | patients, while the doctor may be booked; everybody, when `is_public` | approved, or a company video is ready | taken off: `unpublished` |
-| `unpublished` | the uploader and staff, with the reason | doctor, staff, or the system when the doctor left | doctor: `in_review` again; company: `published` again; after `videos.unused_keep_days` the files go and it stays here for good |
+| `unpublished` | the uploader and staff, with the reason | doctor, staff, or the system when the doctor left | doctor: `in_review` again; company: `published` again; after `videos.unused_keep_days` the files go and it stays here for good (the same holds for `rejected`) |
 
 A move that is not in this table is refused by the database. The move `processing` to `in_review` of today goes: nothing uses it yet (no code sends a video there; the schema tests that do are changed in the same commit).
 
-@@MEASURED@@
+## Measured (24 Dec 2026, on this PC)
+
+How: Debian's ffmpeg 7.1.6-0+deb13u1 with libx264 0.164, in a container of its own with 2 of the 12 processors, started through a light slot while other work ran on the PC. So the times are more on the slow side; the processor seconds are the better number. The first clip was made by us to be hard: 60 seconds, 1920x1080, 30 pictures a second, moving everywhere, with grain, with sound, 128.5 MB (17,127 kbps). Scripts and raw output: `H:/WORK/AZMION/wp08-scratch/p23/`.
+
+| What | Time | Processor time | Most memory | Result |
+|---|---|---|---|---|
+| clear version (720), fast preset `veryfast` | 55 s | 99 s | 225 MB | 19.0 MB, 2,533 kbps |
+| the same, `medium` | 85 s | 162 s | 320 MB | 19.0 MB, 2,533 kbps |
+| small version (360), `veryfast` | 26 s | 48 s | 136 MB | 2.3 MB, 309 kbps |
+| the same, `medium` | 31 s | 59 s | 163 MB | 2.3 MB, 308 kbps |
+| both in one go, `medium` | 101 s | 185 s | 382 MB | the same two files |
+| clear version, `veryfast`, **in the locked container** (no network, read-only, ordinary user, no rights, 1 GB, 64 processes) | 41 s | 79 s | 223 MB | 19.0 MB |
+| 10 seconds of an iPhone-like film: 4K, HEVC 10 bit, HDR, held upright, 40,248 kbps, colours brought to normal, clear version only | 24 s | 44 s | 506 MB | 720x1280, normal colours, upright |
+| the same without the step for the colours | 17 s | 33 s | 307 MB | |
+
+**`veryfast` is chosen for both versions.** The likeness to the film (SSIM over 20 seconds, 1 = the same) is 0.957 against 0.958 for `medium` in the clear version and 0.963 against 0.965 in the small one, at the same size and about 60 percent of the processor time (clear version; 81 percent for the small one). One clip of our own proves this only roughly: step 3 of 23a looks at a real face with both.
+
+**Also tried, with the result seen:**
+- Lists of decision 9: a film with another picture format is refused ("Codec (mjpeg) not on whitelist"), another container is refused ("Format not on whitelist"). A playlist, noise and a film cut in the middle, each named `.mp4`, are refused in under half a second.
+- `-max_pixels` refuses a picture above the limit ("exceeds specified max pixel count"). A 4K picture has 8.3 million points, so the limit of 8.9 million lets it pass.
+- A place and a phone model written into the film are gone after the cut; the bytes were searched, not only the listing.
+- From inside the locked container the network is "unreachable" and the system "read-only".
+- A run stopped by `timeout` ends with 124, so "too long" can be told from "damaged".
+- **Two traps for the builder.** With 64 processes allowed, ffmpeg fails when it chooses its number of threads itself (it saw 12 processors): give `-threads 2` on both sides. A limit with `ulimit -v` stops ffmpeg from starting at all: the limit of memory belongs to the container.
+
+**What follows:**
+- One minute of ordinary film needs at most about 81 seconds of cutting with two processors (`veryfast`, both versions one after the other). **15 minutes of film need about 20 minutes,** 15 minutes of 4K HDR about 45 (35 for the clear version; the small one was not measured from 4K, 10 is an estimate). The time limit of decision 9 (10 minutes and 8 times the length: 130 minutes) leaves room for a slow server.
+- Memory for the cutter: **1.5 GB**. Three times the most we saw. More is never given.
+- Room on disk while one film of 2,000 MB is cut: about 7 GB (two folders, and PHP's own copy while it stores).
+- The program with everything it needs adds about 400 MB. It sits in the cutter's image only; the PHP image stays as it is.
+
+**This PC** carries one cutter easily: 2 of 12 processors. **The later server:** requirements.md CR-17 names the server but not its size; ASSUMPTION: 4 processors and 16 GB, to be looked at before the deploy. One cutter with 2 processors at the lowest share is then the most it should get, and none during calls if WP-16's tests show that calls suffer. At 20 minutes a film that is about 70 films of 15 minutes a day: just enough for 100 doctors who all send the most they may (20 a month each, about 67 a day), and far more than we expect at the start.
 
 ## Threat model
 
@@ -303,7 +336,7 @@ Every id carries `whereUuid`; a foreign or unknown id is 404. No route asks for 
 | POST `/{video}/play` | none | `video_play` | two addresses for the own preview; no view is counted |
 | POST `/{video}/submit` | the three promises, wording version, public yes or no | `api`, `Idempotency` | statement, `in_review` (or `published`); audit; notice to reviewers |
 | POST `/{video}/take-back`, `/{video}/withdraw` | withdraw: reason 5 to 500 | `api` | `ready`; `unpublished`; audit |
-| DELETE `/{video}` | version | `api` | only draft, failed, rejected, ready; audit |
+| DELETE `/{video}` | version | `api` | only a video that was never sent (26); 409 `video_was_sent`; audit |
 | GET `/console/media/videos/{file}` | signed | `video_play` | the pieces of the own preview |
 
 **Staff**, `/admin/videos`, name `admin.videos.*`. Middleware `auth`, `device-session`, `surface:admin`, `idle`.
@@ -332,7 +365,7 @@ Every id carries `whereUuid`; a foreign or unknown id is 404. No route asks for 
 
 **Guests:** the routes of WP-10 stay. NEW `GET /media/video-captions/{video}`, beside the cover route in `app/Modules/Education/routes/media.php`, asks `ReadPublicVideos`.
 
-**API `/api/v1`** (same Actions, requests and limits): the patient's six of spec/05 lines 551 to 556 in 23b. The doctor's (lines 417 to 421) in 23a, with the upload in pieces instead of "upload id", because WP-35 needs them and they cost only the thin layer.
+**API `/api/v1`** (same Actions, requests and limits): the patient's six of spec/05 lines 549 to 554 in 23b. The doctor's (lines 417 to 421) in 23a, with the upload in pieces instead of "upload id", because WP-35 needs them and they cost only the thin layer.
 
 ## Files that change (all NEW unless marked)
 
@@ -399,7 +432,7 @@ Command for all: `sh H:/WORK/AZMION/wp08-scratch/slot.sh light sh H:/WORK/AZMION
 | Taking off clears the public switch in the same statement; the switch needs subtitles, the doctor's yes, and a review | `Education/PublicSwitchTest` | no Action |
 | A report never takes off; counting of people; the 30 days; the doctor learns no name | `Education/VideoReportTest` | no Action |
 | One person counts once a day; no person's id in the table; the second count of a day gives the same number; a deleted month does not shrink the number | `Education/CountViewsTest` | no job |
-| Clean-up: 48 hours, 90 days, an open report waits, a left doctor | `Education/CleanVideoFilesTest` | no job |
+| Clean-up: 48 hours, 90 days, an open report waits, a left doctor, a video that was sent keeps its row | `Education/CleanVideoFilesTest` | no job |
 | Every route has its key, limiter and middleware; every foreign id is 404 | `Education/VideoRoutesTest`, `VideoIdorTest` | no route |
 | The exact props; no private mark on any page | `Web/SiteVideosContractTest`, `Education/PatientVideosContractTest` | no type |
 | No queue without a worker; a job shorter than its `retry_after` | `tests/Architecture/QueuesTest.php` | no supervisor |
@@ -431,7 +464,7 @@ By hand, once, with pasted results: a film from a real Android phone and one fro
 
 | Place | Says | This plan |
 |---|---|---|
-| spec/01 line 318, spec/02 (renditions), spec/05 line 554 | HLS | one MP4 for each version, as plan-WP-10 decision 24a settled |
+| spec/01 line 318, spec/02 (renditions), spec/05 line 552 | HLS | one MP4 for each version, as plan-WP-10 decision 24a settled |
 | spec/05 1.9 | direct signed upload | pieces through our server (decision 1) |
 | spec/04 FL-55 step 4 and the state machine of WP-05 | the doctor sends after the preparation; the database knows no such state | NEW state `ready` (12) |
 | spec/04 FL-55 step 7 | the old version stays while the changed one is checked | for the text yes, for the film no (13) |
@@ -463,7 +496,7 @@ By hand, once, with pasted results: a film from a real Android phone and one fro
 ## For the medical lead and for operations
 
 1. The wording of the three promises and of the checklist (decisions 14, 16). The build starts with our draft; it can be changed without a release.
-2. May an admin who is no doctor approve a medical video alone? The permission table allows the medical lead and the admin (line 1083 to 1087). Our advice: the admin approves only what the medical lead has seen, and the checklist names who judged the advice.
+2. May an admin who is no doctor approve a medical video alone? The permission table allows the medical lead and the admin (`permission-matrix.php` lines 1083 to 1087). Our advice: the admin approves only what the medical lead has seen, and the checklist names who judged the advice.
 3. The words a patient sees when a video was taken off after unsafe advice. Our draft: "This video is no longer available." Should people who watched it be told? We keep no names (question 5), so that would not be possible.
 4. The first list of topics in Bangla and English. The sample topics must not reach real patients.
 5. Who writes the subtitles for public videos.
