@@ -106,13 +106,14 @@
 | Table | Column or rule | Why |
 |---|---|---|
 | `call_sessions` | `opened_by_role`; `gate_opened_at`, `gate_reason` (`recording`, `mode_off`, `without_recorder`, `practice`) set together; `last_seen_at` (last time the call server answered about this room); `closed_at` (room deleted there) | the gate (8), "unknown" for no-shows (11), finding forgotten rooms |
-| `call_sessions` | `together_seconds integer NOT NULL DEFAULT 0`; `decide_until`, `decided_at`, `decision` (`enough`, `not_enough`, `called_again`, `to_office`), `decided_by` FK users or `decided_by_system`, the last four set together | **the clock of the one open question.** `call_drops.hold_until` cannot be it: `call_drops_hold_check` allows it for the doctor only (`2026_12_13_000610` line 120) |
+| `call_sessions` | `together_seconds integer NOT NULL DEFAULT 0`; `decide_until`, `decided_at`, `decision` (`enough`, `not_enough`, `called_again`, `cancelled`, `to_office`), `decided_by` FK users or `decided_by_system`, the last four set together; only `to_office` may be replaced, once, by the office | **the clock of the one open question.** `call_drops.hold_until` cannot be it: `call_drops_hold_check` allows it for the doctor only (`2026_12_13_000610` line 120) |
 | `call_sessions` | partial UNIQUE (`consult_id`) `WHERE ended_at IS NULL` | one open room per consult, held by the database |
 | `call_sessions` | `end_reason` gets `consent_refused`, `time_limit`, `before_gate` | three ends that exist |
 | `call_participants` | partial UNIQUE (`call_session_id`, `user_id`) `WHERE user_id IS NOT NULL` | one person, one place |
 | `call_participants` | `connected boolean NOT NULL DEFAULT false`, `token_at`, `tried_at`, `tried_reason`, `seen_at`, `removed_at`, `removed_reason`, `video_seconds integer NOT NULL DEFAULT 0`, `device_session_id` | who is there now; who wanted to come in and was never seen (11); who was taken out; seconds of picture (12); which device |
 | NEW `call_rings` | `id`, `call_session_id` FK, `rung_by` FK users, `rung_at`, `sms_at`, `answered_at`, `declined_at`, `ended_at`; at most one of the last three "answers"; partial UNIQUE (`call_session_id`) `WHERE ended_at IS NULL` | the proof that the doctor called; one ring at a time; one SMS per ring |
 | NEW `call_look_gaps` | `call_session_id` FK or NULL (NULL = no room was open), `started_at`, `ended_at`; append-only | more than 60 seconds between two good looks: "unknown" instead of a no-show (11), whether the call server or our own job stood still |
+| NEW `call_look_state` | one row: `last_good_at`, `livekit_started_at` | the look before this one, also when no room is open; a new start of LiveKit (10) |
 | `call_drops` | partial UNIQUE (`call_session_id`, `party`) `WHERE reconnected_at IS NULL AND outcome IS NULL` | one open break per side; its `outcome` follows from `call_sessions.decision` |
 | `call_invites` | `wrong_tries smallint NOT NULL DEFAULT 0`, `terms_version`, CHECK `accepted_at IS NULL OR terms_version IS NOT NULL` | six digits need a limit; the terms were ticked |
 | `consults` | `RowVersion` is not used here: the call moves too often. `service_outcome` needs `service_outcome_note` when it is `not_enough` (CHECK) | "no" needs a sentence (DA-21); when the system decides, it writes a fixed one |
@@ -171,13 +172,13 @@ Each one gets a line in `IndexUseTest`, with 100,000 rows.
 
 Counted from "Measured", where three calls with twelve recordings took about 1.2 processors together.
 
-**What breaks first is the disk, then the recorder.** The health page shows both before that (decision 25, 39).
+**What breaks first is the disk, then the recorder.** The health page shows both before that (25, 39).
 
 ## Decisions
 
 ### Rooms, people, tokens (16a)
 
-1. **LiveKit is raised to 1.14.1 before anything else.** We run 1.13.11 (`infra/local/compose.yaml` line 90; the running container says `"version": "1.13.11"` in its start line). LiveKit 1.14.0 of 10 Dec 2026 "fixes security issues" and says: "We recommend that deployments on v1.13.11 or earlier upgrade" (github.com/livekit/livekit, release v1.14.0, read 24 Dec 2026). Its change 5335 names two that hit us directly: "Clients could choose their own identity", and "A publisher could crash the server process with one crafted packet or message ... every room on the node was dropped". 1.14.1 is of 16 Dec 2026. The upgrade is one line, its own small commit, and must not wait for this package: see "Change requests".
+1. **LiveKit is raised to 1.14.1 before anything else.** We run 1.13.11 (`infra/local/compose.yaml` line 90; the running container says `"version": "1.13.11"` in its start line). LiveKit 1.14.0 of 10 Dec 2026 "fixes security issues" and says: "We recommend that deployments on v1.13.11 or earlier upgrade" (github.com/livekit/livekit, release v1.14.0, read 24 Dec 2026). Its change 5335 names two that hit us directly: "Clients could choose their own identity", and "A publisher could crash the server process with one crafted packet or message ... every room on the node was dropped". 1.14.1 is of 16 Dec 2026. The upgrade is step 0 of this package, one line, its own small commit (CR-16-01).
 2. **A room is one try to call, not one consult.** Its name comes from `call_sessions.id`. spec/03 section 11 and spec/05 section 4 name the room after the consult. Reason: a new room for every call-back makes all older tokens worthless at once, for everybody. `room.auto_create` is off, so a token cannot open a deleted room again. Inside a room LiveKit takes tokens back (5).
 3. **LiveKit learns no names.** The identity in a room is the id of the `call_participants` row; no name, no metadata. The names come from our own server. So neither the logs of LiveKit nor the paths of the recorder hold a person's name.
 4. **One person, one place in a room.** The same person gets the same identity again. A second device pushes the first one out: measured, the first gets `DUPLICATE_IDENTITY` at once. The page says "You moved this call to another device" and does not come back by itself (else the two devices push each other out for ever). The page asks before it takes over. spec/05 wants person plus device; two devices of one person would whistle, and one could listen unseen.
@@ -509,7 +510,7 @@ Failing test first. `PHP` = `php artisan test` in the image on the builder's own
 | The gate does not open one condition short, each condition alone; **the browser of the patient gets no sound before it**; the patient alone for one minute: no track, no recording row, no file | `PHP tests/Feature/Calls/GateTest.php`; `npx playwright test calls/gate` |
 | **Taken out is out** (real server): the old token and the token LiveKit gave are refused, a new one from us lets in; a phone without network while the gate opens comes back | `PHP tests/Feature/Calls/RemovedTest.php` (group `livekit`); `npx playwright test calls/removed` |
 | **The locks of 16a:** under `APP_ENV=production`, and without sample mode, no token; no row says `mode_off` by itself | `PHP tests/Feature/Calls/PracticeLockTest.php` |
-| Presence: there, gone, unknown (server away; **our own job stood still for 13 minutes, then one good look; asked for a token and never seen**); from the start and from `assigned_at`; a guest alone; a no-show is never written on "unknown" | `PHP tests/Feature/Calls/PresenceTest.php` |
+| Presence: there, gone, unknown (server away; LiveKit started anew with a dead browser still in its list; **our own job stood still for 13 minutes, then one good look; asked for a token and never seen**); from the start and from `assigned_at`; a guest alone; a no-show is never written on "unknown" | `PHP tests/Feature/Calls/PresenceTest.php` |
 | **Every end:** one case for each of the 14 rows; both leave and the look comes after 30 and after 310 seconds; the clock with 4 and with 6 minutes together | `PHP tests/Feature/Calls/EveryEndTest.php` |
 | Second device: the first says so and stays out | `npx playwright test calls/two-devices` |
 | Invitation: wrong five times, too late, another account, terms not ticked | `PHP tests/Feature/Calls/InviteTest.php` |
@@ -549,7 +550,7 @@ The same in Barguna, on the networks people have there: WP-26.
 - **The door:** the setting `calls.enabled`. Off: no new tokens, running calls go on, bookings say "calls are not possible at the moment", nobody is written as a no-show.
 - **16a:** revert, `migrate:rollback` to 016000 (tried with rows). WP-12's "unknown" and "practice" come back.
 - **16b alone:** with real patients never by going back: without the recorder no call. Old code cannot read sealed pieces, so `FileStore` with `PieceCipher` goes out one release before the first sealed file.
-- **LiveKit back to 1.13:** possible (nothing of ours depends on 1.14), but it opens the holes again.
+- **LiveKit back to 1.13:** no. It opens the holes again, and people who were taken out could come back (5).
 - **What cannot be undone:** a recording that was deleted after a "no", a view, an SMS.
 
 ## Risks
@@ -592,7 +593,7 @@ The same in Barguna, on the networks people have there: WP-26.
 - **WP-12** gives: `OpenConsult`, `MoveConsult`, `RecordingModeFor`, `ServesConsult`, `CallPresence`, `PatientLine::end()`, `CancelBooking` for the system, the booking states. WP-16 binds `CallPresence`, asked with the moment it counts from (`doctor`, `patient`, `both`, `nobody`, `unknown`, each with the times), and `ServesConsult`, and takes out "practice: end".
 - **WP-13:** WP-16 owes money only through `RefundDoor::owe(...)`, with `call_not_enough` or `consent_refused`. **The release of the doctor's share counts from `consults.ended_at`** (not `closed_at`, which WP-17 writes) **and only when `service_outcome` is `enough`;** empty means the office has not decided.
 - **WP-15:** the SMS "your doctor is calling" goes through its sender; binds `RecordingBasis` for complaints.
-- **WP-17:** `consults.status = 'ended'` is the start of its work; `consults.video_seconds` (12); `ChecklistState::open(consult)`; it closes the consult. Notes may be written while the call runs.
+- **WP-17:** `consults.status = 'ended'` with a `service_outcome` is the start of its work (empty = the office has not decided yet); `consults.video_seconds` (12); `ChecklistState::open(consult)`; it closes the consult. Notes may be written while the call runs.
 - **WP-19:** the call as a component `kit/call/room` with no page around it; `DoctorCallState`; the event `ConsultCallEnded`.
 - **WP-20:** `ListenerToken::for(consult)`: hidden, may hear, may not send, only after the gate, only when `AiListeningStatus` said yes at the start and `DoctorConsentStatus` holds; the map from track to person and role; the events `ConsultCallStarted`, `ConsultCallEnded`, `AiListeningChanged`, at which the listener is removed. Its text lines use the clock of the recording (`offset_ms`), so a line can open the recording at its place. If the listener fails, the call goes on.
 - **WP-23:** builds the locked container (32); `FreeRoom` is asked here too, with the floor of recordings.
