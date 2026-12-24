@@ -10,6 +10,7 @@
     "accounts_errors.consent_purpose_dropped": "নতুন সংস্করণে আগের সংস্করণের সব উদ্দেশ্য থাকতে হবে। নতুন যোগ করা যাবে, বাদ দেওয়া যাবে না।",
     "accounts_errors.consent_required_for_person": "এই মানুষটির জন্য আগে নতুন শর্তে সম্মতি দিতে হবে। তাঁর সম্মতির পাতা খুলুন।",
     "accounts_errors.consent_text_changed": "লেখাটি বদলেছে। পাতাটি আবার খুলে নতুন লেখা পড়ে টিক দিন।",
+    "accounts_errors.list_changed": "এর মধ্যে এটি বদলে গেছে। এখানে এখনকার তালিকা দেখছেন।",
     "accounts_errors.consent_text_frozen": "এই সংস্করণটি প্রকাশিত বা পুরনো, তাই শুধু পড়া যাবে। লেখা বদলাতে নতুন খসড়া সংস্করণ বানান।",
     "accounts_errors.consent_text_incomplete": "আগে বাংলা ও ইংরেজি দুই ভাষায় আলাদা করে শিরোনাম আর লেখা দিন। কিছু প্রকাশ হয়নি।",
     "accounts_errors.consent_tick_required": "চালিয়ে যেতে শর্তের ঘরে টিক দিন।",

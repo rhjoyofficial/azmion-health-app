@@ -23,6 +23,7 @@ use App\Modules\Accounts\Http\Controllers\Web\PreferencesController;
 use App\Modules\Accounts\Http\Controllers\Web\ProfileController;
 use App\Modules\Accounts\Http\Controllers\Web\SharingController;
 use App\Modules\Accounts\Http\Controllers\Web\SignUpController;
+use App\Modules\Accounts\Http\Middleware\BackToList;
 use App\Modules\Accounts\Http\Middleware\BindDataSubject;
 use App\Modules\Accounts\Support\AccountPermissions;
 use App\Modules\Accounts\Support\ConsentPermissions;
@@ -97,14 +98,15 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             Route::get('family', [FamilyController::class, 'index'])->name('family');
             Route::post('family', [FamilyController::class, 'store'])->name('family.store');
         });
+        // A button in an old tab, on something that is gone meanwhile, goes back to its list and not to a bare 404 (BackToList).
         // Inviting asks a step-up; `invites` and the SMS of each invitee phone are counted inside the Action (decision 14, review L8).
         Route::middleware(['can:'.AccountPermissions::FAMILY])->whereUuid(['group', 'invitation', 'member'])->group(function (): void {
             Route::get('family/invite', [InvitationController::class, 'create'])->middleware('throttle:api')->name('family.invite');
             Route::post('family/invitations', [InvitationController::class, 'store'])->middleware(['step_up', 'throttle:api'])->name('family.invitations.first');
-            Route::post('family/{group}/invitations', [InvitationController::class, 'store'])->middleware(['step_up', 'throttle:api'])->name('family.invitations.store');
-            Route::delete('family/{group}/invitations/{invitation}', [InvitationController::class, 'destroy'])->middleware('throttle:api')->name('family.invitations.destroy');
-            Route::delete('family/{group}/members/{member}', [FamilyController::class, 'removeMember'])->middleware('throttle:api')->name('family.members.destroy');
-            Route::post('family/{group}/holder', [FamilyController::class, 'transfer'])->middleware(['step_up', 'throttle:api'])->name('family.holder');
+            Route::post('family/{group}/invitations', [InvitationController::class, 'store'])->middleware([BackToList::FAMILY, 'step_up', 'throttle:api'])->name('family.invitations.store');
+            Route::delete('family/{group}/invitations/{invitation}', [InvitationController::class, 'destroy'])->middleware([BackToList::FAMILY, 'throttle:api'])->name('family.invitations.destroy');
+            Route::delete('family/{group}/members/{member}', [FamilyController::class, 'removeMember'])->middleware([BackToList::FAMILY, 'throttle:api'])->name('family.members.destroy');
+            Route::post('family/{group}/holder', [FamilyController::class, 'transfer'])->middleware([BackToList::FAMILY, 'step_up', 'throttle:api'])->name('family.holder');
         });
         Route::middleware([$profile, 'throttle:api'])->whereUuid('invitation')->group(function (): void {
             Route::get('invitations', [InvitationController::class, 'index'])->name('invitations');
@@ -122,17 +124,17 @@ Route::prefix('app')->middleware(['auth', 'device-session', 'surface:app', 'idle
             // {link} is loaded and asked for by the Actions: the managing side, or for DELETE also the caregiver. Only
             // widening needs a step-up, so ChangeCaregiverScopes asks for it, not the route (decision 46).
             Route::get('caregiver-links/{link}', [CaregiverController::class, 'show'])->middleware('throttle:api')->name('caregiver-links.show');
-            Route::put('caregiver-links/{link}', [CaregiverController::class, 'update'])->middleware('throttle:api')->name('caregiver-links.update');
-            Route::delete('caregiver-links/{link}', [CaregiverController::class, 'destroy'])->middleware('throttle:api')->name('caregiver-links.destroy');
+            Route::put('caregiver-links/{link}', [CaregiverController::class, 'update'])->middleware([BackToList::CAREGIVERS, 'throttle:api'])->name('caregiver-links.update');
+            Route::delete('caregiver-links/{link}', [CaregiverController::class, 'destroy'])->middleware([BackToList::CAREGIVERS, 'throttle:api'])->name('caregiver-links.destroy');
         });
         Route::middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api'])->whereUuid(['group', 'dependant'])->group(function (): void {
             Route::get('family/dependants/new', [DependantController::class, 'create'])->name('family.dependants.first');
             Route::post('family/dependants', [DependantController::class, 'store'])->name('family.dependants.first.store');
             Route::get('family/{group}/dependants/new', [DependantController::class, 'create'])->name('family.dependants.create');
-            Route::post('family/{group}/dependants', [DependantController::class, 'store'])->name('family.dependants.store');
+            Route::post('family/{group}/dependants', [DependantController::class, 'store'])->middleware(BackToList::FAMILY)->name('family.dependants.store');
             // {dependant}, not {person}: the Action loads the person through the group, and asks PersonAccess itself.
-            Route::delete('family/{group}/dependants/{dependant}', [DependantController::class, 'destroy'])->middleware('step_up')->name('family.dependants.destroy');
-            Route::post('family/{group}/dependants/{dependant}/restore', [DependantController::class, 'restore'])->name('family.dependants.restore');
+            Route::delete('family/{group}/dependants/{dependant}', [DependantController::class, 'destroy'])->middleware([BackToList::FAMILY, 'step_up'])->name('family.dependants.destroy');
+            Route::post('family/{group}/dependants/{dependant}/restore', [DependantController::class, 'restore'])->middleware(BackToList::FAMILY)->name('family.dependants.restore');
         });
         // Group F (decision 38), PA-92: `invites` and the SMS of the number are counted inside StartOwnAccountMove, like every invitation.
         Route::middleware(['can:'.AccountPermissions::DEPENDANTS, 'throttle:api', 'person:manage'])->group(function (): void {
