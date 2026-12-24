@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace App\Modules\Booking\Actions\Booking;
 
 use App\Core\Audit\AuditLogger;
+use App\Core\Auth\Contracts\StillSignedIn;
 use App\Core\Http\ETag;
 use App\Core\Http\StaleWrite;
 use App\Core\Settings\SettingsService;
 use App\Core\Time\Clock;
 use App\Core\Ui\Words;
-use App\Models\User;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Booking\Enums\BookingStatus;
 use App\Modules\Booking\Enums\RefundReason;
@@ -25,12 +25,14 @@ use App\Modules\Booking\Support\RefundShare;
 use App\Modules\Calls\Actions\MoveConsult;
 use App\Modules\Doctors\Support\CannotCome;
 use App\Modules\Doctors\Support\SlotDesk;
+use Illuminate\Auth\AuthenticationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use LogicException;
 
 /**
- * Ends a booking before its start: slot, booking, consult, in this order (plan-WP-12 decisions 29 and 30).
+ * Ends a booking before its start: login, slot, booking, consult, in this order (plan-WP-12 decisions 29 and 30). The login is
+ * asked because money goes back: one that was locked or signed out meanwhile decides nothing. The system has none.
  *
  * What is owed back is worked out here, under the locks, from the rules stored on the booking, and written in the same
  * transaction as the cancel: a paid booking is never cancelled without it, and a debt is decided once. The share the page showed is
@@ -45,6 +47,7 @@ final class CancelBooking
     public function __construct(
         private readonly BookingAccess $access,
         private readonly PersonAccess $people,
+        private readonly StillSignedIn $signedIn,
         private readonly SlotDesk $slots,
         private readonly CannotCome $cannotCome,
         private readonly MoveConsult $moveConsult,
@@ -59,12 +62,16 @@ final class CancelBooking
      * @return Booking as it is now: cancelled. It refuses with a BookingProblem: share_changed, too_late_to_cancel,
      *                 not_open_any_more (409)
      *
+     * @throws AuthenticationException the login was locked or signed out
      * @throws StaleWrite the page is older than the booking
      * @throws ValidationException a place for the money was named that nobody was asked for
      */
     public function handle(string $bookingId, CancelBy $by): Booking
     {
         DB::transaction(function () use ($bookingId, $by): void {
+            if ($by->user !== null) {
+                $this->signedIn->assert($by->user->id);
+            }
             $seen = Booking::query()->findOrFail($bookingId, ['id', 'slot_id']);
             if ($seen->slot_id === null) {
                 throw new LogicException('a booking without a time is ended by the instant line, which comes with 12b');
