@@ -22,8 +22,8 @@ it.each([
 
     const top = () => card.element().getBoundingClientRect().top;
     if (place === 'top') {
-        // The bar of a work page is 64 px high.
-        await expect.poll(top).toBeGreaterThanOrEqual(64);
+        // This page has no bar; toast-under-bar.browser.test.tsx looks at the pages with one.
+        await expect.poll(top).toBeGreaterThanOrEqual(8);
         expect(card.element().getBoundingClientRect().bottom).toBeLessThan(250);
     } else {
         await expect.poll(top).toBeGreaterThan(600);
