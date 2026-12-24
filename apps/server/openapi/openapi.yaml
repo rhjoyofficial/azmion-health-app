@@ -2778,7 +2778,7 @@ components:
                   properties:
                       type: { type: string, enum: [divider] }
         PublicText:
-            description: A live text of the website. A legal text that is still a draft says so in `draft`.
+            description: A live text of the website. A legal text that is still a draft says so in `draft`. `live_at` is the Dhaka day of publishing, never a moment.
             type: object
             additionalProperties: false
             required:
@@ -2792,7 +2792,6 @@ components:
                     seo,
                     draft,
                     live_at,
-                    changed_at,
                 ]
             properties:
                 kind: { type: string, enum: [page, legal, faq, service, post] }
@@ -2811,8 +2810,7 @@ components:
                         title: { type: [string, 'null'] }
                         description: { type: [string, 'null'] }
                 draft: { type: boolean }
-                live_at: { type: string, format: date-time }
-                changed_at: { type: string, format: date-time }
+                live_at: { type: string, format: date }
         PublicPosts:
             type: object
             additionalProperties: false
@@ -2823,15 +2821,13 @@ components:
                     items:
                         type: object
                         additionalProperties: false
-                        required:
-                            [slug, locale, title, summary, live_at, changed_at]
+                        required: [slug, locale, title, summary, live_at]
                         properties:
                             slug: { type: string }
                             locale: { type: string, enum: [bn, en] }
                             title: { type: string }
                             summary: { type: [string, 'null'] }
-                            live_at: { type: string, format: date-time }
-                            changed_at: { type: string, format: date-time }
+                            live_at: { type: string, format: date }
                 next_cursor: { type: [string, 'null'] }
                 has_more: { type: boolean }
         ShownLocale:
