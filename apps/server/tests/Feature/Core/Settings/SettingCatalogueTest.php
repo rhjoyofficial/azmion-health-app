@@ -121,6 +121,8 @@ const CATALOGUE_DEFAULT_CHANGES = [
     // plan-WP-11 decision 5 and R7 point 6: a new limiter, ten applications a day from one address (one hospital or one
     // mobile carrier is one address).
     'rate_limits.doctor_registration' => [10, 1440],
+    // Browser walk of WP-11, L3: the words "(Sample)" of the design file stood on the page of the reviewer.
+    'doctors.approval_checklist' => ['BMDC number checked', 'degree certificate seen', 'NID seen', 'photo matches', 'speciality evidence', 'signed terms'],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */

@@ -70,14 +70,18 @@ it('needs a PIN', function (): void {
     expect(ApplyFixtures::errors())->toHaveKey('pin')->and(Erasing::isErased($doctor))->toBeFalse();
 });
 
-it('is closed once the application was sent, whatever became of it', function (string $status): void {
+it('is closed once the application was sent, whatever became of it', function (string $status, int $answer): void {
     $doctor = Erasing::application($status);
     ApplyFixtures::signIn($doctor);
 
-    ApplyFixtures::send('POST', WP11_WITHDRAW, ['pin' => FactorsFixtures::PIN])->assertNotFound();
+    ApplyFixtures::send('POST', WP11_WITHDRAW, ['pin' => FactorsFixtures::PIN])->assertStatus($answer);
 
     expect(Erasing::isErased($doctor))->toBeFalse();
-})->with(['applied', 'under_review', 'changes_requested', 'rejected', 'approved', 'suspended', 'left']);
+})->with([
+    // Back to the page that says where it stands; one that is open again (sent back, or rejected long ago) never had this button, so there it is not found.
+    'applied' => ['applied', 303], 'under_review' => ['under_review', 303], 'changes_requested' => ['changes_requested', 404], 'rejected' => ['rejected', 404],
+    'approved' => ['approved', 303], 'suspended' => ['suspended', 303], 'left' => ['left', 303],
+]);
 
 it('says only that it cannot be erased yet when a patient with this number is on hold', function (): void {
     $doctor = Erasing::application('draft');

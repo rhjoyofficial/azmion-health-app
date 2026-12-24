@@ -64,7 +64,8 @@ it('rejects an application, erases it on the day the page names, and lets the sa
         ->and(Journey::told($doctor))->toBe(['doctor.application_received', 'doctor.application_rejected']);
     $step = Journey::open('/console/fee-offers', 'console/fee-offers/index');
     expect([$step['threads'][0]['steps'][0]['status'], $step['actions']])->toBe(['withdrawn', ['propose' => null, 'answer' => null, 'withdraw' => null]]);
-    expect(ApplyFixtures::submit($form['consent']['version'])->getStatusCode())->toBeGreaterThanOrEqual(400);
+    ApplyFixtures::submit($form['consent']['version'])->assertStatus(303);
+    expect(ApplyFixtures::errors())->toBe(['form' => ApplyFixtures::words('application_not_open')]);
 
     // The reviewer keeps it one week longer, for a reason; the page then names another day.
     Journey::asStaff($this->lead);
