@@ -32,6 +32,7 @@ use App\Modules\Accounts\Settings\DeletionWaitWithinSecurityLog;
 use App\Modules\Accounts\Settings\ExportLinkWithinRetention;
 use App\Modules\Accounts\Support\AccountsSignInGates;
 use App\Modules\Accounts\Support\AccountWayBack;
+use App\Modules\Accounts\Support\Erasure\UnhandledFiles;
 use App\Modules\Accounts\Support\PatientDisplayNames;
 use App\Modules\Accounts\Support\PersonAccess;
 use App\Modules\Accounts\Support\PersonFacts;
@@ -86,6 +87,8 @@ final class AccountsServiceProvider extends ServiceProvider
         $this->app->tag([
             CaregiverSection::class, ConsentSection::class, FamilySection::class, ProfileSection::class, RequestsSection::class, SecuritySection::class,
         ], PersonDataRegistry::SECTIONS);
+        // plan-WP-18, "Step 0: for the lead", point 2: a file of the person that no built part deletes stops the deletion.
+        $this->app->tag([UnhandledFiles::class], PersonDataRegistry::BLOCKERS);
 
         // Group B (access), plan-WP-08 decision 45: the names of patient accounts, for Core's display-name contracts.
         $this->app->singleton(PatientDisplayNames::class);

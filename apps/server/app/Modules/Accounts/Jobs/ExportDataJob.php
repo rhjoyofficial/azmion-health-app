@@ -18,8 +18,10 @@ use App\Modules\Accounts\Models\Person;
 use App\Modules\Accounts\Support\AccountNotices;
 use App\Modules\Accounts\Support\AskerRight;
 use App\Modules\Accounts\Support\DataRequests;
+use App\Modules\Accounts\Support\Export\CarriedFiles;
 use App\Modules\Accounts\Support\Export\ExportFile;
 use App\Modules\Accounts\Support\Export\FhirShape;
+use App\Modules\Accounts\Support\Export\ZipWriter;
 use App\Modules\Accounts\Support\ExportJobs;
 use App\Modules\Accounts\Support\LostRequests;
 use App\Modules\Accounts\Support\Sections\SecuritySection;
@@ -41,8 +43,8 @@ use Throwable;
  *
  * Safe to run twice: only a `queued` export is built, or a `running` one whose worker died, and it becomes `ready` under the person row lock
  * only while the person is not erased, the request is still open and the one who asked still may (the same question is
- * asked before anything is read); otherwise the export is `expired` and the file deleted again. A section that gives something ExportFile does not write fails the export: nothing is left out in
- * silence. Every try first deletes what an earlier one left in the store. After 3 tries the export is `failed`, operations are told, and the request stays open for them.
+ * asked before anything is read); otherwise the export is `expired` and the file deleted again. A section that gives something ExportFile does not write, or a stored file that may not
+ * go in (CarriedFiles), fails the export: nothing is left out in silence. Every try first deletes what an earlier one left in the store. After 3 tries the export is `failed`, operations are told, and the request stays open for them.
  */
 final class ExportDataJob implements ShouldQueue
 {
@@ -142,7 +144,20 @@ final class ExportDataJob implements ShouldQueue
             throw new RuntimeException('the export did not pass its shape check: '.implode('; ', $shape['errors']));
         }
 
-        $file = $files->storeGenerated(ObjectPath::export($job->id), $built['zip'], 'application/zip', 'my-data.zip', $person->id, $job->requested_by);
+        // Every stored file is looked at before the first one is read, so a refusal costs nothing.
+        $carried = CarriedFiles::of($bundle, $person->id);
+        $zip = new ZipWriter($clock->now());
+        try {
+            foreach ($built['texts'] as $name => $text) {
+                $zip->add($name, $text);
+            }
+            foreach ($carried as ['name' => $name, 'file' => $stored]) {
+                $zip->addStored($name, $files->chunks($stored), $stored->size_bytes);
+            }
+            $file = $files->storeGenerated(ObjectPath::export($job->id), $zip->finish(), 'application/zip', 'my-data.zip', $person->id, $job->requested_by);
+        } finally {
+            $zip->close();
+        }
         try {
             $ready = DB::transaction(function () use ($jobs, $requests, $lost, $settings, $audit, $clock, $job, $file, $built, $shape): bool {
                 $person = $requests->lockPerson($job->person_id);
