@@ -7,6 +7,8 @@
     "console_vault.people.until": "যে সময় পর্যন্ত শেয়ার",
     "console_vault.people.empty": "এখন কোনো রোগী আপনার সাথে কাগজ শেয়ার করছেন না",
     "console_vault.people.empty_hint": "কোনো রোগী আপনার সাথে কাগজ শেয়ার করলে এখানে পাবেন।",
+    "console_vault.people.closed": "এই মুহূর্তে আপনি শেয়ার করা কাগজ দেখতে পারছেন না",
+    "console_vault.people.closed_hint": "আপনার অ্যাকাউন্ট আবার চালু হলে এগুলো এখানেই পাবেন।",
     "console_vault.people.lost": "এই শেয়ার শেষ হয়ে গেছে",
     "console_vault.people.lost_hint": "এই রোগীর কাগজ আর খোলা যাবে না।",
     "console_vault.papers.title": "{name}-এর কাগজ",

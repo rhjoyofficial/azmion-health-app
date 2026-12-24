@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace App\Modules\Vault\Http\Controllers\Console;
 
 use App\Core\Http\ListQuery;
+use App\Core\Http\Paginated;
 use App\Core\Settings\SettingsService;
 use App\Modules\Vault\Actions\Shares\ListSharedWithDoctor;
 use App\Modules\Vault\Http\Resources\SharedRecordResource;
 use App\Modules\Vault\Support\ItemPages;
 use App\Modules\Vault\Support\VaultPages;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
 use Inertia\Response;
 
 /** Shared with me, for a doctor (plan-WP-18 decision 42): the patients, the papers of one, one paper. */
@@ -22,9 +24,26 @@ final class SharedRecordsController
 
     public function index(Request $request): Response
     {
-        $people = $this->shared->people(VaultPages::user($request), ListQuery::from($request));
+        $doctor = VaultPages::user($request);
+        $mayRead = $this->shared->mayRead($doctor);
 
-        return VaultPages::console('shared-records/index', ['people' => $people->through(SharedRecordResource::personRow(...))]);
+        return VaultPages::console('shared-records/index', [
+            'people' => $mayRead
+                ? $this->shared->people($doctor, ListQuery::from($request))->through(SharedRecordResource::personRow(...))
+                : self::noRows(),
+            // An open page asks for its rows alone: the reason why there are none must come with them.
+            'mayRead' => Inertia::always($mayRead),
+        ]);
+    }
+
+    /**
+     * A suspended doctor keeps the menu entry, so its address must open (no entry ends on a 404). It says nothing about the shares.
+     *
+     * @return Paginated<never>
+     */
+    private static function noRows(): Paginated
+    {
+        return new Paginated([], ['limit' => (int) config('core.pagination.default_size'), 'has_more' => false, 'next_cursor' => null], ['next' => null]);
     }
 
     public function person(Request $request): Response

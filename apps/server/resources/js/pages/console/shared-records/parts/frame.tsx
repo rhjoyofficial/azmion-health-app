@@ -6,6 +6,7 @@
 // never holds a name or the title of a paper.
 import { Head, Link } from '@inertiajs/react';
 import { ArrowLeft, CalendarX2, Lock } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/kit/actions/button';
 import { StateBlock } from '@/kit/feedback/state-block';
@@ -54,6 +55,38 @@ export function SharedColumn({
     );
 }
 
+/** One block in place of the whole page: what the doctor cannot see now, and why. */
+export function InPlace({
+    tab,
+    icon,
+    title,
+    message,
+    action,
+}: {
+    tab: string;
+    icon: LucideIcon;
+    title: string;
+    message: string;
+    action?: ReactNode;
+}) {
+    return (
+        <SharedColumn tab={tab}>
+            <div
+                role="alert"
+                className="rounded-md border border-border-default bg-surface-card"
+            >
+                <StateBlock
+                    kind="empty"
+                    icon={icon}
+                    title={title}
+                    message={message}
+                    action={action}
+                />
+            </div>
+        </SharedColumn>
+    );
+}
+
 /** The whole page once the server has said no: nothing of the patient is left on it. */
 export function SharingOver({
     refusal,
@@ -71,38 +104,31 @@ export function SharingOver({
     const ended = refusal === 'ended';
 
     return (
-        <SharedColumn tab={tab}>
-            <div
-                role="alert"
-                className="rounded-md border border-border-default bg-surface-card"
-            >
-                <StateBlock
-                    kind="empty"
-                    icon={ended ? CalendarX2 : Lock}
-                    title={t(
-                        ended
-                            ? `console_vault.ended.${what}`
-                            : 'feedback.error_page.403.title',
-                    )}
-                    message={t(
-                        ended
-                            ? `console_vault.ended.${what}_hint`
-                            : 'feedback.error_page.403.message',
-                    )}
-                    action={
-                        ended && back ? (
-                            <Button
-                                asChild
-                                variant="secondary"
-                                // Large text on a small phone: the words wrap inside the card.
-                                className="max-w-full py-2 text-balance whitespace-normal"
-                            >
-                                <Link href={back.href}>{back.label}</Link>
-                            </Button>
-                        ) : null
-                    }
-                />
-            </div>
-        </SharedColumn>
+        <InPlace
+            tab={tab}
+            icon={ended ? CalendarX2 : Lock}
+            title={t(
+                ended
+                    ? `console_vault.ended.${what}`
+                    : 'feedback.error_page.403.title',
+            )}
+            message={t(
+                ended
+                    ? `console_vault.ended.${what}_hint`
+                    : 'feedback.error_page.403.message',
+            )}
+            action={
+                ended && back ? (
+                    <Button
+                        asChild
+                        variant="secondary"
+                        // Large text on a small phone: the words wrap inside the card.
+                        className="max-w-full py-2 text-balance whitespace-normal"
+                    >
+                        <Link href={back.href}>{back.label}</Link>
+                    </Button>
+                ) : null
+            }
+        />
     );
 }

@@ -7,6 +7,8 @@
     "console_vault.people.until": "Shared until",
     "console_vault.people.empty": "No patient shares papers with you now",
     "console_vault.people.empty_hint": "When a patient shares papers with you, you find them here.",
+    "console_vault.people.closed": "You cannot see shared papers at the moment",
+    "console_vault.people.closed_hint": "When your account is active again, they are here.",
     "console_vault.people.lost": "This sharing has ended",
     "console_vault.people.lost_hint": "The patient's papers can no longer be opened.",
     "console_vault.papers.title": "Papers of {name}",

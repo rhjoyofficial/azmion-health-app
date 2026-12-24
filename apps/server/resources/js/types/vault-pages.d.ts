@@ -488,6 +488,8 @@ export type SharedPersonRow = {
 export type SharedRecordsIndexPageProps = {
     /** Why: the patients; one whose share ended is not in it. Order: endsAt, the soonest first, then id. Who: the doctor. Basis: D42 (R19). */
     people: VaultList<SharedPersonRow>;
+    /** Why: false = this doctor is not approved now (suspended): `people` is empty, and the page says that instead of "nobody shares". It says nothing about whether anybody shares. Sent with every partial reload. Who: the doctor. Basis: D42. */
+    mayRead: boolean;
 };
 
 /** One shared paper. */
