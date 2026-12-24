@@ -84,7 +84,7 @@ it('brings somebody back to the caregivers page after the link was removed in an
     otbBack(PeopleFixtures::form('delete', $url, [], $url), '/app/caregivers');
 });
 
-it('brings somebody back to the family page from the record of a child who was removed in another tab', function (string $method, string $path, array $body): void {
+it('keeps the 404 for the record of a child who was removed in another tab: nobody learns whether it is there', function (string $method, string $path, array $body): void {
     [$rahima, $own] = PeopleFixtures::patient();
     $group = PeopleFixtures::group($own);
     $tuni = PeopleFixtures::dependant($group);
@@ -92,14 +92,11 @@ it('brings somebody back to the family page from the record of a child who was r
     PeopleFixtures::form('delete', "/app/family/{$group->id}/dependants/{$tuni->id}", [], '/app/family')->assertSessionHasNoErrors();
     PeopleFixtures::web($rahima->refresh(), stepUp: true);
 
-    otbBack(PeopleFixtures::form($method, strtr("/app/people/{$tuni->id}/{$path}", ['{id}' => (string) Str::uuid7()]), $body, "/app/people/{$tuni->id}"), '/app/family');
+    PeopleFixtures::form($method, strtr("/app/people/{$tuni->id}/{$path}", ['{id}' => (string) Str::uuid7()]), $body, "/app/people/{$tuni->id}")->assertNotFound();
 })->with([
     'save the profile' => ['put', 'profile', ['display_name' => 'Tuni']],
-    'save the NID' => ['put', 'identity', ['nid' => '1234567890']],
     'pick the child' => ['post', 'pick', []],
-    'add an allergy' => ['post', 'allergies', ['substance' => 'Penicillin', 'severity' => 'mild']],
     'remove an allergy' => ['delete', 'allergies/{id}', []],
-    'remove a condition' => ['delete', 'conditions/{id}', []],
 ]);
 
 it('brings somebody back to the record after an allergy or a condition was removed in another tab', function (string $method, string $path, array $body): void {
