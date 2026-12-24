@@ -1,0 +1,395 @@
+// PA-59, "My shares" (plan-WP-18 decisions 41 and 46, CR-29): which doctor can open which papers and
+// until when; stopping is one tap without a question and without a PIN. A share leaves its trace for
+// 30 days after its end. Own side only; everybody else gets a 404.
+import { Link } from '@inertiajs/react';
+import { CalendarClock, Share2 } from 'lucide-react';
+import { useId, useState } from 'react';
+import {
+    AccountCard,
+    usePlainRun,
+    wrapButton,
+} from '@/kit/accounts/account-page';
+import { LimitLine } from '@/kit/accounts/limit-line';
+import { Button } from '@/kit/actions/button';
+import { Alert } from '@/kit/feedback/alert';
+import { Sheet } from '@/kit/feedback/sheet';
+import { StateBlock } from '@/kit/feedback/state-block';
+import { formatDate, formatDateTime } from '@/kit/i18n/format';
+import { useI18n } from '@/kit/i18n/i18n';
+import { Icon } from '@/kit/icons/icon';
+import type {
+    EndedShareRow,
+    LiveSharePaper,
+    LiveShareRow,
+    ShareWindow,
+    VaultSharesPageProps,
+} from '@/types/vault-pages';
+import { VaultFrame } from './parts/frame';
+import {
+    ShareEndField,
+    endChoices,
+    endOf,
+    noEnd,
+    useEndProblem,
+} from './parts/share-end';
+
+function DoctorName({
+    name,
+    number,
+}: {
+    name: string | null;
+    number: string | null;
+}) {
+    const { t } = useI18n();
+
+    return (
+        <div className="min-w-0">
+            <h3 className="text-body-strong break-words text-text-primary">
+                {name ?? t('vault_pages.shares.no_doctor')}
+            </h3>
+            {number ? (
+                <p className="text-caption-regular text-text-secondary">
+                    {`${t('data.doctor.bmdc')} ${number}`}
+                </p>
+            ) : null}
+        </div>
+    );
+}
+
+/** A later end for one paper of one doctor. */
+function ExtendForm({
+    paper,
+    endsAt,
+    shareWindow,
+    onDone,
+    onRefused,
+}: {
+    paper: LiveSharePaper;
+    endsAt: string;
+    shareWindow: ShareWindow;
+    onDone: () => void;
+    onRefused: () => void;
+}) {
+    const { t, digits } = useI18n();
+    const run = usePlainRun();
+    const problemOf = useEndProblem();
+    const [end, setEnd] = useState(noEnd);
+    const [error, setError] = useState<string>();
+    const [busy, setBusy] = useState(false);
+    const [after] = useState(() => new Date(endsAt));
+    const [possible] = useState(() => {
+        const { hours, days } = endChoices(shareWindow, after);
+
+        return hours.length > 0 || days !== null;
+    });
+
+    return (
+        <form
+            noValidate
+            className="flex flex-col gap-4 px-4 pb-2"
+            onSubmit={(event) => {
+                event.preventDefault();
+
+                const chosen = endOf(end);
+                setError(problemOf(end));
+
+                if (busy || chosen === null) {
+                    return;
+                }
+
+                setBusy(true);
+                run(
+                    { method: 'post', url: paper.extendUrl, data: chosen.body },
+                    {
+                        onSuccess: onDone,
+                        onError: ({ hours, ends_at }) => {
+                            if (hours || ends_at) {
+                                setError(ends_at ?? hours);
+                            } else {
+                                // The words of a refusal stand at the top of the page.
+                                onRefused();
+                            }
+                        },
+                        onFinish: () => setBusy(false),
+                    },
+                );
+            }}
+        >
+            <p className="text-body text-text-secondary">
+                {t('vault_pages.shares.until', {
+                    date: formatDateTime(endsAt, { digits }),
+                })}
+            </p>
+            {possible ? (
+                <>
+                    <ShareEndField
+                        shareWindow={shareWindow}
+                        after={after}
+                        value={end}
+                        onChange={(next) => {
+                            setEnd(next);
+                            setError(undefined);
+                        }}
+                        error={error}
+                    />
+                    <LimitLine sending={busy} />
+                    <Button type="submit" block loading={busy}>
+                        {t('vault_pages.shares.extend')}
+                    </Button>
+                </>
+            ) : (
+                <p className="text-body text-text-primary">
+                    {t('vault_pages.shares.longest')}
+                </p>
+            )}
+        </form>
+    );
+}
+
+function LiveShare({
+    row,
+    several,
+    stopping,
+    onStop,
+    onExtend,
+}: {
+    row: LiveShareRow;
+    /** This doctor has papers under another end time too. */
+    several: boolean;
+    /** The address of the stop that is on its way. */
+    stopping: string | null;
+    onStop: (url: string) => void;
+    onExtend: (paper: LiveSharePaper) => void;
+}) {
+    const { t, digits } = useI18n();
+    const id = useId();
+
+    return (
+        <li className="flex min-w-0 flex-col gap-4 rounded-lg border border-border-default bg-surface-card p-4">
+            <DoctorName name={row.doctorName} number={row.doctorNumber} />
+            <p className="text-body text-text-primary">
+                {t('vault_pages.shares.until', {
+                    date: formatDateTime(row.endsAt, { digits }),
+                })}
+            </p>
+            <ul
+                aria-label={t('vault_pages.shares.papers')}
+                className="flex flex-col gap-4"
+            >
+                {row.papers.map((paper, index) => {
+                    const date = formatDate(paper.startedAt, { digits });
+
+                    return (
+                        <li
+                            key={paper.stopUrl}
+                            className="flex min-w-0 flex-col gap-2 border-t border-border-default pt-4"
+                        >
+                            <p
+                                id={`${id}-${index}`}
+                                className="text-body-strong break-words text-text-primary"
+                            >
+                                {paper.title ??
+                                    t('vault_pages.shares.no_title')}
+                            </p>
+                            <p className="text-caption-regular break-words text-text-secondary">
+                                {paper.sharedByName
+                                    ? t('vault_pages.shares.by', {
+                                          name: paper.sharedByName,
+                                          date,
+                                      })
+                                    : t('vault_pages.shares.since', { date })}
+                            </p>
+                            <div className="flex flex-wrap gap-3">
+                                <Button
+                                    variant="secondary"
+                                    icon={CalendarClock}
+                                    className={wrapButton}
+                                    aria-describedby={`${id}-${index}`}
+                                    disabled={stopping !== null}
+                                    onClick={() => onExtend(paper)}
+                                >
+                                    {t('vault_pages.shares.extend')}
+                                </Button>
+                                <Button
+                                    variant="danger"
+                                    className={wrapButton}
+                                    aria-describedby={`${id}-${index}`}
+                                    disabled={stopping !== null}
+                                    loading={stopping === paper.stopUrl}
+                                    onClick={() => onStop(paper.stopUrl)}
+                                >
+                                    {t('vault_pages.shares.stop')}
+                                </Button>
+                            </div>
+                        </li>
+                    );
+                })}
+            </ul>
+            {row.papers.length > 1 || several ? (
+                <Button
+                    variant="danger"
+                    className={wrapButton}
+                    disabled={stopping !== null}
+                    loading={stopping === row.stopAllUrl}
+                    onClick={() => onStop(row.stopAllUrl)}
+                >
+                    {t('vault_pages.shares.stop_all')}
+                </Button>
+            ) : null}
+        </li>
+    );
+}
+
+function EndedShare({ row }: { row: EndedShareRow }) {
+    const { t, digits } = useI18n();
+
+    return (
+        <li className="flex min-w-0 flex-col gap-1 border-t border-border-default pt-4 first:border-t-0 first:pt-0">
+            <DoctorName name={row.doctorName} number={row.doctorNumber} />
+            <ul
+                aria-label={t('vault_pages.shares.papers')}
+                className="list-disc pl-6 text-body text-text-primary"
+            >
+                {row.titles.map((title, index) => (
+                    <li key={index} className="break-words">
+                        {title ?? t('vault_pages.shares.deleted')}
+                    </li>
+                ))}
+            </ul>
+            {row.sharedByName ? (
+                <p className="text-caption-regular break-words text-text-secondary">
+                    {t('vault_pages.shares.shared_by', {
+                        name: row.sharedByName,
+                    })}
+                </p>
+            ) : null}
+            <p className="text-caption-regular text-text-secondary">
+                {t('vault_pages.shares.from_to', {
+                    start: formatDateTime(row.startedAt, { digits }),
+                    end: formatDateTime(row.endedAt, { digits }),
+                })}
+            </p>
+        </li>
+    );
+}
+
+export default function VaultShares(props: VaultSharesPageProps) {
+    const { t } = useI18n();
+    const run = usePlainRun();
+    const [stopping, setStopping] = useState<string | null>(null);
+    const [done, setDone] = useState<'stopped' | 'extended' | null>(null);
+    const [extending, setExtending] = useState<{
+        paper: LiveSharePaper;
+        endsAt: string;
+    } | null>(null);
+    const { live, ended } = props;
+
+    const stop = (url: string) => {
+        setDone(null);
+        setStopping(url);
+        run(
+            { method: 'delete', url },
+            {
+                onSuccess: () => setDone('stopped'),
+                onFinish: () => setStopping(null),
+            },
+        );
+    };
+
+    return (
+        <VaultFrame
+            title={t('vault_pages.shares.title')}
+            documentTitle={t('vault_pages.shares.title')}
+            intro={t('vault_pages.shares.intro', { name: props.personName })}
+            backUrl={props.backUrl}
+        >
+            <Button asChild className={`self-start ${wrapButton}`}>
+                <Link href={props.newUrl}>
+                    <Icon icon={Share2} />
+                    {t('vault_pages.action.share')}
+                </Link>
+            </Button>
+            {done ? (
+                <Alert
+                    tone="success"
+                    announce
+                    title={t(`vault_pages.shares.${done}`)}
+                />
+            ) : null}
+            <section className="flex flex-col gap-3">
+                <h2 className="text-h2 text-text-primary">
+                    {t('vault_pages.shares.live')}
+                </h2>
+                {live.length === 0 ? (
+                    <StateBlock
+                        kind="empty"
+                        icon={Share2}
+                        title={t('vault_pages.shares.none')}
+                        message={t('vault_pages.shares.none_hint')}
+                    />
+                ) : (
+                    <ul
+                        aria-label={t('vault_pages.shares.live')}
+                        className="flex flex-col gap-4"
+                    >
+                        {live.map((row) => (
+                            <LiveShare
+                                key={`${row.stopAllUrl} ${row.endsAt}`}
+                                row={row}
+                                several={
+                                    live.filter(
+                                        ({ stopAllUrl }) =>
+                                            stopAllUrl === row.stopAllUrl,
+                                    ).length > 1
+                                }
+                                stopping={stopping}
+                                onStop={stop}
+                                onExtend={(paper) => {
+                                    setDone(null);
+                                    setExtending({
+                                        paper,
+                                        endsAt: row.endsAt,
+                                    });
+                                }}
+                            />
+                        ))}
+                    </ul>
+                )}
+            </section>
+            {ended.length > 0 ? (
+                <AccountCard title={t('vault_pages.shares.ended')}>
+                    <ul className="flex flex-col gap-4">
+                        {ended.map((row, index) => (
+                            <EndedShare key={index} row={row} />
+                        ))}
+                    </ul>
+                </AccountCard>
+            ) : null}
+            <Sheet
+                open={extending !== null}
+                onOpenChange={(open) => {
+                    if (!open) {
+                        setExtending(null);
+                    }
+                }}
+                title={t('vault_pages.shares.extend_title')}
+                description={
+                    extending?.paper.title ?? t('vault_pages.shares.no_title')
+                }
+            >
+                {extending ? (
+                    <ExtendForm
+                        paper={extending.paper}
+                        endsAt={extending.endsAt}
+                        shareWindow={props.shareWindow}
+                        onDone={() => {
+                            setExtending(null);
+                            setDone('extended');
+                        }}
+                        onRefused={() => setExtending(null)}
+                    />
+                ) : null}
+            </Sheet>
+        </VaultFrame>
+    );
+}

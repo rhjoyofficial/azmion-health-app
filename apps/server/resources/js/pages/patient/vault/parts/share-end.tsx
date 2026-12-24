@@ -1,0 +1,171 @@
+// How long a share lasts (plan-WP-18 decisions 39, 41 and 48): one of the lengths of the settings, or
+// a day of the person's own, which ends at 11:59 pm in Dhaka. The same choice stands in the share
+// form and in "Extend". The end is always said as a date and a time before anything is sent.
+import { useState } from 'react';
+import { todayInDhaka } from '@/kit/forms/calendar';
+import { DateInput } from '@/kit/forms/date-input';
+import { FormField } from '@/kit/forms/form-field';
+import { RadioGroup } from '@/kit/forms/radio-group';
+import { formatDateTime } from '@/kit/i18n/format';
+import { useI18n } from '@/kit/i18n/i18n';
+import type { ShareWindow } from '@/types/vault-pages';
+
+const HOUR = 60 * 60 * 1000;
+const OWN_DAY = 'day';
+
+/** 11:59 pm of a day in Dhaka (no summer time there). */
+export function endOfDay(day: string): Date {
+    return new Date(`${day}T23:59:00+06:00`);
+}
+
+export type ShareEnd = {
+    /** The hours chosen, `day` for a day of their own, or null while nothing is chosen. */
+    choice: string | null;
+    /** `YYYY-MM-DD`; null while the box is empty or cannot be read. */
+    day: string | null;
+    dayProblem?: string;
+};
+
+export const noEnd: ShareEnd = { choice: null, day: null };
+
+/** The body of the request, and the moment it means; null while no end is chosen. */
+export function endOf(
+    end: ShareEnd,
+    now: Date = new Date(),
+): { at: Date; body: { hours: number } | { ends_at: string } } | null {
+    if (end.choice === null) {
+        return null;
+    }
+
+    if (end.choice !== OWN_DAY) {
+        const hours = Number(end.choice);
+
+        return {
+            at: new Date(now.getTime() + hours * HOUR),
+            body: { hours },
+        };
+    }
+
+    if (end.day === null) {
+        return null;
+    }
+
+    const at = endOfDay(end.day);
+
+    return { at, body: { ends_at: at.toISOString() } };
+}
+
+/** The choices that end after `after`: the lengths, and the first and last day that fit. */
+export function endChoices(
+    { presetHours, maxHours }: ShareWindow,
+    after: Date,
+    now: Date = new Date(),
+) {
+    const moved = (moment: Date, hours: number) =>
+        new Date(moment.getTime() + hours * HOUR);
+    const last = moved(now, maxHours);
+    const lastDay = todayInDhaka(last);
+    const firstDay = todayInDhaka(after);
+    const min =
+        endOfDay(firstDay) > after ? firstDay : todayInDhaka(moved(after, 24));
+    const max =
+        endOfDay(lastDay) <= last ? lastDay : todayInDhaka(moved(last, -24));
+
+    return {
+        hours: presetHours.filter((hours) => moved(now, hours) > after),
+        days: min <= max ? { min, max } : null,
+    };
+}
+
+export function ShareEndField({
+    shareWindow,
+    after,
+    value,
+    onChange,
+    error,
+}: {
+    shareWindow: ShareWindow;
+    /** The end must be later than this: an hour from now, or the end a share has already. */
+    after: Date;
+    value: ShareEnd;
+    onChange: (value: ShareEnd) => void;
+    error?: string;
+}) {
+    const { t, digits } = useI18n();
+    // The choices stay as they were when the form was opened, not one by one while it is read.
+    const [{ hours, days }] = useState(() => endChoices(shareWindow, after));
+    const chosen = endOf(value);
+
+    return (
+        <div className="flex flex-col gap-3">
+            <RadioGroup
+                label={t('vault_pages.end.label')}
+                required
+                error={value.choice === OWN_DAY ? undefined : error}
+                value={value.choice}
+                onChange={(choice) => onChange({ ...value, choice })}
+                options={[
+                    ...hours.map((length) => ({
+                        value: String(length),
+                        label:
+                            length > 24 && length % 24 === 0
+                                ? t('vault_pages.end.days', {
+                                      count: length / 24,
+                                  })
+                                : t('vault_pages.end.hours', { count: length }),
+                    })),
+                    ...(days
+                        ? [
+                              {
+                                  value: OWN_DAY,
+                                  label: t('vault_pages.end.own_day'),
+                              },
+                          ]
+                        : []),
+                ]}
+            />
+            {value.choice === OWN_DAY && days ? (
+                <FormField
+                    label={t('vault_pages.end.day')}
+                    error={error}
+                    required
+                >
+                    {(control) => (
+                        <DateInput
+                            {...control}
+                            value={value.day}
+                            min={days.min}
+                            max={days.max}
+                            onValueChange={(result) =>
+                                onChange({
+                                    ...value,
+                                    day: result.value,
+                                    dayProblem: result.error,
+                                })
+                            }
+                        />
+                    )}
+                </FormField>
+            ) : null}
+            <p role="status" className="text-body text-text-primary">
+                {chosen
+                    ? t('vault_pages.end.ends', {
+                          date: formatDateTime(chosen.at, { digits }),
+                      })
+                    : ''}
+            </p>
+        </div>
+    );
+}
+
+/** Why the form cannot be sent yet, in words. */
+export function useEndProblem(): (end: ShareEnd) => string | undefined {
+    const { t } = useI18n();
+
+    return (end) =>
+        endOf(end) !== null
+            ? undefined
+            : end.choice === null
+              ? t('vault_pages.end.missing')
+              : (end.dayProblem ?? t('vault_pages.end.day_missing'));
+}
