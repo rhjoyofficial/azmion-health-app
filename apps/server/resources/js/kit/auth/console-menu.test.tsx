@@ -6,7 +6,10 @@ import { renderKit } from '@/kit/test/render';
 import { setPageProps } from '@/kit/test/setup';
 import { AuthWorkArea } from './session-timeout-dialog';
 
-function menu(permissions: string[]) {
+function menu(
+    permissions: string[],
+    surface: 'console' | 'patient_web' = 'console',
+) {
     setPageProps(
         {
             auth: { user: { id: 'u1', name: '*******678' }, permissions },
@@ -16,7 +19,11 @@ function menu(permissions: string[]) {
         '/console/application',
     );
     renderKit(
-        <AuthWorkArea surface="console" title="x" activeKey="application">
+        <AuthWorkArea
+            surface={surface}
+            title="x"
+            activeKey={surface === 'console' ? 'application' : 'bookings'}
+        >
             <p>page</p>
         </AuthWorkArea>,
     );
@@ -45,4 +52,11 @@ it('shows the booked consults to a doctor who may read them, and to nobody else'
 
 it('hides the booked consults from an applicant', () => {
     expect(menu([])).not.toContain(consults);
+});
+
+it('leads a patient to the doctors and to the own consults', () => {
+    const entries = menu([], 'patient_web');
+
+    expect(entries).toContain(w('en', 'nav.patient.book'));
+    expect(entries).toContain(w('en', 'nav.patient.consults'));
 });
