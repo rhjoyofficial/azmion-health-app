@@ -13,6 +13,9 @@ use Illuminate\Support\Facades\DB;
  *   version of the page the reviewer saw, the film and what was ticked.
  * - Both are proof: never changed, never deleted, and the video they point at stays as well (RESTRICT). One door: a sample
  *   video, while sample:reset holds it open (dorodi.sample_reset, set by SampleRunner only).
+ * - health_videos_answer_has_row: a video leaves `in_review` with an answer only when that answer stands in the reviews, with the
+ *   same film, person and time. Without it "sent back" could be lost, and the short way to `published` would be open again.
+ *   Asked at the end of the transaction, so the row and the move may come in either order.
  * - health_video_waits_for_person() reads the reviews now: a video that was sent back last, or that somebody else took off
  *   with no approval after it, needs a person. NOT EXISTS, because a video may never have had a review.
  */
@@ -87,6 +90,24 @@ return new class extends Migration
             CREATE TRIGGER health_video_reviews_no_truncate BEFORE TRUNCATE ON health_video_reviews
                 FOR EACH STATEMENT EXECUTE FUNCTION core_refuse_change();
 
+            CREATE OR REPLACE FUNCTION health_video_answer_has_row() RETURNS trigger
+            LANGUAGE plpgsql AS $$
+            BEGIN
+                IF NOT EXISTS (SELECT 1 FROM health_video_reviews r
+                                WHERE r.video_id = NEW.id AND r.source_file_id = NEW.source_file_id
+                                  AND r.reviewer_id = NEW.reviewed_by AND r.decided_at = NEW.reviewed_at
+                                  AND r.decision = CASE NEW.status WHEN 'published' THEN 'approved' ELSE 'sent_back' END) THEN
+                    RAISE EXCEPTION 'health video %: its answer needs a row in health_video_reviews (same film, reviewer, time and decision)', NEW.id
+                        USING ERRCODE = 'check_violation';
+                END IF;
+                RETURN NULL;
+            END;
+            $$;
+            CREATE CONSTRAINT TRIGGER health_videos_answer_has_row AFTER UPDATE ON health_videos
+                DEFERRABLE INITIALLY DEFERRED
+                FOR EACH ROW WHEN (OLD.status = 'in_review' AND NEW.status IN ('published','rejected'))
+                EXECUTE FUNCTION health_video_answer_has_row();
+
             CREATE OR REPLACE FUNCTION health_video_waits_for_person(video uuid, uploader uuid, taken_off_by uuid, taken_off_at timestamptz)
             RETURNS boolean
             LANGUAGE plpgsql AS $$
@@ -107,6 +128,8 @@ return new class extends Migration
     public function down(): void
     {
         DB::unprepared(<<<'SQL'
+            DROP TRIGGER health_videos_answer_has_row ON health_videos;
+            DROP FUNCTION health_video_answer_has_row();
             CREATE OR REPLACE FUNCTION health_video_waits_for_person(video uuid, uploader uuid, taken_off_by uuid, taken_off_at timestamptz)
             RETURNS boolean
             LANGUAGE plpgsql AS $$

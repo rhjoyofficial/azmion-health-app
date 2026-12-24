@@ -9,6 +9,7 @@ use App\Models\User;
 use App\Modules\Doctors\Models\Doctor;
 use App\Modules\Education\Models\HealthVideo;
 use App\Modules\Education\Models\HealthVideoRendition;
+use App\Modules\Education\Models\HealthVideoReview;
 use App\Modules\Education\Models\HealthVideoTopic;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Factories\Factory;
@@ -99,8 +100,13 @@ final class HealthVideoFactory extends Factory
         }
         $video->update(['status' => 'in_review', 'submitted_at' => $now->subMinute()]);
         if ($to === 'rejected') {
+            // The answer and its row belong together (health_videos_answer_has_row).
+            $review = HealthVideoReview::query()->create([
+                'video_id' => $video->id, 'row_version' => 'sample', 'source_file_id' => $video->source_file_id, 'reviewer_id' => self::staffId(),
+                'decision' => 'sent_back', 'checks' => ['sample' => true], 'note' => 'Sample: please cite a source', 'decided_at' => $now,
+            ]);
             $video->update([
-                'status' => 'rejected', 'reviewed_by' => self::staffId(), 'reviewed_at' => $now,
+                'status' => 'rejected', 'reviewed_by' => $review->reviewer_id, 'reviewed_at' => $now,
                 'review_note' => 'Sample: please cite a source',
             ]);
         }

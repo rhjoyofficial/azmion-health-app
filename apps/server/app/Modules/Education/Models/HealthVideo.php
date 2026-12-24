@@ -25,7 +25,8 @@ use Illuminate\Support\Str;
  *   way to `draft` ("another film"), which empties the film, its length, the cover and the subtitles;
  * - `ready`, `in_review` or `published` unless both renditions (standard and low_data) are ready, and any change of them there;
  * - a change of title, text, topic, language, cover, subtitles or speech of a doctor's video in `in_review` and `published`;
- * - a reviewer who is the uploader; leaving review without a reviewer; a review that stays on the row of a video on its way;
+ * - a reviewer who is the uploader; leaving review without a reviewer, or without the same answer in health_video_reviews (asked
+ *   at the end of the transaction); a review that stays on the row of a video on its way;
  * - `published` without a review for a video that staff took off or sent back last (health_video_waits_for_person());
  * - `is_public` on a video that is not published, on a doctor's video nobody reviewed or whose doctor said no, and on one with
  *   speech and no subtitles;
