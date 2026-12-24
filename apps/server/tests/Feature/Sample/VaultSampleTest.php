@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Core\Files\Encryption;
 use App\Core\Files\FileStore;
 use App\Core\Files\Models\StoredFile;
 use App\Core\Sample\Models\SampleDataRun;
@@ -88,7 +89,7 @@ it('draws the pictures itself: a real picture for each page, encrypted, in the s
         $size = getimagesizefromstring(app(FileStore::class)->read($file));
 
         expect([$size[0] ?? null, $size[1] ?? null, $size['mime'] ?? null])->toBe([$page->width_px, $page->height_px, 'image/jpeg'])
-            ->and($file->encryption)->toBe('envelope')
+            ->and($file->encryption)->toBe(Encryption::Envelope)
             ->and($file->object_key)->toStartWith("persons/{$file->owner_person_id}/pages/");
     }
 });
@@ -129,7 +130,7 @@ it('leaves a paper alone that a tester deleted: the next seed does not bring it 
 });
 
 it('takes everything in the vaults of the sample people away, bytes included, and nothing of a real person', function (): void {
-    $real = Person::factory()->create();
+    $real = Person::factory()->create(['is_sample' => false]);
     $paper = VaultPapers::paper($real, 2, ['title' => 'A real paper'], withBytes: true);
     Observation::factory()->create(['person_id' => $real->id]);
     $before = [];

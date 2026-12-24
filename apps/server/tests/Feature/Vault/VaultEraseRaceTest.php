@@ -30,8 +30,9 @@ use Tests\Support\VaultRace;
  * hold the row of the person, so the second one looks again: nothing is shared of an erased person, and what was added just
  * before is erased with the rest.
  *
- * With the erasure first it is the real RunDeletion. With the erasure second the account is still open, which cannot happen
- * after the accept: that is the worst case, in which the other side was let in, and the sections run by themselves.
+ * After the accept the account is switched off, so a share is refused before it waits for anything; a delete waits, and meets
+ * the real RunDeletion. In the other cases the account is still open when the second side is let in: that is the worst case,
+ * and there the sections run by themselves.
  */
 
 beforeEach(function (): void {
@@ -76,6 +77,15 @@ function verRaceDue(VaultRace $race): DataRightsRequest
     return $request;
 }
 
+/** The sections that end the shares and empty the vault, as RunDeletion runs them. */
+function verRaceSections(string $personId, string $userId): void
+{
+    $ctx = new ErasureContext(new ErasureRun('data_rights', 'data_rights.deletion_request', 'race', (string) Str::uuid7()), $personId, $userId);
+    foreach (['accounts.caregivers', 'vault.items'] as $section) {
+        app(PersonDataRegistry::class)->section($section)?->erase($personId, $ctx);
+    }
+}
+
 it('refuses who comes after the erasure, and nothing of the person is shared', function (string $move, string $isolation): void {
     $request = verRaceDue($this->race);
 
@@ -84,6 +94,18 @@ it('refuses who comes after the erasure, and nothing of the person is shared', f
     expect($answers)->toBe(['ok', 'not_found'])
         ->and(($this->state)())->toBe([0, [['deleted', 'Deleted item']]])
         ->and($this->race->value('SELECT status FROM data_rights_requests WHERE id = ?', [$request->id]))->toBe('done')
+        ->and((int) $this->race->value('SELECT count(*) FROM access_grants WHERE person_id = ?', [$this->person->id]))->toBe(0);
+})->with(['delete'])->with(VaultRace::LEVELS);
+
+it('refuses who was let in while the account was still open, and waited', function (string $move, string $isolation): void {
+    $answers = $this->race->overlap($isolation, function (): void {
+        app(PersonRow::class)->lock($this->person->id);
+        DeletionFixtures::off($this->person);
+        verRaceSections($this->person->id, $this->user->id);
+    }, $this->moves[$move]);
+
+    expect($answers)->toBe(['ok', 'not_found'])
+        ->and(($this->state)())->toBe([0, [['deleted', 'Deleted item']]])
         ->and((int) $this->race->value('SELECT count(*) FROM access_grants WHERE person_id = ?', [$this->person->id]))->toBe(0);
 })->with(['delete', 'share'])->with(VaultRace::LEVELS);
 
@@ -94,10 +116,7 @@ it('erases what was written a moment before', function (string $move, string $is
     };
     $erase = fn () => DB::transaction(function (): void {
         app(PersonRow::class)->lock($this->person->id);
-        $ctx = new ErasureContext(new ErasureRun('data_rights', 'data_rights.deletion_request', 'race', (string) Str::uuid7()), $this->person->id, $this->user->id);
-        foreach (['accounts.caregivers', 'vault.items'] as $section) {
-            app(PersonDataRegistry::class)->section($section)?->erase($this->person->id, $ctx);
-        }
+        verRaceSections($this->person->id, $this->user->id);
     }, 2);
 
     $answers = $this->race->overlap($isolation, $first, $erase);
