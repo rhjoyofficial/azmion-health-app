@@ -51,7 +51,11 @@ final class ReadTimeline
         return $query->defaultSort('-occurred_at')->cursor($entries);
     }
 
-    /** What this reader may see beside the papers. @return list<TimelineRef> */
+    /**
+     * What this reader may see beside the papers.
+     *
+     * @return list<TimelineRef>
+     */
     private function refsOf(User $viewer, string $personId): array
     {
         $needs = [

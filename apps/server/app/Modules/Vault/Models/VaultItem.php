@@ -21,6 +21,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
  * service_order_id (WP-05) point at other modules: uuid attributes, not relations (module rule).
  * Plain model: no business rule here; the module's Actions own the rules.
  *
+ * @property CarbonImmutable $occurred_on the day on the paper
  * @property string|null $original_file_id the kept original PDF (018000)
  * @property CarbonImmutable|null $purged_at title and files are gone (018000)
  */

@@ -64,7 +64,11 @@ final class SweepVaultFilesJob implements ShouldQueue
         }
     }
 
-    /** The next files in the order of their ids, which is the order they were made in. @return Collection<int, StoredFile> */
+    /**
+     * The next files in the order of their ids, which is the order they were made in.
+     *
+     * @return Collection<int, StoredFile>
+     */
     private function look(CarbonImmutable $now): Collection
     {
         $files = StoredFile::query()->whereNull('files.deleted_at')->where('files.bucket', Bucket::Vault->value)

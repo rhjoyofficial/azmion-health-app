@@ -47,7 +47,11 @@ final class UpdateVaultItem
         }, 2);
     }
 
-    /** Never the title: it can name an illness. @return array<string, string> */
+    /**
+     * Never the title: it can name an illness.
+     *
+     * @return array<string, string>
+     */
     private static function forAudit(VaultItem $item): array
     {
         return ['kind' => $item->kind, 'occurred_on' => $item->occurred_on->format('Y-m-d')];

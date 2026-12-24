@@ -14,7 +14,11 @@ use App\Modules\Vault\Support\OwnSideOfPaper;
  */
 final class VaultItemResource
 {
-    /** A row of a list. @return array<string, mixed> */
+    /**
+     * A row of a list.
+     *
+     * @return array<string, mixed>
+     */
     public static function row(VaultItem $item, int $pages): array
     {
         return [

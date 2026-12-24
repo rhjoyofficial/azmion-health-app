@@ -86,8 +86,8 @@ final class PurgeDeletedVaultFilesJob implements ShouldQueue
         $fileIds = array_values(array_unique(array_filter([...$pages->values()->all(), $item->file_id, $item->original_file_id], is_string(...))));
         $kept = $references->among($fileIds, except: [
             'vault_items' => [$item->id],
-            'vault_item_pages' => array_map(strval(...), $pages->keys()->all()),
-            'upload_sessions' => array_map(strval(...), UploadSession::query()->where('vault_item_id', $item->id)->pluck('id')->all()),
+            'vault_item_pages' => array_values(array_map(strval(...), $pages->keys()->all())),
+            'upload_sessions' => array_values(UploadSession::query()->where('vault_item_id', $item->id)->pluck('id')->all()),
         ]);
         // One that is deleted already was logged by whoever deleted it.
         $files = StoredFile::query()->whereIn('id', array_diff($fileIds, $kept))->whereNull('deleted_at')->orderBy('id')->get();

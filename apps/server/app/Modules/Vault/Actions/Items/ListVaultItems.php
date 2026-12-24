@@ -38,7 +38,12 @@ final class ListVaultItems
         return $page->through(fn (VaultItem $item): array => ['item' => $item, 'pages' => $counts[$item->id] ?? 0]);
     }
 
-    /** One query for the whole list. @param  list<string>  $itemIds @return array<string, int> */
+    /**
+     * One query for the whole list.
+     *
+     * @param  list<string>  $itemIds
+     * @return array<string, int>
+     */
     private static function pageCounts(array $itemIds): array
     {
         $counts = [];

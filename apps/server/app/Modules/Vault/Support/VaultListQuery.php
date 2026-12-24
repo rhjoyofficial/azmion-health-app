@@ -27,7 +27,11 @@ final class VaultListQuery
         return ListQuery::from($request)->defaultLimit(self::ROWS);
     }
 
-    /** The page of a search that could not be used. @return Paginated<never> */
+    /**
+     * The page of a search that could not be used.
+     *
+     * @return Paginated<never>
+     */
     public static function nothing(): Paginated
     {
         return new Paginated([], ['limit' => self::ROWS, 'has_more' => false, 'next_cursor' => null], ['next' => null]);
