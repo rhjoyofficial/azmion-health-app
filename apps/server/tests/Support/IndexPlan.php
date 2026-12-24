@@ -22,9 +22,12 @@ final class IndexPlan
         // Fresh statistics for every table the query reads (inside this test's transaction, rolled back after): rows other
         // tests committed and deleted (the race tests) leave statistics that let PostgreSQL 18 pick a skip scan on an
         // unrelated index whose cost on a near-empty table is close (13 Dec, bookings_id_doctor_unique; flaky 1 run in 5).
-        preg_match_all('/\b(?:FROM|JOIN)\s+([a-z_]+)/i', $sql, $tables);
+        // Eloquent writes the names in quotes; a name the query gives itself (WITH) is no table.
+        preg_match_all('/\b(?:FROM|JOIN)\s+"?([a-z_][a-z0-9_]*)"?/i', $sql, $tables);
         foreach (array_unique($tables[1]) as $table) {
-            DB::statement('ANALYZE '.$table);
+            if (DB::scalar('SELECT to_regclass(?) IS NOT NULL', [$table]) === true) {
+                DB::statement('ANALYZE '.$table);
+            }
         }
         DB::statement('SET LOCAL enable_seqscan = off');
         // A plan that needs a Sort loses to one that reads an index in order: PostgreSQL 18 counts disabled nodes before
