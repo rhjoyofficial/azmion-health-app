@@ -219,6 +219,50 @@ describe('pages', () => {
     });
 });
 
+describe('letters that may be wrong', () => {
+    const doubtful = () =>
+        engine.draw.mockImplementationOnce(() =>
+            Promise.resolve({
+                canvas: bigCanvas(),
+                share: 1,
+                lettersUncertain: true,
+            }),
+        );
+
+    it('shows the page and says so in one line, for this page alone', async () => {
+        const user = userEvent.setup();
+        doubtful();
+        renderKit(<PdfViewer {...props} />);
+
+        expect(
+            await screen.findByText(
+                'Some letters may look wrong: a font is missing in this file.',
+            ),
+        ).toBeVisible();
+        expect(document.querySelectorAll('canvas')).toHaveLength(1);
+        expect(screen.queryByRole('alert')).toBeNull();
+
+        await user.click(screen.getByRole('button', { name: 'Next page' }));
+        await screen.findByRole('img', { name: /page 2 of 3/ });
+        await waitFor(() =>
+            expect(
+                screen.queryByText(/Some letters may look wrong/),
+            ).toBeNull(),
+        );
+    });
+
+    it('says it in Bangla too', async () => {
+        doubtful();
+        renderKit(<PdfViewer {...props} />, { locale: 'bn' });
+
+        expect(
+            await screen.findByText(
+                'কিছু অক্ষর ভুল দেখাতে পারে: এই ফাইলে একটি ফন্ট নেই।',
+            ),
+        ).toBeInTheDocument();
+    });
+});
+
 describe('size and keys', () => {
     it('makes the page larger and smaller in steps, and back to the width', async () => {
         const user = userEvent.setup();
