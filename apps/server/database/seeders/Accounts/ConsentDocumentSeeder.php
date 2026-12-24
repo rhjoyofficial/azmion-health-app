@@ -49,6 +49,11 @@ final class ConsentDocumentSeeder extends Seeder
                 'bn' => ['ডাক্তারদের জন্য শর্ত', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি দরদীতে ডাক্তার হিসেবে কাজ করার শর্ত পড়েছি এবং মেনে নিচ্ছি। আমার দেওয়া তথ্য ও কাগজপত্র সঠিক।\n\nআমি জানি পরামর্শের কল রেকর্ড করা হতে পারে, এবং আমাকে সাহায্য করতে এআই কল শুনতে পারে। রোগীর চিকিৎসার সব সিদ্ধান্ত আমার নিজের।"],
                 'en' => ['Terms for doctors', "{$mark} Legal draft, not final.\n\nI have read and accept the terms for working as a doctor on Dorodi. The information and documents I gave are correct.\n\nI know a consultation call may be recorded, and an AI assistant may listen to help me. Every decision about a patient's treatment is my own."],
             ]],
+            // plan-WP-12 decision 25: asked for each consult, never at sign-up. A caregiver with the scope may say it for the patient.
+            ['consult_consent', 'patient', 1, true, null, '{consult}', [
+                'bn' => ['এই পরামর্শের সম্মতি', "{$mark} আইনি খসড়া, চূড়ান্ত নয়।\n\nআমি এই ডাক্তারের সাথে ভিডিও বা অডিও কলে পরামর্শ নিতে রাজি। আমি জানি, কলে শরীর পরীক্ষা করা যায় না, তাই ডাক্তার আমাকে সরাসরি হাসপাতালে যেতে বলতে পারেন।\n\nডাক্তার আমার দেওয়া ফর্ম ও আমার স্বাস্থ্যের তথ্য দেখবেন, শুধু এই পরামর্শের জন্য।\n\nজরুরি অবস্থায় আমি অপেক্ষা করব না। ৯৯৯ নম্বরে ফোন করব বা কাছের হাসপাতালে যাব।"],
+                'en' => ['Consent to this consult', "{$mark} Legal draft, not final.\n\nI agree to a consult with this doctor by video or audio call. I know that a call cannot replace an examination in person, so the doctor may send me to a hospital.\n\nThe doctor sees the form I filled in and my health information, for this consult only.\n\nIn an emergency I do not wait. I call 999 or go to the nearest hospital."],
+            ]],
         ];
 
         $rows = [];

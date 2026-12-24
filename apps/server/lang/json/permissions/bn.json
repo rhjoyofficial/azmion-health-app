@@ -51,6 +51,7 @@
     "permissions.booking.consults.book": "নির্ধারিত পরামর্শ বুক করা",
     "permissions.booking.queue.join": "তাৎক্ষণিক জিপি সারিতে যোগ দেওয়া",
     "permissions.booking.bookings.change": "বুকিং পিছানো বা বাতিল (রোগীর দিক)",
+    "permissions.booking.bookings.read_office": "বুকিংয়ের তালিকা দেখা (অফিস)",
     "permissions.booking.intake.fill": "প্রাথমিক তথ্যের ফর্ম পূরণ ও ভয়েস নোট",
     "permissions.booking.intake.read": "প্রাথমিক তথ্যের ফর্ম ও ভয়েস নোট পড়া",
     "permissions.booking.referrals.create": "রেফার করা বা দ্বিতীয় মতামত চাওয়া",

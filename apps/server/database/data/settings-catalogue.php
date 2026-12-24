@@ -89,6 +89,10 @@ declare(strict_types=1);
  *   retention.doctor_applications.rejected_days, retention.doctor_applications.max_keep_years, payments.fee.min_taka,
  *   payments.fee.max_taka and shifts.max_hours. The approver and recovery rows need step-up, class role: each guards a
  *   two-person rule. The two fee bounds need it, class money.
+ *
+ * Named departures of plan-WP-12 (decision 47; at the end of this file): NEW rate_limits.danger_check [60, 1] (decision 11),
+ * and four rows with spec_row null, class none: booking.max_unpaid, booking.max_lapsed_per_day,
+ * booking.danger_check_minutes, intake.voice_note.max_mb. booking.reschedule_min_hours has a new description (CR-36).
  */
 
 return [
@@ -368,7 +372,7 @@ return [
         'min' => 0, 'max' => 168, 'allowed' => null,
         'scopes' => ['global', 'speciality'], 'who' => 'settings.edit', 'effect' => 'new_records',
         'sensitive' => false, 'step_up' => true, 'step_up_class' => 'money',
-        'description' => 'A booking can be rescheduled or cancelled up to this many hours before the start.',
+        'description' => 'A booking can be moved up to this many hours before the start. It can be cancelled until the start, but in these last hours nothing is paid back (CR-36).',
     ],
     [
         'key' => 'booking.max_reschedules', 'spec_row' => 'booking.max_reschedules', 'type' => 'int',
@@ -2081,5 +2085,46 @@ return [
         'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
         'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
         'description' => 'Longest duty shift, in hours.',
+    ],
+    // Booking (plan-WP-12 decision 47; no spec/08 rows: named departures, and one new limiter)
+    [
+        'key' => 'rate_limits.danger_check', 'spec_row' => 'rate_limits.<limiter>', 'type' => 'json',
+        'default' => [60, 1],
+        'min' => 1, 'max' => 10000, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => true, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Rate limit on danger-sign checks, per user, or per IP for a visitor: [count, minutes]. The answer over the limit still shows the emergency numbers.',
+    ],
+    [
+        'key' => 'booking.max_unpaid', 'spec_row' => null, 'type' => 'int',
+        'default' => 2,
+        'min' => 1, 'max' => 10, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Bookings one login may hold at the same time while they wait for payment.',
+    ],
+    [
+        'key' => 'booking.max_lapsed_per_day', 'spec_row' => null, 'type' => 'int',
+        'default' => 5,
+        'min' => 1, 'max' => 50, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Bookings one login may let run out unpaid in 24 hours before new bookings are refused.',
+    ],
+    [
+        'key' => 'booking.danger_check_minutes', 'spec_row' => null, 'type' => 'int',
+        'default' => 30,
+        'min' => 5, 'max' => 240, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Minutes a danger-sign check with no sign ticked stays good for a booking.',
+    ],
+    [
+        'key' => 'intake.voice_note.max_mb', 'spec_row' => null, 'type' => 'int',
+        'default' => 3,
+        'min' => 1, 'max' => 20, 'allowed' => null,
+        'scopes' => ['global'], 'who' => 'settings.edit', 'effect' => 'now',
+        'sensitive' => false, 'step_up' => false, 'step_up_class' => 'none',
+        'description' => 'Largest intake voice note, in megabytes.',
     ],
 ];
