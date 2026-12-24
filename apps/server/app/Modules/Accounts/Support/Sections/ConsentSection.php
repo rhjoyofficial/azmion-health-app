@@ -25,8 +25,12 @@ final class ConsentSection implements PersonDataSection
 {
     public const string KEY = 'accounts.consent';
 
-    public function __construct(private readonly Families $families, private readonly FormerFamily $former, private readonly Clock $clock,
-        private readonly ConsentAnswers $answers) {}
+    public function __construct(
+        private readonly Families $families,
+        private readonly FormerFamily $former,
+        private readonly Clock $clock,
+        private readonly ConsentAnswers $answers,
+    ) {}
 
     public function key(): string
     {
