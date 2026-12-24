@@ -12,9 +12,10 @@ final class UploadLimits
 {
     /**
      * The smallest target size of a page, in KB: under it small print is no longer readable. The setting
-     * `uploads.target_kb` never goes below it. SAMPLE: the readability test on real reports gives the real number.
+     * `uploads.target_kb` never goes below it. Measured on a drawn, dense A4 lab report: 464 KB at 1280 px, where the print
+     * is clean. SAMPLE until the medical lead has seen the prints (evidence/wp-18).
      */
-    public const int MIN_TARGET_KB = 300;
+    public const int MIN_TARGET_KB = 500;
 
     /** The long side of a page picture never goes below this, in px. */
     public const int MIN_EDGE_PX = 900;
