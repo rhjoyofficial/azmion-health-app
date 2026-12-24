@@ -345,7 +345,7 @@ describe('sample:seed', function (): void {
     it('writes the WP-09 seed version on the run', function (): void {
         sampleDataSeed();
 
-        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp11-1');
+        expect(SampleDataRun::query()->where('action', 'seed')->sole()->seed_version)->toBe('wp12a-1');
     });
 
     it('adds no row on a second seed (idempotent, R8: no new rule set version)', function (): void {

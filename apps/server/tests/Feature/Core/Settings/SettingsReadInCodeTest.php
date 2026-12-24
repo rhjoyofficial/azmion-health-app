@@ -37,17 +37,17 @@ use Database\Seeders\Core\SettingDefinitionSeeder;
 // WP-08 and WP-11 joined, counted from the list: 175.
 // plan-WP-11 group B: the review page reads doctors.approval_checklist: 171 to 170.
 // plan-WP-11 decision 50: RecoveryPairRule reads doctors.account_recovery.second_admin_hours: 170 to 169.
-const SETTINGS_NOT_READ_YET_MAX = 169;
+// plan-WP-12 step 1: booking, its rules and the reading time of a doctor are read now (12 keys), two new rows wait: 169 to 159.
+const SETTINGS_NOT_READ_YET_MAX = 158;
 
 const SETTINGS_NOT_READ_YET = [
-    'access.consult_window_days', 'access.emergency_minutes', 'access.emergency_notify_patient',
+    'access.emergency_minutes', 'access.emergency_notify_patient',
     'access.emergency_review_days',
     'ai.adapter.llm', 'ai.adapter.ocr',
     'ai.adapter.stt_batch', 'ai.adapter.stt_live', 'ai.breaker_failures', 'ai.confidence_bands',
     'ai.daily_budget_usd_micros', 'ai.helper.rule_text', 'ai.indicator', 'ai.live_batch_ms',
     'ai.prompt_min_gap_seconds', 'ai.usd_to_bdt_rate', 'ai.vendor_mode', 'alerts.critical_ack_minutes',
     'api.v1_sunset_days', 'app.min_version', 'app_lock.background_seconds', 'booking.doctor_drop_hold_minutes',
-    'booking.hold_minutes', 'booking.max_reschedules', 'booking.reschedule_min_hours',
     'calls.invite_code.expiry_minutes', 'calls.ring_seconds', 'calls.room_empty_seconds',
     'calls.sms_fallback_seconds', 'calls.token_minutes', 'complaints.resolve_days',
     'consult.types', 'coverage.outside_text', 'doctor.brief',
@@ -61,8 +61,8 @@ const SETTINGS_NOT_READ_YET = [
     'lang.number_grouping',
     'low_data.image_max_kb', 'low_data.video_off_by_default', 'loyalty.enabled',
     'loyalty.stack_with_perk', 'loyalty.window_days', 'money.two_person_threshold_taka',
-    'noshow.doctor_flag_after_count', 'noshow.doctor_grace_minutes', 'noshow.patient_fee_kept_bp',
-    'noshow.patient_grace_minutes', 'notifications.lock_screen_detail', 'notifications.quiet_hours',
+    'noshow.doctor_flag_after_count',
+    'notifications.lock_screen_detail', 'notifications.quiet_hours',
     'pass.decision_minutes', 'payments.discount_borne_by',
     'payments.gateway_fee_on_refund', 'payments.money_model',
     'payments.sslcommerz_ipn_ips', 'payouts.bank_change_cooloff_hours', 'payouts.earnings_hold_days',
@@ -71,9 +71,8 @@ const SETTINGS_NOT_READ_YET = [
     'rate_limits.ai_helper', 'rate_limits.api', 'rate_limits.booking_write', 'rate_limits.exports',
     'rate_limits.hw_lookup', 'rate_limits.media', 'rate_limits.otp_send', 'rate_limits.otp_verify', 'rate_limits.pin_verify',
     'rate_limits.public', 'rate_limits.qr_verify', 'rate_limits.second_step', 'rate_limits.two_factor',
-    'rate_limits.upload', 'rate_limits.webhooks', 'recordings.default_mode', 'recordings.patient_replay_days',
-    'refunds.destination', 'refunds.doctor_no_show_bp', 'refunds.instant_queue_timeout_bp',
-    'refunds.not_enough_service_bp', 'refunds.patient_cancel_full_hours', 'refunds.patient_cancel_late_bp',
+    'rate_limits.upload', 'rate_limits.webhooks', 'recordings.patient_replay_days',
+    'refunds.not_enough_service_bp',
     'reminders.before_consult_minutes', 'reminders.medicine_default_times', 'reminders.snooze_minutes',
     'reports.min_cell_size', 'retention.access_logs.years', 'retention.accounts.years_after_close',
     'retention.ai_chat.days', 'retention.ai_chat_danger.years', 'retention.ai_jobs.days',
@@ -98,6 +97,8 @@ const SETTINGS_NOT_READ_YET = [
     // plan-WP-11 decision 53: the 15 rows of the Doctors work, read by its later rounds.
     'rate_limits.doctor_registration',
     'payments.fee.min_taka', 'payments.fee.max_taka',
+    // plan-WP-12 decision 47: the limiter is read at run time by name; group C of 12a reads the size of a voice note.
+    'rate_limits.danger_check', 'intake.voice_note.max_mb',
 ];
 
 /**

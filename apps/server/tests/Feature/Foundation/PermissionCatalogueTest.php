@@ -156,6 +156,8 @@ describe('the matrix file against spec/03 section 3', function (): void {
             'accounts.deletion.accept',
             // plan-WP-08 decision 28: the consent log of other people, apart from the own history.
             'accounts.consent_log.read',
+            // plan-WP-12 decision 46: the office list of bookings.
+            'booking.bookings.read_office',
         ]);
         foreach ($extras as $row) {
             expect($row['description'] ?? '')->not->toBe('')

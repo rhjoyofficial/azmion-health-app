@@ -75,6 +75,10 @@ const CATALOGUE_DEPARTURES = [
     'payments.fee.min_taka' => 'plan-WP-11 decision 53: the smallest fee (decision 28), class money',
     'payments.fee.max_taka' => 'plan-WP-11 decision 53: the largest fee (decision 28), class money',
     'shifts.max_hours' => 'plan-WP-11 decision 53: the longest duty shift',
+    'booking.max_unpaid' => 'plan-WP-12 decisions 17 and 47: unpaid bookings one login may hold at a time',
+    'booking.max_lapsed_per_day' => 'plan-WP-12 decisions 17 and 47: bookings one login may let run out in 24 hours',
+    'booking.danger_check_minutes' => 'plan-WP-12 decisions 8 and 47: how long a clear danger check counts',
+    'intake.voice_note.max_mb' => 'plan-WP-12 decisions 24 and 47: the size cap of a voice note',
 ];
 
 /** Limiters that are not in spec/08's list, each a `rate_limits.<limiter>` row of its own, with its decision. */
@@ -85,6 +89,7 @@ const CATALOGUE_NEW_LIMITERS = [
     'nid_save' => 'plan-WP-08 decisions 7 and 41 (review R14): NID save tries per account',
     'patient_lookup' => 'plan-WP-08 decisions 36 and 41 (review R15): patient look-ups per staff user',
     'doctor_registration' => 'plan-WP-11 decision 5: new doctor applications per IP',
+    'danger_check' => 'plan-WP-12 decision 11: danger checks per user or IP, never the bucket of bookings',
 ];
 
 /** Rows spec/08's section would make sensitive that every app must read before sign-in (plan-WP-09 decision 52 c). */
@@ -121,6 +126,8 @@ const CATALOGUE_DEFAULT_CHANGES = [
     // plan-WP-11 decision 5 and R7 point 6: a new limiter, ten applications a day from one address (one hospital or one
     // mobile carrier is one address).
     'rate_limits.doctor_registration' => [10, 1440],
+    // plan-WP-12 decision 11: a new limiter, one check a second.
+    'rate_limits.danger_check' => [60, 1],
 ];
 
 /** brand.colour_tokens.text is the Figma design-system value, not spec/08's #1B1F23 (R5, owner decision). */
@@ -214,6 +221,8 @@ const CATALOGUE_STEP_UP_ROLE = [
 /** Rows the sweep flags that are neither money nor role, each with its reason (class none). */
 const CATALOGUE_NOT_MONEY_OR_ROLE = [
     'noshow.doctor_flag_after_count' => 'an alert count for operations; no money moves on it',
+    'booking.max_unpaid' => 'how many unpaid holds one login may have (plan-WP-12 decision 17); no money moves on it',
+    'booking.max_lapsed_per_day' => 'how many holds may run out before new ones are refused (plan-WP-12 decision 17); no money moves on it',
     'pass.decision_minutes' => 'time to answer a pass; no answer takes the cancel path, whose money is refunds.*',
     'doctors.approval_checklist' => 'what an admin checks before approving a doctor; it gives no role a power over another person\'s record',
     'doctors.credential_warn_days' => 'credential warning window',
@@ -352,8 +361,8 @@ it('holds 246 definitions with unique keys and every field', function (): void {
         }
     }
 
-    expect($rows)->toHaveCount(246)
-        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(246)
+    expect($rows)->toHaveCount(251)
+        ->and(array_unique(array_column($rows, 'key')))->toHaveCount(251)
         ->and($problems)->toBe([]);
 });
 
@@ -480,7 +489,7 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
     }
 
     expect($problems)->toBe([])
-        ->and(count(catalogueRows()))->toBe(246)
+        ->and(count(catalogueRows()))->toBe(251)
         // plan-WP-09 decision 52: the 13 sign-in limits move from none to role, and rate_limits.media is none.
         // WP-09 step 4: auth.staff_approval_minutes moves from none to role. Item 8 of decision B: auth.admin_grant_cooldown_hours, role.
         // Shared base of WP-10 and WP-11: site.indexing_enabled joins, class role (29 to 30).
@@ -490,7 +499,8 @@ it('classifies every catalogue row, and step-up is true exactly when the class i
         // plan-WP-08 decision 38 (lead, 23 Dec 2026): accounts.own_account_wait_days (36 to 37).
         // plan-WP-11 decision 53: 15 rows join, two of class money, two of class role, eleven of class none.
         // The two joined, counted from the file.
-        ->toBe(['brand' => 5, 'money' => 44, 'none' => 157, 'role' => 39, 'spec' => 1]);
+        // plan-WP-12 decision 47: five rows join, all of class none (157 to 162).
+        ->toBe(['brand' => 5, 'money' => 44, 'none' => 162, 'role' => 39, 'spec' => 1]);
 });
 
 it('sweeps the whole catalogue for money and role settings: each needs step-up or is named with its reason (spec/08 section 0)', function (): void {
@@ -721,7 +731,7 @@ it('seeds exactly the 246 catalogue rows, step-up and its class included', funct
         }
     }
 
-    expect($stored)->toHaveCount(246)
+    expect($stored)->toHaveCount(251)
         ->and($problems)->toBe([]);
 });
 
