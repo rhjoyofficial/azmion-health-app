@@ -76,7 +76,7 @@ Screens: DC-33, DC-34, WB-30, WB-31, AD-67 to AD-71 (spec/06 lines 344, 345, 302
 | The server image | `infra/local/php/Dockerfile` lines 3 to 12 | no ffmpeg in it. "Versions are pinned; change them only through a CR" (line 2) |
 | Who may do what | `database/data/permission-matrix.php` lines 813 to 816 and 1057 to 1105 | the nine keys exist and are seeded; none is new |
 | The seven settings `videos.*` | `database/data/settings-catalogue.php` lines 1925 to 1981 | exist; new ones are added beside them |
-| "This doctor may be seen now" | `app/Modules/Doctors/Support/ListedDoctors.php` lines 20 to 23: bookable, and the registration still in date today | the rule for doctors' videos |
+| "This doctor may be seen now" | `app/Modules/Doctors/Support/ListedDoctors.php` `rule()`: bookable, the registration still in date today, and (repair on `wp/11-r3-proof`, read at fcf10bc3) the login of the doctor active | the one rule for doctors' videos; no second one is written |
 | What makes a doctor bookable | `app/Modules/Doctors/Actions/Review/RecomputeBookability.php` line 52: approved, not hidden, not erased, and what follows there | suspended, hidden and left doctors fall out by themselves |
 | "Nobody decides about themselves" | `app/Modules/Doctors/Support/NotSelfRule.php` lines 29 to 43: same login, same phone number, same BMDC number | stronger than the database rule "reviewer is not the uploader"; used here |
 | Notices | `app/Core/Notify/Notifier.php` line 47; `app/Modules/Doctors/Support/ReviewerNotices.php` lines 28 to 40 (one notice to each person who may decide) | the pattern for "a video waits" |
@@ -215,9 +215,8 @@ The database is not what breaks. The lists read one page along an index at every
 
 ### Who sees what
 
-19. **A doctor's video is there only while the doctor may be booked.** The rule is `ListedDoctors` plus one condition it does not have: the login of the doctor must be active. A login that was locked because the phone was stolen does not change `is_bookable` today (`RecomputeBookability.php` lines 51 to 58 do not read `users`), and the privacy read asks for it by name ("a lock"). NEW contract in Core, `App\Core\Directory\VideoDoctors`: `visible()` gives the condition for a query, `named(ids)` gives title, name, BMDC number and photo for a whole page in one read. The Doctors module binds it; without the binding no doctor's video is shown.
+19. **A doctor's video is there only while the doctor may be booked.** The rule is `ListedDoctors::rule()`, asked and not copied: bookable, registration in date, login active. The last part (a login that was locked because the phone was stolen, which the privacy read asks for by name) came with the repair on `wp/11-r3-proof`; `is_bookable` itself does not carry it, so nobody may ask that column alone. NEW contract in Core, `App\Core\Directory\VideoDoctors`: `visible()` gives that same rule as a condition for a query, `named(ids)` gives title, name, BMDC number and photo for a whole page in one read. The Doctors module binds it; without the binding no doctor's video is shown.
     - The same condition stands in the public list, the public page, the site map, the signed-in list and page, and in the question asked for each piece that is played. So a playing video stops too.
-    - Whether a locked login should also take the doctor out of the booking list is a question for the owner of WP-11, not decided here.
 20. **One class per audience, one rule inside.** `ReadPublicVideos` stays the only reader for guests; its `where publisher_type = 'company'` (line 203) becomes "company, or `VideoDoctors::visible()`". NEW `ReadVideos` for signed-in people: published, day reached, both versions ready, company or visible doctor; not `is_public`. Both build on one shared piece, `Support\ShowableVideo`, so that no condition is written twice. "Published but the doctor is away" is not a state in the table: it is asked each time, and is never wrong because a job did not run.
 21. **We count views, not people.** The spec has a column for the person in each watch event. A list of who watched the video about HIV or pregnancy says something about that person's health. Plan: `user_id` stays empty; `viewer_key` is a one-way code of person, video and day, made with a secret key that is new every day and gone after the night's count. The key lives only in the cache (Valkey), never in the database or a backup; if it is lost in the middle of a day, some people count twice that day, and that is all. It lets us count a person once a day and tells nobody anything later. Question 5; change request 4. "Continue watching" of the phone app lives on the phone.
 22. **Numbers.** A view is written when the player asks for the addresses, and "watched to the end" when the player says so. The night job counts each person once per video and day, writes the day to `daily_metrics`, and sets `play_count` to the sum of the days. Not from the events, as spec/02 says: they are deleted after `retention.video_events.days`, and the number would shrink. Seen by the doctor (own videos) and staff; never by patients (CR-31).
@@ -473,7 +472,7 @@ By hand, once, with pasted results: a film from a real Android phone and one fro
 | spec/02 `source_file_id` | original deleted 90 days after the final taking off | 90 days after the publication (11), if Joy agrees |
 | spec/06 WB-30, FL-56, spec/09 AS-06 | signed-in people only | public ones too, CR-19 and CR-31 |
 | spec/01 line 318 | the transcoding job sets `in_review` | `ready`; the doctor sends it |
-| spec/02 and `ListedDoctors` | hidden when suspended or out of date | also while the doctor's login is locked (19) |
+| spec/02 | hidden when suspended or out of date | also while the doctor's login is locked, as `ListedDoctors::rule()` has it (19) |
 
 ## Change requests this plan carries (numbers given by the lead at the gate)
 
@@ -537,5 +536,5 @@ Seven questions. Each has our recommendation; "default" is a full answer. Nothin
 - [ ] A fresh reviewer has read this plan; findings folded
 - [ ] Joy has answered questions 1 to 7
 - [ ] Joy has accepted the change requests and said "accept plan"
-- [ ] WP-10 and WP-11 are on `main`; WP-10's try on a real iPhone has passed
+- [ ] WP-10 and WP-11 are on `main`, WP-11 with the active login in `ListedDoctors::rule()` (`wp/11-r3-proof`); WP-10's try on a real iPhone has passed
 - [ ] The names in "What stands today" were read again on that `main`
